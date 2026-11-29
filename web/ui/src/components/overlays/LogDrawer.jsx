@@ -3,11 +3,13 @@ import { useMemo, useState } from "react";
 import { useGame } from "@/context/GameContext";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { publicCardRevealLabel } from "@/lib/public-card-reveals";
 import { SymbolText } from "@/lib/mana-symbols";
 
 export default function LogDrawer({ open, onOpenChange }) {
   const ui = useUiText();
-  const { logEntries } = useGame();
+  const { logEntries, state } = useGame();
+  const reveals = state?.public_card_reveals ?? [];
   const [showRoutine, setShowRoutine] = useState(false);
   const visibleEntries = useMemo(() => {
     if (showRoutine) return logEntries;
@@ -46,6 +48,16 @@ export default function LogDrawer({ open, onOpenChange }) {
           </div>
         </SheetHeader>
         <ScrollArea className="mt-1 min-h-0 flex-1 px-4 pb-4">
+          {reveals.length > 0 && (
+            <details className="fantasy-log-entry mb-2">
+              <summary>{ui("Revealed cards")} ({reveals.length})</summary>
+              <ol className="m-0 list-none p-0">
+                {reveals.map((reveal, index) => (
+                  <li key={index}>{publicCardRevealLabel(reveal, state.players, ui)}</li>
+                ))}
+              </ol>
+            </details>
+          )}
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
             {visibleEntries.map((entry, i) => (
               <li
@@ -58,7 +70,7 @@ export default function LogDrawer({ open, onOpenChange }) {
                 <SymbolText text={ui(displayMessage(entry.message))} style={{ whiteSpace: "inherit" }} />
               </li>
             ))}
-            {visibleEntries.length === 0 && (
+            {visibleEntries.length === 0 && reveals.length === 0 && (
               <li className="fantasy-sheet-empty p-4 text-center text-[15px] italic">
                 {logEntries.length === 0 ? ui("No log entries yet") : ui("No gameplay entries yet")}
               </li>

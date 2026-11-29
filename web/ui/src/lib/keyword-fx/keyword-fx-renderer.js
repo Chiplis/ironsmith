@@ -79,6 +79,35 @@ vec3 hexCell(vec2 p) {
   float hd = max(dot(ap, normalize(r)), ap.x);
   return vec3(0.5 - hd, p - g);
 }
+// The shield family (hexproof, protection, indestructible) shares one
+// behaviour: a lattice that is faint over the face and bright toward the
+// rim, cells that pulse on their own, and a crest of light circling the
+// edge. edgeDist is 0 on a pattern line and grows into the cell.
+float shieldPattern(float edgeDist, vec2 cellId, float d, float unit, float angle, float t) {
+  float line = 1.0 - smoothstep(0.0, 0.05, edgeDist);
+  float rim = smoothstep(-unit * 0.75, 0.0, d);
+  float crest = pow(0.5 + 0.5 * cos(angle - t * 1.4), 8.0);
+  float cellPulse = 0.5 + 0.5 * sin(t * 2.0 + hash(cellId) * TAU);
+  float inside = 1.0 - smoothstep(0.0, 2.5, d);
+  float lattice = line * inside * (0.06 + rim * (0.22 + 0.6 * crest) * (0.6 + 0.4 * cellPulse));
+  float fill = (1.0 - smoothstep(0.0, 0.28, edgeDist)) * inside * rim * crest * 0.18;
+  float edge = exp(-abs(d) / 2.2) * (0.3 + 0.55 * crest);
+  return lattice + fill + edge;
+}
+// Scale mail: rows of small rounded shields, each row offset by half a scale.
+// Returns the distance from a scale's edge and the scale's id.
+vec3 scaleCell(vec2 p) {
+  float row = floor(p.y * 2.0);
+  float x = p.x + 0.5 * mod(row, 2.0);
+  vec2 f = vec2(fract(x) - 0.5, fract(p.y * 2.0) * 0.5);
+  return vec3(abs(length(f) - 0.5), floor(x), row);
+}
+// Cut-gem facets: a lattice of upright diamonds.
+vec3 diamondCell(vec2 p) {
+  vec2 uv = vec2(p.x + p.y * 0.62, p.x - p.y * 0.62);
+  vec2 f = abs(fract(uv) - 0.5);
+  return vec3(0.5 - max(f.x, f.y), floor(uv));
+}
 void over(inout vec4 acc, vec3 rgb, float alpha) {
   alpha = clamp(alpha, 0.0, 1.0);
   acc.rgb += rgb * alpha * (1.0 - acc.a);
@@ -176,33 +205,29 @@ void main() {
     add(acc, vec3(0.40, 0.85, 0.95), (halo * 0.22 + runeBand + inner) * breathe);
   }
 
-  if ((u_flags & ${FX.indestructible}) != 0) {
-    // Burnished gold rim and a metallic glint that rakes across the card.
-    float band = exp(-pow((d + 1.6) / 1.9, 2.0));
-    float metal = 0.65 + 0.35 * sin(around * 0.09 + t * 0.8) * sin(around * 0.023 - t * 0.4);
-    add(acc, vec3(1.0, 0.82, 0.42), band * metal * 0.75);
+  // Protection and indestructible are the white members of the shield
+  // family; hexproof above keeps its green lattice. A card with both shares
+  // the light between the two patterns instead of doubling it.
+  vec3 shieldWhite = vec3(0.95, 0.97, 1.0);
+  bool warded = (u_flags & ${FX.protection}) != 0;
+  bool unbreakable = (u_flags & ${FX.indestructible}) != 0;
+  float share = warded && unbreakable ? 0.65 : 1.0;
+
+  if (warded) {
+    // Scale mail: overlapping little shields.
+    vec3 cell = scaleCell(cardUv * 3.4 - vec2(0.0, t * 0.02));
+    add(acc, shieldWhite, shieldPattern(cell.x, cell.yz, d, unit, angle, t) * share);
+  }
+
+  if (unbreakable) {
+    // Cut-gem facets, and a glint that rakes across them.
+    vec3 cell = diamondCell(cardUv * 2.6 + vec2(t * 0.015, 0.0));
+    add(acc, shieldWhite, shieldPattern(cell.x, cell.yz, d, unit, angle + 3.14159, t) * share);
     float diag = (q.x - q.y) / (halfSize.x + halfSize.y);
     float sweep = mod(t / 3.4, 1.0) * 3.4 - 1.7;
     float glint = exp(-pow((diag - sweep) * 7.0, 2.0)) + 0.5 * exp(-pow((diag - sweep + 0.12) * 16.0, 2.0));
     float inside = 1.0 - smoothstep(-1.0, 0.5, d);
-    add(acc, vec3(1.0, 0.93, 0.72), glint * inside * 0.32);
-    // Sparks twinkle where the glint crosses the rim.
-    float slot = floor(around / 9.0);
-    float twinkle = pow(max(0.0, sin(t * 3.0 + hash(vec2(slot, 4.0)) * TAU)), 24.0);
-    float sparkle = exp(-length(vec2(mod(around, 9.0) - 4.5, d + 1.5)) / 1.3) * twinkle;
-    add(acc, vec3(1.0, 0.97, 0.85), sparkle * 1.2);
-  }
-
-  if ((u_flags & ${FX.protection}) != 0) {
-    // An iridescent bubble enclosing the whole card.
-    float shell = faceShape(q, halfSize + vec2(8.0), min(radius + vec2(8.0 + unit * 0.45), halfSize + vec2(8.0)));
-    float surface = exp(-pow(shell / 2.2, 2.0));
-    float body = smoothstep(-unit * 0.55, 0.0, shell) * step(shell, 0.0);
-    float shimmer = 0.6 + 0.4 * sin(angle * 3.0 + t * 1.2);
-    vec3 hue = mix(u_protection, vec3(0.80, 0.92, 1.0), 0.3 + 0.3 * sin(angle * 2.0 - t * 0.9));
-    // A specular arc on the upper-left of the bubble.
-    float arc = smoothstep(0.55, 1.0, cos(angle + 2.3 + 0.25 * sin(t * 0.6))) * exp(-pow((shell + 3.0) / 1.6, 2.0));
-    add(acc, hue, surface * shimmer * 0.55 + body * 0.14 + arc * 0.7);
+    add(acc, shieldWhite, glint * inside * 0.26);
   }
 
   if ((u_flags & ${FX.attacking}) != 0) {

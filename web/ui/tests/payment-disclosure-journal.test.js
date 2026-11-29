@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { WORKER_METHODS } from '../src/lib/verified-session/engine-methods.js';
 import { createPaymentDisclosureJournal } from '../src/lib/payment-disclosure-journal.js';
 
 function memoryStorage() {
@@ -81,8 +82,9 @@ test('payment routing and recovery preserve the opening/proof validation boundar
   assert.match(crypto, /restorePaymentDisclosureAtHead/);
   assert.match(source('hooks/peer-lobby/messaging.js'), /restorePaymentDisclosureAtHead/);
   const bridge = source('hooks/useWasmGame.js');
-  assert.match(bridge, /"getPaymentDisclosureForCommand"/);
-  assert.match(bridge, /"retainPaymentDisclosure"/);
+  assert.match(bridge, /for \(const method of WORKER_METHODS\)/);
+  assert.ok(WORKER_METHODS.includes('getPaymentDisclosureForCommand'));
+  assert.ok(WORKER_METHODS.includes('retainPaymentDisclosure'));
   const submission = source('hooks/usePeerLobby.js');
   assert.match(submission, /extraPayload = openingPreparationProgress\(extraPayload/);
   assert.match(submission, /pinPaymentDisclosureIntent\(signedActionIntent/);

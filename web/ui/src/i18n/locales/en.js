@@ -1394,6 +1394,8 @@ export const ui = {
   "The host left. You are now hosting this match.": "The host left. You are now hosting this match.",
   "The match has a new host. Reconnecting...": "The match has a new host. Reconnecting...",
   "The host has not returned. Restoring the match from this browser...": "The host has not returned. Restoring the match from this browser...",
+  "Revealed cards": "Revealed cards",
+  "{0} revealed {1}": "{0} revealed {1}",
   "Revealed": "Revealed",
   "Revealing {0}": "Revealing {0}",
   "Right Half": "Right Half",

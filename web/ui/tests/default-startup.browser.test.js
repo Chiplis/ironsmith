@@ -16,7 +16,9 @@ test('default catalog startup reaches a playable table without poisoning WASM', 
     const page = await browser.newPage();
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/`);
+    await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/`, {
+      waitUntil: 'domcontentloaded', timeout: 90000,
+    });
     await page.waitForFunction(() => document.querySelector('[data-workspace-shell]')
       || document.body.textContent.includes('Game initialization failed'), null, { timeout: 90000 });
     assert.equal(await page.locator('[data-workspace-shell]').count(), 1,

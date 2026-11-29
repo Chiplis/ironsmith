@@ -7,6 +7,7 @@ import { parseNames } from "@/lib/constants";
 import { installMainDecisionShortcut } from "@/lib/main-decision-shortcut";
 import { installHandToggleShortcut } from "@/lib/hand-open";
 import { readTableSetup, storeTableSetup, tableSeatNames } from "@/lib/table-setup";
+import { newPublicCardReveals, publicCardRevealLabel } from "@/lib/public-card-reveals";
 import { UI_NOTICE_EVENT } from "@/lib/ui-notices";
 import { decodeBase64UrlUtf8, normalizePuzzlePayload, PUZZLE_ZONE_ORDER } from "@/lib/puzzles";
 import { withSupportedCards } from "@/lib/unsupported-card-substitution";
@@ -153,6 +154,19 @@ export default function Shell() {
     setNotices((current) => [...current, { id, ...notice }].slice(-6));
     return id;
   }, []);
+
+  const seenPublicReveals = useRef([]);
+  useEffect(() => {
+    const reveals = state?.public_card_reveals ?? [];
+    const additions = newPublicCardReveals(seenPublicReveals.current, reveals);
+    seenPublicReveals.current = reveals;
+    if (additions.length) {
+      pushNotice({
+        title: "Revealed cards",
+        body: additions.map((reveal) => publicCardRevealLabel(reveal, state?.players, ui)).join("\n"),
+      });
+    }
+  }, [state?.public_card_reveals, state?.players, ui, pushNotice]);
 
   const dismissNotice = useCallback((noticeId) => {
     setNotices((current) => current.filter((notice) => notice.id !== noticeId));

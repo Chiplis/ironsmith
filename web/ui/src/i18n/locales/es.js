@@ -1535,6 +1535,8 @@ export const ui = {
   "The host left. You are now hosting this match.": "El anfitrión se fue. Ahora tú alojas esta partida.",
   "The match has a new host. Reconnecting...": "La partida tiene un nuevo anfitrión. Reconectando...",
   "The host has not returned. Restoring the match from this browser...": "El anfitrión no ha vuelto. Restaurando la partida desde este navegador...",
+  "Revealed cards": "Cartas reveladas",
+  "{0} revealed {1}": "{0} reveló {1}",
   "Revealed": "Revelado",
   "Revealing {0}": "Revelando {0}",
   "Right Half": "Mitad derecha",
