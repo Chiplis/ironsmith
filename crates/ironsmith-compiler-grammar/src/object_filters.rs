@@ -361,6 +361,17 @@ fn split_trailing_where_x_filter_clause(tokens: &[OwnedLexToken]) -> Option<&[Ow
         .then_some(&tokens[..comma])
 }
 
+fn excluded_cast_zone_owner(tokens: &[OwnedLexToken]) -> Option<ironsmith_core::filter_model::CastZoneOwner> {
+    use ironsmith_core::filter_model::CastZoneOwner;
+    let words = parser_token_word_refs(tokens);
+    match words.as_slice() {
+        [.., "from", "your", _] => Some(CastZoneOwner::You),
+        [.., "from", "their", _] => Some(CastZoneOwner::Caster),
+        [.., "from", "its", "owners" | "owner's", _] => Some(CastZoneOwner::ObjectOwner),
+        _ => None,
+    }
+}
+
 fn excluded_cast_origin_zone(tokens: &[OwnedLexToken]) -> Option<crate::Zone> {
     let words = parser_token_word_refs(tokens);
     let origin_start = crate::word_primitives::parse_last_sequence_start(
@@ -1067,6 +1078,7 @@ fn preserve_explicit_spell_domain(filter: &mut ObjectFilter, tokens: &[OwnedLexT
 fn preserve_public_spell_filter_facts(filter: &mut ObjectFilter, tokens: &[OwnedLexToken]) {
     if let Some(zone) = excluded_cast_origin_zone(tokens) {
         filter.excluded_cast_origin_zone = Some(zone);
+        filter.excluded_cast_zone_owner = excluded_cast_zone_owner(tokens);
         claim_excluded_cast_origin(tokens);
         preserve_explicit_spell_domain(filter, tokens);
     }
@@ -2886,6 +2898,7 @@ fn parse_object_filter_inner(
     if let Some((base, zone)) = split_excluded_cast_origin_suffix(tokens) {
         let mut filter = parse_object_filter_inner(base, other)?;
         filter.excluded_cast_origin_zone = Some(zone);
+        filter.excluded_cast_zone_owner = excluded_cast_zone_owner(tokens);
         claim_outside(tokens, base);
         return Ok(filter);
     }
@@ -2931,6 +2944,7 @@ fn parse_object_filter_inner(
     preserve_explicit_spell_domain(&mut filter, tokens);
     if let Some(zone) = excluded_cast_origin_zone(tokens) {
         filter.excluded_cast_origin_zone = Some(zone);
+        filter.excluded_cast_zone_owner = excluded_cast_zone_owner(tokens);
         claim_excluded_cast_origin(tokens);
     }
     if denies_spell_was_cast(tokens) {
@@ -3630,6 +3644,7 @@ pub fn merge_spell_filters(base: &mut ObjectFilter, extra: ObjectFilter) {
     }
     if base.excluded_cast_origin_zone.is_none() {
         base.excluded_cast_origin_zone = extra.excluded_cast_origin_zone;
+        base.excluded_cast_zone_owner = extra.excluded_cast_zone_owner;
     }
     if base.owner.is_none() {
         base.owner = extra.owner.clone();

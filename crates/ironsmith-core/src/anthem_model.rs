@@ -230,6 +230,7 @@ pub fn supports_controller_state_anthem_value(value: &Value) -> bool {
     match value.unhinted() {
         Value::Fixed(_) => true,
         Value::MaximumLifeTotal(PlayerFilter::Any | PlayerFilter::Opponent | PlayerFilter::You)
+        | Value::MinimumLifeTotal(PlayerFilter::Any | PlayerFilter::Opponent | PlayerFilter::You)
         | Value::CountPlayersBelowHalfStartingLifeTotal(
             PlayerFilter::Any | PlayerFilter::Opponent | PlayerFilter::You,
         )

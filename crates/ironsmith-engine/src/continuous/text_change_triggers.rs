@@ -237,7 +237,7 @@ fn rewrite_trigger_model_words(original: &model::Trigger, change: TextChange)
         | K::KeywordActionDuringYourTurn { action: _, player }
         | K::KeywordActionFromSource { action: _, player }
         | K::WinsClash { player, surface: _ } | K::Expend { amount: _, player }
-        | K::PlayerRollsToVisitAttractions { player } | K::PlayerDrawsFirstCardInOwnDrawStep { player }
+        | K::PlayerRollsPlanarDie { player } | K::PlayerRollsToVisitAttractions { player } | K::PlayerDrawsFirstCardInOwnDrawStep { player }
         | K::RingBearerChosen { player } | K::PlayerRollsNthDie { player, ordinal: _ }
         | K::PlayerPaysLife { player } | K::PlayerBecomesMonarch { player } => {
             *player = rewrite_player_filter_words(player, change)?;

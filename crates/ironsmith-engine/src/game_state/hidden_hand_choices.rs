@@ -25,9 +25,10 @@
 //!   before replaying the command, so the choice is validated by the replay
 //!   itself). A cheating choice of a non-matching card is rejected either way.
 
-use super::GameState;
+use super::{GameState, MergedPermanentComponentState};
 use crate::filter::{FilterContext, ObjectFilter, ObjectFilterExt as _};
 use crate::ids::{ObjectId, PlayerId, StableId};
+use crate::object::Object;
 use crate::zone::Zone;
 
 /// A pending check on a card whose identity was hidden from this peer when a
@@ -1532,28 +1533,74 @@ pub struct EndOfMatchDisclosureCard {
 }
 
 impl GameState {
-    /// The visible permanent and the tracked physical card can have different
-    /// face statuses after mutation. An incoming component's id is historical.
-    fn disclosure_object(&self, id: ObjectId) -> Option<(&crate::object::Object, Zone, bool)> {
-        let component = if let Some(object) = self.object(id) {
-            let merged = (object.zone == Zone::Battlefield)
-                .then(|| self.merged_permanent(object.stable_id)).flatten();
-            if let Some(merged) = merged {
-                merged.components.iter().find(|component| component.object.id == id)?
-            } else {
-                let face_down = self.is_face_down(id) || self.is_face_down_conspiracy(id);
-                return (object.zone == Zone::Hand
-                    || (face_down && (matches!(object.zone, Zone::Battlefield | Zone::Stack)
-                        || self.is_face_down_conspiracy(id)
-                        || (object.zone == Zone::Exile && self.is_prepared_face_down(id)))))
-                    .then_some((object, object.zone, face_down));
+    /// A commitment identifies a physical card, even if its historical ID
+    /// now refers to a merged permanent displaying another component.
+    pub(super) fn merged_component_location(&self, id: ObjectId) -> Option<(StableId, usize)> {
+        if let Some(object) = self.object(id)
+            && let Some(group) = self.merged_permanent(object.stable_id)
+            && let Some(index) = group.components.iter().position(|c| c.object.id == id)
+        {
+            return Some((object.stable_id, index));
+        }
+        self.commander_tracking.merged_permanents.iter().find_map(|(stable, group)| {
+            group.components.iter().position(|c| c.object.id == id).map(|index| (*stable, index))
+        })
+    }
+
+    fn merged_physical_component(&self, id: ObjectId) -> Option<(StableId, &MergedPermanentComponentState)> {
+        let (stable, index) = self.merged_component_location(id)?;
+        Some((stable, &self.merged_permanent(stable)?.components[index]))
+    }
+
+    pub fn hidden_card_physical_object(&self, id: ObjectId) -> Option<(&Object, Zone)> {
+        if let Some((_, component)) = self.merged_physical_component(id) {
+            return Some((&component.destination_object, Zone::Battlefield));
+        }
+        self.object(id).map(|object| (object, object.zone))
+    }
+
+    pub fn physical_card_is_face_down(&self, id: ObjectId) -> bool {
+        if let Some((_, component)) = self.merged_physical_component(id) {
+            return component.face_down;
+        }
+        self.is_face_down(id) || self.is_face_down_conspiracy(id)
+    }
+
+    /// Whether a player may inspect this particular physical card (CR 708.5).
+    pub fn physical_card_viewable_by(&self, id: ObjectId, viewer: PlayerId) -> bool {
+        if self.player(viewer).is_none() {
+            return false;
+        }
+        if let Some((stable, component)) = self.merged_physical_component(id) {
+            return !component.face_down || self.find_object_by_stable_id(stable)
+                .is_some_and(|host| self.can_player_look_at_face_down_permanent(host, viewer));
+        }
+        let Some(object) = self.object(id) else { return false };
+        match object.zone {
+            Zone::OutsideGame => viewer == object.owner,
+            Zone::Hand => viewer == object.owner || viewer == self.controlling_player_for(object.owner),
+            Zone::Library => false,
+            Zone::Battlefield | Zone::Stack if self.is_face_down(id) => {
+                self.can_player_look_at_face_down_permanent(id, viewer)
             }
-        } else {
-            self.commander_tracking.merged_permanents.values()
-                .flat_map(|group| &group.components)
-                .find(|component| component.object.id == id)?
-        };
-        component.face_down.then_some((&component.destination_object, Zone::Battlefield, true))
+            Zone::Command if self.is_face_down_conspiracy(id) => {
+                self.can_player_look_at_face_down_permanent(id, viewer)
+            }
+            Zone::Exile if self.is_face_down(id) => self.can_player_look_at_face_down_exiled_card(id, viewer),
+            _ => true,
+        }
+    }
+
+    fn disclosure_object(&self, id: ObjectId) -> Option<(&Object, Zone, bool)> {
+        if let Some((_, component)) = self.merged_physical_component(id) {
+            return component.face_down.then_some((&component.destination_object, Zone::Battlefield, true));
+        }
+        let object = self.object(id)?;
+        let conspiracy = self.is_face_down_conspiracy(id);
+        let face_down = self.is_face_down(id) || conspiracy;
+        (object.zone == Zone::Hand || (face_down && (matches!(object.zone, Zone::Battlefield | Zone::Stack)
+            || conspiracy || (object.zone == Zone::Exile && self.is_prepared_face_down(id)))))
+            .then_some((object, object.zone, face_down))
     }
 
     /// Snapshot the cards `player` must disclose at the end of the match

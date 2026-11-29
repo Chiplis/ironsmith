@@ -275,6 +275,11 @@ fn parse_exile_top_library_then_play_bundle(
     use crate::grammar::primitives as grammar;
 
     let permission_sentence = third_sentence.unwrap_or(second_sentence);
+    // The conditional reader owns the predicate before the exile instruction.
+    // Treating that prefix as a player subject makes the exile unconditional.
+    if bundle_grammar::split_conditional_sentence_family_head_lexed(first_sentence).is_some() {
+        return Ok(None);
+    }
     let mut leading_effects = Vec::new();
     let mut exile_sentence = first_sentence.to_vec();
     if let Some((prefix, suffix)) =

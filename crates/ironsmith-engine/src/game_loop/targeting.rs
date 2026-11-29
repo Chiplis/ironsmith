@@ -191,6 +191,18 @@ pub(crate) fn capture_completed_spell_cast_with_outputs(
         let result = (|| {
             game.refresh_continuous_state()
                 .map_err(ExecutionError::ContinuousDiscovery)?;
+            if let Some(object) = game.object(spell) {
+                let zone_owner = object.cast_copy_zone_owner
+                    .or_else(|| game.cast_origin_snapshot(spell).map(|snapshot| snapshot.owner))
+                    .unwrap_or(object.owner);
+                let origin = Some(ironsmith_core::cost_model::CompletedCastOrigin {
+                    caster, zone: from_zone, zone_owner,
+                });
+                game.object_mut(spell).expect("the spell is present").optional_costs_paid.cast_origin = origin;
+                if let Some(entry) = game.stack.iter_mut().find(|entry| !entry.is_ability && entry.object_id == spell) {
+                    entry.optional_costs_paid.cast_origin = origin;
+                }
+            }
             let cast = SpellCastEvent::try_from_completed_cast(spell, caster, from_zone, game)?;
             cast.required_completed_snapshot()?;
             if cast.targets.is_none() {

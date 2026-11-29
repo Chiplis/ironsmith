@@ -171,6 +171,17 @@ pub fn parse_search_restriction_duration_shape_lexed(
         return Ok(None);
     }
 
+    if let Some((_, rest)) = primitives::parse_prefix(tokens, primitives::phrase(&["until", "a", "player", "planeswalks"]))
+        && rest.first().is_some_and(|token| token.kind == TokenKind::Comma)
+        && !trim_lexed_commas(rest).is_empty()
+    {
+        return Ok(Some(SearchRestrictionDurationShape {
+            duration: Until::APlayerPlaneswalks { planeswalks_observed: 0 },
+            remainder: trim_lexed_commas(rest).to_vec(),
+            placement: SearchRestrictionDurationPlacement::Prefix,
+        }));
+    }
+
     // A bounded leading turn boundary; the restriction body remains owned by
     // the ordinary sentence/action readers.
     if let Some((_, rest)) = primitives::parse_prefix(tokens, |input: &mut LexStream<'_>| -> WResult<()> {

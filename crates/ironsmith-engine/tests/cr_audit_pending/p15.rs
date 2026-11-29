@@ -1803,24 +1803,37 @@ fn cr_707_14_magar_copies_the_noted_card_using_its_graveyard_characteristics() {
     let face_down = game.find_object_by_stable_id(stable).unwrap();
     assert!(game.is_face_down(face_down) && game.object(face_down).unwrap().zone == Zone::Battlefield);
     assert_eq!((game.calculated_power(face_down), game.calculated_toughness(face_down)), (Some(3), Some(3)));
-    let program = game
-        .current_characteristics(face_down)
-        .unwrap()
-        .abilities
-        .iter()
-        .find_map(|ability| match &ability.kind {
-            ironsmith::ability::AbilityKind::Triggered(triggered) => Some(triggered.effects.clone()),
-            _ => None,
-        })
-        .expect("granted combat-damage trigger");
-    let event = ironsmith::TriggerEvent::new_with_provenance(
-        ironsmith::events::DamageEvent::with_cause(face_down, ironsmith::events::DamageTarget::Player(bob()), 3, true, ironsmith::events::EventCause::effect()),
-        Default::default(),
+    let counterpart = compile(
+        "Cackling Counterpart",
+        "Mana cost: {1}{U}{U}\nType: Instant\nCreate a token that's a copy of target creature you control.\nFlashback {5}{U}{U}",
     );
-    let mut dm = Scripted::yes();
-    dm.target_pick = vec![ironsmith::Target::Player(bob())];
-    game.stack.push(StackEntry::ability(face_down, alice(), program).with_triggering_event(event));
-    resolve_top(&mut game, &mut dm);
+    resolve_spell(&mut game, &counterpart, alice(), vec![ironsmith::Target::Object(face_down)], &mut Scripted::yes());
+    let token = *game.battlefield.iter()
+        .find(|id| game.object(**id).unwrap().kind == ironsmith::ObjectKind::Token).unwrap();
+    assert!(!game.is_face_down(token));
+    for source in [token, face_down] {
+        let program = game
+            .current_characteristics(source)
+            .unwrap()
+            .abilities
+            .iter()
+            .find_map(|ability| match &ability.kind {
+                ironsmith::ability::AbilityKind::Triggered(triggered) => Some(triggered.effects.clone()),
+                _ => None,
+            })
+            .expect("granted combat-damage trigger");
+        let event = ironsmith::TriggerEvent::new_with_provenance(
+            ironsmith::events::DamageEvent::with_cause(source, ironsmith::events::DamageTarget::Player(bob()), 3, true, ironsmith::events::EventCause::effect()),
+            Default::default(),
+        );
+        let mut dm = Scripted::yes();
+        dm.target_pick = vec![ironsmith::Target::Player(bob())];
+        game.stack.push(StackEntry::ability(source, alice(), program).with_triggering_event(event));
+        resolve_top(&mut game, &mut dm);
+        if source == token {
+            assert!(game.stack.is_empty(), "a copy has no noted name");
+        }
+    }
     let top = game.stack.last().map(|entry| entry.object_id).expect("CR 707.14: the copy of the noted card is cast");
     let chars = game.current_characteristics(top).unwrap();
     assert!(

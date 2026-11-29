@@ -170,6 +170,7 @@ pub struct YouOrControlledObjectSubject {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RollResultShape {
     ToVisitAttractions,
+    PlanarDie,
     HighestNatural,
     Fixed(u32),
     UnspecifiedDie,
@@ -560,6 +561,12 @@ fn parse_roll_result_word_slice(
             primitives::word_slice_exact("attractions"),
         )
             .value(RollResultShape::ToVisitAttractions),
+        (
+            primitives::word_slice_exact("the"),
+            primitives::word_slice_exact("planar"),
+            primitives::word_slice_exact("die"),
+        )
+            .value(RollResultShape::PlanarDie),
         (
             primitives::word_slice_exact("one"),
             primitives::word_slice_exact("or"),

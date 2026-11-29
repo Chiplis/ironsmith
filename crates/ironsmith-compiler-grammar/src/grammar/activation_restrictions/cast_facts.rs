@@ -347,6 +347,11 @@ fn parse_cast_spells_from_zones_words(words: &[&str]) -> Option<ObjectFilter> {
         ],
     ) {
         base.excluded_cast_origin_zone = Some(Zone::Hand);
+        base.excluded_cast_zone_owner = Some(if zones.contains(&"your") {
+            ironsmith_core::filter_model::CastZoneOwner::You
+        } else {
+            ironsmith_core::filter_model::CastZoneOwner::Caster
+        });
         crate::word_claims::claim_words(&after_cast[from..]);
         return Some(base);
     }

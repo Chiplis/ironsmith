@@ -1477,7 +1477,7 @@ pub(crate) fn stack_entry_execution_context<'a>(
     if let Some(program) = &entry.ability_effects
         && !program.captured_object_references.is_empty()
     {
-        let named_copy_tags = named_copy_cast_tags(program);
+        let named_copy_tags = crate::resolution::named_copy_cast_tags(program);
         let attachment_hosts = crate::effects::helpers::attachment_host_reference_tags(program);
         for (tag, ids) in &program.captured_object_references {
             let mut snapshots = ids.iter().filter_map(|id|game.object(*id).filter(|object|game.find_object_by_stable_id(object.stable_id)==Some(*id)))
@@ -1508,25 +1508,6 @@ pub(crate) fn stack_entry_execution_context<'a>(
     apply_keyword_payment_tags_for_resolution(game, entry, &mut ctx);
 
     Ok(ctx)
-}
-
-/// Tags whose cast instruction copies the printed definition named by the
-/// tagged card ("a copy of the card with the noted name").
-fn named_copy_cast_tags(program: &crate::resolution::ResolutionProgram) -> Vec<crate::tag::TagKey> {
-    fn visit(effect: &Effect, out: &mut Vec<crate::tag::TagKey>) {
-        if let Some(cast) = effect.downcast_ref::<crate::effects::CastTaggedEffect>()
-            && cast.copy_named_definition
-            && !out.contains(&cast.tag)
-        {
-            out.push(cast.tag.clone());
-        }
-        effect.visit_child_effects(&mut |child| visit(child, out));
-    }
-    let mut out = Vec::new();
-    for effect in program.all_effects() {
-        visit(effect, &mut out);
-    }
-    out
 }
 
 /// Capture active and announced target views at the caller's post-legality
@@ -2252,8 +2233,7 @@ fn resolve_stack_entry_full_inner(
             if let Some(player) = chosen_player {
                 game.set_chosen_player(entry.object_id, player);
             }
-            let mut options = crate::effects::zones::BattlefieldEntryOptions::specific(
-                obj.initial_controller,
+            let mut options = crate::effects::zones::BattlefieldEntryOptions::resolving_spell(
                 cast_with_sneak || battlefield_method.as_ref().is_some_and(|method| method.battlefield_instructions().enters_tapped),
             );
             options = options.transformed(selected_transformed_entry);
@@ -2587,28 +2567,22 @@ fn resolve_stack_entry_full_inner(
             // It's an instant/sorcery
             // CR 702.88a with CR 613 layer 6: rebound granted by a static
             // ability (Cast Through Time) counts as much as printed rebound.
-            // Rebound only asks whether the spell was cast from its owner's
-            // hand; the cost paid (normal, native or granted alternative such
-            // as Omniscience) doesn't matter.
-            let cast_from_hand = game
-                .turn_store
-                .turn_history
-                .latest_cast_zone(obj.stable_id)
-                .map_or_else(
-                    || {
-                        matches!(
-                            entry.casting_method.origin_method(),
-                            CastingMethod::Normal
-                                | CastingMethod::PlayFrom {
-                                    zone: Zone::Hand,
-                                    ..
-                                }
-                        )
-                    },
+            // "Your hand" is relative to this spell's current controller.
+            // A spell copy can rebound if it was itself cast (CR 707.12).
+            let cast_from_hand = if let Some(origin) = obj.optional_costs_paid.cast_origin {
+                origin.zone == Zone::Hand && origin.zone_owner == entry.controller
+            } else {
+                let recorded = game.stack_cast(&obj)
+                    .map(|(_, zone)| zone)
+                    .or_else(|| game.turn_store.turn_history.latest_cast_zone(obj.stable_id));
+                let origin_owner = game.cast_origin_snapshot(obj.id).map_or(obj.owner, |origin| origin.owner);
+                origin_owner == entry.controller && recorded.map_or_else(
+                    || !is_spell_copy && matches!(entry.casting_method.origin_method(),
+                        CastingMethod::Normal | CastingMethod::PlayFrom { zone: Zone::Hand, .. }),
                     |zone| zone == Zone::Hand,
-                );
-            let has_rebound = cast_from_hand
-                && !is_spell_copy
+                )
+            };
+            let has_rebound = obj.owner == entry.controller && cast_from_hand
                 && (obj.abilities.iter().any(|ability| {
                     ability.functions_in(&Zone::Stack)
                         && matches!(
@@ -2806,10 +2780,12 @@ fn apply_completed_spell_zone_change(
     };
     let mut groups: Vec<(Zone, Vec<crate::resolution::ResolutionProgram>)> = Vec::new();
     let mut completed_recipe_keys=std::collections::HashSet::new();
-    if from == Zone::Stack && to == Zone::Graveyard
-        && spell.kind != crate::object::ObjectKind::SpellCopy
-    {
-        let cast_origin = game.turn_store.turn_history.latest_cast_zone(spell.stable_id);
+    if from == Zone::Stack && to == Zone::Graveyard {
+        // Authored spell dispositions use the same personal cast zone as rebound.
+        let origin = spell.optional_costs_paid.cast_origin;
+        let cast_origin = origin.map(|cast| cast.zone)
+            .or_else(|| game.turn_store.turn_history.latest_cast_zone(spell.stable_id));
+        let zone_owner = origin.map(|cast| cast.zone_owner).unwrap_or(spell.owner);
         for ability in game.current_abilities(object).unwrap_or_default() {
             if !ability.functions_in(&Zone::Stack) { continue; }
             let AbilityKind::Static(owner) = &ability.kind else { continue; };
@@ -2818,7 +2794,9 @@ fn apply_completed_spell_zone_change(
                 origin_zone, destination, follow_up, multiplicity,
             } = &model.payload else { continue; };
             // Even an unrestricted declaration requires an actual cast receipt.
-            if cast_origin.is_none() || origin_zone.is_some_and(|zone| Some(zone) != cast_origin) { continue; }
+            if cast_origin.is_none() || origin_zone.is_some_and(|zone| Some(zone) != cast_origin || zone_owner != ctx.controller || spell.owner != ctx.controller) {
+                continue;
+            }
             if let ironsmith_core::static_ability_model::SpellResolutionProgramMultiplicity::OncePerDeclaredKey { key } = multiplicity {
                 // Idempotence belongs to this disposition and selected destination,
                 // never to another spell, provider, controller or later turn.

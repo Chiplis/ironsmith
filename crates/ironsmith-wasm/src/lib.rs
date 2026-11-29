@@ -1611,24 +1611,7 @@ pub(crate) fn hidden_object_viewable_by_player(
     id: ObjectId,
     viewer: PlayerId,
 ) -> bool {
-    let Some(object) = game.object(id) else {
-        return false;
-    };
-    if game.player(viewer).is_none() {
-        return false;
-    }
-    match object.zone {
-        Zone::OutsideGame => viewer == object.owner,
-        Zone::Hand => viewer == object.owner || viewer == game.controlling_player_for(object.owner),
-        Zone::Library => false,
-        Zone::Battlefield if game.is_face_down(id) => {
-            game.can_player_look_at_face_down_permanent(id, viewer)
-        }
-        Zone::Exile if game.is_face_down(id) => {
-            game.can_player_look_at_face_down_exiled_card(id, viewer)
-        }
-        _ => true,
-    }
+    game.physical_card_viewable_by(id, viewer)
 }
 
 fn zone_crypto_kind(zone: Zone) -> &'static str {

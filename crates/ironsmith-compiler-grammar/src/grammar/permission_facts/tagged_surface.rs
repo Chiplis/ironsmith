@@ -510,6 +510,7 @@ fn parse_permission_lead_lexed<'a>(
             alt((
                 primitives::kw("you").value(PermissionActor::You),
                 primitives::phrase(&["any", "player"]).value(PermissionActor::AnyPlayer),
+                primitives::kw("players").value(PermissionActor::AnyPlayer),
                 primitives::phrase(&["that", "player"]).value(PermissionActor::ThatPlayer),
                 primitives::phrase(&["its", "owner"]).value(PermissionActor::ItsOwner),
                 primitives::phrase(&["that", "creature's", "controller"])

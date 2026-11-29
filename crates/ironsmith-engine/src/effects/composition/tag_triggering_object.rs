@@ -861,6 +861,7 @@ mod tests {
                     copiable_values: crate::snapshot::CopiableValues::default(),
                 revealed_cast_definition: None,
                     x_value: None,
+                    stack_cast: None,
                     cast_order_this_turn: None,
                     mana_spent_to_cast: crate::player::ManaPool::default(),
                     caster_mana_spent_to_cast: None,

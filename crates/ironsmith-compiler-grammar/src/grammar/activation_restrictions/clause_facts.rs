@@ -13,6 +13,7 @@ pub enum GlobalCantRestrictionFact {
     SearchLibraries(PlayerFilter),
     DrawCards(PlayerFilter),
     DrawExtraCards(PlayerFilter),
+    SetSchemesInMotion,
     PreventDamage,
     LoseGame(PlayerFilter),
     WinGame(PlayerFilter),
@@ -156,6 +157,8 @@ pub fn parse_global_cant_restriction_words(words: &[&str]) -> Option<GlobalCantR
         ],
     ) {
         GlobalCantRestrictionFact::DrawExtraCards(PlayerFilter::Any)
+    } else if exact(words, &["schemes", "cant", "be", "set", "in", "motion"]) {
+        GlobalCantRestrictionFact::SetSchemesInMotion
     } else if exact(words, &["damage", "cant", "be", "prevented"]) {
         GlobalCantRestrictionFact::PreventDamage
     } else if exact(words, &["you", "cant", "lose", "the", "game"]) {

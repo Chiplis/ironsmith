@@ -2846,6 +2846,24 @@ impl WouldActOn {
     }
 }
 
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, TagKeyWalk)]
+pub enum CastZoneOwner {
+    You,
+    Caster,
+    ObjectOwner,
+}
+
+impl CastZoneOwner {
+    pub fn matches(self, holder: PlayerId, you: Option<PlayerId>, caster: Option<PlayerId>, owner: PlayerId) -> bool {
+        match self {
+            Self::You => Some(holder) == you,
+            Self::Caster => Some(holder) == caster,
+            Self::ObjectOwner => holder == owner,
+        }
+    }
+}
+
 /// The fields of an [`ObjectFilter`].
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, PartialEq, Default, TagKeyWalk)]
@@ -2891,6 +2909,12 @@ pub struct ObjectFilterFields {
     /// represents Oracle restrictions such as "a spell that wasn't cast
     /// from its owner's hand."
     pub excluded_cast_origin_zone: Option<Zone>,
+    #[cfg_attr(feature = "serde", serde(default, skip_serializing_if = "Option::is_none"))]
+    pub excluded_cast_zone_owner: Option<CastZoneOwner>,
+    /// Whose private zone the spell was cast from. The copy and its zone can
+    /// have different owners under CR 112.2a and 707.12.
+    #[cfg_attr(feature = "serde", serde(default, skip_serializing_if = "Option::is_none"))]
+    pub cast_origin_zone_owner: Option<PlayerFilter>,
     pub cast_this_turn: bool,
     pub first_spell_cast_each_turn: bool,
     /// "spells that share a color with the spell most recently cast this
@@ -3523,6 +3547,8 @@ impl std::fmt::Debug for ObjectFilter {
             controller,
             cast_by,
             excluded_cast_origin_zone,
+            excluded_cast_zone_owner,
+            cast_origin_zone_owner,
             cast_this_turn,
             first_spell_cast_each_turn,
             shares_color_with_last_spell_cast_this_turn,
@@ -3765,6 +3791,8 @@ impl std::fmt::Debug for ObjectFilter {
         out.field("controller", controller);
         out.field("cast_by", cast_by);
         out.field("excluded_cast_origin_zone", excluded_cast_origin_zone);
+        out.field("excluded_cast_zone_owner", excluded_cast_zone_owner);
+        out.field("cast_origin_zone_owner", cast_origin_zone_owner);
         out.field("cast_this_turn", cast_this_turn);
         out.field("first_spell_cast_each_turn", first_spell_cast_each_turn);
         out.field("shares_color_with_last_spell_cast_this_turn", shares_color_with_last_spell_cast_this_turn);
@@ -4992,6 +5020,8 @@ impl ObjectFilter {
             controller: self.controller.clone(),
             cast_by: self.cast_by.clone(),
             excluded_cast_origin_zone: self.excluded_cast_origin_zone,
+            excluded_cast_zone_owner: self.excluded_cast_zone_owner,
+            cast_origin_zone_owner: self.cast_origin_zone_owner.clone(),
             first_spell_cast_each_turn: self.first_spell_cast_each_turn,
             spell_cast_ordinal_each_turn: self.spell_cast_ordinal_each_turn,
             spell_cast_minimum_each_turn: self.spell_cast_minimum_each_turn,
@@ -6561,6 +6591,12 @@ impl ObjectFilter {
                 Zone::Stack => "the stack".to_string(),
                 Zone::Ante => "ante".to_string(),
                 Zone::OutsideGame => "outside the game".to_string(),
+            };
+            let origin = match self.excluded_cast_zone_owner {
+                Some(CastZoneOwner::You) => format!("your {zone}"),
+                Some(CastZoneOwner::Caster) => format!("its caster's {zone}"),
+                Some(CastZoneOwner::ObjectOwner) => format!("its owner's {zone}"),
+                None => origin,
             };
             post_noun_qualifiers.push(format!("that wasn't cast from {origin}"));
         }
@@ -11034,13 +11070,13 @@ fn describe_comparison(cmp: &Comparison) -> String {
                     _ => "that object".into(),
                 }
             }),
-            Value::MaximumLifeTotal(players) => {
+            Value::MaximumLifeTotal(players) | Value::MinimumLifeTotal(players) => {
                 let scope = match players {
                     PlayerFilter::Any => "all players".to_string(),
                     PlayerFilter::Opponent => "your opponents".to_string(),
                     _ => players.description(),
                 };
-                format!("the highest life total among {scope}")
+                format!("the {} life total among {scope}", if matches!(value, Value::MinimumLifeTotal(_)) { "lowest" } else { "highest" })
             }
             Value::CountPlayersBelowHalfStartingLifeTotal(players) => {
                 let scope = match players {

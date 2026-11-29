@@ -298,6 +298,10 @@ impl TriggerMatcher for KeywordActionTrigger {
                 _ => "When a player doesn't pay this permanent's cumulative upkeep".to_string(),
             };
         }
+        if self.source_must_match && self.action == KeywordActionKind::SetSchemeInMotion {
+            let verb = if self.player == PlayerFilter::You { "set" } else { "sets" };
+            return format!("When {} {verb} this scheme in motion", self.player.description());
+        }
         if self.source_must_match && self.action == KeywordActionKind::Cycle {
             return match &self.player {
                 PlayerFilter::You => "When you cycle this card".to_string(),

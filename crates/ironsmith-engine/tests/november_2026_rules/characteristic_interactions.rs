@@ -95,6 +95,85 @@ fn colors_among_permanents_observe_layer_five_in_static_and_activated_abilities(
 }
 
 #[test]
+fn ral_and_the_implicit_maze_grants_play_permission_for_both_exiled_cards() {
+    struct Discard(bool);
+    impl DecisionMaker for Discard {
+        fn decide_boolean(&mut self, _: &GameState, _: &BooleanContext) -> bool {
+            self.0
+        }
+    }
+
+    let def = ironsmith_compiler_runtime::compile_to_runtime_definition(
+        "Ral and the Implicit Maze",
+        "Mana cost: {3}{R}{R}\nType: Enchantment — Saga\nFirst printed set: Modern Horizons 3\n(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)\nI — This Saga deals 2 damage to each creature and planeswalker your opponents control.\nII — You may discard a card. If you do, exile the top two cards of your library. You may play them until the end of your next turn.\nIII — Create a Spellgorger Weird token. (It's a {2}{R} 2/2 Weird creature with \"Whenever you cast a noncreature spell, put a +1/+1 counter on Spellgorger Weird.\")",
+        false,
+    ).unwrap();
+    assert!(
+        def.canonical_text
+            .contains("You may play them until the end of your next turn")
+    );
+    let chapter = def
+        .abilities
+        .iter()
+        .find_map(|ability| match &ability.kind {
+            AbilityKind::Triggered(t) if t.trigger.saga_chapters() == Some(&[2][..]) => Some(t),
+            _ => None,
+        })
+        .unwrap();
+    for discard in [false, true] {
+        let mut g = game();
+        let saga = g.create_object_from_definition(&def, A, Zone::Battlefield);
+        put(&mut g, "forest", A, Zone::Hand);
+        let other = put(&mut g, "ornithopter", A, Zone::Exile);
+        let cards = [0, 1].map(|_| {
+            let card = put(&mut g, "ornithopter", A, Zone::Library);
+            g.object(card).unwrap().stable_id
+        });
+        g.push_to_stack(StackEntry::ability(saga, A, chapter.effects.clone()));
+        ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut Discard(discard)).unwrap();
+        for physical in cards {
+            let card = g.find_object_by_stable_id(physical).unwrap();
+            assert_eq!(
+                g.object(card).unwrap().zone,
+                if discard { Zone::Exile } else { Zone::Library }
+            );
+            assert_eq!(can_cast(&g, card), discard);
+        }
+        assert!(!can_cast(&g, other));
+    }
+}
+
+#[test]
+fn impossible_inferno_checks_delirium_before_exiling_and_granting_permission() {
+    for delirium in [false, true] {
+        let mut g = game();
+        let target = super::creature(&mut g, "Target creature", 1, 8);
+        put(&mut g, "ornithopter", A, Zone::Graveyard);
+        put(&mut g, "forest", A, Zone::Graveyard);
+        if delirium {
+            put(&mut g, "lightning-bolt", A, Zone::Graveyard);
+        }
+        let top = put(&mut g, "ornithopter", A, Zone::Library);
+        let identity = g.object(top).unwrap().stable_id;
+        let other = put(&mut g, "ornithopter", A, Zone::Exile);
+        resolve_spell(
+            &mut g,
+            "impossible-inferno",
+            vec![Target::Object(target)],
+            &mut Menu::default(),
+        );
+        assert_eq!(g.damage_on(target), 6);
+        let card = g.find_object_by_stable_id(identity).unwrap();
+        assert_eq!(
+            g.object(card).unwrap().zone,
+            if delirium { Zone::Exile } else { Zone::Library }
+        );
+        assert_eq!(can_cast(&g, card), delirium);
+        assert!(!can_cast(&g, other));
+    }
+}
+
+#[test]
 fn graveyard_type_changing_effects_apply_to_characteristic_defining_abilities_and_delirium_costs() {
     let mut g = game();
     let goyf = put(&mut g, "tarmogoyf", A, Zone::Battlefield);

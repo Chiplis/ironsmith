@@ -97,6 +97,10 @@ fn bind_cast_origin_predicate_to_entering_object(
     fn rewrite(predicate: PredicateAst) -> PredicateAst {
         use crate::cards::builders::TurnHistoryPredicateAst;
         match predicate {
+            PredicateAst::TurnHistory(TurnHistoryPredicateAst::CastFromZone(mut origin)) => {
+                origin.triggering_object = true;
+                PredicateAst::TurnHistory(TurnHistoryPredicateAst::CastFromZone(origin))
+            }
             PredicateAst::ThisSpellWasCastFromNonHand => PredicateAst::And(
                 Box::new(PredicateAst::TurnHistory(
                     TurnHistoryPredicateAst::TriggeringObjectWasCast,

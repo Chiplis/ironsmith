@@ -3463,11 +3463,20 @@ pub(super) fn parse_effect_sentences_from_sentence_inputs(
         // probes below can split the leading "during that turn" off as a clause.
         let during_turn_tokens = trim_edge_punctuation(sentence);
         let during_turn_words = crate::lexer::token_word_refs(&during_turn_tokens);
-        if during_turn_words.starts_with(&["during", "that", "turn"])
-            && most_recent_extra_turn_player(&effects).is_some()
-            && let Some(comma) = during_turn_tokens.iter().position(|token| token.is_comma())
+        let created_turn_clause = if during_turn_words.starts_with(&["during", "that", "turn"]) {
+            during_turn_tokens.iter().position(|token| token.is_comma())
+                .map(|comma| (&during_turn_tokens[comma + 1..], &during_turn_tokens[..comma]))
+        } else if during_turn_words.ends_with(&["that", "turn"])
+            && during_turn_words.iter().any(|word| matches!(*word, "can't" | "cant" | "cannot"))
         {
-            let body = &during_turn_tokens[comma + 1..];
+            let boundary = during_turn_tokens.len() - 2;
+            Some((&during_turn_tokens[..boundary], &during_turn_tokens[boundary..]))
+        } else {
+            None
+        };
+        if most_recent_extra_turn_player(&effects).is_some()
+            && let Some((body, time_clause)) = created_turn_clause
+        {
             let mut restrictions = if effect_grammar::clause_dispatch_shapes::parse_direct_clause_shape(body)
                 == Some(effect_grammar::clause_dispatch_shapes::DirectClauseShape::DamageCantBePrevented)
             {
@@ -3498,7 +3507,7 @@ pub(super) fn parse_effect_sentences_from_sentence_inputs(
                     }
                 }
                 // "During that turn," read as the created-extra-turn window.
-                crate::word_claims::claim_tokens(&during_turn_tokens[..comma]);
+                crate::word_claims::claim_tokens(time_clause);
                 effects.extend(restrictions);
                 carried_context = None;
                 sentence_idx += 1;
@@ -3599,8 +3608,26 @@ pub(super) fn parse_effect_sentences_from_sentence_inputs(
             && duration_shape.placement
                 == effect_grammar::SearchRestrictionDurationPlacement::Prefix
             && (should_apply_leading_duration_become_shortcut(&duration_shape.remainder)
-                || matches!(duration_shape.duration, Until::OpponentsNextTurn))
+                || matches!(duration_shape.duration, Until::OpponentsNextTurn | Until::APlayerPlaneswalks { .. }))
         {
+            // A player's game rules share the event duration across every
+            // coordinated prohibition. Reading each as a fresh sentence
+            // would also let a standalone static grant claim its subject.
+            if matches!(duration_shape.duration, Until::APlayerPlaneswalks { .. })
+                && let Some(restrictions) = crate::activation_and_restrictions::parse_cant_restrictions(&duration_shape.remainder)?
+            {
+                for parsed in restrictions {
+                    if let Some(target) = parsed.target {
+                        effects.push(EffectAst::subject_verb_explicit_target_only(target));
+                    }
+                    effects.push(EffectAst::subject_verb_cant(
+                        parsed.restriction, duration_shape.duration.clone(), None,
+                    ));
+                }
+                carried_context = None;
+                sentence_idx += 1;
+                continue;
+            }
             let mut inner_effects = parse_effect_sentences_lexed(&duration_shape.remainder)?;
             let fully_scoped = !inner_effects.is_empty()
                 && inner_effects.iter_mut().all(|effect| {
@@ -6001,6 +6028,12 @@ pub(crate) fn parse_complete_create_statement(
     // statement's outer action. Creator subjects cannot cross an unquoted
     // scope boundary; the owning reader parses its child program separately.
     if let Some(create)=sentence.iter().position(|token|token.matches_any_word(&["create","creates"])) {
+        // The distributive subject owns the target choices and iteration.
+        if sentence[..create].last().is_some_and(|token| token.is_word("each"))
+            && effect_grammar::for_each_shapes::parse_for_each_target_players_shape(sentence).is_some()
+        {
+            return Ok(None);
+        }
         let mut quoted=false;
         if sentence[..create].iter().any(|token| {
             if token.kind==TokenKind::Quote {quoted=!quoted;return false;}

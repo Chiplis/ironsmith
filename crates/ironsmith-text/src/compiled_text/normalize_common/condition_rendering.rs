@@ -1624,6 +1624,20 @@ fn describe_turn_history_condition(condition: &ironsmith_core::TurnHistoryCondit
         }
         TurnHistoryCondition::TriggeringObjectWasCast => "it was cast".to_string(),
         TurnHistoryCondition::TriggeringObjectWasCastByController => "you cast it".to_string(),
+        TurnHistoryCondition::CastFromZone(origin) => {
+            let action = if origin.by_you { "you cast it" } else if origin.triggering_object { "it was cast" } else { "this spell was cast" };
+            let location = if origin.your_zone {
+                format!("your {}", origin.zone)
+            } else {
+                match origin.zone {
+                    Zone::Hand | Zone::Library | Zone::Graveyard => format!("a {}", origin.zone),
+                    Zone::Command => "the command zone".to_string(),
+                    zone => zone.to_string(),
+                }
+            };
+            let outside = if origin.outside_zone { "anywhere other than " } else { "" };
+            format!("{action} from {outside}{location}")
+        }
         TurnHistoryCondition::TriggeringObjectWasCastFromZone(zone) => {
             format!("it was cast from your {zone}")
         }
@@ -8405,6 +8419,13 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                     if subject == "you" || subject == "they" { "don't" } else { "doesn't" },
                     counter_type.description()
                 )
+            } else if let Condition::TurnHistory(ironsmith_core::TurnHistoryCondition::CastFromZone(origin)) = inner.as_ref() {
+                let positive = describe_turn_history_condition(&ironsmith_core::TurnHistoryCondition::CastFromZone(*origin));
+                if origin.by_you {
+                    positive.replacen("you cast", "you didn't cast", 1)
+                } else {
+                    positive.replacen("was cast", "wasn't cast", 1)
+                }
             } else if let Condition::ThisSpellWasCastFromZone(Zone::Hand) = inner.as_ref() {
                 // The negation of "you cast it from your hand" keeps its
                 // viewpoint (Epochrasite, Phage the Untouchable).

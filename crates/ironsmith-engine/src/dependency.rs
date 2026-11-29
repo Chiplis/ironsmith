@@ -1959,7 +1959,7 @@ fn value_references_pt(value: &Value) -> bool {
         | Value::StickerCharacteristicTotal { .. }
         | Value::NameStickersOnSourceStartingWithChosenLetter { .. }
         | Value::LifeTotal(_)
-        | Value::MaximumLifeTotal(_)
+        | Value::MaximumLifeTotal(_) | Value::MinimumLifeTotal(_)
         | Value::CountPlayersBelowHalfStartingLifeTotal(_)
         | Value::DamageHistory(_)
         | Value::LifeTotalAsTurnBegan(_)
@@ -2671,7 +2671,7 @@ fn value_could_be_affected_by(value: &Value, modification: &Modification) -> boo
         | Value::PlayerVoteCount(_)
         | Value::ObjectVoteCount(_)
         | Value::LifeTotal(_)
-        | Value::MaximumLifeTotal(_)
+        | Value::MaximumLifeTotal(_) | Value::MinimumLifeTotal(_)
         | Value::CountPlayersBelowHalfStartingLifeTotal(_)
         | Value::DamageHistory(_)
         | Value::LifeTotalAsTurnBegan(_)

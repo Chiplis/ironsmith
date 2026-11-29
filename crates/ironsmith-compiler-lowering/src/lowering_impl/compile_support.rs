@@ -1361,7 +1361,7 @@ pub fn bind_relative_iterated_player_in_value_to_player_filter(
         | Value::CountPlayersWithPoisonCountersAtLeast(player, _)
         | Value::PartySize(player)
         | Value::LifeTotal(player)
-        | Value::MaximumLifeTotal(player)
+        | Value::MaximumLifeTotal(player) | Value::MinimumLifeTotal(player)
         | Value::CountPlayersBelowHalfStartingLifeTotal(player)
         | Value::LifeTotalAsTurnBegan(player)
         | Value::LifeTotalDifference(player)

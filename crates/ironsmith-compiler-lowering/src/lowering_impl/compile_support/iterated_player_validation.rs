@@ -252,7 +252,7 @@ pub fn value_mentions_iterated_player(value: &Value) -> bool {
         | Value::CountPlayersWithPoisonCountersAtLeast(player, _)
         | Value::PartySize(player)
         | Value::LifeTotal(player)
-        | Value::MaximumLifeTotal(player)
+        | Value::MaximumLifeTotal(player) | Value::MinimumLifeTotal(player)
         | Value::CountPlayersBelowHalfStartingLifeTotal(player)
         | Value::LifeTotalAsTurnBegan(player)
         | Value::LifeTotalDifference(player)
@@ -735,7 +735,7 @@ fn restriction_mentions_iterated_player(restriction: &Restriction) -> bool {
                 || object_filter_mentions_iterated_player(recipients)
         }
         AttackTax(rule) => object_filter_mentions_iterated_player(&rule.attackers),
-        PreventDamage | PreventCombatDamage | AllDamageAsThoughWither
+        SetSchemesInMotion | PreventDamage | PreventCombatDamage | AllDamageAsThoughWither
         | AttackYouUnlessControllerPaysPerAttacker(..) => false,
     }
 }

@@ -1653,6 +1653,16 @@ impl<C> OptionalCost<C> {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk)]
+/// Facts fixed at cast completion. A cast copy can originate in a private zone
+/// belonging to someone other than the copy's owner (CR 112.2a, 707.12).
+pub struct CompletedCastOrigin {
+    pub caster: crate::PlayerId,
+    pub zone: crate::zone::Zone,
+    pub zone_owner: crate::PlayerId,
+}
+
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Debug, Clone, PartialEq, Eq, Default, TagKeyWalk)]
 pub struct OptionalCostsPaid {
     pub costs: Vec<(OptionalCostRef, u32)>,
@@ -1680,6 +1690,10 @@ pub struct OptionalCostsPaid {
     /// cannot establish the date of a known paid alternative cost.
     #[cfg_attr(feature = "serde", serde(default))]
     pub cast_payment_turn: Option<u32>,
+    /// Caster, origin zone, and the player whose card supplied that origin.
+    /// A resolving permanent retains this incarnation's completed cast.
+    #[cfg_attr(feature = "serde", serde(default, skip_serializing_if = "Option::is_none"))]
+    pub cast_origin: Option<CompletedCastOrigin>,
     /// The player whose main phase contained this cast. A copied spell has
     /// no cast event even though it retains kicker and other copied choices.
     #[cfg_attr(feature = "serde", serde(default))]
@@ -1696,6 +1710,7 @@ impl OptionalCostsPaid {
             payment_branch_choices: Vec::new(),
             cast_was_foretold: None,
             cast_payment_turn: None,
+            cast_origin: None,
             main_phase_caster: None,
         }
     }
@@ -1709,6 +1724,7 @@ impl OptionalCostsPaid {
             payment_branch_choices: Vec::new(),
             cast_was_foretold: None,
             cast_payment_turn: None,
+            cast_origin: None,
             main_phase_caster: None,
         }
     }
@@ -1837,6 +1853,7 @@ impl OptionalCostsPaid {
     /// CR 707.10 copies decisions and costs, but does not cast the copy.
     pub fn clear_uncopied_cast_facts(&mut self) {
         self.costs.retain(|(reference, _)| reference.kind != OptionalCostKind::CastDuringYourMainPhase);
+        self.cast_origin = None;
         self.main_phase_caster = None;
         self.cast_at_sorcery_timing = false;
         self.cast_was_foretold = Some(false);

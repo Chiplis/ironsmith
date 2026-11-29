@@ -111,3 +111,35 @@ fn turn_scoped_entry_replacement_text_preserves_cast_and_token_filters() {
         }
     }
 }
+
+#[test]
+fn entry_replacements_distinguish_uncast_creature_spell_copies_from_cast_card_copies() {
+    let bear = compile_to_runtime_definition("Bear", "Type: Creature — Bear\nPower/Toughness: 2/2", false).unwrap();
+    for (name, text) in [("Hallowed Moonlight", HALLOWED_MOONLIGHT), ("Mistcaller", MISTCALLER)] {
+        for definition in definitions(name, text) {
+            for was_cast in [false, true] {
+                let mut game = GameState::new(vec!["A".into(), "B".into()], 20);
+                let source = game.create_object_from_definition(&bear, A, Zone::Battlefield);
+                let original = game.create_object_from_definition(&bear, A, Zone::Exile);
+                let id = game.new_object_id();
+                let copy = ironsmith::Object::spell_copy_of(game.object(original).unwrap(), id, A);
+                let stable = copy.stable_id;
+                game.add_object(copy);
+                if was_cast {
+                    let origin = ironsmith::snapshot::ObjectSnapshot::from_object(game.object(original).unwrap(), &game);
+                    game.set_cast_origin_snapshot(id, origin);
+                }
+                game.push_to_stack(ironsmith::StackEntry::new(id, A));
+                let mut dm = SelectFirstDecisionMaker;
+                execute_effect(&mut game, &Effect::new(replacement(&definition)), &mut EffectContext::new(source, A, &mut dm)).unwrap();
+                ironsmith::game_loop::resolve_stack_entry(&mut game).unwrap();
+                let object = game.object(game.find_object_by_stable_id(stable).unwrap()).unwrap();
+                let expected = if name == "Hallowed Moonlight" && !was_cast { Zone::Exile } else { Zone::Battlefield };
+                assert_eq!(object.zone, expected, "{name}, was cast = {was_cast}");
+                if expected == Zone::Battlefield {
+                    assert_eq!(object.kind, ironsmith::ObjectKind::Token);
+                }
+            }
+        }
+    }
+}

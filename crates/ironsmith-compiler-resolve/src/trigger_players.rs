@@ -197,7 +197,7 @@ pub fn inferred_trigger_player_filter(trigger: &TriggerSpec) -> Option<PlayerFil
         TriggerSpec::PlayerSearchesLibrary(_) => Some(PlayerFilter::IteratedPlayer),
         TriggerSpec::PlayerShufflesLibrary { .. } => Some(PlayerFilter::IteratedPlayer),
         TriggerSpec::PlayerAddsManaFromSource { .. } | TriggerSpec::PlayerTapsForMana { .. } => Some(PlayerFilter::IteratedPlayer),
-        TriggerSpec::PlayerRollsToVisitAttractions { .. }
+        TriggerSpec::PlayerRollsPlanarDie { .. } | TriggerSpec::PlayerRollsToVisitAttractions { .. }
         | TriggerSpec::PlayerRollsResult { .. }
         | TriggerSpec::PlayerRollsResultMatching { .. }
         | TriggerSpec::PlayerRollsNthDie { .. }

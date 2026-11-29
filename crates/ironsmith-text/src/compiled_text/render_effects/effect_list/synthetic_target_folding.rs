@@ -226,7 +226,7 @@ fn value_references_identity(value: &Value, identity: &SyntheticTargetIdentity<'
         | Value::CountPlayersWithPoisonCountersAtLeast(player, _)
         | Value::PartySize(player)
         | Value::LifeTotal(player)
-        | Value::MaximumLifeTotal(player)
+        | Value::MaximumLifeTotal(player) | Value::MinimumLifeTotal(player)
         | Value::CountPlayersBelowHalfStartingLifeTotal(player)
         | Value::LifeTotalAsTurnBegan(player)
         | Value::LifeTotalDifference(player)
@@ -434,7 +434,8 @@ fn restriction_references_identity(
                 || object_filter_references_identity(recipients, identity)
         }
         Restriction::AttackTax(rule) => object_filter_references_identity(&rule.attackers, identity),
-        Restriction::PreventDamage
+        Restriction::SetSchemesInMotion
+        | Restriction::PreventDamage
         | Restriction::PreventCombatDamage
         | Restriction::AllDamageAsThoughWither
         | Restriction::AttackYouUnlessControllerPaysPerAttacker(..) => false,

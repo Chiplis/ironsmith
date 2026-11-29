@@ -205,7 +205,7 @@ fn fblthp_the_lost_draws_two_when_entering_from_or_cast_from_library() {
         "Mana cost: {1}{U}\nType: Legendary Creature — Homunculus\nPower/Toughness: 1/1\nWhen Fblthp enters, draw a card. If it entered from your library or was cast from your library, draw two cards instead.\nWhen Fblthp becomes the target of a spell, shuffle Fblthp into its owner's library.");
     let debug = format!("{definition:?}");
     assert!(debug.contains("TriggeringObjectEnteredFromZone(Library)"), "{debug}");
-    assert!(debug.contains("TriggeringObjectWasCastFromZone(Library)"), "{debug}");
+    assert!(debug.contains("zone: Library") && debug.contains("your_zone: true") && debug.contains("triggering_object: true"), "{debug}");
     let alice = PlayerId::from_index(0);
     for (origin, cast_origin, expected) in [
         (Zone::Hand, None, 1),

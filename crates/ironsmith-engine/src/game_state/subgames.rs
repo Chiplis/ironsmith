@@ -367,6 +367,7 @@ impl GameState {
 
         let default_life = starting_lives.get(&participants[0]).copied().unwrap_or(20);
         let mut child = GameState::new(names, default_life);
+        child.metadata.public_card_reveals = self.metadata.public_card_reveals.clone();
         child.set_random_seed(child_seed);
         child.set_commander_damage_loss_enabled(self.commander_damage_loss_enabled());
         child.set_commander_damage_loss_threshold(self.commander_damage_loss_threshold());
@@ -859,9 +860,9 @@ impl GameState {
         } = *frame;
         // CR 708.9 and 730.1a: finish the child's public reveals as the main
         // game resumes, before the child cards are shuffled into libraries.
-        let reveals = self.face_down_reveals(None);
+        let mut parent = parent;
+        parent.inherit_ending_game_reveals(self);
         *self = *parent;
-        self.publish_face_down_reveals(reveals);
         self.subgame_just_resumed = true;
 
         let mut returned_ids = Vec::with_capacity(returned.len());

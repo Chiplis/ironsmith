@@ -431,7 +431,7 @@ impl GameState {
         restarted.restart_starting_procedure_pending = true;
         // CR 728.1 ends the old game. Publish its disclosures before players
         // can interact with the new libraries.
-        restarted.publish_face_down_reveals(self.face_down_reveals(None));
+        restarted.inherit_ending_game_reveals(self);
         *self = restarted;
         exempt_new_ids
     }

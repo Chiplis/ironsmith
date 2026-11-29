@@ -468,6 +468,11 @@ impl EnterBattlefieldEvent {
 
         {
             let object = prospective.object_mut(self.object)?;
+            // CR 111.13 and 614.12. Entry replacements see the token a
+            // resolving permanent-spell copy will become.
+            if object.zone == Zone::Stack && object.kind == crate::object::ObjectKind::SpellCopy {
+                object.kind = crate::object::ObjectKind::Token;
+            }
             object.zone = Zone::Battlefield;
             object.attached_to = None;
             object.attachments.clear();
@@ -702,6 +707,13 @@ impl GameEventType for EnterBattlefieldEvent {
         // CR 616.1 / 110.2a: the permanent's controller chooses the order of
         // its entry replacements, and a permanent entering under a player's
         // control is controlled by that player.
+        if self.from == Some(Zone::Stack)
+            && let Some(spell) = game.object(self.object)
+            && spell.zone == Zone::Stack
+            && self.controller_override.is_none_or(|controller| controller == spell.initial_controller)
+        {
+            return game.controller_of(spell);
+        }
         if let Some(controller) = self.controller_override {
             return controller;
         }

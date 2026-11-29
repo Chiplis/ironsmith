@@ -7619,8 +7619,6 @@
     if let Some(register) =
         effect.downcast_ref::<crate::effects::RegisterFutureZoneReplacementEffect>()
     {
-        // A cast creature enters from the stack. The complementary set of
-        // origins is represented by the filter's five non-stack branches.
         if register.from_zone.is_none()
             && register.to_zone == Some(Zone::Battlefield)
             && register.replacement_zone == Zone::Exile
@@ -7630,20 +7628,11 @@
             && !register.link_exiled_to_source
             && !register.cast_this_way_surface
         {
-            let mut uncast_origins = ObjectFilter::creature();
-            uncast_origins.zone = None;
-            uncast_origins.nontoken = register.filter.nontoken;
-            uncast_origins.any_of = [
-                Zone::Hand,
-                Zone::Library,
-                Zone::Graveyard,
-                Zone::Exile,
-                Zone::Command,
-            ]
-            .into_iter()
-            .map(|zone| ObjectFilter::default().in_zone(zone))
-            .collect();
-            if register.filter == uncast_origins {
+            let mut uncast = ObjectFilter::creature();
+            uncast.zone = None;
+            uncast.nontoken = register.filter.nontoken;
+            uncast.not_cast = true;
+            if register.filter == uncast {
                 let creature = if register.filter.nontoken {
                     "a nontoken creature"
                 } else {
@@ -9395,10 +9384,19 @@
                 && grant_play_tagged.max_plays == Some(1)
             {
                 "one of those cards".to_string()
-            } else if grant_play_tagged.cast_pool_is_plural {
-                "those cards".to_string()
             } else {
-                "that card".to_string()
+                use ironsmith_core::GrantPlayTaggedObjectSurface as Surface;
+                let object = grant_play_tagged
+                    .surface
+                    .as_ref()
+                    .and_then(|surface| surface.object.as_ref());
+                match (grant_play_tagged.max_plays, object) {
+                    (None, Some(Surface::Them)) => "them",
+                    (None, Some(Surface::ThoseCards)) => "those cards",
+                    _ if grant_play_tagged.cast_pool_is_plural => "those cards",
+                    _ => "that card",
+                }
+                .to_string()
             }
         } else if grant_play_tagged.tag.as_str() == crate::tag::SOURCE_EXILED_TAG
             && grant_play_tagged.max_plays == Some(1)

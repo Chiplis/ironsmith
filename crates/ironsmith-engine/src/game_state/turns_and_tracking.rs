@@ -856,25 +856,27 @@ impl GameState {
         &mut self,
         snapshot: &crate::snapshot::ObjectSnapshot,
     ) {
-        for entry in &mut self.stack {
-            if entry.is_ability
-                && (entry.object_id == snapshot.object_id
-                    || entry
+        self.for_each_stack_mut(|stack| {
+            for entry in stack {
+                if entry.is_ability
+                    && (entry.object_id == snapshot.object_id
+                        || entry
+                            .source_snapshot
+                            .as_ref()
+                            .is_some_and(|source| source.object_id == snapshot.object_id))
+                    && entry
                         .source_snapshot
                         .as_ref()
-                        .is_some_and(|source| source.object_id == snapshot.object_id))
-                && entry
-                    .source_snapshot
-                    .as_ref()
-                    .is_none_or(|source| source.zone == snapshot.zone)
-            {
-                entry.source_stable_id = Some(snapshot.stable_id);
-                entry
-                    .source_name
-                    .get_or_insert_with(|| snapshot.name.clone());
-                entry.source_snapshot = Some(snapshot.clone());
+                        .is_none_or(|source| source.zone == snapshot.zone)
+                {
+                    entry.source_stable_id = Some(snapshot.stable_id);
+                    entry
+                        .source_name
+                        .get_or_insert_with(|| snapshot.name.clone());
+                    entry.source_snapshot = Some(snapshot.clone());
+                }
             }
-        }
+        });
         for entry in &mut self.effect_store.pending_trigger_entries {
             if (entry.source == snapshot.object_id
                 || entry
@@ -1122,7 +1124,6 @@ impl GameState {
         self.handle_planechase_player_departure(player, &removed_ids, departed_planar_faces);
         self.handle_vanguard_player_departure(player);
         self.handle_attraction_player_departure(player);
-        self.prune_grand_melee_stacks_for_departure(player, &removed_ids);
 
         // End every effect that gives the departing player control. Other
         // resolved continuous effects survive until their ordinary duration;
@@ -1317,47 +1318,12 @@ impl GameState {
         self.refresh_continuous_state()
             .map_err(crate::effects::ExecutionError::ContinuousDiscovery)?;
 
-        // Ability copies and other noncard stack objects controlled by the
-        // departing player cease to exist. A remaining card spell they control
-        // is exiled in the next step.
-        let remaining_stack_objects_controlled = self
-            .stack
-            .iter()
-            .filter(|entry| !entry.is_ability && entry.controller == player)
-            .map(|entry| entry.object_id)
-            .collect::<HashSet<_>>();
-        self.stack.retain(|entry| entry.controller != player);
-
-        // After control effects end, exile remaining battlefield/stack objects
-        // whose current controller is no longer in the game (including CR
-        // 800.4c's default-controller-already-left case).
-        let controlled_by_absent_player = self
-            .objects_map()
-            .values()
-            .filter(|object| matches!(object.zone, Zone::Battlefield | Zone::Stack))
-            .filter_map(|object| {
-                (remaining_stack_objects_controlled.contains(&object.id)
-                    || self
-                        .current_controller(object.id)
-                        .is_some_and(|controller| {
-                            !self
-                                .player(controller)
-                                .is_some_and(|candidate| candidate.is_in_game())
-                        }))
-                .then_some(object.id)
-            })
-            .collect::<Vec<_>>();
-        for object_id in controlled_by_absent_player {
-            let _ = self.move_object_by_game_rule(object_id, Zone::Exile);
-        }
-        let stack_object_ids = self
-            .objects_map()
-            .values()
-            .filter(|object| object.zone == Zone::Stack)
-            .map(|object| object.id)
-            .collect::<HashSet<_>>();
-        self.stack
-            .retain(|entry| entry.is_ability || stack_object_ids.contains(&entry.object_id));
+        // CR 800.4a applies to the controllers after control effects end.
+        // Ability entries are independent of the cards that supplied them.
+        self.for_each_stack_mut(|stack| {
+            stack.retain(|entry| !entry.is_ability || entry.controller != player);
+        });
+        self.remove_objects_controlled_by_departed_players(Some(player));
 
         // Remove future turn and per-player step state. An active player's turn
         // itself continues without that player (CR 800.4j); only priority moves.

@@ -383,13 +383,8 @@ fn parse_turn_history_intervening_predicate(
         &["you", "did", "not", "cast", "it", "from", "your", "hand"],
     ) {
         crate::word_claims::claim_tokens(tokens);
-        // Read exactly as the positive "you cast it from your hand": the
-        // source's own cast origin (Epochrasite's enters-with-counters
-        // replacement, Phage's self-enters trigger). Triggered-line lowering
-        // rebinds it to the entering object when that can be another object
-        // (Chainer, Nightmare Adept).
         return Ok(Some(PredicateAst::Not(Box::new(
-            PredicateAst::ThisSpellWasCastFromZone(Zone::Hand),
+            qualified_cast_origin(Zone::Hand, true, true, false),
         ))));
     }
     // "if it was cast using \"relocate\"": the triggering object's cast
@@ -470,7 +465,9 @@ fn parse_turn_history_intervening_predicate(
                     return Ok(Some(PredicateAst::Or(
                         Box::new(entered),
                         Box::new(PredicateAst::TurnHistory(
-                            TurnHistoryPredicateAst::TriggeringObjectWasCastFromZone(cast_zone),
+                            TurnHistoryPredicateAst::CastFromZone(ironsmith_core::value_model::CastOriginCondition {
+                                zone: cast_zone, your_zone: true, by_you: false, outside_zone: false, triggering_object: true,
+                            }),
                         )),
                     )));
                 }
@@ -2466,7 +2463,7 @@ fn is_life_total_comparison_value(value: &Value) -> bool {
         Value::LifeTotal(_)
         | Value::StartingLifeTotal(_)
         | Value::LastNotedLifeTotal
-        | Value::MaximumLifeTotal(_)
+        | Value::MaximumLifeTotal(_) | Value::MinimumLifeTotal(_)
         | Value::CountPlayersBelowHalfStartingLifeTotal(_) => true,
         Value::Add(left, right) | Value::Min(left, right) => {
             is_life_total_comparison_value(left) || is_life_total_comparison_value(right)
@@ -3540,22 +3537,32 @@ pub(super) fn parse_you_cast_source_from_shape(tokens: &[OwnedLexToken]) -> Opti
         return None;
     }
     let origin_clause = LexedClause::new(&origin_tokens[1..]);
-    if surface::exact(
-        origin_clause,
-        &["anywhere", "other", "than", "your", "hand"],
-    ) {
-        return Some(PredicateAst::ThisSpellWasCastFromNonHand);
+    parse_cast_origin_predicate(origin_clause, true)
+}
+
+fn parse_cast_origin_predicate(origin: LexedClause<'_>, by_you: bool) -> Option<PredicateAst> {
+    let words = origin.word_refs();
+    let outside_zone = words.starts_with(&["anywhere", "other", "than"]);
+    let location = if outside_zone { &words[3..] } else { words.as_slice() };
+    let your_zone = location.first() == Some(&"your");
+    if !by_you && !your_zone && !outside_zone {
+        return spell_cast_origin_zone_clause(origin).map(PredicateAst::ThisSpellWasCastFromZone);
     }
-    let origin_words = origin_clause.word_refs();
-    let zone = if origin_words.len() == 2 && origin_words[0] == "your" {
-        let zone = parse_zone_word(origin_words[1])?;
-        // "from your hand": the caster's own zone.
-        crate::word_claims::claim_words(&origin_words[..1]);
-        zone
-    } else {
-        spell_cast_origin_zone_clause(origin_clause)?
+    let zone = match location {
+        ["your" | "a" | "the", word] | [word] => parse_zone_word(word)?,
+        ["the", "command", "zone"] => Zone::Command,
+        _ => return None,
     };
-    Some(PredicateAst::ThisSpellWasCastFromZone(zone))
+    crate::word_claims::claim_tokens(origin.tokens());
+    Some(qualified_cast_origin(zone, by_you, your_zone, outside_zone))
+}
+
+fn qualified_cast_origin(zone: Zone, by_you: bool, your_zone: bool, outside_zone: bool) -> PredicateAst {
+    PredicateAst::TurnHistory(crate::cards::builders::TurnHistoryPredicateAst::CastFromZone(
+        ironsmith_core::value_model::CastOriginCondition {
+            zone, by_you, your_zone, outside_zone, triggering_object: false,
+        },
+    ))
 }
 
 pub(super) fn is_cast_action_clause(clause: LexedClause<'_>) -> bool {
@@ -3736,39 +3743,7 @@ pub(super) fn parse_this_spell_was_cast_from_shape(
         return None;
     }
     let origin_clause = matched.capture_clause_by_role(WinnowCaptureRole::Object, clause)?;
-    if pronoun_subject {
-        let origin_words = origin_clause.word_refs();
-        let zone = if origin_words.len() == 2 && origin_words[0] == "your" {
-            let zone = parse_zone_word(origin_words[1])?;
-            // "from your hand": the caster's own zone.
-            crate::word_claims::claim_words(&origin_words[..1]);
-            zone
-        } else {
-            spell_cast_origin_zone_clause(origin_clause)?
-        };
-        // Triggered-line lowering rewrites this into the triggering
-        // object's cast zone, exactly as for "this spell".
-        return Some(PredicateAst::ThisSpellWasCastFromZone(zone));
-    }
-    if surface::exact(
-        origin_clause,
-        &["anywhere", "other", "than", "your", "hand"],
-    ) {
-        return Some(PredicateAst::ThisSpellWasCastFromNonHand);
-    }
-    // "If this spell was cast from your hand" (Apex of Power, Transpose):
-    // the spell's own owner-relative origin (CR 601.2a), read exactly as the
-    // pronoun spelling above.
-    let origin_words = origin_clause.word_refs();
-    let zone = if origin_words.len() == 2 && origin_words[0] == "your" {
-        let zone = parse_zone_word(origin_words[1])?;
-        // "from your hand": the caster's own zone.
-        crate::word_claims::claim_words(&origin_words[..1]);
-        zone
-    } else {
-        spell_cast_origin_zone_clause(origin_clause)?
-    };
-    Some(PredicateAst::ThisSpellWasCastFromZone(zone))
+    parse_cast_origin_predicate(origin_clause, false)
 }
 
 pub(super) fn parse_no_spells_cast_last_turn_shape(

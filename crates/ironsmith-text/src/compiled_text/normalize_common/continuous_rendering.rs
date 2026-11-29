@@ -5689,6 +5689,7 @@ pub(crate) fn describe_until(until: &Until) -> String {
         ),
         Until::EndOfCombat => "until end of combat".to_string(),
         Until::EndOfCombatOnYourNextTurn => "until end of combat on your next turn".to_string(),
+        Until::APlayerPlaneswalks { .. } => "until a player planeswalks".to_string(),
         Until::AnyPlayerCastsCreatureSpell { .. } => {
             "until a player casts a creature spell".to_string()
         }
@@ -6833,6 +6834,7 @@ pub(crate) fn describe_restriction(restriction: &crate::effect::Restriction) -> 
                 )
             }
         }
+        crate::effect::Restriction::SetSchemesInMotion => "schemes can't be set in motion".to_string(),
         crate::effect::Restriction::PreventDamage => "damage can't be prevented".to_string(),
         crate::effect::Restriction::PreventCombatDamage => {
             "combat damage can't be prevented".to_string()

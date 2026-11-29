@@ -9,7 +9,7 @@ fn parse_trigger_roll_result_predicate(
     use crate::cards::builders::TriggerSpec;
     let trigger = crate::clause_support::parse_trigger_clause_lexed(trigger_tokens).ok()?;
     let player = match trigger {
-        TriggerSpec::PlayerRollsToVisitAttractions { player }
+        TriggerSpec::PlayerRollsPlanarDie { player } | TriggerSpec::PlayerRollsToVisitAttractions { player }
         | TriggerSpec::PlayerRollsDie { player, .. }
         | TriggerSpec::PlayerRollsResult { player, .. } => player,
         _ => return None,

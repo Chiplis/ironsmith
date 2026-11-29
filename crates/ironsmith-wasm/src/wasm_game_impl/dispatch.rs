@@ -42,14 +42,29 @@ fn combat_damage_snapshot_distinguishes_both_priority_windows() {
 }
 
 impl WasmGame {
+    fn committed_ids_including_hidden_components(&self) -> Vec<ObjectId> {
+        let mut ids = self.committed_object_ids();
+        for host in self.game.battlefield.iter() {
+            if let Some(group) = self.game.object(*host)
+                .and_then(|object| self.game.merged_permanent(object.stable_id))
+            {
+                ids.extend(group.components.iter().map(|c| c.object.id)
+                    .filter(|id| self.game.hidden_card_info(*id).is_some()));
+            }
+        }
+        ids.sort_unstable();
+        ids.dedup();
+        ids
+    }
+
     fn hidden_metadata_for_committed_object(&self, id: ObjectId) -> Option<HiddenCardMetadata> {
-        let object = self.game.object(id)?;
         let info = self.game.hidden_card_info(id)?;
+        let (_, zone) = self.game.hidden_card_physical_object(id)?;
         Some(HiddenCardMetadata {
             object_id: id.0,
             incarnation: info.incarnation,
             owner: info.owner.0,
-            zone: sync_zone_name(object.zone).to_string(),
+            zone: sync_zone_name(zone).to_string(),
             slot: info.slot,
             commitment: info.commitment.clone(),
             public_slot: info.public_slot,
@@ -70,15 +85,16 @@ impl WasmGame {
             "commanders": player.commanders.iter().map(|id| id.0).collect::<Vec<_>>(),
             "sideboard": player.sideboard.iter().map(|id| id.0).collect::<Vec<_>>(),
         })).collect::<Vec<_>>();
-        let objects = self.committed_object_ids().into_iter().filter_map(|id| {
-            let object = self.game.object(id)?;
+        let objects = self.committed_ids_including_hidden_components().into_iter().filter_map(|id| {
+            let (physical, zone) = self.game.hidden_card_physical_object(id)?;
+            let display_name = self.game.object(id).map_or("Hidden Card", |object| object.name.as_str());
             Some(serde_json::json!({
                 "id": id.0,
-                "stableId": object.stable_id.0.0,
-                "name": object.name.to_string(),
-                "originalCardName": object.card.and_then(|card| self.registry.get_by_id(card))
+                "stableId": physical.stable_id.0.0,
+                "name": display_name,
+                "originalCardName": physical.card.and_then(|card| self.registry.get_by_id(card))
                     .map(|definition| &definition.card.name),
-                "zone": sync_zone_name(object.zone),
+                "zone": sync_zone_name(zone),
                 "hiddenCard": self.hidden_metadata_for_committed_object(id),
             }))
         }).collect::<Vec<_>>();
@@ -91,14 +107,14 @@ impl WasmGame {
     // Read the committed game, including
     // proposed/resolving stack objects. Never substitute pending_decision_game.
     fn committed_hidden_metadata(&self, id: ObjectId) -> Option<HiddenCardMetadata> {
-        self.committed_object_ids().binary_search(&id).ok()?;
+        self.committed_ids_including_hidden_components().binary_search(&id).ok()?;
         self.hidden_metadata_for_committed_object(id)
     }
 
     fn committed_hidden_metadata_at_position(
         &self, owner: u8, position: u16, commitment: &str,
     ) -> Vec<HiddenCardMetadata> {
-        self.committed_object_ids().into_iter()
+        self.committed_ids_including_hidden_components().into_iter()
             .filter(|id| self.game.hidden_card_info(*id).is_some_and(|info| {
                 info.owner.0 == owner
                     && info.public_slot.unwrap_or(info.slot) == position
@@ -957,6 +973,41 @@ mod dispatch_tests {
         assert!(wasm.game.reveal_hidden_card_with_definition(id, &bolt).is_none());
         assert_eq!(wasm.game.object(id).unwrap().card, Some(jace.card.id));
         assert_eq!(wasm.game.object(id).unwrap().name, "Jace, the Mind Sculptor");
+    }
+
+    #[test]
+    fn hidden_openings_follow_both_physical_cards_in_a_mutated_permanent() {
+        let _id_counter_guard = crate::test_id_counter_guard();
+        for mutator_on_top in [true, false] {
+            let mut wasm = WasmGame::new();
+            wasm.initialize_empty_match(vec!["Alice".into(), "Bob".into()], 20, 1);
+            wasm.ensure_card_definitions_loaded(["Grizzly Bears", "Cloudpiercer"]);
+            let owner = PlayerId::from_index(0);
+            let host = wasm.game.create_hidden_card_placeholder(owner, Zone::Battlefield, 3, "ziffle:merge:3".into());
+            wasm.game.set_face_down(host);
+            let incoming = wasm.game.create_hidden_card_placeholder(owner, Zone::Stack, 4, "ziffle:merge:4".into());
+            let mutator = wasm.find_card_definition("Cloudpiercer").unwrap().clone();
+            wasm.game.reveal_hidden_card_with_definition(incoming, &mutator).unwrap();
+            wasm.game.merge_mutating_creature_spell(incoming, host, mutator_on_top).unwrap();
+            assert!(wasm.game.is_hidden_card_placeholder(host));
+            assert!(!wasm.hidden_object_viewable_by(host.0, 1));
+            assert!(wasm.hidden_object_viewable_by(incoming.0, 1));
+            let input = RevealHiddenPositionInput {
+                owner: 0, object_id: None, position: 3, original_slot: 3, card_name: "Grizzly Bears".into(),
+                position_commitment: Some("ziffle:merge:3".into()), commitment: Some("private-slot-3".into()),
+                recompute_decision: false,
+            };
+            let reveal = wasm.validate_hidden_position_reveal(&input).unwrap();
+            wasm.apply_validated_hidden_position_reveal(&reveal).unwrap();
+            assert_eq!(wasm.hidden_card_opening_export(host).unwrap().card, "Grizzly Bears");
+            assert_eq!(wasm.hidden_card_opening_export(incoming).unwrap().card, "Cloudpiercer");
+            let state = wasm.hidden_card_state();
+            for (id, expected) in [(host, "Grizzly Bears"), (incoming, "Cloudpiercer")] {
+                assert_eq!(wasm.committed_hidden_metadata(id).unwrap().zone, "battlefield");
+                let object = state["objects"].as_array().unwrap().iter().find(|o| o["id"] == id.0).unwrap();
+                assert_eq!(object["originalCardName"], expected);
+            }
+        }
     }
 
     #[test]
@@ -2718,10 +2769,10 @@ impl WasmGame {
             // A suspended draw has a new incarnation only in the decision
             // view. Open its retained physical card in the replay checkpoint;
             // the position/commitment checks below still authenticate it.
-            let object_id = if self.game.object(requested_id).is_some() { requested_id }
+            let object_id = if self.game.hidden_card_physical_object(requested_id).is_some() { requested_id }
                 else { self.pending_decision_game.as_deref()
-                    .and_then(|view| view.object(requested_id))
-                    .and_then(|object| self.game.find_object_by_stable_id(object.stable_id))
+                    .and_then(|view| view.hidden_card_physical_object(requested_id))
+                    .and_then(|(object, _)| self.game.find_object_by_stable_id(object.stable_id))
                     .unwrap_or(requested_id) };
             let Some(info) = self.game.hidden_card_info(object_id).cloned() else {
                 return Err(JsValue::from_str(
@@ -2824,7 +2875,7 @@ impl WasmGame {
             .find_card_definition(&input.card_name)
             .cloned()
             .ok_or_else(|| JsValue::from_str(&format!("unknown card name: {}", input.card_name)))?;
-        let Some(object) = self.game.object(object_id) else {
+        let Some((object, _)) = self.game.hidden_card_physical_object(object_id) else {
             return Err(JsValue::from_str(
                 "hidden ziffle object is not present in this engine",
             ));
@@ -2849,8 +2900,10 @@ impl WasmGame {
         &mut self, reveal: &ValidatedHiddenPositionReveal,
     ) -> Result<(), JsValue> {
         let viewer = self.perspective;
-        let public = self.game.object(reveal.object_id).is_some_and(|object| object.zone.is_public())
-            && !self.game.is_face_down(reveal.object_id) && !self.game.is_foretold(reveal.object_id);
+        let public = self.game.hidden_card_physical_object(reveal.object_id)
+            .is_some_and(|(_, zone)| zone.is_public())
+            && !self.game.physical_card_is_face_down(reveal.object_id)
+            && !self.game.is_foretold(reveal.object_id);
         let registry = &self.registry;
         let counters = snapshot_id_counters();
         let install = |checkpoint: &mut ReplayCheckpoint| -> Result<(), JsValue> {
@@ -3165,7 +3218,7 @@ impl WasmGame {
     pub fn hidden_card_open_state(&self, object_id: u64) -> Result<JsValue, JsValue> {
         let id = ObjectId::from_raw(object_id);
         let game = self.pending_decision_game.as_deref()
-            .filter(|game| game.object(id).is_some()).unwrap_or(&self.game);
+            .filter(|game| game.hidden_card_physical_object(id).is_some()).unwrap_or(&self.game);
         let info = game.hidden_card_info(id);
         #[derive(Serialize)]
         struct HiddenCardOpenState {
@@ -3177,14 +3230,14 @@ impl WasmGame {
             tracked: info.is_some(),
             owner: info.map(|info| info.owner.index() as u8),
             open: info.is_some()
-                && game.object(id).is_some_and(|object| object.card.is_some()),
+                && game.hidden_card_physical_object(id).is_some_and(|(object, _)| object.card.is_some()),
         };
         serde_wasm_bindgen::to_value(&state)
             .map_err(|e| JsValue::from_str(&format!("failed to serialize hidden card state: {e}")))
     }
 
     /// Whether the rules let `viewer` look at `object_id` in its current zone
-    /// (CR 406.3 / 708.5 / 722.4), independent of ownership. Mental-poker
+    /// (CR 315.7 / 406.3 / 708.5 / 724.4), independent of ownership. Mental-poker
     /// responders use this to decide whether a player may ask for an opening
     /// of a hidden card from visible state alone: an owner may not look at its
     /// own card an opponent exiled face down (Gonti, Praetor's Grasp), nor at
@@ -3193,7 +3246,7 @@ impl WasmGame {
     pub fn hidden_object_viewable_by(&self, object_id: u64, viewer: u8) -> bool {
         let id = ObjectId::from_raw(object_id);
         let game = self.pending_decision_game.as_deref()
-            .filter(|game| game.object(id).is_some()).unwrap_or(&self.game);
+            .filter(|game| game.hidden_card_physical_object(id).is_some()).unwrap_or(&self.game);
         crate::hidden_object_viewable_by_player(
             game,
             id,
@@ -3564,12 +3617,12 @@ impl WasmGame {
         object_id: ObjectId,
     ) -> Result<HiddenCardOpeningExport, JsValue> {
         let game = self.pending_decision_game.as_deref()
-            .filter(|game| game.object(object_id).is_some()).unwrap_or(&self.game);
+            .filter(|game| game.hidden_card_physical_object(object_id).is_some()).unwrap_or(&self.game);
         let info = game
             .hidden_card_info(object_id)
             .ok_or_else(|| JsValue::from_str("object is not tracked as a hidden card"))?;
-        let object = game
-            .object(object_id)
+        let (object, _) = game
+            .hidden_card_physical_object(object_id)
             .ok_or_else(|| JsValue::from_str("hidden card object is not present"))?;
         let Some(card_id) = object.card else {
             return Err(JsValue::from_str("hidden card is not open in this engine"));
@@ -3902,9 +3955,7 @@ impl WasmGame {
         let game = self.pending_decision_game.as_deref()
             .filter(|game| game.object(object_id).is_some()).unwrap_or(&self.game);
         if game.is_face_down_conspiracy(object_id)
-            && game
-                .object(object_id)
-                .is_some_and(|object| object.owner != self.perspective)
+            && !game.physical_card_viewable_by(object_id, self.perspective)
         {
             return Err(JsValue::from_str(
                 "a face-down conspiracy may be inspected only by its controller",

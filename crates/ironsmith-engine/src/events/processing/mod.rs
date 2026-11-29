@@ -538,6 +538,9 @@ fn build_enter_as_copy_effects_for_spec(
             return;
         };
         let mut prospective = entering.clone();
+        if entering.zone == Zone::Stack && entering.kind == crate::object::ObjectKind::SpellCopy {
+            prospective.kind = crate::object::ObjectKind::Token;
+        }
         prospective.zone = Zone::Battlefield;
         if !affected_filter.matches(&prospective, &filter_ctx, game) {
             return;

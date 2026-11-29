@@ -40,7 +40,7 @@ pub fn parse_life_total_quantity_words(words: &[&str]) -> Option<(Value, usize)>
     }
     if matches!(
         words.get(offset..offset + 4),
-        Some(["highest" | "greatest", "life", "total", "among"])
+        Some(["highest" | "greatest" | "lowest", "life", "total", "among"])
     ) {
         let scope = words.get(offset + 4..)?;
         let (players, used) = if scope.starts_with(&["your", "opponents"]) {
@@ -52,7 +52,12 @@ pub fn parse_life_total_quantity_words(words: &[&str]) -> Option<(Value, usize)>
         } else {
             return None;
         };
-        return Some((Value::MaximumLifeTotal(players), offset + 4 + used));
+        let extremum = if words[offset] == "lowest" {
+            Value::MinimumLifeTotal(players)
+        } else {
+            Value::MaximumLifeTotal(players)
+        };
+        return Some((extremum, offset + 4 + used));
     }
     if matches!(words.get(offset..offset + 2), Some(["number", "of"])) {
         let players = match words.get(offset + 2) {

@@ -816,6 +816,7 @@ fn parse_cant_restriction_clause_unclaimed(
                 Restriction::draw_extra_cards(player)
             }
             GlobalCantRestrictionFact::PreventDamage => Restriction::prevent_damage(),
+            GlobalCantRestrictionFact::SetSchemesInMotion => Restriction::SetSchemesInMotion,
             GlobalCantRestrictionFact::LoseGame(player) => Restriction::lose_game(player),
             GlobalCantRestrictionFact::WinGame(player) => Restriction::win_game(player),
             GlobalCantRestrictionFact::ChangeLifeTotal(player) => {

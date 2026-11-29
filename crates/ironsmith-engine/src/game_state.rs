@@ -417,6 +417,14 @@ pub struct UiEffectEvent {
     pub text: Option<String>,
 }
 
+/// A public disclosure of a physical face-down card, retained across game boundaries.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PublicCardReveal {
+    pub player: PlayerId,
+    pub stable_id: StableId,
+    pub name: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HiddenCardInfo {
     /// Public zone-change generation within this cryptographic identity.
@@ -475,6 +483,8 @@ struct MetadataStateStore {
     next_ui_zone_transition_id: u64,
     ui_effect_events: im::Vector<UiEffectEvent>,
     next_ui_effect_event_id: u64,
+    public_card_reveals: im::Vector<PublicCardReveal>,
+    end_reveals_published: Option<im::HashSet<StableId>>,
     provenance_graph: ProvenanceGraph,
 }
 
@@ -2986,6 +2996,7 @@ pub struct CantEffectTracker {
     /// Whether damage prevention is globally disabled.
     /// Example: Leyline of Punishment, Everlasting Torment
     pub damage_cant_be_prevented: bool,
+    pub schemes_cant_be_set_in_motion: bool,
     /// Whether prevention is disabled specifically for combat damage.
     pub combat_damage_cant_be_prevented: bool,
     /// Whether all damage is dealt as though its source had wither
@@ -3399,6 +3410,8 @@ impl RestrictionEffectInstance {
         }
 
         match self.duration {
+            crate::effect::Until::APlayerPlaneswalks { planeswalks_observed } =>
+                game.planeswalk_count().unwrap_or_default() == planeswalks_observed,
             crate::effect::Until::OpponentsNextTurn => !(current_turn > self.expires_end_of_turn
                 && game.active_players().iter().any(|player| game.are_opponents(self.controller, *player))),
             crate::effect::Until::YourNextTurn | crate::effect::Until::PlayersNextTurn { .. } => {
@@ -3973,6 +3986,7 @@ impl CantEffectTracker {
         self.cant_have_counter_types_removed
             .extend(other.cant_have_counter_types_removed);
         self.damage_cant_be_prevented |= other.damage_cant_be_prevented;
+        self.schemes_cant_be_set_in_motion |= other.schemes_cant_be_set_in_motion;
         self.combat_damage_cant_be_prevented |= other.combat_damage_cant_be_prevented;
         self.all_damage_as_though_wither |= other.all_damage_as_though_wither;
         self.source_damage_cant_be_prevented
@@ -4101,6 +4115,7 @@ impl CantEffectTracker {
         self.cant_have_counter_types_placed.clear();
         self.cant_have_counter_types_removed.clear();
         self.damage_cant_be_prevented = false;
+        self.schemes_cant_be_set_in_motion = false;
         self.combat_damage_cant_be_prevented = false;
         self.all_damage_as_though_wither = false;
         self.source_damage_cant_be_prevented.clear();
@@ -6578,6 +6593,8 @@ impl GameState {
                 next_ui_zone_transition_id: 0,
                 ui_effect_events: im::Vector::new(),
                 next_ui_effect_event_id: 0,
+                public_card_reveals: im::Vector::new(),
+                end_reveals_published: None,
                 provenance_graph: ProvenanceGraph::new(),
             },
             mutation_revision: 0,
@@ -8628,7 +8645,7 @@ impl GameState {
             // Tapping a source and adding mana changes no life total.
             | crate::effect::Value::LifeTotal(_)
             | crate::effect::Value::StartingLifeTotal(_)
-            | crate::effect::Value::MaximumLifeTotal(_) => false,
+            | crate::effect::Value::MaximumLifeTotal(_) | crate::effect::Value::MinimumLifeTotal(_) => false,
             crate::effect::Value::SurfaceHinted { value, .. }
             | crate::effect::Value::Scaled(value, _)
             | crate::effect::Value::DividedRoundedDown(value, _)
@@ -9134,7 +9151,7 @@ impl GameState {
             | crate::effect::Value::CountPlayersWithPoisonCountersAtLeast(player, _)
             | crate::effect::Value::PartySize(player)
             | crate::effect::Value::LifeTotal(player)
-            | crate::effect::Value::MaximumLifeTotal(player)
+            | crate::effect::Value::MaximumLifeTotal(player) | crate::effect::Value::MinimumLifeTotal(player)
             | crate::effect::Value::CountPlayersBelowHalfStartingLifeTotal(player)
             | crate::effect::Value::LifeTotalDifference(player)
             | crate::effect::Value::UnspentMana(player)
@@ -9957,6 +9974,12 @@ impl GameState {
         starts_next_turn_of: Option<PlayerId>,
         tagged_objects: HashMap<crate::tag::TagKey, Vec<ObjectSnapshot>>,
     ) {
+        let duration = match duration {
+            crate::effect::Until::APlayerPlaneswalks { .. } => crate::effect::Until::APlayerPlaneswalks {
+                planeswalks_observed: self.planeswalk_count().unwrap_or_default(),
+            },
+            other => other,
+        };
         let expires_end_of_turn = if starts_next_turn_of.is_some()
             && matches!(&duration, crate::effect::Until::EndOfTurn)
         {
@@ -11734,16 +11757,13 @@ impl GameState {
         target: Option<crate::events::DamageTarget>,
         source_snapshot: Option<&crate::snapshot::ObjectSnapshot>,
     ) -> bool {
-        let mut context = self
+        let context = self
             .filter_context_for(rule.controller, rule.host)
             .with_iterated_player(rule.iterated_player)
             .with_tagged_objects(&rule.tagged_objects);
         let source_matches = if let Some(object) =
             self.object(source).filter(|_| !self.is_phased_out(source))
         {
-            // A resolving spell may already be popped from the stack's
-            // entry list while its card remains in the stack zone.
-            context.caster = Some(self.controller_of(object));
             rule.sources.matches(object, &context, self)
         } else {
             source_snapshot.is_some_and(|snapshot| {
@@ -12271,7 +12291,7 @@ impl GameState {
         self.bump_mutation_revision();
         let zone = object.zone;
         let id = object.id;
-        let owner = object.owner;
+        let owner = object.cast_zone_holder();
         let stable_id = object.stable_id;
 
         self.next_object_id = self.next_object_id.max(id.0.saturating_add(1));
@@ -12685,7 +12705,7 @@ impl GameState {
 
     pub fn is_hidden_card_placeholder(&self, id: ObjectId) -> bool {
         self.auxiliary_tracking.hidden_cards.contains_key(&id)
-            && self.object(id).is_some_and(|object| object.card.is_none())
+            && self.hidden_card_physical_object(id).is_some_and(|(object, _)| object.card.is_none())
     }
 
     pub fn reveal_hidden_card_with_definition(
@@ -12694,8 +12714,7 @@ impl GameState {
         def: &crate::cards::CardDefinition,
     ) -> Option<HiddenCardInfo> {
         let info = self.auxiliary_tracking.hidden_cards.get(&id)?.clone();
-        let object = self.object(id)?;
-        let zone = object.zone;
+        let (object, zone) = self.hidden_card_physical_object(id)?;
         if let Some(physical_card) = object.card {
             if physical_card != def.card.id {
                 return None;
@@ -12709,19 +12728,32 @@ impl GameState {
         self.register_card_subtypes(&def.card);
         self.prime_linked_face_definitions(def);
         let handles = self.object_store.shared_handles_for_definition(def);
-        let object = self.object_mut(id)?;
-        // Learning a face-down object's identity (privately or publicly) does
-        // not turn it face up: keep the face-down overlay, its public
-        // characteristics and counters, and store the printed card for when it
-        // is turned face up (CR 708.2, 708.8).
-        if !object.learn_face_down_identity_with_shared(def, &handles) {
-            object.apply_card_definition_with_shared(def, &handles);
-            if zone == Zone::Battlefield
-                && let Some(loyalty) = object.base_loyalty
-                && loyalty > 0
-            {
-                object.add_counters(crate::object::CounterType::Loyalty, loyalty);
+        if let Some((stable, index)) = self.merged_component_location(id) {
+            let permanent = self.find_object_by_stable_id(stable)?;
+            let component = &mut self.commander_tracking_mut().merged_permanents.get_mut(&stable)?.components[index];
+            if !component.object.learn_face_down_identity_with_shared(def, &handles) {
+                component.object.apply_card_definition_with_shared(def, &handles);
             }
+            component.destination_object.apply_card_definition_with_shared(def, &handles);
+            self.refresh_merged_permanent_characteristics(permanent);
+        } else {
+            let object = self.object_mut(id)?;
+            // Learning a face-down object's identity (privately or publicly) does
+            // not turn it face up: keep the face-down overlay, its public
+            // characteristics and counters, and store the printed card for when it
+            // is turned face up (CR 708.2, 708.8).
+            if !object.learn_face_down_identity_with_shared(def, &handles) {
+                object.apply_card_definition_with_shared(def, &handles);
+                if zone == Zone::Battlefield
+                    && let Some(loyalty) = object.base_loyalty
+                    && loyalty > 0
+                {
+                    object.add_counters(crate::object::CounterType::Loyalty, loyalty);
+                }
+            }
+        }
+        if self.metadata.end_reveals_published.is_some() {
+            self.reveal_face_down_objects_at_game_end();
         }
         self.mark_continuous_state_dirty();
         Some(info)

@@ -1606,6 +1606,10 @@ impl Trigger {
     }
 
     /// Create a "whenever [player] rolls [result]" trigger.
+    pub fn player_rolls_planar_die(player: PlayerFilter) -> Self {
+        Self::new(other::PlayerRollsPlanarDieTrigger(player))
+    }
+
     pub fn player_rolls_to_visit_attractions(player: PlayerFilter) -> Self {
         Self::new(PlayerRollsDieTrigger::for_attraction_visit(player))
     }

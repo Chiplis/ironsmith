@@ -67,7 +67,7 @@ fn assert_cluster(cases: &[(&str, &[&str])]) {
 #[test]
 fn negated_copulas_deny_the_positive_reading() {
     assert_cluster(&[
-        ("Twinned Vision", &["Not(", "ThisSpellWasCastFromZone(Hand)"]),
+        ("Twinned Vision", &["Not(", "CastFromZone(CastOriginCondition", "zone: Hand", "your_zone: true", "by_you: false"]),
         ("Sphinx of Lost Truths", &["Not(", "Kicked"]),
         ("Court of Vantress", &["Not(", "PlayerIsMonarch"]),
         ("Dose of Dawnglow", &["Not("]),
@@ -78,8 +78,8 @@ fn negated_copulas_deny_the_positive_reading() {
 #[test]
 fn this_spell_cast_from_your_hand_is_the_hand_origin() {
     assert_cluster(&[
-        ("Apex of Power", &["ThisSpellWasCastFromZone(Hand)"]),
-        ("Transpose", &["ThisSpellWasCastFromZone(Hand)"]),
+        ("Apex of Power", &["CastFromZone(CastOriginCondition", "zone: Hand", "your_zone: true", "by_you: false"]),
+        ("Transpose", &["CastFromZone(CastOriginCondition", "zone: Hand", "your_zone: true", "by_you: false"]),
     ]);
 }
 

@@ -270,10 +270,15 @@ impl<'a> ObjectSubject<'a> {
             Self::Snapshot(snapshot) => snapshot_matches_subtype(snapshot, subtype, game),
         }
     }
-    pub(super) fn cast_player(self, entry: Option<&StackEntry>) -> Option<PlayerId> {
+    pub(super) fn cast_player(self, game: &GameState, entry: Option<&StackEntry>) -> Option<PlayerId> {
+        if entry.is_some_and(|entry| entry.is_ability) { return None; }
         match self {
-            Self::Live(_) => entry.map(|entry| entry.controller),
-            Self::Snapshot(snapshot) => Some(snapshot.controller),
+            Self::Live(object) => game.stack_cast(object).map(|(caster, _)| caster),
+            Self::Snapshot(snapshot) => snapshot.stack_cast.map(|(caster, _)| caster)
+                .or_else(|| game.turn_store.turn_history.spell_caster_this_turn(snapshot.object_id))
+                .or_else(|| game.object(snapshot.object_id).and_then(|object| game.stack_cast(object).map(|(caster, _)| caster)))
+                // Older card snapshots predate the separate caster field.
+                .or_else(|| snapshot.cast_order_this_turn.map(|_| snapshot.controller)),
         }
     }
     pub(super) fn source_power(
@@ -408,12 +413,11 @@ impl<'a> ObjectSubject<'a> {
         game: &GameState,
         entry: Option<&StackEntry>,
         ctx: &FilterContext,
-        exclude: bool,
     ) -> Option<Zone> {
         match self {
             Self::Live(object) => {
                 entry
-                    .and_then(|entry| stack_spell_cast_origin_zone(object, entry))
+                    .and_then(|entry| stack_spell_cast_origin_zone(game, object, entry))
                     .or_else(|| {
                         // A casting preview uses a stack-shaped copy while the
                         // actual card remains in its hand/graveyard/exile/etc.
@@ -427,18 +431,16 @@ impl<'a> ObjectSubject<'a> {
                     })
             }
             Self::Snapshot(snapshot) => {
-                if exclude && snapshot.kind == ObjectKind::SpellCopy {
-                    return None;
-                }
-                game.cast_origin_snapshot(snapshot.object_id)
-                    .map(|origin| origin.zone)
+                snapshot.stack_cast.map(|(_, zone)| zone)
+                    .or_else(|| game.cast_origin_snapshot(snapshot.object_id).map(|origin| origin.zone))
+                    .or_else(|| game.turn_store.turn_history.spell_cast_event_this_turn(snapshot.object_id).map(|event| event.from_zone))
                     .or_else(|| {
                         let object = game.object(snapshot.object_id)?;
                         let entry = game
                             .stack
                             .iter()
                             .find(|entry| entry.object_id == snapshot.object_id)?;
-                        stack_spell_cast_origin_zone(object, entry)
+                        stack_spell_cast_origin_zone(game, object, entry)
                     })
             }
         }
@@ -544,16 +546,35 @@ impl<'a> ObjectSubject<'a> {
                             .turn_history
                             .spell_cast_order(self.object_id())
                             .is_some()))
-                && self.cast_origin(game, entry, ctx, false) == Some(zone);
+                && self.cast_origin(game, entry, ctx) == Some(zone);
             if !live_stack_entry && !cast_from_zone {
                 return None;
             }
         }
-        if let Some(zone) = filter.excluded_cast_origin_zone
-            && (self.zone() != Zone::Stack
-                || self.cast_origin(game, entry, ctx, true) == Some(zone))
-        {
-            return None;
+        if filter.cast_origin_zone_owner.is_some() || filter.excluded_cast_origin_zone.is_some() {
+            let (cast, proposed_zone_owner) = match self {
+                Self::Live(object) => (object.optional_costs_paid.cast_origin, object.cast_copy_zone_owner),
+                Self::Snapshot(snapshot) => (snapshot.optional_costs_paid.cast_origin, None),
+            };
+            let holder = cast.map(|cast| cast.zone_owner).or(proposed_zone_owner).unwrap_or(self.owner());
+            let caster = cast.map(|cast| cast.caster).or(ctx.caster);
+            if let Some(scope) = &filter.cast_origin_zone_owner
+                && !scope.matches_player(holder, &ctx.clone().with_iterated_player(caster))
+            {
+                return None;
+            }
+            if let Some(excluded) = filter.excluded_cast_origin_zone {
+                let entering_permanent = self.zone() == Zone::Battlefield && filter.zone == Some(Zone::Battlefield);
+                if self.zone() != Zone::Stack && !entering_permanent && ctx.prospective_cast != Some(self.object_id()) {
+                    return None;
+                }
+                let zone = cast.map(|cast| cast.zone).or_else(|| self.cast_origin(game, entry, ctx));
+                if zone == Some(excluded) && filter.excluded_cast_zone_owner.is_none_or(|scope|
+                    scope.matches(holder, ctx.you, caster, self.owner()))
+                {
+                    return None;
+                }
+            }
         }
         if let Some(kind) = filter.stack_kind {
             if let Some(entry) = entry {

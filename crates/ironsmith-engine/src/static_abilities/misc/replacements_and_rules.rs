@@ -333,22 +333,10 @@ impl DamageAmountReplacementMatcher {
             .game
             .damage_source_color_snapshot(damage.source, ctx.event_source_snapshot)
         {
-            let filter_ctx = if colorless.zone == Zone::Stack {
-                ctx.filter_ctx.clone().with_caster(Some(colorless.controller))
-            } else {
-                ctx.filter_ctx.clone()
-            };
-            return self.source_filter.matches_snapshot(&colorless, &filter_ctx, ctx.game);
+            return self.source_filter.matches_snapshot(&colorless, &ctx.filter_ctx, ctx.game);
         }
         if let Some(source) = ctx.game.object(damage.source).filter(|_| !ctx.game.is_phased_out(damage.source)) {
-            let filter_ctx = if source.zone == Zone::Stack {
-                ctx.filter_ctx
-                    .clone()
-                    .with_caster(ctx.game.current_controller(damage.source))
-            } else {
-                ctx.filter_ctx.clone()
-            };
-            return self.source_filter.matches(source, &filter_ctx, ctx.game);
+            return self.source_filter.matches(source, &ctx.filter_ctx, ctx.game);
         }
         let Some(snapshot) = ctx.event_source_snapshot
             .filter(|snapshot| snapshot.object_id == damage.source)
@@ -362,12 +350,7 @@ impl DamageAmountReplacementMatcher {
             );
             return false;
         };
-        let filter_ctx = if snapshot.zone == Zone::Stack {
-            ctx.filter_ctx.clone().with_caster(Some(snapshot.controller))
-        } else {
-            ctx.filter_ctx.clone()
-        };
-        self.source_filter.matches_snapshot(snapshot, &filter_ctx, ctx.game)
+        self.source_filter.matches_snapshot(snapshot, &ctx.filter_ctx, ctx.game)
     }
 
     fn target_matches(
@@ -3546,11 +3529,7 @@ impl ReplacementMatcher for WouldGoToGraveyardFromAnywhereMatcher {
                 }
                 if let Some(snapshot) = zone_change.snapshot.as_ref().or(ctx.event_source_snapshot)
                 {
-                    let mut filter_ctx = ctx.filter_ctx.clone();
-                    filter_ctx.caster.get_or_insert(snapshot.controller);
-                    return self
-                        .filter
-                        .matches_snapshot(snapshot, &filter_ctx, ctx.game);
+                    return self.filter.matches_snapshot(snapshot, &ctx.filter_ctx, ctx.game);
                 }
                 zone_change
                     .objects
@@ -4107,8 +4086,7 @@ impl StaticAbilityKind for RedirectWouldEnterReplacement {
     }
 }
 
-/// A would-enter matcher that can additionally require the object not to be
-/// entering from the stack ("and it wasn't cast").
+/// A would-enter matcher that can also check the incoming spell's casting history.
 #[derive(Debug, Clone)]
 struct WouldEnterFromZoneMatcher {
     enter_matcher: crate::events::zones::matchers::WouldEnterBattlefieldMatcher,
@@ -4142,11 +4120,10 @@ impl WouldEnterFromZoneMatcher {
         if from != Some(Zone::Stack) {
             return true;
         }
-        // "or no mana was spent to cast it" (Primeval Spawn).
-        self.or_no_mana_spent
-            && object
-                .and_then(|object| game.object(object))
-                .is_some_and(|object| object.mana_spent_to_cast.total() == 0)
+        object.and_then(|id| game.object(id)).is_some_and(|object| {
+            game.stack_cast(object).is_none()
+                || (self.or_no_mana_spent && object.mana_spent_to_cast.total() == 0)
+        })
     }
 }
 

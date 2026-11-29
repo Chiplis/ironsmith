@@ -30,6 +30,14 @@ pub struct SpellCastEvent {
 }
 
 impl SpellCastEvent {
+    pub(crate) fn origin_zone_owner(&self, game: &GameState) -> Option<PlayerId> {
+        self.snapshot.as_ref()
+            .map(|snapshot| snapshot.optional_costs_paid.cast_origin.map_or(snapshot.owner, |cast| cast.zone_owner))
+            .or_else(|| game.object(self.spell).map(|object| {
+                object.optional_costs_paid.cast_origin.map_or_else(|| object.cast_zone_holder(), |cast| cast.zone_owner)
+            }))
+    }
+
     pub fn with_targets(mut self, targets: Vec<Target>) -> Self {
         self.targets = Some(targets);
         self

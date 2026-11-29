@@ -73,7 +73,7 @@ pub use player_coin_flip_result::PlayerCoinFlipResultTrigger;
 pub use player_gives_gift::PlayerGivesGiftTrigger;
 pub use player_plays_land::PlayerPlaysLandTrigger;
 pub use player_reveals_card::PlayerRevealsCardTrigger;
-pub use player_rolls_die::PlayerRollsDieTrigger;
+pub use player_rolls_die::{PlayerRollsDieTrigger, PlayerRollsPlanarDieTrigger};
 pub use player_rolls_result::{PlayerRollsHighestNaturalResultTrigger, PlayerRollsResultTrigger};
 pub use player_sacrifices::PlayerSacrificesTrigger;
 pub use player_searches_library::PlayerSearchesLibraryTrigger;

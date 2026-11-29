@@ -1116,27 +1116,7 @@ pub fn parse_spell_activity_trigger(
                         return None;
                     }
                     let mut filter = ObjectFilter::spell().in_zone(zone);
-                    match filter_facts.owner {
-                        Some(SpellOwnerSurface::SubjectActor) => {
-                            filter.owner = Some(actor.clone());
-                        }
-                        // `their` agrees with the actor already carried by
-                        // SpellCast. Preserve that correlation when the
-                        // actor is a concrete relative player class. An
-                        // unconstrained `a player` remains on SpellCast
-                        // because ObjectFilter cannot bind an arbitrary
-                        // actor identity on its own.
-                        Some(SpellOwnerSurface::SubjectActorPronoun)
-                            if !matches!(actor, PlayerFilter::Any) =>
-                        {
-                            filter.owner = Some(actor.clone());
-                        }
-                        Some(SpellOwnerSurface::SubjectActorPronoun) => {}
-                        Some(SpellOwnerSurface::Opponent) => {
-                            filter.owner = Some(PlayerFilter::Opponent);
-                        }
-                        None => {}
-                    }
+                    filter.cast_origin_zone_owner = filter_facts.owner.map(SpellOwnerSurface::zone_owner);
                     Some(filter)
                 };
                 if filter_facts.chosen_color_qualifier {
@@ -1208,21 +1188,9 @@ pub fn parse_spell_activity_trigger(
                         }
                         if let Some(origin_filter) = parse_spell_origin_zone_filter() {
                             filter.zone = origin_filter.zone;
-                            if matches!(
-                                filter_facts.owner,
-                                Some(SpellOwnerSurface::SubjectActorPronoun)
-                            ) && matches!(actor, PlayerFilter::Any)
-                            {
-                                // The generic object-filter parser has no
-                                // trigger actor and interprets `their` as an
-                                // opponent possessive. At this boundary the
-                                // casting actor is already typed by
-                                // SpellCast, so clear the redundant owner
-                                // constraint instead of inventing an
-                                // IteratedPlayer binding.
+                            filter.cast_origin_zone_owner = origin_filter.cast_origin_zone_owner.clone();
+                            if filter.cast_origin_zone_owner.is_some() && !filter_words.contains(&"own") {
                                 filter.owner = None;
-                            } else if filter.owner.is_none() {
-                                filter.owner = origin_filter.owner.clone();
                             }
                         }
                         Ok(Some(filter))
@@ -2417,7 +2385,7 @@ mod typed_trigger_subject_migration_tests {
 
         assert_eq!(caster, PlayerFilter::You);
         assert_eq!(filter.zone, Some(Zone::Graveyard), "{filter:#?}");
-        assert_eq!(filter.owner, Some(PlayerFilter::You), "{filter:#?}");
+        assert_eq!(filter.cast_origin_zone_owner, Some(PlayerFilter::You), "{filter:#?}");
     }
 
     #[test]
@@ -2473,6 +2441,7 @@ mod typed_trigger_subject_migration_tests {
         };
         assert_eq!(caster, PlayerFilter::Any);
         assert_eq!(filter.zone, Some(Zone::Hand));
+        assert_eq!(filter.cast_origin_zone_owner, Some(PlayerFilter::IteratedPlayer));
         assert_eq!(filter.owner, None);
     }
 

@@ -404,7 +404,7 @@ pub fn trigger_die_event_grouped(trigger: &TriggerSpec) -> Option<bool> {
     match trigger {
         TriggerSpec::WithIntro { trigger, .. } | TriggerSpec::ConditionQualified { trigger, .. } => trigger_die_event_grouped(trigger),
         TriggerSpec::PlayerRollsDie { one_or_more, .. } => Some(*one_or_more),
-        TriggerSpec::PlayerRollsToVisitAttractions { .. } | TriggerSpec::PlayerRollsResult { .. }
+        TriggerSpec::PlayerRollsPlanarDie { .. } | TriggerSpec::PlayerRollsToVisitAttractions { .. } | TriggerSpec::PlayerRollsResult { .. }
         | TriggerSpec::PlayerRollsResultMatching { .. } | TriggerSpec::PlayerRollsHighestNaturalResult { .. } => Some(false),
         TriggerSpec::Either(a,b) => { let a = trigger_die_event_grouped(a)?; (trigger_die_event_grouped(b) == Some(a)).then_some(a) }
         _ => None,

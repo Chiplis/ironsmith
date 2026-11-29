@@ -3872,9 +3872,9 @@ pub(super) fn rewrite_lexed_swindlers_scheme_trigger_keeps_opponent_hand_reveal_
     assert_eq!(caster, &PlayerFilter::Opponent);
     assert_eq!(filter.zone, Some(Zone::Hand), "{filter:#?}");
     assert_eq!(
-        filter.owner,
-        Some(PlayerFilter::Opponent),
-        "the cast-origin owner should mirror the typed opponent caster: {filter:#?}"
+        filter.cast_origin_zone_owner,
+        Some(PlayerFilter::IteratedPlayer),
+        "the spell must come from this opponent’s own hand: {filter:#?}"
     );
     let debug = format!("{parsed:#?}");
 

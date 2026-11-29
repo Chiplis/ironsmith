@@ -576,6 +576,7 @@ pub(crate) fn interpret_trigger_model(
         TriggerKind::PlayerTapsForMana { player, filter } => {
             crate::triggers::Trigger::player_taps_for_mana(player, filter)
         }
+        TriggerKind::PlayerRollsPlanarDie { player } => crate::triggers::Trigger::player_rolls_planar_die(player),
         TriggerKind::PlayerRollsToVisitAttractions { player } => {
             crate::triggers::Trigger::player_rolls_to_visit_attractions(player)
         }

@@ -1097,6 +1097,9 @@ pub fn resolve_condition_from_predicate(
             TurnHistoryPredicateAst::TriggeringObjectWasCastByController => {
                 ironsmith_core::TurnHistoryCondition::TriggeringObjectWasCastByController
             }
+            TurnHistoryPredicateAst::CastFromZone(origin) => {
+                ironsmith_core::TurnHistoryCondition::CastFromZone(*origin)
+            }
             TurnHistoryPredicateAst::TriggeringObjectWasCastFromZone(zone) => {
                 ironsmith_core::TurnHistoryCondition::TriggeringObjectWasCastFromZone(*zone)
             }

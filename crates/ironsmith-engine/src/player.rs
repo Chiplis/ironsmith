@@ -692,6 +692,8 @@ pub struct Player {
     /// Each commander's color identity, fixed when it was designated
     /// (CR 903.4a). Keyed like `commanders`; ordered for determinism.
     pub commander_color_identities: std::collections::BTreeMap<ObjectId, crate::color::ColorSet>,
+    /// Printed card designated as each commander, for checks on the original deck.
+    pub commander_printed_cards: std::collections::BTreeMap<ObjectId, crate::ids::CardId>,
 
     // Commander damage tracking (commander identity -> damage)
     pub commander_damage: HashMap<ObjectId, u32>,
@@ -748,6 +750,7 @@ impl Player {
             companion_special_action_used: false,
             commanders: Vec::new(),
             commander_color_identities: std::collections::BTreeMap::new(),
+            commander_printed_cards: std::collections::BTreeMap::new(),
             commander_damage: HashMap::new(),
             starting_deck_size: None,
         }

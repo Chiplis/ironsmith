@@ -913,16 +913,15 @@ pub(crate) fn resolve_wide(
             .map_or(0, |letter| {
                 i64::from(game.name_sticker_count_starting_with(context.source, letter))
             })),
-        Value::MaximumLifeTotal(players) => Ok(context
-            .aggregate_player_ids(value, players)?
-            .into_iter()
-            .filter_map(|id| {
+        Value::MaximumLifeTotal(players) | Value::MinimumLifeTotal(players) => {
+            let totals = context.aggregate_player_ids(value, players)?.into_iter().filter_map(|id| {
                 game.player(id)
                     .filter(|player| player.is_in_game())
                     .map(|player| i64::from(player.life_for_rules()))
-            })
-            .max()
-            .unwrap_or(0)),
+            });
+            let result = if matches!(value, Value::MinimumLifeTotal(_)) { totals.min() } else { totals.max() };
+            Ok(result.unwrap_or(0))
+        }
         Value::CountPlayersBelowHalfStartingLifeTotal(players) => Ok(context
             .aggregate_player_ids(value, players)?
             .into_iter()

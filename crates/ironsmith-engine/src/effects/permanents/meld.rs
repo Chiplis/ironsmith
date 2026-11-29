@@ -673,8 +673,6 @@ mod tests {
         );
         game.combat = Some(CombatState {
             block_declaration_complete: true,
-            attacked_permanent_types: Default::default(),
-        last_attack_declaration_step_players: None,
             attackers: vec![
                 AttackerInfo {
                     creature: source_battlefield,
@@ -685,11 +683,7 @@ mod tests {
                     target: AttackTarget::Player(bob),
                 },
             ],
-            blockers: Default::default(),
-            damage_assignment_order: Default::default(),
-            attacking_bands: Default::default(),
-            blocked_attackers: Default::default(),
-            had_to_attack_this_combat: Default::default(),
+            ..CombatState::default()
         });
 
         let mut ctx = ExecutionContext::new_default(source_battlefield, alice)

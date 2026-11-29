@@ -1201,7 +1201,6 @@ impl GameState {
                     .turn_store
                     .extra_turns
                     .retain(|turn| *turn != player);
-                marker.lane.stack.retain(|entry| entry.controller != player);
             }
             state.deferred_extra_turns.remove(&player);
         }
@@ -1297,18 +1296,56 @@ impl GameState {
         })
     }
 
-    pub(crate) fn prune_grand_melee_stacks_for_departure(
-        &mut self,
-        player: PlayerId,
-        removed_objects: &std::collections::HashSet<crate::ids::ObjectId>,
-    ) {
-        self.save_focused_grand_melee_lane();
-        if let Some(state) = self.grand_melee.as_mut() {
+    /// The selected stack is authoritative for its marker. Its saved lane
+    /// is overwritten on a focus switch and must not be processed twice.
+    pub(crate) fn stack_entries_across_lanes(&self) -> impl Iterator<Item = &StackEntry> {
+        self.stack.iter().chain(self.grand_melee.iter().flat_map(|state| {
+            state.markers.iter()
+                .filter(|marker| marker.number != state.focused_marker)
+                .flat_map(|marker| marker.lane.stack.iter())
+        }))
+    }
+
+    pub(crate) fn for_each_stack_mut(&mut self, mut update: impl FnMut(&mut Vec<StackEntry>)) {
+        update(&mut self.stack);
+        if let Some(state) = &mut self.grand_melee {
             for marker in &mut state.markers {
-                marker.lane.stack.retain(|entry| {
-                    entry.controller != player
-                        && (entry.is_ability || !removed_objects.contains(&entry.object_id))
-                });
+                if marker.number != state.focused_marker {
+                    update(&mut marker.lane.stack);
+                }
+            }
+        }
+    }
+
+    /// CR 112.2 and 113.8. Stack consumers read the current controller of a
+    /// spell. An ability retains its own controller independently of its source.
+    pub(crate) fn synchronize_spell_controllers(&mut self) {
+        let changes: HashMap<_, _> = self.stack_entries_across_lanes()
+            .filter(|entry| !entry.is_ability)
+            .filter_map(|entry| {
+                let controller = self.current_controller(entry.object_id)?;
+                (controller != entry.controller).then_some((entry.object_id, controller))
+            })
+            .collect();
+        if changes.is_empty() {
+            return;
+        }
+        let update = |stack: &mut Vec<StackEntry>, history: &mut TurnStore| {
+            for entry in stack.iter_mut().filter(|entry| !entry.is_ability) {
+                if let Some(&controller) = changes.get(&entry.object_id) {
+                    entry.controller = controller;
+                    if let Some(saved) = history.cast_spell_lki.get_mut(&entry.object_id) {
+                        std::sync::Arc::make_mut(saved).1.controller = controller;
+                    }
+                }
+            }
+        };
+        update(&mut self.stack, &mut self.turn_store);
+        if let Some(state) = &mut self.grand_melee {
+            for marker in &mut state.markers {
+                if marker.number != state.focused_marker {
+                    update(&mut marker.lane.stack, &mut marker.lane.turn_store);
+                }
             }
         }
     }

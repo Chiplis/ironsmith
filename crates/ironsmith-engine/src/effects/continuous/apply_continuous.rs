@@ -1545,6 +1545,9 @@ fn acquire_continuous_action(
             }
             Until::ForAsLongAs(predicate)
         }
+        Until::APlayerPlaneswalks { .. } => Until::APlayerPlaneswalks {
+            planeswalks_observed: game.planeswalk_count().unwrap_or_default(),
+        },
         Until::AnyPlayerCastsCreatureSpell { .. } => Until::AnyPlayerCastsCreatureSpell {
             creature_spells_observed: crate::continuous::creature_spells_cast_this_game(game),
         },
@@ -1928,20 +1931,6 @@ pub(crate) fn commit_control_assignments(
         }
         game.refresh_continuous_state()
             .map_err(ExecutionError::ContinuousDiscovery)?;
-        // CR 112.2: a spell is controlled by whoever controls it now. Keep the
-        // stack entry's recorded controller in step with an exchange
-        // (Perplexing Chimera) so priority, targets and views agree.
-        for (object, _) in assignments {
-            if game.object(*object).is_some_and(|object| object.zone == Zone::Stack)
-                && let Some(controller) = game.current_controller(*object)
-            {
-                for entry in &mut game.stack {
-                    if !entry.is_ability && entry.object_id == *object {
-                        entry.controller = controller;
-                    }
-                }
-            }
-        }
         Ok(completions
             .into_iter()
             .map(|(outcome, affected)| {

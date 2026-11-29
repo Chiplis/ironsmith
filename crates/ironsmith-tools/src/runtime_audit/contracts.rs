@@ -345,6 +345,7 @@ impl Auditor {
             | "TriggeringObjectEnlistedThisCombat"
             | "TriggeringObjectWasCast"
             | "TriggeringObjectWasCastByController"
+            | "CastFromZone"
             | "TriggeringObjectWasCastFromZone"
             | "TriggeringObjectEnteredFromZone"
             | "TriggeringObjectDied"

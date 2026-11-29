@@ -410,6 +410,7 @@ impl EffectExecutor for CastTaggedEffect {
                     // normal cast owner apply copy-source replacements too.
                     copy_obj.kind = crate::object::ObjectKind::SpellCopy;
                     copy_obj.zone = from_zone;
+                    copy_obj.cast_copy_zone_owner = Some(source_obj.cast_zone_holder());
                     game.add_object(copy_obj);
                     let casting_method = if from_zone == Zone::Hand {
                         CastingMethod::Normal

@@ -1610,6 +1610,7 @@ name = "ironsmith-tools"
 version = "1.0.0"
 dependencies = [
  "csv",
+ "ironsmith-artifact-effect-decoder",
  "ironsmith-card-source",
  "ironsmith-compiler",
  "ironsmith-core",

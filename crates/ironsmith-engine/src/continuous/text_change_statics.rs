@@ -254,7 +254,7 @@ pub(crate) fn rewrite_static_model_words(
                     *player = rewrite_player_filter_words(player, change)?;
                     optional_filter(source_filter, change)?;
                 }
-                E::LifeGain {player, ..} | E::LifeLoss { player } | E::DrawInstruction {player, ..}
+                E::KeywordAction { player, .. } | E::LifeGain {player, ..} | E::LifeLoss { player } | E::DrawInstruction {player, ..}
                 | E::LifeReducedToZeroOrLess {player} | E::LifePayment {player, ..} => *player = rewrite_player_filter_words(player, change)?,
                 E::Destroy {target: object} | E::Untap {object, ..} | E::ZoneChange {object, ..}
                 | E::ZoneChangeExcluding {object, ..} => *object = rewrite_filter_words(object, change)?,
@@ -1092,7 +1092,7 @@ pub(super) fn restriction_words(
             optional_filter(&mut cause.source_filter, change)?;
         }
         R::AttackTax(rule) => rule.attackers = rewrite_filter_words(&rule.attackers, change)?,
-        R::PreventDamage | R::PreventCombatDamage | R::AllDamageAsThoughWither
+        R::SetSchemesInMotion | R::PreventDamage | R::PreventCombatDamage | R::AllDamageAsThoughWither
         | R::AttackYouUnlessControllerPaysPerAttacker(_, _) => {}
     }
     Ok(())

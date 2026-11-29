@@ -246,6 +246,7 @@ pub enum TurnHistoryPredicateAst {
     /// The entering object's completed cast was performed by this ability's controller.
     TriggeringObjectWasCastByController,
     TriggeringObjectWasCastFromZone(Zone),
+    CastFromZone(ironsmith_core::value_model::CastOriginCondition),
     /// "it entered from your <zone>": the triggering entry's origin zone.
     TriggeringObjectEnteredFromZone(Zone),
     PlayerPlayedLandThisTurn(PlayerAst),
@@ -386,6 +387,9 @@ impl PredicateAst {
             | PredicateAst::Source(SourcePredicateAst::SourceIsSaddled)
             | PredicateAst::Source(SourcePredicateAst::SourceIsRenowned)
             | PredicateAst::Source(SourcePredicateAst::SourceCrewedByExactly { .. })
+            | PredicateAst::TurnHistory(TurnHistoryPredicateAst::CastFromZone(
+                ironsmith_core::value_model::CastOriginCondition { triggering_object: false, .. }
+            ))
             | PredicateAst::Source(SourcePredicateAst::SourceMatches(_))
             | PredicateAst::AttachedToSourceMatches(_)
             | PredicateAst::Source(SourcePredicateAst::SourceHasNoCounter(_))

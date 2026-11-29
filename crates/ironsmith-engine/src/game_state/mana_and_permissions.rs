@@ -789,6 +789,7 @@ impl GameState {
             crate::perf::work(crate::perf::Work::RefreshFixedPoint);
             #[cfg(feature = "paranoid-invariants")]
             self.assert_refreshed_fixed_point_is_exact("refresh_continuous_state");
+            self.synchronize_spell_controllers();
             self.publish_completed_control_transitions();
             return Ok(());
         }
@@ -856,9 +857,9 @@ impl GameState {
             // CR 800.4c: when the effect giving an in-game player control ends and
             // control would revert to a player who has left the game, the object
             // is exiled immediately (not as a state-based action).
-            if !self.turn_store.departed_player_history.is_empty()
+            if self.players.iter().any(|player| player.has_left_game)
                 && !self.turn_store.leave_game_in_progress
-                && self.exile_permanents_controlled_by_departed_players()
+                && self.remove_objects_controlled_by_departed_players(None)
             {
                 self.refresh_continuous_state()?;
             }
@@ -871,32 +872,51 @@ impl GameState {
             Ok(())
         })();
         self.exit_derived_tap_reads();
-        if result.is_err() {
+        if result.is_ok() {
+            self.synchronize_spell_controllers();
+        } else {
             self.restore_execution_checkpoint(checkpoint, false);
         }
         result
     }
 
-    /// Exile every permanent whose current controller has left the game.
-    /// Returns whether anything moved.
-    fn exile_permanents_controlled_by_departed_players(&mut self) -> bool {
-        let controlled_by_absent_player = self
-            .battlefield
-            .iter()
-            .copied()
-            .filter(|&id| {
-                self.current_controller(id).is_some_and(|controller| {
-                    !self
-                        .player(controller)
-                        .is_some_and(|candidate| candidate.is_in_game())
-                })
-            })
-            .collect::<Vec<_>>();
-        let moved = !controlled_by_absent_player.is_empty();
-        for object_id in controlled_by_absent_player {
-            let _ = self.move_object_by_game_rule(object_id, Zone::Exile);
+    /// CR 800.4a/c. During departure, noncard stack objects controlled by
+    /// that player cease to exist before the remaining objects are exiled.
+    pub(crate) fn remove_objects_controlled_by_departed_players(
+        &mut self,
+        leaving: Option<PlayerId>,
+    ) -> bool {
+        let mut cease = Vec::new();
+        let mut exile = Vec::new();
+        for object in self.objects_map().values() {
+            if !matches!(object.zone, Zone::Battlefield | Zone::Stack) {
+                continue;
+            }
+            let Some(controller) = self.current_controller(object.id) else {
+                continue;
+            };
+            if self.player(controller).is_some_and(|player| player.is_in_game()) {
+                continue;
+            }
+            if leaving == Some(controller)
+                && object.zone == Zone::Stack
+                && object.kind != crate::object::ObjectKind::Card
+            {
+                cease.push(object.id);
+            } else {
+                exile.push(object.id);
+            }
         }
-        moved
+        cease.sort_unstable();
+        exile.sort_unstable();
+        let mut changed = !cease.is_empty();
+        for id in cease {
+            self.remove_object(id);
+        }
+        for id in exile {
+            changed |= self.move_object_by_game_rule(id, Zone::Exile).is_some_and(|new| new != id);
+        }
+        changed
     }
 
     /// Translate changes in derived control into CR 302.6 state.
@@ -1498,6 +1518,18 @@ impl GameState {
             .any(|permission| {
                 permission.allows_with_source_filtered_mana(self, payer, payment_source)
             })
+    }
+
+    /// A copied card can be cast. A copy placed directly on the stack has
+    /// no caster, even if its casting method was copied from a cast spell.
+    pub(crate) fn stack_cast(&self, object: &Object) -> Option<(PlayerId, Zone)> {
+        if object.zone != Zone::Stack { return None; }
+        object.optional_costs_paid.cast_origin
+            .map(|cast| (cast.caster, cast.zone))
+            .or_else(|| self.turn_store.turn_history.spell_cast_event_this_turn(object.id)
+                .map(|event| (event.caster, event.from_zone)))
+            .or_else(|| self.cast_origin_snapshot(object.id)
+                .map(|origin| (object.initial_controller, origin.zone)))
     }
 
     pub fn cast_origin_snapshot(&self, stack_id: ObjectId) -> Option<&ObjectSnapshot> {
@@ -2636,7 +2668,7 @@ impl GameState {
         };
         let filter_ctx = self
             .filter_context_for(controller, Some(unit.source))
-            .with_caster(Some(controller));
+            .with_caster(Some(source_obj.initial_controller));
         let mut stack_filter = filter.clone();
         // A mana restriction can name a specific card in its prior zone.
         // Casting creates a stack incarnation; the cast-origin receipt proves
@@ -4911,16 +4943,18 @@ impl GameState {
         commander_id: ObjectId,
         card_object: ObjectId,
     ) {
-        let Some(identity) = self
-            .object(card_object)
-            .map(|object| self.commander_object_color_identity(object))
-        else {
+        let Some(object) = self.object(card_object) else {
             return;
         };
+        let identity = self.commander_object_color_identity(object);
+        let printed = object.card;
         if let Some(player) = self.player_mut(owner) {
             player
                 .commander_color_identities
                 .insert(commander_id, identity);
+            if let Some(printed) = printed {
+                player.commander_printed_cards.insert(commander_id, printed);
+            }
         }
     }
 

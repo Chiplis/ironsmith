@@ -1354,7 +1354,7 @@ impl TurnRunner {
                         .scheme_deck(game.turn.active_player)
                         .is_some_and(|deck| !deck.is_empty())
                 {
-                    game.set_scheme_in_motion(game.turn.active_player)
+                    game.perform_scheme_turn_action(game.turn.active_player)
                         .map_err(GameLoopError::InvalidState)?;
                 }
                 self.state = TurnState::FirstMainSagas;

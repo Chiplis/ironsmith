@@ -922,7 +922,8 @@ impl GameState {
     pub fn agenda_names_for(&self, viewer: PlayerId, object: ObjectId) -> Option<&[String]> {
         let state = self.conspiracy.as_ref()?;
         let card = self.object(object)?;
-        (card.owner == viewer || !state.face_down.contains(&object))
+        (card.owner == viewer || self.controlling_player_for(card.owner) == viewer
+            || !state.face_down.contains(&object))
             .then(|| state.agenda_names.get(&object).map(Vec::as_slice))
             .flatten()
     }

@@ -14,7 +14,7 @@ pub(super) fn target_prelude(
         match value.unhinted() {
             Value::LifeTotal(player)
             | Value::StartingLifeTotal(player)
-            | Value::MaximumLifeTotal(player)
+            | Value::MaximumLifeTotal(player) | Value::MinimumLifeTotal(player)
             | Value::CountPlayersBelowHalfStartingLifeTotal(player)
             // "target player has fewer than nine poison counters" (Vraska,
             // Betrayal's Sting): the same single authored player target.

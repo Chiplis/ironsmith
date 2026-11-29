@@ -1089,6 +1089,14 @@ pub(super) fn perform_with_payment_completion(
             }
             announced_x = Some(chosen);
         }
+        // CR 701.40b, 701.58b. Show the physical creature and its printed
+        // cost before paying, even if a copy effect will determine its face-up name.
+        if let SpecialAction::TurnFaceUp {
+            permanent_id,
+            method: TurnFaceUpMethod::PrintedManaCost,
+        } = &action {
+            game.record_face_down_reveal(*permanent_id, player);
+        }
         if let Err(error) = pay_special_action_payment_with_x(
             game,
             player,

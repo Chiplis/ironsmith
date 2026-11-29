@@ -1046,7 +1046,7 @@ pub(crate) fn protection_from_subject_with_origin(
                 game.filter_context_for(game.controller_of(target), Some(target_id));
             let prospective_spell =
                 source.zone() != Zone::Stack && view.is_casting_spell(source.object_id());
-            if source.zone() == Zone::Stack || prospective_spell {
+            if view.is_casting_spell(source.object_id()) {
                 filter_ctx.caster = Some(source.protection_controller(game));
             }
             if prospective_spell
@@ -1158,7 +1158,7 @@ fn subject_matches_protection(
             let mut filter_ctx = game.filter_context_for(controller, Some(source.object_id()));
             let prospective_spell =
                 source.zone() != Zone::Stack && view.is_casting_spell(source.object_id());
-            if source.zone() == Zone::Stack || prospective_spell {
+            if view.is_casting_spell(source.object_id()) {
                 filter_ctx.caster = Some(controller);
             }
             if prospective_spell
@@ -2751,8 +2751,6 @@ mod tests {
         game.add_object(alice_walker);
         game.combat = Some(crate::combat_state::CombatState {
             block_declaration_complete: true,
-            attacked_permanent_types: Default::default(),
-        last_attack_declaration_step_players: None,
             attackers: vec![
                 crate::combat_state::AttackerInfo {
                     creature: attacking_alice_id,
@@ -2767,11 +2765,7 @@ mod tests {
                     target: crate::combat_state::AttackTarget::Player(bob),
                 },
             ],
-            blockers: Default::default(),
-            damage_assignment_order: Default::default(),
-            attacking_bands: Default::default(),
-            blocked_attackers: Default::default(),
-            had_to_attack_this_combat: Default::default(),
+            ..Default::default()
         });
 
         let filter = ObjectFilter::creature()
@@ -2803,17 +2797,11 @@ mod tests {
         game.add_object(attacking_creature);
         game.combat = Some(crate::combat_state::CombatState {
             block_declaration_complete: true,
-            attacked_permanent_types: Default::default(),
-        last_attack_declaration_step_players: None,
             attackers: vec![crate::combat_state::AttackerInfo {
                 creature: source_id,
                 target: crate::combat_state::AttackTarget::Player(bob),
             }],
-            blockers: Default::default(),
-            damage_assignment_order: Default::default(),
-            attacking_bands: Default::default(),
-            blocked_attackers: Default::default(),
-            had_to_attack_this_combat: Default::default(),
+            ..Default::default()
         });
 
         let filter = ObjectFilter::creature().controlled_by(PlayerFilter::Defending);
@@ -2839,17 +2827,11 @@ mod tests {
         game.add_object(bob_walker);
         game.combat = Some(crate::combat_state::CombatState {
             block_declaration_complete: true,
-            attacked_permanent_types: Default::default(),
-        last_attack_declaration_step_players: None,
             attackers: vec![crate::combat_state::AttackerInfo {
                 creature: source_id,
                 target: crate::combat_state::AttackTarget::Planeswalker(bob_walker_id),
             }],
-            blockers: Default::default(),
-            damage_assignment_order: Default::default(),
-            attacking_bands: Default::default(),
-            blocked_attackers: Default::default(),
-            had_to_attack_this_combat: Default::default(),
+            ..Default::default()
         });
 
         let legal_targets = compute_legal_targets(

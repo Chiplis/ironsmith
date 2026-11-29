@@ -179,7 +179,9 @@ impl TriggerMatcher for SpellCastTrigger {
         {
             return false;
         }
-        if self.from_not_hand && e.from_zone == Zone::Hand {
+        if self.from_not_hand && e.from_zone == Zone::Hand
+            && e.origin_zone_owner(ctx.game).is_none_or(|owner| owner == e.caster)
+        {
             return false;
         }
         if let Some(source_filter) = &self.mana_source_filter {
@@ -254,6 +256,12 @@ impl TriggerMatcher for SpellCastTrigger {
             {
                 if e.from_zone != zone {
                     return false;
+                }
+                if let Some(owner) = object_filter.cast_origin_zone_owner.take() {
+                    let players = ctx.filter_ctx.clone().with_iterated_player(Some(e.caster));
+                    if !e.origin_zone_owner(ctx.game).is_some_and(|holder| owner.matches_player(holder, &players)) {
+                        return false;
+                    }
                 }
                 object_filter.zone = None;
             }
@@ -449,8 +457,8 @@ impl TriggerMatcher for SpellCastTrigger {
         {
             let mut spell_filter = filter.clone();
             spell_filter.zone = Some(Zone::Stack);
-            spell_filter.owner = None;
-            let hand = match filter.owner.as_ref() {
+            if spell_filter.cast_origin_zone_owner.take().is_none() { spell_filter.owner = None; }
+            let hand = match filter.cast_origin_zone_owner.as_ref().or(filter.owner.as_ref()) {
                 Some(PlayerFilter::You) => "your hand",
                 Some(PlayerFilter::Opponent) => "an opponent's hand",
                 Some(PlayerFilter::ChosenPlayer) => "the chosen player's hand",
@@ -1092,7 +1100,7 @@ fn describe_spell_filter(filter: &ObjectFilter) -> String {
     // This avoids malformed surfaces such as "legendary card in your hand
     // spell" without discarding either the legendary restriction or origin.
     if filter.zone == Some(Zone::Hand) {
-        let hand = match filter.owner.as_ref() {
+        let hand = match filter.cast_origin_zone_owner.as_ref().or(filter.owner.as_ref()) {
             Some(PlayerFilter::You) => "your hand".to_string(),
             Some(PlayerFilter::Opponent) => "an opponent's hand".to_string(),
             Some(PlayerFilter::Specific(_)) | Some(PlayerFilter::TaggedPlayer(_)) => {
@@ -1103,7 +1111,7 @@ fn describe_spell_filter(filter: &ObjectFilter) -> String {
         };
         let mut spell_filter = filter.clone();
         spell_filter.zone = Some(Zone::Stack);
-        spell_filter.owner = None;
+        if spell_filter.cast_origin_zone_owner.take().is_none() { spell_filter.owner = None; }
         return format!("{} from {hand}", describe_spell_filter(&spell_filter));
     }
 
@@ -1111,16 +1119,17 @@ fn describe_spell_filter(filter: &ObjectFilter) -> String {
     // shares the graveyard origin surface.
     if let Some(origin_zone @ (Zone::Graveyard | Zone::Library)) = filter.zone {
         let zone_noun = if origin_zone == Zone::Library { "library" } else { "graveyard" };
-        let owner_text = match filter.owner.as_ref().unwrap_or(&PlayerFilter::Any) {
+        let owner_text = match filter.cast_origin_zone_owner.as_ref().or(filter.owner.as_ref()).unwrap_or(&PlayerFilter::Any) {
             PlayerFilter::You => "your",
             PlayerFilter::Opponent => "an opponent's",
+            PlayerFilter::IteratedPlayer => "their",
             _ => "a",
         };
         // "a Dragon creature spell from your graveyard" (Rivaz of the Claw):
         // the spell's own characteristics still restrict the trigger.
         let mut spell_filter = filter.clone();
         spell_filter.zone = Some(Zone::Stack);
-        spell_filter.owner = None;
+        if spell_filter.cast_origin_zone_owner.take().is_none() { spell_filter.owner = None; }
         spell_filter.stack_kind = Some(crate::filter::StackObjectKind::Spell);
         let mut bare = ObjectFilter::default();
         bare.zone = Some(Zone::Stack);

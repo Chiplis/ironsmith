@@ -1320,6 +1320,8 @@ pub enum Value {
     /// commanders included, CR 903.5a): "if you had 200 or more cards in
     /// your starting deck" (Whtz, the Bibliophile). Appended.
     StartingDeckSize(PlayerFilter),
+    /// Lowest current life total among in-game players in this scope (zero if empty).
+    MinimumLifeTotal(PlayerFilter),
 }
 
 impl Value {
@@ -1853,6 +1855,7 @@ pub enum Restriction {
         #[cfg_attr(feature = "serde", serde(default))]
         cards_only: bool,
     },
+    SetSchemesInMotion,
 }
 
 /// A rules modification applied to the objects of a
@@ -2791,6 +2794,17 @@ pub enum PermanentLeftBattlefieldControlSurface {
     YouControlledLeft,
 }
 
+/// Player-relative casting conditions under CR 109.5 and 601.2a.
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk)]
+pub struct CastOriginCondition {
+    pub zone: Zone,
+    pub your_zone: bool,
+    pub by_you: bool,
+    pub outside_zone: bool,
+    pub triggering_object: bool,
+}
+
 /// Typed predicates that depend on a triggering event, the current combat, or
 /// the current/immediately previous turn's event history. These are grouped
 /// under one condition family so intervening-if clauses can retain actor,
@@ -2935,6 +2949,7 @@ pub enum TurnHistoryCondition {
     /// Append-only. "if it was cast for its emerge cost": the triggering
     /// object's cast receipt records the named alternative cost.
     TriggeringObjectPaidLabel(OptionalCostRef),
+    CastFromZone(CastOriginCondition),
 }
 
 /// Selects which captured representation of a tagged object is used when a

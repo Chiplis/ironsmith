@@ -13,6 +13,9 @@ use crate::zone::Zone;
 /// Controller policy when an object enters the battlefield.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum BattlefieldEntryController {
+    /// CR 110.2b. Use the spell's current controller for admission and
+    /// ordering, and its original controller beneath continuing layer-2 effects.
+    ResolvingSpell,
     Preserve,
     Owner,
     Specific(PlayerId),
@@ -147,6 +150,10 @@ impl BattlefieldEntryOptions {
             entry_attachment_filter: None,
             entry_tagged_objects: Default::default(),
         }
+    }
+
+    pub(crate) fn resolving_spell(tapped: bool) -> Self {
+        Self { controller: BattlefieldEntryController::ResolvingSpell, ..Self::preserve(tapped) }
     }
 
     pub(crate) fn owner(tapped: bool) -> Self {
@@ -315,8 +322,21 @@ fn battlefield_entry_controller(
     Some(match options.controller {
         BattlefieldEntryController::Specific(controller) => controller,
         BattlefieldEntryController::Owner => object.owner,
-        BattlefieldEntryController::Preserve => game.controller_of(object),
+        BattlefieldEntryController::Preserve | BattlefieldEntryController::ResolvingSpell => game.controller_of(object),
     })
+}
+
+fn battlefield_entry_default_controller(
+    game: &GameState,
+    object: ObjectId,
+    policy: BattlefieldEntryController,
+) -> Option<PlayerId> {
+    match policy {
+        BattlefieldEntryController::ResolvingSpell => game.object(object).map(|object| object.initial_controller),
+        BattlefieldEntryController::Specific(controller) => Some(controller),
+        BattlefieldEntryController::Owner => game.object(object).map(|object| object.owner),
+        BattlefieldEntryController::Preserve => None,
+    }
 }
 
 /// Resolve the back-face definition used by an instruction that puts a card
@@ -901,11 +921,7 @@ fn prepare_battlefield_entry_batch_inner(
             }
             continue;
         };
-        let entering_controller = match options.controller {
-            BattlefieldEntryController::Specific(controller) => Some(controller),
-            BattlefieldEntryController::Owner => working.object(*object).map(|object| object.owner),
-            BattlefieldEntryController::Preserve => None,
-        };
+        let entering_controller = battlefield_entry_default_controller(&working, *object, options.controller);
         let (mut scope, scoped_additional, lookback, programs) = match zone_proposals.remove(object)
         {
             Some(proposal) => proposal.into_entry_scope(),
@@ -1009,11 +1025,7 @@ fn prepare_battlefield_entry_batch_inner(
         if let Some(projection) = projections.get_mut(object) {
             projection.activate(&mut working)?;
         }
-        let entering_controller = match options.controller {
-            BattlefieldEntryController::Specific(controller) => Some(controller),
-            BattlefieldEntryController::Owner => working.object(*object).map(|object| object.owner),
-            BattlefieldEntryController::Preserve => None,
-        };
+        let entering_controller = battlefield_entry_default_controller(&working, *object, options.controller);
         let Some(mut prepared) = working.prepare_etb_entry_with_controller_and_dm(
             *object,
             proposal,

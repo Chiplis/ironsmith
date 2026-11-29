@@ -350,6 +350,37 @@ impl From<RetainedCopiableValues<Ability, crate::effect::Effect, crate::costs::C
     }
 }
 
+/// CR 607.1d and 707.14. The granted ability is copiable. Only its
+/// original instance can refer to the name noted by the granting ability.
+/// An empty exact capture also prevents falling back to the recipient's tags.
+fn abilities_for_copy(mut abilities: Arc<Vec<Ability>>) -> Arc<Vec<Ability>> {
+    for index in 0..abilities.len() {
+        let program = match &abilities[index].kind {
+            AbilityKind::Activated(a) => &a.effects,
+            AbilityKind::Triggered(a) => &a.effects,
+            _ => continue,
+        };
+        if program.captured_object_references.is_empty() {
+            continue;
+        }
+        let named = crate::resolution::named_copy_cast_tags(program);
+        if !program.captured_object_references.iter().any(|(tag, ids)| !ids.is_empty() && named.contains(tag)) {
+            continue;
+        }
+        let program = match &mut Arc::make_mut(&mut abilities)[index].kind {
+            AbilityKind::Activated(a) => &mut a.effects,
+            AbilityKind::Triggered(a) => &mut a.effects,
+            _ => unreachable!(),
+        };
+        for (tag, ids) in &mut program.captured_object_references {
+            if named.contains(tag) {
+                ids.clear();
+            }
+        }
+    }
+    abilities
+}
+
 fn retained_copiable_name(name: &str, alternate: Option<&str>) -> String {
     if crate::filter::name_is_nameless(name) {
         return name.to_string();
@@ -405,7 +436,7 @@ impl CopiableValues {
             colors: obj.copiable_colors(),
             loyalty: obj.base_loyalty,
             defense: obj.base_defense,
-            abilities: obj.materialized_copiable_abilities(),
+            abilities: abilities_for_copy(obj.materialized_copiable_abilities()),
             spell_effect: SpellProgramState::from_option(bestow_restore.map(|restore| restore.spell_effect.clone())
                 .unwrap_or_else(|| obj.spell_effect.clone()).map(|program| program.to_owned_value())),
             aura_attach_filter: if let Some(restore) = bestow_restore {
@@ -514,7 +545,7 @@ impl CopiableValues {
         let mut values = Self::from_object(obj);
         values.card_types = obj.card_types.to_vec();
         values.subtypes = obj.subtypes.to_vec();
-        values.abilities = obj.abilities.clone();
+        values.abilities = abilities_for_copy(obj.abilities.clone());
         values.spell_effect = SpellProgramState::from_option(obj.spell_effect_owned());
         values.aura_attach_filter = obj.aura_attach_filter_owned();
         values
@@ -541,7 +572,7 @@ impl CopiableValues {
             colors: chars.colors,
             loyalty: chars.loyalty,
             defense: chars.defense,
-            abilities: Arc::new(chars.abilities.to_vec()),
+            abilities: abilities_for_copy(chars.abilities.shared()),
             spell_effect: chars.spell_effect.as_ref().clone(),
             aura_attach_filter: chars.aura_attach_filter.clone(),
         }
@@ -655,6 +686,9 @@ pub struct ObjectSnapshot {
     /// For sagas: maximum chapter number.
     /// X value chosen when this object was cast (if any).
     pub x_value: Option<u32>,
+    /// Who cast this spell and from where, retained across control and zone changes.
+    #[cfg_attr(feature = "serialization", serde(default, skip_serializing_if = "Option::is_none"))]
+    pub stack_cast: Option<(PlayerId, Zone)>,
     /// 1-based cast index for this spell cast during the current turn, if this snapshot
     /// represents a spell that was cast this turn.
     pub cast_order_this_turn: Option<u32>,
@@ -979,6 +1013,7 @@ impl ObjectSnapshot {
             copiable_values: CopiableValues::default(),
             revealed_cast_definition: None,
             x_value: None,
+            stack_cast: None,
             cast_order_this_turn: None,
             mana_spent_to_cast: ManaPool::default(),
             caster_mana_spent_to_cast: None,
@@ -1163,6 +1198,7 @@ impl ObjectSnapshot {
             copiable_values: CopiableValues::from_object_with_linked_face(obj, game),
             revealed_cast_definition: None,
             x_value: obj.x_value,
+            stack_cast: game.stack_cast(obj),
             cast_order_this_turn: game.turn_store.turn_history.spell_cast_order(obj.id),
             mana_spent_to_cast: obj.mana_spent_to_cast.clone(),
             caster_mana_spent_to_cast: obj.caster_mana_spent_to_cast,
@@ -1677,6 +1713,7 @@ impl ObjectSnapshot {
                 ..CopiableValues::default()
             },
             x_value: None,
+            stack_cast: None,
             cast_order_this_turn: None,
             mana_spent_to_cast: ManaPool::default(),
             caster_mana_spent_to_cast: None,

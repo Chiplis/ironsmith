@@ -661,7 +661,15 @@ impl ReplacementMatcher for WouldChangeZoneMatcher {
                     branch.zone = None;
                 }
             }
+            // The cast happened to the spell in its original zone. Apply the
+            // remaining characteristics to the permanent as it would enter.
+            let requires_uncast = std::mem::take(&mut filter.not_cast);
             return zone_change.objects.iter().any(|&id| {
+                if requires_uncast && zone_change.from == Zone::Stack
+                    && ctx.game.object(id).and_then(|object| ctx.game.stack_cast(object)).is_some()
+                {
+                    return false;
+                }
                 ctx.prospective_entry_world(id).is_some_and(|world| {
                     world.object(id).is_some_and(|object| filter.matches(object, &filter_ctx, world))
                 })
@@ -690,7 +698,6 @@ impl ReplacementMatcher for WouldChangeZoneMatcher {
             }
 
             if let Some(snapshot) = zone_change.snapshot.as_ref().or(ctx.event_source_snapshot) {
-                filter_ctx.caster.get_or_insert(snapshot.controller);
                 return filter.matches_snapshot(snapshot, &filter_ctx, ctx.game);
             }
         }

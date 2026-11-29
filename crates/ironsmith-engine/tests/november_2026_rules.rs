@@ -30,6 +30,30 @@ fn creature(g: &mut GameState, name: &str, p: i32, t: i32) -> ObjectId {
 
 fn card(route: &str) -> ironsmith::CardDefinition {
     let (name, block) = match route {
+        "chefs-kiss" => (
+            "Chef's Kiss",
+            "Mana cost: {1}{R}{R}\nType: Instant\nGain control of target spell that targets only a single permanent or player. Copy it, then reselect the targets at random for the spell and the copy. The new targets can't be you or a permanent you control.",
+        ),
+        "invert-polarity" => (
+            "Invert Polarity",
+            "Mana cost: {U}{U}{R}\nType: Instant\nChoose target spell, then flip a coin. If you win the flip, gain control of that spell and you may choose new targets for it. If you lose the flip, counter that spell.",
+        ),
+        "duress" => (
+            "Duress",
+            "Mana cost: {B}\nType: Sorcery\nTarget opponent reveals their hand. You choose a noncreature, nonland card from it. That player discards that card.",
+        ),
+        "sudden-substitution" => (
+            "Sudden Substitution",
+            "Mana cost: {2}{U}{U}\nType: Instant\nFirst printed set: Commander 2019\nSplit second (As long as this spell is on the stack, players can't cast spells or activate abilities that aren't mana abilities.)\nExchange control of target noncreature spell and target creature. Then the spell's controller may choose new targets for it.",
+        ),
+        "commandeer" => (
+            "Commandeer",
+            "Mana cost: {5}{U}{U}\nType: Instant\nFirst printed set: Coldsnap\nYou may exile two blue cards from your hand rather than pay this spell's mana cost.\nGain control of target noncreature spell. You may choose new targets for it. (If that spell is an artifact, enchantment, or planeswalker, the permanent enters under your control.)",
+        ),
+        "aethersnatch" => (
+            "Aethersnatch",
+            "Mana cost: {4}{U}{U}\nType: Instant\nFirst printed set: Commander 2015\nGain control of target spell. You may choose new targets for it. (If that spell becomes a permanent, it enters under your control.)",
+        ),
         "mountain" => ("Mountain", "Type: Basic Land — Mountain"),
         "bringer-of-the-last-gift" => (
             "Bringer of the Last Gift",
@@ -955,6 +979,10 @@ fn card(route: &str) -> ironsmith::CardDefinition {
         "impact-tremors" => (
             "Impact Tremors",
             "Mana cost: {1}{R}\nType: Enchantment\nFirst printed set: Dragons of Tarkir\nWhenever a creature you control enters, this enchantment deals 1 damage to each opponent.",
+        ),
+        "impossible-inferno" => (
+            "Impossible Inferno",
+            "Mana cost: {4}{R}\nType: Instant\nImpossible Inferno deals 6 damage to target creature.\nDelirium — If there are four or more card types among cards in your graveyard, exile the top card of your library. You may play it until the end of your next turn.",
         ),
         "lightning-bolt" => (
             "Lightning Bolt",
@@ -2274,6 +2302,9 @@ mod zone_trigger_regressions;
 #[path = "november_2026_rules/library_search.rs"]
 mod library_search;
 
+#[path = "november_2026_rules/stack_control.rs"]
+mod stack_control;
+
 #[path = "november_2026_rules/copy_and_multiplayer.rs"]
 mod copy_and_multiplayer;
 
@@ -2306,3 +2337,6 @@ mod mana_symbols;
 
 #[path = "november_2026_rules/face_down_cards.rs"]
 mod face_down_cards;
+
+#[path = "november_2026_rules/variant_cards.rs"]
+mod variant_cards;

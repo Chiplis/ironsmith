@@ -21,6 +21,7 @@ impl GameState {
                 self.update_static_ability_effects()?;
                 self.reconcile_continuous_control_changes();
             }
+            self.synchronize_spell_controllers();
             self.publish_completed_control_transitions();
             Ok(())
         })();

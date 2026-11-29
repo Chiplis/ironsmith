@@ -334,6 +334,7 @@ fn essence_of_the_wild_copies_beneath_a_manifest_and_the_physical_card_sets_the_
         );
         if can_pay {
             result.unwrap();
+            assert_eq!(reveals(&g), vec![(A, "Grizzly Bears".into())]);
             assert_eq!(
                 g.current_name(permanent).as_deref(),
                 Some("Essence of the Wild")
@@ -344,6 +345,7 @@ fn essence_of_the_wild_copies_beneath_a_manifest_and_the_physical_card_sets_the_
             assert_eq!(g.object(bounced).unwrap().name, "Grizzly Bears");
         } else {
             assert!(result.is_err());
+            assert!(reveals(&g).is_empty());
             assert!(!g.set_face_up(permanent).unwrap());
             assert_eq!(reveals(&g), vec![(A, "Counterspell".into())]);
         }
@@ -451,4 +453,73 @@ fn the_cyber_controller_defines_the_form_of_every_creature_returned_by_its_trigg
     assert!(cyberman.subtypes.contains(&Subtype::Cyberman));
     assert_eq!(cyberman.power, Some(2));
     assert_eq!(g.current_power(returned), Some(3));
+}
+
+#[test]
+fn public_disclosures_survive_a_large_batch_and_repeat_terminal_queries() {
+    let mut g = game();
+    let mut expected = std::collections::BTreeSet::new();
+    for i in 0..72 {
+        let id = super::creature(&mut g, &format!("Creature {i}"), 1, 1);
+        expected.insert(g.object(id).unwrap().stable_id);
+        assert!(g.set_face_down(id));
+    }
+    let hidden = g.create_hidden_card_placeholder(B, Zone::Battlefield, 0, "last".into());
+    assert!(g.set_face_down(hidden));
+    g.player_mut(A).unwrap().has_won = true;
+    for query in 0..3 {
+        if query == 1 {
+            g.reveal_hidden_card_with_definition(hidden, &super::card("grizzly-bears"))
+                .unwrap();
+            expected.insert(g.object(hidden).unwrap().stable_id);
+            assert_eq!(g.public_card_reveals().len(), expected.len());
+        }
+        let outcome =
+            ironsmith::game_loop::advance_priority(&mut g, &mut TriggerQueue::new()).unwrap();
+        assert!(matches!(outcome, ironsmith::GameProgress::GameOver(_)));
+        let actual: std::collections::BTreeSet<_> =
+            g.public_card_reveals().map(|r| r.stable_id).collect();
+        assert_eq!(actual, expected);
+        assert_eq!(g.public_card_reveals().len(), expected.len());
+    }
+}
+
+#[test]
+fn opening_a_mutated_card_updates_its_physical_component_without_showing_it_to_opponents() {
+    for mutator_on_top in [true, false] {
+        let mut g = game();
+        let host = g.create_hidden_card_placeholder(A, Zone::Battlefield, 0, "host".into());
+        let stable = g.object(host).unwrap().stable_id;
+        merge_face_down_host(&mut g, host, mutator_on_top);
+        assert!(g.physical_card_viewable_by(host, A));
+        assert!(!g.physical_card_viewable_by(host, B));
+        let bears = super::card("grizzly-bears");
+        g.reveal_hidden_card_with_definition(host, &bears).unwrap();
+        g.reveal_hidden_card_with_definition(host, &bears).unwrap();
+        assert!(
+            g.reveal_hidden_card_with_definition(host, &super::card("counterspell"))
+                .is_none()
+        );
+        let (card, zone) = g.hidden_card_physical_object(host).unwrap();
+        assert_eq!(zone, Zone::Battlefield);
+        assert_eq!(card.revealed_identity_name().as_ref(), "Grizzly Bears");
+        assert_eq!(g.is_face_down(host), !mutator_on_top);
+        if mutator_on_top {
+            assert_eq!(g.current_name(host).as_deref(), Some("Cloudpiercer"));
+        }
+        assert!(g.public_card_reveals().next().is_none());
+        g.move_object_by_effect(host, Zone::Hand).unwrap();
+        assert_eq!(
+            g.object(g.find_object_by_stable_id(stable).unwrap())
+                .unwrap()
+                .name,
+            "Grizzly Bears"
+        );
+        assert_eq!(reveals(&g), vec![(A, "Grizzly Bears".into())]);
+    }
+    let mut g = game();
+    let spell = put(&mut g, "hooded-hydra", A, Zone::Stack);
+    g.set_face_down(spell);
+    assert!(g.physical_card_viewable_by(spell, A));
+    assert!(!g.physical_card_viewable_by(spell, B));
 }

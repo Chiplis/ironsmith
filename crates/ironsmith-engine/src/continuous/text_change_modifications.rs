@@ -89,7 +89,7 @@ pub(crate) fn rewrite_until_words(until: &Until, change: TextChange) -> Result<U
         | Until::ThisLeavesTheBattlefield | Until::SourceUntaps | Until::YouStopControllingThis
         | Until::ObjectIsCast { .. } | Until::YourNextUntapStep
         | Until::UntilControllersNextUntapStep { .. }
-        | Until::AnyPlayerCastsCreatureSpell { .. } | Until::OpponentsNextTurn => until.clone(),
+        | Until::APlayerPlaneswalks { .. } | Until::AnyPlayerCastsCreatureSpell { .. } | Until::OpponentsNextTurn => until.clone(),
     })
 }
 

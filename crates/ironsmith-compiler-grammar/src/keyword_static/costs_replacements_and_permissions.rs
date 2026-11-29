@@ -11928,6 +11928,7 @@ mod generic_flash_permission_tests {
     fn any_player_type_union_is_spell_timing_and_self_state_is_labeled() {
         for text in [
             "Any player may cast Sliver spells as though they had flash.",
+            "Players may cast enchantment spells as though they had flash.",
             "Any player may cast spells as though they had flash.",
             "Any player may cast creature and enchantment spells as though they had flash.",
         ] {

@@ -6,6 +6,12 @@ use crate::lexer::lex_line;
 
 const IF_WORD: &str = "if";
 
+fn hand_origin(by_you: bool, outside_zone: bool) -> PredicateAst {
+    PredicateAst::TurnHistory(TurnHistoryPredicateAst::CastFromZone(ironsmith_core::value_model::CastOriginCondition {
+        zone: Zone::Hand, by_you, your_zone: true, outside_zone, triggering_object: false,
+    }))
+}
+
 #[test]
 fn counter_threshold_accepts_gendered_object_pronouns() {
     for pronoun in ["him", "her"] {
@@ -2389,15 +2395,15 @@ fn parse_predicate_spell_lifecycle_uses_shared_capture_parser() -> Result<(), Ca
         ),
         (
             "If this spell was cast from anywhere other than your hand",
-            PredicateAst::ThisSpellWasCastFromNonHand,
+            hand_origin(false, true),
         ),
         (
             "If you cast it from your hand",
-            PredicateAst::ThisSpellWasCastFromZone(Zone::Hand),
+            hand_origin(true, false),
         ),
         (
             "If you cast this spell from anywhere other than your hand",
-            PredicateAst::ThisSpellWasCastFromNonHand,
+            hand_origin(true, true),
         ),
         (
             "If no spells were cast last turn",
@@ -2462,7 +2468,7 @@ fn parse_predicate_conjoins_cast_origin_with_existential_count() -> Result<(), C
         matches!(
             &parsed,
             PredicateAst::And(left, right)
-                if matches!(**left, PredicateAst::ThisSpellWasCastFromZone(Zone::Hand))
+                if **left == hand_origin(true, false)
                     && matches!(**right, PredicateAst::ValueComparison { .. })
         ),
         "{parsed:?}"
@@ -4626,7 +4632,7 @@ fn named_cast_history_conjoins_with_the_current_spells_cast_origin() {
         let crate::cards::builders::PredicateAst::And(left, right) = predicate else {
             panic!("expected conjunction: {predicate:?}");
         };
-        assert!(matches!(*left, crate::cards::builders::PredicateAst::ThisSpellWasCastFromZone(crate::zone::Zone::Hand)));
+        assert_eq!(*left, hand_origin(false, false));
         let crate::cards::builders::PredicateAst::Bound(condition) = *right else {
             panic!("expected bound named-cast predicate: {right:?}");
         };

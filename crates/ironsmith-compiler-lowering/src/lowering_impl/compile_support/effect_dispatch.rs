@@ -3862,7 +3862,7 @@ pub(super) fn collect_value_player_target_choices(value: &Value, choices: &mut V
         | Value::CountPlayersWithPoisonCountersAtLeast(player, _)
         | Value::PartySize(player)
         | Value::LifeTotal(player)
-        | Value::MaximumLifeTotal(player)
+        | Value::MaximumLifeTotal(player) | Value::MinimumLifeTotal(player)
         | Value::CountPlayersBelowHalfStartingLifeTotal(player)
         | Value::LifeTotalAsTurnBegan(player)
         | Value::LifeTotalDifference(player)

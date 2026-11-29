@@ -3640,7 +3640,10 @@ fn copied_static_variants_preserve_payloads_scope_and_rules_behavior() {
 #[test]
 fn dynamic_anthem_layer_conversion_preserves_legacy_source_relative_evaluation_paths() {
     assert!(matches!(
-        super::anthem_value_as_layer_value(&AnthemValue::Dynamic(Value::LifeTotal(PlayerFilter::You))),
+        super::anthem_value_as_layer_value(
+            &AnthemValue::Dynamic(Value::LifeTotal(PlayerFilter::You)),
+            false,
+        ),
         Some(Value::LifeTotal(PlayerFilter::You))
     ));
     for value in [
@@ -3649,7 +3652,7 @@ fn dynamic_anthem_layer_conversion_preserves_legacy_source_relative_evaluation_p
         Value::CountersOnSource(crate::object::CounterType::PlusOnePlusOne),
         Value::PartySize(PlayerFilter::You),
     ] {
-        assert!(super::anthem_value_as_layer_value(&AnthemValue::Dynamic(value)).is_none());
+        assert!(super::anthem_value_as_layer_value(&AnthemValue::Dynamic(value), false).is_none());
     }
 }
 
@@ -3663,14 +3666,17 @@ fn scoped_dynamic_layer_conversion_keeps_source_and_recipient_anchors_distinct()
         Value::Add(Box::new(source), Box::new(recipient)),
     ] {
         assert_eq!(
-            super::anthem_value_as_layer_value(&AnthemValue::Dynamic(value.clone())),
+            super::anthem_value_as_layer_value(&AnthemValue::Dynamic(value.clone()), false),
             Some(value)
         );
     }
     assert!(
-        super::anthem_value_as_layer_value(&AnthemValue::Dynamic(Value::ManaValueOf(Box::new(
-            crate::target::ChooseSpec::Tagged("it".into())
-        ))))
+        super::anthem_value_as_layer_value(
+            &AnthemValue::Dynamic(Value::ManaValueOf(Box::new(crate::target::ChooseSpec::Tagged(
+                "it".into(),
+            )))),
+            false,
+        )
         .is_none()
     );
 }

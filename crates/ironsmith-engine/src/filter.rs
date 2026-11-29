@@ -374,11 +374,16 @@ fn object_is_enlist_eligible(game: &GameState, id: ObjectId) -> bool {
 }
 
 fn stack_spell_cast_origin_zone(
+    game: &GameState,
     object: &Object,
     entry: &crate::game_state::StackEntry,
 ) -> Option<Zone> {
-    if entry.is_ability || object.kind == ObjectKind::SpellCopy {
-        return None;
+    if entry.is_ability { return None; }
+    if let Some(cast) = object.optional_costs_paid.cast_origin { return Some(cast.zone); }
+    if let Some(origin) = game.cast_origin_snapshot(object.id) { return Some(origin.zone); }
+    if object.kind == ObjectKind::SpellCopy {
+        return game.turn_store.turn_history.spell_cast_event_this_turn(object.id)
+            .map(|event| event.from_zone);
     }
     Some(match entry.casting_method.origin_method() {
         crate::alternative_cast::CastingMethod::AlternativePrice { .. }
@@ -452,6 +457,7 @@ fn matching_spell_cast_ordinal_each_turn_matches(
 
     let cast_origin_zone = matching_filter.zone.filter(|zone| *zone != Zone::Stack);
     let excluded_cast_origin_zone = matching_filter.excluded_cast_origin_zone.take();
+    let excluded_owner = matching_filter.excluded_cast_zone_owner.take();
     if cast_origin_zone.is_some() {
         // Historical cast snapshots describe the spell on the stack. The
         // authored origin is carried by SpellCastEvent::from_zone, so match it
@@ -470,14 +476,17 @@ fn matching_spell_cast_ordinal_each_turn_matches(
             .stack
             .iter()
             .find(|entry| entry.object_id == object_id)?;
-        let origin = stack_spell_cast_origin_zone(object, entry)?;
+        let origin = stack_spell_cast_origin_zone(game, object, entry)?;
         if cast_origin_zone.is_some_and(|zone| origin != zone)
-            || excluded_cast_origin_zone.is_some_and(|zone| origin == zone)
+            || excluded_cast_origin_zone.is_some_and(|zone| origin == zone
+                && excluded_owner.is_none_or(|scope| scope.matches(
+                    object.optional_costs_paid.cast_origin.map_or(object.owner, |cast| cast.zone_owner),
+                    ctx.you, Some(object.initial_controller), object.owner)))
         {
             return Some(false);
         }
         let mut live_ctx = ctx.clone();
-        live_ctx.caster = Some(entry.controller);
+        live_ctx.caster = Some(object.initial_controller);
         Some(matching_filter.matches_non_recursive(object, &live_ctx, game))
     });
 
@@ -496,12 +505,15 @@ fn matching_spell_cast_ordinal_each_turn_matches(
         if cast_origin_zone.is_some_and(|zone| event.from_zone != zone) {
             continue;
         }
-        if excluded_cast_origin_zone.is_some_and(|zone| event.from_zone == zone) {
-            continue;
-        }
         let Some(snapshot) = record.object_snapshot.as_ref() else {
             continue;
         };
+        if excluded_cast_origin_zone == Some(event.from_zone)
+            && excluded_owner.is_none_or(|scope| scope.matches(
+                snapshot.optional_costs_paid.cast_origin.map_or(snapshot.owner, |cast| cast.zone_owner),
+                ctx.you, Some(event.caster), snapshot.owner)) {
+            continue;
+        }
         let mut history_ctx = ctx.clone();
         history_ctx.caster = Some(event.caster);
         if matching_filter.matches_snapshot(snapshot, &history_ctx, game) {

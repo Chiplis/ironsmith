@@ -7,6 +7,32 @@ use crate::triggers::matcher_trait::{TriggerContext, TriggerMatcher};
 use crate::triggers::{TriggerEvent, player_filter_matches_with_context};
 
 #[derive(Debug, Clone, PartialEq)]
+pub struct PlayerRollsPlanarDieTrigger(pub PlayerFilter);
+
+impl TriggerMatcher for PlayerRollsPlanarDieTrigger {
+    fn canonical_model(&self) -> Option<ironsmith_core::trigger_model::Trigger> {
+        Some(ironsmith_core::trigger_model::Trigger::player_rolls_planar_die(self.0.clone()))
+    }
+
+    fn subscribed_kinds(&self) -> Option<Vec<EventKind>> {
+        Some(vec![EventKind::DieRolled])
+    }
+
+    fn matches(&self, event: &TriggerEvent, ctx: &TriggerContext) -> bool {
+        event.downcast::<DieRolledEvent>().is_some_and(|roll| {
+            roll.is_planar && player_filter_matches_with_context(
+                &self.0, roll.player, ctx.controller, ctx.game, None,
+            )
+        })
+    }
+
+    fn display(&self) -> String {
+        let verb = if self.0 == PlayerFilter::You { "roll" } else { "rolls" };
+        format!("Whenever {} {verb} the planar die", self.0.description())
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct PlayerRollsDieTrigger {
     pub player: PlayerFilter,
     /// Oracle groups a single roll event as "one or more dice" even when the

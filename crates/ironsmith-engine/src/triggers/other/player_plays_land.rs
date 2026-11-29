@@ -52,10 +52,12 @@ impl TriggerMatcher for PlayerPlaysLandTrigger {
         }
         // "play a land from anywhere other than your hand" (Shadow of the
         // Goblin): the excluded origin is the zone the land was played from.
-        if filter
-            .excluded_cast_origin_zone
-            .take()
-            .is_some_and(|zone| zone == e.from_zone)
+        let excluded_owner = filter.excluded_cast_zone_owner.take();
+        if filter.excluded_cast_origin_zone.take() == Some(e.from_zone)
+            && excluded_owner.is_none_or(|scope| {
+                e.origin_snapshot.as_ref().or(e.snapshot.as_ref()).is_some_and(|snap|
+                    scope.matches(snap.owner, Some(ctx.controller), Some(e.player), snap.owner))
+            })
         {
             return false;
         }
@@ -92,6 +94,7 @@ impl TriggerMatcher for PlayerPlaysLandTrigger {
         let mut filter = self.filter.clone();
         let origin = filter.zone.take();
         let excluded_origin = filter.excluded_cast_origin_zone.take();
+        let excluded_owner = filter.excluded_cast_zone_owner.take();
         let mut object_text = filter.description();
         if !object_text.starts_with("a ")
             && !object_text.starts_with("an ")
@@ -111,7 +114,12 @@ impl TriggerMatcher for PlayerPlaysLandTrigger {
                 crate::zone::Zone::Hand => "hand".to_string(),
                 other => other.name().to_lowercase(),
             };
-            let possessive = if matches!(self.player, PlayerFilter::You) { "your" } else { "their" };
+            let possessive = match excluded_owner {
+                Some(ironsmith_core::filter_model::CastZoneOwner::You) => "your",
+                Some(ironsmith_core::filter_model::CastZoneOwner::ObjectOwner) => "its owner's",
+                _ if matches!(self.player, PlayerFilter::You) => "your",
+                _ => "their",
+            };
             object_text.push_str(&format!(" from anywhere other than {possessive} {zone}"));
         }
         format!("Whenever {player_text} {object_text}")

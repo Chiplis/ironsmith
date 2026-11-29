@@ -879,6 +879,7 @@ pub enum TriggerKind {
     /// tapped": the source's own tap, when the same simultaneous action
     /// (CR 603.2c) also tapped another matching permanent.
     SourceAndOtherBecomeTapped { other: ObjectFilter },
+    PlayerRollsPlanarDie { player: PlayerFilter },
 }
 
 /// The player mentioned as gaining or losing control is distinct from the
@@ -1932,6 +1933,9 @@ impl Trigger {
             "player_taps_for_mana",
             TriggerKind::PlayerTapsForMana { player, filter },
         )
+    }
+    pub fn player_rolls_planar_die(player: PlayerFilter) -> Self {
+        Self::typed("player_rolls_planar_die", TriggerKind::PlayerRollsPlanarDie { player })
     }
     pub fn player_rolls_to_visit_attractions(player: PlayerFilter) -> Self {
         Self::typed(

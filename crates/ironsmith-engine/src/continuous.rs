@@ -6624,6 +6624,8 @@ fn continuous_effect_duration_is_active(
             !(game.turn.turn_number > effect.expires_end_of_turn
                 && game.is_active_player(effect.controller))
         }
+        Until::APlayerPlaneswalks { planeswalks_observed } =>
+            game.planeswalk_count().unwrap_or_default() == planeswalks_observed,
         Until::AnyPlayerCastsCreatureSpell {
             creature_spells_observed,
         } => creature_spells_cast_this_game(game) == creature_spells_observed,

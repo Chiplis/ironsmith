@@ -1053,13 +1053,10 @@ pub(super) fn parse_trigger_clause_lexed_unstacked(
                         // "from ... hand" clause constrains the cast's origin.
                         if from_their_hand || from_your_hand || from_a_hand {
                             filter.zone = Some(Zone::Hand);
-                            filter.owner = if from_your_hand {
-                                Some(PlayerFilter::You)
-                            } else if from_their_hand && !matches!(actor, PlayerFilter::Any) {
-                                Some(actor.clone())
-                            } else {
-                                None
-                            };
+                            filter.cast_origin_zone_owner = filter_surface_facts.owner.map(|owner| owner.zone_owner());
+                            if !filter_words.contains(&"own") {
+                                filter.owner = None;
+                            }
                         }
                         // "Whenever you cast an instant or sorcery spell from
                         // your library" (Melek, Izzet Paragon): the cast origin.
@@ -1067,11 +1064,9 @@ pub(super) fn parse_trigger_clause_lexed_unstacked(
                             == Some(crate::grammar::trigger_subjects::SpellOriginSurface::Library)
                         {
                             filter.zone = Some(Zone::Library);
-                            if matches!(
-                                filter_surface_facts.owner,
-                                Some(crate::grammar::trigger_subjects::SpellOwnerSurface::SubjectActor)
-                            ) {
-                                filter.owner = Some(actor.clone());
+                            filter.cast_origin_zone_owner = filter_surface_facts.owner.map(|owner| owner.zone_owner());
+                            if filter.cast_origin_zone_owner.is_some() && !filter_words.contains(&"own") {
+                                filter.owner = None;
                             }
                         }
                         Some(filter)
@@ -2107,15 +2102,23 @@ pub(super) fn parse_trigger_clause_lexed_unstacked(
             };
             match tail {
                 ["from", "anywhere", "other", "than", rest @ ..] => {
-                    zone_of(rest).map(|zone| (zone, true))
+                    zone_of(rest).map(|zone| (zone, true, rest.contains(&"your")))
                 }
-                ["from", rest @ ..] => zone_of(rest).map(|zone| (zone, false)),
+                ["from", rest @ ..] => zone_of(rest).map(|zone| (zone, false, rest.contains(&"your"))),
                 _ => None,
             }
         });
-        if let Some((zone, excluded)) = origin {
+        if let Some((zone, excluded, your_zone)) = origin {
             let cast_from = crate::cards::builders::PredicateAst::ThisSpellWasCastFromZone(zone);
-            let condition = if excluded {
+            let condition = if your_zone {
+                crate::cards::builders::PredicateAst::TurnHistory(
+                    crate::cards::builders::TurnHistoryPredicateAst::CastFromZone(
+                        ironsmith_core::value_model::CastOriginCondition {
+                            zone, your_zone, by_you: true, outside_zone: excluded, triggering_object: false,
+                        },
+                    ),
+                )
+            } else if excluded {
                 crate::cards::builders::PredicateAst::Not(Box::new(cast_from))
             } else {
                 cast_from
@@ -2169,6 +2172,11 @@ pub(super) fn parse_trigger_clause_lexed_unstacked(
                 if let Some(origin_tokens) = &not_from_hand {
                     crate::word_claims::claim_tokens(origin_tokens);
                     filter.excluded_cast_origin_zone = Some(Zone::Hand);
+                    filter.excluded_cast_zone_owner = Some(if origin_tokens.iter().any(|token| token.is_word("their")) {
+                        ironsmith_core::filter_model::CastZoneOwner::Caster
+                    } else {
+                        ironsmith_core::filter_model::CastZoneOwner::You
+                    });
                 }
                 return Ok(TriggerSpec::PlayerPlaysLand { player, filter });
             }
@@ -5993,6 +6001,7 @@ pub(super) fn parse_trigger_clause_lexed_unstacked(
                     }
                     return Ok(TriggerSpec::PlayerRollsNthDie { player, ordinal });
                 }
+                Some(RollResultShape::PlanarDie) => return Ok(TriggerSpec::PlayerRollsPlanarDie { player }),
                 Some(RollResultShape::ToVisitAttractions) => {
                     return Ok(TriggerSpec::PlayerRollsToVisitAttractions { player });
                 }

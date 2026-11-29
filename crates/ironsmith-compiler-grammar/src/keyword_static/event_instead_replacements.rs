@@ -28,7 +28,7 @@ fn event_modification_words(event: &ReplacedEventSpec) -> &'static [&'static str
         ReplacedEventSpec::Destroy { .. } => &["regenerate"],
         ReplacedEventSpec::ZoneChange { .. }
         | ReplacedEventSpec::ZoneChangeExcluding { .. } => &[],
-        ReplacedEventSpec::DrawInstruction { .. } => &[],
+        ReplacedEventSpec::KeywordAction { .. } | ReplacedEventSpec::DrawInstruction { .. } => &[],
         ReplacedEventSpec::SourceDestructionRegenerates => &[],
         ReplacedEventSpec::Untap { .. } => &[],
         ReplacedEventSpec::LifeReducedToZeroOrLess { .. } => &[],
@@ -734,6 +734,30 @@ pub fn parse_timed_event_replacement_program(tokens:&[OwnedLexToken])
     let tokens=crate::util::trim_edge_punctuation_tokens(tokens);
     let Some(comma)=tokens.iter().position(|token|token.is_comma()) else{return Ok(None);};
     let header=&tokens[..comma];
+    let tail = &tokens[comma + 1..];
+    if words_of(header) == ["the", "next", "time", "you", "would", "set", "a", "scheme", "in", "motion"]
+        && let ["set", count, "schemes" | "scheme", "in", "motion", "instead"] = words_of(tail).as_slice()
+        && let Some(amount) = crate::util::parse_number_word_u32(count)
+    {
+        let action = crate::events::KeywordActionKind::SetSchemeInMotion;
+        let event = ReplacedEventSpec::KeywordAction { action, player: PlayerFilter::You };
+        let effect = crate::cards::builders::EffectAst::subject_verb_emit_keyword_action(action, amount);
+        let flow = CompilerControlFlowAst::new(
+            ControlFlowSemanticAst::Replacement,
+            ControlFlowNodeAst::Replacement(ReplacementRelationshipAst {
+                kind: ReplacementKindAst::Instead, event: ReplacedEventAst::Other, condition: None,
+                original_program: None, replacement_program: 0, affected_reference: None,
+                registration: Some(crate::model::control_flow::FutureEventRegistrationAst {
+                    event, mode: ironsmith_core::ReplacementApplyMode::OneShot,
+                    display: crate::lexer::render_token_slice(tokens), target: None, resolving_object_only: false,
+                }),
+            }),
+            vec![NestedProgramAst::new(NestedProgramKindAst::Replacement, vec![effect])],
+            None,
+        ).map_err(|error| CardTextError::InvariantViolation(format!("invalid replacement scope: {error:?}")))?;
+        crate::word_claims::claim_tokens(tokens);
+        return Ok(Some(crate::cards::builders::EffectAst::ControlFlow(Box::new(flow))));
+    }
     let Some(end)=header.len().checked_sub(2) else{return Ok(None);};
     if words_of(&header[end..])!=["this","turn"] {return Ok(None);}
     let tail=&tokens[comma+1..];

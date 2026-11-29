@@ -585,17 +585,12 @@ fn blocked_by_tagged_filter_matches_current_combat_relationship() {
     game.add_object(blocker.clone());
     game.combat = Some(crate::combat_state::CombatState {
         block_declaration_complete: true,
-        attacked_permanent_types: Default::default(),
-        last_attack_declaration_step_players: None,
         attackers: vec![crate::combat_state::AttackerInfo {
             creature: attacker.id,
             target: crate::combat_state::AttackTarget::Player(bob),
         }],
         blockers: std::collections::BTreeMap::from([(attacker.id, vec![blocker.id])]),
-        damage_assignment_order: std::collections::BTreeMap::new(),
-        attacking_bands: Vec::new(),
-        blocked_attackers: Default::default(),
-        had_to_attack_this_combat: Default::default(),
+        ..Default::default()
     });
 
     let blocker_snapshot =
@@ -615,39 +610,20 @@ fn blocked_by_tagged_filter_matches_current_combat_relationship() {
 }
 
 #[test]
-fn attacking_alone_counts_attackers_per_controller() {
-    let mut game = GameState::new(
-        vec!["Alice".to_string(), "Bob".to_string(), "Cara".to_string()],
-        20,
-    );
-    let alice = PlayerId::from_index(0);
-    let bob = PlayerId::from_index(1);
-    let cara = PlayerId::from_index(2);
-    let attacker_card =
-        crate::card::CardBuilder::new(crate::ids::CardId::from_raw(61_001), "Attacker")
-            .card_types(vec![CardType::Creature])
-            .build();
-    let make_attacker =
-        |id, controller| Object::from_card(id, &attacker_card, controller, Zone::Battlefield);
-    let first_alice = make_attacker(ObjectId::from_raw(61_001), alice);
-    let second_alice = make_attacker(ObjectId::from_raw(61_002), alice);
-    let cara_attacker = make_attacker(ObjectId::from_raw(61_003), cara);
-    game.add_object(first_alice.clone());
-    game.add_object(second_alice.clone());
-    game.add_object(cara_attacker.clone());
-    game.combat = Some(crate::combat_state::CombatState {
-        block_declaration_complete: true,
-        attackers: vec![
-            crate::combat_state::AttackerInfo {
-                creature: first_alice.id,
-                target: crate::combat_state::AttackTarget::Player(bob),
-            },
-            crate::combat_state::AttackerInfo {
-                creature: cara_attacker.id,
-                target: crate::combat_state::AttackTarget::Player(bob),
-            },
-        ],
-        ..Default::default()
+fn attacking_alone_checks_the_whole_combat_for_live_and_historical_filters() {
+    use crate::combat_state::{AttackTarget, AttackerInfo, CombatState};
+    let mut game = GameState::new(["Alice", "Bob", "Cara", "Dan"].map(String::from).to_vec(), 20);
+    let [alice, bob, cara, dan] = [0, 1, 2, 3].map(PlayerId::from_index);
+    game.set_teams(vec![vec![alice, bob], vec![cara, dan]]).unwrap();
+    game.enable_shared_team_turns().unwrap();
+    let card = crate::card::CardBuilder::new(crate::ids::CardId::from_raw(61_001), "Attacker")
+        .card_types(vec![CardType::Creature])
+        .build();
+    let first = game.create_object_from_card(&card, alice, Zone::Battlefield);
+    let second = game.create_object_from_card(&card, bob, Zone::Battlefield);
+    game.combat = Some(CombatState {
+        attackers: vec![AttackerInfo { creature: first, target: AttackTarget::Player(cara) }],
+        ..CombatState::default()
     });
     let filter = ObjectFilter::from(ironsmith_core::filter_model::ObjectFilterFields {
         attacking: true,
@@ -655,27 +631,18 @@ fn attacking_alone_counts_attackers_per_controller() {
         ..ironsmith_core::filter_model::ObjectFilterFields::from(ObjectFilter::creature())
     });
     let ctx = FilterContext::new(alice);
-    assert!(filter.matches(&first_alice, &ctx, &game));
-    assert!(filter.matches(&cara_attacker, &ctx, &game));
+    let alone = ObjectSnapshot::from_object_id(&game, first).unwrap();
+    assert!(filter.matches(game.object(first).unwrap(), &ctx, &game));
 
-    game.combat
-        .as_mut()
-        .unwrap()
-        .attackers
-        .push(crate::combat_state::AttackerInfo {
-            creature: second_alice.id,
-            target: crate::combat_state::AttackTarget::Player(bob),
-        });
-    assert!(!filter.matches(&first_alice, &ctx, &game));
-    assert!(!filter.matches(&second_alice, &ctx, &game));
-    assert!(
-        filter.matches_snapshot(
-            &ObjectSnapshot::from_object_with_calculated_characteristics(&cara_attacker, &game),
-            &ctx,
-            &game,
-        ),
-        "another player's sole attacker remains attacking alone"
-    );
+    game.combat.as_mut().unwrap().attackers.push(AttackerInfo {
+        creature: second,
+        target: AttackTarget::Player(dan),
+    });
+    for id in [first, second] {
+        assert!(!filter.matches(game.object(id).unwrap(), &ctx, &game));
+        assert!(!filter.matches_snapshot(&ObjectSnapshot::from_object_id(&game, id).unwrap(), &ctx, &game));
+    }
+    assert!(filter.matches_snapshot(&alone, &ctx, &game));
 }
 
 #[test]
@@ -3661,4 +3628,56 @@ fn filter_bound_reads_the_triggering_event_amount_from_execution() {
     // Without an event the bound stays unresolvable and matches nothing.
     let no_event = game.filter_context_for(alice, Some(source));
     assert!(!filter.matches(game.object(three).unwrap(), &no_event, &game));
+}
+
+#[test]
+fn cast_filters_distinguish_a_cast_card_copy_from_a_copied_spell_after_control_changes() {
+    use crate::card::CardBuilder;
+    use crate::game_state::StackEntry;
+    use crate::ids::CardId;
+
+    let caster = PlayerId(0);
+    let taker = PlayerId(1);
+    let mut game = GameState::new(vec!["Alice".into(), "Bob".into()], 20);
+    let definition = CardBuilder::new(CardId::new(), "Copy source")
+        .card_types(vec![CardType::Instant]).build();
+    let original = game.create_object_from_card(&definition, caster, Zone::Exile);
+    for was_cast in [false, true] {
+        let id = game.new_object_id();
+        let copy = Object::spell_copy_of(game.object(original).unwrap(), id, caster);
+        game.add_object(copy);
+        game.push_to_stack(StackEntry::new(id, caster));
+        if was_cast {
+            let origin = ObjectSnapshot::from_object(game.object(original).unwrap(), &game);
+            game.set_cast_origin_snapshot(id, origin);
+            let event = crate::events::spells::SpellCastEvent::new(id, caster, Zone::Exile);
+            game.stage_turn_history_event(&crate::triggers::TriggerEvent::new_with_provenance(
+                event, crate::provenance::ProvNodeId::default(),
+            ));
+        }
+        let source = game.create_object_from_card(&definition, taker, Zone::Battlefield);
+        let gain = crate::effects::GainControlEffect::new(ChooseSpec::SpecificObject(id), crate::Until::Forever);
+        game.push_to_stack(StackEntry::ability(source, taker, vec![crate::Effect::new(gain)]));
+        crate::game_loop::resolve_stack_entry(&mut game).unwrap();
+        assert_eq!(game.current_controller(id), Some(taker));
+        let obj = game.object(id).unwrap();
+        let snapshot = ObjectSnapshot::from_object(obj, &game);
+        let mut uncast = ObjectFilter::spell();
+        uncast.not_cast = true;
+        for (filter, player, expected) in [
+            (ObjectFilter::spell().cast_by_you(), caster, was_cast),
+            (ObjectFilter::spell().cast_by_you(), taker, false),
+            (ObjectFilter::spell().in_zone(Zone::Exile), caster, was_cast),
+            (ObjectFilter::spell().not_cast_from_zone(Zone::Exile), caster, !was_cast),
+            (uncast, caster, !was_cast),
+        ] {
+            let ctx = FilterContext::new(player);
+            assert_eq!(filter.matches(obj, &ctx, &game), expected);
+            assert_eq!(filter.matches_snapshot(&snapshot, &ctx, &game), expected);
+        }
+        game.move_object_by_game_rule(id, Zone::Exile).unwrap();
+        let ctx = FilterContext::new(caster);
+        assert_eq!(ObjectFilter::spell().cast_by_you().matches_snapshot(&snapshot, &ctx, &game), was_cast);
+        assert_eq!(ObjectFilter::spell().in_zone(Zone::Exile).matches_snapshot(&snapshot, &ctx, &game), was_cast);
+    }
 }

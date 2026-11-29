@@ -82,18 +82,7 @@ pub(crate) fn parse(tokens: &[OwnedLexToken]) -> Option<EffectAst> {
     let mut filter = ObjectFilter::default();
     filter.card_types = vec![crate::types::CardType::Creature];
     filter.nontoken = nontoken;
-    if not_cast {
-        // A cast creature enters from the stack as its spell resolves; every
-        // other entry comes from a non-stack zone.
-        filter.any_of = [Zone::Hand, Zone::Library, Zone::Graveyard, Zone::Exile, Zone::Command]
-            .into_iter()
-            .map(|zone| {
-                let mut branch = ObjectFilter::default();
-                branch.zone = Some(zone);
-                branch
-            })
-            .collect();
-    }
+    filter.not_cast = not_cast;
     crate::word_claims::claim_tokens(tokens);
     Some(EffectAst::subject_verb_register_future_zone_replacement(
         filter,

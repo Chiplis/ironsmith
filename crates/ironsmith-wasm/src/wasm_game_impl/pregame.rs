@@ -1133,9 +1133,10 @@ impl WasmGame {
         })
     }
 
-    fn normal_constructed_copy_identity(
+    fn constructed_copy_identity(
         &mut self,
         definition: &CardDefinition,
+        default_limit: usize,
     ) -> Result<ConstructedCopyIdentity, String> {
         let mut family = vec![definition.clone()];
         if let Some(other_face) = self.linked_other_face_definition(definition)? {
@@ -1154,7 +1155,7 @@ impl WasmGame {
             .unwrap_or_else(|| definition.card.name.clone());
         let mut names = family
             .iter()
-            .map(|face| face.card.name.trim().to_ascii_lowercase())
+            .map(|face| ironsmith::filter::oracle_name_for_lookup(&face.card.name).trim().to_ascii_lowercase())
             .collect::<Vec<_>>();
         names.sort();
         names.dedup();
@@ -1165,7 +1166,7 @@ impl WasmGame {
             limit: if is_basic_land {
                 usize::MAX
             } else {
-                explicit_limit.unwrap_or(4)
+                explicit_limit.unwrap_or(default_limit)
             },
         })
     }
@@ -1176,7 +1177,7 @@ impl WasmGame {
     ) -> Result<(), String> {
         let mut counts = HashMap::<String, (usize, usize, String)>::new();
         for definition in definitions {
-            let identity = self.normal_constructed_copy_identity(definition)?;
+            let identity = self.constructed_copy_identity(definition, 4)?;
             let entry = counts
                 .entry(identity.key)
                 .or_insert_with(|| (0, identity.limit, identity.display_name.clone()));
@@ -1541,28 +1542,15 @@ impl WasmGame {
         allowance
     }
 
-    /// The allowances of `owner`'s designated commanders.
-    fn player_commander_deck_allowance(
-        &mut self,
-        owner: PlayerId,
-    ) -> ironsmith_core::CommanderDeckAllowance {
-        let names = self
-            .game
-            .player(owner)
-            .map(|player| {
-                player
-                    .commanders
-                    .iter()
-                    .filter_map(|commander| self.game.object(*commander))
-                    .map(|object| object.name.clone())
-                    .collect::<Vec<_>>()
-            })
-            .unwrap_or_default();
-        let definitions = names
-            .iter()
-            .filter_map(|name| self.load_compilable_card_definition_result(name).ok())
-            .collect::<Vec<_>>();
-        Self::commander_deck_allowance(&definitions)
+    fn designated_commander_definitions(&self, owner: PlayerId) -> Vec<CardDefinition> {
+        let Some(player) = self.game.player(owner) else { return Vec::new() };
+        player.commanders.iter().filter_map(|id| {
+            let printed = player.commander_printed_cards.get(id).copied().or_else(|| {
+                let current = self.game.find_object_by_stable_id(StableId::from(*id))?;
+                self.game.hidden_card_physical_object(current)?.0.card
+            })?;
+            self.registry.get_by_id(printed).cloned()
+        }).collect()
     }
 
     /// "has no maximum deck size" (CR 903.5a): the minimum stands, the
@@ -1598,18 +1586,39 @@ impl WasmGame {
         Ok(())
     }
 
+    /// CR 113.6n and 903.5b: count physical deck entries using the card's
+    /// printed limit, including the commander in the same count.
+    fn count_singleton_format_card(
+        &mut self,
+        definition: &CardDefinition,
+        counts: &mut HashMap<String, usize>,
+        format: &str,
+    ) -> Result<(), String> {
+        let identity = self.constructed_copy_identity(definition, 1)?;
+        let count = counts.entry(identity.key).or_default();
+        *count += 1;
+        if *count <= identity.limit {
+            return Ok(());
+        }
+        let name = identity.display_name;
+        if identity.limit == 1 {
+            return Err(format!("{format} decks may contain only one card named {name}"));
+        }
+        Err(format!("{format} decks may contain no more than {} cards named {name}", identity.limit))
+    }
+
     #[cfg(test)]
     fn validate_commander_deck_card(
         &mut self,
         definition: &CardDefinition,
         commander_identity: ColorSet,
-        seen_names: &mut HashSet<String>,
+        counts: &mut HashMap<String, usize>,
     ) -> Result<(), String> {
         self.validate_commander_deck_card_allowing(
             definition,
             commander_identity,
             &ironsmith_core::CommanderDeckAllowance::default(),
-            seen_names,
+            counts,
         )
         .map(|_| ())
     }
@@ -1621,19 +1630,9 @@ impl WasmGame {
         definition: &CardDefinition,
         commander_identity: ColorSet,
         allowance: &ironsmith_core::CommanderDeckAllowance,
-        seen_names: &mut HashSet<String>,
+        counts: &mut HashMap<String, usize>,
     ) -> Result<ColorSet, String> {
-        let card = &definition.card;
-        let is_basic_land =
-            card.has_supertype(Supertype::Basic) && card.has_card_type(CardType::Land);
-        let normalized_name = card.name.trim().to_ascii_lowercase();
-        if !seen_names.insert(normalized_name) && !is_basic_land {
-            return Err(format!(
-                "Commander decks may contain only one card named {}",
-                card.name
-            ));
-        }
-
+        self.count_singleton_format_card(definition, counts, "Commander")?;
         self.validate_commander_card_identity_allowing(definition, commander_identity, allowance)
     }
 
@@ -1925,10 +1924,10 @@ impl WasmGame {
             }
 
             let mut commander_identity = ColorSet::COLORLESS;
-            let mut seen_names = HashSet::new();
+            let mut counts = HashMap::new();
             for definition in &commander_definitions {
-                let normalized_name = definition.card.name.trim().to_ascii_lowercase();
-                if !seen_names.insert(normalized_name) {
+                let identity = self.constructed_copy_identity(definition, 1)?;
+                if counts.insert(identity.key, 1).is_some() {
                     return Err("a player's commanders must have different names".to_string());
                 }
                 commander_identity =
@@ -2000,7 +1999,7 @@ impl WasmGame {
                             &definition,
                             commander_identity,
                             &allowance,
-                            &mut seen_names,
+                            &mut counts,
                         )?,
                     );
                 }
@@ -2017,40 +2016,48 @@ impl WasmGame {
         revealed_object: ObjectId,
         definition: &CardDefinition,
     ) -> Result<(), String> {
+        self.validate_hidden_commander_cards(&[(owner, revealed_object, definition)])
+    }
+
+    fn validate_hidden_commander_cards(
+        &mut self,
+        reveals: &[(PlayerId, ObjectId, &CardDefinition)],
+    ) -> Result<(), String> {
         if !self.match_format.is_commander() {
             return Ok(());
         }
-
-        let mut seen_names = HashSet::new();
-        if let Some(player) = self.game.player(owner) {
-            for commander in &player.commanders {
-                if let Some(object) = self.game.object(*commander) {
-                    seen_names.insert(object.name.trim().to_ascii_lowercase());
-                }
+        let owners = reveals.iter().map(|(owner, _, _)| *owner).collect::<std::collections::BTreeSet<_>>();
+        for owner in owners {
+            let mut counts = HashMap::new();
+            let commanders = self.designated_commander_definitions(owner);
+            for commander in &commanders {
+                self.count_singleton_format_card(commander, &mut counts, "Commander")?;
             }
+            let mut ids = self.game.hidden_card_entries()
+                .filter(|(_, info)| info.owner == owner).map(|(id, _)| *id)
+                .collect::<std::collections::BTreeSet<_>>();
+            for (_, id, _) in reveals.iter().filter(|(player, _, _)| *player == owner) {
+                ids.remove(id);
+            }
+            let identity = self.game.get_commander_color_identity(owner);
+            let allowance = Self::commander_deck_allowance(&commanders);
+            let mut extra_colors = ColorSet::COLORLESS;
+            for id in ids {
+                let Some((object, _)) = self.game.hidden_card_physical_object(id) else { continue };
+                let Some(card) = object.card else { continue };
+                let definition = self.registry.get_by_id(card).cloned()
+                    .ok_or_else(|| format!("missing printed definition for opened card {}", id.0))?;
+                self.count_singleton_format_card(&definition, &mut counts, "Commander")?;
+                extra_colors = extra_colors.union(
+                    self.validate_commander_card_identity_allowing(&definition, identity, &allowance)?);
+            }
+            for (_, _, definition) in reveals.iter().filter(|(player, _, _)| *player == owner) {
+                extra_colors = extra_colors.union(self.validate_commander_deck_card_allowing(
+                    definition, identity, &allowance, &mut counts)?);
+            }
+            Self::validate_commander_extra_identity_colors(&allowance, extra_colors)?;
         }
-        for (object_id, info) in self.game.hidden_card_entries() {
-            if info.owner != owner || *object_id == revealed_object {
-                continue;
-            }
-            if let Some(object) = self.game.object(*object_id)
-                && object.card.is_some()
-            {
-                seen_names.insert(object.name.trim().to_ascii_lowercase());
-            }
-        }
-
-        let commander_identity = self.game.get_commander_color_identity(owner);
-        let allowance = self.player_commander_deck_allowance(owner);
-        // A hidden deck is checked card by card as it is revealed, so a
-        // chosen extra color is bounded per card here.
-        let extra_used = self.validate_commander_deck_card_allowing(
-            definition,
-            commander_identity,
-            &allowance,
-            &mut seen_names,
-        )?;
-        Self::validate_commander_extra_identity_colors(&allowance, extra_used)
+        Ok(())
     }
 
     fn validate_hidden_normal_reveals(
@@ -2096,7 +2103,7 @@ impl WasmGame {
             if !owners.contains(&info.owner) || excluded.contains(object_id) {
                 continue;
             }
-            if let Some(object) = self.game.object(*object_id)
+            if let Some((object, _)) = self.game.hidden_card_physical_object(*object_id)
                 && object.card.is_some()
             {
                 known_cards
@@ -2172,31 +2179,9 @@ impl WasmGame {
         &mut self,
         reveals: &[ValidatedHiddenPositionReveal],
     ) -> Result<(), String> {
-        if !self.match_format.is_commander() {
-            return Ok(());
-        }
-
-        let mut pending_nonbasic_names = HashSet::new();
-        for reveal in reveals {
-            self.validate_hidden_commander_reveal(
-                reveal.owner,
-                reveal.object_id,
-                &reveal.definition,
-            )?;
-            let card = &reveal.definition.card;
-            let is_basic_land =
-                card.has_supertype(Supertype::Basic) && card.has_card_type(CardType::Land);
-            if !is_basic_land
-                && !pending_nonbasic_names
-                    .insert((reveal.owner, card.name.trim().to_ascii_lowercase()))
-            {
-                return Err(format!(
-                    "Commander decks may contain only one card named {}",
-                    card.name
-                ));
-            }
-        }
-        Ok(())
+        let cards = reveals.iter().map(|reveal| (reveal.owner, reveal.object_id, &reveal.definition))
+            .collect::<Vec<_>>();
+        self.validate_hidden_commander_cards(&cards)
     }
 
     fn validate_hidden_normal_position_reveals(
@@ -2283,20 +2268,15 @@ impl WasmGame {
             }
 
             let commander_identity = self.commander_definition_color_identity(&commander)?;
-            let mut seen_names = HashSet::from([commander.card.name.trim().to_ascii_lowercase()]);
+            let mut counts = HashMap::new();
+            self.count_singleton_format_card(&commander, &mut counts, "Brawl")?;
             let mut colorless_basic_land_types = HashSet::new();
             for card_name in deck {
                 let definition = self.load_compilable_card_definition_result(card_name)?;
                 let card = &definition.card;
                 let is_basic_land =
                     card.has_supertype(Supertype::Basic) && card.has_card_type(CardType::Land);
-                let normalized_name = card.name.trim().to_ascii_lowercase();
-                if !seen_names.insert(normalized_name) && !is_basic_land {
-                    return Err(format!(
-                        "Brawl decks may contain only one copy of {}",
-                        card.name
-                    ));
-                }
+                self.count_singleton_format_card(&definition, &mut counts, "Brawl")?;
 
                 let card_identity = self.commander_definition_color_identity(&definition)?;
                 if commander_identity.contains_all(card_identity) {
@@ -4705,6 +4685,11 @@ mod commander_setup_tests {
                 .unwrap_err()
                 .contains("only one card named Sol Ring")
         );
+        let commander = game.game.player(owner).unwrap().commanders[0];
+        let printed = game.designated_commander_definitions(owner).remove(0);
+        game.game.move_object_by_effect(commander, Zone::Battlefield).unwrap();
+        assert!(game.validate_hidden_commander_reveal(owner, hidden_for_owner[1], &printed)
+            .unwrap_err().contains("only one card named"));
     }
 
     #[test]
@@ -5388,6 +5373,13 @@ mod conspiracy_setup_tests {
         );
         assert!(game.game.agenda_names_for(bob, conspiracy).is_none());
         assert_eq!(game.game.object(conspiracy).unwrap().zone, Zone::Command);
+        assert!(game.hidden_object_viewable_by(conspiracy.0, alice.0));
+        assert!(!game.hidden_object_viewable_by(conspiracy.0, bob.0));
+        game.game.add_player_control(bob, alice, ironsmith::game_state::PlayerControlStart::Immediate,
+            ironsmith::game_state::PlayerControlDuration::UntilEndOfTurn, None);
+        assert!(game.hidden_object_viewable_by(conspiracy.0, bob.0));
+        assert_eq!(game.game.agenda_names_for(bob, conspiracy).unwrap(), ["Grizzly Bears"]);
+        assert!(!game.hidden_object_viewable_by(conspiracy.0, 2));
     }
 
     #[test]
@@ -5603,9 +5595,9 @@ mod static_color_identity_tests {
                 _ => all,
             };
             assert_eq!(definition.card.color_identity(), expected);
-            game.validate_commander_deck_card(&definition, expected, &mut HashSet::new()).unwrap();
+            game.validate_commander_deck_card(&definition, expected, &mut HashMap::new()).unwrap();
             let too_small = if expected == all { ColorSet::RED.union(ColorSet::BLACK) } else { ColorSet::COLORLESS };
-            assert!(game.validate_commander_deck_card(&definition, too_small, &mut HashSet::new())
+            assert!(game.validate_commander_deck_card(&definition, too_small, &mut HashMap::new())
                 .unwrap_err().contains("outside the commander's color identity"));
         }
     }
@@ -5623,8 +5615,8 @@ mod static_color_identity_tests {
             .build();
         assert_eq!(definition.card.colors(), ColorSet::COLORLESS);
         assert_eq!(definition.card.color_identity(), ColorSet::BLUE);
-        game.validate_commander_deck_card(&definition, ColorSet::BLUE, &mut HashSet::new()).unwrap();
-        assert!(game.validate_commander_deck_card(&definition, ColorSet::COLORLESS, &mut HashSet::new()).is_err());
+        game.validate_commander_deck_card(&definition, ColorSet::BLUE, &mut HashMap::new()).unwrap();
+        assert!(game.validate_commander_deck_card(&definition, ColorSet::COLORLESS, &mut HashMap::new()).is_err());
     }
 }
 

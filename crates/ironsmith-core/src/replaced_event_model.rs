@@ -81,4 +81,6 @@ pub enum ReplacedEventSpec {
         from: Zone,
         excluded_to_zones: Vec<Zone>,
     },
+    /// A proposed keyword action before its completion event.
+    KeywordAction { action: crate::event_model::KeywordActionKind, player: PlayerFilter },
 }

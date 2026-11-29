@@ -322,7 +322,7 @@ fn trigger_subject(trigger: &TriggerSpec) -> TriggerSubjectAst {
         | TriggerSpec::PlayerRollsResultMatching { player, .. }
         | TriggerSpec::PlayerRollsNthDie { player, .. }
         | TriggerSpec::PlayerRollsDie { player, .. }
-        | TriggerSpec::PlayerRollsToVisitAttractions { player }
+        | TriggerSpec::PlayerRollsPlanarDie { player } | TriggerSpec::PlayerRollsToVisitAttractions { player }
         | TriggerSpec::PlayerRollsHighestNaturalResult { player } => TriggerSubjectAst::Player(player.clone()),
         TriggerSpec::YouGainLife | TriggerSpec::YouDrawCard | TriggerSpec::YouCastThisSpell => {
             TriggerSubjectAst::Player(PlayerFilter::You)
@@ -407,7 +407,7 @@ fn triggering_object_cardinality(trigger: &TriggerSpec) -> Option<Cardinality> {
         TriggerSpec::DamageReceived { target: crate::target::ChooseSpec::Player(_), .. } => None,
         TriggerSpec::PlayerRollsResult { .. } | TriggerSpec::PlayerRollsResultMatching { .. }
         | TriggerSpec::PlayerRollsNthDie { .. } | TriggerSpec::PlayerRollsDie { .. }
-        | TriggerSpec::PlayerRollsToVisitAttractions { .. } | TriggerSpec::PlayerRollsHighestNaturalResult { .. } => None,
+        | TriggerSpec::PlayerRollsPlanarDie { .. } | TriggerSpec::PlayerRollsToVisitAttractions { .. } | TriggerSpec::PlayerRollsHighestNaturalResult { .. } => None,
         TriggerSpec::ZoneChange(event) => {
             Some(if event.count == ironsmith_core::trigger_model::CountMode::OneOrMore {
                 Cardinality::OneOrMore

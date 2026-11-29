@@ -13,6 +13,10 @@ use sha2::{Digest, Sha256};
 // extensions. Earlier format versions require recompilation.
 pub const FORMAT_VERSION: u32 = 20;
 pub const ENGINE_SCHEMA_HASH: &str =
+    "65bdbd0db46ad99ae657dabb7e9ac8b1173fdfdc378b8ae77ee58f6e3ce68619";
+const PLANAR_AND_SCHEME_INSTRUCTIONS_SCHEMA_HASH: &str =
+    "d74b3e6803d33840d4cff887e95644aa2656e453c02695903811dd9bb0f2b328";
+const CARD_SCORING_SURFACES_SCHEMA_HASH: &str =
     "b2106a1954e93b06f6f1ba97e0b8988ad13fbfb0d88cfac953cf641ee9a505f7";
 const ADDED_COMBAT_TRIGGER_SCHEMA_HASH: &str =
     "d536747fd4fcfeda46494123d477581407f035a35cae62f4ad51d9c0926401ff";
@@ -401,6 +405,8 @@ impl CompiledCardArtifact {
             });
         }
         if self.engine_schema_hash != ENGINE_SCHEMA_HASH
+            && self.engine_schema_hash != PLANAR_AND_SCHEME_INSTRUCTIONS_SCHEMA_HASH
+            && self.engine_schema_hash != CARD_SCORING_SURFACES_SCHEMA_HASH
             && self.engine_schema_hash != ADDED_COMBAT_TRIGGER_SCHEMA_HASH
             && self.engine_schema_hash != NEXT_TURN_COMBAT_DURATION_SCHEMA_HASH
             && self.engine_schema_hash != COHERENT_V20_SCHEMA_HASH
@@ -529,7 +535,7 @@ mod tests {
 
     #[test]
     fn current_golden_matches_the_integrated_source() {
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/v20-card-scoring-surfaces.json");
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/v20-personal-cast-zones.json");
         let actual = String::from_utf8(fixture().to_json().unwrap()).unwrap();
         if std::env::var_os("IRONSMITH_UPDATE_ARTIFACT_GOLDEN").is_some() {
             std::fs::write(&path, &actual).unwrap();
@@ -619,28 +625,37 @@ mod tests {
 
     #[test]
     fn current_descriptor_matches_the_declared_schema_fingerprint() {
-        let bytes = include_bytes!("../../../architecture/card-scoring-surfaces-schema.descriptor");
-        assert!(!bytes.ends_with(b"\n"));
+        let bytes = include_bytes!("../../../architecture/personal-cast-zones-schema.descriptor");
+        let parent = include_bytes!("../../../architecture/planar-and-scheme-instructions-schema.descriptor");
         assert_eq!(sha256_hex(bytes), ENGINE_SCHEMA_HASH);
+        assert_eq!(sha256_hex(parent), PLANAR_AND_SCHEME_INSTRUCTIONS_SCHEMA_HASH);
         let descriptor: Value = serde_json::from_slice(bytes).unwrap();
         assert_eq!(descriptor["artifact_format"], FORMAT_VERSION);
-        assert_eq!(descriptor["parent_schema_hash"], ADDED_COMBAT_TRIGGER_SCHEMA_HASH);
-        assert_eq!(
-            sha256_hex(include_bytes!("../../../architecture/added-combat-trigger-schema.descriptor")),
-            ADDED_COMBAT_TRIGGER_SCHEMA_HASH
-        );
-        assert_eq!(
-            descriptor["core_schema_tree"]["files"]["crates/ironsmith-core/src/effect.rs"],
-            sha256_hex(include_bytes!("../../ironsmith-core/src/effect.rs"))
-        );
-        assert_eq!(
-            descriptor["core_schema_tree"]["files"]["crates/ironsmith-core/src/filter_model.rs"],
-            sha256_hex(include_bytes!("../../ironsmith-core/src/filter_model.rs"))
-        );
-        assert_eq!(
-            descriptor["core_schema_tree"]["files"]["crates/ironsmith-core/src/static_ability_model.rs"],
-            sha256_hex(include_bytes!("../../ironsmith-core/src/static_ability_model.rs"))
-        );
+        assert_eq!(descriptor["parent_schema_hash"], PLANAR_AND_SCHEME_INSTRUCTIONS_SCHEMA_HASH);
+        let parent: Value = serde_json::from_slice(parent).unwrap();
+        assert_eq!(parent["parent_schema_hash"], CARD_SCORING_SURFACES_SCHEMA_HASH);
+        assert_eq!(sha256_hex(include_bytes!("../../../architecture/card-scoring-surfaces-schema.descriptor")), CARD_SCORING_SURFACES_SCHEMA_HASH);
+        assert_eq!(sha256_hex(include_bytes!("../../../architecture/added-combat-trigger-schema.descriptor")), ADDED_COMBAT_TRIGGER_SCHEMA_HASH);
+        let files = &descriptor["core_schema_tree"]["files"];
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        for (file, digest) in files.as_object().unwrap() {
+            assert_eq!(*digest, sha256_hex(&std::fs::read(root.join(file)).unwrap()), "{file}");
+        }
+    }
+
+    #[test]
+    fn personal_cast_zones_preserve_planar_instruction_artifacts() {
+        let old = CompiledCardArtifact::from_json(include_bytes!("../fixtures/v20-planar-and-scheme-instructions.json")).unwrap();
+        assert_eq!(old.engine_schema_hash, PLANAR_AND_SCHEME_INSTRUCTIONS_SCHEMA_HASH);
+        assert_eq!(old.payload, fixture().payload);
+    }
+
+    #[test]
+    fn planar_instructions_preserve_card_scoring_artifacts() {
+        let bytes = include_bytes!("../fixtures/v20-card-scoring-surfaces.json");
+        let old = CompiledCardArtifact::from_json(bytes).unwrap();
+        assert_eq!(old.engine_schema_hash, CARD_SCORING_SURFACES_SCHEMA_HASH);
+        assert_eq!(old.payload, fixture().payload);
     }
 
     #[test]

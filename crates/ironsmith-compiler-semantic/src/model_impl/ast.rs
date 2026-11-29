@@ -832,4 +832,5 @@ pub enum TriggerSpec {
     /// Append-only: "Whenever this and at least one other <filter> become
     /// tapped" (one simultaneous action taps both).
     ThisAndOtherBecomeTapped { other: ObjectFilter },
+    PlayerRollsPlanarDie { player: PlayerFilter },
 }

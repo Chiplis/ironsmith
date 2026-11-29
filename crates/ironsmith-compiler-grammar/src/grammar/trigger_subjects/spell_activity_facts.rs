@@ -25,6 +25,17 @@ pub enum SpellOwnerSurface {
     Opponent,
 }
 
+impl SpellOwnerSurface {
+    pub fn zone_owner(self) -> crate::target::PlayerFilter {
+        use crate::target::PlayerFilter;
+        match self {
+            Self::SubjectActor => PlayerFilter::You,
+            Self::SubjectActorPronoun => PlayerFilter::IteratedPlayer,
+            Self::Opponent => PlayerFilter::Opponent,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SpellActivitySurfaceFacts {
     pub has_spell_noun: bool,
@@ -201,6 +212,9 @@ fn direct_spell_origin_surface(
         }
 
         let tail = &words[from + 1..];
+        if tail.starts_with(&["anywhere", "other", "than"]) {
+            continue;
+        }
         let Some((zone_offset, origin)) = tail.iter().enumerate().find_map(|(offset, word)| {
             let origin = match *word {
                 "graveyard" | "graveyards" => SpellOriginSurface::Graveyard,

@@ -857,7 +857,10 @@ fn parse_opponent_most_life_among_opponents_tail_lexed(
 ) -> WResult<PlayerFilter> {
     primitives::kw("with").parse_next(input)?;
     opt(primitives::kw("the")).parse_next(input)?;
-    primitives::phrase(&["most", "life"]).parse_next(input)?;
+    alt((
+        primitives::phrase(&["most", "life"]),
+        primitives::phrase(&["highest", "life", "total"]),
+    )).parse_next(input)?;
     opt(primitives::phrase(&["or", "tied", "for", "most", "life"])).parse_next(input)?;
     primitives::phrase(&["among", "your", "opponents"]).parse_next(input)?;
     eof.parse_next(input)?;

@@ -191,6 +191,7 @@ pub fn parse_granted_spell_keyword_line(
     {
         filter.other = false;
         filter.excluded_cast_origin_zone = Some(Zone::Hand);
+        filter.excluded_cast_zone_owner = Some(ironsmith_core::filter_model::CastZoneOwner::You);
     }
     let keyword = ironsmith_core::GrantedSpellKeyword::new(kind, price);
     let display = crate::lexer::render_token_slice(&tokens)

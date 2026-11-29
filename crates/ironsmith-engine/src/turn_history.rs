@@ -1155,16 +1155,16 @@ impl TurnHistory {
     /// The zone the object with this stable identity was most recently cast
     /// from this turn, if it was cast this turn.
     pub fn latest_cast_zone(&self, stable_id: StableId) -> Option<Zone> {
-        self.projected_records()
-            .filter_map(|record| {
-                let cast = record.event.downcast::<SpellCastEvent>()?;
-                cast.snapshot
-                    .as_ref()
-                    .or(record.object_snapshot.as_ref())
-                    .is_some_and(|snapshot| snapshot.stable_id == stable_id)
-                    .then_some(cast.from_zone)
-            })
-            .last()
+        self.latest_cast_event(stable_id).map(|cast| cast.from_zone)
+    }
+
+    pub(crate) fn latest_cast_event(&self, stable_id: StableId) -> Option<&SpellCastEvent> {
+        self.projected_records().rev().find_map(|record| {
+            let cast = record.event.downcast::<SpellCastEvent>()?;
+            cast.snapshot.as_ref().or(record.object_snapshot.as_ref())
+                .is_some_and(|snapshot| snapshot.stable_id == stable_id)
+                .then_some(cast)
+        })
     }
 
     /// Whether the object with this stable identity entered the battlefield
@@ -2415,12 +2415,12 @@ impl TurnHistory {
 
     /// The player who cast `spell` this turn, if it was cast this turn.
     pub fn spell_caster_this_turn(&self, spell: ObjectId) -> Option<PlayerId> {
+        self.spell_cast_event_this_turn(spell).map(|event| event.caster)
+    }
+
+    pub(crate) fn spell_cast_event_this_turn(&self, spell: ObjectId) -> Option<&SpellCastEvent> {
         self.projected_records().find_map(|record| {
-            record
-                .event
-                .downcast::<SpellCastEvent>()
-                .filter(|event| event.spell == spell)
-                .map(|event| event.caster)
+            record.event.downcast::<SpellCastEvent>().filter(|event| event.spell == spell)
         })
     }
 

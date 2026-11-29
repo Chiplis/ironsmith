@@ -707,12 +707,18 @@ pub(super) fn describe_cast_ban_spell_filter(filter: &ObjectFilter) -> String {
     if filter.excluded_cast_origin_zone == Some(Zone::Hand) {
         let mut base = filter.clone();
         base.excluded_cast_origin_zone = None;
+        let owner = base.excluded_cast_zone_owner.take();
         let head = if base == ObjectFilter::default() {
             "spells".to_string()
         } else {
             pluralize_cast_spell_description(&describe_cast_limit_spell_filter(&base))
         };
-        return format!("{head} from anywhere other than their hands");
+        let hands = match owner {
+            Some(ironsmith_core::filter_model::CastZoneOwner::You) => "your hand",
+            Some(ironsmith_core::filter_model::CastZoneOwner::ObjectOwner) => "their owners' hands",
+            _ => "their hands",
+        };
+        return format!("{head} from anywhere other than {hands}");
     }
     if !filter.any_of.is_empty() {
         let mut branches = ObjectFilter::default();

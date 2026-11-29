@@ -175,26 +175,15 @@ fn source_was_cast(
     // an uncast spell copy resolves into a token (CR 707.10).
     game.object(source).is_some_and(|object| {
         object.zone == Zone::Battlefield
-            && object.optional_costs_paid.cast_payment_turn.is_some()
+            && (object.optional_costs_paid.cast_origin.is_some()
+                || object.optional_costs_paid.cast_payment_turn.is_some())
     }) && !resolved_from_uncast_spell_copy(game, source, None)
 }
 
 /// Match the actual actor of the cast, not the object's later controller.
 fn stable_id_was_cast_by(game: &GameState, stable_id: StableId, caster: PlayerId) -> bool {
-    game.turn_store
-        .turn_history
-        .projected_records()
-        .rev()
-        .find_map(|record| {
-            let event = record.event.downcast::<crate::events::SpellCastEvent>()?;
-            event
-                .snapshot
-                .as_ref()
-                .or(record.object_snapshot.as_ref())
-                .filter(|snapshot| snapshot.stable_id == stable_id)
-                .map(|_| event.caster)
-        })
-        .is_some_and(|latest_caster| latest_caster == caster)
+    game.turn_store.turn_history.latest_cast_event(stable_id)
+        .is_some_and(|event| event.caster == caster)
 }
 
 /// Whether `source` was cast and its most recent cast this turn was from `zone`.
@@ -214,6 +203,9 @@ fn source_was_cast_from_zone(
     }
     if !source_was_cast(game, source, triggering_event) {
         return false;
+    }
+    if let Some(cast) = game.object(source).and_then(|obj| obj.optional_costs_paid.cast_origin) {
+        return cast.zone == zone;
     }
     let stable_id = game.object(source).map(|obj| obj.stable_id).or_else(|| {
         triggering_event
@@ -255,6 +247,9 @@ fn source_was_cast_from_non_hand(
     if !source_was_cast(game, source, triggering_event) {
         return false;
     }
+    if let Some(cast) = game.object(source).and_then(|obj| obj.optional_costs_paid.cast_origin) {
+        return cast.zone != Zone::Hand;
+    }
     let stable_id = game.object(source).map(|obj| obj.stable_id).or_else(|| {
         triggering_event
             .and_then(TriggerEvent::snapshot)
@@ -274,17 +269,17 @@ fn resolved_from_uncast_spell_copy(
     object_id: ObjectId,
     snapshot: Option<&crate::snapshot::ObjectSnapshot>,
 ) -> bool {
-    let (kind, stable_id) = match game.object(object_id) {
-        Some(obj) => (obj.kind, obj.stable_id),
+    let (kind, stable_id, origin) = match game.object(object_id) {
+        Some(obj) => (obj.kind, obj.stable_id, obj.optional_costs_paid.cast_origin),
         None => match snapshot {
-            Some(snapshot) => (snapshot.kind, snapshot.stable_id),
+            Some(snapshot) => (snapshot.kind, snapshot.stable_id, snapshot.optional_costs_paid.cast_origin),
             None => return false,
         },
     };
     matches!(
         kind,
         crate::object::ObjectKind::Token | crate::object::ObjectKind::SpellCopy
-    ) && game
+    ) && origin.is_none() && game
         .turn_store
         .turn_history
         .latest_cast_zone(stable_id)
@@ -492,6 +487,7 @@ fn triggering_spell_colored_mana_spent_at_least(
 fn is_uncast_spell_copy(game: &GameState, source: ObjectId) -> bool {
     game.object(source).is_some_and(|obj| {
         obj.kind == crate::object::ObjectKind::SpellCopy
+            && obj.optional_costs_paid.cast_origin.is_none()
             && game
                 .turn_store
                 .turn_history
@@ -513,6 +509,9 @@ fn this_spell_was_cast_from_zone(
 ) -> bool {
     if is_uncast_spell_copy(game, source) {
         return false;
+    }
+    if let Some(cast) = game.object(source).and_then(|obj| obj.optional_costs_paid.cast_origin) {
+        return cast.zone == zone;
     }
     match ctx.casting_method.origin_method() {
         crate::alternative_cast::CastingMethod::GrantedFlashback => zone == Zone::Graveyard,
@@ -554,6 +553,9 @@ fn this_spell_was_cast_from_non_hand(
 ) -> bool {
     if is_uncast_spell_copy(game, source) {
         return false;
+    }
+    if let Some(cast) = game.object(source).and_then(|obj| obj.optional_costs_paid.cast_origin) {
+        return cast.zone != Zone::Hand;
     }
     match ctx.casting_method.origin_method() {
         crate::alternative_cast::CastingMethod::AlternativePrice { .. }
@@ -3153,6 +3155,67 @@ fn player_hand_count_at_turn_start(game: &GameState, player_id: PlayerId) -> Opt
         .map(|count| count as i32)
 }
 
+fn qualified_cast_origin_matches(
+    game: &GameState,
+    origin: &ironsmith_core::value_model::CastOriginCondition,
+    ctx: SharedConditionContext<'_>,
+) -> bool {
+    use ironsmith_core::cost_model::CompletedCastOrigin;
+    let event = ctx.triggering_event;
+    let entry = event.and_then(|event| event.downcast::<crate::events::EnterBattlefieldEvent>());
+    let movement = event.and_then(|event| event.downcast::<crate::events::ZoneChangeEvent>())
+        .filter(|event| event.to == Zone::Battlefield);
+    let id = if origin.triggering_object {
+        let subject = movement.and_then(|change| change.destination_objects().first().copied())
+            .or_else(|| event.and_then(TriggerEvent::object_id));
+        let Some(id) = subject else { return false };
+        id
+    } else {
+        ctx.source
+    };
+    let object = game.object(id);
+    let snapshot = movement.and_then(|change| change.destination_snapshot(id))
+        .or_else(|| event.and_then(TriggerEvent::snapshot).filter(|snap| snap.object_id == id));
+    let entered_from = entry.filter(|entry| entry.object == id).and_then(|entry| entry.from)
+        .or_else(|| movement.filter(|change| change.destination_objects().contains(&id))
+            .map(|change| change.from));
+    // A new incarnation put directly onto the battlefield did not resolve as a spell.
+    if entered_from.is_some_and(|zone| zone != Zone::Stack) {
+        return false;
+    }
+    let owner = object.map(|obj| obj.owner).or_else(|| snapshot.map(|snap| snap.owner));
+    let from_event = |event: &crate::events::SpellCastEvent| Some(CompletedCastOrigin {
+        caster: event.caster,
+        zone: event.from_zone,
+        zone_owner: event.origin_zone_owner(game).or(owner)?,
+    });
+    let receipt = object.and_then(|obj| obj.optional_costs_paid.cast_origin)
+        .or_else(|| snapshot.and_then(|snap| snap.optional_costs_paid.cast_origin))
+        .or_else(|| event.and_then(|event| event.downcast::<crate::events::SpellCastEvent>())
+            .filter(|cast| cast.spell == id)
+            .or_else(|| game.turn_store.turn_history.spell_cast_event_this_turn(id))
+            .and_then(from_event))
+        .or_else(|| {
+            let (caster, zone) = object.and_then(|obj| game.stack_cast(obj))?;
+            let zone_owner = game.cast_origin_snapshot(id).map(|snap| snap.owner).or(owner)?;
+            Some(CompletedCastOrigin { caster, zone, zone_owner })
+        })
+        .or_else(|| {
+            // Older games can have a cast event but no receipt on the permanent.
+            if entered_from != Some(Zone::Stack)
+                && !object.is_some_and(|obj| obj.optional_costs_paid.cast_payment_turn.is_some())
+            {
+                return None;
+            }
+            let stable = object.map(|obj| obj.stable_id).or_else(|| snapshot.map(|snap| snap.stable_id))?;
+            game.turn_store.turn_history.latest_cast_event(stable).and_then(from_event)
+        });
+    receipt.is_some_and(|cast| {
+        let in_zone = cast.zone == origin.zone && (!origin.your_zone || cast.zone_owner == ctx.controller);
+        (!origin.by_you || cast.caster == ctx.controller) && (in_zone != origin.outside_zone)
+    })
+}
+
 fn evaluate_turn_history_condition(
     game: &GameState,
     condition: &ironsmith_core::TurnHistoryCondition,
@@ -3175,6 +3238,7 @@ fn evaluate_turn_history_condition(
     };
 
     Ok(match condition {
+        TurnHistoryCondition::CastFromZone(origin) => qualified_cast_origin_matches(game, origin, ctx),
         TurnHistoryCondition::SpellsCastLastTurnAtLeast(count) => {
             game.turn_store.spells_cast_last_turn_total >= *count
         }
@@ -3200,18 +3264,17 @@ fn evaluate_turn_history_condition(
             source_was_cast(game, ctx.source, ctx.triggering_event)
         }
         TurnHistoryCondition::SourceWasCastByController { .. } => {
-            source_was_cast(game, ctx.source, ctx.triggering_event)
-                && game
-                    .object(ctx.source)
-                    .map(|source| source.stable_id)
-                    .or_else(|| {
-                        ctx.triggering_event
-                            .and_then(TriggerEvent::snapshot)
-                            .map(|snapshot| snapshot.stable_id)
-                    })
-                    .is_some_and(|stable_id| {
-                        stable_id_was_cast_by(game, stable_id, ctx.controller)
-                    })
+            source_was_cast(game, ctx.source, ctx.triggering_event) && {
+                let object = game.object(ctx.source);
+                let snapshot = ctx.triggering_event.and_then(TriggerEvent::snapshot);
+                object.and_then(|source| source.optional_costs_paid.cast_origin)
+                    .or_else(|| snapshot.and_then(|source| source.optional_costs_paid.cast_origin))
+                    .map_or_else(|| {
+                        object.map(|source| source.stable_id)
+                            .or_else(|| snapshot.map(|source| source.stable_id))
+                            .is_some_and(|stable_id| stable_id_was_cast_by(game, stable_id, ctx.controller))
+                    }, |cast| cast.caster == ctx.controller)
+            }
         }
         TurnHistoryCondition::SourceWasKicked { .. } => game
             .object(ctx.source)
@@ -3314,18 +3377,20 @@ fn evaluate_turn_history_condition(
                         })
             });
             entered_from_cast_spell && triggering_snapshot().is_some_and(|snapshot| {
-                stable_id_was_cast_by(game, snapshot.stable_id, ctx.controller)
+                snapshot.optional_costs_paid.cast_origin.map_or_else(
+                    || stable_id_was_cast_by(game, snapshot.stable_id, ctx.controller),
+                    |cast| cast.caster == ctx.controller,
+                )
             })
         }
         TurnHistoryCondition::TriggeringObjectEnteredFromZone(zone) => {
-            ctx.triggering_event.is_some_and(|event| {
-                event
-                    .downcast::<crate::events::EnterBattlefieldEvent>()
-                    .is_some_and(|etb| etb.from == Some(*zone))
-                    || event
-                        .downcast::<crate::events::ZoneChangeEvent>()
-                        .is_some_and(|change| change.to == Zone::Battlefield && change.from == *zone)
-            })
+            triggering_snapshot().is_some_and(|snapshot| snapshot.owner == ctx.controller)
+                && ctx.triggering_event.is_some_and(|event| {
+                    event.downcast::<crate::events::EnterBattlefieldEvent>()
+                        .is_some_and(|etb| etb.from == Some(*zone))
+                        || event.downcast::<crate::events::ZoneChangeEvent>()
+                            .is_some_and(|change| change.to == Zone::Battlefield && change.from == *zone)
+                })
         }
         TurnHistoryCondition::TriggeringObjectPaidCustomKeyword(name) => triggering_snapshot()
             .is_some_and(|snapshot| snapshot.optional_costs_paid.paid_custom_keyword(name)
@@ -3349,12 +3414,13 @@ fn evaluate_turn_history_condition(
         TurnHistoryCondition::SourceWasNamedActionObjectThisTurn(label) => {
             game.object_was_named_action_object_this_turn(ctx.source, label)
         }
-        TurnHistoryCondition::TriggeringObjectWasCastFromZone(zone) => triggering_snapshot()
-            .is_some_and(|snapshot| {
-                game.turn_store
-                    .turn_history
-                    .object_was_cast_from_zone(snapshot.stable_id, *zone)
-            }),
+        TurnHistoryCondition::TriggeringObjectWasCastFromZone(zone) => qualified_cast_origin_matches(
+            game,
+            &ironsmith_core::value_model::CastOriginCondition {
+                zone: *zone, by_you: false, your_zone: false, outside_zone: false, triggering_object: true,
+            },
+            ctx,
+        ),
         TurnHistoryCondition::PlayerPlayedLandThisTurn(player) => {
             let players = matching_players(player);
             game.turn_store

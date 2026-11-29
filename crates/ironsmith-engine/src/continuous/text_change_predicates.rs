@@ -109,7 +109,7 @@ pub(crate) fn rewrite_filter_words(filter: &ObjectFilter, change: TextChange) ->
     // This positive field inventory makes nondefault future fields fail closed.
     // String-valued names and surfaces are preserved verbatim, never interpreted.
     admit!(
-        use_face_up_characteristics, ability_markers, excluded_ability_markers, zone, match_current_state, has_cumulative_upkeep, controller, cast_by, excluded_cast_origin_zone,
+        use_face_up_characteristics, ability_markers, excluded_ability_markers, zone, match_current_state, has_cumulative_upkeep, controller, cast_by, excluded_cast_origin_zone, excluded_cast_zone_owner, cast_origin_zone_owner,
         cast_this_turn, first_spell_cast_each_turn, spell_cast_ordinal_each_turn,
         spell_cast_minimum_each_turn, mana_from_source_spent_to_cast, owner,
         single_graveyard, targets_player, targets_object, targets_any_of, stack_kind,
@@ -202,7 +202,7 @@ pub(crate) fn rewrite_filter_words(filter: &ObjectFilter, change: TextChange) ->
         change.replace_color_word(color);
     }
     for player in [
-        &mut rewritten.controller, &mut rewritten.cast_by, &mut rewritten.owner,
+        &mut rewritten.controller, &mut rewritten.cast_by, &mut rewritten.owner, &mut rewritten.cast_origin_zone_owner,
         &mut rewritten.targets_player, &mut rewritten.targets_only_player,
         &mut rewritten.attacking_player_or_planeswalker_controlled_by,
         &mut rewritten.protected_by, &mut rewritten.attached_to_player,
@@ -339,7 +339,7 @@ pub(crate) fn rewrite_value_words(value: &Value, change: TextChange) -> RewriteR
         | Value::CommanderColorIdentityColors(player) | Value::CardTypesInGraveyard(player)
         | Value::PlayerCounters(player, _) | Value::PlayerVoteCount(player)
         | Value::PlayerNamedActionCount { player, .. }
-        | Value::MaximumLifeTotal(player) | Value::CountPlayersBelowHalfStartingLifeTotal(player) => {
+        | Value::MaximumLifeTotal(player) | Value::MinimumLifeTotal(player) | Value::CountPlayersBelowHalfStartingLifeTotal(player) => {
             *player = rewrite_player_filter_words(player, change)?;
         }
         Value::PlayersWhoControl { players: player, filter }
@@ -560,7 +560,7 @@ fn rewrite_turn_history_condition_words(condition: &TurnHistoryCondition, change
         | TurnHistoryCondition::SourceEnteredBattlefieldThisTurn { .. } | TurnHistoryCondition::SourceAttackedThisTurn { .. }
         | TurnHistoryCondition::TriggeringObjectEnlistedThisCombat | TurnHistoryCondition::TriggeringObjectWasCast
         | TurnHistoryCondition::TriggeringObjectWasCastByController
-        | TurnHistoryCondition::TriggeringObjectWasCastFromZone(_) | TurnHistoryCondition::TriggeringObjectDied
+        | TurnHistoryCondition::CastFromZone(_) | TurnHistoryCondition::TriggeringObjectWasCastFromZone(_) | TurnHistoryCondition::TriggeringObjectDied
         | TurnHistoryCondition::TriggeringObjectPaidCustomKeyword(_)
         | TurnHistoryCondition::SourceEnteredFromZoneThisTurn(_)
         | TurnHistoryCondition::SourceWasCastFromZoneThisTurn(_)

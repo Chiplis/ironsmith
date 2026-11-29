@@ -166,6 +166,7 @@ impl WasmGame {
         if let GameResult::Winner(winner) = result {
             self.game.finalize_ante_ownership(winner);
         }
+        self.game.reveal_face_down_objects_at_game_end();
         self.game_over = Some(result);
     }
 

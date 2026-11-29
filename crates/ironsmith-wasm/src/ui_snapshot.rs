@@ -1296,6 +1296,11 @@ impl SnapshotJsEncodingCache {
         )?;
         self.set_serde(&object, "battlefield_size", &snapshot.battlefield_size)?;
         self.set_serde(&object, "exile_size", &snapshot.exile_size)?;
+        self.set_serde(&object, "planechase", &snapshot.planechase)?;
+        self.set_serde(&object, "vanguard", &snapshot.vanguard)?;
+        self.set_serde(&object, "archenemy", &snapshot.archenemy)?;
+        self.set_serde(&object, "conspiracy", &snapshot.conspiracy)?;
+        self.set_serde(&object, "grand_melee", &snapshot.grand_melee)?;
         self.set_serde(&object, "combat", &snapshot.combat)?;
         self.set_value(
             &object,
@@ -1309,6 +1314,7 @@ impl SnapshotJsEncodingCache {
         )?;
         self.set_serde(&object, "zone_transitions", &snapshot.zone_transitions)?;
         self.set_serde(&object, "effect_events", &snapshot.effect_events)?;
+        self.set_serde(&object, "public_card_reveals", &snapshot.public_card_reveals)?;
         self.set_serde(
             &object,
             "crypto_requirements",
@@ -2681,6 +2687,13 @@ pub(super) struct ZoneTransitionSnapshot {
 }
 
 #[derive(Debug, Clone, Serialize)]
+pub(super) struct PublicCardRevealSnapshot {
+    player: u8,
+    stable_id: u64,
+    name: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
 pub(super) struct UiEffectEventSnapshot {
     pub(super) id: u64,
     pub(super) kind: String,
@@ -2881,6 +2894,7 @@ pub(super) struct GameSnapshot {
     pub(super) battlefield_transitions: Vec<BattlefieldTransitionSnapshot>,
     pub(super) zone_transitions: Vec<ZoneTransitionSnapshot>,
     pub(super) effect_events: Vec<UiEffectEventSnapshot>,
+    pub(super) public_card_reveals: Vec<PublicCardRevealSnapshot>,
     pub(super) crypto_requirements: Vec<CryptoRequirementView>,
     pub(super) viewed_cards: Option<ViewedCardsSnapshot>,
     pub(super) decision: Option<DecisionView>,
@@ -3723,7 +3737,7 @@ impl GameSnapshot {
                     objects.iter().filter_map(|object_id| {
                         let object = game.object(*object_id)?;
                         let face_down = state.face_down.contains(object_id);
-                        let visible = !face_down || *owner == perspective;
+                        let visible = game.physical_card_viewable_by(*object_id, perspective);
                         Some(ConspiracyCardSnapshot {
                             id: object_id.0,
                             stable_id: object.stable_id.0.0,
@@ -3731,9 +3745,8 @@ impl GameSnapshot {
                             face_down,
                             name: visible.then(|| object.name.to_string()),
                             oracle_text: visible.then(|| object.compiled_card_text.to_string()),
-                            agenda_names: visible
-                                .then(|| state.agenda_names.get(object_id).cloned())
-                                .flatten(),
+                            agenda_names: game.agenda_names_for(perspective, *object_id)
+                                .map(<[String]>::to_vec),
                         })
                     })
                 })
@@ -3876,6 +3889,11 @@ impl GameSnapshot {
             battlefield_transitions,
             zone_transitions,
             effect_events,
+            public_card_reveals: game.public_card_reveals().map(|reveal| PublicCardRevealSnapshot {
+                player: reveal.player.0,
+                stable_id: reveal.stable_id.0.0,
+                name: reveal.name.clone(),
+            }).collect(),
             crypto_requirements: Vec::new(),
             viewed_cards: viewed_cards
                 .filter(|view| {

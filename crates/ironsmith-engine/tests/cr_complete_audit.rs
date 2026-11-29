@@ -21970,13 +21970,15 @@ fn cr_301_2_302_2_303_2_306_2_310_2_resolution_uses_current_spell_controller() {
                     ));
                     ironsmith::game_loop::resolve_stack_entry(&mut game).unwrap();
                     assert_eq!(game.current_controller(spell), Some(controller));
-                    assert_eq!(game.stack[0].controller, caster);
+                    assert_eq!(game.stack[0].controller, controller);
+                    assert_eq!(game.object(spell).unwrap().initial_controller, caster);
                     ironsmith::game_loop::resolve_stack_entry(&mut game).unwrap();
                     assert!(game.stack.is_empty());
                     let permanent = game.find_object_by_stable_id(stable).unwrap();
                     assert_ne!(permanent, spell);
                     assert_eq!(game.object(permanent).unwrap().zone, Zone::Battlefield);
                     assert_eq!(game.object(permanent).unwrap().owner, owner);
+                    assert_eq!(game.object(permanent).unwrap().initial_controller, caster);
                     let actual = game.current_controller(permanent);
                     if actual != Some(controller) {
                         mismatches.push((kind, owner, caster, controller, actual));
@@ -56941,7 +56943,8 @@ fn cr_110_2b_400_7a_resolved_spell_control_keeps_caster_as_default_controller() 
                 ));
                 ironsmith::game_loop::resolve_stack_entry(&mut game).unwrap();
                 assert_eq!(game.current_controller(spell), Some(taker));
-                assert_eq!(game.stack[0].controller, caster);
+                assert_eq!(game.stack[0].controller, taker);
+                assert_eq!(game.object(spell).unwrap().initial_controller, caster);
                 ironsmith::game_loop::resolve_stack_entry(&mut game).unwrap();
                 let permanent = game.find_object_by_stable_id(stable).unwrap();
                 assert_ne!(permanent, spell);

@@ -813,6 +813,7 @@ fn compile_trigger_spec_without_intro(trigger: TriggerSpec) -> Trigger {
         TriggerSpec::PlayerTapsForMana { player, filter } => {
             Trigger::player_taps_for_mana(player, filter)
         }
+        TriggerSpec::PlayerRollsPlanarDie { player } => Trigger::player_rolls_planar_die(player),
         TriggerSpec::PlayerRollsToVisitAttractions { player } => {
             Trigger::player_rolls_to_visit_attractions(player)
         }
@@ -1733,7 +1734,7 @@ fn trigger_binds_iterated_player(trigger: &TriggerSpec) -> bool {
         | TriggerSpec::PlayerShufflesLibrary { .. }
         | TriggerSpec::PlayerAddsManaFromSource { .. }
         | TriggerSpec::PlayerTapsForMana { .. }
-        | TriggerSpec::PlayerRollsToVisitAttractions { .. }
+        | TriggerSpec::PlayerRollsPlanarDie { .. } | TriggerSpec::PlayerRollsToVisitAttractions { .. }
         | TriggerSpec::PlayerRollsResult { .. }
         | TriggerSpec::PlayerRollsResultMatching { .. }
         | TriggerSpec::PlayerRollsNthDie { .. }
@@ -1866,7 +1867,7 @@ pub fn trigger_supports_event_value(trigger: &TriggerSpec, spec: &EventValueSpec
             | TriggerSpec::ConditionQualified { trigger, .. } => {
                 trigger_supports_event_value(trigger, spec)
             }
-            TriggerSpec::PlayerRollsToVisitAttractions { .. }
+            TriggerSpec::PlayerRollsPlanarDie { .. } | TriggerSpec::PlayerRollsToVisitAttractions { .. }
             | TriggerSpec::PlayerRollsResult { .. }
             | TriggerSpec::PlayerRollsResultMatching { .. }
             | TriggerSpec::PlayerRollsHighestNaturalResult { .. }

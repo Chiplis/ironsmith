@@ -639,7 +639,7 @@ pub(super) fn matches_subject(
     if let Some(caster_filter) = &filter.cast_by {
         let cast_player = ctx.caster.or_else(|| {
             if subject.zone() == Zone::Stack {
-                subject.cast_player(stack_entry)
+                subject.cast_player(game, stack_entry)
             } else if filter.cast_this_turn {
                 // "target creature you cast this turn" (Cycle of Life): a
                 // resolved permanent keeps its cast record for this turn.
@@ -1140,23 +1140,9 @@ pub(super) fn matches_subject(
     if filter.physical_card && !subject.is_physical_card() {
         return false;
     }
-    // "a spell that wasn't cast" (CR 601.1, 707.10): a copy, or a card put
-    // onto the stack without a cast. Every spell still on the stack entered
-    // it this turn, so the turn's cast history is complete for it.
-    if filter.not_cast {
-        let is_copy = match subject {
-            ObjectSubject::Live(object) => object.kind == ObjectKind::SpellCopy,
-            ObjectSubject::Snapshot(snapshot) => snapshot.kind == ObjectKind::SpellCopy,
-        };
-        if !is_copy
-            && game
-                .turn_store
-                .turn_history
-                .spell_cast_order(subject.object_id())
-                .is_some()
-        {
-            return false;
-        }
+    // CR 707.10, 707.12. A copy of a card may actually have been cast.
+    if filter.not_cast && subject.cast_player(game, stack_entry).is_some() {
+        return false;
     }
     if let Some(require_face_down) = filter.face_down {
         // A prospective cast has a selected object view before its public

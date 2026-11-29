@@ -73,6 +73,7 @@ impl StaticAbilityKind for EventReplacementWithEffects {
             ReplacedEventSpec::DamageToPlayer { .. }
             | ReplacedEventSpec::DamageToObject { .. }
             | ReplacedEventSpec::LifeGain { .. }
+            | ReplacedEventSpec::KeywordAction { .. }
             | ReplacedEventSpec::DrawInstruction { .. }
             | ReplacedEventSpec::LifeReducedToZeroOrLess { .. }
             | ReplacedEventSpec::LifePayment { .. }
@@ -197,7 +198,7 @@ impl ReplacementMatcher for ReplacedEventMatcher {
                 kind == EventKind::Damage
             }
             ReplacedEventSpec::LifeGain { .. } => kind == EventKind::LifeGain,
-            ReplacedEventSpec::DrawInstruction { .. } => kind == EventKind::KeywordAction,
+            ReplacedEventSpec::KeywordAction { .. } | ReplacedEventSpec::DrawInstruction { .. } => kind == EventKind::KeywordAction,
             ReplacedEventSpec::Untap { .. } => kind == EventKind::BecomeUntapped,
             ReplacedEventSpec::LifeReducedToZeroOrLess { .. } => kind == EventKind::LifeLoss,
             ReplacedEventSpec::LifePayment { .. } => kind == EventKind::LifeLoss,
@@ -287,6 +288,10 @@ impl ReplacementMatcher for ReplacedEventMatcher {
                 }
                 object.matches(permanent, &ctx.filter_ctx, ctx.game)
             }
+            ReplacedEventSpec::KeywordAction { action, player } => {
+                downcast_event::<crate::events::KeywordActionEvent>(event).is_some_and(|event|
+                    event.action == *action && player.matches_player(event.player, &ctx.filter_ctx))
+            }
             ReplacedEventSpec::DrawInstruction { player, minimum } => {
                 let Some(action) =
                     downcast_event::<crate::events::KeywordActionEvent>(event)
@@ -356,6 +361,9 @@ impl ReplacementMatcher for ReplacedEventMatcher {
             }
             ReplacedEventSpec::Untap { .. } => {
                 "When a matching permanent would untap".to_string()
+            }
+            ReplacedEventSpec::KeywordAction { action, .. } => {
+                format!("When a matching player would {}", action.infinitive())
             }
             ReplacedEventSpec::DrawInstruction { minimum, .. } => {
                 format!("When a matching player would draw {minimum} or more cards")

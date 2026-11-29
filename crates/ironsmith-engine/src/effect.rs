@@ -2057,6 +2057,7 @@ impl RestrictionExt for Restriction {
                     }
                 }
             }
+            Restriction::SetSchemesInMotion => tracker.schemes_cant_be_set_in_motion = true,
             Restriction::PreventDamage => {
                 tracker.damage_cant_be_prevented = true;
             }

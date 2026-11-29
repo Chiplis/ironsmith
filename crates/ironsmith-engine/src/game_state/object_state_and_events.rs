@@ -1172,7 +1172,7 @@ impl GameState {
         }
         let double_faced =
             |object: &crate::object::Object| self.object_is_physical_double_faced_card(object);
-        // CR 712.16 and 713.7 cover double-faced cards, meld fronts and melded permanents.
+        // CR 712.13 and 713.7 cover double-faced cards, meld fronts and melded permanents.
         if self.object_is_meld_front(object) || double_faced(object)
             || self
                 .commander_tracking
@@ -1195,8 +1195,8 @@ impl GameState {
 
     /// Set an object face down.
     ///
-    /// CR 730.2f turns every face-up component of a merged permanent face
-    /// down. CR 730.2j forbids the action if the face-up merged permanent
+    /// CR 731.2f turns every face-up component of a merged permanent face
+    /// down. CR 731.2j forbids the action if the face-up merged permanent
     /// contains a double-faced card.
     pub fn set_face_down(&mut self, id: ObjectId) -> bool {
         // CR 708.2b: a second face-down instruction does not change the
@@ -1310,7 +1310,7 @@ impl GameState {
 
     /// Whether an object can currently be turned face up.
     ///
-    /// CR 730.2g prohibits turning up a face-down merged permanent that
+    /// CR 731.2g prohibits turning up a face-down merged permanent that
     /// contains an instant or sorcery card.
     pub fn can_turn_face_up_permanent(&self, id: ObjectId) -> bool {
         if !self.is_face_down(id) || self.is_phased_out(id) {
@@ -1355,13 +1355,13 @@ impl GameState {
 
     pub(crate) fn record_known_identity_reveal(&mut self, object: &Object, player: PlayerId) {
         if let Some((stable, name)) = self.known_reveal_identity(object) {
-            self.record_ui_effect_event("reveal", Some(player), None, vec![stable], None, Some(name));
+            self.publish_card_reveal(stable, player, name);
         }
     }
 
     pub(crate) fn record_face_down_reveal(&mut self, id: ObjectId, player: PlayerId) {
         if let Some((stable, name)) = self.object(id).and_then(|o| self.known_reveal_identity(o)) {
-            self.record_ui_effect_event("reveal", Some(player), None, vec![stable], None, Some(name));
+            self.publish_card_reveal(stable, player, name);
         }
     }
 
@@ -1412,12 +1412,46 @@ impl GameState {
 
     pub(super) fn publish_face_down_reveals(&mut self, reveals: Vec<(StableId, PlayerId, String)>) {
         for (stable, player, name) in reveals {
-            self.record_ui_effect_event("reveal", Some(player), None, vec![stable], None, Some(name));
+            self.publish_card_reveal(stable, player, name);
         }
     }
 
-    pub(crate) fn reveal_face_down_objects_at_game_end(&mut self) {
-        self.reveal_face_down_objects(None);
+    fn publish_card_reveal(&mut self, stable_id: StableId, player: PlayerId, name: String) {
+        self.metadata.public_card_reveals.push_back(PublicCardReveal {
+            stable_id,
+            player,
+            name: name.clone(),
+        });
+        self.record_ui_effect_event("reveal", Some(player), None, vec![stable_id], None, Some(name));
+    }
+
+    pub fn public_card_reveals(&self) -> impl ExactSizeIterator<Item = &PublicCardReveal> {
+        self.metadata.public_card_reveals.iter()
+    }
+
+    /// Publish required terminal disclosures, including newly authenticated cards.
+    pub fn reveal_face_down_objects_at_game_end(&mut self) {
+        let reveals = self.unpublished_end_reveals();
+        self.metadata.end_reveals_published.get_or_insert_with(Default::default)
+            .extend(reveals.iter().map(|(stable, _, _)| *stable));
+        for (stable, player, name) in reveals {
+            self.publish_card_reveal(stable, player, name);
+        }
+    }
+
+    // A terminal state can be queried again after a private card is opened.
+    fn unpublished_end_reveals(&self) -> Vec<(StableId, PlayerId, String)> {
+        let mut reveals = self.face_down_reveals(None);
+        if let Some(published) = &self.metadata.end_reveals_published {
+            reveals.retain(|(stable, _, _)| !published.contains(stable));
+        }
+        reveals
+    }
+
+    /// Carry public information into the game that will next be visible.
+    pub(super) fn inherit_ending_game_reveals(&mut self, ending: &GameState) {
+        self.metadata.public_card_reveals = ending.metadata.public_card_reveals.clone();
+        self.publish_face_down_reveals(ending.unpublished_end_reveals());
     }
 
     fn reveal_face_down_permanent_for_failed_turn_face_up(&mut self, id: ObjectId) {
@@ -1452,7 +1486,7 @@ impl GameState {
             .filter_map(|component| self.known_reveal_identity(&component.destination_object))
             .collect();
         for (stable, name) in identities {
-            self.record_ui_effect_event("reveal", Some(controller), None, vec![stable], None, Some(name));
+            self.publish_card_reveal(stable, controller, name);
         }
     }
 
@@ -1502,7 +1536,7 @@ impl GameState {
             return false;
         }
         if self.merged_permanent_blocks_turn_face_up(id) {
-            // CR 730.2g requires the failed action to reveal the permanent,
+            // CR 731.2g requires the failed action to reveal the permanent,
             // leave it face down, and emit no turned-face-up event.
             self.reveal_merged_permanent_for_failed_turn_face_up(id);
             return false;
@@ -3312,7 +3346,8 @@ impl GameState {
         let controller = self.controller_of(object);
         // CR 708.9: at the end of each game, all face-down permanents are
         // revealed to all players.
-        let game_ended = self.players.iter().any(|player| player.has_won)
+        let game_ended = self.metadata.end_reveals_published.is_some()
+            || self.players.iter().any(|player| player.has_won)
             || self.players.iter().all(|player| !player.is_in_game());
         game_ended
             || viewer == controller
@@ -4805,7 +4840,7 @@ impl GameState {
 
     /// Rebuild the visible characteristics of a merged permanent from its
     /// physical top component plus every component's abilities (CR 730.2a).
-    fn refresh_merged_permanent_characteristics(&mut self, permanent_id: ObjectId) -> bool {
+    pub(super) fn refresh_merged_permanent_characteristics(&mut self, permanent_id: ObjectId) -> bool {
         let Some(stable_id) = self.object(permanent_id).map(|object| object.stable_id) else {
             return false;
         };

@@ -1083,6 +1083,9 @@ pub struct Object {
     pub optional_costs_before_payment_alternatives: Option<SharedVec<OptionalCost>>,
     /// Which optional costs were paid when this spell was cast (for ETB triggers)
     pub optional_costs_paid: OptionalCostsPaid,
+    /// A copy cast under CR 707.12 starts in the original card's zone, even
+    /// when another player owns the newly created copy (CR 112.2a).
+    pub cast_copy_zone_owner: Option<PlayerId>,
     /// Mana actually spent to cast this object while it was a spell.
     /// Used by conditional text like "if at least three blue mana was spent to cast this spell".
     pub mana_spent_to_cast: ManaPool,
@@ -1302,6 +1305,11 @@ fn scalar_temporary_ability_constructor(ability: StaticAbilityId) -> Option<fn()
     }
 }
 impl Object {
+    /// The player whose private zone holds this object before it is cast.
+    pub(crate) fn cast_zone_holder(&self) -> PlayerId {
+        self.cast_copy_zone_owner.unwrap_or(self.owner)
+    }
+
     /// Permission and keyword identity are separate: a custom definition can
     /// share split casting without acquiring the printed Fuse keyword.
     pub fn can_combine_split_halves(&self) -> bool {
@@ -1546,6 +1554,7 @@ impl Object {
             optional_costs: Vec::new().into(),
             optional_costs_before_payment_alternatives: None,
             optional_costs_paid: OptionalCostsPaid::default(),
+            cast_copy_zone_owner: None,
             mana_spent_to_cast: ManaPool::default(),
             caster_mana_spent_to_cast: None,
             assisting_player: None,
@@ -1644,6 +1653,7 @@ impl Object {
             optional_costs: Vec::new().into(),
             optional_costs_before_payment_alternatives: None,
             optional_costs_paid: OptionalCostsPaid::default(),
+            cast_copy_zone_owner: None,
             mana_spent_to_cast: ManaPool::default(),
             caster_mana_spent_to_cast: None,
             assisting_player: None,
@@ -2073,6 +2083,7 @@ impl Object {
             optional_costs: Vec::new().into(),
             optional_costs_before_payment_alternatives: None,
             optional_costs_paid: OptionalCostsPaid::default(),
+            cast_copy_zone_owner: None,
             mana_spent_to_cast: ManaPool::default(),
             caster_mana_spent_to_cast: None,
             assisting_player: None,
@@ -2165,6 +2176,7 @@ impl Object {
             optional_costs_before_payment_alternatives: None,
             // Optional costs paid is non-copiable (tokens weren't cast)
             optional_costs_paid: OptionalCostsPaid::default(),
+            cast_copy_zone_owner: None,
             // Tokens are never cast.
             mana_spent_to_cast: ManaPool::default(),
             caster_mana_spent_to_cast: None,
@@ -2248,6 +2260,7 @@ impl Object {
             optional_costs: source.authored_optional_costs().to_vec().into(),
             optional_costs_before_payment_alternatives: None,
             optional_costs_paid: source.optional_costs_paid.clone(),
+            cast_copy_zone_owner: None,
             // CR 707.10: mana isn't an object, so a copy of a spell has no mana
             // spent to cast it (converge, adamant, "if {G} was spent" read 0).
             mana_spent_to_cast: ManaPool::default(),
@@ -2355,6 +2368,7 @@ impl Object {
             optional_costs: copiable.optional_costs.clone().into(),
             optional_costs_before_payment_alternatives: None,
             optional_costs_paid: OptionalCostsPaid::default(),
+            cast_copy_zone_owner: None,
             mana_spent_to_cast: ManaPool::default(),
             caster_mana_spent_to_cast: None,
             assisting_player: None,
@@ -2439,6 +2453,7 @@ impl Object {
             optional_costs: Vec::new().into(),
             optional_costs_before_payment_alternatives: None,
             optional_costs_paid: OptionalCostsPaid::default(),
+            cast_copy_zone_owner: None,
             mana_spent_to_cast: ManaPool::default(),
             caster_mana_spent_to_cast: None,
             assisting_player: None,
@@ -3687,6 +3702,7 @@ impl Object {
             optional_costs: handles.optional_costs.clone(),
             optional_costs_before_payment_alternatives: None,
             optional_costs_paid: OptionalCostsPaid::default(),
+            cast_copy_zone_owner: None,
             mana_spent_to_cast: ManaPool::default(),
             caster_mana_spent_to_cast: None,
             assisting_player: None,

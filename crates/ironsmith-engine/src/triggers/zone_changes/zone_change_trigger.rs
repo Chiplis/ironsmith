@@ -1960,46 +1960,25 @@ impl TriggerMatcher for ZoneChangeTrigger {
             ..
         }) = &self.origin_condition
         {
-            // Cards can only occupy their owner's graveyard/hand/library, so
-            // an owned origin zone constrains the entering object's owner.
-            let owner_matches = |owner: crate::ids::PlayerId| match zone_owner {
-                None | Some(PlayerFilter::Any) => true,
-                Some(PlayerFilter::You) => owner == ctx.controller,
-                Some(PlayerFilter::Opponent) => ctx.game.are_opponents(ctx.controller, owner),
-                // Unmodeled owner scopes never match rather than silently widening.
-                Some(_) => false,
+            use crate::filter::PlayerFilterExt as _;
+            use ironsmith_core::cost_model::CompletedCastOrigin;
+            let owner_matches = |owner| zone_owner.as_ref().is_none_or(|scope| scope.matches_player(owner, &ctx.filter_ctx));
+            let object_satisfies_origin = |owner, stable_id, cast: Option<CompletedCastOrigin>| {
+                if zc.from == *zone { return owner_matches(owner); }
+                if zc.from != Zone::Stack { return false; }
+                if let Some(cast) = cast {
+                    return cast.zone == *zone && owner_matches(cast.zone_owner)
+                        && caster.as_ref().is_none_or(|scope| scope.matches_player(cast.caster, &ctx.filter_ctx));
+                }
+                ctx.game.turn_store.turn_history.latest_cast_event(stable_id).is_some_and(|event|
+                    event.from_zone == *zone && owner_matches(event.origin_zone_owner(ctx.game).unwrap_or(owner))
+                        && caster.as_ref().is_none_or(|scope| scope.matches_player(event.caster, &ctx.filter_ctx)))
             };
-            // The caster the "cast from" branch requires; `Err` marks an
-            // unmodeled caster filter, which disables that branch entirely.
-            let required_caster: Result<Option<crate::ids::PlayerId>, ()> = match caster {
-                None | Some(PlayerFilter::Any) => Ok(None),
-                Some(PlayerFilter::You) => Ok(Some(ctx.controller)),
-                Some(_) => Err(()),
-            };
-            let object_satisfies_origin =
-                |owner: crate::ids::PlayerId, stable_id: crate::ids::StableId| {
-                    if !owner_matches(owner) {
-                        return false;
-                    }
-                    if zc.from == *zone {
-                        return true;
-                    }
-                    let Ok(required_caster) = required_caster else {
-                        return false;
-                    };
-                    ctx.game
-                        .turn_store
-                        .turn_history
-                        .object_was_cast_from_zone_by(stable_id, *zone, required_caster)
-                };
-            let origin_satisfied = zc.destination_objects().iter().any(|id| {
-                ctx.game
-                    .object(*id)
-                    .is_some_and(|object| object_satisfies_origin(object.owner, object.stable_id))
-            }) || zc
-                .snapshots()
-                .iter()
-                .any(|snapshot| object_satisfies_origin(snapshot.owner, snapshot.stable_id));
+            let origin_satisfied = zc.destination_objects().iter().any(|id|
+                ctx.game.object(*id).is_some_and(|object|
+                    object_satisfies_origin(object.owner, object.stable_id, object.optional_costs_paid.cast_origin)))
+                || zc.snapshots().iter().any(|snapshot|
+                    object_satisfies_origin(snapshot.owner, snapshot.stable_id, snapshot.optional_costs_paid.cast_origin));
             if !origin_satisfied {
                 return false;
             }
@@ -2518,6 +2497,14 @@ mod tests {
             &from_stack,
             &TriggerContext::for_source(source_id, alice, &game)
         ));
+
+        // Reanimating the same card later that turn is a different incarnation.
+        let reanimated = TriggerEvent::new(
+            ZoneChangeEvent::with_cause(entering_id, Zone::Graveyard, Zone::Battlefield,
+                EventCause::from_game_rule(), None),
+            Default::default(),
+        );
+        assert!(!trigger.matches(&reanimated, &TriggerContext::for_source(source_id, alice, &game)));
     }
 
     #[test]

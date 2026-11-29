@@ -199,15 +199,34 @@ fn commit_keyword_program(
         ));
     }
     if action == KeywordActionKind::SetSchemeInMotion {
-        let mut schemes = Vec::with_capacity(amount as usize);
-        for _ in 0..amount {
-            schemes.push(
-                game.set_scheme_in_motion(ctx.controller)
-                    .map_err(ExecutionError::Impossible)?,
-            );
+        if game.effect_store.cant_effects.schemes_cant_be_set_in_motion {
+            return Ok(crate::effects::CompletedEffectOutputs::aggregate_only(EffectOutcome::impossible()));
         }
-        return Ok(crate::effects::CompletedEffectOutputs::aggregate_only(
-            EffectOutcome::resolved().with_affected_objects(schemes),
+        let mut outcomes = Vec::new();
+        for _ in 0..amount {
+            if game.scheme_deck(ctx.controller).is_none_or(|cards| cards.is_empty()) {
+                break;
+            }
+            let proposal = Event::new_with_provenance(
+                KeywordActionEvent::new(action, ctx.controller, ctx.source, 1), ctx.provenance,
+            );
+            let outcome = super::execute_keyword_action_with_outputs(
+                game, ctx, proposal, super::KeywordActionOutput::Objects,
+                super::KeywordActionAmount::Repetitions, |game, _, proposal| {
+                    let scheme = game.turn_top_scheme_face_up(proposal.player)
+                        .map_err(ExecutionError::Impossible)?;
+                    Ok(crate::effects::CompletedEffectOutputs::aggregate_only(
+                        EffectOutcome::with_objects(vec![scheme]).with_affected_objects(vec![scheme]),
+                    ))
+                },
+            )?;
+            if ctx.decision_maker.awaiting_choice() {
+                return Ok(outcome);
+            }
+            outcomes.push(outcome);
+        }
+        return Ok(crate::effects::CompletedEffectOutputs::from_children(
+            outcomes, EffectOutcome::aggregate_summing_counts,
         ));
     }
     if action == KeywordActionKind::AbandonScheme {

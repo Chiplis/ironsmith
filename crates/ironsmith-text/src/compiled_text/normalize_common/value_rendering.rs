@@ -8305,13 +8305,13 @@ pub(crate) fn describe_value(value: &Value) -> String {
             "the damage already dealt to it this turn".to_string()
         }
         Value::DamageHistory(query) => query.describe_with_reference(describe_choose_spec),
-        Value::MaximumLifeTotal(players) => {
+        Value::MaximumLifeTotal(players) | Value::MinimumLifeTotal(players) => {
             let scope = match players {
                 PlayerFilter::Any => "all players".to_string(),
                 PlayerFilter::Opponent => "your opponents".to_string(),
                 _ => describe_player_filter(players),
             };
-            format!("the highest life total among {scope}")
+            format!("the {} life total among {scope}", if matches!(value, Value::MinimumLifeTotal(_)) { "lowest" } else { "highest" })
         },
         Value::CountPlayersBelowHalfStartingLifeTotal(players) => {
             let scope = match players {

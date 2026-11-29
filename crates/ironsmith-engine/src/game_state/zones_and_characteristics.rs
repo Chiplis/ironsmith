@@ -1547,36 +1547,38 @@ impl GameState {
             self.remove_departed_object_from_combat(old_id);
         }
         if let Some(snapshot) = pre_move_snapshot.as_ref() {
-            for entry in &mut self.stack {
-                if entry.is_ability
-                    && entry
-                        .triggering_event
-                        .as_ref()
-                        .and_then(|event| event.object_id())
-                        .is_some_and(|object_id| object_id == old_id)
-                {
-                    entry.tagged_objects.insert(
-                        crate::tag::TagKey::from("triggering"),
-                        vec![snapshot.clone()],
-                    );
-                    entry
-                        .tagged_objects
-                        .entry(crate::tag::TagKey::from("__it__"))
-                        .or_insert_with(|| vec![snapshot.clone()]);
-                }
-                for tagged_snapshots in entry.tagged_objects.values_mut() {
-                    for tagged_snapshot in tagged_snapshots {
-                        // The ability watches this incarnation. An explicit
-                        // movement link may already have updated its object id;
-                        // card identity alone cannot authorize a later blink.
-                        if tagged_snapshot.object_id == old_id
-                            && tagged_snapshot.zone == snapshot.zone
-                        {
-                            *tagged_snapshot = snapshot.clone();
+            self.for_each_stack_mut(|stack| {
+                for entry in stack {
+                    if entry.is_ability
+                        && entry
+                            .triggering_event
+                            .as_ref()
+                            .and_then(|event| event.object_id())
+                            .is_some_and(|object_id| object_id == old_id)
+                    {
+                        entry.tagged_objects.insert(
+                            crate::tag::TagKey::from("triggering"),
+                            vec![snapshot.clone()],
+                        );
+                        entry
+                            .tagged_objects
+                            .entry(crate::tag::TagKey::from("__it__"))
+                            .or_insert_with(|| vec![snapshot.clone()]);
+                    }
+                    for tagged_snapshots in entry.tagged_objects.values_mut() {
+                        for tagged_snapshot in tagged_snapshots {
+                            // The ability watches this incarnation. An explicit
+                            // movement link may already have updated its object id;
+                            // card identity alone cannot authorize a later blink.
+                            if tagged_snapshot.object_id == old_id
+                                && tagged_snapshot.zone == snapshot.zone
+                            {
+                                *tagged_snapshot = snapshot.clone();
+                            }
                         }
                     }
                 }
-            }
+            });
             self.refresh_pending_ability_source_lki(snapshot);
         }
 
@@ -1681,7 +1683,7 @@ impl GameState {
         }
 
         // Remove from old zone index
-        self.remove_from_zone_index(old_id, old_zone, owner);
+        self.remove_from_zone_index(old_id, old_zone, old_object.cast_zone_holder());
         if self.object_annotations.turn_face_up_before_action.contains(&old_id) {
             self.object_annotations_mut().turn_face_up_before_action.remove(&old_id);
         }
@@ -1971,6 +1973,9 @@ impl GameState {
             new_object.optional_costs_paid = crate::cost::OptionalCostsPaid::default();
         }
         new_object.cast_alternative_method = None;
+        if new_zone != Zone::Stack {
+            new_object.cast_copy_zone_owner = None;
+        }
         new_object.cast_play_from_constraints = None;
         new_object.cast_price = None;
         new_object.cast_play_permission = None;
@@ -5142,7 +5147,7 @@ retain_original_types: false, retain_original_name: false,
                     .remove(&obj.stable_id);
                 commander_tracking.declined_command_zone_moves.remove(&id);
             }
-            self.remove_from_zone_index(id, obj.zone, obj.owner);
+            self.remove_from_zone_index(id, obj.zone, obj.cast_zone_holder());
         }
     }
 
@@ -5152,7 +5157,7 @@ retain_original_types: false, retain_original_name: false,
         let Some(object) = self.object(id) else {
             return;
         };
-        let (zone, owner) = (object.zone, object.owner);
+        let (zone, owner) = (object.zone, object.cast_zone_holder());
         if zone == Zone::Stack {
             return;
         }
@@ -5243,13 +5248,13 @@ retain_original_types: false, retain_original_name: false,
                 }
             }
             Zone::Stack => {
-                let before = self.stack.len();
-                // A spell leaving the stack also leaves its zone index.
-                // Triggered/activated abilities sharing its source ID remain
-                // independent stack objects and must survive that move.
-                self.stack
-                    .retain(|entry| entry.object_id != id || entry.is_ability);
-                removed = self.stack.len() != before;
+                // Each ability has its own stack identity, even when its
+                // source spell moves away on a different Grand Melee lane.
+                self.for_each_stack_mut(|stack| {
+                    let before = stack.len();
+                    stack.retain(|entry| entry.object_id != id || entry.is_ability);
+                    removed |= stack.len() != before;
+                });
             }
         }
         if removed {

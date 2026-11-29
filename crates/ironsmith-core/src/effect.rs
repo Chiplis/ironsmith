@@ -353,6 +353,8 @@ pub enum Until {
     YourNextEndStep,
     /// Ends at the first combat-phase end on the resolving controller's next turn.
     EndOfCombatOnYourNextTurn,
+    /// The next planeswalk by any player after this effect resolves.
+    APlayerPlaneswalks { planeswalks_observed: u64 },
 }
 
 impl Until {

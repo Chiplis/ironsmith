@@ -211,9 +211,32 @@ impl GameState {
 
     /// Set the top card of one archenemy's scheme deck in motion.
     pub fn set_scheme_in_motion(&mut self, player: PlayerId) -> Result<ObjectId, String> {
+        self.perform_scheme_turn_action(player)?
+            .ok_or_else(|| "no scheme was set in motion".to_string())
+    }
+
+    pub(crate) fn perform_scheme_turn_action(&mut self, player: PlayerId) -> Result<Option<ObjectId>, String> {
         if !self.is_archenemy(player) {
             return Err("only an archenemy may set a scheme in motion".to_string());
         }
+        if self.effect_store.cant_effects.schemes_cant_be_set_in_motion {
+            return Ok(None);
+        }
+        if !crate::static_abilities::misc::event_amount_replacement::may_have_keyword_action_replacements(self) {
+            return self.turn_top_scheme_face_up(player).map(Some);
+        }
+        let source = self.scheme_deck(player).and_then(|deck| deck.last()).copied()
+            .ok_or_else(|| "the archenemy's scheme deck is empty".to_string())?;
+        let first_new = self.face_up_schemes().len();
+        let mut decisions = crate::decision::AutoPassDecisionMaker;
+        let mut ctx = crate::effects::ExecutionContext::new(source, player, &mut decisions);
+        let action = crate::effects::EmitKeywordActionEffect::new(KeywordActionKind::SetSchemeInMotion, 1);
+        crate::effects::EffectExecutor::execute_child(&action, self, &mut ctx)
+            .map_err(|error| error.to_string())?;
+        Ok(self.face_up_schemes().get(first_new).copied())
+    }
+
+    pub(crate) fn turn_top_scheme_face_up(&mut self, player: PlayerId) -> Result<ObjectId, String> {
         let object = self
             .archenemy
             .as_mut()
