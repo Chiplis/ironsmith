@@ -154,7 +154,9 @@ test('lands publish before Warp checks finish, full menus agree, and a blocked a
   assert.equal(result.guestPlayedLand, true);
   assert.equal(result.guestCastSpell, true);
   assert.equal(result.first.analysis_complete, false);
-  assert.equal(result.first.actions.some(a => a.kind === 'cast_spell'), false);
+  // Timing-legal spells are offered at once, unproven; none is proven before the land.
+  assert.equal(result.first.actions.some(a => a.kind === 'cast_spell' && a.payment_proven === true), false);
+  assert.equal(result.first.actions.some(a => a.kind === 'play_land' && a.payment_proven === true), true);
   assert.deepEqual(refs(result.final.actions), expected);
   assert.ok(result.commandMs < 1000, `savepoint commands waited ${result.commandMs} ms behind analysis`);
   assert.ok(result.playMs < 1000, `land command waited ${result.playMs} ms behind analysis`);

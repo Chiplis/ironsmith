@@ -166,7 +166,7 @@ USAGE
 
 write_frontend_cards_cache_manifest() {
   local target="$1"
-  python3 - "$ROOT_DIR" "$DB_PATH" "$target" "$ARTIFACT_COMPILER_FINGERPRINT" <<'PY'
+  python3 - "$ROOT_DIR" "$DB_PATH" "$target" "$ARTIFACT_COMPILER_FINGERPRINT" "$CARDS_FILE" <<'PY'
 import hashlib
 import json
 import sqlite3
@@ -177,6 +177,7 @@ root = Path(sys.argv[1]).resolve()
 db_path = Path(sys.argv[2]).resolve()
 target = Path(sys.argv[3])
 artifact_compiler_fingerprint = sys.argv[4]
+cards_file = Path(sys.argv[5])
 
 
 def file_sha256(path: Path) -> str:
@@ -248,6 +249,12 @@ payload = {
         }
     ],
 }
+if cards_file.is_file():
+    sys.path.insert(0, str(root / "scripts"))
+    from generate_baked_registry import current_print_names
+
+    names = sorted((printing, sorted(names)) for printing, names in current_print_names(cards_file).items())
+    payload["printNamesChecksum"] = hashlib.sha256(json.dumps(names).encode("utf-8")).hexdigest()
 checksum_payload = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
 payload["checksum"] = hashlib.sha256(checksum_payload).hexdigest()
 target.write_text(json.dumps(payload, sort_keys=True, separators=(",", ":")), encoding="utf-8")
@@ -962,7 +969,12 @@ target.write_text(json.dumps(summary, separators=(",", ":")), encoding="utf-8")
 PY
   echo "[INFO] synced semantic threshold cache for frontend: $FRONTEND_SCORES_FILE"
 
+  current_bulk_args=()
+  if [[ -f "$CARDS_FILE" ]]; then
+    current_bulk_args=(--cards "$CARDS_FILE")
+  fi
   python3 "$ROOT_DIR/scripts/generate_baked_registry.py" \
+    ${current_bulk_args[@]+"${current_bulk_args[@]}"} \
     --db-path "$DB_PATH" \
     --out "$ROOT_DIR/target/generated_registry_for_frontend_assets.rs" \
     --frontend-cards-dir "$FRONTEND_CARDS_DIR"

@@ -1184,3 +1184,28 @@
     }
   }
 }
+
+/* The dock's Submit keeps one line and one height whatever its label says:
+   a longer label widens the button, it never wraps and never grows taller.
+   Lives in this layer because important layered rules beat unlayered ones. */
+@layer fc-dock-sizing {
+  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock.battlefield-human-action-dock .decision-stack-footer .decision-main-button.action-strip-submit-button.decision-submit-button {
+    flex:0 0 auto !important;
+    width:auto !important;
+    min-width:132px !important;
+    max-width:100% !important;
+    height:40px !important;
+    min-height:40px !important;
+    max-height:40px !important;
+    white-space:nowrap !important;
+    /* Equal-width digits: counting a selection does not nudge the width. */
+    font-variant-numeric:tabular-nums;
+  }
+  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock.battlefield-human-action-dock .decision-stack-footer.decision-stack-footer {
+    /* The Submit column takes its label's width; quick controls keep the rest. */
+    grid-template-columns:minmax(132px, max-content) minmax(0, 1fr) !important;
+  }
+  .table-shell[data-focused-hud="true"] .battlefield-human-action-dock.battlefield-human-action-dock .decision-stack-footer > .decision-quick-controls:empty {
+    display:none !important;
+  }
+}

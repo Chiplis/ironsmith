@@ -32,3 +32,21 @@ export async function setupIncrementalPriorityFixture(call) {
   await call('finishPuzzleSetup');
   return { land, secondLand, secondSpell, state: await advancePriorityFixture(call) };
 }
+
+// Enough candidate sources to be worth three replicas: a hand of spells with
+// different answers, and a graveyard of lands Icetill Explorer lets Alice play.
+export async function setupWidePriorityFixture(call) {
+  await call('resetEmpty', ['Alice', 'Bob'], 20);
+  for (let i = 0; i < 4; i++) await call('addCardToZone', 0, 'Nova Hellkite', 'hand', true);
+  for (let i = 0; i < 2; i++) await call('addCardToZone', 0, 'Magmatic Hellkite', 'hand', true);
+  for (let i = 0; i < 12; i++) await call('addCardToZone', 0, 'Ornithopter', 'hand', true);
+  await call('addCardToZone', 0, 'Sunbillow Verge', 'hand', true);
+  for (let i = 0; i < 3; i++) await call('addCardToZone', 0, 'Mountain', 'battlefield', true);
+  await call('addCardToZone', 0, 'Icetill Explorer', 'battlefield', true);
+  for (let i = 0; i < 30; i++) await call('addCardToZone', 0, 'Mountain', 'graveyard', true);
+  for (let seat = 0; seat < 2; seat++) {
+    for (let i = 0; i < 20; i++) await call('addCardToZone', seat, 'Mountain', 'library', true);
+  }
+  await call('finishPuzzleSetup');
+  return advancePriorityFixture(call);
+}

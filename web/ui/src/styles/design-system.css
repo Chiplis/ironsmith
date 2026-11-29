@@ -8179,25 +8179,50 @@ html[data-hand-pointer-suspended="true"] * {
   width: 100%;
   min-width: 0;
 }
+/* Submit sits on the left and names read from the right edge, so a row's
+   name never moves when its Submit appears or the selection changes. */
+.decision-target-option > .decision-option-row,
+.battlefield-human-decision-panel .decision-target-option > .decision-option-row {
+  justify-content: flex-end !important;
+  text-align: right !important;
+}
+.decision-target-option > .decision-option-row .decision-object-label {
+  flex-direction: row-reverse;
+}
 .decision-target-option.has-quick-submit > .decision-option-row,
 .battlefield-human-decision-panel .decision-target-option.has-quick-submit > .decision-option-row {
-  padding-right: 84px !important;
+  padding-left: 84px !important;
 }
-.decision-target-quick-submit {
+.decision-target-quick-submit.decision-target-quick-submit {
   position: absolute;
-  right: 4px;
+  left: 4px;
   /* Center without a transform: shared button hover styles reset transforms. */
   top: 0;
   bottom: 0;
   margin-block: auto;
   transform: none;
   height: 24px;
+  min-height: 24px;
   padding: 0 10px;
+  border: 1px solid rgba(183, 146, 235, 0.55);
+  border-radius: 6px;
+  background: rgba(124, 92, 214, 0.24);
+  color: #efe6ff;
+  -webkit-text-fill-color: currentColor;
+  box-shadow: none;
   font-size: 11px;
   font-weight: 700;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
+  white-space: nowrap;
   opacity: 0;
   pointer-events: none;
+}
+.decision-target-quick-submit.decision-target-quick-submit:hover:not(:disabled),
+.decision-target-quick-submit.decision-target-quick-submit:focus-visible {
+  border-color: rgba(205, 176, 255, 0.9);
+  background: rgba(140, 104, 235, 0.5);
+  color: #ffffff;
 }
 .decision-target-option:hover > .decision-target-quick-submit,
 .decision-target-option:focus-within > .decision-target-quick-submit,
@@ -8206,7 +8231,7 @@ html[data-hand-pointer-suspended="true"] * {
   pointer-events: auto;
 }
 @media (hover: none) {
-  .decision-target-quick-submit { opacity: 1; pointer-events: auto; }
+  .decision-target-quick-submit.decision-target-quick-submit { opacity: 1; pointer-events: auto; }
 }
 
 .decision-card-group > .decision-choice-with-submit { flex: 1; width: 0; }

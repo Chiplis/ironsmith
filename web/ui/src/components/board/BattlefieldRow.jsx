@@ -1054,10 +1054,23 @@ export default function BattlefieldRow({
     fieldHoverDwellRef.current = { cardId: null, timer: 0, removeRing: null, dwelled: false };
     setFieldHoverDwell(null);
   }, [stopFieldHoverDwellCountdown]);
+  // The clicked card already owns the pinned frame: there is nothing left to
+  // wait for, so the pointer moving over it never counts down again.
+  const pinnedObjectIdRef = useRef(selectedObjectId);
+  const pinnedDisplayCardsRef = useRef(null);
+  useEffect(() => { pinnedObjectIdRef.current = selectedObjectId; }, [selectedObjectId]);
   const armFieldHoverDwell = useCallback((event, cardId) => {
     const id = String(cardId);
     let dwell = fieldHoverDwellRef.current;
     if (dwell.cardId === id && dwell.dwelled) return;
+    const pinnedId = pinnedObjectIdRef.current;
+    if (pinnedId != null && (String(pinnedId) === id
+      || (pinnedDisplayCardsRef.current?.get(id)?.member_ids || []).some((memberId) => String(memberId) === String(pinnedId)))) {
+      stopFieldHoverDwellCountdown();
+      fieldHoverDwellRef.current = { cardId: id, timer: 0, removeRing: null, dwelled: true };
+      setFieldHoverDwell({ dwelled: id });
+      return;
+    }
     // Moving inside the card does not restart the countdown; the ring just
     // follows the pointer.
     if (dwell.cardId === id && dwell.timer && !event.buttons) {
@@ -1551,6 +1564,7 @@ export default function BattlefieldRow({
     }
     return index;
   }, [displayCards]);
+  useEffect(() => { pinnedDisplayCardsRef.current = displayCardById; }, [displayCardById]);
   const hasMobileBottomBackRowCards = useMemo(
     () => (
       isMobileBattleBottomLayout

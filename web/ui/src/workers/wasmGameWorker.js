@@ -20,7 +20,8 @@ import * as engineBindings from '../../../wasm_demo/pkg/engine.js';
 import { createAdaptiveWorkBudget } from "../lib/adaptive-work-budget.js";
 import { createIsolatedPriorityAnalysis } from "../lib/isolated-priority-analysis.js";
 import { createLocalPriorityWorker, createLocalQueryWorker, collectLocalTargetPreviews } from "../lib/local-runtime-analysis.js";
-import { shouldShareAnalysisRuntime } from "../lib/analysis-memory-policy.js";
+import { shouldShareAnalysisRuntime, preferredAnalysisShardCount, analysisShardsForWorkload } from "../lib/analysis-memory-policy.js";
+import { createPriorityAnalysisPool } from "../lib/priority-analysis-pool.js";
 import { createWorkerTaskDiagnostics } from "../lib/worker-task-diagnostics.js";
 import initWasm, { WasmGame } from "../../../wasm_demo/pkg/ironsmith.js";
 import engineWasmUrl from "../../../wasm_demo/pkg/engine_bg.wasm?url";
@@ -147,6 +148,13 @@ const ANALYSIS_READ_METHOD = /^(beginPaymentAnalysis|stepPaymentAnalysis|cancelP
 let priorityIdentity = null;
 let priorityViewRevision = 0;
 let sharedAnalysisRuntime = false;
+// How many engine replicas may share one priority menu on this device, and
+// the pool that owns them. See analysis-memory-policy.js for the per-platform
+// choice; the shared-runtime fallback never creates a pool.
+let configuredAnalysisShards = null;
+let priorityAnalysisPool = null;
+const analysisShardLimit = () => preferredAnalysisShardCount(self.navigator,
+  { shared: sharedAnalysisRuntime, configured: configuredAnalysisShards ?? import.meta.env?.VITE_ANALYSIS_SHARDS });
 const workerTasks = createWorkerTaskDiagnostics({ publish: message => self.postMessage(message) });
 // Analysis replicas replay this session's engine calls. One that is far behind
 // (new, or idle for a long time) instead restores an exact image of the
@@ -204,15 +212,23 @@ const priorityAnalysis = createIsolatedPriorityAnalysis({
   identity: () => game?.priorityAnalysisIdentity(),
   pending: () => game?.priorityAnalysisPending?.() === true,
   eligible: () => game?.hasPriorityDecision?.() === true,
-  capture: ({ replicaMark = null } = {}) => enqueueCall(() => sharedAnalysisRuntime
-    ? { runtimeFallback: true }
-    : {
-      localReplay: analysisReplay(replicaMark),
+  capture: () => enqueueCall(() => {
+    if (sharedAnalysisRuntime) return { runtimeFallback: true };
+    // Read off the runtime itself: a journaled read would replay on replicas.
+    const shards = analysisShardsForWorkload(
+      localAnalysisJournal.runtime.priorityAnalysisWorkload?.() ?? 0, analysisShardLimit());
+    return {
+      shards,
+      // Seed from the least caught-up replica this menu will wake.
+      localReplay: analysisReplay(priorityAnalysisPool?.markFor(shards) ?? null),
       module: engineModule,
-    }, { kind: 'priority_analysis_capture' }),
+    };
+  }, { kind: 'priority_analysis_capture' }),
   createWorker: input => {
-    if (!input.runtimeFallback) return new Worker(new URL('./priorityAnalysisWorker.js', import.meta.url), { type: 'module' });
-    return createLocalPriorityWorker(localAnalysisBranch());
+    if (input.runtimeFallback) return createLocalPriorityWorker(localAnalysisBranch());
+    priorityAnalysisPool = createPriorityAnalysisPool({ size: analysisShardLimit(),
+      createMember: () => new Worker(new URL('./priorityAnalysisWorker.js', import.meta.url), { type: 'module' }) });
+    return priorityAnalysisPool;
   },
   // Check results only after any temporary verification branch has exited.
   deliver: operation => enqueueCall(operation, { kind: 'priority_analysis_publish' }),
@@ -877,6 +893,7 @@ async function handleInit(msg = {}) {
     registeredCardRoutes.clear();
     priorityAnalysis.dispose();
     sharedAnalysisRuntime = shouldShareAnalysisRuntime() || msg.sharedAnalysisRuntime === true;
+    configuredAnalysisShards = msg.analysisShards ?? null;
     previewCardSources.clear();
     missingCardRoutes.clear();
     transientMissingCardRoutes.clear();

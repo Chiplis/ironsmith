@@ -9,7 +9,7 @@ export default function ChoiceWithSubmit({ children, onSubmit, label, highlighte
   const { registerPointerDown, shouldHandleClick } = usePointerClickGuard();
   return <div {...props} className={cn("decision-target-option decision-choice-with-submit", onSubmit && "has-quick-submit", highlighted && "is-hovered", className)}>
     {children}
-    {onSubmit && <Button variant="ghost" size="sm" className="decision-neon-button decision-target-quick-submit"
+    {onSubmit && <Button variant="ghost" size="sm" className="decision-target-quick-submit"
       aria-label={ui("Select {0} and submit", { 0: label })}
       onPointerDown={(event) => {
         if (!registerPointerDown(event)) return;

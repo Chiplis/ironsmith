@@ -447,7 +447,10 @@ export function useWasmGame() {
     // init message is part of the journal's preamble.
     recordWorkerInit({ assetBaseUrl, sharedAnalysisRuntime, startedAtWall: Date.now() });
     resetWorkerTaskDiagnostics();
-    worker.postMessage({ type: "init", assetBaseUrl, sharedAnalysisRuntime });
+    // `?analysisShards=N` pins how many engine replicas share a priority menu
+    // (1 turns the fan-out off); without it the worker decides per device.
+    const analysisShards = new URLSearchParams(globalThis.location?.search || "").get("analysisShards");
+    worker.postMessage({ type: "init", assetBaseUrl, sharedAnalysisRuntime, analysisShards });
 
     return () => {
       disposed = true;

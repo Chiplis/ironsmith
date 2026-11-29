@@ -12,12 +12,152 @@ pub(super) struct PriorityAnalysisJob {
     /// A candidate ran out of search budget with a meaningful action still
     /// neither proven nor ruled out.
     unresolved: bool,
+    role: PriorityShardRole,
 }
 
 pub(crate) struct PriorityAnalysisStep {
     pub(crate) finished: bool,
     /// Whether this step replaced the published priority menu.
     published: bool,
+    /// What a helper shard learned in this step, for the lead to merge.
+    report: Option<PriorityShardReport>,
+}
+
+/// One menu's candidate sources can be split across replicas of the same
+/// snapshot, one shard each. Every replica builds the same ordered candidate
+/// list, so ownership needs no coordination: the nth distinct source belongs
+/// to shard `n % shards`, and the sourceless global candidates to shard 0.
+/// A candidate's result depends only on the snapshot, so the merged menu
+/// holds exactly the actions a single replica would have found.
+enum PriorityShardRole {
+    /// Analyses every candidate and publishes the menu.
+    Whole,
+    /// Analyses shard 0, merges the helpers' reports and publishes the menu.
+    Lead {
+        /// Helper shards that have not sent their final report.
+        pending_helpers: usize,
+        players: Vec<PlayerId>,
+        /// Actions this replica already holds, by the reference a report names them with.
+        known: Vec<(PriorityActionRef, LegalAction)>,
+        /// Sources taken back from a helper whose report could not be resolved.
+        reclaimed: std::collections::HashSet<ObjectId>,
+    },
+    /// Analyses its own shard and reports it. Never publishes a menu.
+    Helper {
+        reported_actions: usize,
+        reported_presentation: usize,
+        reported_unresolved: bool,
+        /// Sources completed since the last report.
+        settled: Vec<u64>,
+    },
+}
+
+/// What a helper learned since its previous report. Legal actions cross to
+/// the lead as the same references the menu publishes them under.
+#[derive(Debug, Default, Serialize, Deserialize)]
+struct PriorityShardReport {
+    proven: Vec<(Option<u64>, PriorityActionRef)>,
+    presented: Vec<(Option<u64>, PriorityActionRef)>,
+    /// Sources whose every candidate completed: their unproven offers retire.
+    settled: Vec<u64>,
+    unresolved: bool,
+    finished: bool,
+}
+
+#[derive(Serialize)]
+struct PriorityShardStepView {
+    finished: bool,
+    report: String,
+}
+
+impl PriorityAnalysisJob {
+    fn pending_helpers(&self) -> usize {
+        match &self.role {
+            PriorityShardRole::Lead { pending_helpers, .. } => *pending_helpers,
+            _ => 0,
+        }
+    }
+
+    fn published_lengths(&self) -> (usize, usize, usize) {
+        (self.actions.len(), self.provisional_actions.len(), self.presentation_actions.len())
+    }
+
+    /// A helper's news since its last report; None when there is none to send.
+    fn take_shard_report(&mut self, finished: bool) -> Option<PriorityShardReport> {
+        let PriorityShardRole::Helper { reported_actions, reported_presentation, reported_unresolved, settled } = &mut self.role else {
+            return None;
+        };
+        let entry = |action: &LegalAction| (
+            ironsmith::decision::legal_action_source(action).map(|source| source.0),
+            priority_action_ref(action),
+        );
+        let report = PriorityShardReport {
+            proven: self.actions[*reported_actions..].iter().map(entry).collect(),
+            presented: self.presentation_actions[*reported_presentation..].iter().map(entry).collect(),
+            settled: std::mem::take(settled),
+            unresolved: self.unresolved,
+            finished,
+        };
+        let news = finished || !report.proven.is_empty() || !report.presented.is_empty()
+            || !report.settled.is_empty() || report.unresolved != *reported_unresolved;
+        *reported_actions = self.actions.len();
+        *reported_presentation = self.presentation_actions.len();
+        *reported_unresolved = self.unresolved;
+        news.then_some(report)
+    }
+
+    /// Merge a helper's report into the lead's lists. A reference this replica
+    /// cannot resolve never drops an action: the lead analyses that source itself.
+    fn merge_shard_report(&mut self, report: PriorityShardReport) -> Result<(), ironsmith::effects::ExecutionError> {
+        let PriorityShardRole::Lead { pending_helpers, players, known, reclaimed } = &mut self.role else {
+            return Ok(());
+        };
+        let game = &self.game;
+        let mut resolve = |source: Option<u64>, reference: &PriorityActionRef, reclaimed: &mut std::collections::HashSet<ObjectId>| {
+            let lookup = |known: &[(PriorityActionRef, LegalAction)]| known.iter()
+                .find(|(candidate, _)| candidate == reference).map(|(_, action)| action.clone());
+            if let Some(action) = lookup(known) { return Ok(Some(action)); }
+            // Sourceless actions come from the global candidates, which the lead runs.
+            let Some(source) = source.map(ObjectId::from_raw) else { return Ok(None); };
+            if reclaimed.contains(&source) { return Ok(None); }
+            // The seeded menu did not list this source yet. Derive its offers
+            // the way a dispatched reference is resolved.
+            for player in players.iter() {
+                for action in ironsmith::decision::compute_actions_assuming_mana_for_presentation(game, *player, Some(source))? {
+                    let reference = priority_action_ref(&action);
+                    if !known.iter().any(|(candidate, held)| *candidate == reference && *held == action) {
+                        known.push((reference, action));
+                    }
+                }
+            }
+            let action = lookup(known);
+            if action.is_none() { reclaimed.insert(source); }
+            Ok::<_, ironsmith::effects::ExecutionError>(action)
+        };
+        let already_reclaimed = reclaimed.clone();
+        for (source, reference) in &report.presented {
+            if let Some(action) = resolve(*source, reference, reclaimed)?
+                && !self.presentation_actions.contains(&action) { self.presentation_actions.push(action); }
+        }
+        for (source, reference) in &report.proven {
+            if let Some(action) = resolve(*source, reference, reclaimed)?
+                && !self.actions.contains(&action) { self.actions.push(action); }
+        }
+        let mut taken_back: Vec<_> = reclaimed.difference(&already_reclaimed).copied().collect();
+        taken_back.sort_unstable();
+        for source in taken_back {
+            for player in players.iter() {
+                self.candidates.push_back(PriorityCandidate::new(*player, Some(source)));
+            }
+        }
+        for source in report.settled.into_iter().map(ObjectId::from_raw) {
+            if reclaimed.contains(&source) { continue; }
+            self.provisional_actions.retain(|action| ironsmith::decision::legal_action_source(action) != Some(source));
+        }
+        self.unresolved |= report.unresolved;
+        if report.finished { *pending_helpers = pending_helpers.saturating_sub(1); }
+        Ok(())
+    }
 }
 
 struct PriorityCandidate {
@@ -26,6 +166,12 @@ struct PriorityCandidate {
     session: ironsmith::decision::ManaAnalysisSession,
     work_units: usize,
     presentation_checked: bool,
+}
+
+impl PriorityCandidate {
+    fn new(player: PlayerId, source: Option<ObjectId>) -> Self {
+        Self { player, source, session: ironsmith::decision::ManaAnalysisSession::menu_bound(), work_units: 0, presentation_checked: false }
+    }
 }
 
 /// Search units one candidate may spend before its payment is left unknown.
@@ -73,9 +219,14 @@ impl WasmGame {
             return Ok(None);
         }
         let Some(mut candidate) = job.candidates.pop_front() else {
-            return Ok(Some(PriorityAnalysisStep { finished: true, published: false }));
+            // A lead with nothing left of its own waits for its helpers; a
+            // helper with an empty shard still owes its final report.
+            let finished = job.pending_helpers() == 0;
+            let report = job.take_shard_report(finished);
+            if !finished { self.priority_analysis_job = Some(job); }
+            return Ok(Some(PriorityAnalysisStep { finished, published: false, report }));
         };
-        let published_before = (job.actions.len(), job.provisional_actions.len(), job.presentation_actions.len());
+        let published_before = job.published_lengths();
         let id_counters = snapshot_id_counters();
         if !candidate.presentation_checked {
             let eligible = match candidate.source {
@@ -118,6 +269,9 @@ impl WasmGame {
         if complete {
             if !job.candidates.iter().any(|other| other.source == candidate.source) {
                 job.provisional_actions.retain(|action| ironsmith::decision::legal_action_source(action) != candidate.source);
+                if let (PriorityShardRole::Helper { settled, .. }, Some(source)) = (&mut job.role, candidate.source) {
+                    settled.push(source.0);
+                }
             }
         } else if candidate.work_units >= PRIORITY_CANDIDATE_WORK_CAP {
             // An unfinished payment search is unknown: neither payable nor
@@ -135,14 +289,48 @@ impl WasmGame {
             // Rotate unresolved cards: one search cannot consume every slice.
             job.candidates.push_back(candidate);
         }
-        let finished = job.candidates.is_empty();
+        if matches!(job.role, PriorityShardRole::Helper { .. }) {
+            let finished = job.candidates.is_empty();
+            let report = job.take_shard_report(finished);
+            if !finished { self.priority_analysis_job = Some(job); }
+            return Ok(Some(PriorityAnalysisStep { finished, published: false, report }));
+        }
+        self.publish_priority_analysis(job, published_before)
+    }
+
+    /// Merge one helper report into the lead's menu. None means the job is
+    /// stale, or this replica is not the lead of a sharded analysis.
+    pub(crate) fn absorb_priority_analysis_shard(&mut self, token: &str, report: &str) -> Result<Option<PriorityAnalysisStep>, ironsmith::game_loop::GameLoopError> {
+        let Some(mut job) = self.priority_analysis_job.take() else {
+            return Ok(None);
+        };
+        if job.token != token || job.key != self.priority_analysis_key() {
+            return Ok(None);
+        }
+        if !matches!(job.role, PriorityShardRole::Lead { .. }) {
+            self.priority_analysis_job = Some(job);
+            return Ok(None);
+        }
+        let Ok(report) = serde_json::from_str::<PriorityShardReport>(report) else {
+            return Ok(None);
+        };
+        let published_before = job.published_lengths();
+        let id_counters = snapshot_id_counters();
+        let merged = job.merge_shard_report(report);
+        restore_id_counters(id_counters);
+        merged.map_err(ironsmith::game_loop::GameLoopError::from)?;
+        self.publish_priority_analysis(job, published_before)
+    }
+
+    /// Publish the job's menu if it changed or the analysis finished.
+    fn publish_priority_analysis(&mut self, mut job: Box<PriorityAnalysisJob>, published_before: (usize, usize, usize)) -> Result<Option<PriorityAnalysisStep>, ironsmith::game_loop::GameLoopError> {
+        let finished = job.candidates.is_empty() && job.pending_helpers() == 0;
         // The three lists only grow (actions, presentation) or shrink
         // (provisional), so equal lengths mean an identical menu.
-        let unchanged = published_before
-            == (job.actions.len(), job.provisional_actions.len(), job.presentation_actions.len());
+        let unchanged = published_before == job.published_lengths();
         if !finished && unchanged {
             self.priority_analysis_job = Some(job);
-            return Ok(Some(PriorityAnalysisStep { finished: false, published: false }));
+            return Ok(Some(PriorityAnalysisStep { finished: false, published: false, report: None }));
         }
         let mut displayed = job.actions.clone();
         for action in &job.provisional_actions { if !displayed.contains(action) { displayed.push(action.clone()); } }
@@ -160,7 +348,7 @@ impl WasmGame {
             job.key = self.priority_analysis_key();
             self.priority_analysis_job = Some(job);
         }
-        Ok(Some(PriorityAnalysisStep { finished, published: true }))
+        Ok(Some(PriorityAnalysisStep { finished, published: true, report: None }))
     }
 
     fn current_non_mana_eligibility(&self, cached: &[LegalAction]) -> Result<Vec<LegalAction>, ironsmith::effects::ExecutionError> {
@@ -389,6 +577,17 @@ impl WasmGame {
 
     #[wasm_bindgen(js_name = beginPriorityAnalysis)]
     pub fn begin_priority_analysis(&mut self, token: String) -> bool {
+        self.begin_priority_analysis_shard(token, 0, 1)
+    }
+
+    /// Begin one shard of an analysis that `shards` replicas of this snapshot
+    /// share. Shard 0 leads: step it with `stepPriorityAnalysis` and hand it
+    /// the others' reports through `absorbPriorityAnalysisShard`. The others
+    /// are stepped with `stepPriorityAnalysisShard`.
+    #[wasm_bindgen(js_name = beginPriorityAnalysisShard)]
+    pub fn begin_priority_analysis_shard(&mut self, token: String, shard: usize, shards: usize) -> bool {
+        let shards = shards.max(1);
+        if shard >= shards { return false; }
         let Some(DecisionContext::Priority(ctx)) = self.pending_decision.as_ref() else {
             return false;
         };
@@ -437,15 +636,42 @@ impl WasmGame {
                 if !actions.contains(&action) { actions.push(action); }
             }
         }
-        for player in players {
+        for &player in &players {
             for source in ironsmith::decision::priority_analysis_sources(&self.game, player) {
                 if inert.contains(&source) {
                     continue;
                 }
-                candidates.push_back(PriorityCandidate { player, source: Some(source), session: ironsmith::decision::ManaAnalysisSession::menu_bound(), work_units: 0, presentation_checked: false });
+                candidates.push_back(PriorityCandidate::new(player, Some(source)));
             }
-            candidates.push_back(PriorityCandidate { player, source: None, session: ironsmith::decision::ManaAnalysisSession::menu_bound(), work_units: 0, presentation_checked: false });
+            candidates.push_back(PriorityCandidate::new(player, None));
         }
+        if shards > 1 {
+            let mut owners = std::collections::HashMap::new();
+            candidates.retain(|candidate| {
+                let next = owners.len() % shards;
+                candidate.source.map_or(0, |source| *owners.entry(source).or_insert(next)) == shard
+            });
+        }
+        let provisional_actions: Vec<LegalAction> = ctx.actions.iter()
+            .filter(|action| !matches!(action, LegalAction::PassPriority)).cloned().collect();
+        let role = if shards == 1 {
+            PriorityShardRole::Whole
+        } else if shard == 0 {
+            PriorityShardRole::Lead {
+                pending_helpers: shards - 1,
+                players,
+                known: presentation_actions.iter().chain(&provisional_actions).chain(&actions)
+                    .map(|action| (priority_action_ref(action), action.clone())).collect(),
+                reclaimed: std::collections::HashSet::new(),
+            }
+        } else {
+            PriorityShardRole::Helper {
+                reported_actions: actions.len(),
+                reported_presentation: presentation_actions.len(),
+                reported_unresolved: false,
+                settled: Vec::new(),
+            }
+        };
         self.priority_analysis_job = Some(Box::new(PriorityAnalysisJob {
             token,
             key: self.priority_analysis_key(),
@@ -454,10 +680,53 @@ impl WasmGame {
             candidates,
             actions,
             presentation_actions,
-            provisional_actions: ctx.actions.iter().filter(|action| !matches!(action, LegalAction::PassPriority)).cloned().collect(),
+            provisional_actions,
             unresolved: false,
+            role,
         }));
         true
+    }
+
+    /// Whether this lead has finished its own shard and now only waits for
+    /// helper reports, so its caller should stop stepping until one arrives.
+    #[wasm_bindgen(js_name = priorityAnalysisAwaitingShards)]
+    pub fn priority_analysis_awaiting_shards(&self) -> bool {
+        self.priority_analysis_job.as_ref()
+            .is_some_and(|job| job.candidates.is_empty() && job.pending_helpers() > 0)
+    }
+
+    /// How many candidate sources a priority analysis of this snapshot would
+    /// visit before inert ones are dropped: a cheap size for deciding how many
+    /// replicas are worth waking.
+    #[wasm_bindgen(js_name = priorityAnalysisWorkload)]
+    pub fn priority_analysis_workload(&self) -> usize {
+        if !self.priority_analysis_pending() { return 0; }
+        self.game.priority_team_players().into_iter()
+            .map(|player| ironsmith::decision::priority_analysis_sources(&self.game, player).len())
+            .sum()
+    }
+
+    /// A helper shard's step. False means cancelled/stale and null means
+    /// nothing new; otherwise `report` goes to the lead shard as it is.
+    #[wasm_bindgen(js_name = stepPriorityAnalysisShard)]
+    pub fn step_priority_analysis_shard(&mut self, token: String, budget: usize) -> Result<JsValue, JsValue> {
+        let step = self.advance_priority_analysis_step(&token, budget)
+            .map_err(|error| JsValue::from_str(&format!("priority action analysis failed: {error}")))?;
+        let Some(step) = step else { return Ok(JsValue::FALSE); };
+        let Some(report) = step.report else { return Ok(JsValue::NULL); };
+        let report = serde_json::to_string(&report)
+            .map_err(|error| JsValue::from_str(&format!("priority shard report encode failed: {error}")))?;
+        serde_wasm_bindgen::to_value(&PriorityShardStepView { finished: step.finished, report })
+            .map_err(|error| JsValue::from_str(&format!("priority shard report encode failed: {error}")))
+    }
+
+    /// The lead's side of `stepPriorityAnalysisShard`; answers like
+    /// `stepPriorityAnalysis`.
+    #[wasm_bindgen(js_name = absorbPriorityAnalysisShard)]
+    pub fn absorb_priority_analysis_shard_report(&mut self, token: String, report: String) -> Result<JsValue, JsValue> {
+        let step = self.absorb_priority_analysis_shard(&token, &report)
+            .map_err(|error| JsValue::from_str(&format!("priority action analysis failed: {error}")))?;
+        self.encode_priority_analysis_step(step)
     }
 
     /// False means cancelled/stale and null means this step changed nothing.
@@ -469,11 +738,16 @@ impl WasmGame {
         token: String,
         budget: usize,
     ) -> Result<JsValue, JsValue> {
-        match self.advance_priority_analysis_step(&token, budget)
-            .map_err(|error| JsValue::from_str(&format!("priority action analysis failed: {error}")))? {
+        let step = self.advance_priority_analysis_step(&token, budget)
+            .map_err(|error| JsValue::from_str(&format!("priority action analysis failed: {error}")))?;
+        self.encode_priority_analysis_step(step)
+    }
+
+    fn encode_priority_analysis_step(&self, step: Option<PriorityAnalysisStep>) -> Result<JsValue, JsValue> {
+        match step {
             None => return Ok(JsValue::FALSE),
             // Nothing new to show: callers keep their last decision and step again.
-            Some(PriorityAnalysisStep { finished: false, published: false }) => return Ok(JsValue::NULL),
+            Some(PriorityAnalysisStep { finished: false, published: false, .. }) => return Ok(JsValue::NULL),
             Some(_) => {}
         }
         let decision = DecisionView::from_context(
@@ -898,6 +1172,7 @@ mod priority_analysis_tests {
                 provisional_actions: Vec::new(),
                 presentation_actions: Vec::new(),
                 unresolved: false,
+                role: PriorityShardRole::Whole,
             }));
             let mut failed = false;
             for _ in 0..256 {
@@ -1109,6 +1384,139 @@ mod priority_analysis_tests {
             assert!(wasm.begin_priority_analysis("three".into()));
             wasm.cancel_priority_analysis();
             assert_eq!(wasm.advance_priority_analysis("three", 128).expect("fixture has complete replacement state"), None);
+        });
+    }
+
+    /// A board whose candidates differ: affordable and unaffordable spells, a
+    /// land play, a mana source and an activation that taps for its cost.
+    fn sharding_board(wasm: &mut WasmGame) {
+        use ironsmith::Zone::{Battlefield, Hand};
+        for index in 0..3 {
+            main_phase_with(wasm, &format!("Red source {index}"), "Type: Artifact\n{T}: Add {R}.", Battlefield);
+        }
+        for index in 0..5 {
+            main_phase_with(wasm, &format!("Cheap sorcery {index}"), "Mana cost: {R}\nType: Sorcery\nYou gain 1 life.", Hand);
+        }
+        main_phase_with(wasm, "Dear sorcery", "Mana cost: {5}{R}\nType: Sorcery\nYou gain 1 life.", Hand);
+        main_phase_with(wasm, "Green land", "Type: Land\n{T}: Add {G}.", Hand);
+        main_phase_with(wasm, "Tapping draw stone", "Mana cost: {2}\nType: Artifact\n{2}, {T}: Draw a card.", Battlefield);
+        main_phase_with(wasm, "Dear draw stone", "Mana cost: {2}\nType: Artifact\n{7}, {T}: Draw a card.", Battlefield);
+    }
+
+    /// The published menu as order-free text, so two analyses can be compared.
+    fn published_menu(wasm: &WasmGame) -> (Vec<String>, Vec<String>, Vec<String>, bool, bool) {
+        let Some(DecisionContext::Priority(ctx)) = wasm.pending_decision.as_ref() else { panic!("no priority menu") };
+        let sorted = |actions: &[LegalAction]| {
+            let mut text: Vec<_> = actions.iter().map(|action| format!("{action:?}")).collect();
+            text.sort();
+            text
+        };
+        (sorted(&ctx.actions.to_vec()), sorted(ctx.payment_proven_actions.as_deref().unwrap_or_default()),
+            sorted(&ctx.presentation_actions), ctx.payment_unresolved, ctx.analysis_complete)
+    }
+
+    fn seed_priority_menu(wasm: &mut WasmGame) {
+        let alice = PlayerId::from_index(0);
+        wasm.priority_analysis_job = None;
+        wasm.priority_affordability_cache.clear();
+        wasm.priority_affordability_seed_key = None;
+        wasm.priority_affordability_completed_key = None;
+        wasm.pending_decision = Some(DecisionContext::Priority(
+            ironsmith::game_loop::priority_context(&wasm.game, alice).unwrap(),
+        ));
+        wasm.refresh_priority_presentation_unless_automating().unwrap();
+    }
+
+    /// Every helper shard's reports, as the JSON the lead absorbs.
+    fn helper_reports(wasm: &mut WasmGame, shards: usize) -> Vec<String> {
+        let mut reports = Vec::new();
+        for shard in 1..shards {
+            assert!(wasm.begin_priority_analysis_shard("sharded".into(), shard, shards));
+            loop {
+                let step = wasm.advance_priority_analysis_step("sharded", 64).unwrap().expect("helper job is current");
+                assert!(!step.published, "a helper never publishes a menu");
+                reports.extend(step.report.map(|report| serde_json::to_string(&report).unwrap()));
+                if step.finished { break; }
+            }
+        }
+        reports
+    }
+
+    fn run_lead(wasm: &mut WasmGame, shards: usize, reports: &[String]) {
+        assert!(wasm.begin_priority_analysis_shard("sharded".into(), 0, shards));
+        let mut finished = false;
+        let mut reports = reports.iter();
+        while !finished {
+            let step = if wasm.priority_analysis_awaiting_shards() {
+                let report = reports.next().expect("the lead waits only while reports are owed");
+                wasm.absorb_priority_analysis_shard("sharded", report).unwrap()
+            } else {
+                wasm.advance_priority_analysis_step("sharded", 64).unwrap()
+            };
+            finished = step.expect("lead job is current").finished;
+        }
+        assert!(wasm.priority_analysis_job.is_none());
+    }
+
+    #[test]
+    fn sharded_analysis_publishes_the_menu_one_replica_would() {
+        with_fixture_stack(|| {
+            let _ids = crate::test_id_counter_guard();
+            let (mut wasm, _restore) = fixture();
+            sharding_board(&mut wasm);
+            wasm.game.player_mut(PlayerId::from_index(0)).unwrap().mana_pool.red = 1;
+            seed_priority_menu(&mut wasm);
+            let seeded = wasm.pending_decision.clone();
+            assert!(wasm.begin_priority_analysis("whole".into()));
+            while wasm.advance_priority_analysis("whole", 64).unwrap() == Some(false) {}
+            let whole = published_menu(&wasm);
+            assert!(whole.4, "the single replica finishes");
+            assert!(whole.1.iter().any(|action| action.contains("CastSpell")), "proven: {:?}", whole.1);
+            assert!(whole.0.len() < whole.2.len(), "some offers are unaffordable");
+            for shards in [2, 3, 5, 40] {
+                wasm.pending_decision = seeded.clone();
+                let reports = helper_reports(&mut wasm, shards);
+                assert_eq!(published_menu(&wasm).4, false, "helpers leave the pending menu alone");
+                if shards <= 5 {
+                    assert!(reports.iter().any(|report| report.contains("cast_spell")),
+                        "{shards} shards never sent a proven spell: {reports:?}");
+                }
+                run_lead(&mut wasm, shards, &reports);
+                assert_eq!(published_menu(&wasm), whole, "{shards} shards");
+            }
+        });
+    }
+
+    #[test]
+    fn a_report_the_lead_cannot_resolve_is_analysed_by_the_lead_instead() {
+        with_fixture_stack(|| {
+            let _ids = crate::test_id_counter_guard();
+            let (mut wasm, _restore) = fixture();
+            sharding_board(&mut wasm);
+            wasm.game.player_mut(PlayerId::from_index(0)).unwrap().mana_pool.red = 1;
+            seed_priority_menu(&mut wasm);
+            let seeded = wasm.pending_decision.clone();
+            assert!(wasm.begin_priority_analysis("whole".into()));
+            while wasm.advance_priority_analysis("whole", 64).unwrap() == Some(false) {}
+            let whole = published_menu(&wasm);
+            wasm.pending_decision = seeded;
+            // The helper claims its sources settled, naming an action this
+            // replica does not have. Dropping it would retire real offers.
+            let reports: Vec<_> = helper_reports(&mut wasm, 2).into_iter().map(|report| {
+                let mut report: PriorityShardReport = serde_json::from_str(&report).unwrap();
+                for (source, reference) in report.proven.drain(..).collect::<Vec<_>>() {
+                    let unknown = match (source, reference) {
+                        (Some(source), PriorityActionRef::CastSpell { .. }) =>
+                            PriorityActionRef::ActivateAbility { source, ability_index: 99 },
+                        (_, reference) => reference,
+                    };
+                    report.proven.push((source, unknown));
+                }
+                serde_json::to_string(&report).unwrap()
+            }).collect();
+            assert!(reports.iter().any(|report| report.contains("99")));
+            run_lead(&mut wasm, 2, &reports);
+            assert_eq!(published_menu(&wasm), whole);
         });
     }
 }

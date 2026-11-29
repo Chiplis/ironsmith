@@ -405,7 +405,7 @@ function ActiveRequirementTargets({
           <Button
             variant="ghost"
             size="sm"
-            className="decision-neon-button decision-target-quick-submit"
+            className="decision-target-quick-submit"
             aria-label={ui("Select {0} and submit targets", { 0: label })}
             disabled={!canAct}
             onPointerDown={(event) => {
@@ -608,11 +608,18 @@ export default function TargetsDecision({
     () => buildTargetNameMaps(state),
     [state]
   );
-  const [currentReqIdx, setCurrentReqIdx] = useState(0);
-  // Per-requirement selections: array of arrays
-  const [selectionsByReq, setSelectionsByReq] = useState(() =>
-    requirements.map(() => [])
-  );
+  // Per-requirement selections (array of arrays) and the requirement being
+  // filled live in one state value. They always change together, and a frame
+  // rendered between the two shows the wrong rows and resizes the dock.
+  const [targeting, setTargeting] = useState(() => ({
+    selections: requirements.map(() => []),
+    reqIdx: 0,
+  }));
+  const selectionsByReq = targeting.selections;
+  const currentReqIdx = targeting.reqIdx;
+  const setCurrentReqIdx = useCallback((reqIdx) => {
+    setTargeting((prev) => (prev.reqIdx === reqIdx ? prev : { ...prev, reqIdx }));
+  }, []);
   const gestureSubmitTimerRef = useRef(null);
   const [autoSubmitTarget, setAutoSubmitTarget] = useState(null);
   const liveTargetSourceId = useMemo(
@@ -702,7 +709,8 @@ export default function TargetsDecision({
     if (targetInput.kind === "player" && !Number.isFinite(targetInput.player)) return;
     if (targetInput.kind === "object" && !Number.isFinite(targetInput.object)) return;
 
-    setSelectionsByReq((prev) => {
+    setTargeting((prevState) => {
+      const prev = prevState.selections;
       const next = prev.map((arr) => [...arr]);
       const findReqSelectionIndex = (reqIdx) =>
         (next[reqIdx] || []).findIndex((selection) => targetsMatch(selection, targetInput));
@@ -712,16 +720,14 @@ export default function TargetsDecision({
           const removeIdx = findReqSelectionIndex(preferredReqIdx);
           if (removeIdx >= 0) {
             next[preferredReqIdx] = next[preferredReqIdx].filter((_, idx) => idx !== removeIdx);
-            setTimeout(() => setCurrentReqIdx(preferredReqIdx), 0);
-            return next;
+            return { selections: next, reqIdx: preferredReqIdx };
           }
         } else {
           const selectedReqIdx = next.findIndex((_, reqIdx) => findReqSelectionIndex(reqIdx) >= 0);
           if (selectedReqIdx >= 0) {
             const removeIdx = findReqSelectionIndex(selectedReqIdx);
             next[selectedReqIdx] = next[selectedReqIdx].filter((_, idx) => idx !== removeIdx);
-            setTimeout(() => setCurrentReqIdx(selectedReqIdx), 0);
-            return next;
+            return { selections: next, reqIdx: selectedReqIdx };
           }
         }
       }
@@ -741,12 +747,12 @@ export default function TargetsDecision({
 
       let reqIdx = preferredReqIdx;
       if (!reqCanAcceptTarget(reqIdx)) {
-        if (strictRequirement) return prev;
+        if (strictRequirement) return prevState;
         reqIdx = requirements.findIndex((_, idx) => reqCanAcceptTarget(idx));
       }
-      if (reqIdx < 0) return prev;
+      if (reqIdx < 0) return prevState;
 
-      if (findReqSelectionIndex(reqIdx) >= 0) return prev;
+      if (findReqSelectionIndex(reqIdx) >= 0) return prevState;
 
       const req = requirements[reqIdx];
       const legalMatch = (req?.legal_targets || []).find((candidate) =>
@@ -778,12 +784,9 @@ export default function TargetsDecision({
           if ((next[nextIdx] || []).length < reqMin) break;
           nextIdx++;
         }
-        // Use setTimeout to batch with the state update
-        setTimeout(() => setCurrentReqIdx(nextIdx), 0);
-      } else if (reqIdx !== currentReqIdx) {
-        setTimeout(() => setCurrentReqIdx(reqIdx), 0);
+        return { selections: next, reqIdx: nextIdx };
       }
-      return next;
+      return { selections: next, reqIdx };
     });
   }, [
     currentReqIdx,
@@ -956,15 +959,12 @@ export default function TargetsDecision({
 
   const handleRemoveTarget = (reqIdx, selIdx) => {
     setAutoSubmitTarget(null);
-    setSelectionsByReq((prev) => {
-      const next = prev.map((arr) => [...arr]);
+    setTargeting((prev) => {
+      const next = prev.selections.map((arr) => [...arr]);
       next[reqIdx] = next[reqIdx].filter((_, i) => i !== selIdx);
-      return next;
+      // Jump back to this requirement if needed
+      return { selections: next, reqIdx: Math.min(prev.reqIdx, reqIdx) };
     });
-    // Jump back to this requirement if needed
-    if (reqIdx < currentReqIdx) {
-      setCurrentReqIdx(reqIdx);
-    }
   };
 
   const handleSkipRequirement = () => {
