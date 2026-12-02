@@ -9,36 +9,6 @@ use crate::mana::ManaCost;
 use crate::model::CompilerAlternativeCastingMethod as AlternativeCastingMethod;
 use crate::static_abilities::ThisSpellCostCondition;
 use crate::util::trim_edge_punctuation;
-mod transformed_cast_permission;
-mod prepared_characteristics;
-mod copy_cast_permission;
-
-/// A complete replacement clause bound to the selected spell or its resulting
-/// permanent. This reader owns only one clause; it never infers a permission.
-fn parse_selected_departure_redirect(tokens: &[OwnedLexToken]) -> Option<ironsmith_core::ZoneChangeRedirectSpec> {
-    if tokens.iter().any(|token| !matches!(token.kind, crate::lexer::TokenKind::Word | crate::lexer::TokenKind::Comma | crate::lexer::TokenKind::Period)) { return None; }
-    let view = TokenWordView::new(tokens);
-    let words = view.word_refs();
-    let words = words.strip_prefix(&["if"])?;
-    let (rest, required_from) = if let Some(rest) = words.strip_prefix(&["this", "spell"]) {
-        (rest, crate::zone::Zone::Stack)
-    } else if let Some(rest) = words.strip_prefix(&["the", "permanent", "this", "spell", "becomes"]) {
-        (rest, crate::zone::Zone::Battlefield)
-    } else { return None; };
-    let rest = rest.strip_prefix(&["would", "leave", "the"])?;
-    let from_zone = crate::util::parse_zone_word(rest.first()?)?;
-    if from_zone != required_from { return None; }
-    let rest = &rest[1..];
-    let (excluded_to_zones, rest) = if let Some(rest) = rest.strip_prefix(&["other", "than", "being", "put", "onto", "the"]) {
-        (vec![crate::util::parse_zone_word(rest.first()?)?], &rest[1..])
-    } else { (Vec::new(), rest) };
-    let destination = match rest {
-        ["exile", "it", "instead"] => crate::zone::Zone::Exile,
-        _ => return None,
-    };
-    crate::word_claims::claim_tokens(tokens);
-    Some(ironsmith_core::ZoneChangeRedirectSpec { from_zone, to_zone: None, excluded_to_zones, destination })
-}
 
 /// Explanatory prose may restate a paid cost, but must never add a different
 /// payment or silently change the eligible objects.
@@ -74,77 +44,13 @@ fn validates_cost_explanation(
 pub fn parse_self_zone_alternative_cost(
     tokens: &[OwnedLexToken],
 ) -> Result<Option<AlternativeCastingMethod>, CardTextError> {
-    if let Some(method) = prepared_characteristics::read(tokens)? { return Ok(Some(method)); }
-    if let Some(method) = copy_cast_permission::read(tokens)? { return Ok(Some(method)); }
-    if let Some(method) = transformed_cast_permission::read(tokens)? {
-        return Ok(Some(method));
-    }
     let tokens = crate::util::trim_statement_separators(tokens).to_vec();
     let sentences = crate::lexer::split_lexed_sentences(&tokens);
-    // Peel complete trailing riders, then let the existing permission reader
-    // own the entire remaining prefix (including its other instructions).
-    if let Some(method) = crate::word_claims::speculative_keep_if(|| -> Result<Option<AlternativeCastingMethod>, CardTextError> {
-        let mut start = sentences.len();
-        let mut redirects = Vec::new();
-        while start > 1 {
-            let Some(redirect) = parse_selected_departure_redirect(&trim_edge_punctuation(sentences[start - 1])) else { break; };
-            redirects.push(redirect);
-            start -= 1;
-        }
-        if redirects.is_empty() { return Ok(None); }
-        let Some(first_rider) = sentences[start].first() else { return Ok(None); };
-        let Some(prefix_end) = tokens.iter().position(|token| std::ptr::eq(token, first_rider)) else { return Ok(None); };
-        let Some(mut method) = parse_self_zone_alternative_cost(&tokens[..prefix_end])? else { return Ok(None); };
-        let AlternativeCastingMethod::FromZone { instructions, .. } = &mut method else { return Ok(None); };
-        redirects.reverse();
-        instructions.departure_replacements.extend(redirects);
-        Ok(Some(method))
-    }, |result| matches!(result, Ok(Some(_))))? { return Ok(Some(method)); }
-    // Independent hand reveal window and linked replacement-price clauses.
-    // The matcher and every cost component use their ordinary shared readers.
-    if sentences.len() == 2 {
-        let first = trim_edge_punctuation(sentences[0]);
-        let view = TokenWordView::new(&first); let words = view.word_refs();
-        if words.starts_with(&["you", "may", "reveal", "this", "card", "from", "your", "hand", "as"])
-            && let Some(start) = view.token_start_indices().get(9).copied()
-            && let Some(event) = hand_reveal_event_clause(&first[start..])?
-        {
-            let second = trim_edge_punctuation(sentences[1]);
-            let price_view = TokenWordView::new(&second); let price_words = price_view.word_refs();
-            if price_words.starts_with(&["when", "you", "reveal", "this", "card", "this", "way", "you", "may", "cast", "it", "by"])
-                && price_words.ends_with(&["rather", "than", "its", "mana", "cost"])
-                && let (Some(start), Some(end)) = (price_view.token_start_indices().get(12).copied(),
-                    price_view.token_start_indices().get(price_words.len()-5).copied())
-            {
-                let mut price=second[start..end].to_vec();
-                for index in 0..price.len() {
-                    if index==0 || price[index-1].is_word("and") {
-                        for (gerund,verb) in [("paying","pay"),("exiling","exile"),("discarding","discard"),("sacrificing","sacrifice"),("returning","return")] {
-                            if price[index].is_word(gerund) {price[index].replace_word(verb);}
-                        }
-                    }
-                }
-                if let Some(total)=parse_payment_clause_as_total_cost(&price)? {
-                    crate::word_claims::claim_tokens(&first[..view.token_start_indices()[9]]);
-                    crate::word_claims::claim_tokens(&second[..start]);
-                    crate::word_claims::claim_tokens(&second[end..]);
-                    return Ok(Some(AlternativeCastingMethod::cast_from_zone_with_total_cost(
-                        GENERIC_ALTERNATIVE_COST_NAME, crate::zone::Zone::Hand,total,None,false,
-                    ).with_zone_cast_instructions(ironsmith_core::ZoneCastInstructions {
-                        hand_reveal_event:Some(Box::new(event)),..Default::default()
-                    })));
-                }
-            }
-        }
-    }
     let first = sentences.first().copied().unwrap_or(&tokens);
     let first = trim_edge_punctuation(first);
     let first_view = TokenWordView::new(&first);
     let first_words = first_view.word_refs();
     let prose = render_token_slice(&tokens).to_ascii_lowercase();
-    if let Some(method) = crate::word_claims::speculative_keep_if(
-        || parse_composed_zone_price(&tokens), |result| matches!(result, Ok(Some(_))),
-    )? { return Ok(Some(method)); }
 
     if let Some(rest) = prose.strip_prefix("you may cast this spell for ")
         && let Some((price, rest)) = rest.split_once(" rather than pay its mana cost. if you do, put ")
@@ -157,27 +63,23 @@ pub fn parse_self_zone_alternative_cost(
             additional_cost: ironsmith_core::TotalCost::from_costs(total.non_mana_costs().cloned().collect()),
         }));
     }
-    // Suspend's full rule (CR 702.62a), or a described timed exile with its
-    // own counter kind and no haste clause. Any other wording declines.
+    // Suspend's full rule (CR 702.62a), with or without its haste clause.
+    // Any other wording declines.
     if let Some(rest) = prose.strip_prefix("if you could begin to cast this card from your hand, you may pay ")
         && let Some((price, rest)) = rest.split_once(" and exile it with ")
         && let Some((time, rest)) = rest.split_once(' ')
         && let Ok(time) = time.parse::<u32>()
-        && let Some((kind, rest)) = rest.split_once(" counters on it. this action doesn't use the stack. at the beginning of your upkeep, if this card is exiled with a ")
-        && let Some(rest) = rest.strip_prefix(&format!("{kind} counter on it, remove a {kind} counter from it. when the last {kind} counter is removed from this card, if it's exiled, you may play it without paying its mana cost"))
+        && let Some(rest) = rest.strip_prefix("time counters on it. this action doesn't use the stack. at the beginning of your upkeep, if this card is exiled with a time counter on it, remove a time counter from it. when the last time counter is removed from this card, if it's exiled, you may play it without paying its mana cost")
         && let Some(haste) = match rest.trim_end_matches('.') {
             "" => Some(false),
             ". if you cast a creature spell this way, it gains haste until you lose control of the spell or the permanent it becomes" => Some(true),
             _ => None,
-        }
-        && let Some(counter) = crate::grammar::filters::parse_counter_type_words(
-            &kind.split(' ').chain(["counters"]).collect::<Vec<_>>()) {
+        } {
         let price = crate::grammar::values::parse_mana_cost_tokens(&lex_line(price, 0)?)?;
         return Ok(Some(AlternativeCastingMethod::cast_from_zone_with_total_cost(
             ironsmith_core::definition_model::GENERIC_TIMED_EXILE_NAME, crate::zone::Zone::Exile, ironsmith_core::TotalCost::free(), None, false,
         ).with_zone_cast_instructions(ironsmith_core::ZoneCastInstructions {
             timed_exile: Some((ironsmith_core::SuspendTime::Fixed(time), price)),
-            timed_exile_counter: (counter != ironsmith_core::CounterType::Time).then_some(counter),
             timed_exile_without_haste: !haste,
             ..Default::default()
         })));
@@ -213,22 +115,6 @@ pub fn parse_self_zone_alternative_cost(
         ).with_zone_cast_instructions(ironsmith_core::ZoneCastInstructions {
             exile_preparation: Some(ironsmith_core::alternative_cast_model::ExilePreparation::FaceUpSorcery { price, on_next_spell_resolution: false, optional_cast: false }), ..Default::default()
         })));
-    }
-    if let Some((price, optional_cast)) = described_resolution_preparation(&prose) {
-        let price_text = distribute_tap_price_verb(price);
-        let preparation_cost = crate::activation_and_restrictions::parse_compiler_activation_cost(&lex_line(&price_text, 0)?)?;
-        let price = preparation_cost.mana_cost().cloned().unwrap_or_default();
-        // Both independent instructions and the complete payment have been
-        // consumed into typed preparation/followup facts.
-        crate::word_claims::claim_tokens(&tokens);
-        return Ok(Some(AlternativeCastingMethod::cast_from_zone_with_total_cost(
-            "Parsed delayed casting preparation", crate::zone::Zone::Exile,
-            ironsmith_core::TotalCost::free(), None, false,
-        ).with_zone_cast_instructions(ironsmith_core::ZoneCastInstructions {
-            exile_preparation: Some(ironsmith_core::alternative_cast_model::ExilePreparation::FaceUpSorcery {
-                price, on_next_spell_resolution: true, optional_cast,
-            }), ..Default::default()
-        }).with_preparation_total_cost(preparation_cost)));
     }
     if let Some(rest) = prose.strip_prefix("you may cast this spell with mana cost ")
         && let Some((price, rest)) = rest.split_once(", color determined by that mana cost, and base power and toughness ")
@@ -766,48 +652,6 @@ pub fn parse_you_may_rather_than_spell_cost(
     tokens: &[OwnedLexToken],
     line: &str,
 ) -> Result<Option<AlternativeCastingMethod>, CardTextError> {
-    // A selected-price entry rider composes with the complete price reader.
-    if let Some(method) = crate::word_claims::speculative_keep_if(|| -> Result<Option<AlternativeCastingMethod>, CardTextError> {
-        let parts = crate::lexer::split_lexed_sentences(tokens);
-        if parts.len() < 2 { return Ok(None); }
-        let mut first_rider = parts.len();
-        while first_rider > 1 {
-            let mut probe = ironsmith_core::ZoneCastInstructions::default();
-            if !read_price_entry_instruction(parts[first_rider-1], &mut probe) { break; }
-            first_rider -= 1;
-        }
-        if first_rider == parts.len() { return Ok(None); }
-        // The price may have its own independent amount-definition sentences.
-        // Remove only the proven suffix; the recursive price strictly shrinks.
-        let price = crate::util::join_sentences_with_period(&parts[..first_rider].iter().map(|part|part.to_vec()).collect::<Vec<_>>());
-        let Some(method) = parse_you_may_rather_than_spell_cost(&price, line)? else { return Ok(None); };
-        if !matches!(method, AlternativeCastingMethod::Composed { .. }) { return Ok(None); }
-        let mut instructions = method.battlefield_instructions();
-        for rider in &parts[first_rider..] {
-            if !read_price_entry_instruction(rider, &mut instructions) { return Ok(None); }
-        }
-        Ok(Some(method.with_zone_cast_instructions(instructions)))
-    }, |result| matches!(result, Ok(Some(_))))? { return Ok(Some(method)); }
-    // Read the independent land-allowance rider, then delegate the complete
-    // price to the ordinary replacement-price reader. No keyword identity is
-    // involved and every nonmana payment component remains structural.
-    let sentences = crate::lexer::split_lexed_sentences(tokens);
-    if sentences.len() == 2 {
-        let rider = trim_edge_punctuation(sentences[1]);
-        if TokenWordView::new(&rider).word_refs() == ["casting", "this", "spell", "this", "way", "counts", "as", "playing", "a", "land"] {
-            let price = trim_edge_punctuation(sentences[0]);
-            let view = TokenWordView::new(&price);
-            if view.word_refs().starts_with(&["during", "your", "turn"])
-                && let Some(start) = view.token_start_indices().get(3).copied()
-                && let Some(method) = parse_you_may_rather_than_spell_cost(&price[start..], line)?
-                && method.is_composed_cost()
-            {
-                crate::word_claims::claim_tokens(&price[..start]);
-                crate::word_claims::claim_tokens(&rider);
-                return Ok(Some(method.with_land_play()));
-            }
-        }
-    }
     let word_view = TokenWordView::new(tokens);
     let words = word_view.word_refs();
     if permission_shapes::prefix_words(&words, &["you", "may", "cast", "this"])
@@ -1376,300 +1220,3 @@ pub(crate) fn described_spell_text_substitution(tokens: &[OwnedLexToken]) -> Opt
     Some((cleave, crate::lexer::lex_line(price, 0).ok()?))
 }
 
-
-/// Read a casting permission, then independently attach each price-owned rider.
-/// No rider is mandatory and their order is irrelevant. Unknown suffixes decline
-/// the whole reading rather than letting an unrelated static discount absorb them.
-pub(crate) fn parse_composed_zone_price(tokens: &[OwnedLexToken]) -> Result<Option<AlternativeCastingMethod>, CardTextError> {
-    let sentences = crate::lexer::split_lexed_sentences(tokens);
-    let Some(first) = sentences.first() else { return Ok(None); };
-    let Some((zone, cost, mut instructions)) = read_zone_price_permission(first)? else { return Ok(None); };
-    for sentence in &sentences[1..] {
-        if read_price_reduction(sentence, &mut instructions)? { continue; }
-        if read_price_entry_instruction(sentence, &mut instructions) { continue; }
-        return Ok(None);
-    }
-    let method = match zone {
-        Some(zone) => AlternativeCastingMethod::cast_from_zone_with_total_cost(
-            GENERIC_ALTERNATIVE_COST_NAME, zone, cost, None, false,
-        ),
-        None => AlternativeCastingMethod::Composed {
-            name: GENERIC_ALTERNATIVE_COST_NAME.into(), total_cost: cost, condition: None,
-            prototype_power_toughness: None, uses_land_play: false, instructions: Default::default(),
-        },
-    };
-    Ok(Some(method.with_zone_cast_instructions(instructions)))
-}
-
-fn read_zone_price_permission(tokens: &[OwnedLexToken]) -> Result<Option<(Option<crate::zone::Zone>, ironsmith_core::TotalCost<crate::model::CompilerCost>, ironsmith_core::ZoneCastInstructions)>, CardTextError> {
-    let tokens = crate::util::trim_edge_punctuation_tokens(tokens);
-    let view = TokenWordView::new(tokens);
-    let words = view.word_refs();
-    let Some(head) = words.word_windows(5).position(|w| w == ["you", "may", "cast", "this", "spell"]) else { return Ok(None); };
-    let mut instructions = ironsmith_core::ZoneCastInstructions::default();
-    let mut prefix = &words[..head];
-    if let Some(timing) = prefix.strip_suffix(&["any", "time", "you", "could", "cast", "an", "instant"]) {
-        instructions.instant_timing = true;
-        prefix = timing;
-    }
-    if !prefix.is_empty() {
-        let Some((restriction, _)) = super::cast_restriction_lines::fixed_restriction(prefix) else { return Ok(None); };
-        if restriction.condition.is_some() { return Ok(None); }
-        let Some(timing) = restriction.timing else { return Ok(None); };
-        instructions.casting_window = Some(timing);
-    }
-    let tail = &words[head + 5..];
-    let (zone, frame_words) = if tail.first() == Some(&"for") { (None, 1) } else {
-        match tail.get(..4) {
-            Some(["from", "your", "hand", "for"]) => (Some(crate::zone::Zone::Hand), 4),
-            Some(["from", "your", "graveyard", "for"]) => (Some(crate::zone::Zone::Graveyard), 4),
-            Some(["from", "the", "battlefield", "for"]) => (Some(crate::zone::Zone::Battlefield), 4),
-            _ => return Ok(None),
-        }
-    };
-    let cost_word = head + 5 + frame_words;
-    let Some(rather) = words.iter().enumerate().skip(cost_word).find_map(|(i,w)| (*w == "rather").then_some(i)) else { return Ok(None); };
-    if words[rather..] != ["rather", "than", "pay", "its", "mana", "cost"] { return Ok(None); }
-    // Mana is not a word; start immediately after "for", not at the next word.
-    let cost_start = view.token_start_indices()[cost_word - 1] + 1;
-    let cost_end = view.token_start_indices()[rather];
-    let cost = crate::activation_and_restrictions::parse_compiler_activation_cost(&tokens[cost_start..cost_end])?;
-    crate::word_claims::claim_tokens(&tokens[..cost_start]);
-    crate::word_claims::claim_tokens(&tokens[cost_end..]);
-    Ok(Some((zone, cost, instructions)))
-}
-
-fn read_price_reduction(tokens: &[OwnedLexToken], instructions: &mut ironsmith_core::ZoneCastInstructions) -> Result<bool, CardTextError> {
-    let tokens = crate::util::trim_edge_punctuation_tokens(tokens);
-    let view = TokenWordView::new(tokens);
-    let words = view.word_refs();
-    if !words.starts_with(&["this", "cost", "is", "reduced", "by"]) { return Ok(false); }
-    let Some(each) = words.word_windows(2).position(|w| w == ["for", "each"]) else { return Ok(false); };
-    let amount_start = view.token_start_indices()[4] + 1;
-    let amount_end = view.token_start_indices()[each];
-    let amount_text = render_token_slice(&tokens[amount_start..amount_end]);
-    let Some(amount) = amount_text.trim().strip_prefix('{').and_then(|v| v.strip_suffix('}')).and_then(|v| v.parse::<u32>().ok()) else { return Ok(false); };
-    let filter_start = view.token_start_indices()[each + 1] + 1;
-    let Some(mut filter) = crate::keyword_static::parse_complete_cost_count_filter(&tokens[filter_start..])? else { return Ok(false); };
-    if filter.zone.is_none() { filter.zone = Some(crate::zone::Zone::Battlefield); }
-    instructions.generic_cost_reductions.push((amount, filter));
-    crate::word_claims::claim_tokens(&tokens[..filter_start]);
-    Ok(true)
-}
-
-fn read_price_entry_instruction(tokens: &[OwnedLexToken], instructions: &mut ironsmith_core::ZoneCastInstructions) -> bool {
-    let words = TokenWordView::new(tokens).word_refs();
-    if words == ["if", "you", "cast", "this", "spell", "this", "way", "put", "it", "onto", "the", "battlefield", "transformed", "attached", "to", "an", "eligible", "target", "of", "this", "spell", "as", "it", "resolves"] {
-        instructions.enters_transformed = true;
-        instructions.attach_to_resolving_spell_target = true;
-        crate::word_claims::claim_tokens(tokens);
-        return true;
-    }
-    if words.strip_prefix(&["if", "you", "cast", "this", "spell", "this", "way", "entering", "the", "battlefield", "causes", "this"]).is_some_and(|tail|
-        matches!(tail,
-            ["permanent", "s", "own", "abilities", "to", "trigger", "as", "though", "it", "died"]
-            | ["permanent's" | "permanents", "own", "abilities", "to", "trigger", "as", "though", "it", "died"])) {
-        instructions.project_own_dies_on_entry = true;
-        crate::word_claims::claim_tokens(tokens);
-        return true;
-    }
-    if words == ["if", "you", "cast", "this", "spell", "this", "way", "put", "it", "onto", "the", "battlefield", "transformed", "as", "it", "resolves"] {
-        instructions.enters_transformed = true;
-        crate::word_claims::claim_tokens(tokens);
-        return true;
-    }
-    if let Some(tail) = words.strip_prefix(&["if", "you", "cast", "this", "spell", "this", "way", "it"]) {
-        if let ["has", "base", "power", "and", "toughness", pt] = tail
-            && let Some((power, toughness)) = pt.split_once('/')
-            && let (Ok(power), Ok(toughness)) = (power.parse::<i32>(), toughness.parse::<i32>())
-        {
-            instructions.casting_power_toughness = Some(ironsmith_core::PowerToughness::fixed(power, toughness));
-            crate::word_claims::claim_tokens(tokens);
-            return true;
-        }
-        if let ["is", kind] = tail
-            && let Some(kind) = crate::util::parse_supertype_word(kind)
-        {
-            if !instructions.casting_added_supertypes.contains(&kind) { instructions.casting_added_supertypes.push(kind); }
-            crate::word_claims::claim_tokens(tokens);
-            return true;
-        }
-    }
-    if let Some(types) = words.strip_prefix(&["if", "you", "cast", "this", "spell", "this", "way", "put", "it", "onto", "the", "battlefield", "as", "a"])
-        .and_then(|tail| tail.strip_suffix(&["creature", "as", "it", "resolves"]))
-        && !types.is_empty()
-        && let Some(subtypes) = types.iter().map(|word| crate::util::parse_subtype_flexible(word).filter(|subtype| subtype.is_creature_type())).collect::<Option<Vec<_>>>()
-    {
-        instructions.resolution_entry_creature_subtypes = Some(subtypes);
-        crate::word_claims::claim_tokens(tokens);
-        return true;
-    }
-    if words == ["if", "this", "spell", "is", "kindred", "it", "also", "keeps", "its", "creature", "types"] {
-        instructions.keep_kindred_creature_types_on_entry = true;
-        crate::word_claims::claim_tokens(tokens);
-        return true;
-    }
-    if words == ["copies", "of", "this", "spell", "cannot", "enter", "the", "battlefield"] {
-        instructions.spell_copies_cannot_enter = true;
-        crate::word_claims::claim_tokens(tokens);
-        return true;
-    }
-    // Delayed instructions belong to the chosen price, so a normal cast
-    // neither gains nor schedules them. This clause composes independently
-    // with the price and other entry instructions.
-    if words == ["if", "you", "cast", "this", "spell", "this", "way", "sacrifice", "it", "at", "the", "beginning", "of", "the", "next", "end", "step"] {
-        instructions.sacrifice_at_next_end_step = true;
-        crate::word_claims::claim_tokens(tokens);
-        return true;
-    }
-    if words == ["if", "you", "cast", "this", "spell", "this", "way", "sacrifice", "it", "at", "the", "beginning", "of", "the", "next", "cleanup", "step"] {
-        instructions.sacrifice_at_next_cleanup_step = true;
-        crate::word_claims::claim_tokens(tokens);
-        return true;
-    }
-    let Some(tail) = words.strip_prefix(&["if", "you", "cast", "this", "spell", "this", "way", "it", "enters"]) else { return false; };
-    match tail {
-        ["tapped"] => instructions.enters_tapped = true,
-        ["attacking"] => instructions.enters_attacking = true,
-        ["tapped", "and", "attacking"] => { instructions.enters_tapped = true; instructions.enters_attacking = true; }
-        _ => return false,
-    }
-    crate::word_claims::claim_tokens(tokens);
-    true
-}
-
-#[cfg(test)]
-mod selected_price_delayed_instruction_tests {
-    use super::*;
-    #[test]
-    fn selected_price_next_end_step_sacrifice_is_a_separate_composable_instruction() {
-        let tokens = lex_line("You may cast this spell from your hand for {U} rather than pay its mana cost. If you cast this spell this way, sacrifice it at the beginning of the next end step.", 0).unwrap();
-        let method = parse_self_zone_alternative_cost(&tokens).unwrap().unwrap();
-        assert_eq!(method.cast_from_zone(), crate::zone::Zone::Hand);
-        assert!(method.battlefield_instructions().sacrifice_at_next_end_step);
-        for text in [
-            "If you cast this spell this way, sacrifice it at the beginning of each end step.",
-            "If you cast this spell this way, sacrifice another creature at the beginning of the next end step.",
-        ] {
-            let mut instructions = ironsmith_core::ZoneCastInstructions::default();
-            assert!(!read_price_entry_instruction(&lex_line(text, 0).unwrap(), &mut instructions));
-            assert!(!instructions.sacrifice_at_next_end_step);
-        }
-    }
-}
-
-#[cfg(test)]
-mod selected_entry_event_projection_tests {
-    use super::*;
-    #[test]
-    fn own_entry_projection_is_price_owned_and_has_no_unbounded_event_alias() {
-        let tokens = lex_line("You may pay {4}{B} rather than pay this spell's mana cost. If you cast this spell this way, entering the battlefield causes this permanent's own abilities to trigger as though it died.", 0).unwrap();
-        let method = parse_you_may_rather_than_spell_cost(&tokens, "selected entry projection").unwrap().unwrap();
-        assert!(method.battlefield_instructions().project_own_dies_on_entry);
-        for text in [
-            "If you cast this spell this way, entering the battlefield causes each permanent's own abilities to trigger as though it died.",
-            "If you cast this spell this way, entering the battlefield causes this permanent's own abilities to trigger as though it attacked.",
-            "Entering the battlefield causes this permanent's own abilities to trigger as though it died.",
-        ] {
-            let mut instructions = ironsmith_core::ZoneCastInstructions::default();
-            assert!(!read_price_entry_instruction(&lex_line(text, 0).unwrap(), &mut instructions));
-            assert!(!instructions.project_own_dies_on_entry);
-        }
-    }
-}
-
-
-/// Read event subjects and event operations separately. This is the same
-/// source-relative event vocabulary used by ordinary triggered abilities.
-fn hand_reveal_event_clause(tokens:&[OwnedLexToken]) -> Result<Option<ironsmith_core::CompilerTrigger>,CardTextError> {
-    let view=TokenWordView::new(tokens);let words=view.word_refs();
-    let (tail,kind)=if words.ends_with(&["leaves","the","battlefield"]) {(3,0)}
-        else if words.ends_with(&["blocks","or","becomes","blocked"]) {(4,1)}
-        else if words.ends_with(&["blocks"]) {(1,2)}
-        else if words.ends_with(&["becomes","blocked"]) {(2,3)}
-        else {return Ok(None)};
-    let Some(end)=view.token_start_indices().get(words.len()-tail).copied() else{return Ok(None)};
-    let filter=crate::object_filters::parse_object_filter(&tokens[..end],false)?;
-    crate::word_claims::claim_tokens(&tokens[end..]);
-    Ok(Some(match kind {
-        0=>ironsmith_core::CompilerTrigger::leaves_battlefield(filter),
-        1=>ironsmith_core::CompilerTrigger::any_of(vec![ironsmith_core::CompilerTrigger::blocks(filter.clone()),ironsmith_core::CompilerTrigger::becomes_blocked(filter)]),
-        2=>ironsmith_core::CompilerTrigger::blocks(filter),
-        3=>ironsmith_core::CompilerTrigger::becomes_blocked(filter),
-        _=>unreachable!("event operation selected above"),
-    }))
-}
-
-#[cfg(test)]
-mod composed_price_tail_tests {
-    use super::*;
-    #[test]
-    fn price_amount_sentences_and_all_selected_entry_riders_keep_independent_ownership() {
-        let text="You may pay {13}. This costs {1} less for each nonland card in your graveyard rather than pay this spell's mana cost. If you cast this spell this way, entering the battlefield causes this permanent's own abilities to trigger as though it died. If you cast this spell this way, it enters tapped.";
-        let tokens=crate::lexer::lex_line(text,0).unwrap();
-        let method=parse_you_may_rather_than_spell_cost(&tokens,"multi-sentence price").unwrap().unwrap();
-        assert!(method.battlefield_instructions().project_own_dies_on_entry);
-        assert!(method.battlefield_instructions().enters_tapped);
-        let invalid=crate::lexer::lex_line(&format!("{text} Draw a card."),0).unwrap();
-        assert!(!matches!(parse_you_may_rather_than_spell_cost(&invalid,"unowned suffix"),Ok(Some(_))));
-    }
-}
-
-
-/// A payment and hand-exile instruction owns its cost and timing, leaving
-/// subsequent instructions to their own readers.
-/// "tap an untapped red and white creature you control or an untapped red
-/// creature you control and untapped white creature you control": the one
-/// verb distributes over both alternatives and over both conjoined
-/// materials of the second, exactly as "tap A or tap B and an untapped C".
-fn distribute_tap_price_verb(price: &str) -> String {
-    let Some(body) = price.strip_prefix("tap ") else { return price.to_string(); };
-    let alternatives = body.split(" or ").collect::<Vec<_>>();
-    if alternatives.len() < 2 { return price.to_string(); }
-    alternatives.iter().map(|alternative| {
-        let alternative = alternative.trim();
-        let alternative = alternative.strip_prefix("tap ").unwrap_or(alternative);
-        let materials = alternative.split(" and untapped ").collect::<Vec<_>>();
-        let mut alternative = if materials.len() > 1 {
-            // Each material is its own tap ("tap a red creature and tap a
-            // white creature"): two distinct objects, not one of either color.
-            materials.join(" and tap an untapped ")
-        } else { alternative.to_string() };
-        // The first alternative's "red and white creature" is one material
-        // with both colors, contrasted with the second alternative's red
-        // creature and white creature.
-        if materials.len() == 1 {
-            const COLORS: [&str; 5] = ["white", "blue", "black", "red", "green"];
-            'pairs: for left in COLORS {
-                for right in COLORS {
-                    let pair = format!("{left} and {right} creature");
-                    if left != right && alternative.contains(&pair) {
-                        alternative = alternative.replace(&pair, &format!("both {left} and {right} creature"));
-                        break 'pairs;
-                    }
-                }
-            }
-        }
-        format!("tap {alternative}")
-    }).collect::<Vec<_>>().join(" or ")
-}
-
-fn described_sorcery_preparation_payment(prose: &str) -> Option<(&str, &str)> {
-    let body = prose.strip_prefix("you may ")?;
-    let (price, rider) = body.split_once(" and exile this card from your hand as a sorcery. ")?;
-    Some((price.strip_prefix("pay ").unwrap_or(price), rider))
-}
-
-/// A one-shot delayed cast rider owns its event and optionality independently
-/// of how the card was prepared or how its preparation price was derived.
-fn described_next_resolution_cast_rider(prose: &str) -> Option<bool> {
-    let instruction = prose.strip_prefix("when you next resolve a spell, ")?;
-    let (optional, cast) = if let Some(cast) = instruction.strip_prefix("you may ") { (true, cast) }
-        else { (false, instruction) };
-    (cast.trim_end_matches('.') == "cast this card from exile without paying its mana cost").then_some(optional)
-}
-
-pub(crate) fn described_resolution_preparation(prose: &str) -> Option<(&str, bool)> {
-    let (price, rider) = described_sorcery_preparation_payment(prose)?;
-    Some((price, described_next_resolution_cast_rider(rider)?))
-}

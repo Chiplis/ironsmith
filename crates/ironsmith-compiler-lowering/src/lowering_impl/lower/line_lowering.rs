@@ -214,7 +214,6 @@ fn materialize_static_abilities(
         .filter(|ability| {
             !matches!(
                 ability,
-                StaticAbilityAst::CopySourceSelectionReplacement { .. }
                 | StaticAbilityAst::AttachmentRestriction { .. }
                     | StaticAbilityAst::KeywordAction(KeywordAction::Fuse)
             )
@@ -286,7 +285,6 @@ fn materialize_static_abilities(
                 let ironsmith_core::StaticAbilityPayload::KeywordMarkerMechanic { mechanic: ironsmith_core::KeywordMarkerMechanic::EntryCountersAndFollowingAbilities { amount } } = ability.payload else { unreachable!() };
                 state.pending_backups.push(PendingBackup { ability_boundary: builder.abilities.len() + lowered_abilities.len(), amount, descriptive: true });
             }
-            StaticAbilityAst::CopySourceSelectionReplacement { .. }
                 | StaticAbilityAst::AttachmentRestriction { .. }
             | StaticAbilityAst::KeywordAction(KeywordAction::Fuse) if case_solved => {
                 return Err(CardTextError::ParseError(
@@ -1900,8 +1898,7 @@ fn materialize_alternative_cast(
         && let Some((time, price)) = &instructions.timed_exile {
         // Share the two exile triggers, but replace the native permission
         // with the descriptive one so named Suspend queries stay distinct.
-        let counter = instructions.timed_exile_counter.unwrap_or(crate::object::CounterType::Time);
-        let mut builder = builder.suspend_with_counters(*time, price.clone(), counter);
+        let mut builder = builder.suspend_with_time(*time, price.clone());
         builder.alternative_casts.pop();
         return Ok(builder.alternative_cast(method));
     }

@@ -94,14 +94,5 @@ pub enum DelayedEffectAst {
         /// their source.
         watched_object_is_source: bool,
     },
-    /// One source-free, repeating registration per resolved player and name.
-    RegisterPersistentPlayerRule {
-        name: String,
-        controller: PlayerAst,
-        trigger: TriggerSpec,
-        effects: Vec<EffectAst>,
-        condition: Option<PredicateAst>,
-        event_only_condition: bool,
-    },
 
 }

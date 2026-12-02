@@ -2164,17 +2164,6 @@ fn parse_status_flag_union(
     Ok(Some(union))
 }
 
-/// Explicit source-relative mana values survive costs that move the source:
-/// resolution evaluates Source through the ability's retained snapshot.
-fn parse_text_addition_source_filter(words:&[&str],other:bool)->Option<Result<ObjectFilter,CardTextError>>{
-    let marker=["with","text","added","from"];
-    let start=words.windows(marker.len()).position(|part|part==marker)?;
-    if !crate::util::is_source_reference_words(&words[start+marker.len()..]){return None;}
-    let base=&words[..start];
-    let parsed=if matches!(base,["sources"]|["source"]){Ok(ObjectFilter::default())}else{parse_object_filter_words(base,other)};
-    Some(parsed.map(|mut filter|{filter.text_added_from_source=true;crate::word_claims::claim_words(words);filter}))
-}
-
 pub(crate) fn parse_custom_identity_filter(tokens:&[OwnedLexToken],other:bool)->Option<Result<ObjectFilter,CardTextError>> {
     let (base,name,negative)=crate::custom_identity_filters::filter_clause(tokens)?;
     if crate::custom_identity_filters::has_unquoted_union(tokens)
@@ -2488,7 +2477,6 @@ fn parse_object_filter_unaudited(
     if let Some(result) = compound_type_arm_union(tokens, other, parse_object_filter) { return result; }
     if let Some(filter)=related_exile::read(tokens,other)? {return Ok(filter);}
     if let Some(result)=parse_custom_identity_filter(tokens,other){return result;}
-    if let Some(result) = parse_entry_reference_filter(tokens, other) { return result; }
     if let Some(result)=parse_shared_card_type_selection_filter(tokens,other){return result;}
     if let Some((base, name, negative)) = crate::custom_status::filter_clause(tokens) {
         let mut filter = parse_object_filter(&base, other)?;
@@ -2497,7 +2485,6 @@ fn parse_object_filter_unaudited(
         } else { filter.custom_statuses.push(name); }
         return Ok(filter);
     }
-    if let Some(result)=parse_text_addition_source_filter(&crate::lexer::token_word_refs(tokens),other){return result;}
     if let Some(result) = parse_source_mana_value_filter(&crate::lexer::token_word_refs(tokens), other) { return result; }
     if let Some(base) = strip_resolution_time_suffix(tokens) {
         let filter = parse_object_filter(base, other)?;
@@ -2519,21 +2506,6 @@ fn parse_object_filter_unaudited(
         let mut filter = parse_object_filter(head, other)?;
         claim_outside(tokens, head);
         filter.sector = Some(sector);
-        return Ok(filter);
-    }
-    // "the creature it enchants" (Hope Spot, after a Role is created): the
-    // host the referenced Aura is attached to.
-    if tokens.len() > 2
-        && tokens[tokens.len() - 2].is_word("it")
-        && tokens[tokens.len() - 1].is_any_word(&["enchants", "equips"])
-    {
-        let head = &tokens[..tokens.len() - 2];
-        let mut filter = parse_object_filter(head, other)?;
-        claim_outside(tokens, head);
-        filter.tagged_constraints.push(crate::target::TaggedObjectConstraint {
-            tag: crate::tag::CompilerReferenceTag::It.bind().into(),
-            relation: TaggedOpbjectRelation::WasHostOfTaggedObject,
-        });
         return Ok(filter);
     }
     if let Some(head) = split_it_can_enchant_suffix(tokens) {
@@ -3024,7 +2996,6 @@ fn parse_object_filter_words_unaudited(
         let tokens = crate::lexer::synthetic_word_tokens(word_refs.iter().copied());
         if let Some(filter) = related_exile::read(&tokens, other)? { return Ok(filter); }
     }
-    if let Some(result)=parse_text_addition_source_filter(word_refs,other){return result;}
     // Word streams have lost the quotes of an explicit custom identity
     // ("card with custom keyword \"pursuit\" you own in exile"); a
     // one-word name is still exactly delimited.
@@ -3246,7 +3217,6 @@ fn parse_object_filter_lexed_unaudited(
     if let Some(result) = compound_type_arm_union(tokens, other, parse_object_filter_lexed) { return result; }
     if let Some(filter)=related_exile::read(tokens,other)? {return Ok(filter);}
     if let Some(result)=parse_custom_identity_filter(tokens,other){return result;}
-    if let Some(result) = parse_entry_reference_filter(tokens, other) { return result; }
     if let Some(result)=parse_shared_card_type_selection_filter(tokens,other){return result;}
     if let Some(group)=tokens.windows(2).rposition(|pair|pair[0].matches_word("in")&&pair[1].matches_word("group")) {
         let tail=&tokens[group+2..];
@@ -3273,7 +3243,6 @@ fn parse_object_filter_lexed_unaudited(
         } else { filter.custom_statuses.push(name); }
         return Ok(filter);
     }
-    if let Some(result)=parse_text_addition_source_filter(&crate::lexer::token_word_refs(tokens),other){return result;}
     if let Some(result) = parse_source_mana_value_filter(&crate::lexer::token_word_refs(tokens), other) { return result; }
     if let Some(base) = strip_resolution_time_suffix(tokens) {
         let filter = parse_object_filter_lexed(base, other)?;
@@ -5509,78 +5478,6 @@ mod explicit_custom_identity_filter_tests {
     }
 }
 
-pub(crate) fn parse_entry_reference_filter(tokens: &[OwnedLexToken], other: bool) -> Option<Result<ObjectFilter, CardTextError>> {
-    let original=tokens;
-    let (tokens,label)=crate::util::split_entry_exile_designation(tokens)?;
-    let reference_tag=crate::util::entry_exiled_tag(label.as_deref(),false);
-    let entry_view = crate::lexer::TokenWordView::new(tokens);
-    let entry_words = entry_view.word_refs();
-    if crate::util::is_entry_exiled_reference_words(&entry_words) {
-        crate::word_claims::claim_tokens(tokens);
-        crate::word_claims::claim_tokens(&original[tokens.len()..]);
-        return Some(Ok(crate::util::entry_exiled_filter_for_tag(reference_tag)));
-    }
-    for relation in [
-        &["that", "share", "a", "type", "with"][..],
-        &["that", "share", "a", "card", "type", "with"],
-        &["that", "shares", "a", "card", "type", "with"],
-    ] {
-        if let Some(index) = entry_words.windows(relation.len()).position(|part| part == relation)
-            && index > 0
-            && crate::util::is_entry_exiled_reference_words(&entry_words[index+relation.len()..])
-        {
-            let boundary = entry_view.token_start_indices()[index];
-            let mut filter = match parse_object_filter_lexed(&tokens[..boundary], other) { Ok(filter) => filter, Err(error) => return Some(Err(error)) };
-            crate::word_claims::claim_tokens(&tokens[boundary..]);
-            filter.tagged_constraints.push(crate::target::TaggedObjectConstraint {
-                tag: reference_tag.clone(),
-                relation: TaggedOpbjectRelation::SharesCardType,
-            });
-            crate::word_claims::claim_tokens(&original[tokens.len()..]);
-            return Some(Ok(filter));
-        }
-    }
-    if let Some(index) = entry_words.windows(2).position(|part| part == ["exiled", "as"])
-        && index > 0 && entry_words.last() == Some(&"entered")
-        && crate::util::is_source_reference_words(&entry_words[index+2..entry_words.len()-1])
-        && matches!(entry_words.get(index-1),Some(&"card" | &"cards"))
-    {
-        let boundary=entry_view.token_start_indices()[index];
-        let mut filter=match parse_object_filter_lexed(&tokens[..boundary],other) {
-            Ok(filter)=>filter,Err(error)=>return Some(Err(error)),
-        };
-        crate::word_claims::claim_tokens(&tokens[boundary..]);
-        filter.zone=Some(crate::zone::Zone::Exile);
-        filter.tagged_constraints.push(crate::target::TaggedObjectConstraint {
-            tag:reference_tag.clone(),relation:TaggedOpbjectRelation::SameObjectId,
-        });
-        crate::word_claims::claim_tokens(&original[tokens.len()..]);
-        return Some(Ok(filter));
-    }
-    None
-}
-
-#[cfg(test)]
-mod entry_reference_filter_tests {
-    use super::*;
-    #[test]
-    fn exact_entry_noun_and_type_comparison_are_independent_operands() {
-        let tokens=crate::lexer::lex_line("the card exiled as this creature entered",0).unwrap();
-        for filter in [parse_object_filter(&tokens,false).unwrap(),parse_object_filter_lexed(&tokens,false).unwrap()] {
-            assert_eq!(filter.zone,Some(crate::zone::Zone::Exile));
-            assert_eq!(filter.tagged_constraints[0].tag.as_str(),crate::util::ENTRY_EXILED_REFERENCE_TAG);
-            assert_eq!(filter.tagged_constraints[0].relation,TaggedOpbjectRelation::SameObjectId);
-        }
-        let tokens=crate::lexer::lex_line("spells you cast that share a type with the card exiled as this permanent entered",0).unwrap();
-        let filter=parse_object_filter_lexed(&tokens,false).unwrap();
-        assert_ne!(filter.zone,Some(crate::zone::Zone::Exile));
-        assert_eq!(filter.tagged_constraints[0].relation,TaggedOpbjectRelation::SharesCardType);
-        for text in ["the card exiled as another creature entered","the card exiled as this creature attacks","a creature card exiled as this creature entered"] {
-            assert!(!crate::util::is_entry_exiled_reference_words(&crate::lexer::token_word_refs(&crate::lexer::lex_line(text,0).unwrap())));
-        }
-    }
-}
-
 /// Event role nouns are bounded references also in filter-only positions
 /// (pump subjects, counter recipients and prohibition subjects).
 pub(crate) fn parse_named_action_role_filter(tokens:&[OwnedLexToken])->Option<ObjectFilter> {
@@ -5605,12 +5502,6 @@ mod named_action_role_filter_tests {
                 assert_eq!(filter.tagged_constraints[0].relation,TaggedOpbjectRelation::SameObjectId);
             }
         }
-    }
-    #[test]
-    fn first_participant_reference_is_claimed_in_a_complete_named_action_program() {
-        let text="Type: Creature — Human\nPower/Toughness: 1/1\nWhenever another creature you control attacks, you may tap this creature. If this creature was tapped this way, have the first creature perform the cadence action with objects tapped this way.";
-        let (result,loss)=crate::parse_loss::capture(||crate::word_claims::with_enforcement_options(true,true,||crate::compile_card_text(ironsmith_compiler_lowering::CardDefinitionBuilder::new(crate::CardId::new(),"Role witness"),text,false)));
-        assert!(result.is_ok(),"{result:?}");assert!(!loss.is_lossy(),"{}",loss.reasons_text());
     }
 }
 

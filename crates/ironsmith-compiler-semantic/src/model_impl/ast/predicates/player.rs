@@ -95,7 +95,6 @@ pub enum PlayerPredicateAst {
         player: PlayerAst,
     },
     PlayerHasDesignation { player: PlayerAst, designation: String },
-    PlayerSpentManaToCastSpellsThisTurnAtLeast { player: PlayerAst, amount: ironsmith_core::FrozenNumericParameter },
     PlayerRingTemptedThisGameOrMore {
         player: PlayerAst,
         count: u32,

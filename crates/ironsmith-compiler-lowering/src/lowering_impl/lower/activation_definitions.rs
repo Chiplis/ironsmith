@@ -14,11 +14,7 @@ fn reads_activation_history(condition: &crate::effect::Condition) -> bool {
     }
 }
 fn effect_needs_activation_definition(effect: &crate::effect::Effect) -> bool {
-    // A text-fragment manager keeps its acquired occurrence while its own
-    // instructions are replaced by another precompiled subset. Its selected
-    // body may change; its authored activation identity must not disappear.
-    let mut reads = effect.downcast_ref::<ironsmith_core::RemoveOptionalTextFragmentEffect>().is_some()
-        || effect.downcast_ref::<crate::effects::ConditionalEffect>()
+    let mut reads = effect.downcast_ref::<crate::effects::ConditionalEffect>()
             .is_some_and(|conditional| reads_activation_history(&conditional.condition));
     effect.visit_child_effects(&mut |child| reads |= effect_needs_activation_definition(child));
     reads

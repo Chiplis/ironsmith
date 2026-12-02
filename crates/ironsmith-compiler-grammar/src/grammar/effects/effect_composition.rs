@@ -337,7 +337,6 @@ pub fn parse_outside_game_put_shape(tokens: &[OwnedLexToken]) -> Option<OutsideG
     }
     let tail = &words[own_word + 6..];
     let to_library_top = match tail {
-        ["into", "the", "command", "zone"] => false,
         ["into", "your", "hand"] => false,
         ["on", "top", "of", "your", "library"] => true,
         _ => return None,
@@ -349,7 +348,7 @@ pub fn parse_outside_game_put_shape(tokens: &[OwnedLexToken]) -> Option<OutsideG
         optional,
         filter_tokens,
         to_library_top,
-        to_command: tail == ["into", "the", "command", "zone"],
+        to_command: false,
     })
 }
 

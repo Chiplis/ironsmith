@@ -1462,17 +1462,7 @@ impl CardDefinitionBuilder {
     }
 
     pub fn suspend_with_time(self, time: ironsmith_core::SuspendTime, cost: ManaCost) -> Self {
-        self.suspend_with_counters(time, cost, crate::object::CounterType::Time)
-    }
-
-    /// Suspend's exile triggers over `counter_type` counters; a described
-    /// timed exile may name its own counter (CR 702.62a uses time counters).
-    pub fn suspend_with_counters(
-        self,
-        time: ironsmith_core::SuspendTime,
-        cost: ManaCost,
-        counter_type: crate::object::CounterType,
-    ) -> Self {
+        let counter_type = crate::object::CounterType::Time;
         self.alternative_cast(crate::alternative_cast::AlternativeCastingMethod::Suspend {
             cost,
             time,

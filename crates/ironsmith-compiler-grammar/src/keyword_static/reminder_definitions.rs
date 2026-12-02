@@ -57,15 +57,6 @@ fn parse_owned(tokens: &[OwnedLexToken]) -> Option<Vec<StaticAbilityAst>> {
         ability.id = None;
         return Some(vec![StaticAbilityAst::Static(ability)]);
     }
-    if let ["damage", "dealt", "to", subject @ .., "also", "causes", "its", "controller", "to", "lose", "that", "much", "life"] = words.as_slice()
-        && source(subject)
-    {
-        // This reader owns the complete recipient-damage consequence. Claim
-        // its connective and recipient relation as well as the life operation.
-        crate::word_claims::claim_tokens(tokens);
-        return Some(vec![StaticAbilityAst::Static(StaticAbility::keyword_marker(
-            "Damage dealt to this creature also causes its controller to lose that much life."))]);
-    }
     let lower = rendered.to_ascii_lowercase();
     if let Some(rest) = lower.strip_prefix("before the game begins, you may reveal this card from outside the game as your chosen companion if ")
         && let Some(condition) = rest.strip_suffix(". once during the game, during a main phase of your turn while you have priority and the stack is empty, you may pay {3} to put your chosen companion into your hand. this is a special action that doesn't use the stack") {

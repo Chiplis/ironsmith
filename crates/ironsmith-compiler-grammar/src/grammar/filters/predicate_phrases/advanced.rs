@@ -1,4 +1,3 @@
-mod spell_mana_spending;
 use super::*;
 use crate::cards::builders::PlayerPredicateAst;
 use crate::cards::builders::SourcePredicateAst;
@@ -1284,12 +1283,10 @@ pub(super) fn is_initiative_status_clause(clause: LexedClause<'_>) -> bool {
 
 fn parse_ending_phase_predicate_shape(tokens: &[OwnedLexToken]) -> Option<PredicateAst> {
     let words = crate::lexer::parser_token_word_refs(tokens);
-    // "it's an ending phase" / "it's a combat phase" (Merciful Mandate):
-    // any player's phase of that kind is in progress.
+    // "it's a combat phase": any player's combat phase is in progress.
     let predicate = match words.as_slice() {
         ["it", "is", "a" | "an" | "the", phase, "phase"]
         | ["its" | "it's", "a" | "an" | "the", phase, "phase"] => match *phase {
-            "ending" => PredicateAst::InEndingPhase,
             "combat" => PredicateAst::InCombatPhase,
             _ => return None,
         },
@@ -2496,9 +2493,6 @@ pub(super) fn is_predicate_reference_value(value: &Value) -> bool {
 }
 
 pub(super) fn parse_paid_cost_label_predicate(tokens: &[OwnedLexToken]) -> Option<PredicateAst> {
-    if let Some(predicate) = parse_paid_named_label_without_cost_noun(tokens) {
-        return Some(predicate);
-    }
     let clause = LexedClause::new(tokens);
     let paid_tail_phrases: &[&[&str]] = &[
         &["cost", "was", "paid"],
@@ -2558,52 +2552,6 @@ pub(super) fn parse_paid_cost_label_predicate(tokens: &[OwnedLexToken]) -> Optio
     } else {
         Some(predicate)
     }
-}
-
-/// "its tithe was paid": a named custom price spelled without the "cost"
-/// noun. Only a possessive plus one plain label word qualifies.
-fn parse_paid_named_label_without_cost_noun(tokens: &[OwnedLexToken]) -> Option<PredicateAst> {
-    let mut end = tokens.len();
-    while end > 0 && matches!(tokens[end - 1].kind, TokenKind::Comma | TokenKind::Period) { end -= 1; }
-    let body = &tokens[..end];
-    if body.iter().any(|token| token.kind != TokenKind::Word) { return None; }
-    let words: Vec<&str> = body.iter().map(|token| match token.parser_text() { "wasn't" => "wasnt", word => word }).collect();
-    let words = words.strip_prefix(&["if"]).unwrap_or(&words);
-    let (words, this_turn) = if crate::word_primitives::ends_with(words, &["this", "turn"]) {
-        (&words[..words.len() - 2], true)
-    } else { (words, false) };
-    // "if you cast it for its showcase cost" (For the Court of the Queen):
-    // the referenced spell's own cast receipt names the paid cost.
-    if let ["you", "cast", "it", "for", "its", label, "cost"] = words
-        && !matches!(*label, "mana" | "life" | "alternative" | "additional")
-        && label.chars().all(|ch| ch.is_ascii_alphabetic())
-        && !this_turn
-    {
-        let filter = crate::filter::ObjectFilter::from(ironsmith_core::filter_model::ObjectFilterFields {
-            cast_paid_label: Some(crate::cost::OptionalCostRef::from(named_paid_cost_label_from_word(label)?)),
-            ..Default::default()
-        });
-        crate::word_claims::claim_tokens(tokens);
-        return Some(PredicateAst::ItMatches(filter));
-    }
-    let (possessive, label, negated) = match words {
-        // "If you cast this spell for its bloodprice": the same paid receipt
-        // for this spell's own named price.
-        ["you", "cast", "this", "spell", "for", "its", label] | ["you", "cast", "this", "spell", "for", "its", label, "cost"] => ("its", *label, false),
-        [possessive, label, "was", "paid"] => (*possessive, *label, false),
-        [possessive, label, "wasnt", "paid"] | [possessive, label, "was", "not", "paid"] => (*possessive, *label, true),
-        _ => return None,
-    };
-    if !is_paid_cost_possessive_word(possessive) || matches!(label, "cost" | "mana" | "life" | "price")
-        || !label.chars().all(|ch| ch.is_ascii_alphabetic())
-    {
-        return None;
-    }
-    let mut reference = crate::cost::OptionalCostRef::from(named_paid_cost_label_from_word(label)?);
-    if this_turn { reference = reference.this_turn(); }
-    crate::word_claims::claim_tokens(tokens);
-    let predicate = PredicateAst::ThisSpellPaidLabel(reference);
-    Some(if negated { PredicateAst::Not(Box::new(predicate)) } else { predicate })
 }
 
 fn paid_cost_tail(clause: LexedClause<'_>) -> Option<(bool, bool)> {
@@ -3815,27 +3763,6 @@ pub(super) fn parse_this_spell_paid_named_label_shape(
             parse_named_spell_label_action_shape(tokens, "Tribute", &["was", "not", "paid"], true)
         })
         .or_else(|| parse_behold_spell_label_shape(tokens))
-        .or_else(|| parse_named_payment_reference_shape(tokens))
-}
-
-/// "backing was collected" (custom CR 701.106c): a named payment action
-/// ("collect backing") performed as this spell's optional additional cost,
-/// referred to by its object noun and participle.
-fn parse_named_payment_reference_shape(tokens: &[OwnedLexToken]) -> Option<PredicateAst> {
-    let clean = crate::util::trim_edge_punctuation_tokens(tokens);
-    let words = crate::lexer::token_word_refs(clean);
-    let [noun, "was", participle] = words.as_slice() else { return None };
-    if participle.len() <= 4 || !participle.ends_with("ed")
-        || !noun.chars().all(|ch| ch.is_ascii_alphabetic())
-        || matches!(*noun, "it" | "that" | "this" | "he" | "she" | "they" | "mana" | "damage"
-            | "life" | "something" | "anything" | "nothing" | "one" | "evidence" | "gift" | "tribute")
-    {
-        return None;
-    }
-    crate::word_claims::claim_tokens(clean);
-    Some(PredicateAst::ThisSpellPaidLabel(crate::cost::OptionalCostRef::new(
-        crate::cost::OptionalCostKind::Additional,
-    )))
 }
 
 pub(super) fn parse_this_spell_was_kicked_with_cost_shape(
@@ -7176,30 +7103,6 @@ pub fn parse_predicate(tokens: &[OwnedLexToken]) -> Result<PredicateAst, CardTex
         }
     }
 
-    {
-        let words=crate::lexer::token_word_refs(tokens);let words=words.strip_prefix(&["if"]).unwrap_or(&words);
-        if let Some(label)=words.strip_prefix(&["the"]).and_then(|words|words.strip_suffix(&["was","failed"]))
-            && !label.is_empty() && label.iter().all(|word|word.chars().all(|ch|ch.is_alphabetic()))
-        {crate::word_claims::claim_tokens(tokens);return Ok(PredicateAst::NamedPaymentOutcome {label:label.join(" "),paid:false,payer:None});}
-        // "if an opponent passed the trial": the chosen player paid it.
-        if let Some(label)=words.strip_prefix(&["an","opponent","passed","the"])
-            && !label.is_empty() && label.iter().all(|word|word.chars().all(|ch|ch.is_alphabetic()))
-        {crate::word_claims::claim_tokens(tokens);return Ok(PredicateAst::NamedPaymentOutcome {label:label.join(" "),paid:true,payer:None});}
-        if let Some(failed)=words.iter().position(|word|*word=="failed")
-            && words.get(failed+1)==Some(&"the") && failed+2<words.len()
-        {
-            let payer=match &words[..failed] {
-                ["that","creature's","controller"]|["that","creatures","controller"]=>Some(PlayerAst::ItsController),
-                // "Target player discards two cards if they failed the trial":
-                // the referenced player.
-                ["that","player"]|["they"]=>Some(PlayerAst::That),
-                _=>None,
-            };
-            if let Some(payer)=payer {crate::word_claims::claim_tokens(tokens);return Ok(PredicateAst::NamedPaymentOutcome {label:words[failed+2..].join(" "),paid:false,payer:Some(payer)});}
-        }
-    }
-
-    if let Some(predicate) = spell_mana_spending::read(tokens) { return Ok(predicate); }
     if let Some(condition) = crate::effect_sentences::quality_choice::parse_condition(tokens) { return Ok(condition); }
     if let Some(condition) = crate::custom_status::source_condition(tokens) { return Ok(condition); }
     let clean = crate::util::trim_edge_punctuation_tokens(tokens);
@@ -8110,17 +8013,4 @@ fn parse_player_named_action_history(tokens: &[OwnedLexToken]) -> Option<Predica
     Some(if negative { PredicateAst::Not(Box::new(predicate)) } else { predicate })
 }
 
-#[cfg(test)]
-mod named_payment_word_ownership_tests {
-    use super::*;
-    #[test]
-    fn named_outcome_consumers_claim_only_their_complete_typed_predicate() {
-        for text in ["the silver trial was failed","that creature's controller failed the silver trial","that player failed the silver trial"] {
-            let tokens=crate::lexer::lex_line(text,0).unwrap();
-            let (parsed,claims)=crate::word_claims::scoped(||parse_predicate(&tokens));
-            assert!(matches!(parsed.unwrap(),PredicateAst::NamedPaymentOutcome {label,paid:false,..}if label=="silver trial"));
-            assert!(crate::word_claims::unclaimed_words(&tokens,&claims).is_empty(),"{text}: {claims:?}");
-        }
-    }
-}
 

@@ -92,16 +92,6 @@ pub fn parse_token_definition_shape_tokens(
         Some(BuiltinTokenShape::CursedRole)
     } else if all(&["virtuous", "role"]) {
         Some(BuiltinTokenShape::VirtuousRole)
-    } else if all(&["cleric", "role"]) {
-        Some(BuiltinTokenShape::ClericRole)
-    } else if all(&["scout", "role"]) {
-        Some(BuiltinTokenShape::ScoutRole)
-    } else if all(&["warlock", "role"]) {
-        Some(BuiltinTokenShape::WarlockRole)
-    } else if all(&["wizard", "role"]) {
-        Some(BuiltinTokenShape::WizardRole)
-    } else if all(&["warrior", "role"]) {
-        Some(BuiltinTokenShape::WarriorRole)
     } else if has("blood") && !has("creature") {
         Some(BuiltinTokenShape::Blood)
     } else if has("powerstone") && !has("creature") {
@@ -148,11 +138,6 @@ pub fn parse_token_definition_shape_tokens(
             BuiltinTokenShape::RoyalRole => &["royal", "role"],
             BuiltinTokenShape::CursedRole => &["cursed", "role"],
             BuiltinTokenShape::VirtuousRole => &["virtuous", "role"],
-            BuiltinTokenShape::ClericRole => &["cleric", "role"],
-            BuiltinTokenShape::ScoutRole => &["scout", "role"],
-            BuiltinTokenShape::WarlockRole => &["warlock", "role"],
-            BuiltinTokenShape::WizardRole => &["wizard", "role"],
-            BuiltinTokenShape::WarriorRole => &["warrior", "role"],
             BuiltinTokenShape::Gingerbrute | BuiltinTokenShape::Mutavault
             | BuiltinTokenShape::SpellgorgerWeird | BuiltinTokenShape::Tarmogoyf
             | BuiltinTokenShape::BaneslayerAngel | BuiltinTokenShape::AkromaAngelOfWrath => unreachable!("complete card-name token leaf owns these shapes"),

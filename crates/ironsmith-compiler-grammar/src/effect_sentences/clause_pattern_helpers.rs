@@ -392,7 +392,6 @@ pub fn parse_verb_first_clause(
         "deal" => Verb::Deal,
         "sacrifice" => Verb::Sacrifice,
         "create" => Verb::Create,
-        "audition" => Verb::Audition,
         "investigate" => Verb::Investigate,
         "assimilate" => Verb::Assimilate,
         "proliferate" => Verb::Proliferate,
@@ -3131,7 +3130,6 @@ pub fn parse_keyword_mechanic_clause(
             subject,
             until_source_leaves,
             until_visit_roll_at_most,
-            until_controller_casts_nth_spell,
             until_end_of_turn,
         } => {
           let apply_duration = |mut effect: EffectAst| {
@@ -3142,8 +3140,6 @@ pub fn parse_keyword_mechanic_clause(
             }) = &mut effect {
                 if until_end_of_turn {
                     *duration = crate::effects::PhaseOutDuration::UntilEndOfTurn;
-                } else if let Some(nth) = until_controller_casts_nth_spell {
-                    *duration = crate::effects::PhaseOutDuration::UntilControllerCastsNthSpellInTurn(nth);
                 } else if let Some(maximum) = until_visit_roll_at_most {
                     *duration = crate::effects::PhaseOutDuration::UntilVisitRollAtMost(maximum);
                 }

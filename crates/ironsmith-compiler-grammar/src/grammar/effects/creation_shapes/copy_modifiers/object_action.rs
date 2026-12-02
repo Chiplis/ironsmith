@@ -133,21 +133,6 @@ pub fn parse_copy_modifier_words(tail_words: &[&str]) -> Result<CopyModifierSpec
         } else { index };
         crate::word_claims::claim_words(&kept_words[start..index + 5]);
     }
-    // This bounded suffix specifies the replacement subtype family; it is
-    // independent of the identity descriptor before it.
-    // "instead of its other types" replaces every subtype, overriding the
-    // CR 205.1a same-set default applied below.
-    let mut replaces_all_other_types = false;
-    if let Some(index) = kept_words.word_windows(6).position(|words| words == ["instead", "of", "its", "other", "creature", "types"]) {
-        let end=index+6;
-        crate::word_claims::claim_words(&kept_words[index..end]);
-        kept_words.drain(index..end);
-        spec.preserve_noncreature_subtypes = true;
-    } else if let Some(index)=kept_words.word_windows(5).position(|words|words==["instead","of","its","other","types"]) {
-        crate::word_claims::claim_words(&kept_words[index..index+5]);
-        kept_words.drain(index..index+5);
-        replaces_all_other_types = true;
-    }
     let modifier_words: &[&str] = &kept_words;
     let surface = CreationWords::new(modifier_words);
     if modifier_words.iter().any(|word| *word == "legendary")
@@ -438,14 +423,14 @@ pub fn parse_copy_modifier_words(tail_words: &[&str]) -> Result<CopyModifierSpec
                 push_unique(&mut spec.added_subtypes, subtype);
             }
         }
-        let explicit_colorless =
-            crate::word_primitives::contains_word(&modifier_words[..addition], "colorless");
         // "in addition to its other colors and types" keeps the copied
         // colors; "in addition to its other types" replaces them.
         let keeps_colors = modifier_words[addition..]
             .iter()
             .take(6)
             .any(|word| matches!(*word, "colors" | "colours"));
+        let explicit_colorless =
+            crate::word_primitives::contains_word(&modifier_words[..addition], "colorless");
         if keeps_colors && !explicit_colorless {
             spec.added_colors = colors;
         } else {
@@ -512,7 +497,6 @@ pub fn parse_copy_modifier_words(tail_words: &[&str]) -> Result<CopyModifierSpec
         // the same set. "Except it's a 1/1 black and green Insect" (Grist)
         // replaces creature types; a copied Dryad Arbor stays a Forest.
         if card_types.is_empty()
-            && !replaces_all_other_types
             && !subtypes.is_empty()
             && subtypes.iter().all(|subtype| subtype.is_creature_type())
         {
@@ -545,36 +529,6 @@ mod quoted_identity_copy_tests {
         }
         for text in ["except it doesn't have custom keyword \"steady craft", "except it doesn't have custom keyword \"craft 2\""] {
             assert!(parse_copy_modifier_tokens(&crate::lexer::lex_line(text,0).unwrap()).is_err());
-        }
-    }
-}
-
-#[cfg(test)]
-mod colorless_descriptor_claim_tests {
-    use super::*;
-
-    #[test]
-    fn colorless_copy_descriptors_claim_the_empty_color_set() {
-        for text in [
-            "except it is colorless",
-            "except it is colorless, it has base power and toughness 1/1, it has no mana cost, and it is a Spirit artifact in addition to its other types",
-        ] {
-            let tokens = crate::lexer::lex_line(text, 0).unwrap();
-            let (parsed, claims) = crate::word_claims::scoped(|| {
-                crate::word_claims::register_tokens(&tokens);
-                parse_copy_modifier_tokens(&tokens)
-            });
-            let spec = parsed.unwrap();
-            assert_eq!(spec.set_colors, Some(ColorSet::new()));
-            assert!(!crate::word_claims::unclaimed_words(&tokens, &claims).contains(&"colorless"));
-            if text.contains("in addition") {
-                assert_eq!(spec.added_card_types, vec![CardType::Artifact]);
-                assert_eq!(spec.added_subtypes, vec![Subtype::Spirit]);
-                assert_eq!(spec.set_base_power_toughness, Some((1, 1)));
-                assert!(spec.without_mana_cost);
-                assert!(spec.set_card_types.is_none());
-                assert!(spec.set_subtypes.is_none());
-            }
         }
     }
 }

@@ -673,7 +673,6 @@ pub fn normalize_parsed_card_ast_for_lowering(
         items,
         overload_branch,
         cleave_branch,
-        optional_text_variants,
         allow_unsupported,
     } = ast;
     if let Some(diagnostic) = reference_resolution.diagnostics.first() {
@@ -718,13 +717,6 @@ pub fn normalize_parsed_card_ast_for_lowering(
     } else {
         None
     };
-    let optional_text_variants = optional_text_variants.map(|plan| {
-        let branches = plan.branches.into_iter().map(|branch| {
-            let mut state = initial_state.clone();
-            Ok(crate::model::OptionalTextVariantBranch { removed: branch.removed, items: normalize_items_with_followups(branch.items, &mut state)? })
-        }).collect::<Result<Vec<_>, CardTextError>>()?;
-        Ok::<_, CardTextError>(crate::model::OptionalTextVariants { labels: plan.labels, branches, casting_payment: plan.casting_payment })
-    }).transpose()?;
     let mut state = initial_state;
     let normalized_items = normalize_items_with_followups(items, &mut state)?;
 
@@ -737,7 +729,6 @@ pub fn normalize_parsed_card_ast_for_lowering(
         items: normalized_items,
         overload_branch,
         cleave_branch,
-        optional_text_variants,
         allow_unsupported,
     })
 }

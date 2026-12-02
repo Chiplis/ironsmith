@@ -700,34 +700,53 @@ the chunks they need. Card images still load from their image URLs.
 
 ### Shared Rust build cache
 
-Install `sccache` (`brew install sccache` on macOS). Normal Cargo builds use
-`scripts/rustc-cache.sh`, sharing a compressed cache at the main checkout's
-`target/sccache` across Git worktrees. The cache defaults to **2 GB**; incremental
-compilation is disabled to prevent large per-worktree incremental directories.
-Without `sccache`, the wrapper runs rustc directly.
+Install [kache](https://github.com/kunobi-ninja/kache) once per machine, then
+use plain `cargo` commands:
 
-For existing sibling worktrees on older branches, run from the main checkout
+```sh
+brew install kunobi-ninja/kunobi/kache
+kache init      # global rustc-wrapper, Cargo/C shims on PATH, login daemon
+kache doctor    # should report no issues
+```
+
+`kache init` sets `rustc-wrapper = "kache"` in `~/.cargo/config.toml`; this repo
+does not set a wrapper of its own. kache keeps one machine-wide store
+(`~/Library/Caches/kache` on macOS) and normalizes checkout paths in its cache
+keys, so every worktree shares cached outputs wherever it lives: sibling
+`ironsmith-*` checkouts, `.claude/worktrees/*`, or `~/.codex/worktrees/*`. Its
+Cargo shim also seeds a brand-new `target/` with dependency units another
+checkout already built. Restores are APFS clones, so they add little disk use.
+Without kache, Cargo runs rustc directly.
+
+Each worktree keeps its own `target` directory so concurrent builds do not
+share Cargo's output lock or fingerprints. Hits need matching sources,
+toolchain, features, profile, and flags. The daemon evicts the store; its size
+defaults to 5% of the disk (5–100 GiB). Change it with
+`kache config set --global cache.local_max_size 20GiB`.
+
+```sh
+kache stats --last-build   # hits and misses of the latest build
+kache explain <crate>      # why a unit missed
+kache monitor              # live view
+```
+
+`incremental = false` stays in `.cargo/config.toml` to avoid per-worktree
+incremental directories. An explicit `CARGO_INCREMENTAL=1 cargo ...` still goes
+through kache, which keeps private incremental state for the units you edit.
+
+Worktrees on branches older than the kache switch still name the removed
+`scripts/rustc-cache.sh` wrapper in their `.cargo/config.toml`. To point
+sibling `ironsmith-*` worktrees at kache, run from the main checkout
 (Python 3.11+):
 
 ```sh
 python3 scripts/setup-worktree-cache.py          # preview
-python3 scripts/setup-worktree-cache.py --apply  # configure main and sibling worktrees
-./scripts/rustc-cache.sh --show-stats
+python3 scripts/setup-worktree-cache.py --apply  # drop the legacy wrapper
 ```
 
 The setup preserves other Cargo settings and backs up changed files under
-`target/cache-setup-backups`. New worktrees made from a commit containing this
-configuration pick it up automatically; rerun setup for older branches.
-Only registered, existing sibling worktrees named `ironsmith-*` are updated.
-
-Each worktree retains its own `target` outputs so concurrent builds do not
-share Cargo's output lock or overwrite executables another worktree uses.
-Compatible dependency compilations can reuse sccache entries; workspace paths,
-features, compiler versions, and flags can cause misses. Linking is not cached,
-and the 2 GB limit applies to sccache, not to all build outputs.
-
-To reclaim **existing** incremental data, stop all Rust builds and keep them
-stopped while running:
+`target/cache-setup-backups`. To also reclaim **existing** incremental data,
+stop all Rust builds and keep them stopped while running:
 
 ```sh
 python3 scripts/setup-worktree-cache.py --apply --clean-incremental
@@ -735,14 +754,9 @@ python3 scripts/setup-worktree-cache.py --apply --clean-incremental
 
 Cleanup refuses to run if it detects Cargo, rustc, or rustdoc processes. It removes
 only `incremental` directories below these worktrees' `target` directories.
-Regular setup never deletes build artifacts.
 
-`SCCACHE_DIR`, `SCCACHE_CACHE_SIZE`, and `SCCACHE_SERVER_PORT` override the defaults.
-The wrapper uses port 42317 to isolate its daemon from other projects. Stop it
-with `./scripts/rustc-cache.sh --stop-server` before changing its cache settings.
-Use `RUSTC_WRAPPER= CARGO_INCREMENTAL=1 cargo ...` to temporarily return to
-uncached incremental builds. For an uncached cold benchmark, explicitly set
-`RUSTC_WRAPPER=`; unsetting it allows the Cargo configuration to enable it again.
+Use `KACHE_DISABLED=1 cargo ...` to bypass the cache for one command. For an
+uncached cold benchmark, set `RUSTC_WRAPPER=` explicitly.
 
 ### Local multiplayer relay
 

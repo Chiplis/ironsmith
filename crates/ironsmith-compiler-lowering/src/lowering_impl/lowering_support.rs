@@ -5747,13 +5747,6 @@ fn lower_pregame_reveal_from_opening_hand(
 
 pub fn lower_static_ability_ast(ability: StaticAbilityAst) -> Result<StaticAbility, CardTextError> {
     match ability {
-        StaticAbilityAst::CopySourceSelectionReplacement {player,definition_name,display} => {
-            let definition=crate::supplied_card_definitions::supplied_card_definition_named(&definition_name)
-                .map_err(CardTextError::ParseError)?.ok_or_else(||CardTextError::ParseError(format!("missing supplied copy-source definition {definition_name}")))?;
-            Ok(StaticAbility::copy_source_selection_replacement(player,Effect::new(ironsmith_core::CopyFromDefinitionEffect {
-                definition,count:Value::Fixed(1),player:PlayerFilter::You,
-            }),display))
-        }
         StaticAbilityAst::Static(ability) => lower_compiler_static_ability_core(ability),
         StaticAbilityAst::KeywordAction(action) => {
             if executable_object_abilities_for_keyword_action(&action).is_some()
@@ -5773,37 +5766,6 @@ pub fn lower_static_ability_ast(ability: StaticAbilityAst) -> Result<StaticAbili
                 lower_keyword_action_or_err(action)
             }
         }
-        StaticAbilityAst::SourceSetupProgram { source_zone, effects, remember_moved_card, display } => {
-            let (mut effects, _) = compile_trigger_effects(None, &effects)?;
-            if remember_moved_card {
-                fn stamp(effect: &mut Effect) -> usize {
-                    if let Some(movement) = effect.downcast_ref::<crate::effects::MoveToZoneEffect>() {
-                        let mut movement = movement.clone(); movement.remember_as_chosen_object = true;
-                        *effect = Effect::new(movement); return 1;
-                    }
-                    if let Some(sequence) = effect.downcast_ref::<crate::effects::SequenceEffect>() {
-                        let mut sequence = sequence.clone();
-                        let count = sequence.effects.iter_mut().map(stamp).sum();
-                        *effect = Effect::new(sequence); return count;
-                    }
-                    if let Some(wrapper) = effect.as_with_id() {
-                        let mut wrapper = wrapper.clone(); let count = stamp(&mut wrapper.effect);
-                        *effect = Effect::new(wrapper); return count;
-                    }
-                    if let Some(wrapper) = effect.as_tagged() {
-                        let mut child = (*wrapper.effect).clone(); let count = stamp(&mut child);
-                        *effect = Effect::new(wrapper.with_effect(child)); return count;
-                    }
-                    0
-                }
-                if effects.iter_mut().map(stamp).sum::<usize>() != 1 {
-                    return Err(CardTextError::InvariantViolation("remembered setup arrival requires one explicit move instruction".into()));
-                }
-            }
-            Ok(StaticAbility::pregame_action_with_effects(
-                crate::static_abilities::PregameActionKind::SourceSetup { source_zone }, display,
-                crate::lower::finalize_effect_list_references(effects)))
-        }
         StaticAbilityAst::PregameRevealFromOpeningHand {
             trigger,
             effects,
@@ -5819,10 +5781,6 @@ pub fn lower_static_ability_ast(ability: StaticAbilityAst) -> Result<StaticAbili
             effect_before_timing,
             display,
         ),
-        StaticAbilityAst::NamedActionTokenAbilityGrant { label, player, abilities, display } => {
-            let abilities = crate::runtime_static_ability_helpers::lower_granted_abilities_ast_to_object_abilities(&abilities)?;
-            Ok(StaticAbility::named_action_token_ability_grant(label, player, abilities, display))
-        }
         StaticAbilityAst::TokenCreationTemplates {
             controller,
             token_filter,

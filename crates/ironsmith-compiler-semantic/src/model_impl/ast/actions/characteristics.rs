@@ -4,7 +4,6 @@ use super::*;
 
 #[derive(Clone, PartialEq, TagKeyWalk)]
 pub enum CharacteristicActionAst {
-    RemoveOptionalTextFragment { target: TargetAst, duration: Until },
     ChangeText {
         target: TargetAst,
         selection: ironsmith_core::TextChangeSelection,

@@ -89,12 +89,6 @@ fn completed_named_program_receipt(tokens:&[OwnedLexToken])->Option<IfResultPred
 }
 
 pub fn parse_if_result_predicate_tokens(tokens: &[OwnedLexToken]) -> Option<IfResultPredicate> {
-    let words = crate::lexer::parser_token_word_refs(tokens);
-    let result_words = words.strip_prefix(&["when"]).or_else(|| words.strip_prefix(&["if"])).unwrap_or(&words);
-    if result_words == ["no", "choice", "was", "available", "this", "way"] {
-        crate::word_claims::claim_tokens(tokens);
-        return Some(IfResultPredicate::ChoiceUnavailable);
-    }
     if let Some(predicate)=completed_named_program_receipt(tokens){return Some(predicate);}
     if let Some(predicate)=exact_creation_result(tokens) {return Some(predicate);}
     let normalized = normalized_word_tokens(tokens);
@@ -123,12 +117,6 @@ pub fn parse_if_result_predicate_tokens(tokens: &[OwnedLexToken]) -> Option<IfRe
 pub fn parse_if_result_predicate_lexed_tokens(
     tokens: &[OwnedLexToken],
 ) -> Option<IfResultPredicate> {
-    let words = crate::lexer::parser_token_word_refs(tokens);
-    let result_words = words.strip_prefix(&["when"]).or_else(|| words.strip_prefix(&["if"])).unwrap_or(&words);
-    if result_words == ["no", "choice", "was", "available", "this", "way"] {
-        crate::word_claims::claim_tokens(tokens);
-        return Some(IfResultPredicate::ChoiceUnavailable);
-    }
     if let Some(predicate)=completed_named_program_receipt(tokens){return Some(predicate);}
     if let Some(predicate)=exact_creation_result(tokens) {return Some(predicate);}
     let normalized = normalized_word_tokens(tokens);
@@ -730,19 +718,3 @@ pub fn parse_if_result_predicate_lexed_tokens(
     None
 }
 
-#[cfg(test)]
-mod unavailable_choice_result_tests {
-    use super::*;
-    #[test]
-    fn exact_unavailable_choice_phrase_is_a_distinct_result_predicate() {
-        for text in ["no choice was available this way", "when no choice was available this way"] {
-            let tokens=crate::lexer::lex_line(text,0).unwrap();
-            assert_eq!(parse_if_result_predicate_tokens(&tokens),Some(IfResultPredicate::ChoiceUnavailable));
-            assert_eq!(parse_if_result_predicate_lexed_tokens(&tokens),Some(IfResultPredicate::ChoiceUnavailable));
-        }
-        for text in ["no counter was put this way", "you declined a choice", "no choice was available this way except later"] {
-            let tokens=crate::lexer::lex_line(text,0).unwrap();
-            assert_ne!(parse_if_result_predicate_tokens(&tokens),Some(IfResultPredicate::ChoiceUnavailable));
-        }
-    }
-}

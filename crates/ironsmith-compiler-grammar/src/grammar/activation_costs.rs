@@ -66,7 +66,6 @@ pub enum ActivationCostSegmentCst {
         descriptor: Vec<OwnedLexToken>,
         completion: Option<String>,
     },
-    EffectProgram(Vec<crate::cards::builders::EffectAst>),
     Mana(ManaCost),
     DynamicMana(ironsmith_core::DynamicManaCost),
     Tap,

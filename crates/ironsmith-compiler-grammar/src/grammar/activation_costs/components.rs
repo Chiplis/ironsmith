@@ -185,48 +185,11 @@ fn parse_characteristic_conversion_cost(tokens: &[OwnedLexToken]) -> Option<Resu
     }))
 }
 
-/// A quoted program is one bounded cost, regardless of its commas or clauses.
-pub fn parse_quoted_cost_program_tokens(tokens: &[OwnedLexToken]) -> Option<Result<Vec<crate::cards::builders::EffectAst>, CardTextError>> {
-    let mut tokens = tokens;
-    while tokens.first().is_some_and(|token| matches!(token.kind, TokenKind::Comma | TokenKind::Period | TokenKind::Semicolon)) { tokens = &tokens[1..]; }
-    while tokens.last().is_some_and(|token| matches!(token.kind, TokenKind::Comma | TokenKind::Period | TokenKind::Semicolon)) { tokens = &tokens[..tokens.len()-1]; }
-    // "you may pay the cost \"...\"": a reader that already consumed the
-    // "pay" verb hands on "the cost \"...\"".
-    let head = if tokens.first().is_some_and(|token| token.is_word("pay")) { 4 } else { 3 };
-    let words: &[&str] = if head == 4 { &["pay", "the", "cost"] } else { &["the", "cost"] };
-    if tokens.len() < head + 2 || !tokens[..head - 1].iter().zip(words).all(|(token, word)| token.is_word(word))
-        || tokens[head - 1].kind != TokenKind::Quote || tokens.last()?.kind != TokenKind::Quote { return None; }
-    let inner = &tokens[head..tokens.len()-1];
-    if inner.iter().any(|token| token.kind == TokenKind::Quote) { return Some(Err(CardTextError::ParseError("a quoted cost program cannot nest quotation marks".into()))); }
-    // A disjunction of complete actions is one atomic alternative price.
-    // Give its existing choice owner the whole inner program before a broad
-    // discard reader can retain only its first action. Child readers still
-    // own every operand/word; this does not blanket-claim an unknown tail.
-    // Punctuated sequences retain the ordinary bounded program owner; an
-    // operand-list comma must not become a new alternative-action boundary.
-    let single_instruction = !inner.iter().any(|token| matches!(token.kind,
-        TokenKind::Comma | TokenKind::Period | TokenKind::Semicolon | TokenKind::Colon
-        | TokenKind::LBracket | TokenKind::RBracket));
-    let choice = if single_instruction {crate::effect_sentences::parse_or_action_clause_lexed(inner)} else {Ok(None)};
-    let program = match choice {
-        Ok(Some(choice)) => Ok(vec![choice]),
-        Ok(None) => crate::effect_sentences::parse_bounded_program(inner),
-        Err(error) => Err(error),
-    };
-    Some(program.and_then(|effects| {
-        if effects.is_empty() { return Err(CardTextError::ParseError("a quoted cost program must contain an action".into())); }
-        crate::word_claims::claim_tokens(&tokens[..head]);
-        crate::word_claims::claim_tokens(&tokens[tokens.len()-1..]);
-        Ok(effects)
-    }))
-}
-
 fn parse_activation_cost_segment_tokens(
     tokens: &[OwnedLexToken],
     named_source: &impl Fn(&[&str]) -> Option<crate::target::SourceReferenceSurface>,
 ) -> Option<Result<ActivationCostSegmentCst, CardTextError>> {
     if let Some(conversion) = parse_characteristic_conversion_cost(tokens) { return Some(conversion); }
-    if let Some(result) = parse_quoted_cost_program_tokens(tokens) { return Some(result.map(ActivationCostSegmentCst::EffectProgram)); }
     if matches!(render_token_slice(tokens).trim().to_ascii_lowercase().as_str(),
         "return an unblocked attacker you control to hand" | "return an unblocked attacker you control to its owner's hand") {
         crate::word_claims::claim_tokens(tokens);
@@ -576,9 +539,6 @@ fn parse_activation_cost_cst_tokens(
     named_source: &impl Fn(&[&str]) -> Option<crate::target::SourceReferenceSurface>,
 ) -> Result<ActivationCostCst, CardTextError> {
     let trimmed_raw = raw.trim();
-    if let Some(program)=parse_quoted_cost_program_tokens(tokens){
-        return Ok(ActivationCostCst{raw:trimmed_raw.to_owned(),segments:vec![ActivationCostSegmentCst::EffectProgram(program?)],alternative_branches:Vec::new(),is_loyalty_shorthand:false,waterbend_cost:None});
-    }
 
     if let Some(mana) = parse_artifact_creature_tap_price(tokens)? {
         return Ok(ActivationCostCst { raw: trimmed_raw.to_owned(), segments: vec![ActivationCostSegmentCst::Mana(mana)],
@@ -739,19 +699,3 @@ pub fn parse_activation_cost_rewrite(raw: &str) -> Result<ActivationCostCst, Car
 #[cfg(test)]
 #[path = "program_inline_tests.rs"]
 mod tests;
-
-#[cfg(test)]
-mod quoted_alternative_cost_program_tests {
-    use super::*;
-    #[test]
-    fn explicit_quoted_price_keeps_both_actions_and_excluded_antecedent() {
-        for reference in ["that creature", "this creature", "it"] {
-            let text=format!("Pay the cost \"Discard a nonland card or sacrifice a creature other than {reference}\".");
-            let tokens=crate::lexer::lex_line(&text,0).unwrap();
-            let effects=parse_quoted_cost_program_tokens(&tokens).unwrap().unwrap();
-            let [crate::cards::builders::EffectAst::ObjectChoices(crate::cards::builders::ObjectChoiceEffectAst::ChooseOneOf{modes,..})]=effects.as_slice() else{panic!("whole alternative cost must remain a choice: {effects:?}")};
-            assert_eq!(modes.len(),2);assert!(!modes[0].effects.is_empty());assert!(!modes[1].effects.is_empty());
-            let second=format!("{:?}",modes[1].effects);assert!(second.contains("Sacrifice"),"{second}");
-        }
-    }
-}

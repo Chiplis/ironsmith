@@ -1291,30 +1291,6 @@ pub fn parse_object_filter_with_grammar_entrypoint_lexed(
         else { filter.custom_statuses.push(name); }
         return Ok(filter);
     }
-    // A positive missing-family member is an existential set difference,
-    // not a demand that the candidate share no subtype with any permanent.
-    let view=crate::lexer::TokenWordView::new(tokens);
-    let words=view.word_refs();
-    if let Some(start)=words.windows(7).position(|window| matches!(window,
-        ["that","has"|"have","a","creature","type","no",_] |
-        ["that","has"|"have","a","land","type","no",_] |
-        ["that","has"|"have","a","artifact","type","no",_] |
-        ["that","has"|"have","a","enchantment","type","no",_]))
-        && matches!(words.last(),Some(&"does"|&"has"|&"have"))
-    {
-        let family=match words[start+3] {"creature"=>ironsmith_core::SubtypeFamily::Creature,"land"=>ironsmith_core::SubtypeFamily::Land,"artifact"=>ironsmith_core::SubtypeFamily::Artifact,_=>ironsmith_core::SubtypeFamily::Enchantment};
-        let indices=view.token_start_indices();
-        let mut candidate=parse_object_filter_with_grammar_entrypoint_lexed(&tokens[..indices[start]],other)?;
-        let mut comparison=parse_object_filter_with_grammar_entrypoint_lexed(&tokens[indices[start+6]..indices[words.len()-1]],false)?;
-        if comparison.zone.is_none(){comparison.zone=Some(crate::zone::Zone::Battlefield);}
-        candidate.characteristic_relations.push(ironsmith_core::ObjectCharacteristicRelation{
-            kind:ironsmith_core::ObjectCharacteristicRelationKind::HasUnrepresentedSubtype,
-            characteristics:vec![ironsmith_core::ObjectCharacteristic::Subtype(family)],comparison,exclude_candidate:false,
-        });
-        crate::word_claims::claim_tokens(&tokens[indices[start]..indices[start+6]]);
-        crate::word_claims::claim_tokens(&tokens[indices[words.len()-1]..]);
-        return Ok(candidate);
-    }
     if let Some(result)=crate::util::payment_receipt_references::negative_tap_filter(tokens,other){return result;}
     if let Some(result) = super::live_name_relations::parse_live_name_relation(tokens, other) {
         return result;
@@ -1538,7 +1514,6 @@ pub(super) fn parse_object_filter(
     // Union arms recurse through this grammar entrypoint, rather than the
     // public object-filter adapter. Read quoted identity operands before any
     // word projection here too, preserving their branch-local constraints.
-    if let Some(result) = crate::object_filters::parse_entry_reference_filter(tokens, other) { return result; }
     if let Some(result) = crate::object_filters::parse_custom_identity_filter(tokens, other) {
         return result;
     }

@@ -88,7 +88,6 @@ pub enum TokenKind {
     #[regex(r#""|“|”"#)]
     Quote,
     #[regex(r"\{[^}\r\n]+\}")]
-    #[regex(r"[★⭐]+")]
     ManaGroup,
     #[regex(r"[0-9]+", priority = 3)]
     #[regex(r"[0-9]{1,3}(,[0-9]{3})+", priority = 4)]

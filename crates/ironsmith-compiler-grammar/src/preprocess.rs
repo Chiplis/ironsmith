@@ -18,8 +18,6 @@ use crate::types::CardType;
 
 #[path = "preprocess/reminder_actions.rs"]
 mod reminder_actions;
-#[path = "preprocess/wrapped_operands.rs"]
-mod wrapped_operands;
 
 #[derive(Debug, Clone)]
 pub struct PreprocessedDocument {
@@ -741,28 +739,6 @@ fn split_parse_line_variants(line: &str, line_tokens: &[OwnedLexToken]) -> Vec<S
         let tokens = stage_tokens(&rewritten).unwrap_or_default();
         return split_parse_line_variants(&rewritten, &tokens);
     }
-    // An actual-action receipt belongs to its selected optional cost. Ask
-    // the same typed reader used by cost materialization before the ordinary
-    // additional-cost / resolution-sentence splitter discards that scope.
-    let words = crate::lexer::parser_token_word_refs(line_tokens);
-    if words.starts_with(&["as", "an", "additional", "cost", "to", "cast", "this", "spell"]) {
-        if let Some(tail) = crate::grammar::abilities::additional_cost_tail_tokens_lexed(line_tokens)
-            && tail.get(0).is_some_and(|token| token.is_word("you"))
-            && tail.get(1).is_some_and(|token| token.is_word("may"))
-        {
-            let (payment, _) = crate::word_claims::speculative(||
-                crate::keyword_payloads::read_selected_exile_payment(&tail[2..]));
-            if std::env::var_os("IRONSMITH_TRACE_COST_RECEIPTS").is_some() {
-                eprintln!("COST_RECEIPT_PREPROCESS preserved={} parsed={payment:?}", matches!(payment, Ok(Some((_, true)))));
-            }
-            if matches!(payment, Ok(Some((_, true)))) { return vec![line.to_owned()]; }
-        }
-    }
-    // Price-owned modifiers retain their antecedent. Ask the clause composer,
-    // not a keyword/paragraph whitelist, whether this is one complete permission.
-    let (price, _) = crate::word_claims::speculative(||
-        crate::grammar::shared_util::alternative_cost_lines::parse_composed_zone_price(line_tokens));
-    if matches!(price, Ok(Some(_))) { return vec![line.to_owned()]; }
     // Independently parsed payment + modifier clauses share a reference scope.
     // Splitting them here would discard that link before semantic recognition.
     let (program, _) = crate::word_claims::speculative(||
@@ -4066,30 +4042,12 @@ pub fn preprocess_document_with_provenance(
                 })
                 .unwrap_or(false);
 
-            // A hard-wrapped duration is the same sentence even on a
-            // permanent's activated or triggered ability. Keep other authored
-            // ability boundaries distinct.
-            let completes_wrapped_duration = split_line.trim_start().to_ascii_lowercase().starts_with("end of turn")
-                && items.last().is_some_and(|item| matches!(item, PreprocessedItem::Line(previous)
-                    if previous.info.raw_line.trim_end().to_ascii_lowercase().ends_with(" until")));
-            // A physical wrap after an unfinished prepositional operand can
-            // continue with an exact source reference. Require physical
-            // adjacency and a whole operand, so chapters/paragraphs and a new
-            // source-subject ability remain independent.
-            let completes_wrapped_operand = split_index == 0
-                && structural_line.is_some_and(|current| matches!(&current.kind,
-                    crate::front_end::CstLineKind::RulesText)
-                    && items.last().is_some_and(|item| matches!(item,
-                        PreprocessedItem::Line(previous)
-                            if previous.info.display_line_index.saturating_add(1) == line_index
-                                && wrapped_operands::completes_source_operand(
-                                    &previous.info.raw_line, current, text))));
-            if ((spell_card_prefers_resolution_line_merge(&card)
+            if (spell_card_prefers_resolution_line_merge(&card)
                 && looks_like_resolution_followup
                 && !is_standalone_keyword_action
                 && !split_tokens.as_deref().is_some_and(|tokens| {
                     super::grammar::document_shapes::parse_statement_label_split_tokens(tokens).is_some()
-                })) || completes_wrapped_duration || completes_wrapped_operand)
+                }))
                 && let Some(PreprocessedItem::Line(previous)) = items.last_mut()
             {
                 let combined_raw_line =

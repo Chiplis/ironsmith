@@ -25,40 +25,6 @@ pub(super) fn read(tokens: &[OwnedLexToken]) -> Result<Option<TriggerSpec>, Card
         crate::word_claims::claim_tokens(tokens);
         return Ok(Some(TriggerSpec::NamedActionParticipant{label:words[at+3..end].join(" "),player,participant_filter,performer_filter,one_or_more}));
     }
-    // A named failed-payment event has the same retained actor and affected
-    // spell packet as an ordinary named action. The label is authored data.
-    if let Some(fails)=words.iter().position(|word|*word=="fails")
-        && words.get(fails+1)==Some(&"a")
-        && let Some(of)=words[fails+2..].iter().position(|word|*word=="of").map(|index|index+fails+2)
-        && of>fails+2 && of+1<words.len()
-    {
-        let player=match &words[..fails] {
-            ["an","opponent"]=>Some(PlayerFilter::Opponent),["a","player"]=>Some(PlayerFilter::Any),["you"]=>Some(PlayerFilter::You),_=>None,
-        };
-        if let Some(player)=player {
-            let start=view.token_index_after_words(of+1).unwrap_or(of+1);
-            let filter=parse_object_filter_lexed(&tokens[start..],false)?;
-            crate::word_claims::claim_tokens(tokens);
-            return Ok(Some(TriggerSpec::NamedAction {label:format!("fail {}",words[fails+2..of].join(" ")),player,source_filter:ObjectFilter::default(),object_filter:Some(filter),minimum_amount:0}));
-        }
-    }
-    // "Whenever an opponent fails a trial": the failed named payment by
-    // that player, whatever spell it was attached to.
-    if let Some(fails)=words.iter().position(|word|matches!(*word,"fails"|"fail"))
-        && words.get(fails+1)==Some(&"a")
-        && fails+2<words.len()
-        && !words[fails+2..].contains(&"of")
-        && words[fails+2..].iter().all(|word|word.chars().all(|ch|ch.is_ascii_alphabetic()))
-        && words.len()-(fails+2)<=2
-    {
-        let player=match &words[..fails] {
-            ["an","opponent"]=>Some(PlayerFilter::Opponent),["a","player"]=>Some(PlayerFilter::Any),["you"]=>Some(PlayerFilter::You),_=>None,
-        };
-        if let Some(player)=player {
-            crate::word_claims::claim_tokens(tokens);
-            return Ok(Some(TriggerSpec::NamedAction {label:format!("fail {}",words[fails+2..].join(" ")),player,source_filter:ObjectFilter::default(),object_filter:None,minimum_amount:0}));
-        }
-    }
     let Some(at) = words.windows(2).position(|words| matches!(words, ["performs" | "perform", "the"])) else { return Ok(None); };
     let Some(end) = words[at + 2..].iter().position(|word| *word == "action").map(|offset| at + 2 + offset) else { return Ok(None); };
     if at == 0 || end == at + 2 { return Ok(None); }

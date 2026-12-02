@@ -50,16 +50,3 @@ mod tests {
     }
 }
 
-#[cfg(test)]
-mod quoted_menu_fallback_tests {
-    use super::*;
-    #[test]
-    fn false_arm_preserves_all_complete_quoted_child_programs() {
-        let predicate = PredicateAst::Source(crate::cards::builders::SourcePredicateAst::SourceMatches(crate::target::ObjectFilter::creature()));
-        let tokens=crate::lexer::lex_line("Draw a card. Otherwise, choose one instruction — Create an artifact token named \"First\" with \"{0}: Draw a card.\" | Create an artifact token named \"Second\" with \"{0}: Gain 1 life.\".",0).unwrap();
-        let effects=parse(Some(&predicate),&tokens).unwrap().unwrap();
-        let [EffectAst::Conditionals(ConditionalEffectAst::Conditional{if_false,..})]=effects.as_slice() else {panic!("conditional owner")};
-        let [EffectAst::ObjectChoices(ObjectChoiceEffectAst::ChooseOneOf{modes,..})]=if_false.as_slice() else {panic!("menu owner")};
-        assert_eq!(modes.len(),2);
-    }
-}

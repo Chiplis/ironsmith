@@ -194,9 +194,6 @@ pub fn compile_delayed_trigger_spec(
         TriggerSpec::Dies(filter) | TriggerSpec::DiesOneOrMore(filter) => {
             Ok(ironsmith_core::DelayedTriggerSpec::Dies(filter.clone()))
         }
-        TriggerSpec::CharacteristicGained(trigger) => Ok(
-            ironsmith_core::DelayedTriggerSpec::CharacteristicGained(trigger.clone()),
-        ),
         TriggerSpec::ControlChanged(trigger) => Ok(
             ironsmith_core::DelayedTriggerSpec::ControlChanged(trigger.clone()),
         ),
@@ -883,11 +880,6 @@ fn resolve_play_or_cast_trigger_references(
                 .map(|trigger| resolve_play_or_cast_trigger_references(trigger, refs))
                 .collect::<Result<Vec<_>, _>>()?,
         ),
-        TriggerSpec::CharacteristicGained(control) if references_it(&control.filter) => {
-            let mut control = control.clone();
-            control.filter = resolve_it_tag(&control.filter, refs)?;
-            TriggerSpec::CharacteristicGained(control)
-        }
         TriggerSpec::ControlChanged(control) if references_it(&control.filter) => {
             let mut control = control.clone();
             control.filter = resolve_it_tag(&control.filter, refs)?;
@@ -1057,7 +1049,6 @@ fn compile_duration_scoped_delayed_trigger(
             TriggerSpec::ThisLeavesBattlefield
             | TriggerSpec::ThisLeavesBattlefieldWithSurface(_) => true,
             TriggerSpec::PermanentBecomesUntapped { filter, .. } => filter.source,
-            TriggerSpec::CharacteristicGained(control) => control.filter.source,
             TriggerSpec::ControlChanged(control) => control.filter.source,
             TriggerSpec::Either(left, right) => {
                 watches_ability_source(left) && watches_ability_source(right)
@@ -1114,11 +1105,6 @@ fn compile_duration_scoped_delayed_trigger(
                 event.filter = Some(resolve_watched_filter(filter, FilterTiming::Registration)?);
             }
             ironsmith_core::DelayedTriggerSpec::ZoneChange(event)
-        }
-        TriggerSpec::CharacteristicGained(control) => {
-            let mut control = control.clone();
-            control.filter = resolve_watched_filter(&control.filter, FilterTiming::Both)?;
-            ironsmith_core::DelayedTriggerSpec::CharacteristicGained(control)
         }
         TriggerSpec::ControlChanged(control) => {
             let mut control = control.clone();
@@ -1231,11 +1217,6 @@ pub(super) fn try_compile_timing_and_control_effect(
     // constructors and branches that return early from the lowering worker.
     let body = match effect {
         EffectAst::Delayed(delayed) => Some(match delayed {
-            // A permanent player rule lowers its own triggered program in a
-            // fresh scope. Its future local tags are not captured from this
-            // registration action by the ordinary delayed-import adapter.
-            DelayedEffectAst::RegisterPersistentPlayerRule { .. } =>
-                return try_compile_timing_and_control_effect_inner(effect,ctx),
             DelayedEffectAst::DelayedUntilNextEndStep{effects,..}
             |DelayedEffectAst::DelayedUntilNextCleanupStep{effects,..}
             |DelayedEffectAst::DelayedUntilNextUntapStep{effects,..}
@@ -1545,18 +1526,6 @@ fn try_compile_timing_and_control_effect_inner(
                 PlayerFilter::You,
             ));
             (vec![effect], choices)
-        }
-        EffectAst::Delayed(DelayedEffectAst::RegisterPersistentPlayerRule { name, controller, trigger, effects, condition, event_only_condition }) => {
-            let (effects, choices) = compile_trigger_effects(Some(trigger), effects)?;
-            if !choices.is_empty() { return Err(CardTextError::InvariantViolation("persistent player rules choose their objects when resolving; they cannot have announced targets".into())); }
-            let mut schedule = crate::effects::ScheduleDelayedTriggerEffect::new(
-                compile_delayed_trigger_spec(trigger)?, effects, false, Vec::new(),
-                resolve_non_target_player_filter(*controller, &current_reference_env(ctx))?);
-            schedule.persistent_player_rule = Some(name.clone());
-            schedule.intervening_if = condition.as_ref().map(|predicate|
-                compile_condition_from_predicate_ast(predicate, &mut EffectLoweringContext::new(), &None))
-                .transpose()?.map(|condition| if *event_only_condition { crate::effect::Condition::TriggerEventOnly(Box::new(condition)) } else { condition });
-            (vec![Effect::new(schedule)], Vec::new())
         }
         EffectAst::Delayed(DelayedEffectAst::DelayedTriggerForDuration {
             trigger,

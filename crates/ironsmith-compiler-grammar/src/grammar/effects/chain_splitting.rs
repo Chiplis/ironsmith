@@ -22,7 +22,6 @@ pub use verbs::{find_chain_verb_tokens, find_chain_verb_words};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ChainVerbKind {
     Assimilate,
-    Audition,
     Add,
     Move,
     Deal,

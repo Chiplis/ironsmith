@@ -315,23 +315,6 @@ pub(super) fn parse_additional_cost(
     let Some(effect_tokens) = additional_cost_tail_tokens_lexed(tokens) else {
         return Ok(None);
     };
-    // "As an additional cost to cast this spell, perform the <label> action
-    // with objects chosen this way if the following cost is paid: You may pay
-    // the cost \"...\"" (custom collect backing, CR 701.106c): an optional
-    // additional cost whose payment the spell's linked abilities read.
-    if let Some(colon) = effect_tokens.iter().position(|token| token.kind == crate::lexer::TokenKind::Colon) {
-        let header = crate::lexer::parser_token_word_refs(&effect_tokens[..colon]);
-        let suffix = ["action", "with", "objects", "chosen", "this", "way", "if", "the", "following", "cost", "is", "paid"];
-        let body = crate::util::trim_edge_punctuation_tokens(&effect_tokens[colon + 1..]);
-        if header.starts_with(&["perform", "the"]) && header.ends_with(&suffix) && header.len() > suffix.len() + 2
-            && crate::lexer::parser_token_word_refs(body).starts_with(&["you", "may", "pay", "the", "cost"])
-        {
-            let cost = crate::activation_and_restrictions::activated_line_core::parse_compiler_activation_cost(&body[2..])?;
-            crate::word_claims::claim_tokens(&effect_tokens[..=colon]);
-            crate::word_claims::claim_tokens(&body[..2]);
-            return Ok(ast(LineAst::OptionalCost(crate::model::CompilerOptionalCost::custom("Additional", cost))));
-        }
-    }
     if let Some(price) = crate::grammar::activation_costs::parse_artifact_creature_tap_price(effect_tokens)? {
         return Ok(ast(LineAst::AdditionalCost { effects: vec![EffectAst::subject_verb_pay_mana(PlayerAst::You, price)] }));
     }
@@ -449,12 +432,6 @@ pub(super) fn parse_additional_cost(
         && effect_tokens.get(1).is_some_and(|token| token.is_word("may"))
     {
         let payment = &effect_tokens[2..];
-        if let Ok(Some((payment, _))) = read_selected_exile_payment(payment) {
-            if std::env::var_os("IRONSMITH_TRACE_COST_RECEIPTS").is_some() { eprintln!("COST_RECEIPT_MATERIALIZE {payment:#?}"); }
-
-            let cost = ironsmith_core::TotalCost::from_cost(crate::model::CompilerCost::ValidatedEffect(Box::new(payment)));
-            return Ok(ast(LineAst::OptionalCost(crate::model::CompilerOptionalCost::custom("Additional", cost))));
-        }
         let cost = crate::activation_and_restrictions::activated_line_core::parse_compiler_activation_cost(payment)?;
         // "you may have any number of lands ... become ..." (a conversion
         // payment): converting zero lands is already a legal payment of the
@@ -937,48 +914,3 @@ fn bind_optional_payment_copy_count(effects: &mut [EffectAst], reference: &irons
     }
 }
 
-
-/// One selected exile payment and optional actual-action receipts. The typed
-/// inventory is shared with preprocessing so sentence splitting cannot detach
-/// a receipt from the operation that performed its cost. Names are data.
-/// The Boolean reports whether a receipt extends beyond the first operation.
-pub(crate) fn read_selected_exile_payment(payment: &[OwnedLexToken]) -> Result<Option<(EffectAst, bool)>, CardTextError> {
-    if crate::lexer::parser_token_word_refs(payment).contains(&"target") { return Ok(None); }
-    // Each authored sentence is independently typed before composing the
-    // selected payment. A whole-program coordination probe must not claim
-    // the `or` inside one instruction's duration as an action disjunction.
-    let mut effects = Vec::new();
-    for sentence in crate::lexer::split_lexed_sentences(payment) {
-        effects.extend(parse_effect_sentences_lexed(sentence)?);
-    }
-    fn inventory<'a>(effect: &'a EffectAst, actions: &mut Vec<&'a EffectAst>) {
-        match effect {
-            EffectAst::SourceSentence { effects, .. } | EffectAst::Sequence { effects } => {
-                for child in effects { inventory(child, actions); }
-            }
-            _ => actions.push(effect),
-        }
-    }
-    let mut actions = Vec::new();
-    for effect in &effects { inventory(effect, &mut actions); }
-    let compatible = matches!(actions.first().copied(), Some(EffectAst::SubjectVerb(crate::cards::builders::SubjectVerbEffectAst {
-        action: crate::cards::builders::SubjectVerbActionAst::ZoneMoves(
-            crate::cards::builders::ZoneMoveActionAst::ExileUntilSourceLeaves {
-                duration: ironsmith_core::ExileUntilDuration::SourceLeavesStackOrBattlefield, ..
-            }), ..
-    }))) && actions.iter().skip(1).all(|effect| matches!(effect,
-        EffectAst::SubjectVerb(crate::cards::builders::SubjectVerbEffectAst {
-            action: crate::cards::builders::SubjectVerbActionAst::KeywordActions(
-                crate::cards::builders::KeywordActionAst::PerformNamedAction {
-                    prior_objects: Some((_, ironsmith_core::PriorEffectAction::Exiled)),
-                    performer: None, objects: None, program: None, ..
-                }), ..
-        })));
-    if std::env::var_os("IRONSMITH_TRACE_COST_RECEIPTS").is_some() {
-        eprintln!("COST_RECEIPT_READER compatible={compatible} actions={actions:#?}");
-    }
-    if !compatible { return Ok(None); }
-    let has_receipt = actions.len() > 1;
-    let payment = if effects.len() == 1 { effects[0].clone() } else { EffectAst::Sequence { effects } };
-    Ok(Some((payment, has_receipt)))
-}

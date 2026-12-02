@@ -69,7 +69,6 @@ fn assemble_segment(segment: &ActivationCostSegmentCst) -> Result<CompilerCost, 
             }
             CompilerCost::ValidatedEffect(Box::new(crate::cards::builders::EffectAst::Sequence { effects }))
         },
-        ActivationCostSegmentCst::EffectProgram(effects) => CompilerCost::ValidatedEffect(Box::new(crate::cards::builders::EffectAst::Sequence { effects: effects.clone() })),
         ActivationCostSegmentCst::Mana(cost) => CompilerCost::Mana(cost.clone()),
         ActivationCostSegmentCst::DynamicMana(cost) => CompilerCost::DynamicMana(cost.clone()),
         ActivationCostSegmentCst::Tap => CompilerCost::Tap,

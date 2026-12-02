@@ -5,7 +5,6 @@ pub(crate) mod effect_cast_prices;
 #[path = "permission_helpers/filtered_zone_permissions.rs"]
 mod filtered_zone_permissions;
 mod shared_zone_permissions;
-mod top_source_color;
 #[path = "permission_helpers/graveyard_turn_permissions.rs"]
 mod graveyard_turn_permissions;
 use super::grammar::filters::parse_spell_filter_with_grammar_entrypoint_lexed;
@@ -700,18 +699,6 @@ fn parse_permission_lead_tokens(
 fn parse_tagged_cast_or_play_target_tokens(
     tokens: &[OwnedLexToken],
 ) -> Option<(TaggedPermissionTarget, &[OwnedLexToken])> {
-    // A source entry receipt is not the latest local object or another
-    // linked-exile pair. Consume only this complete target prefix.
-    for end in 1..=tokens.len() {
-        if let Some(tag)=crate::util::entry_exiled_reference_tag_for_tokens(&tokens[..end])
-            && !tokens.get(end).is_some_and(|token|token.is_word("by")) {
-            crate::word_claims::claim_tokens(&tokens[..end]);
-            return Some((TaggedPermissionTarget {
-                tag, as_copy: false,
-                max_plays: None, surface: Some(ironsmith_core::GrantPlayTaggedObjectSurface::ThatCard),
-            }, &tokens[end..]));
-        }
-    }
     let fact = permission_tagged_facts::parse_tagged_permission_target_tokens(tokens)?;
     let tag = match fact.reference {
         permission_tagged_facts::TaggedPermissionReference::LastTagged => {
@@ -725,9 +712,6 @@ fn parse_tagged_cast_or_play_target_tokens(
         }
         permission_tagged_facts::TaggedPermissionReference::PriorExiledCard => {
             crate::tag::CompilerReferenceTag::PriorExiledCard.bind()
-        }
-        permission_tagged_facts::TaggedPermissionReference::CurrentIteratedObject => {
-            crate::tag::CompilerReferenceTag::CurrentIteratedObject.bind()
         }
         permission_tagged_facts::TaggedPermissionReference::LastRevealed => {
             crate::tag::CompilerReferenceTag::LastRevealed.bind()
@@ -795,9 +779,6 @@ fn parse_until_source_exiles_another_permission(tokens: &[OwnedLexToken]) -> Opt
         }
         permission_tagged_facts::TaggedPermissionReference::PriorExiledCard => {
             crate::tag::CompilerReferenceTag::PriorExiledCard.bind()
-        }
-        permission_tagged_facts::TaggedPermissionReference::CurrentIteratedObject => {
-            crate::tag::CompilerReferenceTag::CurrentIteratedObject.bind()
         }
         permission_tagged_facts::TaggedPermissionReference::LastRevealed => {
             crate::tag::CompilerReferenceTag::LastRevealed.bind()
@@ -1412,7 +1393,6 @@ pub fn parse_permission_clause_spec_lexed(
     if clause_refs.is_empty() {
         return Ok(None);
     }
-    if let Some(spec) = top_source_color::parse(tokens) { return Ok(Some(spec)); }
     if let Some(spec) = parse_this_turn_hand_free_cast(tokens)? { return Ok(Some(spec)); }
     if let Some(spec) = parse_this_turn_exiled_counter_card_play(tokens) { return Ok(Some(spec)); }
 
@@ -2873,35 +2853,6 @@ pub fn parse_cast_or_play_tagged_clause_keeping_may(
 pub fn parse_cast_or_play_tagged_clause(
     tokens: &[OwnedLexToken],
 ) -> Result<Option<EffectAst>, CardTextError> {
-    // A second permission describing the same card's timing augments the
-    // retained permission; it does not instruct a second immediate cast.
-    let bounded = crate::util::trim_edge_punctuation_tokens(tokens);
-    let rider = ["and", "you", "may", "cast", "it", "as", "though", "it", "had", "flash"];
-    if bounded.len() > rider.len() {
-        let split = bounded.len() - rider.len();
-        if bounded[split..].iter().zip(rider).all(|(token, word)| token.is_word(word)) {
-            let permission = trim_lexed_commas(&bounded[..split]);
-            if let Some(effect) = parse_cast_or_play_tagged_clause(permission)? {
-                if let EffectAst::SubjectVerb(subject) = &effect
-                    && let SubjectVerbActionAst::Grants(GrantActionAst::GrantPlayTaggedUntilEndOfTurn {
-                        tag, player, until_source_exiles_another: false,
-                        while_on_top_of_library: false, ..
-                    }) = &subject.action
-                {
-                    let mut filter = ObjectFilter::nonland();
-                    filter.tagged_constraints.push(TaggedObjectConstraint {
-                        tag: tag.key().clone(), relation: TaggedOpbjectRelation::IsTaggedObject,
-                    });
-                    let timing = EffectAst::subject_verb_grant_by_spec(
-                        crate::model::CompilerGrantSpecCore::flash_timing_for_spells_matching(filter),
-                        player.clone(), crate::grant::GrantDuration::UntilEndOfTurn);
-                    crate::word_claims::claim_tokens(&bounded[split..]);
-                    return Ok(Some(EffectAst::Sequence { effects: vec![effect, timing] }));
-                }
-            }
-            return Ok(None);
-        }
-    }
     // A complete collection instruction owns both the authored selection
     // cardinality and the per-selected-card casts. The broader tagged-card
     // permission can otherwise capture its plural pool but cast only its
@@ -2910,17 +2861,6 @@ pub fn parse_cast_or_play_tagged_clause(
     if let Some(effect) = collection_casts::parse_collection_cast_clause(tokens)? {
         return Ok(Some(effect));
     }
-    let words = crate::lexer::TokenWordView::new(tokens).word_refs();
-    if words == ["after", "the", "current", "turn", "has", "ended", "you", "may", "cast", "this", "card", "from", "exile"] {
-        let mut effect = EffectAst::subject_verb_grant_play_tagged_for_as_long_as_exiled(
-            crate::tag::CompilerReferenceTag::SourceExiledSelf.bind(), PlayerAst::You, false, false, false, None);
-        if let EffectAst::SubjectVerb(subject) = &mut effect
-            && let SubjectVerbActionAst::Grants(GrantActionAst::GrantPlayTaggedForAsLongAsExiled { starts_after_current_turn, .. }) = &mut subject.action
-        { *starts_after_current_turn = true; }
-        crate::word_claims::claim_tokens(tokens);
-        return Ok(Some(effect));
-    }
-
     // In a resolving permission, "as long as you control ..." supplies
     // its duration. This differs from "... if you control ...", which gates
     // each use of a permission retained for an independently stated duration.
@@ -2944,28 +2884,6 @@ pub fn parse_cast_or_play_tagged_clause(
                         *control_duration = Some(filter);
                         crate::word_claims::claim_tokens(&tokens[prefix_end..start]);
                         return Ok(Some(EffectAst::SubjectVerb(grant)));
-                    }
-                }
-            }
-        }
-    }
-    // A required alternative price belongs to the persistent permission,
-    // not to an immediate cast or a global printed exile-zone permission.
-    let priced_tokens = crate::util::trim_edge_punctuation_tokens(tokens);
-    let priced_words = crate::lexer::TokenWordView::new(priced_tokens);
-    let refs = priced_words.to_word_refs();
-    let suffix = ["rather", "than", "paying", "its", "mana", "cost"];
-    if refs.ends_with(&suffix) {
-        let end = refs.len() - suffix.len();
-        if let Some(by) = refs[..end].windows(2).rposition(|pair| pair == ["by", "paying"]) {
-            if let (Some(base), Some(price)) = (priced_words.token_span_for_words(0, by), priced_words.token_span_for_words(by + 2, end)) {
-                if let Some(mut permission) = parse_cast_or_play_tagged_clause(&priced_tokens[base])? {
-                    if matches!(&permission, EffectAst::SubjectVerb(subject) if matches!(&subject.action, SubjectVerbActionAst::Grants(GrantActionAst::GrantPlayTaggedForAsLongAsExiled { .. }))) {
-                        let cost = crate::activation_and_restrictions::activated_line_core::parse_compiler_activation_cost(&priced_tokens[price])?;
-                        if let Some(frame) = priced_words.token_span_for_words(by, by + 2) { crate::word_claims::claim_tokens(&priced_tokens[frame]); }
-                        if let Some(frame) = priced_words.token_span_for_words(end, refs.len()) { crate::word_claims::claim_tokens(&priced_tokens[frame]); }
-                        permission = permission.with_casting_alternative_cost(cost);
-                        return Ok(Some(permission));
                     }
                 }
             }
@@ -3940,27 +3858,3 @@ mod collection_instruction_owner_tests {
     }
 }
 
-#[cfg(test)]
-mod tagged_permission_flash_rider_tests {
-    use super::*;
-    #[test]
-    fn retained_card_permission_and_timing_share_exact_tag_player_and_expiry() {
-        let tokens = crate::lexer::lex_line("You may cast it this turn, and you may cast it as though it had flash.", 0).unwrap();
-        let EffectAst::Sequence { effects } = parse_cast_or_play_tagged_clause(&tokens).unwrap().unwrap() else { panic!("retained permission plus timing") };
-        assert_eq!(effects.len(), 2);
-        let EffectAst::SubjectVerb(permission) = &effects[0] else { panic!("card permission") };
-        let SubjectVerbActionAst::Grants(GrantActionAst::GrantPlayTaggedUntilEndOfTurn {tag,player,..}) = &permission.action else { panic!("turn duration") };
-        let EffectAst::SubjectVerb(timing) = &effects[1] else { panic!("timing permission") };
-        let SubjectVerbActionAst::Grants(GrantActionAst::GrantBySpec {spec,player: timing_player,duration}) = &timing.action else { panic!("flash timing") };
-        assert_eq!(player,timing_player);assert_eq!(*duration,crate::grant::GrantDuration::UntilEndOfTurn);
-        assert!(grant_spec_grants_flash_timing(spec));
-        let debug = format!("{spec:?}");assert!(debug.contains(tag.key().as_str()), "{debug}");
-    }
-    #[test]
-    fn flash_rider_requires_a_complete_retained_permission_and_exact_timing_words() {
-        for text in ["You may cast it, and you may cast it as though it had flash.", "You may cast it this turn, and you may cast it as though it had {R} flash.", "You may cast it this turn, and you may cast it as though it had flash tomorrow."] {
-            let tokens = crate::lexer::lex_line(text,0).unwrap();
-            assert!(parse_cast_or_play_tagged_clause(&tokens).unwrap().is_none(), "{text}");
-        }
-    }
-}

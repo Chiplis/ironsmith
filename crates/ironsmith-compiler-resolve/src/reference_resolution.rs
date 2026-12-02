@@ -30,6 +30,7 @@ use crate::filter::TaggedOpbjectRelation;
 use crate::target::ChooseSpec;
 use crate::target::ObjectRef;
 use crate::{ObjectFilter, PlayerFilter, Value};
+#[cfg(test)]
 use crate::zone::Zone;
 use ironsmith_compiler_semantic::model::DamagePreventionActionAst;
 use ironsmith_compiler_semantic::model::ForEachEffectAst;
@@ -1145,7 +1146,6 @@ fn rebind_noun_excluded_antecedent_references(effect: &mut EffectAst, env: &Refe
                 SubjectVerbActionAst::Damage(DamageActionAst::DealDamage { target, .. }) => {
                     (vec![target], false)
                 }
-                SubjectVerbActionAst::KeywordActions(KeywordActionAst::RecordSourceCollection{target,member_zone,..}) => (vec![target],*member_zone==crate::zone::Zone::Battlefield),
                 SubjectVerbActionAst::StatChanges(StatChangeActionAst::Pump { target, .. })
                 | SubjectVerbActionAst::Grants(GrantActionAst::GrantAbilitiesToTarget {
                     target,
@@ -1295,9 +1295,6 @@ fn rebind_chosen_collection_trigger(
         TriggerSpec::WithIntro { trigger, .. }
         | TriggerSpec::ConditionQualified { trigger, .. } => {
             rebind_chosen_collection_trigger(trigger, env)
-        }
-        TriggerSpec::CharacteristicGained(gain) => {
-            rebind_chosen_collection_filter(&mut gain.filter, env)
         }
         TriggerSpec::ControlChanged(control) => {
             rebind_chosen_collection_filter(&mut control.filter, env)
@@ -1570,7 +1567,6 @@ fn resolve_definite_object_references_in_effect(
             | SubjectVerbActionAst::StatChanges(StatChangeActionAst::PumpForEach {
                 target, ..
             })
-            | SubjectVerbActionAst::KeywordActions(KeywordActionAst::RecordSourceCollection{target,..})
             | SubjectVerbActionAst::Grants(GrantActionAst::GrantAbilitiesToTarget {
                 target, ..
             })
@@ -2045,22 +2041,6 @@ fn advance_coordinated_reference_frames(
         }
     }
     Ok(())
-}
-
-// Persistent rule bodies are independently resolving triggered programs.
-// Seed their event roles, never the registration action's local producers.
-fn persistent_rule_reference_frame(trigger:&TriggerSpec)->ReferenceFrame {
-    ReferenceFrame {
-        last_object_tag: ironsmith_compiler_semantic::trigger_references::default_trigger_last_object_tag(trigger),
-        last_player_filter: crate::trigger_players::inferred_trigger_player_filter(trigger),
-        allow_life_event_value: trigger_supports_event_amount(trigger),
-        allow_excess_damage_event_value: ironsmith_compiler_semantic::trigger_references::trigger_binds_excess_damage_amount(trigger),
-        milling_event_filter: ironsmith_compiler_semantic::trigger_references::trigger_milling_event_filter(trigger),
-        cast_event_quantity: ironsmith_compiler_semantic::trigger_references::trigger_cast_event_quantity(trigger),
-        dice_event_grouped: ironsmith_compiler_semantic::trigger_references::trigger_die_event_grouped(trigger),
-        life_event_binding: ironsmith_compiler_semantic::trigger_references::trigger_life_event_binding(trigger),
-        ..ReferenceFrame::default()
-    }
 }
 
 fn advance_reference_frame_for_effect(
@@ -3075,7 +3055,6 @@ fn advance_reference_frame_for_effect(
                     maybe_tag_target(target, frame, id_gen, "attachment_target")?;
                 }
                 SubjectVerbActionAst::Control(ControlActionAst::Unattach { object })
-                | SubjectVerbActionAst::KeywordActions(KeywordActionAst::LinkPermanents { target: object, .. })
                 | SubjectVerbActionAst::KeywordActions(KeywordActionAst::TriggerAdditionalTime { target: object, .. }) => {
                     track_target_player(object, frame);
                 }
@@ -3449,7 +3428,7 @@ fn advance_reference_frame_for_effect(
                 SubjectVerbActionAst::Characteristics(CharacteristicActionAst::BecomeColorChoice { target, .. }) => {
                     maybe_tag_target(target, frame, id_gen, "become_color_choice")?;
                 }
-                SubjectVerbActionAst::Characteristics(CharacteristicActionAst::ChangeText { target, .. } | CharacteristicActionAst::RemoveOptionalTextFragment { target, .. }) => {
+                SubjectVerbActionAst::Characteristics(CharacteristicActionAst::ChangeText { target, .. }) => {
                     maybe_tag_target(target, frame, id_gen, "text_changed")?;
                 }
                 SubjectVerbActionAst::Characteristics(CharacteristicActionAst::BecomeCopy { target, source, .. }) => {
@@ -3513,9 +3492,6 @@ fn advance_reference_frame_for_effect(
                     } else if group_copies_referenced_object && referenced_copy_source.is_some() {
                         frame.last_object_tag = referenced_copy_source;
                     }
-                }
-                SubjectVerbActionAst::KeywordActions(KeywordActionAst::RecordSourceCollection{target,..})=>{
-                    maybe_tag_target(target,frame,id_gen,"targeted")?;
                 }
                 SubjectVerbActionAst::Grants(GrantActionAst::GrantAbilitiesToTarget { target, .. })
                 | SubjectVerbActionAst::Grants(GrantActionAst::GrantToTarget { target, .. })
@@ -3827,13 +3803,6 @@ fn advance_reference_frame_for_effect(
         ) => {}
         EffectAst::Permissions(PermissionEffectAst::May { effects }) => {
             advance_effects_preserving_last_effect(effects, id_gen, frame)?;
-        }
-        EffectAst::Delayed(DelayedEffectAst::RegisterPersistentPlayerRule { controller, trigger, effects, .. }) => {
-            let mut nested=persistent_rule_reference_frame(trigger);
-            advance_reference_frames(effects,id_gen,&mut nested)?;
-            // Only the actual registration's player is an enclosing antecedent;
-            // future child choices, aliases and numeric producers remain local.
-            track_effect_player(*controller,frame,false,false)?;
         }
         EffectAst::Delayed(DelayedEffectAst::DelayedUntilNextEndStep { effects, .. })
         | EffectAst::Delayed(DelayedEffectAst::DelayedUntilNextCleanupStep { effects, .. })
@@ -4288,9 +4257,6 @@ fn advance_reference_frame_for_effect(
         | EffectAst::TagSplicedCards { .. }
         | EffectAst::ExchangeBlocks { .. }
         | EffectAst::CoinFlipLifeStakes { .. }
-        | EffectAst::CreateLinkedFaceToken { .. }
-        | EffectAst::MergePermanents(_)
-        | EffectAst::LinkExiledCards { .. }
         | EffectAst::UnblockSoleBlockedAttackers(_)
         | EffectAst::GrantPayLifeManaAbilityUntilEndOfTurn(_)
         | EffectAst::RollAndStoreDieResults(_)
@@ -4302,7 +4268,6 @@ fn advance_reference_frame_for_effect(
         | EffectAst::RevealSourceInHandUntilOwnersNextTurn(_)
         | EffectAst::TagLastDamageSource(_)
         | EffectAst::NoteObjectNames(_)
-        | EffectAst::LinkObjectsToGroup(_)
         | EffectAst::ControlVotesThisTurn
         | EffectAst::GrantTapUncontrolledLandsForMana
         | EffectAst::RevealContestWinnerMayChangeTriggeringTargets { .. }
@@ -5745,10 +5710,6 @@ fn prior_instruction_receipt(effect: &EffectAst) -> Option<(EffectId, PriorEffec
         EffectAst::Delayed(DelayedEffectAst::DelayedTriggerForDuration {
             source_collection_scope: Some(scope), ..
         }) => Some((scope.capture_from, scope.capture_action)),
-        EffectAst::SubjectVerb(SubjectVerbEffectAst { action: SubjectVerbActionAst::KeywordActions(KeywordActionAst::RememberOriginalMovementArrivals { from, zone, .. }), .. }) => {
-            let action = match zone { Zone::Exile => PriorEffectAction::Exiled, Zone::Battlefield => PriorEffectAction::PutOntoBattlefield, Zone::Hand => PriorEffectAction::PutIntoHand, Zone::Graveyard => PriorEffectAction::PutIntoGraveyard, _ => return None };
-            Some((*from, action))
-        },
         _ => None,
     }
 }
@@ -7276,11 +7237,6 @@ fn resolve_effect_references_in_effect(
     id_gen: &mut IdGenContext,
     state: EffectReferenceResolutionState,
 ) -> Result<(), CardTextError> {
-    if let EffectAst::SubjectVerb(SubjectVerbEffectAst { action: SubjectVerbActionAst::KeywordActions(KeywordActionAst::RememberOriginalMovementArrivals { from, .. }), .. }) = effect
-        && *from == EffectId::PENDING_PRIOR_ACTION
-    {
-        *from = state.last_effect_id.ok_or_else(|| CardTextError::ParseError("remembering original arrivals requires a preceding instruction receipt".into()))?;
-    }
     // A labelled action's collection names the previous completed operation,
     // not an independently chosen set or the ambient object pronoun. Result
     // branches carry their own condition ID through nested source sentences.
@@ -7576,31 +7532,6 @@ fn resolve_effect_references_in_effect(
         return Ok(());
     }
 
-    if let EffectAst::Delayed(DelayedEffectAst::RegisterPersistentPlayerRule { trigger, effects, condition, .. })=effect {
-        let future=persistent_rule_reference_frame(trigger);
-        let nested_state=EffectReferenceResolutionState {
-            last_effect_id:None,pinned_effect_metric_id:None,last_library_search_effect_id:None,
-            counter_removal_cost:None,last_value_comparison:None,
-            last_sacrifice_cost_tag_index:None,last_exile_cost_tag_index:None,last_tap_cost_tag:None,
-            allow_life_event_value:future.allow_life_event_value,
-            allow_excess_damage_event_value:future.allow_excess_damage_event_value,
-            milling_event_filter:future.milling_event_filter.as_deref(),
-            cast_event_quantity:future.cast_event_quantity,dice_event_grouped:future.dice_event_grouped,
-            life_event_binding:future.life_event_binding.as_deref(),
-            life_amount_producers:&[],die_result_producers:&[],coin_result_producers:&[],
-            number_result_producers:&[],color_result_producers:&[],reveal_result_producers:&[],
-            bind_unbound_x_to_last_effect:false,has_announced_x:false,delayed_registration_effect_id:None,
-        };
-        if let Some(predicate)=condition {
-            let mut wrapper=EffectAst::Conditionals(ConditionalEffectAst::Conditional {
-                predicate:predicate.clone(),if_true:Vec::new(),if_false:Vec::new(),
-            });
-            resolve_effect_result_values_in_fields(&mut wrapper,nested_state)?;
-            if let EffectAst::Conditionals(ConditionalEffectAst::Conditional{predicate:resolved,..})=wrapper {*predicate=resolved;}
-        }
-        resolve_effect_sequence_references_with_state_in_place(effects,id_gen,nested_state)?;
-        return Ok(());
-    }
 
     if let EffectAst::Delayed(DelayedEffectAst::DelayedTriggerThisTurn {
         trigger, effects, ..
@@ -9237,14 +9168,6 @@ fn bind_unresolved_it_in_effect(effect: &mut EffectAst, seed_tag: &TagKey) -> us
 fn bind_unresolved_it_in_effect_fields(effect: &mut EffectAst, seed_tag: &TagKey) -> usize {
     match effect {
         EffectAst::SubjectVerb(subject_verb) => match &mut subject_verb.action {
-            // `from` identifies an instruction receipt, zone is literal, and
-            // `tag` declares the result binding. None is an input pronoun.
-            SubjectVerbActionAst::KeywordActions(KeywordActionAst::RememberOriginalMovementArrivals { .. }) => 0,
-            SubjectVerbActionAst::KeywordActions(KeywordActionAst::RecordSourceCollection{target,source_tag,..})=>{
-                let mut changed=bind_unresolved_it_in_target(target,seed_tag);
-                if let Some(tag)=source_tag {if tag.key==crate::tag::CompilerReferenceTag::It.key(){tag.key=seed_tag.clone();changed+=1;}}
-                changed
-            },
             SubjectVerbActionAst::Library(LibraryActionAst::ExileGraveyardForTotalManaValue { amount })
             | SubjectVerbActionAst::Counters(CounterActionAst::PutCountersThenBecomeMonstrous { amount }) => {
                 bind_unresolved_it_in_value(amount, seed_tag)
@@ -9291,14 +9214,10 @@ fn bind_unresolved_it_in_effect_fields(effect: &mut EffectAst, seed_tag: &TagKey
             | SubjectVerbActionAst::KeywordActions(KeywordActionAst::OptionalSourceCopiesForControllerAndOpponent)
             | SubjectVerbActionAst::KeywordActions(KeywordActionAst::ReturnUnblockedAttackerForCost)
             | SubjectVerbActionAst::KeywordActions(KeywordActionAst::EnterAttackingReturnedDefender)
-            | SubjectVerbActionAst::KeywordActions(KeywordActionAst::FirstResolutionEachTurn { .. })
-            | SubjectVerbActionAst::KeywordActions(KeywordActionAst::TriggerAbilitiesByClass { .. })
             | SubjectVerbActionAst::KeywordActions(KeywordActionAst::PairUnpairedCreatures)
             | SubjectVerbActionAst::KeywordActions(KeywordActionAst::ExileResolvedSpellForCombatCopies)
             | SubjectVerbActionAst::KeywordActions(KeywordActionAst::CopiesAssignedToOpponents)
-            | SubjectVerbActionAst::KeywordActions(KeywordActionAst::ActivateAbilityWithoutCosts { .. })
             | SubjectVerbActionAst::KeywordActions(KeywordActionAst::SetPermanentDesignation { .. })
-            | SubjectVerbActionAst::KeywordActions(KeywordActionAst::GrantExileControllerInspection { .. })
             | SubjectVerbActionAst::KeywordActions(KeywordActionAst::PerformNamedAction { .. })
             | SubjectVerbActionAst::KeywordActions(KeywordActionAst::EmitKeywordAction {
                 ..
@@ -9431,7 +9350,7 @@ fn bind_unresolved_it_in_effect_fields(effect: &mut EffectAst, seed_tag: &TagKey
             SubjectVerbActionAst::Stack(StackActionAst::ScaleXValue { target, .. }) => {
                 bind_unresolved_it_in_target(target, seed_tag)
             }
-            SubjectVerbActionAst::Characteristics(CharacteristicActionAst::ChangeText { target, .. } | CharacteristicActionAst::RemoveOptionalTextFragment { target, .. }) => {
+            SubjectVerbActionAst::Characteristics(CharacteristicActionAst::ChangeText { target, .. }) => {
                 bind_unresolved_it_in_target(target, seed_tag)
             }
             SubjectVerbActionAst::Library(LibraryActionAst::ExileTopOfLibrary {
@@ -9857,7 +9776,6 @@ fn bind_unresolved_it_in_effect_fields(effect: &mut EffectAst, seed_tag: &TagKey
                     + bind_unresolved_it_in_target(target, seed_tag)
             }
             SubjectVerbActionAst::Control(ControlActionAst::Unattach { object })
-                | SubjectVerbActionAst::KeywordActions(KeywordActionAst::LinkPermanents { target: object, .. })
                 | SubjectVerbActionAst::KeywordActions(KeywordActionAst::TriggerAdditionalTime { target: object, .. }) => {
                 bind_unresolved_it_in_target(object, seed_tag)
             }
@@ -13939,85 +13857,6 @@ mod activation_price_grant_operand_tests {
         let mut found=0;
         visit_subject_verb_action_values(&action,&mut |value| { if matches!(value,Value::EventValue(EventValueSpec::DieBatchTotal)) {found+=1;} });
         assert_eq!(found,1);
-    }
-}
-
-#[cfg(test)]
-mod persistent_rule_reference_scope_tests {
-    use super::*;
-    fn register(trigger:TriggerSpec,effects:Vec<EffectAst>)->EffectAst {
-        EffectAst::Delayed(DelayedEffectAst::RegisterPersistentPlayerRule {
-            name:"Independent rule".into(),controller:PlayerAst::You,trigger,effects,condition:None,event_only_condition:false,
-        })
-    }
-    #[test]
-    fn future_choice_does_not_replace_registration_antecedents(){
-        let mut frame=ReferenceFrame::default();frame.last_object_tag=Some("outer_object".into());
-        frame.snapshot_bindings.add_alias(("outer_alias".into(),"outer_object".into()));
-        let before_bindings=frame.recent_object_target_bindings.clone();
-        let body=EffectAst::ObjectChoices(ObjectChoiceEffectAst::ChooseObjects {
-            filter:ObjectFilter::creature(),count:crate::effect::ChoiceCount::exactly(1),count_value:None,
-            player:PlayerAst::You,tag:crate::tag::TagRef::of("future_choice"),
-        });
-        advance_reference_frame_for_effect(&register(TriggerSpec::BeginningOfUpkeep(PlayerFilter::You),vec![body]),&mut IdGenContext::default(),&mut frame).unwrap();
-        assert_eq!(frame.last_object_tag,Some("outer_object".into()));
-        assert_eq!(frame.snapshot_bindings,vec![("outer_alias".into(),"outer_object".into())].into());
-        assert_eq!(frame.recent_object_target_bindings,before_bindings);
-    }
-    #[test]
-    fn future_player_reference_is_seeded_from_its_trigger_not_registration_actor(){
-        use crate::cards::builders::SubjectVerbRoleAst;
-        let draw=EffectAst::subject_verb(SubjectVerbRoleAst::AffectedPlayer,PlayerAst::That,
-            SubjectVerbActionAst::LifeResources(LifeResourceActionAst::Draw{count:Value::Fixed(1)}));
-        let mut outer=ReferenceFrame::default();outer.last_player_filter=Some(PlayerFilter::Opponent);
-        let trigger=TriggerSpec::BeginningOfUpkeep(PlayerFilter::Any);
-        let nested=persistent_rule_reference_frame(&trigger);
-        assert_eq!(nested.last_player_filter,crate::trigger_players::inferred_trigger_player_filter(&trigger));
-        assert_ne!(nested.last_player_filter,outer.last_player_filter);
-        assert!(advance_reference_frame_for_effect(&register(trigger,vec![draw]),&mut IdGenContext::default(),&mut outer).is_ok());
-        assert_eq!(outer.last_player_filter,Some(PlayerFilter::Opponent));
-    }
-}
-
-#[cfg(test)]
-mod persistent_rule_numeric_scope_tests {
-    use super::*;
-    use crate::cards::builders::SubjectVerbRoleAst;
-    #[test]
-    fn registration_result_cannot_supply_future_that_many_but_local_child_result_can(){
-        let draw=EffectAst::subject_verb(SubjectVerbRoleAst::AffectedPlayer,PlayerAst::You,
-            SubjectVerbActionAst::LifeResources(LifeResourceActionAst::Draw{count:Value::PendingEffectMetric{source:EffectMetricSource::Outcome,metric:EffectMetric::Count}}));
-        let register=|effects|EffectAst::Delayed(DelayedEffectAst::RegisterPersistentPlayerRule {
-            name:"Independent numeric rule".into(),controller:PlayerAst::You,trigger:TriggerSpec::DayNightChanged,
-            effects,condition:None,event_only_condition:false,
-        });
-        let producer=EffectAst::subject_verb_investigate(PlayerAst::You,Value::Fixed(1));
-        assert!(annotate_effect_sequence(&[producer.clone(),register(vec![draw.clone()])],&ReferenceImports::default(),EffectReferenceResolutionConfig::default(),IdGenContext::default()).is_err());
-        assert!(annotate_effect_sequence(&[register(vec![producer,draw])],&ReferenceImports::default(),EffectReferenceResolutionConfig::default(),IdGenContext::default()).is_ok());
-    }
-}
-
-#[cfg(test)]
-mod remembered_arrival_input_rebinding_tests {
-    use super::*;
-    #[test]
-    fn input_pronoun_rebinding_preserves_arrival_output_binding_and_producer() {
-        let mut effect = EffectAst::subject_verb(
-            crate::cards::builders::SubjectVerbRoleAst::Actor,
-            PlayerAst::You,
-            SubjectVerbActionAst::KeywordActions(KeywordActionAst::RememberOriginalMovementArrivals {
-                from: EffectId(23), zone: Zone::Exile,
-                tag: crate::tag::CompilerReferenceTag::It.bind(),
-            }),
-        );
-        let seed = crate::tag::CompilerReferenceTag::SourceExiled.key();
-        assert_eq!(bind_unresolved_it_in_effect_fields(&mut effect, &seed), 0);
-        let EffectAst::SubjectVerb(SubjectVerbEffectAst {
-            action: SubjectVerbActionAst::KeywordActions(KeywordActionAst::RememberOriginalMovementArrivals {from,zone,tag}), ..
-        }) = effect else { panic!("arrival instruction retained"); };
-        assert_eq!(from, EffectId(23));
-        assert_eq!(zone, Zone::Exile);
-        assert_eq!(tag.key, crate::tag::CompilerReferenceTag::It.key());
     }
 }
 

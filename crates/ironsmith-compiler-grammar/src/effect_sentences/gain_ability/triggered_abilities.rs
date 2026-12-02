@@ -687,36 +687,6 @@ fn parse_granted_activated_or_triggered_ability_for_gain_remaining(
     if !has_colon && !looks_like_trigger {
         return Ok(None);
     }
-    // A bounded modal program after an instruction boundary owns its colon.
-    // Do not veto punctuation generally: quoted multi-instruction costs and
-    // complete composite activation costs retain their normal cost owner.
-    if !looks_like_trigger {
-        let mut quoted = false;
-        let mut statement_start = None;
-        for (index, token) in ability_tokens.iter().enumerate() {
-            if token.kind == TokenKind::Quote { quoted = !quoted; continue; }
-            if quoted { continue; }
-            if token.kind == TokenKind::Colon {
-                if let Some(start) = statement_start {
-                    let header = crate::lexer::parser_token_word_refs(&ability_tokens[start..index]);
-                    let modal = matches!(header.as_slice(),
-                        ["choose", "one", "of", "the", "following"]
-                        | ["you", "choose", "one", "of", "the", "following"]
-                        | ["its", "controller", "chooses", "one", "of", "the", "following"]
-                        | ["its", "owner", "chooses", "one", "of", "the", "following"]);
-                    if modal && ability_tokens.get(index + 1)
-                        .is_some_and(|token| token.kind == TokenKind::LBracket)
-                    {
-                        return Ok(None);
-                    }
-                }
-                break;
-            }
-            if token.kind == TokenKind::Semicolon || token.is_period() {
-                statement_start = Some(index + 1);
-            }
-        }
-    }
     // "loses all abilities and is a Citizen with base power and toughness
     // 1/1 and "{T}: Add {C}" named Humble Merchant" (Honest Work): the colon
     // belongs to a quoted ability embedded mid-clause, so the component is
@@ -1213,24 +1183,3 @@ mod quoted_grant_review_regressions {
     }
 }
 
-#[cfg(test)]
-mod nested_program_activation_boundary_tests {
-    use super::*;
-    #[test]
-    fn later_choice_program_colon_does_not_turn_instructions_into_activation_costs() {
-        let tokens = crate::lexer::lex_line(
-            "You lose all research counters; Choose one of the following: [You gain 1 life] or [Draw a card]", 0,
-        ).unwrap();
-        let words = crate::lexer::parser_token_word_refs(&tokens);
-        assert!(parse_granted_activated_or_triggered_ability_for_gain_remaining(&tokens, &words).unwrap().is_none());
-        let tokens = crate::lexer::lex_line("{T}: Draw a card.", 0).unwrap();
-        let words = crate::lexer::parser_token_word_refs(&tokens);
-        assert!(parse_granted_activated_or_triggered_ability_for_gain_remaining(&tokens, &words).unwrap().is_some());
-        let tokens = crate::lexer::lex_line(
-            "{T}, Pay 1 life: Draw a card.", 0,
-        ).unwrap();
-        let words = crate::lexer::parser_token_word_refs(&tokens);
-        assert!(parse_granted_activated_or_triggered_ability_for_gain_remaining(&tokens, &words).unwrap().is_some(),
-            "a complete composite cost retains its ordinary activated-ability owner");
-    }
-}

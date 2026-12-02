@@ -3054,27 +3054,6 @@ fn try_parse_player_attack_with_aggregate_lexed(
     let Some(player) = parse_trigger_subject_player_filter(&words[..attack_word]) else {
         return Ok(None);
     };
-    let diversity = &words[attack_word+1..];
-    if diversity.len() == 12 && diversity[..3] == ["and", "there", "are"]
-        && diversity[4..] == ["or", "more", "different", "creature", "types", "among", "attacking", "creatures"]
-        && let Some(minimum) = crate::util::parse_number_word_u32(diversity[3])
-        && let Ok(minimum) = i32::try_from(minimum)
-    {
-        let mut attacking = ObjectFilter::creature();
-        attacking.attacking = true;
-        let mut attackers = ObjectFilter::creature();
-        attackers.controller = Some(player);
-        crate::word_claims::claim_tokens(tokens);
-        return Ok(Some(TriggerSpec::ConditionQualified {
-            trigger: Box::new(TriggerSpec::AttacksOneOrMore(attackers)),
-            condition: PredicateAst::ValueComparison {
-                left: Value::CreatureTypesAmong(attacking),
-                operator: crate::effect::ValueComparisonOperator::GreaterThanOrEqual,
-                right: Value::Fixed(minimum),
-            },
-            surface: format!("and there are {} or more different creature types among attacking creatures", diversity[3]),
-        }));
-    }
     if words.get(attack_word + 1) != Some(&"with") {
         return Ok(None);
     }

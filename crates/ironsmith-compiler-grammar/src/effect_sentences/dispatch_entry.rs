@@ -1,21 +1,5 @@
 #[path = "dispatch_entry/real_card_creation.rs"]
 pub(crate) mod real_card_creation;
-#[path = "dispatch_entry/zone_move_prohibitions.rs"]
-mod zone_move_prohibitions;
-#[path = "dispatch_entry/link_exiled_cards.rs"]
-pub(crate) mod link_exiled_cards;
-#[path = "dispatch_entry/linked_face_token.rs"]
-mod linked_face_token;
-pub(crate) fn parse_linked_face_token(tokens: &[OwnedLexToken]) -> Result<Option<EffectAst>, CardTextError> { linked_face_token::read(tokens) }
-#[path = "dispatch_entry/merge_permanents.rs"]
-mod merge_permanents;
-pub(super) fn parse_merge_permanents(tokens: &[OwnedLexToken]) -> Result<Option<EffectAst>, CardTextError> {
-    merge_permanents::read(tokens).map(|effect| effect.map(EffectAst::MergePermanents))
-}
-#[path="dispatch_entry/choose_cost_receipt.rs"]
-mod choose_cost_receipt;
-#[path = "dispatch_entry/described_face_down_entry.rs"]
-pub(super) mod described_face_down_entry;
 use crate::grammar::shared_util::keyword_cost_lines::parse_card_mana_cost_reduction;
 use crate::word_primitives::WordWindows as _;
 #[path = "dispatch_entry/grouped_coins.rs"]
@@ -418,10 +402,7 @@ pub fn apply_leading_duration_to_become_effect(effect: &mut EffectAst, duration:
             | SubjectVerbActionAst::Characteristics(CharacteristicActionAst::ChangeText {
                 duration: effect_duration,
                 ..
-            } | CharacteristicActionAst::RemoveOptionalTextFragment {
-                duration: effect_duration,
-                ..
-            }) | SubjectVerbActionAst::Characteristics(CharacteristicActionAst::BecomeColorChoice {
+                        }) | SubjectVerbActionAst::Characteristics(CharacteristicActionAst::BecomeColorChoice {
                 duration: effect_duration,
                 ..
             })
@@ -3067,27 +3048,6 @@ pub(super) fn parse_effect_sentences_from_sentence_inputs(
         let previous_sentence_effects_start = sentence_effects_start.min(effects.len());
         sentence_effects_start = effects.len();
         let authored_sentence = sentences[sentence_idx].lexed();
-        // "Tap up to two target creatures. Perform the germinate action as
-        // follows: ..." — a later named-program sentence keeps its program.
-        if sentence_idx > 0
-            && authored_sentence.iter().any(|token| token.kind == TokenKind::Colon)
-            && {
-                let words = crate::lexer::parser_token_word_refs(authored_sentence);
-                (words.starts_with(&["perform", "the"]) || words.starts_with(&["then", "perform", "the"])
-                    || words.starts_with(&["you", "perform", "the"])
-                    || words.starts_with(&["if", "you", "do", "perform", "the"])
-                    || words.starts_with(&["that", "player", "performs", "the"])
-                    || words.starts_with(&["its", "controller", "performs", "the"])
-                    || words.starts_with(&["its", "owner", "performs", "the"]))
-                    && words.windows(2).any(|pair| pair == ["as", "follows"])
-            }
-            && let Some(program) = super::document_readings::parse_named_action_program_sentence(authored_sentence)?
-        {
-            effects.extend(program);
-            carried_context = None;
-            sentence_idx += 1;
-            continue;
-        }
         let comma_then =
             super::lex_chain_helpers::split_segments_on_comma_then_lexed(vec![authored_sentence]);
         if let [target_clause, flip_clause] = comma_then.as_slice()
@@ -4054,159 +4014,9 @@ pub(super) fn parse_effect_sentences_from_sentence_inputs(
             continue;
         }
         sentence_tokens = rewrite_when_one_or_more_this_way_clause_prefix(&sentence_tokens);
-        if let Some(chosen)=choose_cost_receipt::read(&sentence_tokens)?{effects.extend(chosen);sentence_idx+=1;continue;}
-        // An inline instruction menu chooses during resolution. Each branch
-        // is independently read by the ordinary effect sentence grammar.
-        let instruction_words=crate::lexer::token_word_refs(&sentence_tokens);
-        let optional_instruction=instruction_words.starts_with(&["you","may","choose","one","instruction"]);
-        // The menu reads its branches whole: a branch's quoted token rules
-        // belong to that branch, so read the sentence before the embedded
-        // rules were stripped for broad recognition.
-        let menu_tokens = if (instruction_words.starts_with(&["choose", "one", "instruction"]) || optional_instruction)
-            && stripped_embedded_rule
-        {
-            trim_effect_sentence_edge_punctuation(sentence)
-        } else {
-            sentence_tokens.clone()
-        };
-        if (instruction_words.starts_with(&["choose", "one", "instruction"]) || optional_instruction)
-            && let Some(separator) = menu_tokens.iter().position(|token| matches!(token.kind, TokenKind::EmDash | TokenKind::Colon)) {
-            let mut modes = Vec::new();
-            let mut start = separator + 1;
-            let mut quoted = false;
-            let mut ends = Vec::new();
-            for (index, token) in menu_tokens.iter().enumerate().skip(start) {
-                if token.is_quote() { quoted = !quoted; }
-                if !quoted && matches!(token.kind, TokenKind::Pipe) { ends.push(index); }
-            }
-            // A menu needs two alternatives: a header with no separator is an
-            // incomplete menu, never its one listed instruction alone.
-            if ends.is_empty() {
-                return Err(CardTextError::ParseError("instruction menu requires at least two alternatives".into()));
-            }
-            ends.push(menu_tokens.len());
-            for end in ends {
-                let branch = &menu_tokens[start..end];
-                if branch.is_empty() { return Err(CardTextError::ParseError("empty instruction choice".into())); }
-                let branch_effects = parse_effect_sentences_lexed(branch)?;
-                modes.push(crate::cards::builders::ChooseOneModeAst { description: crate::lexer::render_token_slice(branch), effects: branch_effects });
-                start = end + 1;
-            }
-            crate::word_claims::claim_tokens(&menu_tokens);
-            let choice=EffectAst::ObjectChoices(ObjectChoiceEffectAst::ChooseOneOf { chooser: crate::target::PlayerFilter::You, modes });
-            effects.push(if optional_instruction {
-                EffectAst::Permissions(PermissionEffectAst::May {effects:vec![choice]})
-            } else {choice});
-            sentence_idx += 1; continue;
-        }
-
-        {
-            let words = crate::lexer::token_word_refs(&sentence_tokens);
-            if words.starts_with(&["activate", "an", "activated", "ability", "with", "designation"])
-                && words.get(7) == Some(&"of")
-                && let Some(without) = words.windows(2).position(|part| part == ["without", "paying"])
-            {
-                let action = match &words[without + 2..] {
-                    ["its", "cost" | "costs"] => Some(None),
-                    ["its", "cost" | "costs", "during", action, "actions"] => Some(Some((*action).to_string())),
-                    _ => None,
-                };
-                if let Some(invocation_action) = action {
-                    let target_tokens = crate::lexer::lex_line(&words[8..without].join(" "), 0)?;
-                    let target = crate::util::parse_target_phrase(&target_tokens)?;
-                    crate::word_claims::claim_tokens(&sentence_tokens);
-                    effects.push(EffectAst::subject_verb(crate::cards::builders::SubjectVerbRoleAst::Actor, PlayerAst::Implicit,
-                        SubjectVerbActionAst::KeywordActions(KeywordActionAst::ActivateAbilityWithoutCosts {
-                            target, designation: Some(words[6].to_string()), invocation_action,
-                        })));
-                    sentence_idx += 1; continue;
-                }
-            }
-        }
         if let Some(effect)=crate::object_filters::source_noted_names::action(&sentence_tokens){effects.push(effect);sentence_idx+=1;continue;}
-        if let Some(effect)=real_card_creation::read(&sentence_tokens)? { effects.push(effect); sentence_idx+=1; continue; }
         if let Some(effect)=real_card_creation::read_conjure(&sentence_tokens)? { effects.push(effect); sentence_idx+=1; continue; }
         if let Some(effect)=real_card_creation::read_seek(&sentence_tokens)? { effects.push(effect); sentence_idx+=1; continue; }
-        if let Some(restrictions)=zone_move_prohibitions::read(&sentence_tokens) { effects.extend(restrictions); sentence_idx+=1; continue; }
-        if let Some(effect)=link_exiled_cards::read(&sentence_tokens)? {
-            effects.push(effect);sentence_idx+=1;continue;
-        }
-        if let Some(effect)=linked_face_token::read(&sentence_tokens)? {
-            effects.push(effect); sentence_idx+=1; continue;
-        }
-        {
-            let view=crate::lexer::TokenWordView::new(&sentence_tokens);let words=view.word_refs();
-            let count_at=if words.starts_with(&["trigger","up","to"]) {Some((3,0))}
-                else if words.first()==Some(&"trigger") {Some((1,1))} else {None};
-            if let Some((count_at,minimum))=count_at
-                && let Some(class_end)=words.windows(2).position(|pair|matches!(pair,["triggered","ability"|"abilities"]))
-                && class_end>count_at+1 && words.get(class_end+2)==Some(&"of")
-                && let Some(maximum)=crate::util::parse_number_word_u32(words[count_at])
-            {
-                let minimum=if minimum==0 {0} else {maximum};
-                let class=words[count_at+1..class_end].join(" ");
-                let source_start=view.token_start_indices()[class_end+2]+1;
-                let chooser_start=words.windows(2).rposition(|pair|pair==["chosen","by"]);
-                let chooser=if let Some(at)=chooser_start {
-                    let at=view.token_start_indices()[at+2];
-                    let TargetAst::Player(player,_) = crate::util::parse_target_phrase(&sentence_tokens[at..])? else {
-                        return Err(CardTextError::ParseError("trigger-program chooser must name one player".into()));
-                    };
-                    Some(player)
-                } else {None};
-                let action_start=words.windows(2).rposition(|pair|pair==["as","the"])
-                    .filter(|start|*start>class_end+2 && words.last()==Some(&"action"));
-                let action_name=action_start.map(|start|words[start+2..words.len()-1].join(" "));
-                let tail_start=action_start.into_iter().chain(chooser_start).min();
-                let source_end=tail_start.map(|start|view.token_start_indices()[start]).unwrap_or(sentence_tokens.len());
-                let source_tokens=crate::util::trim_edge_punctuation_tokens(&sentence_tokens[source_start..source_end]);
-                let target_words=crate::lexer::token_word_refs(source_tokens);
-                let source_selector=if target_words.iter().take(4).any(|word|*word=="target") {
-                    Some(crate::util::parse_target_phrase(source_tokens)?)
-                } else {None};
-                let mut sources=if source_selector.is_some(){ObjectFilter::default()}else{crate::object_filters::parse_object_filter(source_tokens,false)?};
-                if sources.zone.is_none(){sources.zone=Some(crate::zone::Zone::Battlefield);}
-                if tail_start.is_some(){crate::word_claims::claim_tokens(&sentence_tokens[source_end..]);}
-                crate::word_claims::claim_tokens(&sentence_tokens[..source_start]);
-                effects.push(EffectAst::subject_verb(crate::cards::builders::SubjectVerbRoleAst::Actor,PlayerAst::Implicit,
-                    SubjectVerbActionAst::KeywordActions(KeywordActionAst::TriggerAbilitiesByClass{class,sources,source_selector,maximum,minimum,chooser,action_name})));
-                sentence_idx+=1;continue;
-            }
-        }
-
-
-        if let Some(effect) = super::named_action_atom::parse_have_performer(&sentence_tokens)? {
-            effects.push(effect);
-            sentence_idx += 1;
-            continue;
-        }
-        if let Some(effect) = super::named_action_atom::parse_perform(&sentence_tokens) {
-            effects.push(effect);
-            sentence_idx += 1;
-            continue;
-        }
-        {
-            let view = crate::lexer::TokenWordView::new(&sentence_tokens);
-            let words = view.word_refs();
-            if let Some(without) = words.windows(2).position(|part| part == ["without", "paying"]) {
-                let price = &words[without + 2..];
-                let valid_price = matches!(price, ["its", "cost" | "costs"] | ["that", "ability's" | "abilitys", "cost" | "costs"]);
-                let source = match &words[..without] {
-                    ["activate", "one", "of", "its", "activated", "abilities"] => Some(TargetAst::Source(None)),
-                    ["activate", "one", "of", "this", "permanent's" | "permanents" | "creature's" | "creatures", "activated", "abilities"] => Some(TargetAst::Source(None)),
-                    _ => None,
-                };
-                if valid_price && let Some(target) = source {
-                    crate::word_claims::claim_tokens(&sentence_tokens);
-                    effects.push(EffectAst::subject_verb(crate::cards::builders::SubjectVerbRoleAst::Actor, PlayerAst::Implicit,
-                        SubjectVerbActionAst::KeywordActions(KeywordActionAst::ActivateAbilityWithoutCosts { target, designation: None, invocation_action: None })));
-                    sentence_idx += 1; continue;
-                }
-            }
-        }
-        if let Some(merge)=merge_permanents::read(&sentence_tokens)? {
-            effects.push(EffectAst::MergePermanents(merge));sentence_idx+=1;continue;
-        }
 
 
         if let Some(action) =
@@ -4343,17 +4153,7 @@ pub(super) fn parse_effect_sentences_from_sentence_inputs(
             continue;
         }
 
-        // "Otherwise, choose one instruction — <A> | <B>": the else arm is a
-        // menu whose branches read their own quoted token rules, so it gets
-        // the sentence before those rules were stripped.
-        let followup_tokens = if stripped_embedded_rule
-            && crate::lexer::token_word_refs(&sentence_tokens)
-                .starts_with(&["otherwise", "choose", "one", "instruction"])
-        {
-            trim_effect_sentence_edge_punctuation(sentence)
-        } else {
-            sentence_tokens.clone()
-        };
+        let followup_tokens = sentence_tokens.clone();
         let mut parse_plan = {
             let mut state = SentenceDispatchState {
                 effects: &mut effects,
@@ -8428,9 +8228,7 @@ pub(crate) fn parse_described_effect_bundle(tokens: &[OwnedLexToken]) -> Result<
     {
         return Ok(Some(effects));
     }
-    if let Some(effects) = described_face_down_entry::parse(tokens)? { return Ok(Some(effects)); }
     if let Some(effects) = activation_alternative::parse(tokens)? { return Ok(Some(effects)); }
-    if let Some(effect) = crate::activation_without_costs::parse(tokens)? { return Ok(Some(vec![effect])); }
     if let Some(effect) = crate::custom_status::source_effect(tokens) {
         return Ok(Some(vec![effect]));
     }
@@ -8613,21 +8411,13 @@ pub fn parse_effect_sentences_lexed(
     // This entrypoint owns a complete instruction program. An unmatched
     // executable/name quote cannot be discarded by a narrower fallback reader.
     if tokens.iter().filter(|token| token.kind == TokenKind::Quote).count() % 2 != 0 {
-        if std::env::var("P6_DEBUG_QUOTES").is_ok() { eprintln!("P6DBG {}\n{}", crate::lexer::render_token_slice(tokens), std::backtrace::Backtrace::force_capture()); } // P6TEMP
         return Err(CardTextError::ParseError("incomplete quoted operand in effect program".into()));
     }
-    // A judging sentence is its complete defined named program (custom
-    // CR 701.96); every other sentence keeps its authored tokens.
-    if let Some(expanded) = super::judge_action::expand(tokens) {
-        return parse_effect_sentences_lexed(&expanded);
-    }
-    if let Some(effect)=parse_linked_face_token(tokens)? {return Ok(vec![effect]);}
     // A complete next-spell envelope owns quoted static programs and its
     // cast-time suffix before generic quoted-grant sentence decomposition.
     if let Some(effects) = super::next_spell_family::parse_next_spell_grant_sentence_lexed(tokens)? {
         return Ok(effects);
     }
-    if let Some(effects)=super::object_group_instructions::parse(tokens)?{return Ok(effects);}
 
     if let Some(effects) = super::iterated_optional_program::parse(tokens)? { return Ok(effects); }
     if let Some(effects) = parse_described_effect_bundle(tokens)? { return Ok(effects); }
@@ -9338,16 +9128,6 @@ fn parse_effect_sentences_lexed_after_direct(
 
 mod legacy_readings;
 
-/// The complete registration envelope owns its quoted future programs both
-/// alone and when it is one sentence of a larger resolving program.
-pub(crate) fn parse_persistent_player_rule_instruction(
-    tokens: &[OwnedLexToken],
-) -> Result<Option<Vec<EffectAst>>, CardTextError> {
-    let sentences = [tokens];
-    legacy_readings::read_register_persistent_player_rule(
-        &legacy_readings::LegacyDocument { tokens, sentences: &sentences },
-    )
-}
 
 pub(crate) use legacy_readings::parse_owned_exile_free_cast;
 
@@ -17525,33 +17305,7 @@ fn parse_simultaneous_tap_untap_sentence(
 #[path = "dispatch_entry/activation_alternative.rs"]
 mod activation_alternative;
 
-#[cfg(test)]
-mod persistent_rule_sentence_dispatch_tests {
-    const RULE: &str = "Register a persistent rule named \"future retrieval\" for you with condition \"You own a card in exile with the charted status\" and ability \"Whenever a creature you control deals combat damage to an opponent, put a card you own in exile with the charted status into your hand. You gain 1 life.\"";
-    #[test]
-    fn complete_quoted_future_program_survives_composition_with_prior_sentences() {
-        for prefix in ["", "Exile the top card of your library face up. Give it the charted status while in exile. "] {
-            let text = format!("{prefix}{RULE}");
-            let tokens = crate::util::tokenize_line(&text, 0);
-            let effects = super::parse_effect_sentences_lexed(&tokens).unwrap();
-            assert!(format!("{effects:?}").contains("RegisterPersistentPlayerRule"));
-            assert!(format!("{effects:?}").contains("GainLife"), "second quoted future instruction is retained");
-        }
-    }
-}
 
-#[cfg(test)]
-mod optional_instruction_choice_timing_tests {
-    #[test]
-    fn optional_instruction_menu_keeps_resolution_chooser_instead_of_authored_modes() {
-        use crate::cards::builders::{EffectAst,PermissionEffectAst,ObjectChoiceEffectAst};
-        let tokens=crate::lexer::lex_line("You may choose one instruction — Draw a card | You gain 2 life.",0).unwrap();
-        let effects=super::parse_effect_sentences_lexed(&tokens).unwrap();
-        let [EffectAst::Permissions(PermissionEffectAst::May{effects})]=effects.as_slice() else {panic!("{effects:?}")};
-        let [EffectAst::ObjectChoices(ObjectChoiceEffectAst::ChooseOneOf{chooser,modes})]=effects.as_slice() else {panic!("{effects:?}")};
-        assert_eq!(*chooser,crate::target::PlayerFilter::You);assert_eq!(modes.len(),2);
-    }
-}
 
 #[cfg(test)]
 mod complete_effect_quote_boundary_tests {

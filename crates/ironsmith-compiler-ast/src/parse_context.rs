@@ -49,7 +49,6 @@ pub enum ParseScopeKind {
     ModalMode { mode_index: usize },
     TokenDefinition,
     CleaveBranch,
-    OptionalTextVariant,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -356,7 +355,7 @@ impl<'a> ParseContextView<'a> {
             ParseScopeKind::NestedAbility => SymbolScopeKind::NestedAbility,
             ParseScopeKind::ModalMode { .. } => SymbolScopeKind::ModalMode,
             ParseScopeKind::TokenDefinition => SymbolScopeKind::TokenDefinition,
-            ParseScopeKind::CleaveBranch | ParseScopeKind::OptionalTextVariant => SymbolScopeKind::Branch,
+            ParseScopeKind::CleaveBranch => SymbolScopeKind::Branch,
         };
         let symbol_scope = self
             .symbols

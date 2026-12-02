@@ -121,36 +121,15 @@ fn random_kind_choice(sentence: &SentenceInput) -> Option<RandomKindChoice> {
     random_kind_choice_tokens(trim(sentence.lowered()))
 }
 
-fn for_each_fixed_kind_choice(sentence: &SentenceInput) -> Option<(ObjectFilter, RandomKindChoice)> {
-    let tokens = trim(sentence.lowered());
-    let (_, rest) = primitives::parse_prefix(tokens, primitives::phrase(&["for", "each"]))?;
-    let comma = rest.iter().position(|token| token.is_comma())?;
-    let filter = primitives::probe_shape(crate::object_filters::parse_object_filter_lexed(&rest[..comma], false))?;
-    let choice = random_kind_choice_tokens(trim(&rest[comma + 1..]))?;
-    Some((on_battlefield(filter), choice))
-}
 
 fn random_kind_choice_tokens(tokens: &[OwnedLexToken]) -> Option<RandomKindChoice> {
-    let mut optional = false;
-    let (actor, tokens) = if let Some((_, rest)) = primitives::parse_prefix(tokens,
-        primitives::phrase(&["that", "player", "chooses"])) {
-        (PlayerAst::That, rest)
-    } else if let Some((_, rest)) = primitives::parse_prefix(tokens,
-        primitives::phrase(&["you", "may", "choose"])) {
-        optional = true;
-        (PlayerAst::You, rest)
-    } else if let Some((_, rest)) = primitives::parse_prefix(tokens,
-        primitives::phrase(&["you", "choose"])) {
-        (PlayerAst::You, rest)
-    } else {
-        let (_, rest) = primitives::parse_prefix(tokens, primitives::kw("choose"))?;
-        (PlayerAst::Implicit, rest)
-    };
+    let optional = false;
+    let actor = PlayerAst::Implicit;
+    let (_, tokens) = primitives::parse_prefix(tokens, primitives::kw("choose"))?;
     let (_, rest) = primitives::parse_prefix(tokens,
         primitives::phrase(&["a", "kind", "of", "counter"]))?;
-    let (player_choice, rest) = if let Some((_, tail)) = primitives::parse_prefix(rest, primitives::phrase(&["at", "random"])) {
-        (false, tail)
-    } else { (true, rest) };
+    let player_choice = false;
+    let (_, rest) = primitives::parse_prefix(rest, primitives::phrase(&["at", "random"]))?;
     let from = rest.windows(2).position(|pair| {
         pair[0].matches_word("from") && pair[1].matches_word("among")
     })?;
@@ -409,9 +388,6 @@ pub(super) fn open(
     let (kind_source, for_each) = if let Some(choice) = random_kind_choice(choice) {
         random_kinds = Some(choice);
         (ObjectFilter::default(), None)
-    } else if let Some((filter, choice)) = for_each_fixed_kind_choice(choice) {
-        random_kinds = Some(choice);
-        (ObjectFilter::default(), Some(filter))
     } else if let Some(kind_source) = kind_source(choice) {
         (kind_source, None)
     } else if let Some(for_each) = for_each_kind_source(choice) {

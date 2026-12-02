@@ -1,15 +1,5 @@
-mod named_activation_costs;
-mod conditional_copy_characteristics;
-mod transform_characteristics;
-mod casting_announcement_payments;
-pub(crate) use casting_announcement_payments::read as parse_casting_announcement_program_line;
 use crate::word_primitives::WordWindows as _;
 mod characteristic_assertions;
-mod spell_resolution_destination;
-pub(crate) use spell_resolution_destination::opens_spell_resolution_destination_program_line;
-use spell_resolution_destination::parse_spell_resolution_destination_program_line;
-mod intrinsic_immediate_actions;
-mod named_action_token_grants;
 mod reminder_definitions;
 
 /// "This creature can't be blocked by creatures with power 2 or greater as
@@ -47,7 +37,6 @@ mod conditional_attack_requirement;
 pub use conditional_attack_requirement::parse_conditional_attack_requirement_line;
 pub use combat_requirements::{
     parse_self_combat_requirement_line, parse_combat_requirement_static_line,
-    parse_subject_must_be_blocked_if_able_line,
     parse_source_must_be_blocked_by_exactly_one_line,
     parse_source_must_be_blocked_by_at_least_line,
     parse_source_owned_flying_block_limit_line,
@@ -59,7 +48,6 @@ mod alternative_prices;
 mod enters_tapped_untap_conjunction;
 mod echo_cost_alternative;
 mod optional_cost_alternative;
-mod named_casting_price_reduction;
 mod commander_tax_life;
 mod costs_replacements_and_permissions;
 pub use alternative_prices::parse_independent_alternative_price_line;
@@ -69,7 +57,7 @@ pub use damage_redirection::parse_scoped_damage_redirection_line;
 pub(crate) use damage_redirection::redirection_recipient_filters;
 mod life_change_replacements;
 mod event_instead_replacements;
-pub use event_instead_replacements::{parse_if_event_would_happen_instead_line,parse_timed_event_replacement_program,parse_resolving_spell_replacement_program};
+pub use event_instead_replacements::{parse_if_event_would_happen_instead_line,parse_timed_event_replacement_program};
 mod event_amount_replacements;
 pub use event_amount_replacements::{
     parse_damage_life_floor_static_line, parse_damage_removes_all_counters_line,
@@ -78,15 +66,13 @@ pub use event_amount_replacements::{
     parse_you_may_look_at_additional_cards_each_time_line,
 };
 mod prevention_follow_ups;
-pub use damage_prevention::{parse_per_turn_damage_prevention_line, parse_filtered_damage_prevention_line, parse_permanent_self_damage_prevention_line, parse_persistent_filtered_damage_prevention_line, parse_shared_color_pair_damage_prevention_line};
+pub use damage_prevention::{parse_filtered_damage_prevention_line, parse_permanent_self_damage_prevention_line, parse_persistent_filtered_damage_prevention_line, parse_shared_color_pair_damage_prevention_line};
 pub use life_change_replacements::parse_if_you_would_gain_life_replacement_line;
 pub use prevention_follow_ups::{
     parse_prevention_amount_follow_up_line, parse_prevention_proposed_amount_follow_up_line,
 };
 mod leading_conditional_sentence_chain;
 mod devour_quality;
-mod designated_ability_inheritance;
-pub use designated_ability_inheritance::parse_designated_ability_inheritance_line;
 mod granted_encore;
 pub use granted_encore::parse_granted_encore_line;
 mod commander_ninjutsu;
@@ -101,12 +87,6 @@ pub use granted_casting_keywords::{
     parse_granted_madness_line,
 };
 mod granted_spell_keywords;
-mod reveal_action_offer;
-pub use reveal_action_offer::parse_reveal_action_offer_line;
-mod recipient_optional_spell_cost;
-pub use recipient_optional_spell_cost::parse_recipient_optional_spell_cost_line;
-mod card_creation_replacement;
-pub use card_creation_replacement::parse_card_creation_replacement_line;
 mod domain_landwalk;
 pub use domain_landwalk::parse_domain_landwalk_line;
 pub use granted_spell_keywords::{
@@ -122,8 +102,6 @@ mod filtered_lure;
 pub use filtered_lure::parse_filtered_creatures_able_to_block_source_line;
 mod each_player_land_plays;
 mod first_spell_permissions;
-mod event_projection;
-pub use event_projection::{parse_trigger_event_projection_line, parse_phase_boundary_player_action_line};
 mod block_as_though_untapped;
 pub use block_as_though_untapped::parse_can_block_as_though_untapped_line;
 pub use first_spell_permissions::{
@@ -867,7 +845,6 @@ fn static_ability_rule_head_hints(rule_id: RuleId) -> Vec<StaticAbilityLineHeadH
         "parse_attacking_player_chooses_blocks_line" => {
             vec![StaticAbilityLineHeadHint::Pair("the", "attacking")]
         }
-        "parse_per_turn_damage_prevention_line" => vec![StaticAbilityLineHeadHint::Single("prevent")],
         "parse_prevent_all_damage_to_you_line" | "parse_permanent_self_damage_prevention_line"
         | "parse_persistent_filtered_damage_prevention_line"
         | "parse_shared_color_pair_damage_prevention_line" => {
@@ -950,7 +927,6 @@ fn static_ability_rule_head_hints(rule_id: RuleId) -> Vec<StaticAbilityLineHeadH
         ],
         "parse_player_may_cast_spells_free_and_flash_line" => vec![
             StaticAbilityLineHeadHint::Pair("any", "player"),
-            StaticAbilityLineHeadHint::Pair("enchanted", "player"),
             StaticAbilityLineHeadHint::Pair("you", "may"),
         ],
         "parse_you_may_cast_exile_counter_cards_with_mana_permission_line" => vec![
@@ -959,7 +935,6 @@ fn static_ability_rule_head_hints(rule_id: RuleId) -> Vec<StaticAbilityLineHeadH
             StaticAbilityLineHeadHint::Single("during"),
             StaticAbilityLineHeadHint::Pair("during", "your"),
         ],
-        "parse_trigger_event_projection_line" | "parse_phase_boundary_player_action_line" => Vec::new(),
         "parse_can_block_as_though_untapped_line" => vec![
             StaticAbilityLineHeadHint::Single("tapped"),
             StaticAbilityLineHeadHint::Pair("tapped", "creatures"),
@@ -1213,9 +1188,6 @@ fn static_ability_rule_head_hints(rule_id: RuleId) -> Vec<StaticAbilityLineHeadH
             StaticAbilityLineHeadHint::Single("equipped"),
             StaticAbilityLineHeadHint::Single("fortified"),
         ],
-        "parse_reveal_action_offer_line" => vec![StaticAbilityLineHeadHint::Single("as"), StaticAbilityLineHeadHint::Pair("as", "you")],
-        "parse_recipient_optional_spell_cost_line" => vec![StaticAbilityLineHeadHint::Single("as"), StaticAbilityLineHeadHint::Pair("as", "an")],
-        "parse_card_creation_replacement_line" => vec![StaticAbilityLineHeadHint::Single("if")],
         _ => match static_keyword_shapes::parse_rule_id_head(rule_id.as_str()) {
             Some("ward") => vec![StaticAbilityLineHeadHint::Single("ward")],
             Some("skulk") => vec![StaticAbilityLineHeadHint::Single("skulk")],
@@ -1683,9 +1655,6 @@ fn parse_optional_tap_power_granted_policy(tokens:&[OwnedLexToken])->Result<Opti
 
 fn static_ability_ast_line_rules() -> &'static [StaticAbilityLineRuleDef] {
     static RULES: &[StaticAbilityLineRuleDef] = &[
-        single_static_ability_ast_rule!(parse_reveal_action_offer_line),
-        single_static_ability_ast_rule!(parse_recipient_optional_spell_cost_line),
-        single_static_ability_ast_rule!(parse_card_creation_replacement_line),
         multi_static_ability_ast_passthrough_rule!(
             parse_play_permission_with_additional_cast_cost_line
         ),
@@ -1706,7 +1675,6 @@ fn static_ability_ast_line_rules() -> &'static [StaticAbilityLineRuleDef] {
         single_static_ability_ast_rule!(parse_damage_doubling_mana_value_marker_line),
         single_static_ability_ast_rule!(parse_conditional_source_spell_keyword_line),
         single_static_ability_ast_rule!(parse_affinity_cost_reduction_line),
-        single_static_ability_ast_passthrough_rule!(parse_source_setup_program_line),
         single_static_ability_ast_rule!(parse_pregame_begin_on_battlefield_line),
         single_static_ability_ast_rule!(parse_pregame_mulligan_redraw_line),
         single_static_ability_ast_rule!(parse_pregame_exile_drafted_cards_line),
@@ -1740,8 +1708,6 @@ fn static_ability_ast_line_rules() -> &'static [StaticAbilityLineRuleDef] {
         single_static_ability_ast_passthrough_rule!(parse_lose_game_replacement_line),
         single_static_ability_ast_rule!(parse_if_controller_would_counter_exile_and_play_line),
         single_static_ability_ast_rule!(parse_keyword_action_replacement_line),
-        single_static_ability_ast_rule!(parse_named_action_payment_alternative_line),
-        single_static_ability_ast_rule!(parse_optional_spell_cost_grant_line),
         single_static_ability_ast_infallible_rule!(parse_static_text_marker_line),
         multi_static_ability_ast_rule!(parse_enters_tapped_with_choose_color_line),
         single_static_ability_ast_rule!(parse_damage_not_removed_cleanup_line),
@@ -1755,7 +1721,6 @@ fn static_ability_ast_line_rules() -> &'static [StaticAbilityLineRuleDef] {
             parse_prevent_damage_to_source_put_counters_line
         ),
         single_static_ability_ast_rule!(parse_prevent_damage_to_you_from_source_filter_line),
-        single_static_ability_ast_rule!(parse_per_turn_damage_prevention_line),
         single_static_ability_ast_rule!(parse_filtered_damage_prevention_line),
         single_static_ability_ast_rule!(parse_permanent_self_damage_prevention_line),
         single_static_ability_ast_rule!(parse_persistent_filtered_damage_prevention_line),
@@ -2045,8 +2010,6 @@ fn static_ability_ast_line_rules() -> &'static [StaticAbilityLineRuleDef] {
         single_static_ability_ast_passthrough_rule!(
             parse_source_can_block_shadow_as_though_no_shadow_line
         ),
-        single_static_ability_ast_passthrough_rule!(parse_phase_boundary_player_action_line),
-        single_static_ability_ast_rule!(parse_trigger_event_projection_line),
         single_static_ability_ast_passthrough_rule!(parse_can_block_as_though_untapped_line),
         single_static_ability_ast_passthrough_rule!(
             parse_attached_prevent_all_damage_dealt_to_and_by_attached_line
@@ -2150,7 +2113,6 @@ fn static_ability_ast_line_rules() -> &'static [StaticAbilityLineRuleDef] {
         single_static_ability_ast_rule!(parse_enters_tapped_line),
         multi_static_ability_ast_rule!(parse_additional_land_play_line),
         single_static_ability_ast_rule!(parse_devour_quality_line),
-        multi_static_ability_ast_rule!(parse_designated_ability_inheritance_line),
         single_static_ability_ast_rule!(parse_granted_encore_line),
         single_static_ability_ast_rule!(parse_commander_ninjutsu_line),
         single_static_ability_ast_rule!(parse_each_player_additional_land_play_line),
@@ -2179,8 +2141,6 @@ fn static_ability_ast_line_rules() -> &'static [StaticAbilityLineRuleDef] {
             parse_attached_all_creatures_able_to_block_line
         ),
         single_static_ability_ast_rule!(parse_activated_abilities_cant_be_activated_line),
-        multi_static_ability_ast_rule!(parse_subject_must_be_blocked_if_able_line),
-        single_static_ability_ast_rule!(parse_spell_resolution_destination_program_line),
         multi_static_ability_ast_rule!(parse_cant_clauses),
         single_static_ability_ast_rule!(parse_granted_casting_keyword_line),
         single_static_ability_ast_rule!(parse_granted_spell_keyword_line),
@@ -2698,8 +2658,6 @@ fn parse_source_attacks_player_each_combat_line(
     }]))
 }
 
-mod copy_source_replacement;
-
 pub fn parse_static_ability_ast_line_lexed(
     tokens: &[OwnedLexToken],
 ) -> Result<Option<Vec<StaticAbilityAst>>, CardTextError> {
@@ -2724,7 +2682,6 @@ pub fn parse_static_ability_ast_line_lexed(
 fn parse_static_ability_ast_line_lexed_unbound(
     tokens: &[OwnedLexToken],
 ) -> Result<Option<Vec<StaticAbilityAst>>, CardTextError> {
-    if let Some(ability) = copy_source_replacement::read(tokens)? {return Ok(Some(vec![ability]));}
     // "<filter> enter face down." (CR 708): a complete filtered entry
     // replacement whose open-ended subject has no fixed line head. The reader
     // owns its optional reminder and rejects any other tail.
@@ -2737,23 +2694,8 @@ fn parse_static_ability_ast_line_lexed_unbound(
             return Ok(Some(vec![ability.into()]));
         }
     }
-    // This exact source-owned payment prohibition must reach the same typed
-    // reader in quoted/token abilities as at a card's top level. A broad
-    // negated-object restriction does not own its trailing payment qualifier.
-    if let Some(ability)=crate::consumer_mana::named_tap_prohibition_ability(tokens) {
-        return Ok(Some(vec![ability.into()]));
-    }
-    if let Some(ability) = transform_characteristics::parse(tokens) {
-        return Ok(Some(vec![StaticAbilityAst::Static(ability)]));
-    }
-    if let Some(ability) = named_action_token_grants::parse(tokens)? { return Ok(Some(vec![ability])); }
-    if let Some(ability) = named_activation_costs::read(tokens)? { return Ok(Some(vec![StaticAbilityAst::Static(ability)])); }
-    if let Some(abilities) = intrinsic_immediate_actions::parse_casting_grant(tokens)? { return Ok(Some(abilities)); }
-    if let Some(abilities) = intrinsic_immediate_actions::parse(tokens)? { return Ok(Some(abilities)); }
-    if let Some(ability) = named_casting_price_reduction::parse(tokens)? {return Ok(Some(vec![ability.into()]));}
     if let Some(ability) = optional_cost_alternative::parse(tokens)? {return Ok(Some(vec![ability.into()]));}
     if let Some(abilities) = reminder_definitions::parse(tokens) { return Ok(Some(abilities)); }
-    if let Some(abilities)=casting_announcement_payments::read(tokens)? {return Ok(Some(abilities));}
     // An otherwise branch may change its subject from the attachment's
     // creature to the attachment itself. Keep both sentences under one owner.
     if let Some(abilities) = parse_as_long_as_attached_otherwise_source_keyword_line(tokens)? {
@@ -2842,23 +2784,6 @@ fn bind_that_card_to_library_top(tokens: &[OwnedLexToken], abilities: &mut [Stat
 fn parse_static_ability_ast_line_lexed_committed(
     tokens: &[OwnedLexToken],
 ) -> Result<Option<Vec<StaticAbilityAst>>, CardTextError> {
-    // Optional additional target count is an ordinary target-choice modifier.
-    let words = crate::lexer::token_word_refs(tokens);
-    if words.starts_with(&["as","you","choose","targets","for"]) {
-        if let Some(comma) = tokens.iter().position(OwnedLexToken::is_comma) {
-            let tail = crate::lexer::token_word_refs(&tokens[comma+1..]);
-            if let ["choose","up","to",number,"additional",noun] = tail.as_slice()
-                && matches!(*noun,"target"|"targets")
-                && let Some(amount) = crate::util::parse_number_word_u32(number)
-            {
-                let start = crate::lexer::TokenWordView::new(tokens).token_index_after_words(5).unwrap();
-                let filter = crate::object_filters::parse_object_filter_lexed(&tokens[start..comma],false)?;
-                crate::word_claims::claim_tokens(&tokens[..start]);
-                crate::word_claims::claim_tokens(&tokens[comma..]);
-                return Ok(Some(vec![StaticAbilityAst::Static(StaticAbility::additional_spell_targets(filter,amount))]));
-            }
-        }
-    }
     // A quoted static ability in a trigger's effect belongs to the created
     // object. Reject the outer trigger before any conditional-anthem probe
     // can mistake that quoted predicate for the whole line's predicate.
@@ -5101,9 +5026,6 @@ fn parse_static_ability_ast_line_lexed_single_without_leading_condition(
     if let Some(abilities) = parse_soulbond_shared_line(tokens)? {
         return Ok(Some(abilities));
     }
-    if let Some(ability) = transform_characteristics::parse(tokens) {
-        return Ok(Some(vec![StaticAbilityAst::Static(ability)]));
-    }
     if let Some(ability) = parse_counters_remain_across_zone_changes_line(tokens) {
         return Ok(Some(vec![StaticAbilityAst::Static(ability)]));
     }
@@ -6852,18 +6774,6 @@ pub fn parse_source_land_is_chosen_type_line(
 pub fn parse_attached_is_copy_of_chosen_object_line(
     tokens: &[OwnedLexToken],
 ) -> Result<Option<StaticAbility>, CardTextError> {
-    let words = crate::lexer::token_word_refs(crate::util::trim_edge_punctuation_tokens(tokens));
-    if let ["enchanted" | "equipped", "creature" | "permanent", "is", "a", "copy", "of", "this", "permanent" | "card" | "enchantment" | "aura", tail @ ..] = words.as_slice() {
-        let retain_original_types = match tail {
-            [] => false,
-            ["except", "for", "its", "types"]
-            | ["except", "for", "its", "types", "supertypes", "and", "subtypes"]
-            | ["except", "for", "its", "card", "types", "supertypes", "and", "subtypes"] => true,
-            _ => return Ok(None),
-        };
-        crate::word_claims::claim_tokens(tokens);
-        return Ok(Some(StaticAbility::attached_is_copy_of_source(retain_original_types)));
-    }
     if !crate::grammar::abilities::is_attached_is_copy_of_chosen_object_line_lexed(tokens) {
         return Ok(None);
     }
@@ -8938,11 +8848,6 @@ pub fn parse_enter_as_copy_as_enters_line(
                 copy_followups.push(ironsmith_core::EnterAsCopyFollowup::RetainEmbalmCharacteristics);
                 None
             } else { exception_tokens };
-            let exception_tokens=if let Some(tokens)=exception_tokens {
-                if let Some(exception)=conditional_copy_characteristics::read(tokens)? {
-                    copy_followups.push(exception);None
-                } else {Some(tokens)}
-            } else {None};
             if let Some(exception_tokens) = exception_tokens {
                 let exception = keyword_static_lines::parse_copy_exception_tokens(exception_tokens)
                     .ok_or_else(|| {
@@ -10752,10 +10657,6 @@ fn parse_conjoined_this_spell_cost_condition(tokens: &[OwnedLexToken]) -> Option
     None
 }
 
-/// The per-controller history label a Subroutine's run records (custom CR
-/// 303.9b); the engine's run-next-program action writes the same label.
-pub const SUBROUTINE_RUN_ACTION: &str = ironsmith_core::SUBROUTINE_RUN_ACTION;
-
 pub fn parse_trailing_this_spell_cost_condition(
     remaining_tokens: &[OwnedLexToken],
     clause_words: &[&str],
@@ -10789,28 +10690,6 @@ pub fn parse_trailing_this_spell_cost_condition(
                 condition: bind_static_condition_predicate(condition)
                     .ok_or_else(|| CardTextError::ParseError(display.clone()))?,
                 display,
-            },
-        ));
-    }
-    // "if a Subroutine ran under your control this turn" (custom CR 303.9b,
-    // 701.81a): a Subroutine you controlled ran as you ran a program.
-    if crate::word_primitives::parse_sequence_suffix(
-        &remaining_words,
-        &["if", "a", "subroutine", "ran", "under", "your", "control", "this", "turn"],
-    ) {
-        crate::word_claims::claim_words(&remaining_words[remaining_words.len() - 9..]);
-        return Ok(Some(
-            crate::static_abilities::ThisSpellCostCondition::ConditionExpr {
-                condition: crate::ConditionExpr::ValueComparison {
-                    left: crate::effect::Value::PlayerNamedActionCount {
-                        player: crate::target::PlayerFilter::You,
-                        label: SUBROUTINE_RUN_ACTION.to_string(),
-                        window: ironsmith_core::value_model::PlayerActionWindow::ThisTurn,
-                    },
-                    operator: ironsmith_core::effect_model::ValueComparisonOperator::GreaterThan,
-                    right: crate::effect::Value::Fixed(0),
-                },
-                display: "if a Subroutine ran under your control this turn".to_string(),
             },
         ));
     }
@@ -11168,50 +11047,16 @@ pub(crate) fn parse_untapped_attachment_control_protection(tokens: &[OwnedLexTok
 }
 
 
-/// The header owns only setup timing/source zone; ordinary effect readers own
-/// all choices, moves, status changes and references in the body.
-fn parse_source_setup_program_line(tokens: &[OwnedLexToken]) -> Result<Option<StaticAbilityAst>, CardTextError> {
-    let prefix = ["before", "the", "game", "begins", "while", "this", "card", "is", "in", "the", "command", "zone"];
-    let words = crate::lexer::token_word_refs(tokens);
-    if !words.starts_with(&prefix) { return Ok(None); }
-    let mut seen = 0;
-    let mut body_at = 0;
-    for (index, token) in tokens.iter().enumerate() {
-        if token.kind == crate::lexer::TokenKind::Word { seen += 1; }
-        if seen == prefix.len() { body_at = index + 1; break; }
-    }
-    while tokens.get(body_at).is_some_and(|token| token.kind == crate::lexer::TokenKind::Comma) { body_at += 1; }
-    let mut body = &tokens[body_at..];
-    let mut remember_moved_card = false;
-    let sentences = crate::lexer::split_lexed_sentences(body);
-    if let Some(last) = sentences.last()
-        && crate::lexer::token_word_refs(last) == ["remember", "the", "moved", "card", "as", "the", "chosen", "card"]
-    {
-        remember_moved_card = true;
-        let end = body.iter().position(|token| std::ptr::eq(token, &last[0])).unwrap_or(body.len());
-        body = &body[..end];
-    }
-    let effects = super::clause_support::parse_effect_sentences_lexed(body)?;
-    crate::word_claims::claim_tokens(tokens);
-    Ok(Some(StaticAbilityAst::SourceSetupProgram { source_zone: crate::zone::Zone::Command,
-        effects, remember_moved_card, display: render_token_slice(tokens) }))
-}
-
-/// A shared choice rule is authored independently of the externally invoked
-/// program body. The event and eligible-source predicates use ordinary readers.
+/// "As <event>, trigger each triggered ability with keyword <K> from
+/// <sources>": an official triggered keyword's identity, emitted by the
+/// creation-keyword bridge. The event and source predicates use ordinary
+/// readers.
 fn parse_trigger_class_event_choice_line(tokens:&[OwnedLexToken])
  ->Result<Option<crate::model::CompilerStaticAbilityCore>,CardTextError> {
  let tokens=crate::util::trim_edge_punctuation_tokens(tokens);
  if !tokens.first().is_some_and(|token|token.is_word("as")) {return Ok(None);}
  let Some(comma)=tokens.iter().position(OwnedLexToken::is_comma) else {return Ok(None);};
  let tail=&tokens[comma+1..];let view=crate::lexer::TokenWordView::new(tail);let words=view.word_refs();
- if words.starts_with(&["trigger","each","externally","triggered","ability","named"])
-  && (words.ends_with(&["of","the","event","source"])||words.ends_with(&["of","the","event","arrival"])) && words.len()>10 {
-  let class=words[6..words.len()-4].join(" ");
-  let event=crate::activation_and_restrictions::parse_trigger_clause_lexed(&tokens[1..comma])?;
-  crate::word_claims::claim_tokens(&tokens[..1]);crate::word_claims::claim_tokens(tail);
-  return Ok(Some(crate::model::CompilerStaticAbilityCore::trigger_class_event_choice(class,event,None,true,words.last()==Some(&"arrival"),u32::MAX,false,true,true)));
- }
  // Official triggered keyword identity is semantic program metadata, never
  // inferred from a presentation label or resemblance of the child effects.
  if words.starts_with(&["trigger","each","triggered","ability","with","keyword"])
@@ -11228,21 +11073,5 @@ fn parse_trigger_class_event_choice_line(tokens:&[OwnedLexToken])
   crate::word_claims::claim_tokens(&tokens[..1]);crate::word_claims::claim_tokens(&tail[..source_token]);
   return Ok(Some(rule));
  }
- let caused_by_event=words.first()==Some(&"trigger");
- let (optional,count_at)=if words.get(1..3)==Some(&["up","to"]) && matches!(words.first(),Some(&"select"|&"trigger")) {(true,3)}
-  else if matches!(words.first(),Some(&"select"|&"trigger")) {(false,1)} else {return Ok(None);};
- let Some(maximum)=words.get(count_at).and_then(|word|crate::util::parse_number_word_u32(word)) else {return Ok(None);};
- let start=count_at+1;
- if words.get(start..start+2)!=Some(&["externally","triggered"]) || !matches!(words.get(start+2),Some(&"ability"|&"abilities")) || words.get(start+3)!=Some(&"named") {return Ok(None);}
- let Some(from)=words.iter().enumerate().skip(start+4).find_map(|(index,word)|(*word=="from").then_some(index)) else {return Ok(None);};
- if from==start+4 {return Ok(None);}
- let class=words[start+4..from].join(" ");
- let (include_event_source,source_start)=if words.get(from+1..from+5)==Some(&["the","event","source","or"]) {(true,from+5)} else {(false,from+1)};
- let Some(source_token)=view.token_start_indices().get(source_start).copied() else {return Ok(None);};
- let mut sources=crate::object_filters::parse_object_filter(&tail[source_token..],false)?;
- if sources.zone.is_none(){sources.zone=Some(crate::zone::Zone::Battlefield);}
- let event=crate::activation_and_restrictions::parse_trigger_clause_lexed(&tokens[1..comma])?;
- crate::word_claims::claim_tokens(&tokens[..1]);
- crate::word_claims::claim_tokens(&tail[..source_token]);
- Ok(Some(crate::model::CompilerStaticAbilityCore::trigger_class_event_choice(class,event,Some(sources),include_event_source,false,maximum,optional,false,caused_by_event)))
+ Ok(None)
 }

@@ -7,26 +7,6 @@ use super::super::grammar::structure;
 use super::*;
 use crate::model::ast::{EffectAst, StaticAbilityAst};
 
-/// Instruction colons cannot become activation-price delimiters. Inspect only
-/// the first unquoted colon; an actual earlier activation price keeps ownership.
-fn has_bounded_header(tokens: &[OwnedLexToken]) -> bool {
-    if tokens.first().is_some_and(|token| token.is_any_word(&["when", "whenever", "at"])) { return false; }
-    let mut start = 0;
-    for (index, kind) in crate::grammar::effects::control_flow::instruction_delimiters(tokens) {
-        if kind == TokenKind::Period { start = index + 1; continue; }
-        let header = &tokens[start..index];
-        let words = crate::lexer::parser_token_word_refs(header);
-        let Some(operand) = words.strip_suffix(&["do", "the", "following"]) else { return false };
-        let bracketed = tokens.get(index + 1).is_some_and(|t| t.kind == TokenKind::LBracket);
-        return operand.starts_with(&["with", "x", "equal", "to"])
-            || operand.starts_with(&["for", "each"])
-            || operand.contains(&"unless")
-            || bracketed && (operand.is_empty() || operand.first() == Some(&"if")
-                && header.len() >= 4 && header[header.len() - 4].kind == TokenKind::Comma);
-    }
-    false
-}
-
 fn probe_is_static_ability_line(tokens: &[OwnedLexToken]) -> bool {
     matches!(
         crate::word_claims::probe_only(|| {
@@ -120,30 +100,10 @@ fn join_statement_parse_sentence_group(sentences: &[Vec<OwnedLexToken>]) -> Vec<
 pub(super) fn recognize_statement_line(
     line: &PreprocessedLine,
 ) -> Result<Option<RecognizedStatementLine>, CardTextError> {
-    // Named/labeled and other direct entrypoints call this recognizer
-    // without traversing the statement line-family guards. Keep ownership
-    // here too: only a complete durationless passive rule declines.
-    if crate::grammar::activation_restrictions::parse_filtered_unpreventability(&line.tokens).is_some() {
-        return Ok(None);
-    }
-    // A colon after a typed repeat header separates a bounded process body;
-    // it is an instruction delimiter rather than an activation-cost colon.
-    let words = crate::lexer::parser_token_word_refs(&line.tokens);
     // A quantified participant is a scope, not a standalone nominal clause.
     let optional_participant = crate::grammar::effects::for_each_shapes::parse_participant_clause_shape(&line.tokens)
         .is_some_and(|shape| !shape.participant_is_actor && crate::lexer::parser_token_word_refs(shape.inner_tokens).starts_with(&["you", "may"]));
-    if optional_participant || crate::effect_sentences::has_optional_quoted_cost(&line.tokens)
-        || (has_bounded_header(&line.tokens)
-        || words.starts_with(&["repeat", "the", "following", "process"])
-        // "Return target spell ... . If you controlled it, perform the
-        // catalyze action as follows: ...": the colon closes a named-action
-        // program header, never an activation cost.
-        || line.tokens.iter().position(|token| token.kind == TokenKind::Colon).is_some_and(|colon| {
-            crate::lexer::parser_token_word_refs(&line.tokens[..colon]).ends_with(&["action", "as", "follows"])
-                && line.tokens[..colon].iter().any(|token| token.kind == TokenKind::Period)
-        })
-        || words.starts_with(&["perform", "the"]) && (words.windows(3).any(|part| part == ["action", "as", "follows"]) || words.windows(2).any(|part| part == ["action", "on"]) && words.windows(2).any(|part| part == ["as", "follows"]) || words.windows(6).any(|part| part == ["tokens", "created", "this", "way", "as", "follows"]) || words.windows(8).any(|part| part == ["tokens", "created", "this", "way", "if", "any", "are", "created"]) || words.windows(4).any(|part| part == ["following", "cost", "is", "paid"])))
-        && line.tokens.iter().any(|token| token.kind == TokenKind::Colon)
+    if optional_participant
     {
         let effects = parse_effect_sentences_committing_loss_on_success(&line.tokens)?;
         return Ok(Some(RecognizedStatementLine {
@@ -1500,23 +1460,3 @@ mod tests {
 #[path = "statement_recognition_numeric_owner_tests.rs"]
 mod numeric_owner_tests;
 
-#[cfg(test)]
-mod quantified_colon_regressions {
-    use super::*;
-    #[test]
-    fn quantified_instruction_after_previous_sentence_keeps_statement_ownership() {
-        let tokens = crate::lexer::lex_line("Exile all cards from your graveyard. For each card exiled this way, you may do the following: draw a card.", 0).unwrap();
-        assert!(has_bounded_header(&tokens));
-        let activation = crate::lexer::lex_line("{2}: For each card exiled this way, you may do the following: draw a card.", 0).unwrap();
-        assert!(!has_bounded_header(&activation));
-    }
-
-    #[test]
-    fn quoted_activation_colon_does_not_hide_a_later_instruction() {
-        let tokens = crate::lexer::lex_line(
-            r#"Target creature gains "{T}: Draw a card." until end of turn. With X equal to your devotion to blue, do the following: draw X cards."#,
-            0,
-        ).unwrap();
-        assert!(has_bounded_header(&tokens));
-    }
-}

@@ -44,7 +44,6 @@ pub enum CardCreationSelectionAst {
 
 #[derive(Debug, Clone, PartialEq, TagKeyWalk)]
 pub enum EffectAst {
-    CreateLinkedFaceToken { required_subtype: Subtype, attached_to: TargetAst },
     /// Permissions: see [`PermissionEffectAst`].
     Permissions(PermissionEffectAst),
     /// Conditionals: see [`ConditionalEffectAst`].
@@ -122,8 +121,6 @@ pub enum EffectAst {
     /// "Creatures it was blocking that had become blocked by only this
     /// creature this combat become unblocked." (Ydwen Efreet)
     UnblockSoleBlockedAttackers(ironsmith_core::UnblockSoleBlockedAttackersEffect),
-    /// One reusable physical battlefield-component merge operation.
-    MergePermanents(ironsmith_core::MergePermanentsEffect),
     /// "Until end of turn, any time you could activate a mana ability, you may
     /// pay 1 life. If you do, add {C}." (Channel): a player-owned mana ability
     /// for the rest of the turn (CR 605.1a).
@@ -158,7 +155,6 @@ pub enum EffectAst {
     /// "the last red instant or sorcery spell that dealt damage to you this
     /// turn": tags that damage source's event-time snapshot.
     TagLastDamageSource(ironsmith_core::TagLastDamageSourceEffect),
-    LinkObjectsToGroup(ironsmith_core::LinkObjectsToGroupEffect),
     /// "You choose how each player votes this turn." (Illusion of Choice).
     ControlVotesThisTurn,
     /// "This ability still resolves if its target becomes illegal."
@@ -364,9 +360,6 @@ pub enum EffectAst {
         value: Value,
         effects: Vec<EffectAst>,
     },
-    /// None denotes the existing iteration object's stable binding, independent
-    /// of a later choice made inside that iteration.
-    LinkExiledCards { cards: Option<TargetAst>, host: TargetAst, relationship: String },
     /// Real cards come from the caller's explicit definition pool. The opaque
     /// optional action label composes an ordinary named-operation boundary.
     CreateCards {

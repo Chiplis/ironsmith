@@ -417,15 +417,6 @@ fn parse_unquoted_token_dynamic_power_toughness(
     while index<tokens.len() {
         let token=&tokens[index];
         if token.kind==TokenKind::Quote {
-            // A quoted ability designation is the literal operand of the
-            // entry reference, not an independently granted token rule.
-            let designation=!in_quote && index>=5 && tokens[index-5..index].iter()
-                .zip(["by","its","ability","with","designation"])
-                .all(|(token,word)|token.is_word(word));
-            if designation {
-                let close=(index+1..tokens.len()).find(|end|tokens[*end].kind==TokenKind::Quote)?;
-                unquoted.extend_from_slice(&tokens[index..=close]);index=close+1;continue;
-            }
             in_quote=!in_quote;
         } else if !in_quote {unquoted.push(token.clone());}
         index+=1;
@@ -4807,21 +4798,5 @@ mod mixed_copy_identity_program_tests {
         let debug=format!("{abilities:?}");
         assert!(debug.contains("authored identity"));
         assert!(debug.contains("GainLife") && debug.contains("Draw"));
-    }
-}
-
-#[cfg(test)]
-mod producer_qualified_stat_literal_tests {
-    #[test]
-    fn designation_quotes_are_operands_but_printed_name_quotes_remain_opaque() {
-        let text="Create a black Zombie creature token with power equal to the power of the card exiled as this creature entered by its ability with designation \"doctor's star\" and toughness equal to the toughness of the card exiled as this creature entered by its ability with designation \"doctor's star\".";
-        let tokens=crate::lexer::lex_line(text,0).unwrap();
-        let (power,toughness)=super::parse_unquoted_token_dynamic_power_toughness(&tokens).unwrap();
-        let crate::effect::Value::TotalPower(power)=power else {panic!("wrong power")};
-        let crate::effect::Value::TotalToughness(toughness)=toughness else {panic!("wrong toughness")};
-        assert_eq!(power.tagged_constraints[0].tag.as_str(),"__entry_reference_exiled_by__:doctor's star");
-        assert_eq!(toughness.tagged_constraints[0].tag,power.tagged_constraints[0].tag);
-        let literal=crate::lexer::lex_line("Create a token named \"with power equal to the power of the card exiled as this creature entered and toughness equal to the toughness of the card exiled as this creature entered\".",0).unwrap();
-        assert!(super::parse_unquoted_token_dynamic_power_toughness(&literal).is_none());
     }
 }

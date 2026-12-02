@@ -1634,7 +1634,6 @@ fn lower_direct_clause_shape(
 }
 
 pub fn parse_effect_clause(tokens: &[OwnedLexToken]) -> Result<EffectAst, CardTextError> {
-    if let Some(effects)=crate::effect_sentences::object_group_instructions::parse(tokens)?{if let Some(effect)=effects.into_iter().next(){return Ok(effect)}}
     // Clause parsing is a public compiler boundary as well as an internal
     // sentence-parser stage. Lower-level callers and focused tests can enter
     parse_effect_clause_unstacked(tokens)

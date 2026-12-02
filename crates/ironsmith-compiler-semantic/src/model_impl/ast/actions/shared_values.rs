@@ -31,7 +31,6 @@ impl SubjectVerbActionAst {
                 | CharacteristicActionAst::BecomeMonarch
                 | CharacteristicActionAst::BecomeSaddledUntilEndOfTurn { .. }
                 | CharacteristicActionAst::ChangeText { .. }
-                | CharacteristicActionAst::RemoveOptionalTextFragment { .. }
                 | CharacteristicActionAst::SetCardTypes { .. }
                 | CharacteristicActionAst::SetColors { .. }
                 | CharacteristicActionAst::SetCreatureSubtypes { .. } => {}
@@ -180,8 +179,7 @@ impl SubjectVerbActionAst {
                     visit(amount)?;
                     visit(count)?;
                 }
-                KeywordActionAst::ActivateAbilityWithoutCosts { .. }
-                | KeywordActionAst::Adapt { .. }
+                KeywordActionAst::Adapt { .. }
                 | KeywordActionAst::Airbend { .. }
                 | KeywordActionAst::Amass { .. }
                 | KeywordActionAst::BecomeForetold { .. }
@@ -205,11 +203,8 @@ impl SubjectVerbActionAst {
                 | KeywordActionAst::Explore { .. }
                 | KeywordActionAst::Fight { .. }
                 | KeywordActionAst::FightIterated { .. }
-                | KeywordActionAst::FirstResolutionEachTurn { .. }
                 | KeywordActionAst::Goad { .. }
-                | KeywordActionAst::GrantExileControllerInspection { .. }
                 | KeywordActionAst::Learn
-                | KeywordActionAst::LinkPermanents { .. }
                 | KeywordActionAst::ManifestCardFromHand
                 | KeywordActionAst::ManifestDread
                 | KeywordActionAst::Meld { .. }
@@ -220,10 +215,8 @@ impl SubjectVerbActionAst {
                 | KeywordActionAst::PerformNamedAction { .. }
                 | KeywordActionAst::Prepare { .. }
                 | KeywordActionAst::Reconfigure { .. }
-                | KeywordActionAst::RecordSourceCollection { .. }
                 | KeywordActionAst::Regenerate { .. }
                 | KeywordActionAst::RegenerateAll { .. }
-                | KeywordActionAst::RememberOriginalMovementArrivals { .. }
                 | KeywordActionAst::ReturnUnblockedAttackerForCost
                 | KeywordActionAst::RingTemptsYou
                 | KeywordActionAst::RollPlanarDie
@@ -232,7 +225,6 @@ impl SubjectVerbActionAst {
                 | KeywordActionAst::Support { .. }
                 | KeywordActionAst::Suspect { .. }
                 | KeywordActionAst::TakeInitiative
-                | KeywordActionAst::TriggerAbilitiesByClass { .. }
                 | KeywordActionAst::TriggerAdditionalTime { .. }
                 | KeywordActionAst::UnlockRoomDoor
                 | KeywordActionAst::UnlockTargetRoomDoor { .. }

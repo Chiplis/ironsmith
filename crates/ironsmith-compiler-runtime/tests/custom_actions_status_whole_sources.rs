@@ -20,7 +20,6 @@ fn whole_family(family:&str,expected:usize){
  }}
  assert_eq!(count,expected,"complete corpus equation for {family}");assert!(errors.is_empty(),"{}",errors.join("\n"));
 }
-#[test]fn all30audition_sources_and_modifiers(){whole_family("audition",30)}
 #[test]fn all1autocrat_sources(){whole_family("autocrat",1)}
 #[test]fn all32collect_backing_sources_observers_and_prohibitions(){whole_family("collect backing",32)}
 #[test]fn all32judge_sources_actor_forms_and_consumers(){whole_family("judge",32)}

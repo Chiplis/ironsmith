@@ -1335,16 +1335,6 @@ pub(super) fn run_keyword_line_family(
     let rule = RuleId::new("keyword-line");
     // These whole-line definition readers are probes ahead of the ordinary
     // families: a line they can't read (or misread) keeps its usual owner.
-    // An external class heading owns the complete line. A generic effect
-    // bundle may otherwise claim only its imperative body (for example Draw),
-    // losing the ability heading and leaving its words unclaimed.
-    match crate::clause_support::parse_externally_triggered_line(&ctx.line.tokens) {
-        Ok(Some(parsed)) => return line_family_match(ctx, LineDispatchResult::single(RecognizedLine::Static(RecognizedStaticLine {
-            info:ctx.line.info.clone(),parse_tokens:ctx.line.tokens.clone(),chosen_option:None,parsed:Some(Box::new(parsed)),
-        }),ctx.idx+1)),
-        Err(error) => return line_family_error(ctx,RuleId::new("externally-triggered-ability"),error),
-        Ok(None) => {}
-    }
     // A triggered line keeps its trigger; its effect body reaches the same
     // described-bundle readers through trigger parsing.
     let leads_with_trigger = {
@@ -1366,29 +1356,6 @@ pub(super) fn run_keyword_line_family(
         return line_family_match(ctx, LineDispatchResult::single(RecognizedLine::Static(RecognizedStaticLine {
             info: ctx.line.info.clone(), parse_tokens: ctx.line.tokens.clone(), chosen_option: None,
             parsed: Some(Box::new(parsed)),
-        }), ctx.idx + 1));
-    }
-
-    // An as-cast program owns its typed payer/payment/failure declaration
-    // before the broad additional-cost family can split its followup into
-    // an unrelated resolution clause. The reader independently validates all
-    // operands and declines ordinary additional costs.
-    if let Some(abilities) = line_family_try!(ctx, rule,
-        crate::keyword_static::parse_casting_announcement_program_line(&ctx.line.info.source_tokens)) {
-        return line_family_match(ctx, LineDispatchResult::single(RecognizedLine::Static(RecognizedStaticLine {
-            info: ctx.line.info.clone(), parse_tokens: ctx.line.info.source_tokens.clone(), chosen_option: None,
-            parsed: Some(Box::new(LineAst::StaticAbilities(abilities))),
-        }), ctx.idx + 1));
-    }
-
-    // `You may pay an additional <cost> as you cast a spell. If you do, ...`
-    // grants an optional payment to each spell its controller casts. The
-    // broad additional-cost family would misread it as this card's own cost.
-    if let Some(ability) = line_family_try!(ctx, rule,
-        crate::keyword_static::parse_optional_spell_cost_grant_line(&ctx.line.tokens)) {
-        return line_family_match(ctx, LineDispatchResult::single(RecognizedLine::Static(RecognizedStaticLine {
-            info: ctx.line.info.clone(), parse_tokens: ctx.line.tokens.clone(), chosen_option: None,
-            parsed: Some(Box::new(LineAst::StaticAbilities(vec![crate::cards::builders::StaticAbilityAst::Static(ability)]))),
         }), ctx.idx + 1));
     }
 
@@ -1725,18 +1692,6 @@ pub(super) fn run_activation_line_family(
     ctx: &LineDispatchContext<'_>,
 ) -> ParseOutcome<LineDispatchResult> {
     let rule = RuleId::new("activated-line");
-    // "Return target spell ... . If you controlled it, perform the catalyze
-    // action as follows: ...": a sentence ends before the colon, which closes
-    // a named-action program header, never an activation cost.
-    if ctx.line.tokens.iter().position(|token| token.kind == crate::lexer::TokenKind::Colon).is_some_and(|colon| {
-        let head = crate::lexer::parser_token_word_refs(&ctx.line.tokens[..colon]);
-        // "... With X equal to that creature's power, do the following: [...]"
-        // (It's Alive!) likewise opens a bracketed program, not a cost.
-        (head.ends_with(&["action", "as", "follows"]) || head.ends_with(&["do", "the", "following"]))
-            && ctx.line.tokens[..colon].iter().any(|token| token.kind == crate::lexer::TokenKind::Period)
-    }) {
-        return ParseOutcome::NoMatch;
-    }
     if (!line_starts_with_lparen_token(ctx.line) || is_fully_parenthetical_line(ctx.line))
         && let Some((cost_tokens, effect_parse_tokens)) = split_label_prefix_lexed(&ctx.line.tokens)
             .filter(|(label, _, _)| is_named_ability_label(label.as_str()))
@@ -2342,13 +2297,6 @@ pub(super) fn run_statement_probe_line_family(
     ctx: &LineDispatchContext<'_>,
 ) -> ParseOutcome<LineDispatchResult> {
     let rule = RuleId::new("statement-probe");
-    // A complete durationless passive damage rule has no resolving action
-    // or duration to execute, even when printed on an instant or sorcery.
-    // Let its typed static production own the whole line. A timed suffix
-    // makes the complete shape fail, preserving ordinary spell effects.
-    if crate::grammar::activation_restrictions::parse_filtered_unpreventability(&ctx.line.tokens).is_some() {
-        return ParseOutcome::NoMatch;
-    }
     if line_family_claimed!(rule, run_keyword_line_family(ctx))
         || line_family_claimed!(rule, run_start_your_engines_line_family(ctx))
     {
@@ -2382,14 +2330,6 @@ pub(super) fn run_statement_probe_line_family(
         .is_some()
     {
         crate::parse_trace::event("statement-probe: declined for this-spell cost modifier");
-        return ParseOutcome::NoMatch;
-    }
-    // "If this spell was cast from your hand, instead of putting it into your
-    // graveyard as it resolves, exile it and ..." is a static terminal
-    // destination replacement with its continuation, also on an instant or
-    // sorcery; reading it as a resolution statement drops the replacement.
-    if crate::keyword_static::opens_spell_resolution_destination_program_line(&ctx.line.tokens) {
-        crate::parse_trace::event("statement-probe: declined for spell resolution destination");
         return ParseOutcome::NoMatch;
     }
     // A direct alternative-cast-cost sentence is a keyword line.  The broad
@@ -2712,13 +2652,6 @@ pub(super) fn run_statement_line_family(
     ctx: &LineDispatchContext<'_>,
 ) -> ParseOutcome<LineDispatchResult> {
     let rule = RuleId::new("statement-line");
-    // A complete durationless passive damage rule has no resolving action
-    // or duration to execute, even when printed on an instant or sorcery.
-    // Let its typed static production own the whole line. A timed suffix
-    // makes the complete shape fail, preserving ordinary spell effects.
-    if crate::grammar::activation_restrictions::parse_filtered_unpreventability(&ctx.line.tokens).is_some() {
-        return ParseOutcome::NoMatch;
-    }
     if is_this_spell_cost_modifier_line(ctx)
         || matches!(crate::keyword_static::parse_player_may_cast_spells_free_and_flash_line(
             &ctx.line.tokens), Ok(Some(_)))
@@ -2821,12 +2754,6 @@ pub(super) fn run_colon_nonactivation_statement_line_family(
     // This compatibility fallback must not re-advertise a different packet.
     if line_family_claimed!(rule, run_statement_probe_line_family(ctx))
         || line_family_claimed!(rule, run_activation_line_family(ctx)) {
-        return ParseOutcome::NoMatch;
-    }
-    // A complete static reading owns its colon too ("As you reveal this card
-    // ..., you may perform the <X> action ... as follows: [<program>]"). A
-    // failing static probe leaves the fallback available.
-    if matches!(run_static_line_family(ctx), ParseOutcome::Match(_)) {
         return ParseOutcome::NoMatch;
     }
 

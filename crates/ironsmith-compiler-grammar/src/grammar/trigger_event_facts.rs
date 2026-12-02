@@ -237,8 +237,6 @@ fn trigger_subject(trigger: &TriggerSpec) -> TriggerSubjectAst {
         | TriggerSpec::PermanentBecomesUntapped { filter, .. }
         | TriggerSpec::TurnedFaceUp(filter)
         | TriggerSpec::PermanentMutates(filter)
-        | TriggerSpec::PermanentTransformsFromNamedActivation {filter, ..}
-        | TriggerSpec::PermanentTransformsFromOwnNamedActivation {filter, ..}
         | TriggerSpec::PermanentTransforms(filter)
         | TriggerSpec::PermanentTransformsInto { filter, .. }
         | TriggerSpec::PlayerTurnsFaceUp { filter, .. }
@@ -269,7 +267,6 @@ fn trigger_subject(trigger: &TriggerSpec) -> TriggerSubjectAst {
             _ => TriggerSubjectAst::Source,
         },
         TriggerSpec::BecomesTargetedByAbilitySource { target, .. } => TriggerSubjectAst::Object(target.clone()),
-        TriggerSpec::CharacteristicGained(trigger) => TriggerSubjectAst::Object(trigger.filter.clone()),
         TriggerSpec::ControlChanged(trigger) => TriggerSubjectAst::Object(trigger.filter.clone()),
         TriggerSpec::AttachmentChangedToPlayer { recipient, .. } => TriggerSubjectAst::Player(recipient.clone()),
         TriggerSpec::SpellCast {
@@ -315,7 +312,6 @@ fn trigger_subject(trigger: &TriggerSpec) -> TriggerSubjectAst {
         | TriggerSpec::PlayerDrawsFirstCardInOwnDrawStep(player)
         | TriggerSpec::PlayerDrawsCard(player)
         | TriggerSpec::PlayerDrawsCardExceptFirstInDrawStep(player)
-        | TriggerSpec::PlayerDrawsCardOutsideOwnDrawStep(player)
         | TriggerSpec::PlayerGivesGift(player)
         | TriggerSpec::PlayerSearchesLibrary(player)
         | TriggerSpec::PlayerRollsResult { player, .. }

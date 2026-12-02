@@ -1,5 +1,3 @@
-#[path = "chosen_setup.rs"]
-mod chosen_setup;
 use crate::word_primitives::WordWindows as _;
 #[cfg(test)]
 use ironsmith_compiler::ParseCardText;
@@ -643,9 +641,6 @@ fn should_prefer_statement_before_static_for_nonpermanent_spell(
     preprocessed: &PreprocessedDocument,
     tokens: &[OwnedLexToken],
 ) -> bool {
-    if crate::grammar::activation_restrictions::parse_filtered_unpreventability(tokens).is_some() {
-        return false;
-    }
     let builder_has_nonpermanent_spell_type =
         preprocessed.card.card_types_ref().iter().any(|card_type| {
             matches!(
@@ -669,24 +664,6 @@ fn should_prefer_statement_before_static_for_nonpermanent_spell(
     let is_nonpermanent_spell =
         builder_has_nonpermanent_spell_type || metadata_has_nonpermanent_spell_type;
     if crate::grammar::abilities::is_shuffle_into_library_from_graveyard_line_lexed(tokens) {
-        return false;
-    }
-    // A terminal spell destination replacement with its continuation is a
-    // static ability of the spell itself (CR 614.1a, 608.2n), not a step of
-    // its resolution.
-    if crate::keyword_static::opens_spell_resolution_destination_program_line(tokens) {
-        return false;
-    }
-    // An unconditional definition of this card's own subtypes remains a
-    // static ability even on an instant or sorcery (CR 604.3). The broad
-    // statement classifier also recognizes type assignments; it must not
-    // turn this rules-text definition into an instruction on resolution.
-    let (subtype_definition, _) = crate::word_claims::speculative(|| {
-        crate::keyword_static::parse_subject_are_card_types_in_addition_to_their_other_types_line(tokens)
-    });
-    if matches!(subtype_definition, Ok(Some(ref abilities))
-        if !abilities.is_empty() && abilities.iter().all(|ability|
-            ability.characteristic_defining_subtypes().is_some())) {
         return false;
     }
     let is_effect_redirect =
@@ -1899,13 +1876,6 @@ fn source_alias_occurrence_is_rules_term_lexed(
     let matched_word = (end_word == start_word + 1)
         .then(|| pieces.get(start_word).map(|piece| piece.text))
         .flatten();
-
-    // A declared collection's grammar noun is not a short source alias.
-    // The registration header owns `collection with ...`, even if the card's
-    // abbreviated name happens to be Collection.
-    if matched_word == Some("collection") && next_word == Some("with") {
-        return true;
-    }
 
     // The anaphoric instruction qualifier is not a short source name.
     if matched_word == Some("way") && matches!(previous_word, Some("this" | "that")) {
@@ -4324,9 +4294,6 @@ fn split_activation_text_tokens_lexed(
     Some((cost_tokens.to_vec(), effect_tokens.to_vec()))
 }
 
-#[path = "optional_text_fragments.rs"]
-mod optional_text_fragments;
-
 fn rewrite_cleave_bracket_document(
     document: &PreprocessedDocument,
     remove_bracketed_text: bool,
@@ -4487,10 +4454,6 @@ fn parse_card_text_to_semantic_document(
         return Err(err);
     }
     context.replace_provenance(preprocessed.provenance.clone());
-    let optional_text_documents = optional_text_fragments::read(&preprocessed)?;
-    if let Some(plan) = &optional_text_documents {
-        preprocessed.items = plan.branches[0].items.clone();
-    }
     let semantic_facts = document_fact_grammar::parse_document_semantic_facts(
         preprocessed.items.iter().filter_map(|item| match item {
             PreprocessedItem::Metadata(_) => None,
@@ -4573,19 +4536,10 @@ fn parse_card_text_to_semantic_document(
             recognized.lines.len()
         );
     }
-    let optional_text_recognized = optional_text_documents.map(|plan| {
-        let branches = plan.branches.into_iter().map(|branch| {
-            let mut variant_document = preprocessed.clone(); variant_document.items = branch.items;
-            let recognized = recognize_document_with_context(document_context.child(ParseScopeKind::OptionalTextVariant), &variant_document)?;
-            Ok(crate::model::OptionalTextVariantBranch { removed: branch.removed, items: recognized.lines })
-        }).collect::<Result<Vec<_>, CardTextError>>()?;
-        Ok::<_, CardTextError>(crate::model::OptionalTextVariants { labels: plan.labels, branches, casting_payment: plan.casting_payment })
-    }).transpose()?;
     let semantic = assemble_document_with_symbols(
         preprocessed,
         recognized,
         cleave_recognized,
-        optional_text_recognized,
         semantic_facts,
         allow_unsupported,
         context.symbols().clone(),
@@ -4910,16 +4864,6 @@ fn dispatch_remaining_preprocessed_line(
         {
             previous.parse_tokens.extend(line.tokens.clone());
         }
-        return Ok(idx + 1);
-    }
-    // This native ability heading is semantic syntax, not a presentation
-    // label. Claim it before labeled-line and ordinary statement fast paths
-    // can discard the heading while accepting only its effect body.
-    if let Some(parsed) = crate::clause_support::parse_externally_triggered_line(&line.tokens)? {
-        lines.push(RecognizedLine::Static(RecognizedStaticLine {
-            info: line.info.clone(), parse_tokens: line.tokens.clone(),
-            chosen_option: None, parsed: Some(Box::new(parsed)),
-        }));
         return Ok(idx + 1);
     }
     if let Some(next_idx) = try_push_labeled_line_dispatch(
@@ -5799,13 +5743,6 @@ fn try_push_complete_typed_static_line(
         // label before semantic assembly.
         return Ok(false);
     }
-    if let Some(ability) = chosen_setup::parse(&line.tokens)? {
-        lines.push(RecognizedLine::Static(RecognizedStaticLine {
-            info: line.info.clone(), parse_tokens: line.tokens.clone(), chosen_option: None,
-            parsed: Some(Box::new(LineAst::StaticAbilities(vec![ability.into()]))),
-        }));
-        return Ok(true);
-    }
     if super::grammar::structure::classify_static_line_family_lexed(&line.tokens)
         != Some(super::grammar::structure::StaticLineFamily::GrantedQuotedAbility)
     {
@@ -5993,11 +5930,6 @@ fn try_push_complete_typed_statement(
     line: &PreprocessedLine,
     lines: &mut Vec<RecognizedLine>,
 ) -> Result<bool, CardTextError> {
-    // This front door runs before line-family dispatch. A complete passive
-    // rule cannot become a one-shot effect through the broad action grammar.
-    if crate::grammar::activation_restrictions::parse_filtered_unpreventability(&line.tokens).is_some() {
-        return Ok(false);
-    }
     // Cumulative upkeep owns the entire payment instruction. Token/effect
     // leaves can recognize its body, but must not turn the keyword into a
     // standalone spell effect before keyword-line dispatch runs.
@@ -6673,7 +6605,6 @@ fn assemble_document(
         preprocessed,
         recognized,
         cleave_recognized,
-        None,
         semantic_facts,
         allow_unsupported,
         crate::model::symbols::SymbolTable::default(),
@@ -6684,7 +6615,6 @@ fn assemble_document_with_symbols(
     preprocessed: PreprocessedDocument,
     recognized: RecognizedDocument,
     cleave_recognized: Option<RecognizedDocument>,
-    optional_text_recognized: Option<crate::model::OptionalTextVariants<RecognizedLine>>,
     semantic_facts: super::ir::DocumentSemanticFacts,
     allow_unsupported: bool,
     symbols: crate::model::symbols::SymbolTable,
@@ -6692,18 +6622,6 @@ fn assemble_document_with_symbols(
     // Assembly parses the recognized lines' effects: keys minted for a line bind
     // in the scope recognition opened for it.
     let symbols = std::cell::RefCell::new(symbols);
-    let optional_text_variants = optional_text_recognized.map(|plan| {
-        let branches = plan.branches.into_iter().map(|branch| {
-            let mut items = Vec::new();
-            for line in branch.items {
-                if matches!(&line, RecognizedLine::Metadata(_)) { continue; }
-                let _references = line_reference_scope(&symbols, &line);
-                items.push(assemble_non_metadata_line(line, allow_unsupported)?);
-            }
-            Ok(crate::model::OptionalTextVariantBranch { removed: branch.removed, items })
-        }).collect::<Result<Vec<_>, CardTextError>>()?;
-        Ok::<_, CardTextError>(crate::model::OptionalTextVariants { labels: plan.labels, branches, casting_payment: plan.casting_payment })
-    }).transpose()?;
     let overload_items = semantic_facts
         .overload_rewrite
         .as_ref()
@@ -6808,7 +6726,6 @@ fn assemble_document_with_symbols(
         items,
         overload_items,
         cleave_items,
-        optional_text_variants,
         allow_unsupported,
     })
 }
@@ -7175,12 +7092,6 @@ mod tests {
 
     #[test]
     fn nonpermanent_source_subtype_definition_is_static_not_a_resolution_instruction() -> Result<(), CardTextError> {
-        for kind in [CardType::Instant, CardType::Sorcery] {
-            let card = CardBuilder::new(CardId::new(), "Source subtype definition").card_types(vec![kind]);
-            let document = preprocess_document(card, "This card is an Arcane in addition to its other types.")?;
-            let recognized = super::recognize_document(&document, false)?;
-            assert!(matches!(recognized.lines.as_slice(), [RecognizedLine::Static(_)]), "{recognized:#?}");
-        }
         // A recipient's type change remains an ordinary spell instruction.
         let card = CardBuilder::new(CardId::new(), "Recipient type change").card_types(vec![CardType::Sorcery]);
         let document = preprocess_document(card, "Target creature becomes a Frog until end of turn.")?;
@@ -10547,45 +10458,4 @@ mod anaphoric_way_alias_regression {
     }
 }
 
-#[cfg(test)]
-mod passive_damage_rule_entrypoint_tests {
-    use super::*;
-    #[test]
-    fn all_statement_front_doors_decline_only_complete_durationless_damage_rules() {
-        for timed in [false, true] {
-            let suffix = if timed { " this turn" } else { "" };
-            let body = format!("Damage dealt by sources with text added from this card can't be prevented{suffix}.");
-            let input = format!("Type: Instant\nYou gain 4 life.\n{body}");
-            let preprocessed = preprocess_document(
-                crate::card::CardBuilder::new(crate::ids::CardId::new(), "Independent passive source"), &input).unwrap();
-            let line = preprocessed.items.iter().filter_map(|item| match item {
-                PreprocessedItem::Line(line) => Some(line), _ => None,
-            }).last().unwrap();
-            // The statement-before-static preference is a heuristic, not a
-            // requirement that every timed statement advertises that preference.
-            // Verify the actual complete ownership gate and direct recognizer.
-            assert_eq!(crate::grammar::activation_restrictions::parse_filtered_unpreventability(&line.tokens).is_some(), !timed);
-            if !timed { assert!(!should_prefer_statement_before_static_for_nonpermanent_spell(&preprocessed, &line.tokens)); }
-            let statement = recognize_statement_line(line).unwrap();
-            assert_eq!(statement.is_some(), timed, "{body}");
-            if !timed {
-                let mut lines = Vec::new();
-                assert!(!try_push_complete_typed_statement(&preprocessed.card, line, &mut lines).unwrap());
-                assert!(lines.is_empty());
-                assert!(matches!(recognize_static_line(line), Ok(Some(_))));
-            }
-        }
-    }
-}
 
-#[cfg(test)]
-#[test]
-fn collection_header_noun_is_not_a_short_source_alias() {
-    let tokens = crate::lexer::lex_line("Exile Collection. Maintain the cargo collection with cards exiled this way: Whenever Collection deals combat damage to a player, draw a card.", 0).unwrap();
-    let aliases = vec![vec!["collection".to_string()]];
-    let rewritten = replace_named_source_alias_tokens(&tokens, &aliases[0], "this permanent", &aliases, false).unwrap();
-    let text = crate::lexer::render_token_slice(&rewritten).to_ascii_lowercase();
-    assert!(text.starts_with("exile this permanent."), "{text}");
-    assert!(text.contains("cargo collection with cards"), "{text}");
-    assert!(text.contains("whenever this permanent deals"), "{text}");
-}

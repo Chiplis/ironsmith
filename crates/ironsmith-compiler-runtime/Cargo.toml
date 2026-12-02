@@ -1207,10 +1207,6 @@ name = "custom_graveyard_zone_permissions"
 path = "tests/custom_graveyard_zone_permissions.rs"
 
 [[test]]
-name = "custom_audition_original_modes"
-path = "tests/custom_audition_original_modes.rs"
-
-[[test]]
 name = "custom_judge_optional_recipients"
 path = "tests/custom_judge_optional_recipients.rs"
 

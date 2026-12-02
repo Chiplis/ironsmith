@@ -763,16 +763,7 @@ pub fn parse_become_clause(
             target = TargetAst::Source(span_from_tokens(subject_tokens));
         }
         let enchant_words = crate::lexer::parser_token_word_refs(aura.enchant_filter_tokens);
-        let attachment_player_filter = match enchant_words.as_slice() {
-            ["opponent"] => Some(crate::target::PlayerFilter::Opponent),
-            ["player"] => Some(crate::target::PlayerFilter::Any),
-            ["you"] => Some(crate::target::PlayerFilter::You),
-            _ => None,
-        };
-        let attachment_filter = if attachment_player_filter.is_some() {
-            crate::word_claims::claim_tokens(aura.enchant_filter_tokens);
-            ObjectFilter::default()
-        } else if enchant_words == ["creature"] {
+        let attachment_filter = if enchant_words == ["creature"] {
             crate::word_claims::claim_tokens(aura.enchant_filter_tokens);
             ObjectFilter::creature()
         } else if aura.attachment_you_control && enchant_words == ["creature", "you", "control"] {
@@ -801,26 +792,9 @@ pub fn parse_become_clause(
         } else {
             Vec::new()
         };
-        let mut additional_subtypes = Vec::new();
-        for token in aura.additional_subtype_tokens {
-            let Some(subtype) = crate::util::parse_subtype_flexible(token.parser_text()) else {
-                return Err(CardTextError::ParseError(format!("unsupported Aura subtype '{}'", token.parser_text())));
-            };
-            if !additional_subtypes.contains(&subtype) { additional_subtypes.push(subtype); }
-        }
-        crate::word_claims::claim_tokens(aura.additional_subtype_tokens);
-        let mut result = EffectAst::subject_verb_become_aura_enchantment_with_grants(
+        let result = EffectAst::subject_verb_become_aura_enchantment_with_grants(
             target, attachment_filter, granted_abilities, duration,
         );
-        if let EffectAst::SubjectVerb(subject) = &mut result
-            && let SubjectVerbActionAst::Characteristics(CharacteristicActionAst::BecomeAuraEnchantment {
-                attachment_player_filter: player_filter,
-                additional_subtypes: subtypes,
-                ..
-            }) = &mut subject.action {
-            *player_filter = attachment_player_filter;
-            *subtypes = additional_subtypes;
-        }
         return Ok(result);
     }
 

@@ -217,8 +217,7 @@ fn collect_direct_effect_produced_tags(effect: &EffectAst, tags: &mut Vec<TagKey
         | EffectAst::TagReferenced { tag, .. } => push_unique_tag(tags, tag),
         EffectAst::SnapshotLastObjectTag { into } => push_unique_tag(tags, into),
         EffectAst::SubjectVerb(SubjectVerbEffectAst { action, .. }) => match action {
-            SubjectVerbActionAst::KeywordActions(KeywordActionAst::RememberOriginalMovementArrivals { tag, .. })
-            | SubjectVerbActionAst::Choices(ChoiceActionAst::ChooseCardName { tag, .. })
+            SubjectVerbActionAst::Choices(ChoiceActionAst::ChooseCardName { tag, .. })
             | SubjectVerbActionAst::Choices(ChoiceActionAst::ChoosePlayer { tag, .. })
             | SubjectVerbActionAst::Choices(ChoiceActionAst::ChooseSpellCastHistory {
                 tag, ..
@@ -301,7 +300,6 @@ pub fn effects_reference_tag_in_object_position(effects: &[EffectAst], tag: &str
 }
 
 fn with_direct_effect_targets(effect: &EffectAst, mut visit: impl FnMut(&TargetAst)) {
-    if let EffectAst::SubjectVerb(SubjectVerbEffectAst{action:SubjectVerbActionAst::KeywordActions(KeywordActionAst::RecordSourceCollection{target,..}),..})=effect {visit(target);}
 
     assert_effect_ast_variant_coverage(effect);
     // "If each of those creatures could block ..." (Sorrow's Path): the
@@ -624,7 +622,6 @@ fn with_direct_effect_targets(effect: &EffectAst, mut visit: impl FnMut(&TargetA
                 visit(target);
             }
             SubjectVerbActionAst::Control(ControlActionAst::Unattach { object })
-                | SubjectVerbActionAst::KeywordActions(KeywordActionAst::LinkPermanents { target: object, .. })
                 | SubjectVerbActionAst::KeywordActions(KeywordActionAst::TriggerAdditionalTime { target: object, .. }) => visit(object),
             SubjectVerbActionAst::KeywordActions(KeywordActionAst::Fight {
                 creature1,
@@ -793,7 +790,6 @@ fn direct_cast_object_references_tag(effect: &EffectAst, tag: &str) -> bool {
 
 fn effect_references_tag_in_object_position(effect: &EffectAst, tag: &str) -> bool {
     if direct_cast_object_references_tag(effect, tag) { return true; }
-    if let EffectAst::SubjectVerb(SubjectVerbEffectAst{action:SubjectVerbActionAst::KeywordActions(KeywordActionAst::RecordSourceCollection{source_tag:Some(source),..}),..})=effect {if source.key.as_str()==tag{return true;}}
 
     assert_effect_ast_variant_coverage(effect);
     if damage_multiplier_references_tag(effect, tag) {
@@ -1345,8 +1341,6 @@ fn target_references_event_derived_amount(target: &TargetAst) -> bool {
 
 fn subject_verb_action_value(action: &SubjectVerbActionAst) -> Option<&Value> {
     match action {
-        // Producer identity, zone and output tag are not scalar expressions.
-        SubjectVerbActionAst::KeywordActions(KeywordActionAst::RememberOriginalMovementArrivals { .. }) => None,
         // The price is ManaCost, the limit is u32, and status is identity:
         // none is an expression. Target operands are visited separately.
         SubjectVerbActionAst::Grants(GrantActionAst::GrantActivationCostAlternative { .. }) => None,
@@ -1488,15 +1482,10 @@ fn subject_verb_action_value(action: &SubjectVerbActionAst) -> Option<&Value> {
         | SubjectVerbActionAst::KeywordActions(KeywordActionAst::OptionalSourceCopiesForControllerAndOpponent)
             | SubjectVerbActionAst::KeywordActions(KeywordActionAst::ReturnUnblockedAttackerForCost)
             | SubjectVerbActionAst::KeywordActions(KeywordActionAst::EnterAttackingReturnedDefender)
-            | SubjectVerbActionAst::KeywordActions(KeywordActionAst::FirstResolutionEachTurn { .. })
-            | SubjectVerbActionAst::KeywordActions(KeywordActionAst::TriggerAbilitiesByClass { .. })
             | SubjectVerbActionAst::KeywordActions(KeywordActionAst::PairUnpairedCreatures)
             | SubjectVerbActionAst::KeywordActions(KeywordActionAst::ExileResolvedSpellForCombatCopies)
             | SubjectVerbActionAst::KeywordActions(KeywordActionAst::CopiesAssignedToOpponents)
-            | SubjectVerbActionAst::KeywordActions(KeywordActionAst::ActivateAbilityWithoutCosts { .. })
             | SubjectVerbActionAst::KeywordActions(KeywordActionAst::SetPermanentDesignation { .. })
-            | SubjectVerbActionAst::KeywordActions(KeywordActionAst::RecordSourceCollection { .. })
-            | SubjectVerbActionAst::KeywordActions(KeywordActionAst::GrantExileControllerInspection { .. })
             | SubjectVerbActionAst::KeywordActions(KeywordActionAst::PerformNamedAction { .. })
             | SubjectVerbActionAst::KeywordActions(KeywordActionAst::EmitKeywordAction { .. })
         | SubjectVerbActionAst::KeywordActions(KeywordActionAst::Adapt { .. })
@@ -1794,7 +1783,7 @@ fn subject_verb_action_value(action: &SubjectVerbActionAst) -> Option<&Value> {
         | SubjectVerbActionAst::Characteristics(CharacteristicActionAst::BecomeColorChoice {
             ..
         })
-        | SubjectVerbActionAst::Characteristics(CharacteristicActionAst::ChangeText { .. } | CharacteristicActionAst::RemoveOptionalTextFragment { .. })
+        | SubjectVerbActionAst::Characteristics(CharacteristicActionAst::ChangeText { .. })
         | SubjectVerbActionAst::Characteristics(CharacteristicActionAst::BecomeCopy { .. })
         | SubjectVerbActionAst::Grants(GrantActionAst::GrantAbilitiesAll { .. })
         | SubjectVerbActionAst::StatChanges(StatChangeActionAst::RemoveAbilitiesAll { .. })
@@ -1822,7 +1811,6 @@ fn subject_verb_action_value(action: &SubjectVerbActionAst) -> Option<&Value> {
         | SubjectVerbActionAst::ZoneMoves(ZoneMoveActionAst::ExileAllAttachedTo { .. })
         | SubjectVerbActionAst::Control(ControlActionAst::Attach { .. })
         | SubjectVerbActionAst::Control(ControlActionAst::Unattach { .. })
-            | SubjectVerbActionAst::KeywordActions(KeywordActionAst::LinkPermanents { .. })
             | SubjectVerbActionAst::KeywordActions(KeywordActionAst::TriggerAdditionalTime { .. })
         | SubjectVerbActionAst::ZoneMoves(ZoneMoveActionAst::ExileWhenSourceLeaves { .. })
         | SubjectVerbActionAst::ZoneMoves(ZoneMoveActionAst::SacrificeSourceWhenLeaves {
@@ -3133,28 +3121,3 @@ mod delayed_registration_import_scope_tests {
     }
 }
 
-#[cfg(test)]
-mod remembered_arrival_tag_tests {
-    use super::*;
-    #[test]
-    fn remembered_arrivals_publish_a_tag_without_reading_it_or_a_scalar() {
-        let tag = crate::tag::CompilerReferenceTag::SourceExiled.bind();
-        let action = SubjectVerbActionAst::KeywordActions(KeywordActionAst::RememberOriginalMovementArrivals {
-            from: crate::effect::EffectId::PENDING_PRIOR_ACTION,
-            zone: crate::zone::Zone::Exile,
-            tag: tag.clone(),
-        });
-        assert!(subject_verb_action_value(&action).is_none());
-        let producer = EffectAst::subject_verb(crate::cards::builders::SubjectVerbRoleAst::Actor, PlayerAst::You, action);
-        let mut produced = Vec::new();
-        collect_effect_produced_tags(&producer, &mut produced);
-        assert_eq!(produced, vec![tag.key.clone()]);
-        assert!(!effect_references_tag(&producer, tag.key.as_str()));
-        let consumer = EffectAst::subject_verb_cast_tagged(tag.clone(), PlayerAst::You, false, true, true, None);
-        assert!(effect_references_tag(&consumer, tag.key.as_str()));
-        assert!(effect_references_tag_in_object_position(&consumer, tag.key.as_str()));
-        assert!(!effect_references_tag(&consumer, "unrelated-output"));
-        assert!(!effect_references_tag_in_object_position(&producer, tag.key.as_str()));
-        assert!(effects_have_cross_arm_tag_dependency(&[producer, consumer]));
-    }
-}

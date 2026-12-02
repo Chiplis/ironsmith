@@ -144,21 +144,6 @@ fn parse_modal_common_prefix_effects(
     parse_effect_sentences_lexed(effect_tokens)
 }
 
-/// The bounded operator before a modal choose verb; quoted programs do not
-/// lend payment semantics to their enclosing header.
-pub(crate) fn paid_modal_choice_prefix(tokens: &[OwnedLexToken]) -> Option<usize> {
-    let mut quoted = false;
-    for start in 0..tokens.len() {
-        if tokens[start].kind == TokenKind::Quote { quoted = !quoted; continue; }
-        if !quoted && tokens.get(start..start + 4).is_some_and(|part|
-            part[0].is_word("pay") && part[1].is_word("for")
-                && part[2].is_word("and") && part[3].is_word("choose")) {
-            return Some(start);
-        }
-    }
-    None
-}
-
 pub fn parse_modal_header(
     info: &LineInfo,
     tokens: &[OwnedLexToken],
@@ -166,7 +151,7 @@ pub fn parse_modal_header(
     let words = crate::lexer::token_word_refs(tokens);
     let prose_spree = words == ["choose", "one", "or", "more", "additional", "costs"];
     let prose_tiered = words == ["choose", "one", "additional", "cost"];
-    let mut descriptive_mode_costs = prose_spree || prose_tiered;
+    let descriptive_mode_costs = prose_spree || prose_tiered;
     let spree = prose_spree || tokens.first().is_some_and(|token| token.is_word("spree"));
     let tiered = prose_tiered || tokens.first().is_some_and(|token| token.is_word("tiered"));
     // CR 700.2: "An opponent chooses one —" has an opponent choose the modes
@@ -208,9 +193,6 @@ pub fn parse_modal_header(
             })
     });
     let choose_idx = choose_spec.choose_idx;
-    let paid_mode_prefix = paid_modal_choice_prefix(tokens)
-        .filter(|start| start + 3 == choose_idx);
-    descriptive_mode_costs |= paid_mode_prefix.is_some();
     let min = choose_spec.min;
     let max = choose_spec.max;
     let random = choose_spec.random;
@@ -337,12 +319,6 @@ pub fn parse_modal_header(
     } else {
         prechoose_tokens
     };
-    let prechoose_tokens = if paid_mode_prefix.is_some() {
-        let keep = prechoose_tokens.len().checked_sub(3).ok_or_else(||
-            CardTextError::ParseError("paid modal header lacks its payment operator".into()))?;
-        crate::word_claims::claim_tokens(&prechoose_tokens[keep..]);
-        trim_lexed_commas(&prechoose_tokens[..keep])
-    } else { prechoose_tokens };
     let (intervening_if, prechoose_tokens) =
         split_modal_trigger_intervening_if(trigger.is_some(), prechoose_tokens);
     let (prefix_effects_ast, modal_gate) = parse_modal_header_prefix_effects(prechoose_tokens)?;
@@ -671,7 +647,6 @@ fn parse_modal_header_prefix_effects(
                     EffectPredicate::Value(crate::effect::Comparison::GreaterThan(0))
                 }
                 IfResultPredicate::WasDeclined => EffectPredicate::WasDeclined,
-        IfResultPredicate::ChoiceUnavailable => EffectPredicate::ChoiceUnavailable,
                 IfResultPredicate::Value(cmp) | IfResultPredicate::DieValue(cmp) => EffectPredicate::Value(cmp),
             };
             (

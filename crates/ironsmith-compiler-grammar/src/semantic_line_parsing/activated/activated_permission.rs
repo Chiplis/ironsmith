@@ -267,7 +267,6 @@ fn parse_activated_line_impl(line: RewriteActivatedLine) -> Result<ParsedActivat
         ability_cant_be_copied,
         x_spending_rules,
         creature_tap_payment,
-        artifact_tap_payment,
     } = split_rewrite_activated_effect_text(original_effect_parse_tokens);
     if effect_parse_tokens.iter().all(|token| token.slice.trim().is_empty()) {
         return Err(CardTextError::ParseError(format!(
@@ -283,8 +282,6 @@ fn parse_activated_line_impl(line: RewriteActivatedLine) -> Result<ParsedActivat
     let normalized_cost = crate::consumer_mana::constrain_activation_cost(normalized_cost, &x_spending_rules);
     let normalized_cost = if creature_tap_payment {
         crate::consumer_mana::allow_creature_tap_payment(normalized_cost)
-    } else if artifact_tap_payment {
-        crate::consumer_mana::allow_artifact_tap_payment(normalized_cost)
     } else {
         normalized_cost
     };

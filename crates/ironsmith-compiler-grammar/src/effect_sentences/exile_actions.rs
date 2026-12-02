@@ -642,66 +642,6 @@ pub fn parse_exile(
     tokens: &[OwnedLexToken],
     subject: Option<SubjectAst>,
 ) -> Result<EffectAst, CardTextError> {
-    // A lifetime spanning this spell's normal resolution is one duration,
-    // independent of the action's selected object and of any custom keyword.
-    let view = crate::lexer::TokenWordView::new(tokens);
-    let words = view.word_refs();
-    const CAST_LIFETIME: &[&str] = &["until", "this", "spell", "leaves", "the", "stack", "without", "entering", "the", "battlefield", "or", "the", "permanent", "it", "becomes", "leaves", "the", "battlefield"];
-    if words.ends_with(CAST_LIFETIME) {
-        let split = view.token_start_indices()[words.len() - CAST_LIFETIME.len()];
-        let mut target = parse_target_phrase(&tokens[..split])?;
-        apply_exile_subject_hand_owner_context(&mut target, subject);
-        crate::word_claims::claim_tokens(&tokens[split..]);
-        return Ok(EffectAst::subject_verb(
-            crate::cards::builders::SubjectVerbRoleAst::Actor,
-            PlayerAst::Implicit,
-            SubjectVerbActionAst::ZoneMoves(crate::cards::builders::ZoneMoveActionAst::ExileUntilSourceLeaves {
-                target,
-                duration: ironsmith_core::ExileUntilDuration::SourceLeavesStackOrBattlefield,
-                leave_watcher: None, face_down: false, all: false, explicit_return_surface: false,
-            }),
-        ));
-    }
-    // A nontargeted union of personal zones is one selection. Reuse the
-    // independent cost-selector grammar for its count, qualities and union;
-    // the same AST remains an ordinary action outside a payment context.
-    let words = crate::lexer::parser_token_word_refs(tokens);
-    let union = words.ends_with(&["from", "your", "hand", "and", "or", "graveyard"])
-        || words.ends_with(&["from", "your", "hand", "and", "or", "from", "your", "graveyard"]);
-    if union && !words.contains(&"target")
-        && matches!(subject, None | Some(SubjectAst::Player(PlayerAst::You)))
-    {
-        let full: Vec<_> = std::iter::once(OwnedLexToken::synthetic_word("exile"))
-            .chain(tokens.iter().cloned()).collect();
-        if let crate::grammar::activation_costs::ActivationCostSegmentCst::ExileChosen {
-            filter, choice_count, count_value, ..
-        } = crate::grammar::activation_costs::parse_exile_segment_tokens(&full, |_| false)? {
-            let tag = helper_tag_for_tokens(tokens, "exiled");
-            let sequence = EffectAst::Sequence { effects: vec![
-                EffectAst::ObjectChoices(ObjectChoiceEffectAst::ChooseObjectsAcrossZones {
-                    optional_search_zones: false, filter: filter.clone(), count: choice_count,
-                    count_value: count_value.clone(), player: PlayerAst::You,
-                    tag: tag.clone(), zones: vec![Zone::Hand, Zone::Graveyard], search_mode: None,
-                }),
-                EffectAst::subject_verb_exile(TargetAst::Tagged(tag, None), false),
-            ] };
-            // Exact fixed selection of unfiltered cards requires the complete
-            // set. Its availability uses public zone sizes, never identities.
-            let unfiltered = filter.any_of.iter().all(|arm| {
-                let mut bare = arm.clone(); bare.zone = None; bare.owner = None;
-                bare == ObjectFilter::default()
-            });
-            if words.first() == Some(&"exactly") && count_value.is_none() && unfiltered {
-                return Ok(EffectAst::Conditionals(ConditionalEffectAst::Conditional {
-                    predicate: PredicateAst::ValueComparison {
-                        left: Value::Count(filter), operator: crate::effect::ValueComparisonOperator::GreaterThanOrEqual,
-                        right: Value::Fixed(choice_count.min as i32),
-                    }, if_true: vec![sequence], if_false: vec![],
-                }));
-            }
-            return Ok(sequence);
-        }
-    }
     // "[target opponent exiles] ... and a card at random from their hand"
     // (Crabomination): a player's random exile from their own zone is a
     // distinct result that a following "cards exiled this way" names.
@@ -1063,28 +1003,6 @@ fn parse_exile_inner(
     let mut target =
         expand_hand_or_graveyard_target(parse_target_phrase(target_tokens)?, target_tokens);
     apply_exile_subject_hand_owner_context(&mut target, subject);
-    // An explicitly exact, nontargeted selection is an indivisible operation.
-    // Ordinary "exile two cards" still follows the usual do-as-much-as-possible
-    // rule; "exile exactly two" cannot select a smaller set.
-    if target_tokens.iter().any(|token| token.matches_word("exactly"))
-        && !target_tokens.iter().any(|token| token.matches_word("target"))
-        && !until_source_leaves && !source_top_only && !source_bottom_only
-        && let TargetAst::WithCount(inner, count) = &target
-        && count.min > 0
-        && count.max == Some(count.min)
-        && let TargetAst::Object(filter, ..) = inner.as_ref()
-    {
-        let effect = EffectAst::subject_verb_exile(target.clone(), face_down);
-        return Ok(with_exile_actor(EffectAst::Conditionals(ConditionalEffectAst::Conditional {
-            predicate: PredicateAst::ValueComparison {
-                left: Value::Count(filter.clone()),
-                operator: crate::effect::ValueComparisonOperator::GreaterThanOrEqual,
-                right: Value::Fixed(count.min as i32),
-            },
-            if_true: vec![effect],
-            if_false: vec![],
-        }), subject));
-    }
     let plural_surface = cca_shapes::is_plural_tagged_object_reference(target_tokens);
     Ok(with_exile_actor(
         if until_source_leaves {

@@ -120,9 +120,6 @@ pub fn parse_delayed_return_timing_words(words: &[&str]) -> Option<DelayedReturn
         crate::grammar::effects::ReturnTimingShape::NextUpkeep(player) => {
             DelayedReturnTimingAst::NextUpkeep(player)
         }
-        crate::grammar::effects::ReturnTimingShape::NextMainPhase(player) => {
-            DelayedReturnTimingAst::NextMainPhase(player)
-        }
         crate::grammar::effects::ReturnTimingShape::EndOfCombat => {
             DelayedReturnTimingAst::EndOfCombat
         }

@@ -110,7 +110,7 @@ mod tests {
     #[test]
     fn owns_only_complete_source_filtered_prevention_prohibitions() {
         for (text, combat) in [
-            ("Damage dealt by sources with text added from this card can't be prevented.",false),
+            ("Damage dealt by red creatures can't be prevented.",false),
             ("Combat damage dealt by creatures you control can't be prevented.",true),
             (
                 "Damage that would be dealt by this creature can't be prevented.",

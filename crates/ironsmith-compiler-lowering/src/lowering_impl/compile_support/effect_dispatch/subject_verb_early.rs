@@ -18,8 +18,6 @@ use crate::cards::builders::TurnStructureActionAst;
 pub(super) fn handles_action(action: &SubjectVerbActionAst) -> bool {
     matches!(
         action,
-        SubjectVerbActionAst::KeywordActions(KeywordActionAst::FirstResolutionEachTurn { .. })
-            | SubjectVerbActionAst::KeywordActions(KeywordActionAst::TriggerAbilitiesByClass { .. })
             | SubjectVerbActionAst::KeywordActions(KeywordActionAst::Adapt { .. })
             | SubjectVerbActionAst::Mana(ManaActionAst::AddMana { .. })
             | SubjectVerbActionAst::Mana(ManaActionAst::AddManaAnyColor { .. })
@@ -85,11 +83,7 @@ pub(super) fn handles_action(action: &SubjectVerbActionAst) -> bool {
             | SubjectVerbActionAst::KeywordActions(KeywordActionAst::PairUnpairedCreatures)
             | SubjectVerbActionAst::KeywordActions(KeywordActionAst::ExileResolvedSpellForCombatCopies)
             | SubjectVerbActionAst::KeywordActions(KeywordActionAst::CopiesAssignedToOpponents)
-            | SubjectVerbActionAst::KeywordActions(KeywordActionAst::ActivateAbilityWithoutCosts { .. })
             | SubjectVerbActionAst::KeywordActions(KeywordActionAst::SetPermanentDesignation { .. })
-            | SubjectVerbActionAst::KeywordActions(KeywordActionAst::RecordSourceCollection { .. })
-            | SubjectVerbActionAst::KeywordActions(KeywordActionAst::GrantExileControllerInspection { .. })
-            | SubjectVerbActionAst::KeywordActions(KeywordActionAst::RememberOriginalMovementArrivals { .. })
             | SubjectVerbActionAst::Control(ControlActionAst::Enchant { .. })
             | SubjectVerbActionAst::KeywordActions(KeywordActionAst::Endure { .. })
             | SubjectVerbActionAst::Exchanges(ExchangeActionAst::ExchangeControl { .. })
@@ -261,7 +255,6 @@ pub(super) fn handles_action(action: &SubjectVerbActionAst) -> bool {
             | SubjectVerbActionAst::KeywordActions(KeywordActionAst::Support { .. })
             | SubjectVerbActionAst::KeywordActions(KeywordActionAst::Surveil { .. })
             | SubjectVerbActionAst::Control(ControlActionAst::Unattach { .. })
-            | SubjectVerbActionAst::KeywordActions(KeywordActionAst::LinkPermanents { .. })
             | SubjectVerbActionAst::KeywordActions(KeywordActionAst::TriggerAdditionalTime { .. })
     )
 }
@@ -487,18 +480,6 @@ pub(super) fn compile_subject_verb_early(
     let role = subject_verb_role(subject_verb.subject.role);
     let player = subject_verb.subject.player;
     let result = match &subject_verb.action {
-        SubjectVerbActionAst::KeywordActions(KeywordActionAst::FirstResolutionEachTurn { label, program }) => {
-            let (effects, choices) = compile_effects(program, ctx)?;
-            Ok((vec![Effect::new(ironsmith_core::FirstResolutionEachTurnEffect { label: label.clone(), effects })], choices))
-        },
-        SubjectVerbActionAst::KeywordActions(KeywordActionAst::TriggerAbilitiesByClass { class,sources,source_selector,maximum,minimum,chooser,action_name }) => {
-            let sources=resolve_it_tag(sources,&current_reference_env(ctx))?;
-            let (source_selector,choices)=if let Some(selector)=source_selector {
-                let (selector,choices)=resolve_target_spec_with_choices(selector,&current_reference_env(ctx))?;
-                (Some(selector),choices)
-            } else {(None,Vec::new())};
-            Ok((vec![Effect::new(ironsmith_core::TriggerAbilitiesByClassEffect {class:class.clone(),sources,source_selector,maximum:*maximum,minimum:*minimum,chooser:chooser.clone(),action_name:action_name.clone()})],choices))
-        },
         SubjectVerbActionAst::Grants(GrantActionAst::GrantKeywordAbilitiesFrom {target,source,keywords,duration,last_known}) => {
             let (target,mut choices)=resolve_target_spec_with_choices(target,&current_reference_env(ctx))?;
             let (source,source_choices)=resolve_target_spec_with_choices(source,&current_reference_env(ctx))?;
@@ -784,34 +765,6 @@ pub(super) fn compile_subject_verb_early(
             target: spec, status: status.clone(), replacement_cost: replacement_cost.clone(),
             max_uses_per_ability_each_turn: *max_uses_per_ability_each_turn, nonloyalty_only: *nonloyalty_only,
         })),
-        SubjectVerbActionAst::KeywordActions(KeywordActionAst::ActivateAbilityWithoutCosts { target, designation, invocation_action }) => compile_effect_for_target(target, ctx, |source| Effect::new(ironsmith_core::ActivateAbilityWithoutCostsEffect { source, designation: designation.clone(), invocation_action: invocation_action.clone() })),
-        SubjectVerbActionAst::KeywordActions(KeywordActionAst::RememberOriginalMovementArrivals { from, zone, tag }) => {
-            if *from == crate::effect::EffectId::PENDING_PRIOR_ACTION { return Err(CardTextError::ParseError("unresolved original movement receipt".into())); }
-            Ok((vec![Effect::new(ironsmith_core::effect::RememberOriginalMovementArrivalsEffect { from:*from,zone:*zone,tag:tag.key.clone() })],Vec::new()))
-        }
-        SubjectVerbActionAst::KeywordActions(KeywordActionAst::RecordSourceCollection { target, source_tag, name, source_zone, member_zone }) => {
-            let refs=current_reference_env(ctx);
-            let source_tag=source_tag.as_ref().map(|tag|resolve_it_tag_key(&tag.key,&refs)).transpose()?;
-            compile_effect_for_target(target,ctx,|spec|Effect::new(ironsmith_core::RecordSourceCollectionEffect{target:spec,source_tag,name:name.clone(),source_zone:*source_zone,member_zone:*member_zone}))
-        }
-        SubjectVerbActionAst::KeywordActions(KeywordActionAst::GrantExileControllerInspection {target,sources}) => {
-            let (mut sources,source_choices)=resolve_target_spec_with_choices(sources,&current_reference_env(ctx))?;
-            if !source_choices.is_empty(){return Err(CardTextError::InvariantViolation("created-object inspection cannot announce targets".into()));}
-            // "the controllers of <tokens named N> just created": the named
-            // token this instruction list created, not every object named N.
-            let named=match sources.base(){
-                ChooseSpec::Object(filter)|ChooseSpec::All(filter)=>filter.name.clone(),
-                _=>None,
-            };
-            if let Some(name)=named
-                && let Some((_,created))=ctx.created_token_names.iter().rev().find(|(created_name,_)|created_name.eq_ignore_ascii_case(&name))
-            {
-                sources=ChooseSpec::All(crate::filter::ObjectFilter::tagged(created.clone()));
-            }
-            compile_effect_for_target(target,ctx,|target|Effect::new(ironsmith_core::GrantExileControllerInspectionEffect {
-                target,sources:sources.clone(),
-            }))
-        },
         SubjectVerbActionAst::KeywordActions(KeywordActionAst::SetPermanentDesignation { target, designation }) => compile_effect_for_target(target, ctx, |spec| Effect::new(ironsmith_core::SetPermanentDesignationEffect { target: spec, designation: designation.clone() })),
         SubjectVerbActionAst::KeywordActions(KeywordActionAst::PerformNamedAction { program_completion, label, performer, objects, prior_objects, program }) => {
             if let Some(program) = program {
@@ -2201,10 +2154,6 @@ pub(super) fn compile_subject_verb_early(
             }
             effects.push(Effect::new(attach));
             Ok((effects, choices))
-        }
-        SubjectVerbActionAst::KeywordActions(KeywordActionAst::LinkPermanents { target, relation, require_creatures }) => {
-            let (target, choices)=resolve_target_spec_with_choices(target,&current_reference_env(ctx))?;
-            Ok((vec![Effect::new(crate::effects::LinkPermanentsEffect { source: ChooseSpec::Source, target, relation: relation.clone(), require_creatures: *require_creatures })], choices))
         }
         SubjectVerbActionAst::KeywordActions(KeywordActionAst::TriggerAdditionalTime { target, duration }) => {
             let (target, choices) = resolve_target_spec_with_choices(target, &current_reference_env(ctx))?;

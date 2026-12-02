@@ -311,7 +311,7 @@ pub(super) fn try_parse_modal_bullet_block(
         return Ok(Some(block));
     }
     let spree_header = crate::string_primitives::starts_with(&normalized_header, "spree") || normalized_header.trim_end_matches('.') == "choose one or more additional costs";
-    let cost_labelled_header = spree_header || crate::modal_support::paid_modal_choice_prefix(&line.tokens).is_some();
+    let cost_labelled_header = spree_header;
     let next_line_is_mode = preprocessed
         .items
         .get(idx + 1)

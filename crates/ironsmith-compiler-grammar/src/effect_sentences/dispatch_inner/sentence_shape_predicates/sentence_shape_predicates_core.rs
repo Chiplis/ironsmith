@@ -67,42 +67,6 @@ pub fn parse_effect_sentence_lexed(
     )
 }
 
-/// A choice-list constraint independent of its objects, zones, or later action.
-fn parse_distinct_color_representatives(tokens: &[OwnedLexToken]) -> Result<Option<Vec<EffectAst>>, CardTextError> {
-    let tokens = crate::util::trim_edge_punctuation_tokens(tokens);
-    let tail = ["each", "representing", "a", "different", "color", "it", "has"];
-    let Some(start) = tokens.len().checked_sub(tail.len()) else { return Ok(None); };
-    if !tokens.first().is_some_and(|token| token.is_word("choose"))
-        || !tokens[start..].iter().zip(tail).all(|(token, word)| token.is_word(word)) { return Ok(None); }
-    let prefix = crate::lexer::trim_lexed_commas(&tokens[..start]);
-    let effects = parse_effect_sentence_lexed(prefix)?;
-    let [effect] = effects.as_slice() else { return Ok(None); };
-    let (filter, count, player, tag) = match effect {
-        EffectAst::ObjectChoices(crate::cards::builders::ObjectChoiceEffectAst::ChooseObjects { filter, count, count_value: None, player, tag }) => (filter, count, player, tag),
-        EffectAst::ObjectChoices(crate::cards::builders::ObjectChoiceEffectAst::ChooseObjectsAcrossZones { filter, count, count_value: None, player, tag, zones, .. })
-            if filter.zone.is_none() && !filter.any_of.is_empty()
-                && filter.any_of.iter().all(|branch| branch.zone.is_some_and(|zone| zones.contains(&zone)))
-                && zones.iter().all(|zone| filter.any_of.iter().any(|branch| branch.zone == Some(*zone))) => (filter, count, player, tag),
-        _ => return Ok(None),
-    };
-    if count.up_to_x || count.random { return Ok(None); }
-    let required = i32::try_from(count.min).map_err(|_| CardTextError::ParseError("choice count exceeds supported range".into()))?;
-    // A constrained selection exports a collection, not the ambient pronoun.
-    // Material consumers (tap, exile, ...) may advance `it` independently.
-    let tag = if tag.as_str() == crate::tag::CompilerReferenceTag::It.as_str() {
-        crate::util::helper_tag_for_tokens(tokens, "chosen_representatives")
-    } else { tag.clone() };
-
-    crate::word_claims::claim_tokens(&tokens[start..]);
-    Ok(Some(vec![EffectAst::ObjectChoices(crate::cards::builders::ObjectChoiceEffectAst::ChooseObjectsWithAggregateConstraint {
-        filter: filter.clone(), count: *count, player: *player, tag,
-        constraint: crate::effect::ChoiceAggregateConstraint {
-            metric: crate::effect::ChoiceAggregateMetric::DistinctColorRepresentatives,
-            minimum: Some(if count.dynamic_x { crate::effect::Value::X } else { crate::effect::Value::Fixed(required) }),
-            maximum: if count.dynamic_x { crate::effect::Value::X } else { crate::effect::Value::Fixed(count.max.unwrap_or(crate::color::Color::ALL.len()).min(crate::color::Color::ALL.len()) as i32) },
-        },
-    })]))
-}
 
 /// "Choose a color from among other permanents you control" (Mellan,
 /// Defense Attorney): a color choice limited to the colors those objects have.
@@ -132,14 +96,6 @@ fn parse_choose_color_from_among(
 fn parse_effect_sentence_lexed_uncached(
     tokens: &[OwnedLexToken],
 ) -> Result<Vec<EffectAst>, CardTextError> {
-    if let Some(program) = crate::effect_sentences::dispatch_entry::parse_persistent_player_rule_instruction(tokens)? {
-        return Ok(program);
-    }
-    // An explicit instruction menu owns its whole sentence, each branch with
-    // its own quoted token rules, before any reader sees one branch's words.
-    if let Some(menu) = crate::instruction_menu::parse(tokens)? {
-        return Ok(menu);
-    }
     if let Some(effect) = parse_choose_color_from_among(tokens)? {
         return Ok(vec![effect]);
     }
@@ -150,26 +106,14 @@ fn parse_effect_sentence_lexed_uncached(
     {
         return Ok(effects);
     }
-    if let Some(effect)=crate::keyword_static::parse_resolving_spell_replacement_program(tokens)? {return Ok(vec![effect]);}
     if let Some(effect)=parse_owner_bottom_or_beneath_top_x(tokens)? {return Ok(vec![effect]);}
     if let Some(effect)=crate::keyword_static::parse_timed_event_replacement_program(tokens)? {return Ok(vec![effect]);}
     if let Some(effect) = crate::effect_sentences::for_each_helpers::parse_for_each_participant_you_clause(tokens)? {
         return Ok(vec![effect]);
     }
     if let Some(effects)=crate::effect_sentences::face_state_actions::parse(tokens)?{return Ok(effects);}
-    if let Some(effects)=crate::effect_sentences::object_group_instructions::parse(tokens)?{return Ok(effects);}
-    if let Some(program) = crate::effect_sentences::parse_scoped_following_tokens(tokens)? { return Ok(program); }
-    if let Some(effect) = crate::effect_sentences::clause_primitives::parse_optional_quoted_cost(tokens)? {
-        return Ok(vec![effect]);
-    }
-    if let Some(effects) = parse_distinct_color_representatives(tokens)? { return Ok(effects); }
-    // "<target> gains <keyword> until end of turn if <source> had <keyword>"
-    // copies that keyword family from the source's last known state. The
-    // trailing condition is part of the copy; a generic keyword-grant or
-    // trailing-if reading must not claim the sentence first.
-    if let Some(effect) = crate::effect_sentences::gain_ability::parse_conditional_keyword_snapshot_grant(tokens)? {
-        return Ok(vec![effect]);
-    }
+    if tokens.first().is_some_and(|token| token.is_word("unless"))
+        && let Some(program) = crate::effect_sentences::document_readings::parse_leading_unless(tokens)? { return Ok(program); }
     if let Some(effects) = crate::effect_sentences::parse_described_effect_bundle(tokens)? {
         return Ok(effects);
     }
@@ -886,11 +830,6 @@ pub(super) fn parse_effect_sentence_lexed_inner_unstacked(
     if let Some(effects) = crate::effect_sentences::dispatch_entry::parse_target_active_opponent_sentence(tokens)? {
         return Ok(effects);
     }
-    if let Some(effects)=crate::effect_sentences::object_group_instructions::parse(tokens)?{return Ok(effects);}
-    if let Some(menu)=crate::instruction_menu::parse(tokens)?{return Ok(menu);}
-    if let Some(menu)=crate::effect_sentences::parse_bounded_inline_modal_tokens(tokens)?{return Ok(menu);}
-    if let Some(program)=crate::effect_sentences::parse_bounded_instruction_program_tokens(tokens)?{return Ok(program);}
-    if let Some(program)=crate::effect_sentences::parse_named_action_program_tokens(tokens)?{return Ok(program);}
     // Shared-subject continuous instructions own their entire coordinated
     // clause, including characteristic verbs following the first action.
     let words = crate::lexer::parser_token_word_refs(tokens);
@@ -1209,10 +1148,7 @@ pub(crate) fn parse_effect_sentence_with_where_x_lexed(
             | SubjectVerbActionAst::Characteristics(CharacteristicActionAst::ChangeText {
                 target,
                 ..
-            } | CharacteristicActionAst::RemoveOptionalTextFragment {
-                target,
-                ..
-            }) | SubjectVerbActionAst::Characteristics(CharacteristicActionAst::BecomeColorChoice {
+                        }) | SubjectVerbActionAst::Characteristics(CharacteristicActionAst::BecomeColorChoice {
                 target,
                 ..
             })

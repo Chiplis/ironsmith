@@ -208,12 +208,6 @@ fn read_top_level_activated_or_triggered(
 fn read_direct_quoted_object_restriction(
     input: &GrantedComponent<'_>,
 ) -> Result<Option<Vec<GrantedAbilityAst>>, CardTextError> {
-    // This complete intrinsic rule owns its named payment operand. The
-    // general negated-object reader is prefix-tolerant and cannot own the
-    // trailing qualifier. Token callers may have removed the outer quotes.
-    if let Some(ability) = crate::consumer_mana::named_tap_prohibition_ability(input.tokens) {
-        return Ok(Some(vec![GrantedAbilityAst::StaticAbility(Box::new(ability.into()))]));
-    }
     let authored_as_quoted_ability = input.authored_as_quoted_ability;
     let ability_tokens = input.tokens;
     if (authored_as_quoted_ability
@@ -285,13 +279,6 @@ fn read_activated_or_triggered(
 ) -> Result<Option<Vec<GrantedAbilityAst>>, CardTextError> {
     let clause_words = input.clause_words;
     let ability_tokens = input.tokens;
-    // "Perform the judge action as follows: ...": that colon opens a named
-    // program, never an activation cost.
-    if let Some(colon) = ability_tokens.iter().position(|token| token.kind == crate::lexer::TokenKind::Colon)
-        && crate::lexer::parser_token_word_refs(&ability_tokens[..colon]).ends_with(&["action", "as", "follows"])
-    {
-        return Ok(None);
-    }
     if let Some(granted) =
         parse_granted_activated_or_triggered_ability_for_gain(&ability_tokens, clause_words)?
     {
@@ -458,25 +445,6 @@ mod complete_quoted_entry_program_tests {
             assert!(matches!(target, crate::cards::builders::TargetAst::Source(_)));
             assert!(!matches!(count, crate::effect::Value::Fixed(_)),
                 "counter count retains its local producer dependency");
-        }
-    }
-}
-
-#[cfg(test)]
-mod named_payment_component_tests {
-    use super::*;
-    #[test]
-    fn exact_source_payment_rule_precedes_prefix_restriction_with_or_without_outer_quote_role() {
-        for quoted in [false, true] {
-            let tokens=crate::lexer::lex_line("This creature can't be tapped to pay the generic tap payment named cadence craft.",0).unwrap();
-            let words=crate::lexer::token_word_refs(&tokens);
-            let input=GrantedComponent { tokens:&tokens,clause_words:&words,authored_as_quoted_ability:quoted,
-                top_level_activated_ability:false,top_level_triggered_ability:false,read_by_cache:Default::default() };
-            let abilities=read_direct_quoted_object_restriction(&input).unwrap().unwrap();
-            assert_eq!(abilities.len(),1);
-            let GrantedAbilityAst::StaticAbility(ability)=&abilities[0] else{panic!("expected static grant")};
-            let StaticAbilityAst::Static(ability)=ability.as_ref() else{panic!("expected intrinsic source rule")};
-            assert!(matches!(&ability.payload,ironsmith_core::StaticAbilityPayload::GenericManaTapPaymentProhibition{name} if name=="cadence craft"));
         }
     }
 }

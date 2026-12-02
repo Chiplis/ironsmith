@@ -1865,22 +1865,3 @@ pub use structure_reference_programs::parse_who_player_predicate_lexed;
 #[path = "structure/structure_core.rs"]
 mod structure_core_programs;
 use structure_core_programs::rfind_unquoted_dynamic_word;
-
-#[cfg(test)]
-mod quoted_instruction_menu_boundaries {
-    #[test]
-    fn grammar_sentence_owner_retains_all_quoted_instruction_branches() {
-        let text = "Choose one instruction — Create an artifact token named \"First\" with \"{0}: Draw a card.\" | Create an artifact token named \"Second\" with \"{0}: You gain 1 life.\". Draw a card.";
-        let tokens = crate::lexer::lex_line(text, 0).unwrap();
-        let sentences = super::split_lexed_sentences(&tokens);
-        assert_eq!(sentences.len(), 2);
-        assert_eq!(sentences[0].iter().filter(|token| token.kind == crate::lexer::TokenKind::Pipe).count(), 1);
-        let menu = crate::instruction_menu::parse(sentences[0]).unwrap().expect("complete instruction menu");
-        let [crate::cards::builders::EffectAst::ObjectChoices(
-            crate::cards::builders::ObjectChoiceEffectAst::ChooseOneOf { modes, .. }
-        )] = menu.as_slice() else { panic!("resolution-time modal program"); };
-        assert_eq!(modes.len(), 2);
-        assert!(modes.iter().all(|mode| !mode.effects.is_empty()));
-        assert_eq!(crate::lexer::parser_token_word_refs(sentences[1]), ["draw", "a", "card"]);
-    }
-}

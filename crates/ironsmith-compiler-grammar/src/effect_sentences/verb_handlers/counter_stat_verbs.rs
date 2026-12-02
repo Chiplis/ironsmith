@@ -673,23 +673,6 @@ pub fn parse_reveal(
 ) -> Result<EffectAst, CardTextError> {
     let player = extract_subject_player(subject).unwrap_or(PlayerAst::Implicit);
 
-    if let Some(shape) = crate::grammar::effects::parse_exile_bottom_library_shape(tokens, player)
-        && let crate::grammar::effects::ExileLibraryPlayerShape::Player(owner) = shape.player
-    {
-        let tag = crate::tag::CompilerReferenceTag::It.bind();
-        let (count, count_value) = match shape.count {
-            Value::Fixed(1) => (ChoiceCount::exactly(1), None),
-            value => (ChoiceCount::dynamic_x(), Some(value)),
-        };
-        return Ok(EffectAst::Sequence { effects: vec![
-            EffectAst::ObjectChoices(crate::cards::builders::ObjectChoiceEffectAst::ChooseObjectsBottomOfLibrary {
-                filter: ObjectFilter::default().in_zone(Zone::Library),
-                count, count_value, player: owner, tag: tag.clone(),
-            }),
-            EffectAst::subject_verb_reveal_tagged(tag),
-        ] });
-    }
-
     if tokens.first().is_some_and(|token| token.is_word("target"))
         && let Ok(target @ TargetAst::Object(..)) = parse_target_phrase(tokens)
     {

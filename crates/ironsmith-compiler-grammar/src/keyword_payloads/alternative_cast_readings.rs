@@ -814,14 +814,13 @@ fn read_reveal_to_add_spell_text(input: &AlternativeCastLine<'_>) -> Result<Opti
     Ok(add_spell_text_static(input.tokens)?.and_then(|ability| ast(LineAst::StaticAbility(ability.into()))))
 }
 
-/// "As you cast an instant or sorcery spell, you may reveal|exile this card
-/// ... If you do, add this card's effects to that spell." (splice-like text
-/// addition), as one complete static ability — also the body of a quoted
-/// grant ("Each instant and sorcery card in your graveyard has \"...\"").
+/// "As you cast an instant or sorcery spell, you may reveal this card from
+/// your hand and pay ... If you do, add this card's effects to that spell."
+/// (splice-like text addition), as one complete static ability.
 pub(crate) fn add_spell_text_static(tokens: &[OwnedLexToken]) -> Result<Option<crate::model::CompilerStaticAbilityCore>, CardTextError> {
     let input_tokens = tokens;
     let sentences = crate::lexer::split_lexed_sentences(input_tokens);
-    if !(2..=4).contains(&sentences.len()) { return Ok(None); }
+    if sentences.len() != 2 { return Ok(None); }
     let first = crate::util::trim_edge_punctuation_tokens(&sentences[0]);
     let words = crate::lexer::parser_token_word_refs(first);
     if !words.starts_with(&["as", "you", "cast", "an"]) && !words.starts_with(&["as", "you", "cast", "a"]) { return Ok(None); }
@@ -833,49 +832,17 @@ pub(crate) fn add_spell_text_static(tokens: &[OwnedLexToken]) -> Result<Option<c
     };
     let tail = crate::util::trim_edge_punctuation_tokens(&first[spell + 1..]);
     let tail_words = crate::lexer::parser_token_word_refs(tail);
-    let (intro_len, movement) = if tail_words.starts_with(&["you", "may", "reveal", "this", "card", "from", "your", "hand", "and"]) {
-        (9, None)
-    } else if tail_words.starts_with(&["you", "may", "exile", "this", "card", "from", "your", "graveyard", "and"]) {
-        (9, Some((ironsmith_core::Zone::Graveyard, ironsmith_core::Zone::Exile)))
-    } else { return Ok(None); };
+    if !tail_words.starts_with(&["you", "may", "reveal", "this", "card", "from", "your", "hand", "and"]) { return Ok(None); }
+    let intro_len = 9;
     let last = crate::lexer::parser_token_word_refs(&sentences[1]);
     if !matches!(last.as_slice(), ["if", "you", "do", "add", "this", "card's" | "cards", "effects", "to", "that", "spell"]) { return Ok(None); }
-    let mut max=None;
-    let mut custom_keyword=None;
-    for sentence in &sentences[2..] {
-        let sentence=crate::util::trim_edge_punctuation_tokens(sentence);
-        let words=crate::lexer::parser_token_word_refs(sentence);
-        if words.as_slice()==["you","may","exile","only","one","card","this","way","per","spell"] {
-            if max.replace(1).is_some(){return Ok(None);}
-            continue;
-        }
-        let label=words.strip_prefix(&["this","text","adding","cost","is","named"])
-            .or_else(||words.strip_prefix(&["this","text-adding","cost","is","named"]));
-        if let Some(label)=label && !label.is_empty() && custom_keyword.is_none() {
-            // All label words are data and the complete bounded suffix is read;
-            // punctuation cannot be dropped to infer a different identity.
-            if sentence.iter().any(|token|!matches!(token.kind,crate::lexer::TokenKind::Word|crate::lexer::TokenKind::Dash)){return Ok(None);}
-            let name_start=sentence.iter().position(|token|token.matches_word("named")).expect("matched named frame")+1;
-            if sentence[name_start..].iter().any(|token|token.kind!=crate::lexer::TokenKind::Word){return Ok(None);}
-            custom_keyword=Some(crate::lexer::render_token_slice(&sentence[name_start..]).trim().to_ascii_lowercase());continue;
-        }
-        return Ok(None);
-    }
-    if movement.is_none() && max.is_some() { return Ok(None); }
     let mut price = &tail[intro_len..];
     if price.first().is_some_and(|t| t.is_word("pay")) && price.get(1).is_some_and(|t| t.slice.starts_with('{')) { price = &price[1..]; }
     let cost = crate::activation_and_restrictions::parse_compiler_activation_cost(price)?;
     let surface = crate::lexer::render_token_slice(price);
-    let mut ability = if let Some((zone,destination)) = movement {
-        crate::model::CompilerStaticAbilityCore::move_to_add_spell_text(quality,cost,surface,zone,destination,max)
-    } else {
-        crate::model::CompilerStaticAbilityCore::reveal_to_add_spell_text(quality,cost,surface)
-    };
-    if let ironsmith_core::StaticAbilityPayload::Splice(spec)=&mut ability.payload {
-        spec.custom_keyword=custom_keyword;
-    }
-    // Every frame and optional rider above was read completely. The cost
-    // reader records its operands; record the remaining validated syntax too.
+    let ability = crate::model::CompilerStaticAbilityCore::reveal_to_add_spell_text(quality,cost,surface);
+    // Every frame above was read completely. The cost reader records its
+    // operands; record the remaining validated syntax too.
     crate::word_claims::claim_tokens(input_tokens);
     Ok(Some(ability))
 }

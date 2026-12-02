@@ -336,7 +336,6 @@ fn compile_trigger_spec_without_intro(trigger: TriggerSpec) -> Trigger {
             unreachable!("leading trigger intro surfaces are removed before lowering")
         }
         TriggerSpec::ZoneChange(event) => Trigger::new(event),
-        TriggerSpec::ExternallyInvoked { class } => Trigger::custom(format!("externally-triggered:{class}"), format!("Externally triggered ability named {class}")),
         TriggerSpec::StateBased { display, .. } => Trigger::state_based(display),
         TriggerSpec::StateBasedObjects { filter, display } => Trigger::state_based_objects(filter, display),
         TriggerSpec::AnyOf(branches) => {
@@ -582,7 +581,6 @@ fn compile_trigger_spec_without_intro(trigger: TriggerSpec) -> Trigger {
             one_or_more,
             during_untap_step,
         ),
-        TriggerSpec::CharacteristicGained(trigger) => Trigger::characteristic_gained(trigger),
         TriggerSpec::ControlChanged(trigger) => Trigger::control_changed(trigger),
         TriggerSpec::RingBearerChosen(player) => Trigger::ring_bearer_chosen(player),
         TriggerSpec::PlayerBecomesTargeted {
@@ -928,9 +926,6 @@ fn compile_trigger_spec_without_intro(trigger: TriggerSpec) -> Trigger {
         } => Trigger::player_draws_card_not_during_turn(player, during_turn),
         TriggerSpec::PlayerDrawsCardExceptFirstInDrawStep(player) => {
             Trigger::player_draws_card_except_first_in_draw_step(player)
-        }
-        TriggerSpec::PlayerDrawsCardOutsideOwnDrawStep(player) => {
-            Trigger::player_draws_card_outside_own_draw_step(player)
         }
         TriggerSpec::PlayerDrawsNthCardEachTurn {
             player,
@@ -1483,16 +1478,6 @@ fn compile_trigger_spec_without_intro(trigger: TriggerSpec) -> Trigger {
             Trigger::transforms_with_destination(destination_name.clone())
         }
         TriggerSpec::PermanentTransforms(filter) => Trigger::permanent_transforms(filter.clone()),
-        TriggerSpec::PermanentTransformsFromOwnNamedActivation {filter,label,activator} => Trigger {
-            label: "permanent_transforms_from_own_named_activation".into(),
-            kind: ironsmith_core::TriggerKind::PermanentTransformsFromOwnNamedActivation {filter,label,activator},
-            intro_surface: None,
-        },
-        TriggerSpec::PermanentTransformsFromNamedActivation {filter,label} => Trigger {
-            label: "permanent_transforms_from_named_activation".into(),
-            kind: ironsmith_core::TriggerKind::PermanentTransformsFromNamedActivation {filter,label},
-            intro_surface: None,
-        },
         TriggerSpec::ThisTransformsWithSurface {
             surface,
             destination_name,
@@ -1723,7 +1708,6 @@ fn trigger_binds_iterated_player(trigger: &TriggerSpec) -> bool {
         | TriggerSpec::PlayerDrawsCard(_)
         | TriggerSpec::PlayerDrawsCardNotDuringTurn { .. }
         | TriggerSpec::PlayerDrawsCardExceptFirstInDrawStep(_)
-        | TriggerSpec::PlayerDrawsCardOutsideOwnDrawStep(_)
         | TriggerSpec::PlayerDrawsNthCardEachTurn { .. }
         | TriggerSpec::PlayerDrawsNumberedCardsEachTurn { .. }
         | TriggerSpec::PlayerDiscardsCard { .. }

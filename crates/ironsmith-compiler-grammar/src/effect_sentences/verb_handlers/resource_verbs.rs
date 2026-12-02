@@ -152,7 +152,6 @@ pub fn parse_effect_with_verb(
         }
         Verb::Sacrifice => parse_sacrifice(tokens, subject, None),
         Verb::Create => parse_create(tokens, subject),
-        Verb::Audition => super::audition::parse(tokens, subject),
         Verb::Investigate => parse_investigate(tokens, subject),
         Verb::Assimilate => parse_assimilate(tokens, subject),
         Verb::Incubate => parse_incubate(tokens, subject),
@@ -1048,18 +1047,7 @@ fn parse_shuffle_zone_list_into_library(
                     .in_zone(Zone::Battlefield)
                     .owned_by(owner.clone())
             }
-            _ => {
-                // Each arm is an ordinary, complete zone-qualified filter.
-                // Its owner is the actor whose library is the destination.
-                let candidate = match parse_object_filter(item, false) {
-                    Ok(candidate) => candidate,
-                    Err(_) => return Ok(None),
-                };
-                if !candidate.zone.is_some_and(|zone| matches!(zone, Zone::Hand | Zone::Graveyard)) {
-                    return Ok(None);
-                }
-                candidate.owned_by(owner.clone())
-            },
+            _ => return Ok(None),
         };
         parts.push(filter);
     }
@@ -1590,21 +1578,3 @@ fn parse_assimilate(tokens: &[OwnedLexToken], subject: Option<SubjectAst>) -> Re
     })
 }
 
-#[cfg(test)]
-mod filtered_shuffle_union_regressions {
-    use super::*;
-    #[test]
-    fn one_shuffle_collects_hand_and_filtered_graveyard_for_same_player() {
-        let tokens=crate::lexer::lex_line("their hand and each noncreature card from their graveyard into their library",0).unwrap();
-        let effect=parse_shuffle_zone_list_into_library(&tokens,PlayerAst::That).unwrap().unwrap();
-        let debug=format!("{effect:?}");
-        assert!(debug.contains("Hand") && debug.contains("Graveyard") && debug.contains("Creature"),"{debug}");
-        for bad in [
-            "their hand and draw two cards into their library",
-            "their hand and each creature on the battlefield into their library",
-        ] {
-            let tokens=crate::lexer::lex_line(bad,0).unwrap();
-            assert!(parse_shuffle_zone_list_into_library(&tokens,PlayerAst::That).unwrap().is_none(),"{bad}");
-        }
-    }
-}

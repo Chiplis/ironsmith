@@ -710,32 +710,6 @@ fn parse_cost_reduction_characteristic_intersection(
 pub fn parse_spells_cost_modifier_line(
     tokens: &[OwnedLexToken],
 ) -> Result<Option<StaticAbility>, CardTextError> {
-    // Retain the actual any-color policy, not an unconstrained five-way
-    // hybrid reduction. Reuse the complete subject/condition reader below.
-    let mut quoted = false;
-    for start in 1..tokens.len() {
-        if tokens[start-1].is_quote() { quoted = !quoted; }
-        if quoted || !tokens[start-1].is_any_word(&["cost", "costs"]) { continue; }
-        let Some(phrase) = tokens.get(start..start+5) else { continue };
-        if crate::lexer::token_word_refs(phrase) != ["one", "mana", "of", "any", "color"] { continue; }
-        let Some(tail) = tokens.get(start+5..start+8) else { continue };
-        if crate::lexer::token_word_refs(tail) != ["less", "to", "cast"] { continue; }
-        let mut rewritten = tokens[..start].to_vec();
-        // The complete cost reader consumes a typed mana group. Synthetic
-        // phrase tokens are words, even when their spelling contains braces,
-        // and would make that owner decline the otherwise valid clause.
-        rewritten.push(OwnedLexToken::new(crate::lexer::TokenKind::ManaGroup,
-            "{W/U/B/R/G}",crate::util::span_from_tokens(phrase).expect("five-word mana phrase")));
-        rewritten.extend_from_slice(&tokens[start+5..]);
-        let Some(mut ability) = parse_spells_cost_modifier_line(&rewritten)? else { return Ok(None) };
-        match &mut ability.payload {
-            ironsmith_core::StaticAbilityPayload::CostReductionManaCost(reduction) => reduction.one_mana_of_any_color = true,
-            ironsmith_core::StaticAbilityPayload::ThisSpellCostReductionManaCost(reduction) => reduction.one_mana_of_any_color = true,
-            _ => return Ok(None),
-        }
-        crate::word_claims::claim_tokens(phrase);
-        return Ok(Some(ability));
-    }
     // An activated program owns its body, including any quoted spell-cost
     // ability it grants. A top-level colon is not part of a static spell
     // subject. Do not search across it for a nested `spell ... costs` rule.
@@ -3269,23 +3243,6 @@ pub fn parse_all_permanents_colorless_line(
 pub fn parse_subject_are_card_types_in_addition_to_their_other_types_line(
     tokens: &[OwnedLexToken],
 ) -> Result<Option<Vec<StaticAbility>>, CardTextError> {
-    // A postfix source-characteristic condition gates the additive layer-4
-    // effect rather than changing the printed subtype of the card everywhere.
-    if let Some(while_at) = tokens.iter().position(|token| token.matches_word("while")) {
-        let condition_tokens = trim_edge_punctuation(&tokens[while_at + 1..]);
-        let words = parser_token_word_refs(&condition_tokens);
-        if matches!(words.as_slice(), ["its" | "it's", "a", "creature"]
-            | ["it", "is", "a", "creature"]) {
-            if let Some(abilities) = parse_subject_are_card_types_in_addition_to_their_other_types_line(&tokens[..while_at])? {
-                crate::word_claims::claim_tokens(&tokens[while_at..]);
-                let condition = PredicateAst::Source(
-                    crate::cards::builders::SourcePredicateAst::SourceMatches(ObjectFilter::creature())
-                );
-                return Ok(Some(abilities.into_iter().map(|ability| ability.with_condition(condition.clone())).collect()));
-            }
-        }
-        return Ok(None);
-    }
     if crate::grammar::abilities::parse_source_is_chosen_type_in_addition_line_lexed(tokens)
         .is_some()
     {
@@ -5888,29 +5845,16 @@ pub fn parse_additional_sacrifice_per_mana_symbol_line(
 pub fn parse_untap_step_limit_line(
     tokens: &[OwnedLexToken],
 ) -> Result<Option<StaticAbility>, CardTextError> {
-    if let Some(while_at) = tokens.iter().position(|token| token.matches_word("while")) {
-        let condition_tokens = trim_edge_punctuation(&tokens[while_at + 1..]);
-        let words = parser_token_word_refs(&condition_tokens);
-        if let Some(source) = words.strip_suffix(&["is", "on", "the", "battlefield"])
-            && is_source_reference_words(source)
-            && let Some(ability) = parse_untap_step_limit_line(&tokens[..while_at])? {
-            crate::word_claims::claim_tokens(&tokens[while_at..]);
-            return Ok(Some(ability.with_condition(PredicateAst::Source(
-                crate::cards::builders::SourcePredicateAst::SourceIsInZone(Zone::Battlefield)
-            )).with_text(render_token_slice(tokens))));
-        }
-        return Ok(None);
-    }
     let words = parser_token_word_refs(tokens);
     let Some((subject, rest)) = crate::word_primitives::strip_any_prefix(
         &words,
-        &[&["players"], &["each", "player"], &["you"], &["your", "opponents"], &["opponents"], &["each", "opponent"]],
+        &[&["players"], &["each", "player"], &["you"], &["your", "opponents"]],
     ) else {
         return Ok(None);
     };
     let player = if subject == ["you"] {
         PlayerFilter::You
-    } else if subject.contains(&"opponents") || subject.contains(&"opponent") {
+    } else if subject.contains(&"opponents") {
         // "Your opponents can't untap more than two permanents during their
         // untap steps." (Dovin Baan's emblem)
         PlayerFilter::Opponent
@@ -7851,7 +7795,6 @@ pub fn parse_player_may_cast_spells_free_and_flash_line(
     let words = parser_token_word_refs(tokens);
     let (beneficiary, rest_start) = match words.as_slice() {
         ["any", "player", "may", "cast", ..] => (PlayerFilter::Any, 4),
-        ["enchanted", "player", "may", "cast", ..] => (PlayerFilter::TaggedPlayer("enchanted".into()), 4),
         ["you", "may", "cast", ..] => (PlayerFilter::You, 3),
         _ => return Ok(None),
     };
@@ -10115,23 +10058,6 @@ pub fn parse_spend_mana_as_any_color_line(
 pub fn parse_mana_spend_permission_clause(
     tokens: &[OwnedLexToken],
 ) -> Result<Option<(crate::effect::ManaSpendPermission, String)>, CardTextError> {
-    // A declaration names the affected activation group; no keyword-specific
-    // rule is inferred. This is an actual-color constraint exception, not an
-    // as-though mana conversion permission.
-    let words=crate::lexer::parser_token_word_refs(tokens);
-    let prefix=["you","may","spend","any","number","of","colors","of","mana","to","activate"];
-    if words.starts_with(&prefix) {
-        let tail=&words[prefix.len()..];
-        if let [designation,"abilities","of","permanents","you","control"]=tail {
-            if !designation.chars().all(|c|c.is_ascii_alphabetic()) {return Ok(None);}
-            let mut permission=crate::effect::ManaSpendPermission::any_color_for_activation(PlayerFilter::You,ObjectFilter::permanent().you_control());
-            permission.mode=ironsmith_core::value_model::ManaSpendMode::Normal;
-            permission.ignore_minimum_colors_for_designation=Some((*designation).to_string());
-            crate::word_claims::claim_tokens(tokens);
-            return Ok(Some((permission,crate::lexer::render_token_slice(tokens))));
-        }
-        return Ok(None);
-    }
     let Some(shape) = keyword_static_lines::parse_mana_spend_permission_tokens(tokens) else {
         return Ok(None);
     };
@@ -12082,34 +12008,6 @@ mod cost_program_ownership_tests {
     }
 }
 
-#[cfg(test)]
-mod coalesce_source_static_regressions {
-    use super::*;
-    #[test]
-    fn conditional_source_subtype_retains_live_creature_predicate() {
-        let tokens=crate::lexer::lex_line("This is an Illusion in addition to its other types while it's a creature.",0).unwrap();
-        let abilities=parse_subject_are_card_types_in_addition_to_their_other_types_line(&tokens).unwrap().unwrap();
-        assert_eq!(abilities.len(),1);
-        let debug=format!("{:?}",abilities[0]);
-        assert!(debug.contains("Conditional") && debug.contains("SourceMatches") && debug.contains("AddSubtypes"),"{debug}");
-        for text in [
-            "This is an Illusion in addition to its other types while target creature attacks.",
-            "This is an Illusion in addition to its other types while it's a creature nonsense.",
-        ] {
-            let tokens=crate::lexer::lex_line(text,0).unwrap();
-            assert!(parse_subject_are_card_types_in_addition_to_their_other_types_line(&tokens).unwrap().is_none());
-        }
-    }
-    #[test]
-    fn untap_cap_retains_opponent_scope_and_source_battlefield_gate() {
-        let tokens=crate::lexer::lex_line("Opponents can't untap more than two permanents during their untap steps while this is on the battlefield.",0).unwrap();
-        let ability=parse_untap_step_limit_line(&tokens).unwrap().unwrap();
-        let debug=format!("{ability:?}");
-        assert!(debug.contains("UntapStepLimit") && debug.contains("Opponent") && debug.contains("SourceIsInZone"),"{debug}");
-        let bad=crate::lexer::lex_line("Opponents can't untap more than two permanents during their untap steps while another permanent is on the battlefield.",0).unwrap();
-        assert!(parse_untap_step_limit_line(&bad).unwrap().is_none());
-    }
-}
 
 /// The activator is independent of the permanent's owner/controller. This
 /// composes the existing reduction, actual-activator gate, and total-mana floor.
@@ -12137,72 +12035,4 @@ fn parse_activator_scoped_reduction(tokens: &[OwnedLexToken]) -> Result<Option<S
         .with_activated_ability_cost_condition(crate::static_abilities::ActivatedAbilityCostCondition::Activator(activator))))
 }
 
-/// A resolving operation's optional price alternative. Quoted price programs
-/// use the same complete bounded reader as ordinary `Pay the cost` programs.
-pub fn parse_named_action_payment_alternative_line(tokens: &[OwnedLexToken]) -> Result<Option<StaticAbility>, CardTextError> {
-    let prefix = ["you", "may", "pay", "the", "cost"];
-    if tokens.len() < 7 || !tokens.iter().zip(prefix).all(|(token, word)| token.is_word(word)) || tokens[5].kind != TokenKind::Quote { return Ok(None); }
-    let Some(close) = (6..tokens.len()).find(|index| tokens[*index].kind == TokenKind::Quote) else { return Ok(None); };
-    let tail = crate::util::trim_edge_punctuation_tokens(&tokens[close+1..]);
-    let suffix = ["rather", "than", "the", "cost", "of", "performing", "the"];
-    if tail.len() <= suffix.len()+1 || !tail.iter().zip(suffix).all(|(token, word)| token.is_word(word)) || !tail.last().is_some_and(|token| token.is_word("action")) { return Ok(None); }
-    let label_tokens = &tail[suffix.len()..tail.len()-1];
-    if label_tokens.iter().any(|token| token.kind != TokenKind::Word) { return Ok(None); }
-    let label = render_token_slice(label_tokens).to_ascii_lowercase();
-    let effects = crate::effect_sentences::parse_bounded_program(&tokens[6..close])?;
-    if effects.is_empty() { return Ok(None); }
-    crate::word_claims::claim_tokens(&tokens[..6]);
-    crate::word_claims::claim_tokens(&tokens[close..]);
-    Ok(Some(StaticAbility::named_action_payment_alternative(label, PlayerFilter::You, effects, render_token_slice(tokens))))
-}
 
-/// An optional payment applying to each spell cast by this ability's controller.
-/// The paid instruction remains part of casting; no `When` trigger is invented.
-pub fn parse_optional_spell_cost_grant_line(tokens: &[OwnedLexToken]) -> Result<Option<StaticAbility>, CardTextError> {
-    let prefix = ["you", "may", "pay", "an", "additional"];
-    if !tokens.iter().take(prefix.len()).zip(prefix).all(|(token, word)| token.is_word(word)) || tokens.len() < prefix.len() { return Ok(None); }
-    let Some(as_at) = tokens.windows(6).position(|window| window.iter().zip(["as", "you", "cast", "a", "spell", "."]).all(|(token, word)|
-        if word == "." { token.kind == TokenKind::Period } else { token.matches_word(word) })) else { return Ok(None); };
-    let cost = crate::activation_and_restrictions::parse_compiler_activation_cost(&tokens[prefix.len()..as_at])?;
-    let tail = &tokens[as_at + 6..];
-    if tail.len() < 5 || !tail[0].is_word("if") || !tail[1].is_word("you") || !tail[2].is_word("do") || tail[3].kind != TokenKind::Comma { return Ok(None); }
-    let effects = crate::clause_support::parse_effect_sentences_lexed(&tail[4..])?;
-    if effects.is_empty() { return Ok(None); }
-    crate::word_claims::claim_tokens(&tokens[..as_at + 10]);
-    let mut filter = ObjectFilter::default(); filter.cast_by = Some(PlayerFilter::You);
-    Ok(Some(StaticAbility::grant_optional_spell_cost(filter,
-        ironsmith_core::static_ability_model::GrantedOptionalCostPrice::Fixed(cost),
-        crate::cost::OptionalCostRef::new(crate::cost::OptionalCostKind::Additional), effects,
-        ironsmith_core::static_ability_model::GrantedOptionalCostTiming::DuringCasting, render_token_slice(tokens))))
-}
-
-#[cfg(test)]
-mod one_mana_of_any_color_reader_tests {
-    use super::*;
-    #[test]
-    fn literal_any_color_is_not_an_unconstrained_hybrid_reduction() {
-        let tokens=crate::lexer::lex_line("Spells you cast cost one mana of any color less to cast.",0).unwrap();
-        let ability=parse_spells_cost_modifier_line(&tokens).unwrap().unwrap();
-        let ironsmith_core::StaticAbilityPayload::CostReductionManaCost(reduction)=ability.payload else {panic!("mana reduction payload")};
-        assert!(reduction.one_mana_of_any_color);
-        let tokens=crate::lexer::lex_line("Spells you cast cost {W/U/B/R/G} less to cast.",0).unwrap();
-        let ability=parse_spells_cost_modifier_line(&tokens).unwrap().unwrap();
-        let ironsmith_core::StaticAbilityPayload::CostReductionManaCost(reduction)=ability.payload else {panic!("hybrid reduction payload")};
-        assert!(!reduction.one_mana_of_any_color);
-    }
-}
-
-#[cfg(test)]
-mod designated_color_exception_tests {
- use super::*;
- #[test]fn complete_color_count_exception_has_no_as_though_conversion(){
-  let tokens=crate::lexer::lex_line("You may spend any number of colors of mana to activate rite abilities of permanents you control.",0).unwrap();
-  let (permission,_)=parse_mana_spend_permission_clause(&tokens).unwrap().unwrap();
-  assert_eq!(permission.mode,ironsmith_core::value_model::ManaSpendMode::Normal);
-  assert_eq!(permission.ignore_minimum_colors_for_designation.as_deref(),Some("rite"));
-  assert_eq!(permission.scope,ironsmith_core::value_model::ManaSpendScope::ActivationCostsOf(ObjectFilter::permanent().you_control()));
-  for text in ["You may spend any number of colors of mana to activate rite abilities of permanents your opponents control.","You may spend any number of colors of mana to activate rite abilities of permanents you control and draw a card."] {
-   let tokens=crate::lexer::lex_line(text,0).unwrap();assert!(parse_mana_spend_permission_clause(&tokens).unwrap().is_none());
-  }
- }
-}

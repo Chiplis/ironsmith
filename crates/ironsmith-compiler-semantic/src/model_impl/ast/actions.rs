@@ -315,21 +315,14 @@ impl std::fmt::Debug for SubjectVerbActionAst {
                 .finish(),
             Self::Library(LibraryActionAst::ExileGraveyardForTotalManaValue { amount }) => f.debug_tuple("ExileGraveyardForTotalManaValue").field(amount).finish(),
             Self::Library(LibraryActionAst::RetrieveOutsideOrRummage { filter }) => f.debug_tuple("RetrieveOutsideOrRummage").field(filter).finish(),
-            Self::KeywordActions(KeywordActionAst::ActivateAbilityWithoutCosts { target, designation, invocation_action }) => f.debug_tuple("ActivateAbilityWithoutCosts").field(target).field(designation).field(invocation_action).finish(),
             Self::KeywordActions(KeywordActionAst::Learn) => f.write_str("Learn"),
             Self::KeywordActions(KeywordActionAst::ReturnUnblockedAttackerForCost) => f.write_str("ReturnUnblockedAttackerForCost"),
             Self::KeywordActions(KeywordActionAst::ExileResolvedSpellForCombatCopies) => f.write_str("ExileResolvedSpellForCombatCopies"),
             Self::KeywordActions(KeywordActionAst::CopiesAssignedToOpponents) => f.write_str("CopiesAssignedToOpponents"),
-            Self::KeywordActions(KeywordActionAst::FirstResolutionEachTurn { label, program }) => f.debug_struct("FirstResolutionEachTurn").field("label",label).field("program",program).finish(),
-            Self::KeywordActions(KeywordActionAst::TriggerAbilitiesByClass { class,sources,source_selector,maximum,minimum,chooser,action_name }) => f.debug_struct("TriggerAbilitiesByClass").field("class",class).field("sources",sources).field("source_selector",source_selector).field("maximum",maximum).field("minimum",minimum).field("chooser",chooser).field("action_name",action_name).finish(),
-            Self::KeywordActions(KeywordActionAst::LinkPermanents { target, relation, require_creatures }) => f.debug_struct("LinkPermanents").field("target",target).field("relation",relation).field("require_creatures",require_creatures).finish(),
             Self::KeywordActions(KeywordActionAst::TriggerAdditionalTime { target, duration }) => f.debug_struct("TriggerAdditionalTime").field("target",target).field("duration",duration).finish(),
             Self::KeywordActions(KeywordActionAst::PairUnpairedCreatures) => f.write_str("PairUnpairedCreatures"),
             Self::KeywordActions(KeywordActionAst::EnterAttackingReturnedDefender) => f.write_str("EnterAttackingReturnedDefender"),
             Self::KeywordActions(KeywordActionAst::OptionalSourceCopiesForControllerAndOpponent) => f.write_str("OptionalSourceCopiesForControllerAndOpponent"),
-            Self::KeywordActions(KeywordActionAst::RecordSourceCollection { target, source_tag, name, source_zone, member_zone }) => f.debug_tuple("RecordSourceCollection").field(target).field(source_tag).field(name).field(source_zone).field(member_zone).finish(),
-            Self::KeywordActions(KeywordActionAst::GrantExileControllerInspection {target,sources}) => f.debug_tuple("GrantExileControllerInspection").field(target).field(sources).finish(),
-            Self::KeywordActions(KeywordActionAst::RememberOriginalMovementArrivals { from, zone, tag }) => f.debug_tuple("RememberOriginalMovementArrivals").field(from).field(zone).field(tag).finish(),
             Self::KeywordActions(KeywordActionAst::SetPermanentDesignation { target, designation }) => f.debug_tuple("SetPermanentDesignation").field(target).field(designation).finish(),
             Self::KeywordActions(KeywordActionAst::PerformNamedAction { program_completion, label, performer, objects, prior_objects, program }) => f.debug_struct("PerformNamedAction").field("program_completion",program_completion).field("label", label).field("program",program).field("performer",performer).field("objects", objects).field("prior_objects", prior_objects).finish(),
             Self::KeywordActions(KeywordActionAst::EmitKeywordAction { action, amount }) => f
@@ -1983,8 +1976,6 @@ impl std::fmt::Debug for SubjectVerbActionAst {
                 .field("excluded_subtypes", excluded_subtypes)
                 .field("in_addition_to_other_types", in_addition_to_other_types)
                 .finish(),
-            Self::Characteristics(CharacteristicActionAst::RemoveOptionalTextFragment { target, duration }) =>
-                f.debug_struct("RemoveOptionalTextFragment").field("target", target).field("duration", duration).finish(),
             Self::Characteristics(CharacteristicActionAst::ChangeText { target, selection, duration }) =>
                 f.debug_struct("ChangeText").field("target", target).field("selection", selection).field("duration", duration).finish(),
             Self::Characteristics(CharacteristicActionAst::BecomeColorChoice {

@@ -1394,54 +1394,6 @@ fn parse_complete_plot_cost_grant(
     Some(vec![StaticAbilityAst::Static(StaticAbility::grants(spec))])
 }
 
-/// A quoted ordinary preparation ability can derive each card's price
-/// independently. The ability reader and filter reader own separate operands.
-fn parse_described_preparation_cost_grant_line(
-    tokens: &[OwnedLexToken],
-) -> Result<Option<Vec<StaticAbilityAst>>, CardTextError> {
-    // Split on the quote tokens themselves: rendered prose does not promise
-    // any particular spacing around a quotation mark.
-    let Some(open) = tokens.iter().position(|token| token.kind == crate::lexer::TokenKind::Quote) else { return Ok(None); };
-    let Some(close) = tokens.iter().rposition(|token| token.kind == crate::lexer::TokenKind::Quote) else { return Ok(None); };
-    if close <= open + 1 || open == 0 || !tokens[open - 1].is_any_word(&["has", "have"])
-        || tokens[close + 1..].iter().any(|token| token.kind != crate::lexer::TokenKind::Period) {
-        return Ok(None);
-    }
-    let body = crate::lexer::render_token_slice(&tokens[open + 1..close]).to_ascii_lowercase();
-    let body = body.trim();
-    let (body, label) = if let Some((body, annotation)) = body.rsplit_once(" this is the ") {
-        let Some(label) = annotation.strip_suffix(" preparation ability.") else { return Ok(None); };
-        if label.is_empty() || label.chars().any(|character| matches!(character, '"' | '{' | '}' | '.')) { return Ok(None); }
-        (body, Some(label.to_owned()))
-    } else { (body, None) };
-    let Some((price, optional_cast)) = crate::grammar::shared_util::alternative_cost_lines::described_resolution_preparation(body)
-    else { return Ok(None); };
-    let Some(reduction) = price.strip_prefix("its mana cost reduced by ") else { return Ok(None); };
-    let reduction = generic_discount(&crate::lexer::lex_line(reduction, 0)?).ok_or_else(|| {
-        CardTextError::ParseError(format!("expected a fixed generic preparation reduction, found '{reduction}'"))
-    })?;
-    // "Each instant and sorcery card in your hand has ...": the distributive
-    // determiner is not part of the filter.
-    let subject = &tokens[..open - 1];
-    let subject = crate::grammar::primitives::strip_lexed_prefix_phrase(subject, &["each"]).unwrap_or(subject);
-    let mut filter = parse_object_filter(subject, false)?;
-    // "each instant and sorcery card in your hand" reads as a union whose
-    // arms each carry the hand zone.
-    let union_in_hand = filter.zone.is_none() && !filter.any_of.is_empty()
-        && filter.any_of.iter().all(|arm| arm.zone == Some(Zone::Hand));
-    if filter.zone != Some(Zone::Hand) && !union_in_hand { return Ok(None); }
-    filter.zone = None;
-    for arm in &mut filter.any_of { arm.zone = None; }
-    let spec = crate::model::CompilerGrantSpecCore::new(
-        crate::model::CompilerGrantableCore::DerivedAlternativeCast(
-            ironsmith_core::DerivedAlternativeCast::ExilePreparationFromCardManaCost {
-                reduction, optional_cast, label,
-            }), filter, Zone::Hand,
-    );
-    crate::word_claims::claim_tokens(tokens);
-    Ok(Some(vec![StaticAbilityAst::Static(StaticAbility::grants(spec))]))
-}
-
 enum GrantCostCompanion {
     Unowned,
     Complete(Vec<StaticAbilityAst>),
@@ -1769,7 +1721,6 @@ fn parse_granted_keyword_static_line_inner(
     if self::combat_requirements::owns_combat_requirement_line(tokens) {
         return self::combat_requirements::parse_combat_requirement_static_line(tokens);
     }
-    if let Some(abilities) = parse_described_preparation_cost_grant_line(tokens)? { return Ok(Some(abilities)); }
 
     // A complete as-entry characteristic replacement is not a keyword grant
     // to the descriptor at its tail (for example a Dinosaur creature).
@@ -2936,35 +2887,6 @@ pub fn parse_lose_all_abilities_and_doesnt_untap_line(
     ]))
 }
 
-/// A coordinated attached-object anthem and control rule share their
-/// leading condition. Both existing typed static owners must read a complete
-/// clause, and both clauses must name the same attached object.
-pub fn parse_anthem_and_attached_control_line(
-    tokens: &[OwnedLexToken],
-) -> Result<Option<Vec<StaticAbility>>, CardTextError> {
-    let clauses = split_lexed_slices_on_and(tokens);
-    let [pump, control] = clauses.as_slice() else { return Ok(None); };
-    let pump = trim_edge_punctuation_tokens(pump);
-    let control = trim_edge_punctuation_tokens(control);
-    let Some(control_subject) = attached_grammar::parse_you_control_attached_tokens(control)
-        else { return Ok(None); };
-    let Some(gets) = pump.iter().position(|token| token.matches_any_word(&["gets", "get"]))
-        else { return Ok(None); };
-    let (condition, start) = parse_anthem_prefix_condition(pump, gets)?;
-    let subject = trim_commas(&pump[start..gets]);
-    // Reuse the right clause's proven "you control" prefix with the left
-    // subject to compare typed attached domains without guessing by name.
-    let probe = control.iter().take(2).chain(subject.iter()).cloned().collect::<Vec<_>>();
-    if attached_grammar::parse_you_control_attached_tokens(&probe) != Some(control_subject) {
-        return Ok(None);
-    }
-    let Some(anthem) = crate::keyword_static::parse_anthem_line(pump)?
-        else { return Ok(None); };
-    let mut control = StaticAbility::control_attached_permanent(render_token_slice(control));
-    if let Some(condition) = condition { control = control.with_condition(condition); }
-    Ok(Some(vec![anthem, control]))
-}
-
 /// "Enchanted creature gets +1/+1 and doesn't untap during its controller's
 /// untap step." (Dance of the Dead): a power/toughness anthem and an untap
 /// restriction on the same subject.
@@ -4063,29 +3985,6 @@ pub fn parse_static_condition_clause(
     if let Some(predicate) = universal_keyword_condition::read(tokens)? {
         return Ok(predicate);
     }
-    // A present-tense linked-zone statement is an existential condition on
-    // the complete authored population, including custom identity filters.
-    // It is not a past-event receipt or a property of the granting source.
-    let bounded = crate::util::trim_edge_punctuation_tokens(tokens);
-    if let Some(copula) = bounded.windows(3).position(|part|
-        part[0].matches_any_word(&["is", "are"]) && part[1].matches_word("exiled")
-            && part[2].matches_any_word(&["by", "with"]))
-        && copula > 0
-    {
-        let reference = &bounded[copula + 3..];
-        let source_reference = reference.first().is_some_and(|token| token.is_word("this"))
-            && (reference.len() == 1 || (reference.len() == 2
-                && reference[1].is_any_word(&["permanent", "creature", "artifact", "enchantment", "land"])));
-        if source_reference {
-            let mut existential = crate::lexer::synthetic_word_tokens(["there", "is"]);
-            existential.extend_from_slice(&bounded[..copula]);
-            existential.extend(crate::lexer::synthetic_word_tokens(["exiled", "with", "this", "permanent"]));
-            if let Ok(predicate) = parse_static_condition_clause(&existential) {
-                crate::word_claims::claim_tokens(&bounded[copula..]);
-                return Ok(predicate);
-            }
-        }
-    }
     // A gendered pronoun for a named legendary source ("if her power is 1 or
     // less", Stature) reads exactly like the neuter possessive "its".
     if tokens
@@ -4104,13 +4003,6 @@ pub fn parse_static_condition_clause(
     }
     let clause_word_storage = AnthemNormalizedWords::new(&tokens);
     let clause_words = clause_word_storage.word_refs();
-    if matches!(clause_words.as_slice(),
-        ["it's" | "its" | "it is", "the", "first", "main", "phase", "of", "the", "turn"]
-        | ["it", "is", "the", "first", "main", "phase", "of", "the", "turn"])
-    {
-        crate::word_claims::claim_tokens(&tokens);
-        return Ok(PredicateAst::FirstMainPhaseOfTurn);
-    }
     if clause_words.is_empty() {
         return Err(CardTextError::ParseError(
             "missing condition clause after 'as long as'".to_string(),
@@ -4602,9 +4494,6 @@ pub fn parse_static_condition_clause(
     if let Ok(predicate) = crate::grammar::filters::parse_condition_predicate_lexed(&tokens) {
         return Ok(predicate);
     }
-    if let Some(predicate) = parse_value_is_number_condition(&tokens) {
-        return Ok(predicate);
-    }
     if let Some(predicate) = parse_any_player_life_threshold_condition(&tokens) {
         return Ok(predicate);
     }
@@ -4640,33 +4529,6 @@ fn parse_any_player_life_threshold_condition(tokens: &[OwnedLexToken]) -> Option
     };
     crate::word_claims::claim_tokens(tokens);
     Some(PredicateAst::ValueComparison { left, operator, right: Value::Fixed(amount) })
-}
-
-fn parse_value_is_number_condition(tokens: &[OwnedLexToken]) -> Option<PredicateAst> {
-    let words = crate::lexer::token_word_refs(tokens);
-    if words.len() != tokens.len() {
-        return None;
-    }
-    let is_at = words.iter().rposition(|word| *word == "is")?;
-    if is_at == 0 {
-        return None;
-    }
-    let (left, used) = crate::util::parse_value_expr_words(&words[..is_at])?;
-    if used != is_at || matches!(left, Value::Fixed(_)) {
-        return None;
-    }
-    let number = |word: &str| crate::util::parse_number_word_u32(word)
-        .or_else(|| word.parse::<u32>().ok())
-        .and_then(|value| i32::try_from(value).ok());
-    use crate::effect::ValueComparisonOperator as Op;
-    let (operator, right) = match &words[is_at + 1..] {
-        [n] => (Op::Equal, number(n)?),
-        [n, "or", "greater" | "more"] => (Op::GreaterThanOrEqual, number(n)?),
-        [n, "or", "less" | "fewer"] => (Op::LessThanOrEqual, number(n)?),
-        _ => return None,
-    };
-    crate::word_claims::claim_tokens(tokens);
-    Some(PredicateAst::ValueComparison { left, operator, right: Value::Fixed(right) })
 }
 
 fn parse_independently_articled_graveyard_cards_static_condition(
@@ -7387,54 +7249,6 @@ mod complete_granted_cost_boundary_tests {
             assert!(matches!(parse_grant_cost_companion(&tokens).unwrap(), GrantCostCompanion::Unowned));
             assert!(parse_granted_keyword_static_line(&tokens).unwrap().is_none());
             assert!(parse_filter_has_granted_ability_line(&tokens).unwrap().is_none());
-        }
-    }
-}
-
-#[cfg(test)]
-mod coordinated_attached_control_tests {
-    use super::*;
-    #[test]
-    fn coordinated_control_uses_same_attached_subject_and_complete_sibling() {
-        for text in [
-            "During your turn, enchanted creature gets +2/+1 and you control enchanted creature.",
-            "As long as it's your turn, enchanted land gets +1/+1 and you control enchanted land.",
-        ] {
-            let tokens=crate::lexer::lex_line(text,0).unwrap();
-            let abilities=parse_anthem_and_attached_control_line(&tokens).unwrap().unwrap();
-            assert_eq!(abilities.len(),2,"{abilities:#?}");
-            assert!(format!("{:?}",abilities[0]).contains("YourTurn"));
-            assert!(format!("{:?}",abilities[1]).contains("YourTurn"));
-        }
-        for text in [
-            "During your turn, enchanted creature gets +2/+1 and you control enchanted land.",
-            "During your turn, enchanted creature gets +2/+1 and you control enchanted creature and draw a card.",
-        ] {
-            let tokens=crate::lexer::lex_line(text,0).unwrap();
-            assert!(parse_anthem_and_attached_control_line(&tokens).unwrap().is_none(),"{text}");
-        }
-    }
-}
-
-#[cfg(test)]
-mod present_linked_exile_condition_tests {
-    use super::*;
-    #[test]
-    fn complete_custom_identity_population_is_counted_in_its_own_linked_exile() {
-        let read = |text: &str| parse_static_condition_clause(&crate::lexer::lex_line(text,0).unwrap()).unwrap();
-        let expected = read("there is a creature card with custom keyword \"experience\" exiled with this permanent");
-        for text in ["a creature card with custom keyword \"experience\" is exiled by this permanent", "a creature card with custom keyword \"experience\" is exiled by this"] {
-            assert_eq!(read(text), expected, "{text}");
-        }
-        let debug = format!("{expected:?}");
-        let PredicateAst::CountComparison { count: AnthemCountExpression::MatchingFilter(filter), .. } = &expected else { panic!("existential linked population: {debug}") };
-        assert_eq!(filter.ability_markers, ["experience"]);
-        assert_eq!(filter.zone, Some(Zone::Exile));
-        assert!(filter.card_types.contains(&CardType::Creature));
-        assert!(filter.tagged_constraints.iter().any(|constraint|
-            constraint.tag == crate::tag::CompilerReferenceTag::SourceExiled.key()), "{debug}");
-        for invalid in ["a creature card with custom keyword \"experience\" is exiled by another permanent", "a creature card with custom keyword \"experience\" is exiled by this permanent tomorrow"] {
-            assert!(parse_static_condition_clause(&crate::lexer::lex_line(invalid,0).unwrap()).is_err(), "{invalid}");
         }
     }
 }

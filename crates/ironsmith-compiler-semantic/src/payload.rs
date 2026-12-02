@@ -781,8 +781,6 @@ pub enum IfResultPredicate {
     SourcePowerBecomes(u32),
     /// Exact original produced objects, distinct from accepted optional costs.
     ResultObjectsMatch { filter: crate::filter::ObjectFilter, negated: bool },
-    /// The prior exact instruction had no eligible choice; not a declined action.
-    ChoiceUnavailable,
     NamedActionCompleted { label:String },
     /// "When excess damage is dealt to the creature an opponent controls this
     /// way": excess damage dealt to a recipient object matching the filter.

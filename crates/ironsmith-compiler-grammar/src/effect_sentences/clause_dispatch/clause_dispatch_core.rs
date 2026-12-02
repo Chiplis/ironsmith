@@ -212,13 +212,6 @@ pub(super) fn parse_effect_clause_unstacked(
     if let Some(effect) = crate::effect_sentences::quality_choice::parse_choice(tokens) {
         return Ok(effect);
     }
-    // "perform the honor action with that creature" in a chained clause.
-    if let Some(effect) = crate::effect_sentences::named_action_atom::parse_perform(tokens) {
-        return Ok(effect);
-    }
-    if let Some(effect) = crate::effect_sentences::named_action_atom::parse_conditional_have_performer(tokens)? {
-        return Ok(effect);
-    }
     if tokens.is_empty() {
         return Err(CardTextError::ParseError("empty effect clause".to_string()));
     }
@@ -260,7 +253,6 @@ pub(super) fn parse_effect_clause_unstacked(
     } else {
         tokens
     };
-    if let Some(effect) = crate::activation_without_costs::parse(tokens)? { return Ok(effect); }
     if let Some(effect) = crate::custom_status::source_effect(tokens) {
         return Ok(effect);
     }
@@ -278,8 +270,6 @@ pub(super) fn parse_effect_clause_unstacked(
             ),
             Some(crate::grammar::effects::clause_pattern_shapes::KeywordMechanicShape::Phase {
                 until_visit_roll_at_most: Some(_), ..
-            } | crate::grammar::effects::clause_pattern_shapes::KeywordMechanicShape::Phase {
-                until_controller_casts_nth_spell: Some(_), ..
             })
         ) && let Some(effect) =
             super::super::clause_pattern_helpers::parse_keyword_mechanic_clause(&terminated)?
@@ -460,7 +450,6 @@ pub(super) fn parse_effect_clause_unstacked(
             "put",
             "sacrifice",
             "create",
-            "audition",
             "investigate",
             "attach",
             "unattach",
@@ -491,14 +480,6 @@ pub(super) fn parse_effect_clause_unstacked(
             render_lower_words(tokens)
         ))
     })?;
-    // A bracketed program body is never inside a subject ("its owner
-    // performs the X action as follows: [draw a card]").
-    if verb_shape.subject_tokens.iter().any(|token| token.kind == crate::lexer::TokenKind::LBracket) {
-        return Err(CardTextError::ParseError(format!(
-            "subject contains a bracketed program (clause: '{}')",
-            render_lower_words(tokens)
-        )));
-    }
     let mut subject_tokens_storage = trim_commas(verb_shape.subject_tokens);
     // "It also gets +1/+0 ..." (Might of the Meek): the adverb sits between
     // the subject and its verb and is not part of the subject phrase.
@@ -1111,7 +1092,6 @@ pub(super) fn parse_passive_goad_clause(
 }
 
 pub fn parse_effect_clause_lexed(tokens: &[OwnedLexToken]) -> Result<EffectAst, CardTextError> {
-    if let Some(effect)=crate::effect_sentences::dispatch_entry::link_exiled_cards::read(tokens)? {return Ok(effect);}
     parse_effect_clause(tokens)
 }
 

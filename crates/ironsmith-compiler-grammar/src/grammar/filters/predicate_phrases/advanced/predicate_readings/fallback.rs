@@ -10,43 +10,6 @@ use super::Predicate;
 
 /// The input's fallback reading, if a shape reads it.
 pub(super) fn read(input: &Predicate<'_>) -> Option<PredicateAst> {
-    let original=input.predicate_tokens;
-    let (tokens,designation)=crate::util::split_entry_exile_designation(original).unwrap_or((original,None));
-    let view=crate::lexer::TokenWordView::new(tokens);let words=view.word_refs();
-    if let Some(boundary)=words.windows(3).position(|part|part==["was","exiled","as"])
-        && words.last()==Some(&"entered")
-        && crate::util::is_source_reference_words(&words[boundary+3..words.len()-1])
-        && boundary>0 {
-        let end=*view.token_start_indices().get(boundary)?;
-        let filter=crate::object_filters::parse_object_filter_lexed(&tokens[..end],false).ok()?;
-        crate::word_claims::claim_tokens(&original[end..]);
-        return Some(PredicateAst::ValueComparison {
-            left:Value::TaggedSnapshotCount {tag:crate::util::entry_exiled_tag(designation.as_deref(),true),filter},
-            operator:crate::effect::ValueComparisonOperator::GreaterThanOrEqual,right:Value::Fixed(1),
-        });
-    }
-
-    // "there is a creature or land card exiled as this creature entered
-    // [by its ability with designation "X"]": the source's exact entry
-    // result still exists in exile and currently matches the descriptor.
-    if let Some(start) = match words.as_slice() {
-        ["there", "is" | "are", ..] => Some(2),
-        ["theres", ..] => Some(1),
-        _ => None,
-    } && let Some(&filter_start) = view.token_start_indices().get(start)
-        && let Some(Ok(filter)) =
-            crate::object_filters::parse_entry_reference_filter(&original[filter_start..], false)
-        && filter.tagged_constraints.iter().any(|constraint| {
-            constraint.tag.as_str().starts_with("__entry_reference_exiled")
-        })
-    {
-        crate::word_claims::claim_tokens(&original[..filter_start]);
-        return Some(PredicateAst::ValueComparison {
-            left: Value::Count(filter),
-            operator: crate::effect::ValueComparisonOperator::GreaterThanOrEqual,
-            right: Value::Fixed(1),
-        });
-    }
 
     // "you paid this additional cost": the spell's own optional additional
     // cost was paid as it was cast.
@@ -58,7 +21,7 @@ pub(super) fn read(input: &Predicate<'_>) -> Option<PredicateAst> {
             crate::cost::OptionalCostKind::Additional,
         )));
     }
-    if let Some(predicate) = named_action_count_comparison(input.predicate_tokens) {
+    if let Some(predicate) = object_count_sum_comparison(input.predicate_tokens) {
         return Some(predicate);
     }
     if let Some(predicate) = negated_mana_spent(input.predicate_tokens) {
@@ -327,7 +290,6 @@ const SHAPES: &[Shape] = whole_clause_shapes![
     cards_above_source,
     opponent_dealt_combat_damage_by,
     cards_left_your_graveyard,
-    shared_subject_turn_history_boolean,
     you_sacrificed_this_turn,
     died_under_your_control,
     you_own_card_in_zone,
@@ -360,7 +322,6 @@ const SHAPES: &[Shape] = whole_clause_shapes![
     you_changed_life_this_way,
     distinct_names_among_controlled_qualities,
     distinct_names_among_unlocked_doors,
-    distinct_names_among_objects,
     source_card_in_your_graveyard,
     source_is_on_the_stack,
     source_escaped,
@@ -636,25 +597,6 @@ fn cards_left_your_graveyard(words: &[&str]) -> Option<PredicateAst> {
         },
         count,
     ))
-}
-
-/// Independent past actions may share their player subject and final time
-/// window. Reuse the existing complete history leaves for each arm.
-fn shared_subject_turn_history_boolean(words: &[&str]) -> Option<PredicateAst> {
-    if !matches!(words.first(),Some(&"you" | &"youve"))
-        || !words.ends_with(&["this","turn"]) {return None;}
-    let end=words.len().checked_sub(2)?;
-    for join in 2..end {
-        if !matches!(words[join],"and"|"or")
-            || !words.get(join+1).is_some_and(|word|matches!(*word,"discarded"|"sacrificed")) {continue;}
-        let mut left=words[..join].to_vec();left.extend_from_slice(&words[end..]);
-        let mut right=vec![words[0]];right.extend_from_slice(&words[join+1..]);
-        let leaf=|arm:&[&str]|you_discarded_this_turn(arm).or_else(||you_sacrificed_this_turn(arm));
-        let (Some(left),Some(right))=(leaf(&left),leaf(&right)) else{continue;};
-        return Some(if words[join]=="and" {PredicateAst::And(Box::new(left),Box::new(right))}
-            else {PredicateAst::Or(Box::new(left),Box::new(right))});
-    }
-    None
 }
 
 /// "you've sacrificed an artifact this turn", "you've sacrificed a Food this
@@ -1587,42 +1529,6 @@ fn distinct_names_among_unlocked_doors(words: &[&str]) -> Option<PredicateAst> {
     Some(at_least(Value::UnlockedDoorsAmong(filter), count))
 }
 
-/// "there are [exactly] N [or more|or fewer] different names among <objects>"
-/// and its negation "there aren't exactly three different names among
-/// Implements you control": a comparison on the number of distinct names
-/// among the described objects (battlefield by default).
-fn distinct_names_among_objects(words: &[&str]) -> Option<PredicateAst> {
-    use crate::effect::ValueComparisonOperator as Op;
-    let (negated, rest) = match words {
-        ["there", "are", "not", rest @ ..] | ["there", "arent", rest @ ..] | ["there", "aren't", rest @ ..]
-        | ["there", "aren’t", rest @ ..] => (true, rest),
-        ["there", "are", rest @ ..] => (false, rest),
-        _ => return None,
-    };
-    let (exact, rest) = match rest {
-        ["exactly", rest @ ..] => (true, rest),
-        _ => (false, rest),
-    };
-    let [count, rest @ ..] = rest else { return None; };
-    let count = i32::try_from(number(count)?).ok()?;
-    let (operator, rest) = match rest {
-        ["or", "more", rest @ ..] if !exact => (Op::GreaterThanOrEqual, rest),
-        ["or", "fewer" | "less", rest @ ..] if !exact => (Op::LessThanOrEqual, rest),
-        rest => (Op::Equal, rest),
-    };
-    let ["different", "names", "among", objects @ ..] = rest else { return None; };
-    let mut filter = filter_from_words(objects)?;
-    if filter.zone.is_none() { filter.zone = Some(Zone::Battlefield); }
-    let operator = match (negated, operator) {
-        (false, operator) => operator,
-        (true, Op::Equal) => Op::NotEqual,
-        (true, Op::GreaterThanOrEqual) => Op::LessThan,
-        (true, Op::LessThanOrEqual) => Op::GreaterThan,
-        _ => return None,
-    };
-    Some(PredicateAst::ValueComparison { left: Value::DistinctNames(filter), operator, right: Value::Fixed(count) })
-}
-
 /// "If seven or more {E} was paid this way" (Wheel of Potential): a
 /// threshold on the energy an earlier "pay any amount of {E}" removed, which
 /// other instructions (a per-player loop) may separate from this gate. The
@@ -1850,24 +1756,6 @@ mod library_threshold_tests {
 }
 
 #[cfg(test)]
-mod shared_history_window_tests {
-    use super::*;
-    #[test]
-    fn separate_discard_and_sacrifice_share_only_subject_and_turn_window() {
-        for subject in ["you","youve"] {for conjunction in ["and","or"] {
-            let words=[subject,"discarded","a","card",conjunction,"sacrificed","a","creature","this","turn"];
-            let actual=shared_subject_turn_history_boolean(&words).unwrap();
-            let left=you_discarded_this_turn(&[subject,"discarded","a","card","this","turn"]).unwrap();
-            let right=you_sacrificed_this_turn(&[subject,"sacrificed","a","creature","this","turn"]).unwrap();
-            let expected=if conjunction=="and" {PredicateAst::And(Box::new(left),Box::new(right))}else{PredicateAst::Or(Box::new(left),Box::new(right))};
-            assert_eq!(actual,expected);
-        }}
-        assert!(shared_subject_turn_history_boolean(&["you","discarded","a","card","or","sacrificed","a","creature","last","turn"]).is_none());
-        assert!(shared_subject_turn_history_boolean(&["you","discarded","a","card","or","invented","a","creature","this","turn"]).is_none());
-    }
-}
-
-#[cfg(test)]
 mod other_death_history_tests {
     use super::*;
     #[test]
@@ -1881,10 +1769,10 @@ mod other_death_history_tests {
     }
 }
 
-/// "the number of times this permanent has performed the reprieve action
-/// [this turn] is greater than 0": a typed named-action count compared with
-/// a fixed amount.
-fn named_action_count_comparison(tokens: &[OwnedLexToken]) -> Option<PredicateAst> {
+/// "the number of other Caves you control plus the number of Cave cards in
+/// your graveyard is three or greater" (Cavernous Maw): a sum of object
+/// counts compared with a fixed amount.
+fn object_count_sum_comparison(tokens: &[OwnedLexToken]) -> Option<PredicateAst> {
     use crate::effect::ValueComparisonOperator as Operator;
     let view = crate::lexer::TokenWordView::new(tokens);
     let words = view.word_refs();
@@ -1893,12 +1781,9 @@ fn named_action_count_comparison(tokens: &[OwnedLexToken]) -> Option<PredicateAs
         return None;
     }
     let (left, used) = crate::util::parse_value_expr_words(&words[..is_at])?;
-    // "the number of other Caves you control plus the number of Cave cards
-    // in your graveyard is three or greater" (Cavernous Maw): a sum of
-    // object counts compares the same way.
     let count_sum = matches!(&left, Value::Add(first, second)
         if matches!(**first, Value::Count(_)) && matches!(**second, Value::Count(_)));
-    if used != is_at || !(matches!(left, Value::NamedActionCount { .. }) || count_sum) {
+    if used != is_at || !count_sum {
         return None;
     }
     let (operator, amount) = match &words[is_at + 1..] {

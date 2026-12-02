@@ -32,13 +32,11 @@ pub fn resolve_condition_from_predicate(
 ) -> Result<Condition, CardTextError> {
     Ok(match predicate {
         PredicateAst::ItIsNight => Condition::ItIsNight,
-        PredicateAst::InEndingPhase => Condition::InEndingPhase,
         PredicateAst::InCombatPhase => Condition::InCombatPhase,
         PredicateAst::FirstCombatPhaseOfTurn => Condition::FirstCombatPhaseOfTurn,
         PredicateAst::FirstEndStepOfTurn => Condition::FirstEndStepOfTurn,
         PredicateAst::FirstUpkeepStepOfTurn => Condition::FirstUpkeepStepOfTurn,
         PredicateAst::SecondMainPhaseOfTurn => Condition::SecondMainPhaseOfTurn,
-        PredicateAst::FirstMainPhaseOfTurn => Condition::FirstMainPhaseOfTurn,
         PredicateAst::Source(SourcePredicateAst::SourceControllersCombatPhase) => {
             Condition::SourceControllersCombatPhase
         }
@@ -465,10 +463,6 @@ pub fn resolve_condition_from_predicate(
             let player = resolve_non_target_player_filter(*player, &refs)?;
             Condition::SourceIsRingBearer { player }
         }
-        PredicateAst::Player(PlayerPredicateAst::PlayerSpentManaToCastSpellsThisTurnAtLeast { player, amount }) => {
-            let player = resolve_non_target_player_filter(*player, &refs)?;
-            Condition::PlayerSpentManaToCastSpellsThisTurnAtLeast { player, amount: *amount }
-        }
         PredicateAst::Player(PlayerPredicateAst::PlayerRingTemptedThisGameOrMore {
             player,
             count,
@@ -848,9 +842,6 @@ pub fn resolve_condition_from_predicate(
         PredicateAst::YouHaveFullParty => Condition::YouHaveFullParty,
         PredicateAst::ThisSpellWasKicked => Condition::ThisSpellWasKicked,
         PredicateAst::ThisSpellPaidLabel(label) => Condition::ThisSpellPaidLabel(label.clone()),
-        PredicateAst::NamedPaymentOutcome {label,paid,payer}=>Condition::NamedPaymentOutcome {
-            label:label.clone(),paid:*paid,payer:payer.map(|player|resolve_non_target_player_filter(player,refs)).transpose()?,
-        },
         PredicateAst::CountComparison {
             count,
             comparison,

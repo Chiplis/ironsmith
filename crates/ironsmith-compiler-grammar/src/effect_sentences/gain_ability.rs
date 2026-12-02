@@ -1116,7 +1116,6 @@ fn granted_ability_conjunction_is_keyword_list(abilities: &[GrantedAbilityAst]) 
             GrantedAbilityAst::StaticAbility(ability) => {
                 matches!(
                     ability.as_ref(),
-                    StaticAbilityAst::CopySourceSelectionReplacement { .. }
                 | StaticAbilityAst::AttachmentRestriction { .. }
                 )
             }
@@ -2097,7 +2096,6 @@ pub fn parse_simple_gain_ability_clause_lexed(
     if let Some(effects) = parse_mana_cost_keyword_grant(tokens)? {
         return Ok(single_or_sequence_effect(effects));
     }
-    if let Some(effect)=parse_conditional_keyword_snapshot_grant(tokens)? {return Ok(Some(effect));}
     if let Some(effect) = parse_activated_ability_snapshot_grant(tokens)? { return Ok(Some(effect)); }
     parse_simple_ability_modifier_clause_lexed(tokens, false)
 }
@@ -2956,12 +2954,6 @@ fn parse_simple_ability_modifier_clause_lexed(
 pub fn parse_simple_gain_ability_clause(
     tokens: &[OwnedLexToken],
 ) -> Result<Option<EffectAst>, CardTextError> {
-    // "<target> gains protection until end of turn if <source> had
-    // protection": the historical family copy owns the whole clause,
-    // including a bare family name that is no keyword on its own.
-    if let Some(effect) = parse_conditional_keyword_snapshot_grant(tokens)? {
-        return Ok(Some(effect));
-    }
     parse_simple_ability_modifier_clause(tokens, false)
 }
 
@@ -3886,46 +3878,3 @@ mod mixed_identity_quoted_token_sibling_tests {
     }
 }
 
-/// A trailing historical condition transfers the actual keyword payload,
-/// including every independently parameterized protection ability.
-pub(super) fn snapshot_keyword_ids(tokens:&[OwnedLexToken])->Option<Vec<StaticAbilityId>> {
-    if tokens.iter().any(|token|token.kind==TokenKind::Quote){return None;}
-    let words=crate::lexer::token_word_refs(tokens);
-    let mut ids=Vec::new();let mut offset=0;
-    while offset<words.len(){
-        if words[offset]=="and" {
-            if ids.is_empty() || offset+1==words.len() || words.get(offset+1)==Some(&"and") {return None;}
-            offset+=1;continue;
-        }
-        let (id,used)=if words[offset]=="protection"{(StaticAbilityId::Protection,1)}else{
-            let (crate::util::FilterKeywordConstraint::Static(id),used)=crate::util::parse_filter_keyword_constraint_words(&words[offset..])? else{return None;};(id,used)
-        };
-        if !id.is_keyword(){return None;}if !ids.contains(&id){ids.push(id);}offset+=used;
-    }
-    (!ids.is_empty()).then_some(ids)
-}
-pub(crate) fn parse_conditional_keyword_snapshot_grant(tokens:&[OwnedLexToken])->Result<Option<EffectAst>,CardTextError>{
-    let tokens=crate::util::trim_edge_punctuation_tokens(tokens);
-    let mut quoted=false;
-    let outside:Vec<_>=tokens.iter().enumerate().filter_map(|(index,token)|{
-        if token.kind==TokenKind::Quote {quoted=!quoted;return None;}
-        (!quoted).then_some(index)
-    }).collect();
-    let Some(gain)=outside.iter().copied().find(|index|tokens[*index].matches_any_word(&["gain","gains"]))else{return Ok(None);};
-    let Some(until)=outside.iter().copied().find(|index|tokens[*index].matches_word("until"))else{return Ok(None);};
-    let Some(condition)=outside.iter().copied().find(|index|tokens[*index].matches_word("if"))else{return Ok(None);};
-    let Some(had)=outside.iter().copied().find(|index|tokens[*index].matches_word("had"))else{return Ok(None);};
-    if gain==0||until<=gain+1||condition!=until+4||had<=condition+1
-        || !tokens[until..condition].iter().zip(["until","end","of","turn"]).all(|(token,word)|token.is_word(word)){return Ok(None);}
-    let Some(keywords)=snapshot_keyword_ids(&tokens[gain+1..until])else{return Ok(None);};
-    // One historical condition establishes one family. A conjunctive
-    // multi-family condition needs an all-families predicate, not independent
-    // copies of whichever families happen to be present. Repeated same-true
-    // clauses extend independent family transfers only after this admission.
-    if keywords.len()!=1 {return Ok(None);}
-    if snapshot_keyword_ids(&tokens[had+1..]).as_ref()!=Some(&keywords){return Ok(None);}
-    let target=parse_target_phrase(&tokens[..gain])?;let source=parse_target_phrase(&tokens[condition+1..had])?;
-    crate::word_claims::claim_tokens(tokens);
-    Ok(Some(EffectAst::subject_verb(crate::cards::builders::SubjectVerbRoleAst::Actor,PlayerAst::You,
-        SubjectVerbActionAst::Grants(GrantActionAst::GrantKeywordAbilitiesFrom{target,source,keywords,duration:Until::EndOfTurn,last_known:true}))))
-}

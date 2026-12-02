@@ -49,12 +49,6 @@ pub use nodes::*;
 pub enum StaticAbilityAst {
     Static(crate::model::CompilerStaticAbilityCore),
     KeywordAction(KeywordAction),
-    SourceSetupProgram {
-        source_zone: crate::zone::Zone,
-        effects: Vec<EffectAst>,
-        remember_moved_card: bool,
-        display: String,
-    },
     PregameRevealFromOpeningHand {
         trigger: TriggerSpec,
         effects: Vec<EffectAst>,
@@ -165,13 +159,6 @@ pub enum StaticAbilityAst {
         filter: AuraAttachmentFilter,
         display: String,
     },
-    NamedActionTokenAbilityGrant {
-        label: String,
-        player: PlayerFilter,
-        abilities: Vec<GrantedAbilityAst>,
-        display: String,
-    },
-    CopySourceSelectionReplacement { player:PlayerFilter, definition_name:String, display:String },
 }
 
 impl From<crate::model::CompilerStaticAbilityCore> for StaticAbilityAst {
@@ -189,9 +176,6 @@ pub enum TriggerIntroSurfaceAst {
 
 #[derive(Debug, Clone, PartialEq, TagKeyWalk)]
 pub enum TriggerSpec {
-    /// A labelled triggered occurrence selected by an explicit instruction;
-    /// no autonomous event condition is introduced.
-    ExternallyInvoked { class: String },
     WithIntro {
         intro: TriggerIntroSurfaceAst,
         trigger: Box<TriggerSpec>,
@@ -502,7 +486,6 @@ pub enum TriggerSpec {
         during_turn: PlayerFilter,
     },
     PlayerDrawsCardExceptFirstInDrawStep(PlayerFilter),
-    PlayerDrawsCardOutsideOwnDrawStep(PlayerFilter),
     PlayerDrawsNthCardEachTurn {
         player: PlayerFilter,
         card_number: u32,
@@ -731,7 +714,6 @@ pub enum TriggerSpec {
     },
     /// "Whenever a permanent you control transforms".
     PermanentTransforms(ObjectFilter),
-    PermanentTransformsFromNamedActivation { filter: ObjectFilter, label: String },
     ThisDealsCombatDamageToPlayer {
         player: PlayerFilter,
         source_surface: Option<crate::target::SourceReferenceSurface>,
@@ -826,9 +808,6 @@ pub enum TriggerSpec {
     StackObjectAdded,
     StateBasedObjects { filter: ObjectFilter, display: String },
     AttachmentChangedToPlayer { attachment: ObjectFilter, recipient: PlayerFilter, attached: bool },
-    PermanentTransformsFromOwnNamedActivation { filter: ObjectFilter, label: String, activator: Option<PlayerFilter> },
-    /// Append-only: typed gain on a continuing battlefield incarnation.
-    CharacteristicGained(ironsmith_core::trigger_model::CharacteristicGainTrigger),
     /// Append-only: "Whenever this and at least one other <filter> become
     /// tapped" (one simultaneous action taps both).
     ThisAndOtherBecomeTapped { other: ObjectFilter },

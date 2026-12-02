@@ -483,86 +483,6 @@ pub(super) fn parse_trigger_clause_lexed_unstacked(
     // "enters or you attack with ..." union): one trigger per declaration
     // with at least that many of your attackers.
     if let Some(trigger) = you_attack_with_at_least(tokens)? { return Ok(trigger); }
-    // A bounded characteristic-gain clause describes a transition, not an
-    // invocation of the effect which happens to produce it.
-    {
-        let view = crate::lexer::TokenWordView::new(tokens);
-        let words = view.word_refs();
-        if let Some(becomes) = words.iter().position(|word| *word == "becomes") {
-            let mut value_start = becomes + 1;
-            if matches!(words.get(value_start), Some(&"a" | &"an")) { value_start += 1; }
-            // An object noun phrase never opens with a player subject: "you
-            // cast a creature spell or a creature you control becomes ..." is
-            // a union of two events, owned by the union reader.
-            let player_subject = words.first() == Some(&"you")
-                || matches!(words.get(1), Some(&"player" | &"opponent" | &"players" | &"opponents"));
-            if becomes > 0 && value_start < words.len() && !player_subject {
-                let value = words[value_start..].join(" ");
-                let characteristic = crate::util::parse_card_type(&value)
-                    .map(ironsmith_core::trigger_model::GainedCharacteristic::CardType)
-                    .or_else(|| crate::util::parse_supertype_word(&value)
-                        .map(ironsmith_core::trigger_model::GainedCharacteristic::Supertype))
-                    .or_else(|| crate::util::parse_subtype_word(&value)
-                        .map(ironsmith_core::trigger_model::GainedCharacteristic::Subtype));
-                if let Some(characteristic) = characteristic {
-                    let end = view.token_start_indices()[becomes];
-                    // A complete disjunction may end in this gain clause.
-                    // Let the existing union owner split it rather than
-                    // claiming its entire prefix as one object noun phrase.
-                    if crate::word_claims::probe_only(|| parse_object_filter_lexed(&tokens[..end], false)).is_ok() {
-                        let source_filter = parse_object_filter_lexed(&tokens[..end], false)?;
-                        crate::word_claims::claim_tokens(&tokens[end..]);
-                        return Ok(TriggerSpec::CharacteristicGained(ironsmith_core::trigger_model::CharacteristicGainTrigger {
-                            filter: source_filter, characteristic,
-                        }));
-                    }
-                }
-            }
-        }
-    }
-    if crate::lexer::token_word_refs(tokens).as_slice() == ["a", "number", "is", "chosen", "for", "this", "permanent"] {
-        crate::word_claims::claim_tokens(tokens);
-        return Ok(TriggerSpec::KeywordActionFromSource { action: crate::events::KeywordActionKind::ChoosePermanentNumber, player: PlayerFilter::Any });
-    }
-    let cause_words=crate::lexer::token_word_refs(tokens);
-    let owned_cause = if cause_words.len() >= 8 {
-        let start = cause_words.len()-8;
-        match &cause_words[start..] {
-            ["caused","by","its",label,"activated","ability","you","activated"] => Some((start,*label,Some(PlayerFilter::You))),
-            _ => None,
-        }
-    } else { None }.or_else(|| {
-        let start = cause_words.len().checked_sub(6)?;
-        match &cause_words[start..] {
-            ["caused","by","its",label,"activated","ability"] => Some((start,*label,None)),
-            _ => None,
-        }
-    });
-    if let Some((start,label,activator)) = owned_cause {
-        let cut=trigger_word_token_start(tokens,start).unwrap_or(tokens.len());
-        let filter=match parse_trigger_clause_lexed_unstacked(&tokens[..cut])? {
-            TriggerSpec::PermanentTransforms(filter) => filter,
-            TriggerSpec::ThisTransforms {destination_name:None} => ObjectFilter::source(),
-            TriggerSpec::ThisTransformsWithSurface {surface,destination_name:None} => ObjectFilter::source_with_surface(surface),
-            _ => return Err(CardTextError::ParseError("owned activation cause requires a transform event".into())),
-        };
-        crate::word_claims::claim_tokens(&tokens[cut..]);
-        return Ok(TriggerSpec::PermanentTransformsFromOwnNamedActivation {filter,label:label.to_string(),activator});
-    }
-    if cause_words.len() >= 6 {
-        let start=cause_words.len()-6;
-        if let ["caused","by","a",label,"activated","ability"]=&cause_words[start..] {
-            let cut=trigger_word_token_start(tokens,start).unwrap_or(tokens.len());
-            let filter = match parse_trigger_clause_lexed_unstacked(&tokens[..cut])? {
-                TriggerSpec::PermanentTransforms(filter) => filter,
-                TriggerSpec::ThisTransforms {destination_name:None} => ObjectFilter::source(),
-                TriggerSpec::ThisTransformsWithSurface {surface,destination_name:None} => ObjectFilter::source_with_surface(surface),
-                _ => return Err(CardTextError::ParseError("named activation cause requires a transform event".into())),
-            };
-            crate::word_claims::claim_tokens(&tokens[cut..]);
-            return Ok(TriggerSpec::PermanentTransformsFromNamedActivation {filter,label:(*label).to_string()});
-        }
-    }
     // A named source activation producing a counter event. Source-reference
     // recognition owns the subject; the label never selects rules by card name.
     let named_words = crate::lexer::token_word_refs(tokens);
@@ -5694,16 +5614,6 @@ pub(super) fn parse_trigger_clause_lexed_unstacked(
                     during_turn,
                 });
             }
-            // "draws a card except during their draw step": every draw in
-            // the drawer's own draw step is excluded (not only the first).
-            if matches!(
-                tail,
-                ["a", "card", "except", "during", "their" | "your" | "his" | "her", "draw", "step"]
-                    | ["a", "card", "except", "during", "their" | "your", "own", "draw", "step"]
-            ) {
-                crate::word_claims::claim_words(&words[draw_word_idx..]);
-                return Ok(TriggerSpec::PlayerDrawsCardOutsideOwnDrawStep(player));
-            }
             if has_draw_except_first_in_draw_step_pattern(tail) {
                 // The surface sequences are the whole tail when the lengths
                 // agree ("a card except the first one/card <player> draw(s) in
@@ -7857,46 +7767,4 @@ mod qualified_source_death_tests {
   let bare=crate::lexer::lex_line("this creature dies",0).unwrap();
   assert!(matches!(parse_trigger_clause_lexed_unstacked(&bare).unwrap(),TriggerSpec::ThisDies));
  }
-}
-
-#[cfg(test)]
-mod characteristic_gain_clause_tests {
-    use super::*;
-    use ironsmith_core::trigger_model::GainedCharacteristic as C;
-    #[test]
-    fn bounded_type_subtype_and_supertype_clauses_use_distinct_facts() {
-        for (text, expected) in [
-            ("a creature you control becomes a Rebel", C::Subtype(crate::types::Subtype::Rebel)),
-            ("a creature you control becomes legendary", C::Supertype(crate::types::Supertype::Legendary)),
-            ("an artifact becomes a creature", C::CardType(crate::types::CardType::Creature)),
-        ] {
-            let tokens = crate::lexer::lex_line(text, 0).unwrap();
-            let TriggerSpec::CharacteristicGained(actual) =
-                parse_trigger_clause_lexed_unstacked(&tokens).unwrap() else { panic!("typed transition fact: {text}") };
-            assert_eq!(actual.characteristic, expected);
-            assert_ne!(actual.filter, ObjectFilter::default());
-        }
-    }
-    #[test]
-    fn distinct_event_union_keeps_its_typed_gain_arm() {
-        let tokens = crate::lexer::lex_line("you cast a creature spell or a creature you control becomes legendary", 0).unwrap();
-        fn has_gain(trigger: &TriggerSpec) -> bool {
-            match trigger {
-                TriggerSpec::CharacteristicGained(_) => true,
-                TriggerSpec::Either(left, right) => has_gain(left) || has_gain(right),
-                TriggerSpec::AnyOf(branches) => branches.iter().any(has_gain),
-                _ => false,
-            }
-        }
-        let trigger = parse_trigger_clause_lexed_unstacked(&tokens).unwrap();
-        assert!(matches!(trigger, TriggerSpec::Either(..) | TriggerSpec::AnyOf(..)));
-        assert!(has_gain(&trigger));
-    }
-    #[test]
-    fn transition_reader_does_not_claim_unrecognized_or_incomplete_suffix() {
-        for text in ["a creature becomes a glittering", "a creature becomes legendary then", "a creature becomes"] {
-            let tokens = crate::lexer::lex_line(text, 0).unwrap();
-            assert!(parse_trigger_clause_lexed_unstacked(&tokens).is_err(), "{text}");
-        }
-    }
 }

@@ -1398,22 +1398,6 @@ fn compile_effect_inner(
     if let EffectAst::ChoosePlayerOption(choice) = effect {
         return Ok((vec![Effect::new(choice.clone())], Vec::new()));
     }
-    if let EffectAst::LinkObjectsToGroup(link) = effect {
-        let mut link = link.clone();
-        let refs = current_reference_env(ctx);
-        for group in &mut link.groups {
-            group.subjects = crate::reference_helpers::resolve_choose_spec_it_tag(&group.subjects, &refs)?;
-            group.owner = group.owner.as_ref().map(|owner|
-                crate::reference_helpers::resolve_choose_spec_it_tag(owner, &refs)).transpose()?;
-        }
-        let mut choices=Vec::new();
-        for group in &link.groups {
-            if group.subjects.is_target(){choices.push(group.subjects.clone());}
-            if let Some(owner)=group.owner.as_ref().filter(|owner|owner.is_target()){choices.push(owner.clone());}
-        }
-        if choices.len()>1{return Err(CardTextError::ParseError("simultaneous grouping with multiple independent targets is not yet an admitted announcement shape".into()))}
-        return Ok((vec![Effect::new(link.clone())],choices));
-    }
     if let EffectAst::NoteObjectNames(note)=effect{
         let mut note=note.clone();let refs=current_reference_env(ctx);
         note.object=resolve_choose_spec_it_tag(&note.object,&refs)?;
@@ -1463,39 +1447,6 @@ fn compile_effect_inner(
             Effect::new(crate::effects::NamedActionProgramEffect {label:label.clone(),player,effects:vec![tagged],completion:ironsmith_core::effect::NamedActionProgramCompletion::ProgramCompleted,objects:Some(crate::target::ChooseSpec::Tagged(result_tag.key.clone()))})
         }else{tagged};
         return Ok((vec![output],choices));
-    }
-    if let EffectAst::LinkExiledCards { cards, host, relationship } = effect {
-        let (cards, mut choices) = match cards {
-            Some(cards) => resolve_target_spec_with_choices(cards, &current_reference_env(ctx))?,
-            None => (ChooseSpec::Iterated,Vec::new()),
-        };
-        let (host, host_choices)=resolve_target_spec_with_choices(host,&current_reference_env(ctx))?;
-        choices.extend(host_choices);
-        return Ok((vec![Effect::new(ironsmith_core::LinkExiledCardsEffect { cards,host,relationship:relationship.clone() })],choices));
-    }
-    if let EffectAst::CreateLinkedFaceToken { required_subtype, attached_to } = effect {
-        let (attached_to, choices) = resolve_target_spec_with_choices(attached_to, &current_reference_env(ctx))?;
-        return Ok((vec![Effect::new(ironsmith_core::CreateLinkedFaceTokenEffect { required_subtype: *required_subtype, attached_to })], choices));
-    }
-    if let EffectAst::MergePermanents(merge)=effect {
-        let mut merge=merge.clone();let refs=current_reference_env(ctx);
-        // A demonstrative operand ("that permanent") with no earlier object
-        // in this program names the triggering object, exactly as the same
-        // demonstrative does as an instruction target in a trigger.
-        if refs.known_last_object_tag().is_none() {
-            for operand in [&mut merge.incoming, &mut merge.host] {
-                for constraint in &mut operand.tagged_constraints {
-                    if constraint.tag.as_str() == crate::tag::CompilerReferenceTag::It.as_str()
-                        && constraint.relation == crate::target::TaggedOpbjectRelation::IsTaggedObject
-                    {
-                        constraint.tag = crate::tag::CompilerReferenceTag::Triggering.key();
-                    }
-                }
-            }
-        }
-        merge.incoming=resolve_it_tag(&merge.incoming,&refs)?;
-        merge.host=resolve_it_tag(&merge.host,&refs)?;
-        return Ok((vec![Effect::new(merge)],Vec::new()));
     }
     if let EffectAst::UnblockSoleBlockedAttackers(unblock) = effect {
         return Ok((vec![Effect::new(unblock.clone())], Vec::new()));
@@ -2598,7 +2549,7 @@ fn compile_compiler_control_flow(
                             CharacteristicActionAst::BecomeCreatureTypeChoice { duration, .. },
                         )
                         | SubjectVerbActionAst::Characteristics(
-                            CharacteristicActionAst::ChangeText { duration, .. } | CharacteristicActionAst::RemoveOptionalTextFragment { duration, .. },
+                            CharacteristicActionAst::ChangeText { duration, .. },
                         ) | SubjectVerbActionAst::Characteristics(
                             CharacteristicActionAst::BecomeColorChoice { duration, .. },
                         )

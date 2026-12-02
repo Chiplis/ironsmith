@@ -546,7 +546,6 @@ pub fn condition_mentions_iterated_player(condition: &Condition) -> bool {
         | PlayerNamedActionHistory { player, .. } | PlayerHasDesignation { player, .. }
         | PlayerHasEnduringStory { player }
         | SourceIsRingBearer { player }
-        | PlayerSpentManaToCastSpellsThisTurnAtLeast { player, .. }
         | PlayerRingTemptedThisGameOrMore { player, .. }
         | PlayerCommittedCrimeThisTurn { player }
         | PlayerRolledResultThisTurn { player, .. }

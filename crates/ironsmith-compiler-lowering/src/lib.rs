@@ -26,7 +26,7 @@
 
 pub mod model {
     pub use ironsmith_compiler_semantic::card_document::{
-        ParsedCardAst, ParsedCleaveBranch, ParsedOverloadBranch, OptionalTextVariantBranch, OptionalTextVariants,
+        ParsedCardAst, ParsedCleaveBranch, ParsedOverloadBranch,
     };
     pub use ironsmith_compiler_semantic::model::{
         ActivationRestrictionNormalizationFact, AdditionalCostChoiceOptionAst, AnnotatedEffect,

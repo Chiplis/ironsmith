@@ -179,30 +179,16 @@ pub(super) fn parse_direct_prior_effect_result_surface(
             .collect::<Vec<_>>();
         let active_one_or_more =
             crate::word_primitives::parse_sequence_prefix(&filter_words, &["one", "or", "more"]);
-        // "If you exile two cards this way" (Purge): an exact cardinal of two
-        // or more is a count over the action's actual result objects.
-        let counted = (!action_only)
-            .then(|| filter_tokens.first())
-            .flatten()
-            .and_then(|token| token.as_word())
-            .and_then(|word| crate::util::parse_number_word_u32(word).or_else(|| word.parse::<u32>().ok()))
-            .filter(|count| *count >= 2 && filter_tokens.len() > 1);
-        if let Some(count) = counted {
-            let filter = parse_prior_result_object_filter(&filter_tokens[1..])?;
-            // "you exile two ... this way": the actor, verb, cardinal and
-            // result frame are read here; the filter reader owns the rest.
-            crate::word_claims::claim_tokens(&tokens[..1 + verb_len + 1]);
-            if let Some(this_way) = crate::slice_primitives::select_position(tokens, |token| token.is_word("this")) {
-                crate::word_claims::claim_tokens(&tokens[this_way..]);
-            }
-            let mut surface = PriorEffectResultSurface::new(
-                action,
-                filter,
-                PriorEffectResultActor::You,
-                PriorEffectResultQuantifier::OneOrMore,
-            );
-            surface.required_count = Some(count);
-            return Some(surface);
+        // A leading cardinal of two or more ("two or more +1/+1 counters ...
+        // this way") is not a plain result filter; decline so the owning
+        // cardinality reader keeps it.
+        if !action_only
+            && filter_tokens.len() > 1
+            && filter_tokens.first().and_then(|token| token.as_word())
+                .and_then(|word| crate::util::parse_number_word_u32(word).or_else(|| word.parse::<u32>().ok()))
+                .is_some_and(|count| count >= 2)
+        {
+            return None;
         }
         let filter = if action_only {
             crate::target::ObjectFilter::default()

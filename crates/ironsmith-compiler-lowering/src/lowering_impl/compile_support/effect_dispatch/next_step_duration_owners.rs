@@ -15,7 +15,7 @@ pub(super) fn validate(action: &SubjectVerbActionAst) -> Result<(), CardTextErro
         SubjectVerbActionAst::Cant { duration, .. }
         | SubjectVerbActionAst::Control(ControlActionAst::GainControl { duration, .. })
         | SubjectVerbActionAst::Characteristics(
-            CharacteristicActionAst::ChangeText { duration, .. } | CharacteristicActionAst::RemoveOptionalTextFragment { duration, .. }
+            CharacteristicActionAst::ChangeText { duration, .. }
             | CharacteristicActionAst::SetBasePowerToughness { duration, .. }
             | CharacteristicActionAst::BecomeBasePtCreature { duration, .. }
             | CharacteristicActionAst::SetBasePower { duration, .. }

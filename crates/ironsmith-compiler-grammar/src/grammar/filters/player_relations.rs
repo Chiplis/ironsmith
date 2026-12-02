@@ -646,25 +646,6 @@ pub(super) fn try_apply_player_relation_clause(
         return None;
     }
 
-    let first_end = subject_consumed + verb_consumed;
-    if words.get(first_end) == Some(&"or")
-        && let Some((second, second_len)) = parse_player_relation_verb(&words[first_end+1..])
-        && matches!((verb, second),
-            (PlayerRelationVerb::Control, PlayerRelationVerb::Protect)
-            | (PlayerRelationVerb::Protect, PlayerRelationVerb::Control))
-    {
-        // A single noun/player scope, two alternative existing relations.
-        // Preserve every prior qualifier inside both branches; later
-        // qualifiers remain common on the enclosing filter.
-        let mut left = filter.clone();
-        let mut right = filter.clone();
-        apply_player_relation(&mut left, player.clone(), verb);
-        apply_player_relation(&mut right, player, second);
-        *filter = ObjectFilter::from(ironsmith_core::filter_model::ObjectFilterFields { any_of: vec![left, right], ..ironsmith_core::filter_model::ObjectFilterFields::from(ObjectFilter::default()) });
-        filter.set_union_connective(ironsmith_core::ObjectFilterUnionConnective::Or);
-        crate::word_claims::claim_words(&words[first_end..first_end+1+second_len]);
-        return Some(first_end+1+second_len);
-    }
     apply_player_relation(filter, player, verb);
     // "target creature you cast this turn" (Cycle of Life): the cast
     // relation keeps its turn bound.
@@ -2257,23 +2238,6 @@ where
 #[cfg(test)]
 #[path = "player_relations_inline_tests.rs"]
 mod tests;
-
-#[cfg(test)]
-mod shared_player_relation_union_tests {
-    use super::*;
-    #[test]
-    fn control_or_protect_keeps_the_same_player_and_common_selector_in_both_arms() {
-        let mut filter = ObjectFilter::permanent();
-        let original = filter.clone();
-        assert_eq!(try_apply_player_relation_clause(&mut filter, &["they","control","or","protect"], &PlayerFilter::IteratedPlayer), Some(4));
-        assert_eq!(filter.any_of.len(), 2);
-        assert_eq!(filter.any_of[0].controller, Some(PlayerFilter::IteratedPlayer));
-        assert_eq!(filter.any_of[1].protected_by, Some(PlayerFilter::IteratedPlayer));
-        let mut left = original.clone(); left.controller = Some(PlayerFilter::IteratedPlayer);
-        let mut right = original; right.protected_by = Some(PlayerFilter::IteratedPlayer);
-        assert_eq!(filter.any_of, vec![left,right]);
-    }
-}
 
 #[cfg(test)]
 mod completed_ownership_tests {

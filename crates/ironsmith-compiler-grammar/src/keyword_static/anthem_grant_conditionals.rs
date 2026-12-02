@@ -1053,10 +1053,8 @@ fn add_static_ability_ast_condition(
     Ok(match ability {
         StaticAbilityAst::Static(_)
         | StaticAbilityAst::KeywordAction(_)
-        | StaticAbilityAst::SourceSetupProgram { .. }
         | StaticAbilityAst::PregameRevealFromOpeningHand { .. }
         | StaticAbilityAst::TokenCreationTemplates { .. }
-        | StaticAbilityAst::NamedActionTokenAbilityGrant { .. }
         | StaticAbilityAst::LoseGameReplacement { .. } => {
             StaticAbilityAst::ConditionalStaticAbility {
                 ability: Box::new(ability),
@@ -1165,7 +1163,6 @@ fn add_static_ability_ast_condition(
         | StaticAbilityAst::EntryReplacementWithGrantedAbilities { .. }
         | StaticAbilityAst::SoulbondSharedObjectAbility { .. }
         | StaticAbilityAst::SourceHasFullTextOfTopGraveyardCard { .. }
-        | StaticAbilityAst::CopySourceSelectionReplacement { .. }
                 | StaticAbilityAst::AttachmentRestriction { .. } => {
             return Err(CardTextError::ParseError(
                 "cannot apply leading static condition to unsupported static ability shape"
@@ -4513,11 +4510,6 @@ pub fn static_grant_has_outer_sentence_boundary(tokens: &[OwnedLexToken]) -> boo
 pub fn parse_filter_has_granted_ability_line(
     tokens: &[OwnedLexToken],
 ) -> Result<Option<Vec<StaticAbilityAst>>, CardTextError> {
-    // A recipient's derived preparation price belongs to the grant as a whole.
-    // Parsing the quote as a self-paid fixed activation loses its card reference.
-    if let Some(abilities) = parse_described_preparation_cost_grant_line(tokens)? {
-        return Ok(Some(abilities));
-    }
     if let Some(abilities)=parse_quoted_alternative_method_grant(tokens)? {return Ok(Some(abilities));}
     // A malformed protection grant is rejected before any sentence-boundary
     // decline, so no other reader can trim its delimiters away.
@@ -6614,17 +6606,11 @@ fn parse_quoted_alternative_method_grant(tokens:&[OwnedLexToken])->Result<Option
     };
     if tokens[close+1..].iter().any(|token|token.kind!=TokenKind::Period) {return Ok(None)};
     let body=&tokens[open+1..close];
-    let mut method=crate::grammar::shared_util::alternative_cost_lines::parse_self_zone_alternative_cost(body)?;
-    // A complete quoted announcement is an ordinary recipient ability, not a
-    // cast-from-zone permission. Its own static program retains payer choice,
-    // price and outcome label under that receiving spell's source context.
-    let announcement=if method.is_none() {
-        crate::keyword_static::parse_casting_announcement_program_line(body)?
-    } else { None };
+    let method=crate::grammar::shared_util::alternative_cost_lines::parse_self_zone_alternative_cost(body)?;
     // A quoted text-adding cost ("As you cast an instant or sorcery spell,
-    // you may exile this card from your graveyard and pay ... If you do, add
+    // you may reveal this card from your hand and pay ... If you do, add
     // this card's effects to that spell.") is one granted static rule.
-    if method.is_none() && announcement.is_none()
+    if method.is_none()
         && let Some(rule)=crate::keyword_payloads::add_spell_text_static(body)?
     {
         // A text donor gains an ability in its current zone. Its own
@@ -6641,13 +6627,13 @@ fn parse_quoted_alternative_method_grant(tokens:&[OwnedLexToken])->Result<Option
         crate::word_claims::claim_tokens(&tokens[close..]);
         return Ok(Some(abilities));
     }
-    if method.is_none() && announcement.is_none() { return Ok(None); }
+    let Some(mut method)=method else { return Ok(None); };
     let mut filter=crate::object_filters::parse_object_filter(&tokens[..verb],false)?;
     // "Each instant and sorcery card in your graveyard": a union whose
     // branches share one zone is a recipient set in that zone.
     let branch_zone=filter.any_of.first().and_then(|branch|branch.zone)
         .filter(|zone|filter.any_of.iter().all(|branch|branch.zone==Some(*zone)));
-    let zone=filter.zone.take().or(branch_zone).unwrap_or_else(||method.as_ref().map_or(Zone::Stack,|method|method.cast_from_zone()));
+    let zone=filter.zone.take().or(branch_zone).unwrap_or_else(||method.cast_from_zone());
     // A quoted "you" belongs to each recipient, while a grant's beneficiary
     // is evaluated relative to the grantor. Admit this translation only when
     // the filter proves the recipient's rules controller is the grantor.
@@ -6656,31 +6642,22 @@ fn parse_quoted_alternative_method_grant(tokens:&[OwnedLexToken])->Result<Option
     }else{
         filter.owner==Some(PlayerFilter::You)
     };
-    if method.is_some() && !same_player {
+    if !same_player {
         return Err(CardTextError::ParseError("quoted casting permissions require recipients provably owned by the granting player, or battlefield recipients that player controls".into()));
     }
     let mut abilities=Vec::new();
     if let Some(marker)=marker {
         if let ironsmith_core::StaticAbilityPayload::CustomKeywordIdentity {name}= &marker.payload {
-            if let Some(crate::model::CompilerAlternativeCastingMethod::FromZone {name:method_name,..}
-                | crate::model::CompilerAlternativeCastingMethod::Composed {name:method_name,..})=&mut method {*method_name=name.clone().into();}
+            if let crate::model::CompilerAlternativeCastingMethod::FromZone {name:method_name,..}
+                | crate::model::CompilerAlternativeCastingMethod::Composed {name:method_name,..}=&mut method {*method_name=name.clone().into();}
         }
         let grant=crate::model::CompilerGrantSpecCore::new(crate::model::CompilerGrantableCore::Ability(marker),filter.clone(),zone);
-        let grant=if method.is_some(){grant.with_beneficiary(PlayerFilter::You)}else{grant};
+        let grant=grant.with_beneficiary(PlayerFilter::You);
         abilities.push(StaticAbilityAst::Static(StaticAbility::grants(grant)));
     }
-    if let Some(method)=method {
-        abilities.push(StaticAbilityAst::Static(StaticAbility::grants(crate::model::CompilerGrantSpecCore::new(
-            crate::model::CompilerGrantableCore::AlternativeCast(method),filter,zone,
-        ).with_beneficiary(PlayerFilter::You))));
-    } else {
-        for rule in announcement.unwrap_or_default() {
-            let StaticAbilityAst::Static(rule)=rule else{return Err(CardTextError::ParseError("announcement reader returned a nonstatic program".into()))};
-            abilities.push(StaticAbilityAst::Static(StaticAbility::grants(crate::model::CompilerGrantSpecCore::new(
-                crate::model::CompilerGrantableCore::Ability(rule),filter.clone(),zone,
-            ))));
-        }
-    }
+    abilities.push(StaticAbilityAst::Static(StaticAbility::grants(crate::model::CompilerGrantSpecCore::new(
+        crate::model::CompilerGrantableCore::AlternativeCast(method),filter,zone,
+    ).with_beneficiary(PlayerFilter::You))));
     crate::word_claims::claim_tokens(&tokens[verb..open+1]);
     crate::word_claims::claim_tokens(&tokens[close..]);
     Ok(Some(abilities))
@@ -6725,18 +6702,6 @@ mod quoted_player_static_rule_grant_tests {
         assert!(parse_filter_has_granted_ability_line(&tokens).unwrap().is_none(),"preserve disjoint attached/broad ownership");
         let positive_sibling=crate::lexer::lex_line("You can't lose the game and draw a card.",0).unwrap();
         assert!(parse_complete_quoted_static_restriction(&positive_sibling).is_none(),"a positive sibling cannot disappear into a static restriction");
-    }
-}
-
-#[cfg(test)]
-mod quoted_announcement_grant_boundaries {
-    use super::*;
-    #[test]
-    fn identity_and_complete_quoted_announcement_are_distinct_granted_abilities() {
-        let line="Spells you cast have custom keyword \"moon trial\", and \"As you cast this spell, an opponent of your choice may pay 2 life. If that player doesn't, they fail the moon trial.\".";
-        let tokens=crate::lexer::lex_line(line,0).unwrap();
-        let abilities=parse_quoted_alternative_method_grant(&tokens).unwrap().unwrap();
-        assert_eq!(abilities.len(),2);
     }
 }
 

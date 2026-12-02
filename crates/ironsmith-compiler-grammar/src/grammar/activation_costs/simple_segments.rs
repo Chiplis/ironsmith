@@ -51,7 +51,6 @@ pub fn parse_pay_segment_tokens(
         return Ok(ActivationCostSegmentCst::DynamicMana(cost));
     }
     let reference = match words.as_slice() {
-        ["pay", "this", "cards" | "card's" | "creatures" | "creature's" | "permanents" | "permanent's", "mana", "cost"] => Some(crate::target::ChooseSpec::Source),
         ["pay", "its", "mana", "cost"] => Some(crate::target::ChooseSpec::tagged(
             crate::tag::CompilerReferenceTag::It.key(),
         )),
@@ -638,15 +637,6 @@ mod tests {
 #[cfg(test)]
 mod referenced_mana_cost_tests {
     use super::*;
-    #[test]
-    fn explicit_source_mana_cost_is_independent_of_outer_selection_tags() {
-        for text in ["Pay this card's mana cost", "Pay this creature's mana cost", "Pay this permanent's mana cost"] {
-            let tokens=crate::lexer::lex_line(text,0).unwrap();
-            let ActivationCostSegmentCst::DynamicMana(cost)=parse_pay_segment_tokens(&tokens).unwrap() else {panic!("source referenced mana cost expected");};
-            assert!(matches!(cost.mana_cost_of.as_deref(),Some(crate::target::ChooseSpec::Source)));
-        }
-        assert!(parse_pay_segment_tokens(&crate::lexer::lex_line("Pay this card's mana cost banana",0).unwrap()).is_err());
-    }
     #[test]
     fn referenced_mana_costs_are_typed_and_do_not_accept_partial_suffixes() {
         for text in ["Pay its mana cost", "Pay enchanted creature's mana cost"] {
