@@ -53,6 +53,7 @@ pub mod cards;
 pub mod combat;
 pub mod composition;
 pub mod consult_helpers;
+pub(crate) mod verified_consult;
 mod context;
 pub mod continuous;
 pub mod control;

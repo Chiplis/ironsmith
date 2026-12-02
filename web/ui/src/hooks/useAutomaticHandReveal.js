@@ -1,12 +1,14 @@
 import { useEffect, useRef } from 'react';
-import { automaticHandRevealCommand } from '@/lib/automatic-hand-reveal';
+import { automaticHandRevealCommand, verifiedConsultRevealCommand } from '@/lib/automatic-hand-reveal';
 import { decisionKey } from '@/lib/decision-key';
 
 export function useAutomaticHandReveal({ state, stateRef, dispatch, isBlocked }) {
   const sent = useRef(null);
   const inFlight = useRef(false);
   useEffect(() => {
-    const command = automaticHandRevealCommand(state);
+    const handCommand = automaticHandRevealCommand(state);
+    const command = handCommand || verifiedConsultRevealCommand(state);
+    const label = handCommand ? 'Reveal hand' : 'Reveal consulted cards';
     if (!command) {
       sent.current = null;
       return;
@@ -24,7 +26,7 @@ export function useAutomaticHandReveal({ state, stateRef, dispatch, isBlocked })
       inFlight.current = true;
       void (async () => {
         try {
-          await dispatch(command, 'Reveal hand');
+          await dispatch(command, label);
         } catch {
           // Dispatch reports errors through the existing UI. Keep the manual
           // prompt available rather than repeatedly retrying a failure.

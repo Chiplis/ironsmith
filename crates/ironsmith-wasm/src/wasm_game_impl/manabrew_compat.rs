@@ -1097,17 +1097,17 @@ fn protocol_card(game: &GameState, id: ObjectId) -> Option<CardDto> {
         types: chars
             .card_types
             .iter()
-            .map(|value| format!("{value:?}"))
+            .map(|value| crate::type_labels::card_type_label(value))
             .collect(),
         subtypes: chars
             .subtypes
             .iter()
-            .map(|value| format!("{value:?}"))
+            .map(|value| crate::type_labels::subtype_label(value))
             .collect(),
         supertypes: chars
             .supertypes
             .iter()
-            .map(|value| format!("{value:?}"))
+            .map(|value| crate::type_labels::supertype_label(value))
             .collect(),
         power: chars.power.map(|value| value.to_string()),
         toughness: chars.toughness.map(|value| value.to_string()),

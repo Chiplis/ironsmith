@@ -38,8 +38,18 @@ fn parses_modal_result_predicates() {
             IfResultPredicate::DealtDamageToPlayer,
         ),
         (
+            // The recipient description is a typed object filter, not a bare
+            // "any excess damage" predicate (Rhino's Rampage).
             "excess damage is dealt to the creature an opponent controls this way",
-            IfResultPredicate::ExcessDamageDealt,
+            IfResultPredicate::ExcessDamageDealtToObjectMatching({
+                let filter = crate::grammar::filters::parse_object_filter_with_grammar_entrypoint_lexed(
+                    &lex_line("creature an opponent controls", 0).unwrap(),
+                    false,
+                )
+                .unwrap();
+                assert_eq!(filter.controller, Some(crate::target::PlayerFilter::Opponent));
+                filter
+            }),
         ),
         ("you lost the flip", IfResultPredicate::DidNot),
         ("that player doesn't", IfResultPredicate::DidNot),

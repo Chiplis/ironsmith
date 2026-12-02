@@ -36,7 +36,7 @@ const REDUNDANT_PARSE_BUDGET: usize = 0;
 /// input. Item 4 tables each ladder as a registry that collects candidates.
 /// Raised 2026-11-21 (ledger): trigger-clause and filter entry ladders added
 /// since 2026-11-06.
-const FIRST_MATCH_LADDER_BUDGET: usize = 220;
+const FIRST_MATCH_LADDER_BUDGET: usize = 219;
 
 /// Registries that still resolve by registration order while their overlaps
 /// are being resolved. Each flips to strict ambiguity-aware resolution when its
@@ -55,7 +55,7 @@ const ACTION_VARIANT_BUDGET: usize = 27;
 const EFFECT_VARIANT_BUDGET: usize = 73;
 const PREDICATE_VARIANT_BUDGET: usize = 91;
 
-const REGISTRY_OVERLAP_BUDGET: usize = 17;
+const REGISTRY_OVERLAP_BUDGET: usize = 12;
 
 fn audit_output(binary: &str, arguments: &[&str]) -> String {
     let root = workspace_root();

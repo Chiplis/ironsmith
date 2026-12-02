@@ -2026,6 +2026,44 @@ impl WasmGame {
             .collect()
     }
 
+    /// Seats whose open decklist may hold a card with an event-linked
+    /// hand-reveal casting permission (see
+    /// `GameState::set_hidden_hand_event_reveal_players`). Judged like
+    /// `hidden_draw_reveal_players_for_setup`, after it loaded every listed
+    /// name; an unknown card counts as possibly having one. Seats without a
+    /// hidden deck never hold a private hand card, so they are left out.
+    fn hidden_hand_event_reveal_players_for_setup(
+        &self,
+        hidden_manifests: &[HiddenDeckManifestInput],
+        public_decklists: Option<&[Vec<String>]>,
+        commanders: Option<&[Vec<String>]>,
+    ) -> Option<Vec<PlayerId>> {
+        let lists = public_decklists?;
+        let mut seats = hidden_manifests
+            .iter()
+            .map(|manifest| manifest.owner)
+            .collect::<Vec<_>>();
+        seats.sort_unstable();
+        seats.dedup();
+        Some(seats
+            .into_iter()
+            .filter(|&seat| {
+                let Some(list) = lists.get(usize::from(seat)) else {
+                    return true;
+                };
+                let seat_commanders = commanders
+                    .and_then(|commanders| commanders.get(usize::from(seat)))
+                    .map(Vec::as_slice)
+                    .unwrap_or(&[]);
+                list.iter().chain(seat_commanders).any(|name| {
+                    self.find_card_definition(name)
+                        .is_none_or(card_definition_has_hand_event_reveal_cast)
+                })
+            })
+            .map(PlayerId::from_index)
+            .collect())
+    }
+
     /// Start a fully specified match from a synchronized lobby payload.
     #[wasm_bindgen(js_name = startMatch)]
     pub fn start_match(&mut self, config: JsValue) -> Result<JsValue, JsValue> {
@@ -2480,6 +2518,11 @@ impl WasmGame {
             config.public_decklists.as_deref(),
             config.commanders.as_deref(),
         );
+        let hidden_hand_event_reveal_players = self.hidden_hand_event_reveal_players_for_setup(
+            &hidden_manifests,
+            config.public_decklists.as_deref(),
+            config.commanders.as_deref(),
+        );
 
         if let Some(decks) = config.decks {
             if decks.len() != self.game.players.len() {
@@ -2526,6 +2569,9 @@ impl WasmGame {
         self.game
             .set_hidden_draw_reveal_players(hidden_draw_reveal_players);
         self.game.set_hidden_splice_players(hidden_splice_players);
+        if let Some(players) = hidden_hand_event_reveal_players {
+            self.game.set_hidden_hand_event_reveal_players(players);
+        }
 
         if let Some(commanders) = config.commanders {
             if commanders.len() != self.game.players.len() {
@@ -5973,6 +6019,13 @@ fn card_definition_has_splice(definition: &CardDefinition) -> bool {
         .contains("splice onto")
 }
 
+fn card_definition_has_hand_event_reveal_cast(definition: &CardDefinition) -> bool {
+    definition
+        .alternative_casts
+        .iter()
+        .any(|method| method.battlefield_instructions().hand_reveal_event.is_some())
+}
+
 fn card_definition_may_trigger_when_drawn(definition: &CardDefinition) -> bool {
     definition
         .alternative_casts
@@ -6400,6 +6453,31 @@ mod narrow_hidden_metadata_tests {
             vec![PlayerId::from_index(0)]);
         assert_eq!(wasm.hidden_draw_reveal_players_for_setup(&manifests, None, None),
             vec![PlayerId::from_index(0), PlayerId::from_index(1)]);
+    }
+
+    #[test]
+    fn hand_event_reveal_eligibility_reads_match_decklists() {
+        let _guard = crate::test_id_counter_guard();
+        let mut wasm = WasmGame::new();
+        let plain = CardDefinition::new(ironsmith::CardBuilder::new(CardId::new(), "Plain fixture")
+            .card_types(vec![CardType::Land]).build());
+        let reveal = ironsmith_registry_test::cards::builders::CardDefinitionBuilder::new(CardId::new(), "Hand reveal fixture")
+            .mana_cost(ironsmith::mana::ManaCost::from_pips(vec![vec![ironsmith::mana::ManaSymbol::Generic(3)]]))
+            .card_types(vec![CardType::Instant])
+            .parse_text("You may reveal this card from your hand as a permanent you control leaves the battlefield. When you reveal this card this way, you may cast it by paying {1} rather than its mana cost.\nDraw a card.")
+            .expect("hand reveal fixture should parse");
+        assert!(card_definition_has_hand_event_reveal_cast(&reveal), "fixture must compile an event-linked hand reveal");
+        wasm.registry.register(plain);
+        wasm.registry.register(reveal);
+        let manifests: Vec<HiddenDeckManifestInput> = [0, 1].into_iter().map(|owner|
+            serde_json::from_value(serde_json::json!({"owner": owner})).unwrap()).collect();
+        let lists = vec![vec!["Plain fixture".to_string()], vec!["Hand reveal fixture".to_string()]];
+        assert_eq!(wasm.hidden_hand_event_reveal_players_for_setup(&manifests, Some(&lists), None),
+            Some(vec![PlayerId::from_index(1)]));
+        let unknown = vec![vec!["No such card".to_string()], lists[0].clone()];
+        assert_eq!(wasm.hidden_hand_event_reveal_players_for_setup(&manifests, Some(&unknown), None),
+            Some(vec![PlayerId::from_index(0)]));
+        assert_eq!(wasm.hidden_hand_event_reveal_players_for_setup(&manifests, None, None), None);
     }
 
     #[test]

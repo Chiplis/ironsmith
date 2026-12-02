@@ -2389,9 +2389,20 @@ mod native_direct_payload_codec_tests {
                 }
             }
         }
-        let interpreter = syn::parse_file(include_str!("effect_model_interpreter.rs")).unwrap();
+        let source = include_str!("effect_model_interpreter.rs");
+        let interpreter = syn::parse_file(source).unwrap();
         let mut conversions = DirectConversions(PayloadTypes::new());
         syn::visit::Visit::visit_file(&mut conversions, &interpreter);
+        // Direct payloads the interpreter clones itself because it adjusts a
+        // legacy field first (collective-search result references); each must
+        // still be decoded as the same runtime type.
+        for ty in ["crate::effects::ChooseObjectsEffect"] {
+            assert!(
+                source.contains(&format!("M::downcast_ref::<{ty}>(&effect)")),
+                "adjusted direct conversion for {ty} is missing"
+            );
+            assert!(conversions.0.insert(syn::parse_str(ty).unwrap()), "{ty} is also a clone_direct payload");
+        }
         assert_eq!(declared, conversions.0, "encoder and interpreter payloads differ");
     }
 

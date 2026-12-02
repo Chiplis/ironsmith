@@ -1,6 +1,7 @@
 import { registerCustomCardAssets } from '@/lib/custom-card-assets';
 import { prepareSetCard, setMechanics, setSubtypes } from '@/lib/set-workspace';
 import { saveCommunityItem } from '@/lib/community-library';
+import { claimBuildSession, releaseBuildSession, saveBuildSession } from '@/lib/build-session';
 import CardLayoutIcon from './CardLayoutIcon';
 import CommunityFormatEditor from './CommunityFormatEditor';
 import { emptyCommunityFormat, normalizeCommunityFormat } from '@/lib/community-format';
@@ -624,6 +625,26 @@ export default function CreateCardForgeSheet({
   const selectionRequest = useRef(0);
   const [savedTokens, setSavedTokens] = useState([]);
   const isToken = draft.token === true;
+  // Resume after the browser discards and reloads this tab (see build-session.js).
+  const [ownsSession, setOwnsSession] = useState(false);
+  useEffect(() => {
+    const session = claimBuildSession();
+    if (!session) return undefined;
+    setOwnsSession(true);
+    if (session.draft) setDraft(session.draft);
+    if (session.customSetDraft) setCustomSetDraft(session.customSetDraft);
+    if (session.customFormatDraft) setCustomFormatDraft(session.customFormatDraft);
+    setWorkspaceTab(session.workspaceTab);
+    if (session.open) setOpen(true);
+    return () => { releaseBuildSession(); setOwnsSession(false); };
+  }, []);
+  useEffect(() => {
+    if (!ownsSession) return;
+    // A card opened from a set is restored with the set; the Card tab keeps
+    // the personal draft it will return to.
+    const personal = setCardEditing ? personalDraft.current?.draft ?? null : draft;
+    saveBuildSession({ open, workspaceTab, draft: personal, customSetDraft, customFormatDraft });
+  }, [ownsSession, open, workspaceTab, draft, setCardEditing, customSetDraft, customFormatDraft]);
 
   const cancelSelection = useCallback(() => {
     selectionRequest.current++;

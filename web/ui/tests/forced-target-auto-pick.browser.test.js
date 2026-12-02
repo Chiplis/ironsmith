@@ -260,12 +260,36 @@ for (const layout of ["panel", "strip"]) {
 
 test("a forced target does not submit an accompanying optional choice", { timeout: 120000 }, async () => {
   await withFixture("forced-and-optional", async (page) => {
-    await page.waitForSelector('.decision-option-row[aria-pressed="true"]');
+    // The forced opponent is placed and the optional creature slot becomes
+    // the active requirement, so Bob shows as a selected chip.
+    await page.waitForSelector('[aria-label="Remove target: Bob"]');
     await page.waitForTimeout(400);
-    assert.deepEqual(await placedTargets(page), ["Bob"]);
+    assert.match(await page.locator(".decision-target-requirement.is-active").textContent(), /Target 2:/);
     assert.equal(await page.evaluate(() => window.__dispatched), null);
   });
 });
+
+for (const layout of ["panel", "strip"]) {
+  test(`a forced target advances to the next optional slot instead of skipping it (${layout})`, { timeout: 120000 }, async () => {
+    await withFixture("forced-then-two-optional", async (page) => {
+      await page.waitForSelector('[aria-label="Remove target: Bob"]');
+      await page.waitForTimeout(400);
+      assert.equal(await page.evaluate(() => window.__dispatched), null);
+      const text = () => page.locator("[data-decision-menu]").innerText();
+      assert.match(await text(), /Target 2:/);
+      assert.match(await text(), /Target 3:/, "the later optional slot is listed before it is reached");
+      assert.equal(await page.locator(".decision-target-quick-submit").count(), 0,
+        "a one-click submit on Target 2 would skip Target 3");
+      await page.locator(".decision-option-row", { hasText: "Goblin Piker" }).first().click();
+      await page.waitForSelector('[aria-label="Remove target: Goblin Piker"]');
+      assert.ok(await page.locator(".decision-option-row", { hasText: "Goblin Piker" }).count() > 0,
+        "Target 3 offers its creature");
+      assert.ok(await page.locator(".decision-target-quick-submit").count() > 0,
+        "the genuinely last slot keeps its one-click submit");
+      assert.equal(await page.evaluate(() => window.__dispatched), null);
+    }, `&layout=${layout}`);
+  });
+}
 
 test("a spectator does not auto-submit forced targets", { timeout: 120000 }, async () => {
   await withFixture("forced-opponent", async (page) => {

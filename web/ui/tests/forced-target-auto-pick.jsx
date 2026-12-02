@@ -49,6 +49,17 @@ const REQUIREMENTS = {
     { description: "up to one target creature", min_targets: 0, max_targets: 1,
       legal_targets: [{ kind: "object", object: 20, name: "Goblin Piker" }] },
   ],
+  // Dissection Practice: a forced opponent followed by two optional creature
+  // slots. Placing the opponent must land on the first optional slot, not
+  // skip both because their minimum of zero is already met.
+  "forced-then-two-optional": [
+    { description: "target opponent", min_targets: 1, max_targets: 1,
+      legal_targets: [{ kind: "player", player: 1, name: "Bob" }] },
+    { description: "up to one target creature", min_targets: 0, max_targets: 1,
+      legal_targets: [{ kind: "object", object: 20, name: "Goblin Piker" }] },
+    { description: "up to one target creature", min_targets: 0, max_targets: 1,
+      legal_targets: [{ kind: "object", object: 20, name: "Goblin Piker" }] },
+  ],
   // Three players: the opponent is a real choice, so nothing is picked.
   "two-opponents": [{
     description: "target opponent",

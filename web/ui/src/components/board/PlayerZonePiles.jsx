@@ -2,7 +2,8 @@ import ZonePileLabel from "./ZonePileLabel";
 import PlayerClock from "./PlayerClock";
 import ZoneIcon, { LookEyeGlyph } from "./ZoneIcon";
 import useUiText from "@/i18n/useUiText";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { NamedCardPreview } from "@/components/right-rail/FloatingCardPreview";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import { useGame } from "@/context/GameContext";
 import { useI18n } from "@/i18n/I18nContext";
@@ -47,6 +48,8 @@ function ZonePile({ player, zone, onCardClick, legalTargetObjectIds, cardsOverri
   const castIntent = useCastTargeting();
   const castZoneHovered = useCastZoneHovered(player.id ?? player.index, zone);
   const [open, setOpen] = useState(false);
+  const [namedPreview, setNamedPreview] = useState(null);
+  const closeNamedPreview = useCallback(() => setNamedPreview(null), []);
   useEffect(() => { onOpenChange?.(open); }, [open, onOpenChange]);
   const triggerRef = useRef(null);
   const menuRef = useRef(null);
@@ -303,6 +306,15 @@ function ZonePile({ player, zone, onCardClick, legalTargetObjectIds, cardsOverri
             }
           }
           const anchor = event.currentTarget;
+          if (unpreviewable(card)) {
+            // A remembered library card stands for no object: nothing to
+            // select or act on, but its name is known, so it can be read.
+            clearAnchoredCardPreview();
+            if (card.name && !card.card_back) {
+              setNamedPreview({ name: card.name, anchorRect: (anchor.closest(".zone-pile-menu") ?? anchor).getBoundingClientRect() });
+            }
+            return;
+          }
           onCardClick?.(event, card);
           // A zone card is an explicit selection, so show its full frame
           // immediately while keeping the normal inspector selection in sync.
@@ -333,7 +345,7 @@ function ZonePile({ player, zone, onCardClick, legalTargetObjectIds, cardsOverri
       </span>
     </>
     : <ZoneArt card={open ? topCard : collapsedCard} />;
-  return (
+  return (<>
     <Popover open={open && cards.length > 0} onOpenChange={changeOpen}>
       {/* The slot carries its transitions inline, so the growth a legal target
           brings has to be listed here too or the stylesheet's is overridden. */}
@@ -411,7 +423,8 @@ function ZonePile({ player, zone, onCardClick, legalTargetObjectIds, cardsOverri
         {topCard ? renderCard(topCard) : <div className="zone-pile-card-row"><ZoneArt /></div>}
       </PopoverContent>
     </Popover>
-  );
+    {open && namedPreview ? <NamedCardPreview name={namedPreview.name} anchorRect={namedPreview.anchorRect} onClose={closeNamedPreview} /> : null}
+  </>);
 }
 
 // Face-down exiled cards this perspective knows come first, wearing their
@@ -513,7 +526,10 @@ export default function PlayerZonePiles({ player, onCardClick, legalTargetObject
             const pileDelta = nextPilesTop - pilesBounds.top;
             const restingTop = Math.min(...rows.map((rect) => rect.top)) - currentShift + pileDelta;
             const restingBottom = Math.max(...rows.map((rect) => rect.bottom)) - currentShift + pileDelta;
-            const floor = boardBounds.bottom - LOCAL_PILES_CLEARANCE;
+            // The priority controls hang below the piles, out of flow, so the
+            // piles stop short of the board bottom by the controls' height.
+            const controls = piles.querySelector(":scope > .zone-priority-controls");
+            const floor = boardBounds.bottom - LOCAL_PILES_CLEARANCE - (controls ? controls.offsetHeight + 6 : 0);
             const ceiling = [...document.querySelectorAll('[data-opponent-zone-piles="true"] .zone-icon-row')]
               .map((row) => row.getBoundingClientRect())
               .filter((rect) => rect.width > 0 && rect.left < right && rect.right > left)
@@ -583,6 +599,7 @@ export default function PlayerZonePiles({ player, onCardClick, legalTargetObject
     if (piles.dataset.localZonePiles === "true") {
       document.querySelectorAll(".battlefield-human-action-dock").forEach((dock) => observer.observe(dock));
       document.querySelectorAll(LOCAL_MANA_RAILS).forEach((rail) => observer.observe(rail));
+      piles.querySelectorAll(":scope > .zone-priority-controls").forEach((controls) => observer.observe(controls));
     }
     const mutations = new MutationObserver((records) => {
       // Card internals change for hover, targeting and animation. Only the

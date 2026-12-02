@@ -17,6 +17,25 @@ pub struct DecisionUiHints {
     pub context_text: Option<String>,
     pub consequence_text: Option<String>,
     pub hidden_card_views: Vec<DecisionHiddenCardView>,
+    /// Set on the two prompts of a batched Verified-mode library consultation
+    /// ("reveal cards until ..."). See `effects::verified_consult`.
+    pub verified_consult: Option<VerifiedConsultHint>,
+}
+
+/// Which step of a batched Verified-mode consultation a prompt is.
+///
+/// The hint is presentation and client policy only. `suggested_count` is
+/// computed from the deciding engine's own knowledge, so it differs between
+/// peers; the engine never trusts it and validates every answer itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VerifiedConsultHint {
+    /// "Look through your library privately?" (yes/no). `cards` is how many
+    /// unseen library cards the owner would look at.
+    PeekOffer { cards: usize },
+    /// Reveal the next run of consulted cards from the top (select objects).
+    /// Choosing the first `suggested_count` candidates never reveals a card
+    /// past the stopping point given what this engine knows.
+    RevealPrefix { suggested_count: usize, peeked: bool },
 }
 
 impl DecisionUiHints {
@@ -402,6 +421,8 @@ pub struct ViewCardsContext {
     pub description: String,
     /// Whether the viewed cards are publicly revealed to all players.
     pub public: bool,
+    /// Audit the view without presenting it (see `audit_only()`).
+    pub audit_only: bool,
 }
 
 impl ViewCardsContext {
@@ -420,7 +441,15 @@ impl ViewCardsContext {
             zone,
             description: description.into(),
             public: false,
+            audit_only: false,
         }
+    }
+
+    /// Record the view for hidden-card audit (so its private openings are
+    /// requested and authorized) without presenting a viewed-cards panel.
+    pub fn audit_only(mut self) -> Self {
+        self.audit_only = true;
+        self
     }
 
     /// Convenience for "look at target player's hand".
@@ -1249,7 +1278,18 @@ pub fn mana_colors_description(
         let one = if mana_amount == 1 { "" } else { " one" };
         match restricted {
             Some([only]) => format!("Add {}", repeated_symbol(*only, mana_amount)),
-            Some(_) => format!("Add {amount} mana of any{one} color: {}", symbols("or")),
+            // Oracle states a restricted pick as the alternatives themselves
+            // ("Add {W} or {G}", "Add {B}{B} or {G}{G}"), never as "any color".
+            Some(colors) => {
+                let options = colors
+                    .iter()
+                    .map(|color| repeated_symbol(*color, mana_amount))
+                    .collect::<Vec<_>>();
+                match options.as_slice() {
+                    [init @ .., last] => format!("Add {} or {last}", init.join(", ")),
+                    [] => unreachable!("restricted colors are non-empty"),
+                }
+            }
             None => format!("Add {amount} mana of any{one} color"),
         }
     } else if distinct_colors {
@@ -2357,7 +2397,11 @@ mod tests {
         );
         assert_eq!(
             mana_colors_description(2, true, false, Some(&[Color::Black, Color::Green])),
-            "Add two mana of any one color: {B} or {G}"
+            "Add {B}{B} or {G}{G}"
+        );
+        assert_eq!(
+            mana_colors_description(1, true, false, Some(&[Color::White, Color::Green])),
+            "Add {W} or {G}"
         );
         assert_eq!(
             mana_colors_description(2, false, true, None),

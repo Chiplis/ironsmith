@@ -5,6 +5,7 @@ use ironsmith::decision::{LegalAction, SelectFirstDecisionMaker, compute_legal_a
 use ironsmith::effects::{DealDamageEffect, EffectContext, execute_effect};
 use ironsmith::target::ChooseSpec;
 use ironsmith_compiled_artifact::CompiledCardArtifact;
+#[path="custom_final_next_wave_support.rs"] mod source_support;
 const A: PlayerId = PlayerId(0);
 const B: PlayerId = PlayerId(1);
 fn definitions(text: &str) -> [CardDefinition; 2] {
@@ -270,7 +271,11 @@ fn land_allowance_price_has_own_turn_instant_timing_and_resets_without_land_hist
 fn showcase_bard_token_copy_casts_the_card_its_spell_exiled() {
     use ironsmith::game_loop::{PriorityLoopState, PriorityResponse, apply_priority_response_with_dm, apply_decision_context_with_dm};
     let text = "Mana cost: {1}{U}\nType: Instant\nDraw a card.\nYou may pay {3}{U} rather than pay this spell's mana cost. If its showcase cost was paid, exile this card, then create a 1/1 red Bard creature token with \"This creature can't block\" and \"Whenever this creature attacks, you may copy the exiled card and cast the copy without paying its mana cost.\"";
-    for definition in definitions(text) {
+    // The custom mechanic names the alternative cost "showcase" (as the MSEM
+    // fixtures declare it), so "its showcase cost" reads that named receipt.
+    let source = serde_json::json!({"name":"Independent operation","executable_text":text,
+        "custom_keyword_identities":["showcase"],"custom_keyword_payments":["showcase"]});
+    for definition in source_support::definitions(&source).unwrap() {
         let mut game = GameState::new(vec!["A".into(), "B".into()], 20);
         game.turn.active_player = A; game.turn.priority_player = Some(A);
         game.turn.phase = ironsmith::game_state::Phase::FirstMain;

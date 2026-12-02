@@ -132,7 +132,9 @@ mod tests {
         let mut game = crate::tests::test_helpers::setup_two_player_game();
         let player = PlayerId(0);
         let source = game.new_object_id();
-        let actions = [Effect::pay_life(30), Effect::pay_life(3)];
+        // Two payable options: a single eligible option is not a decision
+        // (`ask_choose_one` answers it without asking), so it cannot suspend.
+        let actions = [Effect::pay_life(30), Effect::pay_life(3), Effect::pay_life(2)];
         let mut dm = Choice {
             pending: false,
             pause: true,
@@ -151,7 +153,7 @@ mod tests {
             assert_eq!(result.outcome.value, crate::effect::OutcomeValue::Count(0));
         }
         assert_eq!(game.player(player).unwrap().life, 20);
-        assert_eq!(dm.labels, vec!["Payment 1"]);
+        assert_eq!(dm.labels, vec!["Payment 1", "Payment 2"]);
         dm.pause = false;
         dm.pending = false;
         let mut ctx = ExecutionContext::new(source, player, &mut dm);

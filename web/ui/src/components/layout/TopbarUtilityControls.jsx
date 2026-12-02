@@ -39,8 +39,8 @@ export default function TopbarUtilityControls({
     />
   );
   const links = <>
-      <SocialLinks />
-      {showLearn ? <LearnButton onOpenLobby={onOpenLobby} iconOnly={brandMenu} /> : null}
+    <SocialLinks />
+    {showLearn ? <LearnButton iconOnly={brandMenu} /> : null}
   </>;
   if (brandMenu) {
     return (

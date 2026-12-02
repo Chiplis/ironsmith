@@ -191,8 +191,7 @@
 }
 
 /* Legend for the stop dots, right of the phase strip. Each row is a sample
-   cell -- the dot above a placeholder "Phase" label, as it sits in the strip --
-   followed by what that dot state means. */
+   dot followed by what that dot state means. */
 .phase-track-stop-legend {
   display: flex; flex-direction: column; justify-content: center; gap: 3px; flex: 0 0 auto;
   align-self: flex-start; margin: 0 0 0 14px; padding: 2px 0 2px 12px; list-style: none;
@@ -207,6 +206,70 @@
 }
 .phase-track-stop-legend-dot[data-stop="can_act"] { background: #ffffff; box-shadow: 0 0 3px #ffffffaa; }
 .phase-track-stop-legend-dot[data-stop="always"] { background: var(--stop-accent, #4da3ff); box-shadow: 0 0 3px var(--stop-accent, #4da3ff); }
-.phase-track-stop-legend-phase { font-size: 8px; letter-spacing: .04em; opacity: .7; }
 .phase-track-stop-legend-meaning { color: #e6dcf5; }
-@media (max-width: 1100px) { .phase-track-stop-legend { display: none; } }
+/* The legend's slot also hosts the tutorial: a fixed-width box right of the
+   strip, so swapping the legend for tutorial text never moves the phases. */
+.phase-track-aside {
+  position: relative; display: flex; align-items: flex-start; gap: 10px; flex: 0 0 auto; align-self: stretch;
+  box-sizing: border-box; width: clamp(214px, 20vw, 288px); margin: 0 0 0 14px; padding: 2px 0 2px 12px;
+  pointer-events: auto;
+}
+.phase-track-aside .phase-track-stop-legend { margin: 0; padding: 0; border-left: 0; align-self: auto; }
+/* The three rows spread evenly over the phase strip's own height (the slot
+   also spans the combat steps' row beneath it), so they centre on the band. */
+.phase-track-aside[data-mode="legend"] { padding-top: 0; padding-bottom: 0; }
+.phase-track-aside[data-mode="legend"] > .phase-track-stop-legend {
+  height: var(--phase-strip-height, 57px); justify-content: space-evenly; gap: 0;
+}
+/* The tutorial is a window on the strip's band, in the payment window's dark
+   theme, with its title bar above the strip like that window's. It starts exactly where the payment window stops (this slot's left
+   edge, which that window reserves) and runs to the brand, however wide the
+   slot itself is: so the two sit side by side, and the phases never move. */
+.topbar-phase-shell:has(.tutorial-card) { overflow: visible !important; }
+.tutorial-card {
+  --tutorial-pad: var(--phase-strip-pad, 6px);
+  position: absolute; left: 0; top: calc(var(--tutorial-pad) * -1 - var(--strip-window-header, 22px)); z-index: 2;
+  width: max(100%, calc(var(--phase-aside-reserve, 0px) - var(--middle-brand-width, 121px) - 30px));
+  height: calc(var(--phase-strip-height, 57px) + 2 * var(--tutorial-pad) + var(--strip-window-header, 22px));
+  display: flex; flex-direction: column; min-height: 0; box-sizing: border-box;
+  background: var(--payment-strip-surface, #111318);
+  box-shadow: inset 0 0 0 1px var(--payment-strip-edge, #2d3139), 0 8px 18px -6px #000000b3;
+  color: #e9e6f0; line-height: 1.2; container-type: inline-size;
+}
+.tutorial-title {
+  display: flex; align-items: center; gap: 8px; flex: 0 0 var(--strip-window-header, 22px); box-sizing: border-box; margin: 0; padding: 0 12px;
+  border-bottom: 1px solid var(--payment-strip-edge, #2d3139); background: #07080a;
+  color: #f0f1f3; font-size: 13px; font-weight: 700; line-height: 1.2; white-space: nowrap;
+}
+.tutorial-title > svg:first-child { color: #d8c18c; }
+.tutorial-count { color: #d8c18c; font-size: 9px; font-weight: 700; letter-spacing: .14em; font-variant-numeric: tabular-nums; }
+.tutorial-done { color: #8ae4ac; }
+/* The step's text, with its buttons stacked in a column at the right end. */
+/* The body is the strip's whole band: four lines at 14px. A narrower window
+   (a smaller screen) scales the text down with it so a step still fits. */
+.tutorial-main { display: flex; align-items: stretch; flex: 1 1 0; min-height: 0; font-size: clamp(12px, 3.2cqw, 14px); }
+.tutorial-body {
+  display: flex; align-items: center; gap: 12px; flex: 1 1 0; min-width: 0; min-height: 0; margin: 0; padding: 0 12px;
+  overflow-y: auto; scrollbar-width: thin;
+}
+.tutorial-body p { flex: 1 1 0; min-width: 0; max-height: 100%; margin: 0; }
+.tutorial-actions {
+  display: flex; flex-direction: column; justify-content: center; gap: 2px; flex: 0 0 auto;
+  padding: 0 4px; border-left: 1px solid var(--payment-strip-edge, #2d3139);
+}
+.tutorial-action {
+  display: flex; align-items: center; justify-content: center; flex: 1 1 0; min-width: 54px; max-height: 20px; margin: 0; padding: 0 6px;
+  border: 1px solid #ffffff2e; border-radius: 4px; background: #ffffff0d; color: #e9e6f0;
+  font: 700 10px/1 var(--ironsmith-ui-font, inherit); letter-spacing: .06em; text-transform: uppercase; cursor: pointer;
+}
+.tutorial-actions > :first-child { margin-top: 3px; }
+.tutorial-actions > :last-child { margin-bottom: 3px; }
+.tutorial-action:hover:not(:disabled) { background: #ffffff22; }
+.tutorial-action:disabled { opacity: .4; cursor: default; }
+.tutorial-action:focus-visible { outline: 1px solid #d8c18c; outline-offset: 1px; }
+.tutorial-action[data-primary="true"] { border-color: #b9a2ff; background: #7c5cd6; color: #ffffff; }
+.tutorial-action[data-primary="true"]:hover:not(:disabled) { background: #8f70e6; }
+/* Narrow strips drop the legend and its slot; the tutorial still opens there. */
+@media (max-width: 1100px) {
+  .phase-track-aside[data-mode="legend"] { display: none; }
+}

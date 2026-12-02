@@ -1,5 +1,7 @@
 const DOCK_EDGE_PADDING = 14;
-export const DECISION_DOCK_BOTTOM_INSET = 16;
+// The dock starts at the screen's bottom edge: every pixel it stands above
+// the edge is a pixel it reaches up into the local battlefield's cards.
+export const DECISION_DOCK_BOTTOM_INSET = 0;
 const DOCK_RIGHT_INSET = 18;
 const DOCK_MIN_TOP = 48;
 const ZONE_CLEARANCE = 12;

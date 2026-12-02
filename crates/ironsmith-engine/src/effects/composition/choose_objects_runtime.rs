@@ -1819,6 +1819,13 @@ impl crate::effects::cards::simultaneous_search::LibrarySearchAction for ObjectS
         ExecutionError,
     > {
         use crate::effects::SimultaneousEffectCommit as Commit;
+        // A search that finds nothing is still a search (Tempt with
+        // Discovery: "for each opponent who searches a library this way").
+        crate::effects::cards::search_overrides::retain_search_participants(
+            ctx,
+            self.0.search_participant_tag.as_ref(),
+            &inputs.outcome,
+        );
         let Some(selected) = selected else {
             return Ok(Commit::finished(inputs));
         };
@@ -2048,6 +2055,15 @@ fn run_choose_objects_phase_with_outputs(
                     if max == 0 && !hidden_identity_choice {
                         if binds_undefined_x {
                             ctx.x_value = Some(0);
+                        }
+                        // A completed choice of zero objects still publishes
+                        // its (empty) tag: an authoritative empty selection.
+                        if effect.replace_tagged_objects
+                            || is_implicit_object_tag(effect.tag.as_str())
+                        {
+                            ctx.set_tagged_objects(effect.tag.clone(), Vec::new());
+                        } else {
+                            ctx.tagged_objects.entry(effect.tag.clone()).or_default();
                         }
                         let outcome = EffectOutcome::count(0);
                         return Ok(if let Some(search_event) = search_event.clone() {

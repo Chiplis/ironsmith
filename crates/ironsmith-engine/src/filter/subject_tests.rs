@@ -66,11 +66,16 @@ fn shared_subject_keeps_live_only_predicate_policy() {
     // These are existing differences, not changes to rule support in this refactor.
     // `modified` is no longer live-only: CR 700.9/603.10 death triggers read
     // a last-known subject's counters and attachments.
+    // `blocking` is no longer live-only either: a snapshot reads the
+    // retained blocking state (last-known information, CR 506.5/608.2h), so a
+    // non-blocking candidate fails both routes.
+    let blocking = ObjectFilter::from(ironsmith_core::filter_model::ObjectFilterFields {
+        blocking: true,
+        ..Default::default()
+    });
+    assert!(!blocking.matches(game.object(candidate).unwrap(), &ctx, &game));
+    assert!(!blocking.matches_snapshot(&snapshot, &ctx, &game));
     let filters = [
-        ObjectFilter::from(ironsmith_core::filter_model::ObjectFilterFields {
-            blocking: true,
-            ..Default::default()
-        }),
         ObjectFilter::from(ironsmith_core::filter_model::ObjectFilterFields {
             drawn_this_turn: true,
             ..Default::default()

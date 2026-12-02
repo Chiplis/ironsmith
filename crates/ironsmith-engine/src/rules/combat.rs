@@ -1009,6 +1009,7 @@ mod tests {
             source_definition_metadata: Default::default(),
             copied_face_values: None,
             token_creation_method: None,
+            cast_copy_zone_owner: None,
             id: ObjectId::from_raw(raw),
             stable_id: StableId::from_raw(raw),
             last_modified: 0,

@@ -101,8 +101,12 @@ fn is_all_colors(colors: crate::color::ColorSet) -> bool {
 }
 
 fn is_exactly_nonbasic_land_types(subtypes: &[Subtype]) -> bool {
-    let nonbasic = Subtype::nonbasic_land_types();
-    subtypes.len() == nonbasic.len() && nonbasic.iter().all(|subtype| subtypes.contains(subtype))
+    // "every nonbasic land type" (Planar Nexus) names the official CR 205.3i
+    // list; custom-set vocabulary (Satrapy) is not part of it.
+    let nonbasic = Subtype::nonbasic_land_types()
+        .iter()
+        .filter(|subtype| !subtype.is_custom_vocabulary());
+    subtypes.len() == nonbasic.clone().count() && nonbasic.into_iter().all(|subtype| subtypes.contains(subtype))
 }
 
 fn is_exactly_basic_land_types(subtypes: &[Subtype]) -> bool {

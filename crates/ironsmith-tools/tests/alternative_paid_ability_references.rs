@@ -476,9 +476,9 @@ fn receipt_transport_survives_lki_but_permanent_copy_and_new_incarnation_start_u
         combat(&mut game, attacker, AttackTarget::Player(B));
         let card = game.create_object_from_definition(&definition, A, Zone::Hand); let stable = game.object(card).unwrap().stable_id;
         let mut dm = Choices::default(); cast(&mut game, card, true, 4, &mut dm);
-        let mut receipt = game.stack.last().unwrap().optional_costs_paid.clone();
-                // A copy retains payment choices, but was not itself cast.
-                receipt.clear_uncopied_cast_facts();
+        // The resolved permanent keeps its spell's whole receipt, including
+        // the actual cast facts: it was cast (CR 400.7 linked cast facts).
+        let receipt = game.stack.last().unwrap().optional_costs_paid.clone();
         let restored: ironsmith_core::OptionalCostsPaid = serde_json::from_slice(&serde_json::to_vec(&receipt).unwrap()).unwrap();
         assert_eq!(receipt, restored); finish(&mut game, &mut dm);
         let source = game.find_object_by_stable_id(stable).unwrap();

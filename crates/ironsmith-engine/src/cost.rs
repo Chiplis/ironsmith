@@ -437,6 +437,7 @@ mod tests {
             payment_branch_choices: Vec::new(),
             cast_was_foretold: None,
             cast_payment_turn: None,
+            cast_origin: None,
             main_phase_caster: None,
         };
 

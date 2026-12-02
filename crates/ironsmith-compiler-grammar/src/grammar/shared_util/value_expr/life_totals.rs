@@ -148,7 +148,9 @@ mod minimum_life_total_tests {
             parse_life_total_quantity_words(&words),
             Some((Value::LifeTotal(PlayerFilter::LowestLifeTied), words.len()))
         );
-        assert!(
+        // An explicit opponent scope is read as that scope's typed minimum;
+        // only the all-players form uses the tied scalar reference.
+        assert_eq!(
             parse_life_total_quantity_words(&[
                 "the",
                 "lowest",
@@ -157,8 +159,8 @@ mod minimum_life_total_tests {
                 "among",
                 "your",
                 "opponents"
-            ])
-            .is_none()
+            ]),
+            Some((Value::MinimumLifeTotal(PlayerFilter::Opponent), 7))
         );
     }
 }

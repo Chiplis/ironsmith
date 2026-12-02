@@ -10,6 +10,7 @@ import { readTableSetup, storeTableSetup, tableSeatNames } from "@/lib/table-set
 import { newPublicCardReveals, publicCardRevealLabel } from "@/lib/public-card-reveals";
 import { UI_NOTICE_EVENT } from "@/lib/ui-notices";
 import { decodeBase64UrlUtf8, normalizePuzzlePayload, PUZZLE_ZONE_ORDER } from "@/lib/puzzles";
+import { setTutorialLoader } from "@/lib/tutorial";
 import { withSupportedCards } from "@/lib/unsupported-card-substitution";
 import { describeColorNoteIssues, submissionColorNoteIssues } from "@/lib/deck-color-notes";
 import { PUBLIC_FORMATS, usesCommanders } from "@/lib/relay/formats";
@@ -432,6 +433,13 @@ export default function Shell() {
     },
     [game, multiplayer.mode, refresh, setStatus]
   );
+
+  // The phase strip's tutorial asks for its practice table through here.
+  useEffect(() => setTutorialLoader((payload) => {
+    setDeckLoadingMode(false);
+    setPuzzleSetupMode(false);
+    return runWasmInteraction(() => loadPuzzle(payload, "Tutorial started"));
+  }), [loadPuzzle, runWasmInteraction]);
 
   useEffect(() => {
     if (loading || wasmError || !state || multiplayer.mode !== "idle") return;

@@ -129,6 +129,11 @@ impl DecisionMaker for Choices {
         self.x
     }
     fn decide_order(&mut self, _: &GameState, context: &OrderContext) -> Vec<ObjectId> {
+        // CR 404.3: cards put into a graveyard together (the resolved spell
+        // with its pile) are ordered by their owner; keep that order.
+        if context.description.starts_with("Order cards put into your graveyard simultaneously") {
+            return context.items.iter().map(|(id, _)| *id).collect();
+        }
         assert_eq!(context.player, A);
         assert!(context.items.iter().all(|(id, _)| self.pool.contains(id)));
         self.ordered = context.items.iter().rev().map(|(id, _)| *id).collect();

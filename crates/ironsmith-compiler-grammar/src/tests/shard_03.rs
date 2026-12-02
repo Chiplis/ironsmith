@@ -444,7 +444,9 @@ pub(super) fn filtered_per_object_animation_cards_keep_dynamic_characteristics()
 pub(super) fn rewrite_grammar_exile_to_countered_exile_instead_of_graveyard_splitter_matches_static_shape()
  {
     let tokens = lex_line(
-        "If a creature would be put into an opponent's graveyard from anywhere, exile it instead with a stun counter on it.",
+        // The static watches every card (no subject filter), so only the
+        // "a card" subject is this reading; "a creature" is not.
+        "If a card would be put into an opponent's graveyard from anywhere, exile it instead with a stun counter on it.",
         0,
     )
     .expect("rewrite lexer should classify exile-replacement static line");

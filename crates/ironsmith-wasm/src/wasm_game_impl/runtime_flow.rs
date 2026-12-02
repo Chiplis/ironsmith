@@ -4584,5 +4584,6 @@ mod live_action_rollback_tests {
     include!("combat_defending_actor_savepoint_tests.rs");
     include!("counter_recipient_savepoint_tests.rs");
     include!("grouped_hand_payment_disclosure_tests.rs");
+    include!("verified_consult_tests.rs");
 
 }

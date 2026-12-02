@@ -2645,7 +2645,7 @@ pub(super) fn parse_vote_option_result_predicate(
     }
     let result = matched.capture_clause_by_role(WinnowCaptureRole::Object, clause)?;
     let option_tokens = option.tokens();
-    let option = render_token_slice(option_tokens);
+    let option = render_token_slice(option.tokens());
     if surface::exact(result, &["more", "votes"]) {
         // The named option the vote count is keyed on.
         crate::word_claims::claim_tokens(option_tokens);

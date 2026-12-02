@@ -5785,8 +5785,8 @@ fn declared_target_noun_for_spec(spec: &crate::target::ChooseSpec) -> Option<Str
     }
 }
 
-/// Note what a tagged target declaration (`TaggedEffect` around a
-/// `TargetOnlyEffect`) announced.
+// Note what a tagged target declaration (`TaggedEffect` around a
+// `TargetOnlyEffect`) announced.
 thread_local! {
     /// The maximum object count of each tagged counted tap ("Tap up to three
     /// target creatures") while the current card renders, so a later single

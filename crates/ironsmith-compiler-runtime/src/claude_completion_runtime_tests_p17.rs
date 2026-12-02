@@ -43,7 +43,13 @@ fn rhinos_rampage_reflexive_trigger_reads_excess_damage_to_the_fought_creature()
     }
     let reflexive = reflexive.expect("reflexive excess-damage trigger");
     assert_eq!(Some(reflexive.condition), fight_id, "the reflexive trigger reads the fight result");
-    assert_eq!(reflexive.predicate, ironsmith::effect::EffectPredicate::ExcessDamageDealt);
+    // The recipient ("the creature an opponent controls") is a typed object
+    // filter on the excess-damage recipient, not a bare excess predicate.
+    let ironsmith::effect::EffectPredicate::ExcessDamageDealtToObjectMatching(recipient) = &reflexive.predicate
+    else {
+        panic!("expected a recipient-filtered excess-damage predicate: {:?}", reflexive.predicate);
+    };
+    assert_eq!(recipient.controller, Some(ironsmith::target::PlayerFilter::Opponent), "{recipient:?}");
     assert!(format!("{:?}", reflexive.effects).contains("Destroy"), "{:?}", reflexive.effects);
     assert_eq!(reflexive.choices.len(), 1, "the up-to-one artifact target is chosen by the reflexive ability");
 

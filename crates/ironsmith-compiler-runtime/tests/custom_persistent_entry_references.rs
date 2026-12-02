@@ -11,12 +11,18 @@ fn definitions(key:&str)->[CardDefinition;2]{
 }
 fn ordinary(name:&str,text:&str)->CardDefinition{ironsmith_compiler_runtime::compile_to_runtime_definition(name,text,false).unwrap()}
 fn game()->GameState{let mut g=GameState::new(vec!["A".into(),"B".into()],20);g.turn.active_player=A;g.turn.priority_player=Some(A);g.turn.phase=ironsmith::Phase::FirstMain;g}
-struct Answer { yes:bool, mode:Option<usize> }
+struct Answer { yes:bool, mode:Option<usize>, cancel:bool }
 impl DecisionMaker for Answer {
  fn decide_boolean(&mut self,_:&GameState,_:&ironsmith::decisions::context::BooleanContext)->bool{self.yes}
  fn decide_options(&mut self,g:&GameState,c:&ironsmith::decisions::context::SelectOptionsContext)->Vec<usize>{
   if c.max==1 && c.options.len()==2 {return self.mode.into_iter().collect();}
   SelectFirstDecisionMaker.decide_options(g,c)
+ }
+ // An accepted payment confirms its mana plan; the two-option mode answer
+ // above is for authored choices, not the payment confirmation prompt.
+ fn decide_mana_payment(&mut self,g:&GameState,c:&ironsmith::decisions::context::ManaPaymentContext)->ironsmith::mana_payment::ManaPaymentResponse{
+  if self.cancel {return ironsmith::mana_payment::ManaPaymentResponse::Cancel}
+  SelectFirstDecisionMaker.decide_mana_payment(g,c)
  }
 }
 fn settle(g:&mut GameState,dm:&mut dyn DecisionMaker){let mut q=ironsmith::triggers::TriggerQueue::new();for _ in 0..64 {
@@ -40,7 +46,7 @@ fn leave_and_return(g:&mut GameState,id:ObjectId)->ObjectId{let stable=g.object(
  let unrelated=g.create_object_from_definition(&ordinary("Unrelated exile","Type: Creature\nPower/Toughness: 9/9"),A,Zone::Exile);
  let(s,mut linked)=enter(&mut g,&d,&witness);if reentered{linked=leave_and_return(&mut g,linked)}
  let stable=g.object(linked).unwrap().stable_id;
- g.move_object_by_game_rule(s,Zone::Graveyard).unwrap();settle(&mut g,&mut Answer{yes:accept,mode:None});
+ g.move_object_by_game_rule(s,Zone::Graveyard).unwrap();settle(&mut g,&mut Answer{yes:accept,mode:None,cancel:false});
  let current=g.find_object_by_stable_id(stable).unwrap();
  assert_eq!(g.object(current).map(|o|o.zone),Some(if accept && kind!="Artifact" && !reentered{Zone::Hand}else{Zone::Exile}));
  assert_eq!(g.object(unrelated).unwrap().zone,Zone::Exile);
@@ -51,7 +57,7 @@ fn leave_and_return(g:&mut GameState,id:ObjectId)->ObjectId{let stable=g.object(
   let(s,linked)=enter(&mut g,&d,&witness);
   // Arrange the current comparison operand independently of the historical receipt.
   g.object_mut(linked).unwrap().card_types=vec![ironsmith::CardType::Artifact].into();
-  g.move_object_by_game_rule(s,Zone::Graveyard).unwrap();settle(&mut g,&mut Answer{yes:true,mode:None});
+  g.move_object_by_game_rule(s,Zone::Graveyard).unwrap();settle(&mut g,&mut Answer{yes:true,mode:None,cancel:false});
   assert_eq!(g.object(linked).unwrap().zone,Zone::Exile);
  }
 }
@@ -59,7 +65,7 @@ fn leave_and_return(g:&mut GameState,id:ObjectId)->ObjectId{let stable=g.object(
  for d in definitions(KEYS[1]){for mode in [None,Some(0),Some(1)]{for reentered in [false,true]{
  let mut g=game();let witness=ordinary("Independent instant","Mana cost: {6}{U}\nType: Instant\nYou gain 4 life.");let(s,mut linked)=enter(&mut g,&d,&witness);
  if reentered{linked=leave_and_return(&mut g,linked)}let stable=g.object(linked).unwrap().stable_id;
- g.move_object_by_game_rule(s,Zone::Graveyard).unwrap();settle(&mut g,&mut Answer{yes:mode.is_some(),mode});
+ g.move_object_by_game_rule(s,Zone::Graveyard).unwrap();settle(&mut g,&mut Answer{yes:mode.is_some(),mode,cancel:false});
  let current=g.find_object_by_stable_id(stable).unwrap();
  let expected=if reentered||mode.is_none(){Zone::Exile}else if mode==Some(0){Zone::Hand}else{Zone::Graveyard};
  assert_eq!(g.object(current).unwrap().zone,expected,"reentered={reentered}, mode={mode:?}");
@@ -69,7 +75,7 @@ fn leave_and_return(g:&mut GameState,id:ObjectId)->ObjectId{let stable=g.object(
  for d in definitions(KEYS[1]) {
   let mut g=game();let witness=ordinary("Unqualified entry creature","Type: Creature\nPower/Toughness: 2/2");
   let(s,linked)=enter(&mut g,&d,&witness);g.move_object_by_game_rule(s,Zone::Graveyard).unwrap();
-  settle(&mut g,&mut Answer{yes:true,mode:Some(1)});
+  settle(&mut g,&mut Answer{yes:true,mode:Some(1),cancel:false});
   assert_eq!(g.object(linked).unwrap().zone,Zone::Exile);assert!(g.player(A).unwrap().hand.is_empty());
  }
 }
@@ -89,11 +95,28 @@ fn leave_and_return(g:&mut GameState,id:ObjectId)->ObjectId{let stable=g.object(
  g.create_object_from_definition(&ordinary("Unrelated large exile","Type: Creature\nPower/Toughness: 9/9"),A,Zone::Exile);
  let(s,_)=enter(&mut g,&d,&witness);g.player_mut(A).unwrap().mana_pool.add(ironsmith::ManaSymbol::Colorless,3);if funded{g.player_mut(A).unwrap().mana_pool.add(ironsmith::ManaSymbol::Black,1);}
  g.turn.phase=ironsmith::Phase::Beginning;g.turn.step=Some(ironsmith::Step::Upkeep);
- g.queue_trigger_event(Default::default(),ironsmith::triggers::TriggerEvent::new(ironsmith::events::BeginningOfUpkeepEvent::new(A),Default::default()));settle(&mut g,&mut Answer{yes:accept,mode:None});
+ g.queue_trigger_event(Default::default(),ironsmith::triggers::TriggerEvent::new(ironsmith::events::BeginningOfUpkeepEvent::new(A),Default::default()));settle(&mut g,&mut Answer{yes:accept,mode:None,cancel:false});
  let tokens=g.battlefield.iter().copied().filter(|id|*id!=s&&g.object(*id).is_some_and(|o|o.kind==ironsmith::object::ObjectKind::Token)).collect::<Vec<_>>();
  assert_eq!(tokens.len(),usize::from(creature&&accept&&funded));if let Some(token)=tokens.first(){assert_eq!(g.calculated_power(*token),Some(3));assert_eq!(g.calculated_toughness(*token),Some(5));}
  assert_eq!(g.player(A).unwrap().mana_pool.total(),if creature&&accept&&funded{0}else if funded{4}else{3});
- }}}
+ }
+ // Cancelling the mana confirmation after accepting leaves the resolution
+ // retryable: nothing is paid, the trigger stays on the stack, and a later
+ // confirmed payment completes it.
+ let mut g=game();let witness=ordinary("Entry quantity witness","Type: Creature\nPower/Toughness: 3/5");
+ let(s,_)=enter(&mut g,&d,&witness);g.player_mut(A).unwrap().mana_pool.add(ironsmith::ManaSymbol::Colorless,3);g.player_mut(A).unwrap().mana_pool.add(ironsmith::ManaSymbol::Black,1);
+ g.turn.phase=ironsmith::Phase::Beginning;g.turn.step=Some(ironsmith::Step::Upkeep);
+ g.queue_trigger_event(Default::default(),ironsmith::triggers::TriggerEvent::new(ironsmith::events::BeginningOfUpkeepEvent::new(A),Default::default()));
+ let mut dm=Answer{yes:true,mode:None,cancel:true};let mut q=ironsmith::triggers::TriggerQueue::new();
+ ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut g,&mut q,&mut dm).unwrap();ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut g,&mut q,&mut dm).unwrap();
+ assert_eq!(g.stack.len(),1);
+ assert!(matches!(ironsmith::game_loop::resolve_stack_entry_with(&mut g,&mut dm),Err(ironsmith::game_loop::GameLoopError::ExecutionFailed(ironsmith::effects::ExecutionError::Impossible(_)))));
+ assert_eq!(g.stack.len(),1);assert_eq!(g.player(A).unwrap().mana_pool.total(),4);
+ let token_count=|g:&GameState|g.battlefield.iter().filter(|id|**id!=s&&g.object(**id).is_some_and(|o|o.kind==ironsmith::object::ObjectKind::Token)).count();
+ assert_eq!(token_count(&g),0);
+ dm.cancel=false;settle(&mut g,&mut dm);
+ assert_eq!(token_count(&g),1);assert_eq!(g.player(A).unwrap().mana_pool.total(),0);
+ }}
 
 #[test]fn summoners_alternative_choice_is_made_during_resolution_not_trigger_announcement() {
  struct Timing{resolving:bool,choices:usize}
@@ -174,13 +197,13 @@ fn enter_with_independent_producer(g:&mut GameState,d:&CardDefinition,own_kind:&
 }}
 #[test]fn scavenger_returns_its_producers_card_after_death_and_leaves_an_independent_result_exiled(){for d in definitions(KEYS[0]){
  let d=independently_exiling_host(d,"instant");let mut g=game();let(s,own,other)=enter_with_independent_producer(&mut g,&d,"Creature","Instant");let stable=g.object(own).unwrap().stable_id;
- g.move_object_by_game_rule(s,Zone::Graveyard).unwrap();settle(&mut g,&mut Answer{yes:true,mode:None});
+ g.move_object_by_game_rule(s,Zone::Graveyard).unwrap();settle(&mut g,&mut Answer{yes:true,mode:None,cancel:false});
  let own=g.find_object_by_stable_id(stable).unwrap();assert_eq!(g.object(own).unwrap().zone,Zone::Hand);assert_eq!(g.object(other).unwrap().zone,Zone::Exile);
 }}
 #[test]fn proliferators_historical_condition_rejects_a_creature_from_an_independent_entry_program(){for d in definitions(KEYS[3]){
  let d=independently_exiling_host(d,"creature");let mut g=game();let(s,_,other)=enter_with_independent_producer(&mut g,&d,"Artifact","Creature");
  g.player_mut(A).unwrap().mana_pool.add(ironsmith::ManaSymbol::Colorless,3);g.player_mut(A).unwrap().mana_pool.add(ironsmith::ManaSymbol::Black,1);
- g.turn.phase=ironsmith::Phase::Beginning;g.turn.step=Some(ironsmith::Step::Upkeep);g.queue_trigger_event(Default::default(),ironsmith::triggers::TriggerEvent::new(ironsmith::events::BeginningOfUpkeepEvent::new(A),Default::default()));settle(&mut g,&mut Answer{yes:true,mode:None});
+ g.turn.phase=ironsmith::Phase::Beginning;g.turn.step=Some(ironsmith::Step::Upkeep);g.queue_trigger_event(Default::default(),ironsmith::triggers::TriggerEvent::new(ironsmith::events::BeginningOfUpkeepEvent::new(A),Default::default()));settle(&mut g,&mut Answer{yes:true,mode:None,cancel:false});
  assert_eq!(g.player(A).unwrap().mana_pool.total(),4);assert_eq!(g.object(other).unwrap().zone,Zone::Exile);assert_eq!(g.battlefield.iter().copied().filter(|id|*id!=s&&g.object(*id).is_some_and(|o|o.kind==ironsmith::object::ObjectKind::Token)).count(),0);
 }}
 #[test]fn anonymous_entry_tags_and_another_sources_snapshot_cannot_authorize_named_entry_references(){for d in definitions(KEYS[2]){
@@ -196,6 +219,6 @@ fn enter_with_independent_producer(g:&mut GameState,d:&CardDefinition,own_kind:&
 
 #[test]fn summoner_cannot_cast_an_instant_donated_by_an_independent_entry_program(){for d in definitions(KEYS[1]){
  let d=independently_exiling_host(d,"instant");let mut g=game();let(s,own,other)=enter_with_independent_producer(&mut g,&d,"Creature","Instant");
- g.move_object_by_game_rule(s,Zone::Graveyard).unwrap();settle(&mut g,&mut Answer{yes:true,mode:Some(1)});
+ g.move_object_by_game_rule(s,Zone::Graveyard).unwrap();settle(&mut g,&mut Answer{yes:true,mode:Some(1),cancel:false});
  assert_eq!(g.object(own).unwrap().zone,Zone::Exile);assert_eq!(g.object(other).unwrap().zone,Zone::Exile);assert_eq!(g.player(A).unwrap().life,20);assert!(g.player(A).unwrap().hand.is_empty());
 }}

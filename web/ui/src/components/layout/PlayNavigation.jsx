@@ -1,7 +1,8 @@
+import { useSyncExternalStore } from "react";
 import { BookOpen, Users } from "lucide-react";
+import { closeTutorial, getTutorial, openTutorialPrompt, subscribeTutorial } from "@/lib/tutorial";
 import useUiText from "@/i18n/useUiText";
 import CardCreationControls from "./CardCreationControls";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 export default function PlayNavigation({ onOpenLobby, onAddCardNotice }) {
   const ui = useUiText();
@@ -13,24 +14,22 @@ export default function PlayNavigation({ onOpenLobby, onAddCardNotice }) {
   </nav>;
 }
 
+// Opens the tutorial prompt in the phase strip, where the stops legend sits.
 export function LearnButton({ iconOnly = false }) {
   const ui = useUiText();
-  const recordClick = () => {
+  const tutorial = useSyncExternalStore(subscribeTutorial, getTutorial);
+  const toggle = () => {
+    if (tutorial.mode === "prompt") { closeTutorial(); return; }
+    if (tutorial.mode !== "idle") return;
     // The empty static resource is a no-op; count requests in hosting logs.
     // A unique URL also avoids CDN cache hits hiding repeat clicks.
     const clickId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
     const url = `${import.meta.env.BASE_URL}events/learn-click.txt?click=${clickId}`;
     void fetch(url, { cache: "no-store", keepalive: true, credentials: "omit" }).catch(() => {});
+    openTutorialPrompt();
   };
-  return <Popover>
-    <PopoverTrigger asChild>
-      <button type="button" className="home-action home-action-learn" onClick={recordClick}
-        aria-label={ui("Learn")} title={iconOnly ? ui("Learn") : undefined}>
-        <BookOpen size={14} aria-hidden="true" />{iconOnly ? null : ui("Learn")}
-      </button>
-    </PopoverTrigger>
-    <PopoverContent side="top" className="z-[200] w-auto px-4 py-3 text-sm">
-      {ui("Coming soon!")}
-    </PopoverContent>
-  </Popover>;
+  return <button type="button" className="home-action home-action-learn" onClick={toggle}
+    aria-label={ui("Tutorial")} aria-pressed={tutorial.mode !== "idle"} title={iconOnly ? ui("Tutorial") : undefined}>
+    <BookOpen size={14} aria-hidden="true" />{iconOnly ? null : ui("Tutorial")}
+  </button>;
 }

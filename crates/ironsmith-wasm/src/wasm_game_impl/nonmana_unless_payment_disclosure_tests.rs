@@ -109,7 +109,20 @@ fn resolving_nonmana_unless_disclosure_uses_payer_not_counter_controller_and_ret
         let wrong_actor = if name == "Perplex" { vec![hand[0], foreign] } else { vec![foreign] };
         assert!(disclosure_command(&mut wasm, command(wrong_actor)).is_err());
         assert!(wasm.payment_disclosure.is_none(), "illegal actor cannot pin an irreversible payment");
-        assert!(disclosure_command(&mut wasm, command(selected.clone())).is_err());
+        // CR 404.3: discarding the whole hand first asks its owner to order
+        // that simultaneous graveyard batch; the fault surfaces on commit.
+        let answer_batch_order = |wasm: &mut WasmGame, result: Result<JsValue, JsValue>| {
+            match (result, wasm.pending_decision.as_ref()) {
+                (Ok(_), Some(DecisionContext::Order(order))) => {
+                    let option_indices = (0..order.items.len()).collect();
+                    disclosure_command(wasm, UiCommand::SelectOptions { option_indices })
+                }
+                (result, _) => result,
+            }
+        };
+        let faulted = disclosure_command(&mut wasm, command(selected.clone()));
+        let faulted = answer_batch_order(&mut wasm, faulted);
+        assert!(faulted.is_err(), "{name}: transient fault must reject the payment; pending {:?}", wasm.pending_decision);
         assert_eq!(wasm.game.player(PlayerId(1)).unwrap().hand, before_hand);
         assert_eq!(format!("{:?}", wasm.game.stack), before_stack);
         assert!(!wasm.is_cancelable());
@@ -120,7 +133,15 @@ fn resolving_nonmana_unless_disclosure_uses_payer_not_counter_controller_and_ret
             ironsmith::mana_payment::ManaPaymentResponse::Cancel)).is_err());
         if name == "Reality Smasher" { assert!(disclosure_command(&mut wasm, command(vec![hand[0]])).is_err()); }
         failing.store(false, std::sync::atomic::Ordering::SeqCst);
-        disclosure_command(&mut wasm, command(selected)).unwrap();
+        // The pinned payment resumes at the batch order it already reached
+        // (Perplex); otherwise the exact selection is answered again.
+        let paid = if matches!(wasm.pending_decision, Some(DecisionContext::Order(_))) {
+            answer_batch_order(&mut wasm, Ok(JsValue::UNDEFINED))
+        } else {
+            let paid = disclosure_command(&mut wasm, command(selected));
+            answer_batch_order(&mut wasm, paid)
+        };
+        assert!(paid.is_ok(), "{name}: retried payment failed; pending {:?}", wasm.pending_decision);
         decline_hand_reveal_windows(&mut wasm);
         assert!(wasm.game.stack.iter().any(|entry| !entry.is_ability && entry.object_id == victim));
         assert_eq!(wasm.game.player(PlayerId(1)).unwrap().hand.len(), if name == "Perplex" { 0 } else { 1 });

@@ -253,8 +253,11 @@ fn tag_instruction_result(
             (!state.pre_snapshots_from_decision_hints
                 || outcome.chosen_objects().is_some_and(|chosen| chosen.contains(&snapshot.object_id))
                 // An all-objects move has no player selection. Its receipt
-                // identifies each original that was actually affected.
-                || outcome.affected_objects().is_some_and(|affected| affected.contains(&snapshot.object_id)))
+                // identifies each original that was actually affected. With
+                // a selection, an affected non-chosen candidate was moved by
+                // a replacement's own program, not by this instruction.
+                || (outcome.chosen_objects().is_none()
+                    && outcome.affected_objects().is_some_and(|affected| affected.contains(&snapshot.object_id))))
                 && game.object(snapshot.object_id).is_none()
                 && (game
                     .find_object_by_stable_id(snapshot.stable_id)

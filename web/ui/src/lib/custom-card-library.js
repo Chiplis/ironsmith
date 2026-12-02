@@ -2,6 +2,7 @@ import { normalizeDraftForApi } from "./custom-card-draft.js";
 import { prepareCustomCard, mergeMechanics, installCustomMechanics, uninstallCustomMechanic, validateMechanic, probeMechanic } from "./custom-mechanics.js";
 import { installCustomTokens, uninstallCustomToken, validateToken, tokenKey } from "./custom-tokens.js";
 import { cardSearchKey } from "./card-search.js";
+import { requestPersistentStorage } from "./persistent-storage.js";
 export const CUSTOM_CARD_LIBRARY_CHANGED = "custom-card-library-changed";
 export const CUSTOM_MECHANICS_CHANGED = "custom-mechanics-changed";
 export const CUSTOM_TOKENS_CHANGED = "custom-tokens-changed";
@@ -77,6 +78,7 @@ export async function reserveCustomMechanics(definitions) {
     tx.onerror = tx.onabort = () => reject(failure || tx.error || new Error("Could not reserve custom mechanics"));
   });
   installCustomMechanics(stored);
+  void requestPersistentStorage();
   globalThis.dispatchEvent?.(new Event(CUSTOM_MECHANICS_CHANGED));
 }
 
@@ -135,12 +137,53 @@ export async function saveCustomToken(draft, { compile } = {}) {
     tx.onerror = tx.onabort = () => reject(tx.error || new Error("Could not save the custom token"));
   });
   installCustomTokens([token]);
+  void requestPersistentStorage();
   globalThis.dispatchEvent?.(new Event(CUSTOM_TOKENS_CHANGED));
   return token;
 }
 
 // Cards keep their own copy of each token they create, so deleting a token
 // never breaks an existing card; it only frees the name.
+export const listCustomTokenRecords = async () => {
+  const db = await database();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction("tokens", "readonly");
+    const request = tx.objectStore("tokens").getAll();
+    tx.oncomplete = () => resolve(request.result);
+    tx.onerror = tx.onabort = () => reject(tx.error || new Error("Could not load custom tokens"));
+  });
+};
+
+// Backup restore: add validated cards and tokens that are missing here. A card
+// saved in both places keeps the newer save; an existing token is never replaced.
+export async function restoreCustomRecords({ cards = [], tokens = [] }) {
+  const db = await database();
+  const counts = await new Promise((resolve, reject) => {
+    const tx = db.transaction(["cards", "tokens"], "readwrite");
+    const result = { cards: 0, tokens: 0, skipped: 0 };
+    for (const card of cards) {
+      const store = tx.objectStore("cards"), existing = store.get(card.id);
+      existing.onsuccess = () => {
+        if (existing.result && Number(existing.result.savedAt || 0) >= Number(card.savedAt || 0)) { result.skipped++; return; }
+        store.put(card); result.cards++;
+      };
+    }
+    for (const token of tokens) {
+      const store = tx.objectStore("tokens"), existing = store.get(token.key);
+      existing.onsuccess = () => {
+        if (existing.result) { result.skipped++; return; }
+        store.put(token); result.tokens++;
+      };
+    }
+    tx.oncomplete = () => resolve(result);
+    tx.onerror = tx.onabort = () => reject(tx.error || new Error("Could not restore custom cards"));
+  });
+  if (counts.tokens) { installCustomTokens(tokens); globalThis.dispatchEvent?.(new Event(CUSTOM_TOKENS_CHANGED)); }
+  if (counts.cards) globalThis.dispatchEvent?.(new Event(CUSTOM_CARD_LIBRARY_CHANGED));
+  if (counts.cards || counts.tokens) void requestPersistentStorage();
+  return counts;
+}
+
 export async function deleteCustomToken(name) {
   const db = await database();
   await new Promise((resolve, reject) => {
@@ -185,6 +228,7 @@ export async function saveCustomCard(draft, { compile } = {}) {
   const prepared = await prepareCustomDraftForCreation(draft, compile);
   const card = savedCardRecord(prepared.draft);
   await transaction("readwrite", store => store.put(card));
+  void requestPersistentStorage();
   globalThis.dispatchEvent?.(new Event(CUSTOM_CARD_LIBRARY_CHANGED));
   return card;
 }

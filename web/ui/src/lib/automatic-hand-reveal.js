@@ -18,3 +18,26 @@ export function automaticHandRevealCommand(state) {
       || new Set(ids).size !== ids.length) return null;
   return { type: 'select_objects', object_ids: ids };
 }
+
+// A batched Verified-mode consultation ("reveal cards until ..."): the
+// library owner reveals the run its own engine suggests. The suggestion never
+// passes the stopping point given what this client knows, and every peer
+// re-checks the answer, so sending it unprompted is safe.
+export function verifiedConsultRevealCommand(state) {
+  const decision = state?.decision;
+  const hint = state?.verified_consult;
+  if (state?.game_over || decision?.kind !== 'select_objects'
+      || hint?.step !== 'reveal_prefix'
+      || decision.reveal_policy !== 'public'
+      || state?.perspective == null || decision.player == null
+      || String(decision.player) !== String(state.perspective)) return null;
+  const candidates = decision.candidates || [];
+  const count = Number(hint.suggested_count);
+  if (!Number.isSafeInteger(count) || count < 1 || count > candidates.length
+      || count < Number(decision.min ?? 1)
+      || (decision.max != null && count > Number(decision.max))) return null;
+  const ids = candidates.slice(0, count).map(card => Number(card.id));
+  if (ids.some(id => !Number.isSafeInteger(id) || id <= 0)
+      || new Set(ids).size !== ids.length) return null;
+  return { type: 'select_objects', object_ids: ids };
+}

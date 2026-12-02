@@ -842,7 +842,7 @@ struct ConsultOpenings {
 }
 impl DecisionMaker for ConsultOpenings {
     fn awaiting_choice(&self) -> bool { self.pending }
-    fn decide_objects(&mut self, _: &GameState, context: &SelectObjectsContext) -> Vec<ObjectId> {
+    fn decide_objects(&mut self, game: &GameState, context: &SelectObjectsContext) -> Vec<ObjectId> {
         // This scenario has no event-time alternative casting method in
         // hand. Decline that independent optional disclosure channel, while
         // preserving the exact mandatory original opening assertions below.
@@ -852,9 +852,27 @@ impl DecisionMaker for ConsultOpenings {
             return Vec::new();
         }
         assert_eq!(context.player, A);
-        assert_eq!((context.min, context.max), (1, Some(1)));
         assert_eq!(context.reveal_policy, ironsmith::decisions::context::SelectionRevealPolicy::Public);
-        assert_eq!(context.candidates.len(), 1, "only the next examined card may be opened");
+        // Verified consultations open the next run of private cards from the
+        // top in one answer (effects/verified_consult.rs). The prompt offers
+        // the whole private run, but the suggested prefix never reaches past
+        // the earliest possible stop: a card nobody can see yet may match, so
+        // the suggestion never runs past one (the unexamined suffix stays
+        // closed). This player opens one card per answer, the smallest run.
+        assert_eq!((context.min, context.max), (1, Some(context.candidates.len())));
+        let Some(ironsmith::decisions::context::VerifiedConsultHint::RevealPrefix { suggested_count, peeked }) =
+            context.ui_hints.verified_consult
+        else {
+            panic!("a consult opening carries the reveal-prefix hint");
+        };
+        assert!(!peeked, "no private peek (and so no hidden reshuffle) was accepted");
+        assert!((1..=context.candidates.len()).contains(&suggested_count));
+        assert!(
+            context.candidates[..suggested_count - 1]
+                .iter()
+                .all(|candidate| !game.is_hidden_card_placeholder(candidate.id)),
+            "the suggested run never reaches past an unseen card that could stop the consultation"
+        );
         let id = context.candidates[0].id;
         self.opened.push(id);
         self.pending = self.pause_at == Some(self.opened.len());

@@ -63,6 +63,7 @@ use stack_snapshots::{
 mod bounded_cache;
 mod embedded_card_catalog;
 mod ui_snapshot;
+mod type_labels;
 #[cfg(target_arch = "wasm32")]
 use ui_snapshot::SnapshotJsEncodingCache;
 use ui_snapshot::{
@@ -4907,7 +4908,11 @@ impl DecisionMaker for WasmReplayDecisionMaker {
         cards: &[ObjectId],
         ctx: &ironsmith::decisions::context::ViewCardsContext,
     ) {
-        merge_active_viewed_cards(game, &mut self.viewed_cards, viewer, cards, ctx);
+        // An audit-only view still needs its private openings, but it is not
+        // presented (a consultation peek covers most of a library).
+        if !ctx.audit_only {
+            merge_active_viewed_cards(game, &mut self.viewed_cards, viewer, cards, ctx);
+        }
         merge_audit_viewed_cards(game, &mut self.audit_viewed_cards, viewer, cards, ctx);
     }
 }

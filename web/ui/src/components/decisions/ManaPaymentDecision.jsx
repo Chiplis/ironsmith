@@ -178,7 +178,16 @@ export default function ManaPaymentDecision({ decision, canAct, inlineSubmit = t
         }
       }
     }
-    setMenu({ anchor: event.currentTarget, row, actions, mode: 'sources', planId: payment.plan_id });
+    setMenu({ anchor: event.currentTarget.querySelector?.('.mana-payment-source-picker') ?? event.currentTarget, row, actions, mode: 'sources', planId: payment.plan_id });
+  };
+  // On the strip the whole chip is the dropdown's handle, not just its arrow:
+  // a click anywhere on it opens the menu, or closes the one it has open.
+  const toggleChipMenu = (event, row) => {
+    if (footerHost === undefined || !canAct || confirming) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (menu?.row?.pip_id === row.pip_id) setMenu(null);
+    else openSourceMenu(event, row);
   };
   const openAdvancedMenu = event => {
     const preferenceSources = [...new Map([...paymentSourceOptions(payment), ...sources].map(source => [String(source.source_id), source])).values()];
@@ -228,7 +237,8 @@ export default function ManaPaymentDecision({ decision, canAct, inlineSubmit = t
     </div>
     <div className="mana-payment-editor-scroll">
       <div className="mana-payment-pip-list" aria-label={ui('Payment sources')}>
-        {rows.map(row => <div key={row.pip_id} className={cn('mana-payment-pip-row', row.source?.pending && 'is-pending')} data-payment-pip-id={row.pip_id}>
+        {rows.map(row => <div key={row.pip_id} className={cn('mana-payment-pip-row', row.source?.pending && 'is-pending')} data-payment-pip-id={row.pip_id}
+          onClickCapture={event => toggleChipMenu(event, row)}>
           <ManaSymbol sym={row.pip.join('/')} size={24} />
           <div className="min-w-0 flex-1">
             {row.source ? <PaymentCardName objectId={row.source.source_id} onInspect={showAnchoredCardPreview} className="mana-payment-source-name">{row.source.source_name || row.source.source_id}</PaymentCardName> : <span className="mana-payment-source-name">{ui(row.kind === 'pool' ? 'Floating mana' : row.kind === 'life' ? '{0} life' : 'Choose a source', { 0: row.allocation?.life || payment.life_options?.find(option => option.pip_id === row.pip_id)?.life })}</span>}
@@ -244,6 +254,10 @@ export default function ManaPaymentDecision({ decision, canAct, inlineSubmit = t
       {editor.error && <div role="alert">{editor.error}</div>}
     </div>
     {footerHost === undefined ? footer : footerHost ? createPortal(footer, footerHost) : null}
-    {menu?.anchor.isConnected && <ActionPopover anchorElement={menu.anchor} anchorRect={menu.anchor.getBoundingClientRect()} actions={menu.actions} onAction={pickAction} onClose={closeMenu} variant="game" tone={footerHost === undefined ? "default" : "flat"} collapseEquivalentActions={false} previewCards={false} highlightObjects fitViewport focusOnOpen disabled={!canAct || confirming} ariaLabel={ui(menu.mode === 'advanced' ? 'Advanced payment controls' : 'Choose payment source')} />}
+    {menu?.anchor.isConnected && <ActionPopover anchorElement={menu.anchor}
+      // On the strip a pip's menu drops from its whole chip, and the advanced menu from its button.
+      anchorRect={(footerHost !== undefined && menu.anchor.closest('.mana-payment-pip-row') || menu.anchor).getBoundingClientRect()}
+      placement={footerHost === undefined ? "bubble" : "dropdown"} dropdownAlign={menu.mode === 'advanced' ? "end" : "start"}
+      actions={menu.actions} onAction={pickAction} onClose={closeMenu} variant="game" tone={footerHost === undefined ? "default" : "flat"} collapseEquivalentActions={false} previewCards={false} highlightObjects fitViewport focusOnOpen disabled={!canAct || confirming} ariaLabel={ui(menu.mode === 'advanced' ? 'Advanced payment controls' : 'Choose payment source')} />}
   </div>;
 }

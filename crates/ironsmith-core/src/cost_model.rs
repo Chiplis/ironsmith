@@ -1433,6 +1433,15 @@ impl OptionalCostRef {
         if query.custom_keyword.as_ref().is_some_and(|name| !self.attributed_to_custom_keyword(name)) {
             return false;
         }
+        // A named query ("if its tithe was paid") reads an additional payment
+        // whose explicit custom-keyword identity is that name. An opaque
+        // discriminator is never inferred as such an identity.
+        if let OptionalCostKind::CustomUnsupported(name) = &query.kind
+            && self.kind == OptionalCostKind::Additional
+            && self.custom_keyword.as_deref().is_some_and(|keyword| keyword.eq_ignore_ascii_case(name.trim()))
+        {
+            return true;
+        }
         if !query.kind.is_query_for(&self.kind) {
             return false;
         }

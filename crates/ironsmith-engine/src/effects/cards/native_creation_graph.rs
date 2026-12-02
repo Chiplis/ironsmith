@@ -328,6 +328,12 @@ fn trusted_native_program_effect(effect: &Effect) -> bool {
         return true;
     }
     if effect
+        .downcast_ref::<crate::effects::FightEffect>()
+        .is_some()
+    {
+        return true;
+    }
+    if effect
         .downcast_ref::<crate::effects::FirstResolutionEachTurnEffect>()
         .is_some()
     {

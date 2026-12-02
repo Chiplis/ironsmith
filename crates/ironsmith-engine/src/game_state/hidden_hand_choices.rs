@@ -1907,6 +1907,29 @@ impl GameState {
         self.auxiliary_tracking_mut().hidden_splice_players = players.into_iter().collect();
     }
 
+    /// Players whose open decklist may hold a card with an event-linked
+    /// hand-reveal casting permission (`AlternativeCastingMethod` with a
+    /// `hand_reveal_event`). Only for them does an event with a private hand
+    /// card open the owner's hand-reveal window: for anyone else every peer
+    /// already knows no private hand card could use one.
+    ///
+    /// Set once at match setup from public information (open decklists), so it
+    /// is identical on every peer. Never set counts every player.
+    pub fn set_hidden_hand_event_reveal_players(&mut self, players: impl IntoIterator<Item = PlayerId>) {
+        self.auxiliary_tracking_mut().hidden_hand_event_reveal_players = Some(players.into_iter().collect());
+    }
+
+    /// Whether a private hand card of `owner` could use an event-linked
+    /// hand-reveal casting permission: one printed on a card their decklist
+    /// may hold, or one granted by the board.
+    pub(crate) fn hand_event_reveal_may_apply(&self, owner: PlayerId) -> bool {
+        self.auxiliary_tracking
+            .hidden_hand_event_reveal_players
+            .as_ref()
+            .is_none_or(|players| players.contains(&owner))
+            || self.hand_reveal_cast_grants_may_exist()
+    }
+
     pub fn hidden_splice_players(&self) -> Vec<PlayerId> {
         self.auxiliary_tracking
             .hidden_splice_players

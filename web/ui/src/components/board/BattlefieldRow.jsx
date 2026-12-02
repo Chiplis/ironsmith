@@ -1142,9 +1142,23 @@ export default function BattlefieldRow({
     setManaPopover(null);
   }, []);
   useEffect(() => () => clearTimeout(keyboardExitTimerRef.current), []);
+  // A menu opened by clicking a permanent is pinned: it stays while the
+  // pointer wanders, until an option is chosen, the table is clicked outside
+  // it, or another permanent's menu takes its place. Only a menu opened from
+  // the keyboard still closes when the pointer or focus moves on.
+  const manaPopoverPinnedRef = useRef(false);
+  const closeUnpinnedManaPopover = useCallback(() => {
+    if (!manaPopoverPinnedRef.current) closeManaPopover();
+  }, [closeManaPopover]);
   const leaveManaPopover = useCallback(() => {
     clearTimeout(manaCloseTimer.current);
+    if (manaPopoverPinnedRef.current) return;
     manaCloseTimer.current = setTimeout(() => setManaPopover(null), 180);
+  }, []);
+  // The menu closes itself a beat after an outside click; by then that click
+  // may have opened another permanent's menu, which must survive it.
+  const closeManaPopoverFor = useCallback((card) => {
+    setManaPopover(current => (current?.card === card ? null : current));
   }, []);
   useEffect(() => () => clearTimeout(manaCloseTimer.current), []);
   const showManaPopover = useCallback((event, card) => {
@@ -1153,8 +1167,9 @@ export default function BattlefieldRow({
     keepManaPopover();
     clearHover();
     clearAnchoredCardPreview();
-    setManaPopover({ card, anchor: event.currentTarget, paymentKey: state.mana_payment.request_hash,
-      keyboard: event.type === "keydown" || (event.type === "click" && event.detail === 0) });
+    const keyboard = event.type === "keydown" || (event.type === "click" && event.detail === 0);
+    manaPopoverPinnedRef.current = !keyboard;
+    setManaPopover({ card, anchor: event.currentTarget, paymentKey: state.mana_payment.request_hash, keyboard });
     return true;
   }, [paymentActionMap, keepManaPopover, clearHover, clearAnchoredCardPreview, state]);
   const manaPopoverActions = manaPopover && manaPopover.paymentKey === state?.mana_payment?.request_hash
@@ -2939,11 +2954,11 @@ export default function BattlefieldRow({
     keyboardExitTimerRef.current = window.setTimeout(() => {
       keyboardNavigationRef.current = false;
       keyboardExitTimerRef.current = null;
-      closeManaPopover();
+      closeUnpinnedManaPopover();
       hoverCard(card.id);
       target?.focus?.({ preventScroll: true });
     }, BATTLEFIELD_KEYBOARD_EXIT_DELAY_MS);
-  }, [closeManaPopover, hoverCard]);
+  }, [closeUnpinnedManaPopover, hoverCard]);
 
   return (
     <div
@@ -2985,7 +3000,7 @@ export default function BattlefieldRow({
     >
       {manaPopoverActions.length > 0 && manaPopover.anchor?.isConnected && (
         <ManaAbilityPopover ariaLabel={manaPopoverActions.some(action => action.kind === "plan_payment_source") ? "Choose payment source" : "Activate mana ability"} anchor={manaPopover.anchor} actions={manaPopoverActions} disabled={manaSubmitting || paymentEditor?.confirming || (loading && !paymentEditor)} focusOnOpen={manaPopover.keyboard}
-          onClose={closeManaPopover} onEnter={keepManaPopover} onLeave={leaveManaPopover}
+          key={String(manaPopover.card?.id)} onClose={() => closeManaPopoverFor(manaPopover.card)} onEnter={keepManaPopover} onLeave={leaveManaPopover}
           onAction={activatePaymentMana} />
       )}
       {placementGridCells.map((cell) => (
@@ -3168,11 +3183,11 @@ export default function BattlefieldRow({
               }
               markPointerOnCard(event.currentTarget);
               armFieldHoverDwell(event, card.id);
-              closeManaPopover(); hoverCardAfterPaint(card.id); event.currentTarget.focus({ preventScroll: true });
+              closeUnpinnedManaPopover(); hoverCardAfterPaint(card.id); event.currentTarget.focus({ preventScroll: true });
             })}
             onMouseLeave={isLayoutHold ? undefined : ((event) => { endFieldHoverDwell(); markPointerLeftCard(event.currentTarget); clearHover(); leaveManaPopover(); })}
             onFocus={isLayoutHold ? undefined : (() => {
-              closeManaPopover();
+              closeUnpinnedManaPopover();
               // Touch browsers focus the card before delivering its click.
               // Mobile focus must not open an inspector over the ability menu.
               if (mobileObjectGesturesEnabled) return;

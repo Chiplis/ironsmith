@@ -17327,6 +17327,12 @@ pub(crate) fn parse_borrowed_variant_gain_sentence(
             _ => return Ok(None),
         };
         if last != keyword || gain == 0 { return Ok(None); }
+        // A pronoun subject ("it gains trample ...", Thunderous Orator) names
+        // an antecedent (the triggering attacker), not an object filter;
+        // reading it as a filter would grant the keyword to every permanent.
+        if matches!(&words[..gain], ["it"] | ["they"] | ["them"]) {
+            return Ok(None);
+        }
         let Some(subject_end) = view.map_word_to_token_start(gain) else {
             return Ok(None);
         };

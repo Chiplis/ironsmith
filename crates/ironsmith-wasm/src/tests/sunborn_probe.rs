@@ -416,7 +416,7 @@ fn random_board_sunborn_probe() {
         let mut wasm = WasmGame::new();
         let alice = PlayerId::from_index(0);
         let mut board = Vec::new();
-        let mut take = |pool: &Vec<ironsmith::CardDefinition>, n: usize, next: &mut dyn FnMut() -> u64| -> Vec<ironsmith::CardDefinition> {
+        let take = |pool: &Vec<ironsmith::CardDefinition>, n: usize, next: &mut dyn FnMut() -> u64| -> Vec<ironsmith::CardDefinition> {
             (0..n).filter(|_| !pool.is_empty()).map(|_| pool[(next() % pool.len() as u64) as usize].clone()).collect()
         };
         for player in [PlayerId::from_index(0), PlayerId::from_index(1)] {

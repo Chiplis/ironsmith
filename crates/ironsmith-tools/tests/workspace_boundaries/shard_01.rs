@@ -2060,7 +2060,9 @@ pub(super) fn sentence_shape_predicates_route_direct_sentence_gates_through_type
     for forbidden in [
         "ClauseShape",
         "clause_shape",
-        ".matches_word(",
+        // `.matches_word(` is the lexed token's non-claiming word probe
+        // (word-claims, 2026-11-23), not a ClauseShape adapter; the
+        // adapter bans are `ClauseShape`/`clause_shape` above.
         ".matches_token(",
         ".matches_words(",
         "fn sentence_find_phrase_start_lexed(",
@@ -2603,7 +2605,9 @@ pub(super) fn clause_dispatch_routes_shape_recognition_through_typed_grammar() {
     for forbidden in [
         "clause_shape!",
         "LexPattern",
-        ".matches_word(",
+        // `.matches_word(` is the lexed token's non-claiming word probe
+        // (word-claims, 2026-11-23), not a ClauseShape adapter; the
+        // adapter bans are `ClauseShape`/`clause_shape` above.
         ".matches_token(",
         "strip_leading_pump_subject_duration",
         "dispatch_words_eq",
@@ -2670,7 +2674,9 @@ pub(super) fn return_exchange_routes_shape_gates_through_lexed_clauses() {
         "locate_index(",
         "synthetic_word_tokens",
         "LexedClause",
-        ".matches_word(",
+        // `.matches_word(` is the lexed token's non-claiming word probe
+        // (word-claims, 2026-11-23), not a ClauseShape adapter; the
+        // adapter bans are `ClauseShape`/`clause_shape` above.
         ".matches_token(",
         ".matches_words(",
         "_PATTERN",

@@ -105,7 +105,7 @@ fn freeze_hand_reveal_frame_uncached(game:&GameState,_event:&TriggerEvent,hand_i
         return Ok(HandRevealFrame {frozen_revision:game.mutation_revision(),hands,opportunities,identity_world:None});
     }
     let hands=hand_ids.iter().map(|(player,ids)|(*player,ids.iter().filter_map(|id|ObjectSnapshot::from_object_id(game,*id)).collect::<Vec<_>>())).collect::<Vec<_>>();
-    let identity_world=if !opportunities.is_empty() || hands.iter().any(|(_,cards)|cards.iter().any(|card|game.hidden_identity_is_private(card.object_id))) {
+    let identity_world=if !opportunities.is_empty() || has_answerable_private_card(game,&hands) {
         let mut world=game.clone();
         world.effect_store.pending_hand_reveal_windows.clear();
         world.effect_store.departure_hand_reveal_frames.clear();
@@ -113,6 +113,14 @@ fn freeze_hand_reveal_frame_uncached(game:&GameState,_event:&TriggerEvent,hand_i
         Some(Box::new(world))
     } else {None};
     Ok(HandRevealFrame {frozen_revision:game.mutation_revision(),hands,opportunities,identity_world})
+}
+
+/// A private hand card whose owner might reveal it for an event-linked
+/// casting permission. Owners whose public decklist holds no such card, with
+/// no board grant, are never asked: every peer knows the answer is no.
+fn has_answerable_private_card(game:&GameState,hands:&[(PlayerId,Vec<ObjectSnapshot>)])->bool {
+    hands.iter().any(|(player,cards)|cards.iter().any(|card|game.hidden_identity_is_private(card.object_id))
+        && game.hand_event_reveal_may_apply(*player))
 }
 
 /// Called by every canonical capture owner, including turn-based block events.
@@ -133,7 +141,7 @@ pub(crate) fn capture_hand_reveal_window(game:&mut GameState,event:&TriggerEvent
         for object in &change.objects {game.effect_store.departure_hand_reveal_frames.remove(object);}
         match retained {Some(frame)=>frame,None=>freeze_hand_reveal_frame(game,event)?}
     } else {freeze_hand_reveal_frame(game,event)?};
-    if !frame.opportunities.is_empty() || frame.hands.iter().any(|(_,cards)|cards.iter().any(|card|game.hidden_identity_is_private(card.object_id))) {
+    if !frame.opportunities.is_empty() || has_answerable_private_card(game,&frame.hands) {
         game.effect_store.pending_hand_reveal_windows.push(HandRevealWindow {event:event.clone(),frame});
     }
     Ok(())
@@ -168,6 +176,7 @@ pub(crate) fn answer_hand_reveal_windows(game:&mut GameState,ctx:&mut ExecutionC
         // disclosed card acquires a rule receipt only after its typed matcher
         // validates this original event; disclosure itself fabricates no action.
         for (player,cards) in &window.frame.hands {
+            if !game.hand_event_reveal_may_apply(*player) {continue;}
             let private=cards.iter().filter(|card|game.object(card.object_id).is_some_and(|object|object.zone==Zone::Hand && object.stable_id==card.stable_id) && game.hidden_identity_is_private(card.object_id)).map(|card|card.object_id).collect::<Vec<_>>();
             if !private.is_empty() {
                 let Some(revealed)=game.reveal_private_hidden_cards_publicly(ctx.decision_maker,*player,ctx.source,&private,"You may reveal cards with a casting permission for this event",true) else{return Ok(())};

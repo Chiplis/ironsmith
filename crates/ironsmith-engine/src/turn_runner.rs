@@ -4708,6 +4708,22 @@ mod tests {
         );
     }
 
+    /// Dredge mills its cards as one simultaneous graveyard batch; their owner
+    /// orders it (CR 404.3) before the draw step finishes. Keep the shown order.
+    fn answer_graveyard_batch_order(
+        runner: &mut TurnRunner,
+        game: &mut GameState,
+        tq: &mut TriggerQueue,
+        action: TurnAction,
+    ) -> TurnAction {
+        let TurnAction::Decision(DecisionContext::Order(order)) = &action else {
+            return action;
+        };
+        assert!(order.description.starts_with("Order cards put into your graveyard simultaneously"));
+        runner.respond_order(order.items.iter().map(|(id, _)| *id).collect());
+        runner.advance(game, tq).expect("ordered batch finishes the draw step")
+    }
+
     #[test]
     fn draw_step_can_replace_draw_with_dredge() {
         let mut game = setup_game();
@@ -4762,7 +4778,8 @@ mod tests {
         let action = runner
             .advance(&mut game, &mut tq)
             .expect("accepted dredge should finish the draw step");
-        assert!(matches!(action, TurnAction::RunPriority));
+        let action = answer_graveyard_batch_order(&mut runner, &mut game, &mut tq, action);
+        assert!(matches!(action, TurnAction::RunPriority), "{action:?}");
         assert_eq!(game.player(alice).expect("alice").hand.len(), 1);
         assert_eq!(game.player(alice).expect("alice").graveyard.len(), 2);
         assert!(game.player(alice).expect("alice").library.is_empty());
@@ -4890,12 +4907,9 @@ mod tests {
             .expect("second dredge should remain selectable");
 
         runner.respond_options(vec![choose_second]);
-        assert!(matches!(
-            runner
-                .advance(&mut game, &mut tq)
-                .expect("finish draw step"),
-            TurnAction::RunPriority
-        ));
+        let finished = runner.advance(&mut game, &mut tq).expect("finish draw step");
+        let finished = answer_graveyard_batch_order(&mut runner, &mut game, &mut tq, finished);
+        assert!(matches!(finished, TurnAction::RunPriority), "{finished:?}");
         let player = game.player(alice).expect("alice");
         assert_eq!(player.library.len(), 1);
         assert_eq!(player.graveyard.len(), 4);

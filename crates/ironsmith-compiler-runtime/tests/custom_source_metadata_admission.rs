@@ -41,10 +41,21 @@ fn declared_counter_programs_are_catalog_entries_not_intrinsic_abilities() {
         );
         assert!(!definition.abilities.iter().any(|ability|matches!(&ability.kind,ironsmith::AbilityKind::Static(rule) if rule.id()==ironsmith::static_abilities::StaticAbilityId::Flying)));
     }
+    // Without the source's vocabulary, the card's own type line declares
+    // LocalPerformer for that compilation only (CR 205.3); a previous
+    // source's vocabulary is never what admits it.
     let mut missing = input;
     missing.as_object_mut().unwrap().remove("custom_subtypes");
+    for definition in source::definitions(&missing).unwrap() {
+        assert_eq!(
+            definition.card.subtypes,
+            vec![ironsmith::Subtype::Custom(
+                ironsmith_core::custom_subtypes::CustomSubtype::new("localperformer", ironsmith_core::SubtypeFamily::Creature).unwrap()
+            )]
+        );
+    }
     assert!(
-        source::definitions(&missing).is_err(),
+        ironsmith_core::custom_subtypes::lookup("LocalPerformer").is_none(),
         "a previous source cannot admit a later undeclared subtype"
     );
 }

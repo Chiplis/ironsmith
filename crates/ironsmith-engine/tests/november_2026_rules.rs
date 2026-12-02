@@ -1540,13 +1540,13 @@ fn all_requested_coin_flips_take_place() {
 }
 
 #[test]
-fn token_creation_uses_the_full_count_unless_a_simulation_cap_is_configured() {
+fn same_name_token_cap_defaults_to_512_per_creation_event_and_is_configurable() {
     let cat = CardDefinitionBuilder::new(CardId::new(), "Cat")
         .token()
         .card_types(vec![CardType::Creature])
         .power_toughness(PowerToughness::fixed(2, 2))
         .build();
-    for (cap, expected) in [(None, 513), (Some(512), 512)] {
+    for (cap, expected) in [(None, 512), (Some(100), 100), (Some(u32::MAX), 513)] {
         let mut g = game();
         if let Some(cap) = cap {
             g.set_token_creation_limits(ironsmith::effects::tokens::TokenCreationLimits {

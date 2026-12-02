@@ -55,6 +55,8 @@ fn defender_native_pending_blocking_memory_choice_round_trips_and_rejects_invali
         Some(DecisionContext::Boolean(_))=>dispatch_manual_payment_command(&mut wasm,UiCommand::SelectOptions{option_indices:vec![1]}),
         Some(DecisionContext::SelectObjects(_))=>dispatch_manual_payment_command(&mut wasm,UiCommand::SelectObjects{object_ids:paid.iter().map(|id|id.0).collect(),object_stable_ids:Vec::new(),object_hidden_refs:Vec::new()}),
         Some(DecisionContext::SelectOptions(context))if context.options.iter().any(|option|option.description=="Dana")=>break,
+        // CR 404.3: the milled cards' owner orders that simultaneous graveyard batch.
+        Some(DecisionContext::Order(order))=>dispatch_manual_payment_command(&mut wasm,UiCommand::SelectOptions{option_indices:(0..order.items.len()).collect()}),
         other=>panic!("unexpected native continuation: {other:?}"),
     }}
     let Some(DecisionContext::SelectOptions(context))=wasm.pending_decision.as_ref()else{panic!("defending-player choice");};assert_eq!(context.player,PlayerId(1));assert_eq!(context.options.iter().map(|option|option.description.as_str()).collect::<Vec<_>>(),vec!["Bob","Charlie","Dana"]);

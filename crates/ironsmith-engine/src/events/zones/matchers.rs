@@ -69,6 +69,15 @@ impl WouldEnterBattlefieldMatcher {
         &self, event: &EnterBattlefieldEvent,
         ctx: &crate::events::context::PreparedEventContext,
     ) -> bool {
+        // "creatures that weren't cast enter ...": the cast happened to the
+        // resolving spell, not to the prospective permanent, so a spell's own
+        // cast record decides the uncast requirement (CR 601.1, 614.12).
+        if self.filter.not_cast
+            && event.from == Some(Zone::Stack)
+            && ctx.game.object(event.object).and_then(|object| ctx.game.stack_cast(object)).is_some()
+        {
+            return false;
+        }
         ctx.prospective_entry_world(event.object).is_some_and(|world|
             self.matches_in_prospective_game(event.object, world, ctx))
     }

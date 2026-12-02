@@ -2313,20 +2313,32 @@ pub fn parse_create(
                     fn is(token: &OwnedLexToken, words: &[&str]) -> bool {
                         token.as_word().is_some_and(|word| words.contains(&word))
                     }
-                    const PATTERN: [&[&str]; 15] = [
-                        &["their", "its"], &["power"], &["is"], &["half"], &["that"],
-                        &["creature's", "creatures"], &["power"], &["and"], &["their", "its"],
-                        &["toughness"], &["is"], &["half"], &["that"],
-                        &["creature's", "creatures"], &["toughness"],
+                    // Current Oracle wording names the copies' base values
+                    // ("their base power is half ..."); "base" is optional.
+                    const PATTERN: [(&[&str], bool); 17] = [
+                        (&["their", "its"], false), (&["base"], true), (&["power"], false),
+                        (&["is"], false), (&["half"], false), (&["that"], false),
+                        (&["creature's", "creatures"], false), (&["power"], false),
+                        (&["and"], false), (&["their", "its"], false), (&["base"], true),
+                        (&["toughness"], false), (&["is"], false), (&["half"], false),
+                        (&["that"], false), (&["creature's", "creatures"], false),
+                        (&["toughness"], false),
                     ];
                     let word_tokens: Vec<&OwnedLexToken> =
                         tail_tokens.iter().filter(|token| token.as_word().is_some()).collect();
-                    let exception = word_tokens.windows(PATTERN.len()).find(|window| {
-                        window
-                            .iter()
-                            .zip(PATTERN.iter())
-                            .all(|(token, words)| is(token, words))
-                    });
+                    let match_at = |start: usize| -> Option<usize> {
+                        let mut index = start;
+                        for (words, optional) in PATTERN {
+                            match word_tokens.get(index) {
+                                Some(token) if is(token, words) => index += 1,
+                                _ if optional => {}
+                                _ => return None,
+                            }
+                        }
+                        Some(index)
+                    };
+                    let exception = (0..word_tokens.len())
+                        .find_map(|start| match_at(start).map(|end| &word_tokens[start..end]));
                     if let Some(window) = exception {
                         for token in window {
                             crate::word_claims::claim_tokens(std::slice::from_ref(*token));
@@ -4577,7 +4589,7 @@ mod tests {
                     half_power_toughness_round_up: true,
                     ..
                 })
-            ));
+            ), "{:#?}", copy.action);
         }
     }
 

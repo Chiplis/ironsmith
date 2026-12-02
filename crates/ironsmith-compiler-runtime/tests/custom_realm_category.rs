@@ -54,6 +54,9 @@ fn all_three_exact_sources_once_sorcery_and_favor_bodies(){
  let fixture:serde_json::Value=serde_json::from_str(include_str!("../../../fixtures/custom_mechanics/msem-realm-category.json")).unwrap();
  let rows=fixture["mechanics"][0]["representative_cards"].as_array().unwrap(); assert_eq!(rows.len(),3);
  for row in rows {for (route,definition) in source_support::definitions(row).unwrap().into_iter().enumerate(){
+  // Realm bars are the card's activated abilities; a custom keyword identity
+  // (e.g. invigorate) is a separate static ability that may precede them.
+  let slots:Vec<usize>=definition.abilities.iter().enumerate().filter(|(_,ability)|matches!(ability.kind,ironsmith::AbilityKind::Activated(_))).map(|(slot,_)|slot).collect();assert_eq!(slots.len(),3);
   let mut g=setup();let realm=g.create_object_from_definition(&definition,A,Zone::Battlefield);
   let elf=definitions("Mana cost: {0}\nType: Creature — Elf\nPower/Toughness: 2/2")[route].clone();
   let subject=g.create_object_from_definition(&elf,A,Zone::Battlefield);
@@ -61,11 +64,11 @@ fn all_three_exact_sources_once_sorcery_and_favor_bodies(){
   for _ in 0..12 {g.create_object_from_definition(&forest,A,Zone::Library);g.create_object_from_definition(&elf,A,Zone::Library);}
   for symbol in [ManaSymbol::White,ManaSymbol::Blue,ManaSymbol::Black,ManaSymbol::Red,ManaSymbol::Green]{g.player_mut(A).unwrap().mana_pool.add(symbol,20);}
   assert!(!favor(&g,realm,A),"{} route{route}",row["name"]);
-  g.turn.phase=ironsmith::game_state::Phase::Combat; assert!(legal(&g,realm,0,A).is_none());main(&mut g,A);
+  g.turn.phase=ironsmith::game_state::Phase::Combat; assert!(legal(&g,realm,slots[0],A).is_none());main(&mut g,A);
   for index in 0..3 {
    assert_eq!(favor(&g,realm,A),false);
-   let action=legal(&g,realm,index,A).expect("unspent realm ability");execute_action(&mut g,action,A,&mut SelectFirstDecisionMaker);
-   assert!(legal(&g,realm,index,A).is_none(),"once per incarnation");
+   let action=legal(&g,realm,slots[index],A).expect("unspent realm ability");execute_action(&mut g,action,A,&mut SelectFirstDecisionMaker);
+   assert!(legal(&g,realm,slots[index],A).is_none(),"once per incarnation");
   }
   assert!(favor(&g,realm,A));assert!(!favor(&g,realm,B),"YOU means actual activator, not any player");
   match row["name"].as_str().unwrap(){
@@ -75,11 +78,11 @@ fn all_three_exact_sources_once_sorcery_and_favor_bodies(){
   }
   g.set_current_controller(realm,B).unwrap();main(&mut g,B);
   for symbol in [ManaSymbol::White,ManaSymbol::Green]{g.player_mut(B).unwrap().mana_pool.add(symbol,20);}
-  assert!(!favor(&g,realm,B));for index in 0..3{assert!(legal(&g,realm,index,B).is_none(),"once survives controller changes");}
+  assert!(!favor(&g,realm,B));for index in 0..3{assert!(legal(&g,realm,slots[index],B).is_none(),"once survives controller changes");}
   g.set_current_controller(realm,A).unwrap();main(&mut g,A);assert!(favor(&g,realm,A));
   change(&mut g,realm,ironsmith::continuous::Modification::RemoveAllSubtypesOfFamily(ironsmith_core::SubtypeFamily::Enchantment));
   assert!(favor(&g,realm,A),"designation survives loss of Realm subtype");
-  g.next_turn();main(&mut g,A);for symbol in [ManaSymbol::White,ManaSymbol::Green]{g.player_mut(A).unwrap().mana_pool.add(symbol,20);}assert!(favor(&g,realm,A));for index in 0..3{assert!(legal(&g,realm,index,A).is_none());}
+  g.next_turn();main(&mut g,A);for symbol in [ManaSymbol::White,ManaSymbol::Green]{g.player_mut(A).unwrap().mana_pool.add(symbol,20);}assert!(favor(&g,realm,A));for index in 0..3{assert!(legal(&g,realm,slots[index],A).is_none());}
   let fresh=g.create_object_from_definition(&definition,A,Zone::Battlefield);assert!(!favor(&g,fresh,A),"another incarnation has no activation history");
  }}
 }

@@ -1,3 +1,4 @@
+import { requestPersistentStorage } from './persistent-storage.js';
 // Builder vocabulary is a library, not a game's type universe. Only referenced
 // definitions travel with a card; the native compiler validates them again.
 export const CUSTOM_SUBTYPES_CHANGED = 'ironsmith-custom-subtypes-changed';
@@ -49,6 +50,7 @@ export function storeCustomSubtypes(definitions, storage = globalThis.localStora
   if (!storage) throw new Error('Subtype storage is unavailable.');
   const result = mergeSubtypes(definitions);
   storage.setItem(STORAGE_KEY, JSON.stringify(result));
+  void requestPersistentStorage();
   globalThis.dispatchEvent?.(new Event(CUSTOM_SUBTYPES_CHANGED));
   return result;
 }

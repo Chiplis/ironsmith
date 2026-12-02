@@ -537,6 +537,7 @@ mod tests {
             source_definition_metadata: Default::default(),
             copied_face_values: None,
             token_creation_method: None,
+            cast_copy_zone_owner: None,
             id,
             stable_id: StableId::from(id),
             last_modified: 0,

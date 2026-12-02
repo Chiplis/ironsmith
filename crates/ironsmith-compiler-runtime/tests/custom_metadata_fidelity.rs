@@ -24,10 +24,29 @@ fn known_type_names_preserve_complete_subtype_identity() {
 }
 #[test]
 fn unread_type_metadata_cannot_silently_compile_as_a_different_card() {
-    for line in ["Artifact Unreadkind", "Artifact — Unreadsubtype", "Creature — Wizard Unreadsubtype", "Plane — Unreadplane"] {
+    // An unknown word beside the card types, or an unknown collective planar
+    // name, is unread metadata.
+    for line in ["Artifact Unreadkind", "Plane — Unreadplane"] {
         let result = ironsmith_compiler::word_claims::with_enforcement_options(true, true, ||
             ironsmith_compiler_runtime::compile_to_runtime_definition("Unknown metadata", format!("Type: {line}"), false));
         assert!(result.is_err(), "unread metadata compiled: {line}");
+    }
+    // A subtype word is never dropped: a custom card's type line declares its
+    // own subtype (CR 205.3), so the card keeps that exact metadata.
+    use ironsmith_core::custom_subtypes::CustomSubtype;
+    use ironsmith_core::SubtypeFamily as F;
+    let custom = |name: &str, family| Subtype::Custom(CustomSubtype::new(name, family).unwrap());
+    for (line, expected) in [
+        ("Artifact — Unreadsubtype", vec![custom("unreadsubtype", F::Artifact)]),
+        ("Creature — Wizard Unreadsubtype", vec![Subtype::Wizard, custom("unreadsubtype", F::Creature)]),
+    ] {
+        let (artifact, definition) = ironsmith_compiler::word_claims::with_enforcement_options(true, true, ||
+            ironsmith_compiler_runtime::compile_to_artifact("Declared metadata", format!("Type: {line}"), false))
+            .unwrap_or_else(|error| panic!("{line}: {error}"));
+        assert_eq!(definition.card.subtypes, expected, "{line}");
+        let restored = CompiledCardArtifact::from_json(&artifact.to_json().unwrap()).unwrap();
+        let materialized = ironsmith_runtime_catalog::artifact_materializer::materialize_artifact(&restored).unwrap();
+        assert_eq!(materialized.card.subtypes, expected, "{line}");
     }
 }
 

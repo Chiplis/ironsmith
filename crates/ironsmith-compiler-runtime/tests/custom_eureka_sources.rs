@@ -354,7 +354,7 @@ fn supplied_masterpiece_tokens_keep_their_real_draw_land_mana_and_copy_programs(
                     Zone::Hand
                 );
             } else if mode == 2 {
-                let action=compute_legal_actions(&game,A).unwrap().into_iter().find(|action|matches!(action,LegalAction::ActivateAbility{source,..}if *source==token)).unwrap();
+                let action=compute_legal_actions(&game,A).unwrap().into_iter().find(|action|matches!(action,LegalAction::ActivateAbility{source,..}|LegalAction::ActivateManaAbility{source,..}if *source==token)).unwrap();
                 announce(&mut game, action, &mut dm);
                 assert!(game.is_tapped(token));
                 assert_eq!(game.player(A).unwrap().mana_pool.total(), 3);

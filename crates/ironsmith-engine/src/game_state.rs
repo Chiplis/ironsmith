@@ -39,6 +39,7 @@ use crate::types::{CardType, Subtype};
 use crate::zone::Zone;
 
 mod library_knowledge;
+mod verified_consult;
 mod alternating_teams;
 mod exile_relationships;
 mod attack_direction;
@@ -993,6 +994,10 @@ struct AuxiliaryTrackingState {
     /// Players whose deck may hold a card with splice. Casting a spell with
     /// hidden hand cards always offers them the splice announcement.
     hidden_splice_players: BTreeSet<PlayerId>,
+    /// Players whose deck may hold a card with an event-linked "reveal it
+    /// from your hand" casting permission. `None` (no open decklists) counts
+    /// every player.
+    hidden_hand_event_reveal_players: Option<BTreeSet<PlayerId>>,
     /// Hidden cards just drawn whose owner has not yet answered the draw
     /// reveal window, in draw order.
     pending_hidden_draw_reveals: Vec<hidden_hand_choices::PendingDrawReveal>,
@@ -12283,10 +12288,14 @@ impl GameState {
         for (kind, program) in &self.named_ability_counter_programs {
             object.counters.bind_named_ability_program(*kind, program.clone());
         }
+        let mut associations_changed = false;
         for subtype in object.subtypes.iter().copied().filter(|ty| ty.is_custom_vocabulary()) {
-            ironsmith_core::custom_subtypes::merge_subtype_associations(&mut self.custom_subtypes, subtype);
+            associations_changed |= ironsmith_core::custom_subtypes::merge_subtype_associations(&mut self.custom_subtypes, subtype);
         }
         self.custom_subtypes.sort_by_key(|ty| format!("{ty:?}"));
+        if associations_changed {
+            self.invalidate_custom_subtype_association_views();
+        }
         self.mark_continuous_state_dirty();
         self.bump_mutation_revision();
         let zone = object.zone;
@@ -12420,9 +12429,17 @@ impl GameState {
         }
         if changed {
             self.custom_subtypes.sort_by_key(|ty| (format!("{:?}", ty), ty.to_string()));
+            self.invalidate_custom_subtype_association_views();
             self.mark_continuous_state_dirty();
             self.bump_mutation_revision();
         }
+    }
+
+    /// A newly admitted family association of an existing custom subtype
+    /// identity changes every derived view that spells it, including stored
+    /// effect-free results whose own object and timestamps did not change.
+    fn invalidate_custom_subtype_association_views(&self) {
+        self.runtime_cache.effect_free_baseline.borrow_mut().entries = Default::default();
     }
 
     /// Creates an object from a CardDefinition (includes abilities and spell effects).

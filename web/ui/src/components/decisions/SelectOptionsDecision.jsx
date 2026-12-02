@@ -17,7 +17,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Input } from "@/components/ui/input";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { SymbolText } from "@/lib/mana-symbols";
+import { ManaSymbol, SymbolText } from "@/lib/mana-symbols";
 import {
   buildEffectOrderingKey,
   defaultEffectOrderingOrder,
@@ -221,14 +221,27 @@ function optionAccent(state, objectControllerById, opt, accentOverrides = null) 
   );
 }
 
+const COLOR_OPTION_SYMBOLS = { White: "W", Blue: "U", Black: "B", Red: "R", Green: "G" };
+
 function optionLabelContent(
   objectNameById,
   opt,
   onInspectObject = null,
   localizeText = (text) => text,
   shortcut = null,
+  colorChoice = false,
 ) {
   const normalizedText = localizeText(normalizeDecisionText(opt.description));
+  // A color choice offers mana colors: show the color's mana symbol, centered,
+  // and keep the (localized) color name for assistive tech and the tooltip.
+  const colorCode = colorChoice ? COLOR_OPTION_SYMBOLS[String(opt.description || "").trim()] : null;
+  if (colorCode) {
+    return (
+      <span className="decision-option-color-symbol flex w-full items-center justify-center" role="img" aria-label={normalizedText} title={normalizedText}>
+        <ManaSymbol sym={colorCode} size={28} />
+      </span>
+    );
+  }
   const objectName =
     opt?.object_id != null
       ? objectNameById.get(String(opt.object_id)) || ""
@@ -950,6 +963,7 @@ function SingleSelectDecision({
                         showAnchoredCardPreview,
                         localizeDecisionText,
                     decision.choice_kind === "boolean" ? (opt.index === 1 ? "3" : opt.index === 0 ? "4" : null) : null,
+                    decision.choice_kind === "colors",
                       )}
                       {opt.group_count > 1 && (
                         <span
@@ -1229,6 +1243,7 @@ function MultiSelectDecision({
                     showAnchoredCardPreview,
                     localizeDecisionText,
                     decision.choice_kind === "boolean" ? (opt.index === 1 ? "3" : opt.index === 0 ? "4" : null) : null,
+                    decision.choice_kind === "colors",
                   )}
                   canAct={canAct}
                   isHighlighted={isHighlighted}

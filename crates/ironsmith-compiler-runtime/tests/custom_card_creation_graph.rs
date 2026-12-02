@@ -92,7 +92,10 @@ fn duplicate_uses_current_name_within_scope_instead_of_original_definition_or_to
 #[test]
 fn repeated_self_creation_keeps_one_finite_immutable_definition_graph(){
     let id=CardId::new();
+    // Real definitions carry their Oracle text as canonical text; an empty
+    // canonical text would be replaced by derived display text on export.
     let node=CardDefinitionBuilder::new(id,"Graph Self").card_types(vec![ironsmith::types::CardType::Sorcery])
+        .oracle_text("Create a card named Graph Self in your hand.")
         .with_spell_effect(vec![creation(id,vec![id],vec![],"Graph Self")]).build();
     let mut current=closed(&[node],0);
     let mut game=GameState::new(vec!["A".into(),"B".into()],20);

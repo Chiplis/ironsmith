@@ -39,6 +39,10 @@ export default function ActionPopover({
   previewCards = true,
   highlightObjects = false,
   fitViewport = false,
+  // "dropdown" hangs the menu off the anchor's bottom edge, flush with it
+  // and at least as wide, like a select; "end" lines up their right edges.
+  placement = "bubble",
+  dropdownAlign = "start",
   disabled = false,
   anchorElement = null,
   focusOnOpen = false,
@@ -174,7 +178,8 @@ export default function ActionPopover({
     ),
     [variant, tone]
   );
-  const popoverWidth = Math.min(variant === "game" ? 292 : 260, window.innerWidth - 24);
+  const dropdown = placement === "dropdown";
+  const popoverWidth = Math.min(dropdown ? Math.max(anchorRect.width, 220) : variant === "game" ? 292 : 260, window.innerWidth - 24);
   const rowHeight = 34;
   const headerHeight = (title || subtitle) ? (subtitle ? 58 : 40) : 0;
   const actionGroups = useMemo(
@@ -205,14 +210,19 @@ export default function ActionPopover({
     : estimatedHeight;
   const anchorCenterX = anchorRect.left + anchorRect.width / 2;
   const maxLeft = window.innerWidth - 16;
-  const left = Math.max(8, Math.min(anchorCenterX - popoverWidth / 2, maxLeft - popoverWidth));
+  const left = Math.max(8, Math.min(dropdown
+    ? (dropdownAlign === "end" ? anchorRect.right - popoverWidth : anchorRect.left)
+    : anchorCenterX - popoverWidth / 2, maxLeft - popoverWidth));
   const viewportHeight = window.innerHeight;
   const spaceAbove = anchorRect.top - 8;
   const spaceBelow = viewportHeight - anchorRect.bottom - 8;
-  const placeAbove = spaceAbove >= popoverHeight || spaceAbove > spaceBelow;
+  // A dropdown opens downward whenever it fits; a bubble prefers to sit above.
+  const placeAbove = dropdown ? spaceBelow < popoverHeight && spaceAbove > spaceBelow
+    : spaceAbove >= popoverHeight || spaceAbove > spaceBelow;
+  const anchorGap = dropdown ? -1 : 14;
   const preferredTop = placeAbove
-    ? Math.max(8, anchorRect.top - popoverHeight - 14)
-    : Math.min(viewportHeight - popoverHeight - 8, anchorRect.bottom + 14);
+    ? Math.max(8, anchorRect.top - popoverHeight - anchorGap)
+    : Math.min(viewportHeight - popoverHeight - 8, anchorRect.bottom + anchorGap);
   const top = fitViewport
     ? Math.max(8, Math.min(preferredTop, viewportHeight - popoverHeight - 8))
     : preferredTop;
@@ -245,12 +255,14 @@ export default function ActionPopover({
         left: `${left}px`,
         top: `${top}px`,
         filter: "drop-shadow(0 4px 12px rgba(0,0,0,0.4))",
-        transformOrigin: `${originX}px ${yOrigin}`,
+        transformOrigin: dropdown ? `0 ${yOrigin}` : `${originX}px ${yOrigin}`,
+        // A dropdown unrolls from the edge it hangs on; a bubble pops.
         transform: isOpen
           ? "scaleY(1) scaleX(1)"
-          : `translateY(${placeAbove ? "6px" : "-6px"}) scaleY(0.2) scaleX(0.6)`,
+          : dropdown ? "scaleY(0.6)" : `translateY(${placeAbove ? "6px" : "-6px"}) scaleY(0.2) scaleX(0.6)`,
         opacity: isOpen ? 1 : 0,
-        transition: "transform 250ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 200ms ease",
+        transition: dropdown ? "transform 140ms ease-out, opacity 120ms ease"
+          : "transform 250ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 200ms ease",
       }}
     >
       <div
@@ -378,7 +390,7 @@ export default function ActionPopover({
         })}
       </div>
       {/* Speech bubble tail */}
-      <div
+      {dropdown ? null : <div
         className="absolute"
         style={{
           left: `${tailLeft}px`,
@@ -392,7 +404,7 @@ export default function ActionPopover({
           borderBottom: placeAbove ? "none" : `${tailSize + 1}px solid ${tailColor}`,
           transition: "transform 200ms ease, opacity 200ms ease",
         }}
-      />
+      />}
     </div>,
     document.body
   );

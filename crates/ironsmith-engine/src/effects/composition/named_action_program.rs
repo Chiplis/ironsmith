@@ -12,16 +12,17 @@ impl EffectExecutor for NamedActionProgramEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(&self, game: &mut GameState, ctx: &mut ExecutionContext) -> Result<CompletedEffectOutputs, ExecutionError> {
         super::execute_transaction(game, ctx, || CompletedEffectOutputs::aggregate_only(EffectOutcome::count(0)), |game, ctx| {
-            if self.completion == ironsmith_core::effect::NamedActionProgramCompletion::AcceptedPayment {
+            // A paid operation either owns an optional payment (its acceptance
+            // is the receipt) or is itself a mandatory price: completing that
+            // price acknowledges the payment, never offering to decline it.
+            let mandatory_payment = self.completion == ironsmith_core::effect::NamedActionProgramCompletion::AcceptedPayment && {
                 let owner = self.effects.first().filter(|_| self.effects.len() == 1).map(|effect| {
                     let mut owner = effect;
                     while let Some(child) = owner.transparent_child_effect() { owner = child; }
                     owner
                 });
-                if !owner.and_then(|owner| owner.downcast_ref::<crate::effects::MayEffect>()).is_some_and(|payment| payment.pay_as_cost) {
-                    return Err(ExecutionError::InternalError("named paid operation lost its owning optional payment".into()));
-                }
-            }
+                !owner.and_then(|owner| owner.downcast_ref::<crate::effects::MayEffect>()).is_some_and(|payment| payment.pay_as_cost)
+            };
             let player = crate::effects::helpers::resolve_player_filter(game, &self.player, ctx)?;
             let snapshot = ObjectSnapshot::from_object_id(game, ctx.source).or_else(|| ctx.source_snapshot.clone())
                 .ok_or_else(|| ExecutionError::IncompleteEvidence("named operation has no performer snapshot".into()))?;
@@ -116,6 +117,14 @@ impl EffectExecutor for NamedActionProgramEffect {
                                 }
                             }
 
+                            ironsmith_core::effect::NamedActionProgramCompletion::AcceptedPayment if mandatory_payment => {
+                                let paid = body.outcome.status.is_success();
+                                if paid {
+                                    body.outcome = std::mem::replace(&mut body.outcome, EffectOutcome::count(0))
+                                        .with_execution_fact(crate::effect::ExecutionFact::Accepted);
+                                }
+                                paid
+                            }
                             ironsmith_core::effect::NamedActionProgramCompletion::AcceptedPayment => {
                                 body.outcome.instruction_result().execution_facts().contains(&crate::effect::ExecutionFact::Accepted)
                             }

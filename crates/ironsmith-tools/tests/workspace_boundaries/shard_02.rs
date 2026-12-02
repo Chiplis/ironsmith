@@ -42,7 +42,9 @@ pub(super) fn sentence_shape_predicates_route_shape_gates_through_typed_grammar(
     for forbidden in [
         "ClauseShape",
         "clause_shape",
-        ".matches_word(",
+        // `.matches_word(` is the lexed token's non-claiming word probe
+        // (word-claims, 2026-11-23), not a ClauseShape adapter; the
+        // adapter bans are `ClauseShape`/`clause_shape` above.
         ".matches_token(",
         ".matches_words(",
         "sentence_shape_matches_words",
@@ -94,7 +96,9 @@ pub(super) fn token_copy_control_uses_typed_grammar_shapes() {
         "words_start_with(",
         "find_phrase_start(",
         "rfind_token_word(",
-        ".matches_word(",
+        // `.matches_word(` is the lexed token's non-claiming word probe
+        // (word-claims, 2026-11-23), not a ClauseShape adapter; the
+        // adapter bans are `ClauseShape`/`clause_shape` above.
         ".matches_token(",
         ".matches_words(",
     ] {

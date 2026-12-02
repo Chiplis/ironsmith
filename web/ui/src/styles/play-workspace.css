@@ -12,7 +12,6 @@
   background: linear-gradient(120deg, #7150ab, #39245f); border-radius: 3px 13px 3px 3px;
   box-shadow: inset 3px 0 #c9acff, 0 3px 16px #0006;
 }
-.table-shell .home-navigation .home-action-learn { border: 0; background: transparent; padding-inline: 9px; }
 .table-shell .home-navigation .home-action-build { border-radius: 3px; border-bottom: 2px solid #a986dd; }
 .home-navigation .home-action:hover:not(:disabled) { filter: brightness(1.25); }
 .home-navigation .home-action:focus-visible { outline: 2px solid #bce5ff; outline-offset: 3px; }
@@ -524,14 +523,17 @@
   @media (min-width:1024px), (min-width:721px) and (min-height:541px) {
     .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .mana-payment-submit-row.mana-payment-submit-row[data-pay-hold="true"] {
       grid-template-columns:minmax(0,1fr) minmax(0,1fr) !important;
-      grid-template-rows:40px 40px !important;
+      /* Cancel is the secondary line and takes a shorter row: the stack
+         stands on the screen edge and must end below our bottom row of cards. */
+      grid-template-rows:40px 30px !important;
+      row-gap:4px !important;
       height:auto !important;
-      min-height:86px !important;
+      min-height:74px !important;
       flex:0 0 auto !important;
     }
     .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .mana-payment-submit-row[data-pay-hold="true"] > .mana-payment-pay-region.mana-payment-pay-region { grid-column:1 !important; grid-row:1 !important; }
     .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .mana-payment-submit-row[data-pay-hold="true"] > .mana-payment-hold-region { grid-column:2 !important; grid-row:1 !important; }
     .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .mana-payment-submit-row[data-pay-hold="true"] > .mana-payment-secondary-controls.mana-payment-secondary-controls { grid-column:1 / -1 !important; grid-row:2 !important; }
-    .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .mana-payment-submit-row[data-pay-hold="true"] > .mana-payment-secondary-controls > .decision-cancel-button.decision-cancel-button { height:40px !important; min-height:40px !important; }
+    .table-shell[data-focused-hud="true"] .battlefield-human-action-dock .mana-payment-submit-row[data-pay-hold="true"] > .mana-payment-secondary-controls > .decision-cancel-button.decision-cancel-button { height:30px !important; min-height:30px !important; }
   }
 }

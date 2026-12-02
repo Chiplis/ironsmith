@@ -82,7 +82,7 @@ pub struct CopularAnimationShape<'a> {
 pub fn parse_copular_animation_shape(
     tokens: &[OwnedLexToken],
 ) -> Option<CopularAnimationShape<'_>> {
-    let mut copula_tokens: &[OwnedLexToken] = &[];
+    let copula_tokens: &[OwnedLexToken];
     let (subject_tokens, animation_tokens) = if tokens
         .first()
         .is_some_and(|token| token.is_word("it's") || token.is_word("its") || token.is_word("it’s"))

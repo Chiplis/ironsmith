@@ -1,4 +1,5 @@
 import { loadBundledSetCatalog, mergeBundledLibrary } from './bundled-custom-sets.js';
+import { requestPersistentStorage } from './persistent-storage.js';
 const legacyKey = 'ironsmith-community-library-v1';
 let connection;
 let migration;
@@ -47,7 +48,7 @@ async function migrate() {
   })().catch(error => { migration = null; throw error; });
   return migration;
 }
-async function loadSavedCommunityLibrary() {
+export async function loadSavedCommunityLibrary() {
   await migrate();
   const db = await database();
   return new Promise((resolve, reject) => {
@@ -76,7 +77,7 @@ export async function saveCommunityItem(kind, entry, { keepExisting = false } = 
       saved = { ...entry, name };
       store.put(saved);
     };
-    tx.oncomplete = () => resolve(saved);
+    tx.oncomplete = () => { void requestPersistentStorage(); resolve(saved); };
     tx.onerror = tx.onabort = () => reject(tx.error || new Error('Could not save the Community item. Browser storage may be full.'));
   });
 }

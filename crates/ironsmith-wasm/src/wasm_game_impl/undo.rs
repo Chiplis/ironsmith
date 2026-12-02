@@ -1549,6 +1549,20 @@ impl WasmGame {
             }
             compiler.ability_counter_definitions.insert(name, program_compiler.abilities);
         }
+        // A created token has no card face of its own to read its text from:
+        // the object shows `canonical_text`, so keep the authored surface
+        // ("Add {W} or {G}") instead of the runtime's generic phrasing
+        // ("Sacrifice this source: Add mana of any color").
+        let display = face.display_oracle_text.as_deref().unwrap_or(&face.oracle_text);
+        let lines: Vec<String> = display.lines().map(str::trim)
+            .filter(|line| !line.is_empty()).map(str::to_string).collect();
+        if !lines.is_empty() {
+            let labels = if lines.len() == runtime.abilities.len() { lines.clone() } else { Vec::new() };
+            runtime.canonical_text = lines.join("\n");
+            runtime.ability_labels = labels.clone();
+            compiler.canonical_text = runtime.canonical_text.clone();
+            compiler.ability_labels = if lines.len() == compiler.abilities.len() { labels } else { Vec::new() };
+        }
         Ok((compiler, runtime, counter_subtypes))
     }
 
@@ -1590,19 +1604,19 @@ impl WasmGame {
                 .card
                 .supertypes
                 .iter()
-                .map(|value| format!("{value:?}"))
+                .map(|value| crate::type_labels::supertype_label(value))
                 .collect(),
             card_types: definition
                 .card
                 .card_types
                 .iter()
-                .map(|value| format!("{value:?}"))
+                .map(|value| crate::type_labels::card_type_label(value))
                 .collect(),
             subtypes: definition
                 .card
                 .subtypes
                 .iter()
-                .map(|value| format!("{value:?}"))
+                .map(|value| crate::type_labels::subtype_label(value))
                 .collect(),
             oracle_text: Self::definition_display_oracle_text(definition),
             power: definition
@@ -1627,20 +1641,20 @@ impl WasmGame {
             .card
             .supertypes
             .iter()
-            .map(|value| format!("{value:?}"))
+            .map(|value| crate::type_labels::supertype_label(value))
             .chain(
                 definition
                     .card
                     .card_types
                     .iter()
-                    .map(|value| format!("{value:?}")),
+                    .map(|value| crate::type_labels::card_type_label(value)),
             )
             .collect::<Vec<_>>();
         let right = definition
             .card
             .subtypes
             .iter()
-            .map(|value| format!("{value:?}"))
+            .map(|value| crate::type_labels::subtype_label(value))
             .collect::<Vec<_>>();
 
         let mut line = left.join(" ");
@@ -2734,6 +2748,21 @@ mod custom_adventure_tests {
         }
         assert!(faces[1].card.subtypes.contains(&ironsmith::types::Subtype::Adventure));
     }
+    #[test]
+    fn created_custom_token_keeps_its_authored_rules_text() {
+        let face: CustomCardFaceInput = serde_json::from_value(serde_json::json!({
+            "name": "Hushbloom", "cardTypes": ["Artifact"],
+            "oracleText": "{T}, Sacrifice this artifact: Add {W} or {G}."
+        })).unwrap();
+        let (compiler, runtime, _) = WasmGame::compile_custom_token_face(&face).unwrap();
+        assert_eq!(runtime.canonical_text, "{T}, Sacrifice this artifact: Add {W} or {G}.");
+        assert_eq!(compiler.canonical_text, runtime.canonical_text);
+        assert_eq!(
+            ironsmith::runtime_display::compiled_text_lines(&runtime),
+            vec!["{T}, Sacrifice this artifact: Add {W} or {G}.".to_string()]
+        );
+    }
+
     #[test]
     fn supplied_counter_program_survives_definition_source_export_and_token_recompile() {
         let mut host = ironsmith_dynamic_compile::compile_builder_to_runtime_definition(

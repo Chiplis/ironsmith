@@ -4213,6 +4213,21 @@ pub(super) fn battlefield_entry_counter_phrase(
     }
 }
 
+/// Whether a rendered zone move moves every matching object ("Return all
+/// creature cards ...", "Put all ... onto the battlefield").
+fn moves_all_objects(rendered: &str) -> bool {
+    let head = rendered
+        .split(" to the battlefield")
+        .next()
+        .unwrap_or(rendered)
+        .split(" onto the battlefield")
+        .next()
+        .unwrap_or(rendered);
+    ["Return all ", "Put all "]
+        .iter()
+        .any(|prefix| head.starts_with(prefix))
+}
+
 pub(super) fn append_battlefield_entry_counter_surface(
     base: String,
     counters: &[ironsmith_core::BattlefieldEntryCounterSpec],
@@ -4322,7 +4337,9 @@ pub(super) fn append_battlefield_entry_counter_surface(
                 }
                 rendered.push_str(" with ");
                 rendered.push_str(&counter_phrase);
-                rendered.push_str(" on it");
+                // "Return all creature cards ... with a finality counter on
+                // them": the pronoun follows a plural "all" mover.
+                rendered.push_str(if moves_all_objects(&rendered) { " on them" } else { " on it" });
                 index += 1;
                 continue;
             }

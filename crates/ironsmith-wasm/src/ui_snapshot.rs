@@ -2156,6 +2156,7 @@ fn grouped_battlefield_for_player_with_cache(
     grouped_battlefield_for_ids(game, ids, protected_ids, object_view_cache)
 }
 
+#[cfg(any(test, debug_assertions))]
 fn grouped_battlefield_for_ids(
     game: &GameState,
     ids: impl Iterator<Item = ObjectId>,
@@ -2898,10 +2899,38 @@ pub(super) struct GameSnapshot {
     pub(super) crypto_requirements: Vec<CryptoRequirementView>,
     pub(super) viewed_cards: Option<ViewedCardsSnapshot>,
     pub(super) decision: Option<DecisionView>,
+    /// Set while the pending decision is a step of a batched Verified-mode
+    /// consultation, so the owner client can answer it.
+    pub(super) verified_consult: Option<VerifiedConsultView>,
     pub(super) mana_payment: Option<ManaPaymentView>,
     pub(super) game_over: Option<GameOverView>,
     pub(super) cancelable: bool,
     pub(super) undo_land_stable_id: Option<u64>,
+}
+
+/// Client view of `VerifiedConsultHint`.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(tag = "step", rename_all = "snake_case")]
+pub(super) enum VerifiedConsultView {
+    PeekOffer { cards: usize },
+    RevealPrefix { suggested_count: usize, peeked: bool },
+}
+
+impl VerifiedConsultView {
+    fn from_context(ctx: &DecisionContext) -> Option<Self> {
+        use ironsmith::decisions::context::VerifiedConsultHint;
+        let hint = match ctx {
+            DecisionContext::Boolean(boolean) => boolean.ui_hints.verified_consult,
+            DecisionContext::SelectObjects(objects) => objects.ui_hints.verified_consult,
+            _ => None,
+        }?;
+        Some(match hint {
+            VerifiedConsultHint::PeekOffer { cards } => Self::PeekOffer { cards },
+            VerifiedConsultHint::RevealPrefix { suggested_count, peeked } => {
+                Self::RevealPrefix { suggested_count, peeked }
+            }
+        })
+    }
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -3956,6 +3985,7 @@ impl GameSnapshot {
                     undo_land_stable_id,
                 )
             }),
+            verified_consult: decision.and_then(VerifiedConsultView::from_context),
             mana_payment,
             game_over: game_over.map(|r| GameOverView::from_result(game, r)),
             cancelable,
@@ -4126,14 +4156,14 @@ fn format_type_line_parts(
     subtypes: &[ironsmith::types::Subtype],
 ) -> String {
     let mut left = Vec::new();
-    left.extend(supertypes.iter().map(|value| format!("{value:?}")));
-    left.extend(card_types.iter().map(|value| format!("{value:?}")));
+    left.extend(supertypes.iter().map(|value| crate::type_labels::supertype_label(value)));
+    left.extend(card_types.iter().map(|value| crate::type_labels::card_type_label(value)));
 
     let mut type_line = left.join(" ");
     if !subtypes.is_empty() {
         let subtypes = subtypes
             .iter()
-            .map(|value| format!("{value:?}"))
+            .map(|value| crate::type_labels::subtype_label(value))
             .collect::<Vec<_>>()
             .join(" ");
         if type_line.is_empty() {
@@ -7416,6 +7446,23 @@ retain_original_types: false, retain_original_name: false,
 
         assert_eq!(display, "Creature - Angel Advisor");
         assert!(badges.is_empty());
+    }
+
+    #[test]
+    fn type_line_names_custom_subtypes_and_multiword_types() {
+        let custom = ironsmith_core::custom_subtypes::CustomSubtype::new(
+            "Hushbloom",
+            ironsmith_core::types::SubtypeFamily::Artifact,
+        )
+        .unwrap();
+        assert_eq!(
+            format_type_line_parts(&[], &[CardType::Artifact], &[Subtype::Custom(custom)]),
+            "Artifact - Hushbloom"
+        );
+        assert_eq!(
+            format_type_line_parts(&[], &[CardType::Creature], &[Subtype::TimeLord]),
+            "Creature - Time Lord"
+        );
     }
 }
 

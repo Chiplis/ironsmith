@@ -188,7 +188,29 @@ pub fn execute_library_consult_with_outputs(
                         .map(|library_owner| library_owner.library.iter().rev().copied().collect())
                         .unwrap_or_default();
 
-                    for object_id in top_to_bottom {
+                    let mut batch = crate::effects::verified_consult::VerifiedConsultBatch::default();
+                    for (index, object_id) in top_to_bottom.iter().copied().enumerate() {
+                        // Verified mode: open the next run of private cards in
+                        // one answer instead of one suspension per card.
+                        if game.hidden_identity_is_private(object_id) {
+                            let progress = crate::effects::verified_consult::ConsultProgress {
+                                matched: result.matched_snapshots.len(),
+                                matched_mana_value,
+                                exposed: result.exposed_snapshots.len(),
+                            };
+                            let step = batch.open_next(
+                                game,
+                                ctx,
+                                player,
+                                &top_to_bottom[index..],
+                                &stop_rule,
+                                progress,
+                                &mut is_match,
+                            )?;
+                            if matches!(step, crate::effects::verified_consult::BatchStep::Suspended) {
+                                return Ok(LibraryConsultResult::default());
+                            }
+                        }
                         let object = game.object(object_id).ok_or_else(|| {
                             ExecutionError::IncompleteEvidence(
                                 "consulted library card disappeared before its reveal".into(),
@@ -230,6 +252,7 @@ pub fn execute_library_consult_with_outputs(
                             break;
                         }
                     }
+                    batch.finish(game, player, &result.exposed_object_ids)?;
                 }
                 LibraryConsultMode::Mill => {
                     // CR 701.13a: each step mills one card through the

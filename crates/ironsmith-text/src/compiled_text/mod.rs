@@ -1512,39 +1512,7 @@ fn audit_residual_e_line_surfaces(line: String, def: &CardDefinition) -> String 
             ", shuffle its owner's graveyard into its owner's library.",
             ", its owner shuffles their graveyard into their library.",
         );
-    // Indominus Rex, Alpha: each keyword counter is put on it as it enters if
-    // a card discarded this way has that keyword.
-    if let Some((head, rest)) = line.split_once(" creature cards. Then if it has ")
-        && let Some(discard) = head
-            .strip_prefix("As this creature enters, you discard ")
-            .or_else(|| head.strip_prefix("As this creature enters, discard "))
-        && !discard.contains(['.', ','])
-        && let Some(rest) = rest.strip_suffix('.')
-    {
-        let keywords = rest
-            .split(". Then if it has ")
-            .map(|sentence| {
-                let (keyword, put) = sentence.split_once(", put ")?;
-                let counter = put.strip_suffix(" counter on this creature")?;
-                let counter = counter.strip_prefix("a ").or_else(|| counter.strip_prefix("an "))?;
-                (counter == keyword && merge_passes::is_keyword_phrase(keyword)).then_some(keyword)
-            })
-            .collect::<Option<Vec<_>>>();
-        if let Some(keywords) = keywords
-            && let Some((first, others)) = keywords.split_first()
-            && !others.is_empty()
-        {
-            let list = match others {
-                [only] => only.to_string(),
-                [init @ .., last] => format!("{}, and {last}", init.join(", ")),
-                [] => String::new(),
-            };
-            line = format!(
-                "As this creature enters, discard {discard} creature cards. It enters with {} on it if a card discarded this way has {first}. The same is true for {list}.",
-                with_indefinite_article(&format!("{first} counter"))
-            );
-        }
-    }
+    line = discarded_keyword_entry_counter_surface(line);
     // "You may have this land enter tapped. If you do, ..." (Mariposa
     // Military Base): tapping it as it enters is entering tapped.
     if let Some(rest) = line.strip_prefix("As this land enters, you may tap this land. If you do, ") {
@@ -7549,10 +7517,67 @@ fn fold_keyword_variant_sentence_run(line: String) -> String {
     if changed { out } else { line }
 }
 
+/// Indominus Rex, Alpha: each keyword counter is put on it as it enters if
+/// a card discarded this way has that keyword.
+fn discarded_keyword_entry_counter_surface(line: String) -> String {
+    let mut line = line;
+    if let Some((head, rest)) = line.split_once(" creature cards. Then if it has ")
+        && let Some(discard) = head
+            .strip_prefix("As this creature enters, you discard ")
+            .or_else(|| head.strip_prefix("As this creature enters, discard "))
+        && !discard.contains(['.', ','])
+        && let Some(rest) = rest.strip_suffix('.')
+    {
+        let keyword_sentence = |sentence: &'_ str| -> Option<String> {
+            let (keyword, put) = sentence.split_once(", put ")?;
+            let counter = put
+                .strip_suffix(" counter on this creature")
+                .or_else(|| put.strip_suffix(" counter on this source"))?;
+            let counter = counter.strip_prefix("a ").or_else(|| counter.strip_prefix("an "))?;
+            (counter == keyword && merge_passes::is_keyword_phrase(keyword)).then(|| keyword.to_string())
+        };
+        // The keyword-variant fold may already have rewritten the run as
+        // "<first sentence>. Do the same for A, B, and C".
+        let keywords = if let Some((first, list)) = rest.split_once(". Do the same for ") {
+            keyword_sentence(first).and_then(|first| {
+                let list = list.replace(", and ", ", ");
+                let list = list.replace(" and ", ", ");
+                let mut keywords = vec![first];
+                for keyword in list.split(", ") {
+                    if !merge_passes::is_keyword_phrase(keyword) {
+                        return None;
+                    }
+                    keywords.push(keyword.to_string());
+                }
+                Some(keywords)
+            })
+        } else {
+            rest.split(". Then if it has ")
+                .map(keyword_sentence)
+                .collect::<Option<Vec<_>>>()
+        };
+        if let Some(keywords) = keywords
+            && let Some((first, others)) = keywords.split_first()
+            && !others.is_empty()
+        {
+            let list = match others {
+                [only] => only.to_string(),
+                [init @ .., last] => format!("{}, and {last}", init.join(", ")),
+                [] => String::new(),
+            };
+            line = format!(
+                "As this creature enters, discard {discard} creature cards. It enters with {} on it if a card discarded this way has {first}. The same is true for {list}.",
+                with_indefinite_article(&format!("{first} counter"))
+            );
+        }
+    }
+    line
+}
+
 fn finalize_ast_surface_line(line: String) -> String {
-    let mut line = abbreviate_repeated_resolution_count_conditions(label_adamant_condition_line(
+    let mut line = discarded_keyword_entry_counter_surface(abbreviate_repeated_resolution_count_conditions(label_adamant_condition_line(
         fold_repeated_rounding_into_trailing_sentence(fold_keyword_variant_sentence_run(line)),
-    ));
+    )));
     // A merge pass can append a rider after a line that already ends with a
     // sentence-final period, doubling it ("can't be regenerated.. You lose").
     if !line.contains("...") {

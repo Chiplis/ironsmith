@@ -1840,7 +1840,10 @@ fn catalog_coin_batch_skips_one_turn_per_head() {
             )
             .unwrap();
         assert_eq!(outcome.as_count(), Some(expected));
-        assert_eq!(outcome.events.len(), 5);
+        // Five coin-flip events plus the one grouped "flip one or more coins"
+        // keyword action for the whole instruction.
+        assert_eq!(outcome.events_of_type::<engine::events::CoinFlippedEvent>().count(), 5);
+        assert_eq!(outcome.events.len(), 6);
         for _ in 0..expected {
             engine::effects::SkipTurnEffect::opponent()
                 .execute(

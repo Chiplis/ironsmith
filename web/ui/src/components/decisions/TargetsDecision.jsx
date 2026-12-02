@@ -777,11 +777,15 @@ export default function TargetsDecision({
           ?? requirements[reqIdx]?.legal_targets?.length
           ?? 1;
       if (next[reqIdx].length >= reqMax) {
-        // Find next unfilled requirement
+        // Find the next requirement that can still take a target. An
+        // optional one ("up to one target creature") already meets its
+        // minimum of zero, but it is still the player's choice, so it must
+        // be offered rather than skipped.
         let nextIdx = reqIdx + 1;
         while (nextIdx < requirements.length) {
-          const reqMin = requirements[nextIdx].min_targets ?? 1;
-          if ((next[nextIdx] || []).length < reqMin) break;
+          const nextReq = requirements[nextIdx];
+          const nextMax = nextReq.max_targets ?? nextReq.legal_targets?.length ?? 1;
+          if ((next[nextIdx] || []).length < nextMax) break;
           nextIdx++;
         }
         return { selections: next, reqIdx: nextIdx };
@@ -1127,6 +1131,11 @@ export default function TargetsDecision({
                 )}
               >
                 {!shouldShowTargetOptions && (!stripLayout || compactStripLayout) && <div className="mb-1">{requirementHeader}</div>}
+                {/* The strip otherwise hides requirements not reached yet, so
+                    a later optional target would look like it doesn't exist. */}
+                {!shouldShowTargetOptions && !shouldShowSelectedChips && stripLayout && !compactStripLayout && (
+                  <div className={STRIP_META_ITEM_CLASS}>{requirementHeader}</div>
+                )}
 
                 {/* Show current selections for this requirement */}
                 {shouldShowSelectedChips && (
@@ -1203,10 +1212,15 @@ export default function TargetsDecision({
                     inspectableObjectIds={inspectableObjectIds}
                     onSelectTarget={handleSelectTarget}
                     onSubmitTarget={handleSubmitTarget}
+                    // Only the genuinely last pick may submit in one click. A
+                    // later optional requirement ("up to one target") still
+                    // has to be offered, so it counts as pending until full.
                     canSubmitLastTarget={canAct && isActive
                       && reqSelections.length === reqMax - 1
                       && requirements.every((other, idx) => idx === reqIdx
-                        || (selectionsByReq[idx] || []).length >= (other.min_targets ?? 1))}
+                        || (selectionsByReq[idx] || []).length >= (idx > reqIdx
+                          ? (other.max_targets ?? other.legal_targets?.length ?? 1)
+                          : (other.min_targets ?? 1)))}
                     onAimTarget={handleAimTarget}
                     onSkipRequirement={handleSkipRequirement}
                     showSkip={isActive && (isOptional || currentMet) && !allDone}

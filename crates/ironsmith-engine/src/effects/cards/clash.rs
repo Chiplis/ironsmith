@@ -654,9 +654,21 @@ mod tests {
                 output
                     .events
                     .iter()
-                    .filter(|event| event.downcast::<KeywordActionEvent>().is_some())
+                    // One primary keyword action per player; a scry that
+                    // bottoms a card also reports the supplementary
+                    // ScryToBottom action (be656e22b), not a second scry.
+                    .filter(|event| event
+                        .downcast::<KeywordActionEvent>()
+                        .is_some_and(|event| event.action != KeywordActionKind::ScryToBottom))
                     .count(),
-                2
+                2,
+                "scry={scry} pause_at={pause_at}: {:?}",
+                output
+                    .events
+                    .iter()
+                    .filter_map(|event| event.downcast::<KeywordActionEvent>())
+                    .map(|event| (event.action, event.player, event.amount))
+                    .collect::<Vec<_>>()
             );
         }
     }

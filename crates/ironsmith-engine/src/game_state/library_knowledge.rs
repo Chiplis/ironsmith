@@ -8,6 +8,20 @@ pub(super) struct LibraryGroup {
     unordered: bool,
 }
 
+impl LibraryGroup {
+    pub(super) fn member_ids(&self) -> impl Iterator<Item = ObjectId> + '_ {
+        self.members.iter().copied()
+    }
+
+    pub(super) fn retain_members(&mut self, keep: &[ObjectId]) {
+        self.members.retain(|id| keep.contains(id));
+    }
+
+    pub(super) fn is_empty(&self) -> bool {
+        self.members.is_empty()
+    }
+}
+
 impl GameState {
     pub fn remember_library_group(&mut self, viewer: PlayerId, owner: PlayerId, cards: &[ObjectId], unordered: bool) {
         if cards.is_empty() { return; }

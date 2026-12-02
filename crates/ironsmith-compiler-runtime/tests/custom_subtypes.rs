@@ -165,9 +165,22 @@ fn changeling_and_every_type_are_game_local_across_zones_and_card_departure() {
 #[test]
 fn compilation_scope_is_explicit_restored_and_rejects_collisions() {
     let unknown = "Type: Creature — Skychild\nPower/Toughness: 1/1";
-    assert!(ironsmith_compiler_runtime::compile_to_artifact("Unknown", unknown, false).is_err());
+    // Outside an explicit vocabulary, a custom card's type line declares its
+    // own subtypes (CR 205.3) for that one compilation; the declaration never
+    // leaks into the thread's vocabulary.
+    let implicit = || {
+        let definition =
+            ironsmith_compiler_runtime::compile_to_runtime_definition("Unknown", unknown, false)
+                .expect("a type line declares its own subtype");
+        assert_eq!(definition.card.subtypes, vec![ty("skychild", SubtypeFamily::Creature)]);
+        assert!(
+            ironsmith_core::custom_subtypes::lookup("Skychild").is_none(),
+            "a per-card declaration must not outlive its compilation"
+        );
+    };
+    implicit();
     compile(unknown, &vocabulary());
-    assert!(ironsmith_compiler_runtime::compile_to_artifact("Unknown", unknown, false).is_err());
+    implicit();
     for word in [
         "Elf",
         "Elves",
@@ -198,7 +211,7 @@ fn compilation_scope_is_explicit_restored_and_rejects_collisions() {
         ironsmith_compiler::with_custom_subtypes(&vocabulary(), || panic!("scope test"))
     });
     assert!(failed.is_err());
-    assert!(ironsmith_compiler_runtime::compile_to_artifact("Unknown", unknown, false).is_err());
+    implicit();
 }
 
 #[test]
@@ -338,13 +351,17 @@ fn vocabulary_dependencies_are_per_card_even_within_one_compilation_scope() {
             )
             .is_err()
         );
-        assert!(
-            ironsmith_compiler_runtime::compile_to_runtime_definition(
-                "Undeclared plural",
-                "Type: Creature — Skychilds\nPower/Toughness: 1/1",
-                false
-            )
-            .is_err()
+        // A spelling the vocabulary does not declare is not silently read as
+        // Skychild: the card's type line declares it as its own subtype.
+        let undeclared = ironsmith_compiler_runtime::compile_to_runtime_definition(
+            "Undeclared plural",
+            "Type: Creature — Skychilds\nPower/Toughness: 1/1",
+            false,
+        )
+        .unwrap();
+        assert_eq!(
+            undeclared.card.subtypes,
+            vec![ty("skychilds", SubtypeFamily::Creature)]
         );
     })
     .unwrap();

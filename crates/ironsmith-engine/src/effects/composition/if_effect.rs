@@ -499,6 +499,17 @@ pub(super) fn predicate_matches_with_context(
         surface.action,
         players.as_deref(),
     );
+    // "When a creature is sacrificed this way": an outcome that records its
+    // actions but no sacrifice (the exile alternative of a choice) did not
+    // sacrifice anything, even though it remembers a matching object
+    // (CR 701.21a).
+    if recorded.is_none()
+        && surface.action == crate::effect::PriorEffectAction::Sacrificed
+        && outcome.instruction_result().execution_facts.iter()
+            .any(|fact| matches!(fact, ExecutionFact::ActionObjects { .. }))
+    {
+        return false;
+    }
     let Some(memories) = recorded
         .as_deref()
         .or_else(|| outcome.affected_object_memory())

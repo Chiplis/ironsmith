@@ -32687,6 +32687,28 @@ fn keyword_ladder_variant_copy_grant(
     .then_some(apply)
 }
 
+/// Whether two ladder rungs grant to the same recipients. A source-subject
+/// variant-copy rung ("this creature gains hexproof ...", Majestic Myriarch)
+/// names its recipient as the source filter; the other rungs target the
+/// source itself.
+fn keyword_ladder_same_recipients(
+    left: &crate::continuous::EffectTarget,
+    right: &crate::continuous::EffectTarget,
+) -> bool {
+    fn is_source(target: &crate::continuous::EffectTarget) -> bool {
+        match target {
+            crate::continuous::EffectTarget::Source => true,
+            crate::continuous::EffectTarget::Filter(filter) => {
+                let mut filter = filter.clone();
+                filter.zone = None;
+                filter == crate::target::ObjectFilter::source()
+            }
+            _ => false,
+        }
+    }
+    format!("{left:?}") == format!("{right:?}") || (is_source(left) && is_source(right))
+}
+
 /// Replace each whole-word occurrence of `keyword` in `text`.
 fn replace_keyword_words(text: &str, keyword: &str, replacement: &str) -> String {
     let words = text.split(' ').collect::<Vec<_>>();
@@ -32747,7 +32769,7 @@ pub(crate) fn describe_keyword_grant_same_is_true_ladder(effects: &[Effect]) -> 
             && let Some(copy) = keyword_ladder_variant_copy_grant(effect)
             && let Some(first_grant) = effects.first().and_then(keyword_ladder_member_grant)
             && format!("{:?}", copy.until) == format!("{:?}", first_grant.until)
-            && format!("{:?}", copy.target) == format!("{:?}", first_grant.target)
+            && keyword_ladder_same_recipients(&copy.target, &first_grant.target)
         {
             keywords.push(keyword);
             continue;

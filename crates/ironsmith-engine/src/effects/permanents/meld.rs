@@ -843,8 +843,12 @@ mod tests {
         assert!(
             dm.prompts
                 .iter()
-                .any(|prompt| prompt.contains("split cards in the graveyard")),
-            "destroying a melded permanent should prompt for graveyard order",
+                .any(|prompt| prompt.contains("split cards in the graveyard")
+                    // CR 404.3: one owner ordering of the whole simultaneous
+                    // graveyard batch covers the split cards.
+                    || prompt.starts_with("Order cards put into your graveyard simultaneously")),
+            "destroying a melded permanent should prompt for graveyard order: {:?}",
+            dm.prompts
         );
     }
 

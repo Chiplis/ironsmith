@@ -1592,6 +1592,7 @@ fn parse_equipment_rules_text_keeps_single_quoted_activated_grant() {
     let source_tokens = lex_line(source_text, 0).expect("equipment rules fixture should lex");
     let rules_text = ironsmith_compiler::grammar::token_definitions::parse_equipment_rules_tokens(
         &source_tokens,
+        Some("Rock"),
     )
     .expect("equipment rules shape")
     .text;

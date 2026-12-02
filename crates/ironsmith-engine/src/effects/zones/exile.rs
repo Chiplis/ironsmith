@@ -56,6 +56,19 @@ fn material_cost_filter(effect: &ExileEffect) -> Option<(&ObjectFilter, usize)> 
     Some((filter, count.min))
 }
 
+/// A chosen (non-target) exile of exactly X objects.
+fn exile_cost_x_filter(effect: &ExileEffect) -> Option<&ObjectFilter> {
+    let ChooseSpec::Object(filter) = effect.spec.base() else {
+        return None;
+    };
+    let count = effect.spec.count();
+    (!effect.spec.is_target()
+        && count.dynamic_x
+        && !count.up_to_x
+        && effect.spec.count_value().is_none_or(|value| matches!(value.unhinted(), crate::effect::Value::X)))
+        .then_some(filter)
+}
+
 fn exile_from_hand_cost_filter(effect: &ExileEffect) -> Option<(&ObjectFilter, u32)> {
     let (filter, count) = fixed_cost_filter(effect)?;
     (filter.zone == Some(Zone::Hand)).then_some((filter, count))
@@ -130,6 +143,23 @@ impl EffectExecutor for ExileEffect {
     fn result_action(&self) -> Option<crate::effect::PriorEffectAction> {
         Some(crate::effect::PriorEffectAction::Exiled)
     }
+
+    /// "Exile X cards from your graveyard" as a cost: X is announced with
+    /// the spell's other costs (CR 601.2b), even when no mana cost has X.
+    fn references_cost_x(&self) -> bool {
+        exile_cost_x_filter(self).is_some()
+    }
+
+    fn max_cost_x(
+        &self,
+        game: &GameState,
+        source: crate::ids::ObjectId,
+        controller: crate::ids::PlayerId,
+    ) -> Option<u32> {
+        let filter = exile_cost_x_filter(self)?;
+        Some(matching_cost_candidates(game, filter, source, controller).len() as u32)
+    }
+
     fn result_action_object_spec(&self) -> Option<&ChooseSpec> {
         Some(&self.spec)
     }
@@ -613,10 +643,43 @@ impl CostExecutableEffect for ExileEffect {
             }
             return Ok(());
         }
+        // "Exile X cards from your graveyard": X is announced with the
+        // other costs (CR 601.2b), so before announcement X = 0 is always a
+        // payable choice. The announced amount is checked with its context.
+        if exile_cost_x_filter(self).is_some() {
+            return if game.player(controller).is_some_and(|player| player.is_in_game()) {
+                Ok(())
+            } else {
+                Err(crate::effects::CostValidationError::Other("payer not in game".into()))
+            };
+        }
 
         Err(crate::effects::CostValidationError::Other(
             "unsupported exile cost".to_string(),
         ))
+    }
+
+    fn can_execute_as_cost_with_context(
+        &self,
+        game: &GameState,
+        ctx: &mut ExecutionContext,
+        reason: crate::costs::PaymentReason,
+    ) -> Result<(), crate::effects::CostValidationError> {
+        if let Some(filter) = exile_cost_x_filter(self)
+            && material_cost_filter(self).is_none()
+            && let Some(x) = ctx.x_value
+        {
+            if matching_cost_candidates(game, filter, ctx.source, ctx.controller).len() < x as usize {
+                return Err(crate::effects::CostValidationError::NotEnoughCards);
+            }
+        }
+        CostExecutableEffect::can_execute_as_cost_with_reason(
+            self,
+            game,
+            ctx.source,
+            ctx.controller,
+            reason,
+        )
     }
 }
 #[cfg(test)]

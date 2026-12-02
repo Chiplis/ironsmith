@@ -41,7 +41,7 @@ impl GameState {
     /// Fail-safe prefilter for `library_top_is_publicly_revealed`: false only
     /// when no battlefield permanent prints either top-of-library reveal
     /// ability and no continuous effect could grant, copy or rewrite one in.
-    fn library_top_reveal_sources_may_exist(&self) -> bool {
+    pub(super) fn library_top_reveal_sources_may_exist(&self) -> bool {
         use crate::static_abilities::StaticAbilityId as Id;
         const REVEALS: [Id; 2] = [Id::AllPlayersLookAtTopCardsOfLibraries, Id::AllPlayersLookAtYourTopLibraryCard];
         let printed = self.battlefield.iter().any(|source| self.object(*source).is_some_and(|object| {

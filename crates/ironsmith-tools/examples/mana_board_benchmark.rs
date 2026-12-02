@@ -291,7 +291,7 @@ fn main() {
                 );
                 assert_eq!(
                     actual,
-                    1 + cubs as u32,
+                    1 + cubs as u64,
                     "each Cub must add green when the creature land is tapped"
                 );
                 emit(

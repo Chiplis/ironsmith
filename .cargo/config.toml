@@ -2,7 +2,6 @@
 jobs = 8
 # Keep incremental artifacts from growing independently in every worktree.
 incremental = false
-rustc-wrapper = "scripts/rustc-cache.sh"
 
 [env]
 # Unoptimized native test suites need room for large session/checkpoint fixtures.

@@ -108,7 +108,7 @@ fn actual_crystal_lion_chooses_counter_or_treasure_without_targeting() {
   let mut dm=play::Script{decline,..Default::default()};let mut ctx=EffectContext::new(source,A,&mut dm);
   for effect in trigger.effects.all_effects(){execute_effect(&mut game,effect,&mut ctx).unwrap();}
   assert_eq!(game.counter_count(source,ironsmith::CounterType::PlusOnePlusOne),u32::from(!decline));
-  assert_eq!(game.battlefield.iter().filter(|id|game.object(**id).unwrap().name.as_ref()=="Treasure").count(),usize::from(decline));
+  assert_eq!(game.battlefield.iter().filter(|id|game.object(**id).unwrap().name.as_ref()=="Treasure Token").count(),usize::from(decline));
  }}
 }
 #[test]
@@ -120,7 +120,7 @@ fn actual_voidform_source_exile_cost_preserves_both_crystallize_actions_and_mill
   play::activate(&mut game,source,play::activated_at(&definition,0),&mut play::Script{decline:true,..Default::default()});
   assert_eq!(game.object(game.find_object_by_stable_id(stable).unwrap()).unwrap().zone,Zone::Exile);assert_eq!(game.player(A).unwrap().mana_pool.total(),0);
   play::resolve_all(&mut game,&mut play::Script{decline:true,..Default::default()});
-  assert_eq!(game.battlefield.iter().filter(|id|game.object(**id).unwrap().name.as_ref()=="Treasure").count(),2);
+  assert_eq!(game.battlefield.iter().filter(|id|game.object(**id).unwrap().name.as_ref()=="Treasure Token").count(),2);
   assert_eq!(game.player(A).unwrap().graveyard.len(),2);assert_eq!(game.player(A).unwrap().library.len(),1);
  }
 }

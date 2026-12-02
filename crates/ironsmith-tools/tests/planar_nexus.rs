@@ -40,7 +40,12 @@ fn battlefield_nexus() -> (GameState, ironsmith::ObjectId) {
 fn has_every_nonbasic_land_type_and_no_basic_type() {
     let (game, nexus) = battlefield_nexus();
     let subtypes = game.calculated_subtypes(nexus);
-    for nonbasic in Subtype::nonbasic_land_types() {
+    // The official nonbasic land types; custom-set vocabulary such as
+    // Satrapy is not part of "every nonbasic land type".
+    for nonbasic in Subtype::nonbasic_land_types()
+        .iter()
+        .filter(|subtype| !subtype.is_custom_vocabulary())
+    {
         assert!(
             subtypes.contains(nonbasic),
             "missing {nonbasic:?}: {subtypes:?}"

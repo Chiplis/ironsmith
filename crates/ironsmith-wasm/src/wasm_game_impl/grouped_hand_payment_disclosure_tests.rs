@@ -133,6 +133,14 @@ fn payment_disclosure_group_costs_reject_invalid_groups_before_commit_then_pay_e
             if matches!(wasm.pending_decision, Some(DecisionContext::Priority(_))) {
                 break;
             }
+            // CR 404.3: the discarded cards' owner orders that simultaneous
+            // graveyard batch.
+            if let Some(DecisionContext::Order(order)) = wasm.pending_decision.as_ref() {
+                let order = (0..order.items.len()).collect();
+                disclosure_command(&mut wasm, UiCommand::SelectOptions { option_indices: order })
+                    .unwrap();
+                continue;
+            }
             let Some(DecisionContext::SelectObjects(objects)) = wasm.pending_decision.as_ref()
             else {
                 panic!(

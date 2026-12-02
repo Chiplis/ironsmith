@@ -35,7 +35,9 @@ fn storm_of_souls_returns_creatures_as_flying_spirits() {
         let debug = format!("{definition:?}");
         assert!(debug.contains("Spirit"), "{debug}");
         assert!(debug.contains("Flying"), "{debug}");
-        assert!(debug.contains("Fixed(1)"), "{debug}");
+        // The returned cards enter as 1/1s: a typed entry rider on the
+        // return (base power and toughness), not a post-entry P/T layer.
+        assert!(debug.contains("base_power_toughness: Some((1, 1))"), "{debug}");
         // The animation names the returned cards, not every creature.
         assert!(debug.contains("Tagged"), "{debug}");
     }

@@ -3877,7 +3877,6 @@ mod draw_scalar_tests {
     use crate::effects::helpers::value_eval::{self, EvaluationContext};
     use crate::filter::PlayerFilter;
     use crate::ids::CardId;
-    use crate::static_ability_processor::StaticEffectDiscoveryError;
 
     fn fixture() -> (GameState, ObjectId, PlayerId, PlayerId) {
         let mut game = GameState::new(vec!["Alice".into(), "Bob".into()], 20);

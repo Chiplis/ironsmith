@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { automaticHandRevealCommand } from '../src/lib/automatic-hand-reveal.js';
+import { automaticHandRevealCommand, verifiedConsultRevealCommand } from '../src/lib/automatic-hand-reveal.js';
 
 function fixture() {
   return { perspective: 1, decision: { kind: 'select_objects', player: 1,
@@ -27,5 +27,33 @@ test('other seats, optional reveals, actual selections, and invalid sets stay ma
   ]) {
     const state = fixture(); change(state);
     assert.equal(automaticHandRevealCommand(state), null);
+  }
+});
+
+function consultFixture() {
+  return { perspective: 0,
+    verified_consult: { step: 'reveal_prefix', suggested_count: 3, peeked: true },
+    decision: { kind: 'select_objects', player: 0, automatic_public_reveal: false,
+      reveal_policy: 'public', min: 1, max: 6,
+      candidates: Array.from({ length: 6 }, (_, i) => ({ id: i + 20, legal: true })) } };
+}
+test('a batched consultation submits the suggested run from the top', () => {
+  assert.deepEqual(verifiedConsultRevealCommand(consultFixture()), {
+    type: 'select_objects', object_ids: [20, 21, 22],
+  });
+});
+test('a consultation stays manual for other seats and malformed suggestions', () => {
+  for (const change of [
+    s => { s.perspective = 1; },
+    s => { s.verified_consult = null; },
+    s => { s.verified_consult.step = 'peek_offer'; },
+    s => { s.verified_consult.suggested_count = 0; },
+    s => { s.verified_consult.suggested_count = 7; },
+    s => { s.decision.max = 2; },
+    s => { s.decision.reveal_policy = 'none'; },
+    s => { s.decision.candidates[1].id = 20; },
+  ]) {
+    const state = consultFixture(); change(state);
+    assert.equal(verifiedConsultRevealCommand(state), null);
   }
 });

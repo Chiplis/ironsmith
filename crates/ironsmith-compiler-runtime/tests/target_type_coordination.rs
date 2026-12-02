@@ -26,11 +26,18 @@ fn return_program(definition: &CardDefinition) -> &ResolutionProgram {
     })
 }
 
-fn find_return(
-    effect: &ironsmith::effect::Effect,
-) -> Option<ReturnFromGraveyardToBattlefieldEffect> {
+/// The executable graveyard-to-battlefield return. The returned object's
+/// animation is now a typed entry rider, so the return lowers to the generic
+/// battlefield move (with its entry counters and target) rather than the
+/// dedicated return effect.
+fn find_return(effect: &ironsmith::effect::Effect) -> Option<(ChooseSpec, Vec<ironsmith_core::BattlefieldEntryCounterSpec>)> {
     if let Some(returned) = effect.downcast_ref::<ReturnFromGraveyardToBattlefieldEffect>() {
-        return Some(returned.clone());
+        return Some((returned.target.clone(), returned.enters_with_counters.clone()));
+    }
+    if let Some(moved) = effect.downcast_ref::<ironsmith::effects::MoveToZoneEffect>()
+        && moved.zone == Zone::Battlefield
+    {
+        return Some((moved.target.clone(), moved.enters_with_counters.clone()));
     }
     let mut found = None;
     effect.visit_child_effects(&mut |child| {
@@ -60,13 +67,13 @@ fn qualified_union_cards_preserve_return_filter_and_entry_counters() {
         let definition = compile_to_runtime_definition(name, text, false).unwrap_or_else(|error| {
             panic!("{name} must compile through the public pipeline: {error}")
         });
-        let returned = return_program(&definition)
+        let (returned_target, returned_counters) = return_program(&definition)
             .flattened_default_effects()
             .iter()
             .find_map(find_return)
-            .expect("one graveyard return remains executable");
-        let ChooseSpec::Object(filter) = returned.target.base() else {
-            panic!("{name}: expected an object union: {returned:#?}");
+            .unwrap_or_else(|| panic!("one graveyard return remains executable: {:?}", return_program(&definition).flattened_default_effects()));
+        let ChooseSpec::Object(filter) = returned_target.base() else {
+            panic!("{name}: expected an object union: {returned_target:#?}");
         };
         assert_eq!(filter.zone, Some(Zone::Graveyard), "{name}");
         assert_eq!(filter.owner, Some(PlayerFilter::You), "{name}");
@@ -87,8 +94,8 @@ fn qualified_union_cards_preserve_return_filter_and_entry_counters() {
                 assert!(branch.excluded_subtypes.is_empty());
             }
         }
-        let [counter] = returned.enters_with_counters.as_slice() else {
-            panic!("entry counters must be fused into the return: {returned:#?}");
+        let [counter] = returned_counters.as_slice() else {
+            panic!("entry counters must be fused into the return: {returned_counters:#?}");
         };
         assert_eq!(
             counter.counter_type,
@@ -106,8 +113,8 @@ fn qualified_union_cards_preserve_return_filter_and_entry_counters() {
                 &ironsmith::effect::Value::X
             }
         );
-        assert_eq!(returned.target.count().min, if serial { 0 } else { 1 });
-        assert_eq!(returned.target.count().max, Some(1));
+        assert_eq!(returned_target.count().min, if serial { 0 } else { 1 });
+        assert_eq!(returned_target.count().max, Some(1));
     }
 }
 

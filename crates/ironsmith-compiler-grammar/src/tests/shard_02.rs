@@ -2609,13 +2609,18 @@ pub(super) fn dance_of_the_manse_strict_parser_lowers_returned_permanent_animati
         )
         .expect("Dance of the Manse should parse strictly");
 
-    let debug = format!("{def:#?}");
+    // The X-gated animation is an entry characteristic of the returned
+    // permanents (they enter as 4/4 creatures), carried by the return's typed
+    // entry rider rather than a post-entry continuous effect.
+    let debug = format!("{def:?}");
     assert!(
-        debug.contains("ReturnFromGraveyardToBattlefieldEffect")
-            && debug.contains("XValueAtLeast")
-            && debug.contains("ApplyContinuousEffect")
-            && debug.contains("AddCardTypes")
-            && debug.contains("SetPowerToughness"),
+        debug.contains("MoveToZoneEffect")
+            && debug.contains("zone: Some(Graveyard)")
+            && debug.contains("zone: Battlefield")
+            && debug.contains("entry_type_changes: Some(BattlefieldEntryTypeChanges")
+            && debug.contains("base_power_toughness: Some((4, 4))")
+            && debug.contains("minimum_x: Some(6)")
+            && debug.contains("added_card_types: [Creature]"),
         "expected Dance of the Manse to return cards and conditionally animate returned permanents, got {debug}"
     );
 }

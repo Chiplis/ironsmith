@@ -2,6 +2,7 @@ import { zonePreviewLayout as placeZonePreview } from "@/lib/zone-preview-layout
 import { classifyViewport } from "@/lib/viewport-layout";
 import { placeCardPreview } from "@/lib/card-preview-placement";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useFieldHoverDwell } from "@/lib/field-hover-dwell";
 import { manaPaymentActionMap, manaPaymentFrameActions, manaActivationCommand } from "@/lib/mana-payment-actions";
 import { useManaPaymentEditor } from "@/context/ManaPaymentEditorContext.shared";
@@ -808,5 +809,51 @@ function CardPreviewSurface({
       ) : null}
       </ComicTooltipHostVisible.Provider>
     </aside>
+  );
+}
+
+// The frame of a card known only by name, beside the zone menu that listed
+// it. A library card whose slot this viewer cannot know stands for no object
+// in the game, so it has nothing to activate or target: the frame is for
+// reading, and closes on Escape or a press anywhere outside it.
+export function NamedCardPreview({ name, anchorRect, onClose }) {
+  const shellRef = useRef(null);
+  const [size, setSize] = useState(FALLBACK_SIZE);
+  useLayoutEffect(() => {
+    const shell = shellRef.current;
+    if (!shell) return;
+    const saved = shell.style.cssText;
+    shell.style.removeProperty("height");
+    shell.style.removeProperty("width");
+    shell.style.removeProperty("max-height");
+    const style = getComputedStyle(shell);
+    const width = Number.parseFloat(style.width), height = Number.parseFloat(style.height);
+    shell.style.cssText = saved;
+    if (width > 0 && height > 0) {
+      setSize(previous => previous.width === width && previous.height === height ? previous : { width, height });
+    }
+  }, []);
+  useEffect(() => {
+    const close = (event) => {
+      if (event.type === "keydown" ? event.key !== "Escape" : shellRef.current?.contains(event.target)) return;
+      onClose();
+    };
+    document.addEventListener("pointerdown", close, true);
+    document.addEventListener("keydown", close, true);
+    window.addEventListener("resize", onClose);
+    return () => {
+      document.removeEventListener("pointerdown", close, true);
+      document.removeEventListener("keydown", close, true);
+      window.removeEventListener("resize", onClose);
+    };
+  }, [onClose]);
+  const position = zonePreviewLayout(anchorRect, size);
+  return createPortal(
+    <aside ref={shellRef} className="floating-card-preview" data-card-hover-preview="true" data-named-card-preview={name}
+      data-visible="true" data-locked="true" data-stack-preview="false" data-placement="below-decision" data-interactive="false"
+      style={{ ...(position || { visibility: "hidden" }), transform: "none" }}>
+      <FaceDownIdentityFrame name={name} label={null} />
+    </aside>,
+    document.body,
   );
 }

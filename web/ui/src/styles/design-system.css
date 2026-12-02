@@ -8193,6 +8193,14 @@ html[data-hand-pointer-suspended="true"] * {
 .battlefield-human-decision-panel .decision-target-option.has-quick-submit > .decision-option-row {
   padding-left: 84px !important;
 }
+/* A color choice shows one mana symbol per row: center it in the whole row,
+   mirroring the Submit gutter so the symbol never shifts when Submit appears. */
+.decision-option-row:has(.decision-option-color-symbol) {
+  justify-content: center !important;
+}
+.decision-target-option.has-quick-submit > .decision-option-row:has(.decision-option-color-symbol) {
+  padding-right: 84px !important;
+}
 .decision-target-quick-submit.decision-target-quick-submit {
   position: absolute;
   left: 4px;

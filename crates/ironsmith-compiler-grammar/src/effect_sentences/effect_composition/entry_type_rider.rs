@@ -266,6 +266,11 @@ fn attach_to_arrival(
             subject,
         }) = effect
         {
+            // "Return each creature card ..." keeps its set quantifier: the
+            // move covers every matching card, not one chosen card.
+            let each = matches!(target, TargetAst::Object(filter, None, None)
+                if filter.union_surface.set_quantifier()
+                    == Some(ironsmith_core::SetQuantifierSurface::Each));
             let mut movement = EffectAst::subject_verb_move_to_zone(
                 target.clone(),
                 Zone::Battlefield,
@@ -277,11 +282,13 @@ fn attach_to_arrival(
             if let EffectAst::SubjectVerb(movement) = &mut movement {
                 movement.subject = subject.clone();
                 if let SubjectVerbActionAst::ZoneMoves(ZoneMoveActionAst::MoveToZone {
+                    all,
                     verb_surface,
                     target_reference_surface: reference,
                     ..
                 }) = &mut movement.action
                 {
+                    *all |= each;
                     *verb_surface = ironsmith_core::MoveToZoneVerbSurface::Return;
                     *reference = target_reference_surface.clone();
                 }

@@ -20,7 +20,7 @@ test('payment stays between the hand and piles and below opponent cards even whe
   assert.ok(position.left >= 1600 - handSideReserve(1600) + 16);
   assert.ok(position.left + position.maxWidth <= 1510 - 12);
   assert.ok(position.top >= 220 + 12);
-  assert.equal(position.maxHeight, 900 - 16 - 232);
+  assert.equal(position.maxHeight, 900 - 232);
   assert.deepEqual(anchorManaPaymentDock({ viewportWidth:1600, viewportHeight:900, dockHeight:30, protectedZones:[{left:1510}], opponentCardBottom:220 }), position, 'calculated contents cannot move or resize the payment panel');
 });
 
@@ -101,9 +101,9 @@ test("decision width uses the gap after the hand and reserves zones at every hei
     assert.equal(position.maxWidth, 256);
     assert.equal(position.left, 1082);
     assert.ok(position.left + position.maxWidth <= 1338);
-    assert.equal(position.maxHeight, 836);
+    assert.equal(position.maxHeight, 852);
     assert.ok(position.top >= 48);
-    assert.equal(position.top + Math.min(dockHeight, position.maxHeight), 884);
+    assert.equal(position.top + Math.min(dockHeight, position.maxHeight), 900);
   }
 });
 
@@ -151,6 +151,6 @@ test("bottom-aligned zone icons do not clip menus or set their height budget", (
     dockHeight: 2000, handRight: 1200, contentTop: 564,
     protectedZones: [{ left: 1540, top: 959, right: 1591, bottom: 1066 }] });
   assert.equal(position.top, 564);
-  assert.equal(position.maxHeight, 520);
+  assert.equal(position.maxHeight, 536);
   assert.ok(position.left + position.maxWidth <= 1528);
 });
