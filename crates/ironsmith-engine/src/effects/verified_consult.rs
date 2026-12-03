@@ -260,8 +260,9 @@ impl DecisionSpec for PeekOfferSpec {
     }
 
     fn default_response(&self, _strategy: FallbackStrategy) -> bool {
-        // Automated players keep the card-by-card flow.
-        false
+        // Accepting loses a few hundred milliseconds on a short reveal and
+        // saves seconds on a long one; the owner's client accepts unasked.
+        true
     }
 
     fn build_context(

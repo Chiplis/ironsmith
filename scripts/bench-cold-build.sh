@@ -314,7 +314,8 @@ for ((run_number = 1; run_number <= RUNS; run_number += 1)); do
   started_epoch="$(date +%s)"
   export CARGO_TARGET_DIR="$run_target"
   export CARGO_INCREMENTAL=0
-  unset RUSTC_WRAPPER CARGO_BUILD_RUSTC_WRAPPER SCCACHE_DIR
+  unset RUSTC_WRAPPER CARGO_BUILD_RUSTC_WRAPPER KACHE_CACHE_DIR
+  export KACHE_DISABLED=1
   # An empty override disables the wrapper configured in .cargo/config.toml.
   export RUSTC_WRAPPER=
 

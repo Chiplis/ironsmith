@@ -1,5 +1,9 @@
 import { useEffect, useRef } from 'react';
-import { automaticHandRevealCommand, verifiedConsultRevealCommand } from '@/lib/automatic-hand-reveal';
+import {
+  automaticHandRevealCommand,
+  verifiedConsultPeekCommand,
+  verifiedConsultRevealCommand,
+} from '@/lib/automatic-hand-reveal';
 import { decisionKey } from '@/lib/decision-key';
 
 export function useAutomaticHandReveal({ state, stateRef, dispatch, isBlocked }) {
@@ -7,8 +11,10 @@ export function useAutomaticHandReveal({ state, stateRef, dispatch, isBlocked })
   const inFlight = useRef(false);
   useEffect(() => {
     const handCommand = automaticHandRevealCommand(state);
-    const command = handCommand || verifiedConsultRevealCommand(state);
-    const label = handCommand ? 'Reveal hand' : 'Reveal consulted cards';
+    const peekCommand = handCommand ? null : verifiedConsultPeekCommand(state);
+    const command = handCommand || peekCommand || verifiedConsultRevealCommand(state);
+    const label = handCommand ? 'Reveal hand'
+      : peekCommand ? 'Look through library' : 'Reveal consulted cards';
     if (!command) {
       sent.current = null;
       return;

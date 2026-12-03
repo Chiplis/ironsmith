@@ -1322,6 +1322,8 @@ impl SnapshotJsEncodingCache {
         )?;
         self.set_serde(&object, "viewed_cards", &snapshot.viewed_cards)?;
         self.set_serde(&object, "decision", &snapshot.decision)?;
+        // The owner client answers batched-consult prompts from this hint.
+        self.set_serde(&object, "verified_consult", &snapshot.verified_consult)?;
         // Flattened payment-editor fields serialize through Serde's map path.
         // Keep the public snapshot field a plain object like all other UI views.
         let payment = snapshot
@@ -4253,6 +4255,27 @@ fn zone_label(zone: Zone) -> String {
 mod tests {
     use super::*;
     use crate::describe_action;
+
+    /// `uiState()` goes through the hand-written wasm32 encoder, not serde, so
+    /// a new `GameSnapshot` field is invisible to the browser until it is
+    /// added there (the consult hint was lost this way).
+    #[test]
+    fn js_snapshot_encoder_writes_every_snapshot_field() {
+        let source = include_str!("ui_snapshot.rs");
+        let start = source.find("pub(super) struct GameSnapshot {").expect("snapshot struct");
+        let body = &source[start..start + source[start..].find("\n}\n").expect("struct end")];
+        let encoder_start = source.find("fn encode_snapshot(").expect("encoder");
+        let encoder = &source[encoder_start..source.find("fn encode_players(").expect("encoder end")];
+        // Not read by the UI.
+        let unencoded = ["subgame_depth", "subgame_starting_procedure_pending"];
+        let missing: Vec<&str> = body
+            .lines()
+            .filter_map(|line| line.trim().strip_prefix("pub(super) "))
+            .filter_map(|line| line.split_once(':').map(|(name, _)| name.trim()))
+            .filter(|name| !unencoded.contains(name) && !encoder.contains(&format!("\"{name}\"")))
+            .collect();
+        assert!(missing.is_empty(), "encode_snapshot does not write: {missing:?}");
+    }
     use ironsmith::ability::{Ability, AbilityKind};
     use ironsmith::alternative_cast::AlternativeCastingMethod;
     use ironsmith::card::{Card, CardBuilder, PowerToughness};

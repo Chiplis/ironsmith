@@ -11,11 +11,15 @@ import subprocess
 import tomllib
 
 
+LEGACY_WRAPPER = "scripts/rustc-cache.sh"
+
+
 def configure(text):
-    """Preserve unrelated settings; refuse to replace another compiler wrapper."""
+    """Preserve unrelated settings; drop the legacy sccache wrapper so the global
+    kache wrapper from `kache init` applies; keep incremental off."""
     parsed = tomllib.loads(text)
     wrapper = parsed.get("build", {}).get("rustc-wrapper")
-    if wrapper not in (None, "", "scripts/rustc-cache.sh"):
+    if wrapper not in (None, "", LEGACY_WRAPPER):
         raise ValueError(f"existing rustc-wrapper {wrapper!r}; reconcile it manually")
     if not re.search(r"(?m)^\[build\]\s*$", text):
         text += "\n[build]\n"
@@ -23,18 +27,16 @@ def configure(text):
     start = match.end()
     following = re.search(r"(?m)^\[", text[start:])
     end = start + following.start() if following else len(text)
-    section = text[start:end]
-    for key, value in (("incremental", "false"), ("rustc-wrapper", '"scripts/rustc-cache.sh"')):
-        pattern = rf"(?m)^{re.escape(key)}\s*=.*$"
-        setting = f"{key} = {value}"
-        if re.search(pattern, section):
-            section = re.sub(pattern, setting, section)
-        else:
-            section = "\n" + setting + section
+    section = re.sub(r"(?m)^rustc-wrapper\s*=.*\n?", "", text[start:end])
+    pattern = r"(?m)^incremental\s*=.*$"
+    if re.search(pattern, section):
+        section = re.sub(pattern, "incremental = false", section)
+    else:
+        section = "\nincremental = false" + section
     result = text[:start] + section.rstrip() + "\n\n" + text[end:]
     updated = tomllib.loads(result)["build"]
     assert updated["incremental"] is False
-    assert updated["rustc-wrapper"] == "scripts/rustc-cache.sh"
+    assert "rustc-wrapper" not in updated
     return result
 
 
@@ -59,7 +61,6 @@ def main():
     roots = [Path(line.removeprefix("worktree ")) for line in records if line.startswith("worktree ")]
     roots = [p for p in roots if p == primary or
              (p.parent == primary.parent and p.name.startswith(primary.name + "-"))]
-    wrapper = (root / "scripts/rustc-cache.sh").read_bytes()
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     backup = primary / "target/cache-setup-backups" / stamp
     # Validate every destination before writing any of them.
@@ -80,20 +81,14 @@ def main():
         print(f"{'Configuring' if args.apply else 'Would configure'} {path}")
         if not args.apply:
             continue
-        script = path / "scripts/rustc-cache.sh"
-        if original != updated or not script.exists() or script.read_bytes() != wrapper:
+        if original != updated:
             saved = backup / hashlib.sha256(str(path).encode()).hexdigest()[:16]
             saved.mkdir(parents=True)
             (saved / "worktree.txt").write_text(str(path) + "\n")
             if config.exists():
                 shutil.copy2(config, saved / "config.toml")
-            if script.exists():
-                shutil.copy2(script, saved / "rustc-cache.sh")
             config.parent.mkdir(parents=True, exist_ok=True)
             config.write_text(updated)
-            script.parent.mkdir(parents=True, exist_ok=True)
-            script.write_bytes(wrapper)
-            script.chmod(0o755)
     if args.apply:
         print(f"Configured {len(pending)} worktrees. Backups (if changed): {backup}")
     if args.clean_incremental:

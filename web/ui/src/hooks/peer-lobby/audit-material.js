@@ -43,6 +43,7 @@ import {
   selectObjectCandidateRevealPolicy,
   shuffleProofMatchesRequirement,
   useCallback,
+  useRef,
   verifyAuditPayload,
   verifyCardOpeningAgainstManifest,
   wasmObjectIdArg,
@@ -60,6 +61,8 @@ import {
   ziffleOriginAnchorFromOpening,
   assertZiffleOpeningOriginMatchesMetadata,
 } from "./shared.js";
+
+const INSPECTOR_PREVIEW_INTERVAL_MS = 250;
 
 export function usePeerLobbyAuditMaterial(base, servicesRef) {
   const { auditStateHashRef, gameRef, initialPublicCheckpointHashRef, localRevealedOpeningsRef, matchStartPayloadRef, multiplayerRef, setState, stateRef, verifiedAuditOpeningsRef } = base;
@@ -3576,9 +3579,35 @@ export function usePeerLobbyAuditMaterial(base, servicesRef) {
     }
   }, [auditEncryptionPublicKeyForPlayer, currentAuditMatchId, localRevealedOpeningForRequirement]);
 
+  // Each preview re-renders the whole table and republishes the verified
+  // view, so a long reveal shows at most one card per interval (the latest).
+  const inspectorPreviewRef = useRef({ pending: null, timer: null, lastAt: -Infinity });
   function previewAuditOpeningInInspector(opening, latestState = null, options = {}) {
     if (options.previewInspector === false) return;
     if (!opening || !opening.card) return;
+    const preview = inspectorPreviewRef.current;
+    preview.pending = { opening, latestState, options };
+    if (preview.timer != null) return;
+    const wait = INSPECTOR_PREVIEW_INTERVAL_MS - (performance.now() - preview.lastAt);
+    if (wait <= 0) {
+      flushInspectorPreview();
+      return;
+    }
+    preview.timer = setTimeout(() => {
+      preview.timer = null;
+      // A preview left over from a finished action would hide its result.
+      if (multiplayerRef.current.peerWait) flushInspectorPreview();
+      else preview.pending = null;
+    }, wait);
+  }
+
+  function flushInspectorPreview() {
+    const preview = inspectorPreviewRef.current;
+    const pending = preview.pending;
+    preview.pending = null;
+    if (!pending) return;
+    preview.lastAt = performance.now();
+    const { opening, latestState, options } = pending;
     const viewedCards =
       latestState?.viewed_cards
       || latestState?.active_viewed_cards

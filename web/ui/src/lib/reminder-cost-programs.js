@@ -1,5 +1,17 @@
 // An explicitly declared effect program may be paid as one bounded cost.
 import { parseParameterDeclaration, bindReminderParameters } from './reminder-costs.js';
+// A bound program's ';'-separated steps as one Oracle cost phrase: "sacrifice
+// a creature and discard a card" inside a sentence, "Sacrifice a creature,
+// Discard a card" as an activation cost.
+const steps=program=>program.split(';').map(step=>step.trim()).filter(Boolean);
+const lowerFirst=step=>step.replace(/^[A-Z](?=[a-z])/,letter=>letter.toLowerCase());
+const upperFirst=step=>step.replace(/^[a-z]/,letter=>letter.toUpperCase());
+function costPhrase(program,{activation=false}={}){
+ const parts=steps(program);
+ if(activation)return parts.map(upperFirst).join(', ');
+ const lowered=parts.map(lowerFirst);
+ return lowered.length<3?lowered.join(' and '):`${lowered.slice(0,-1).join(', ')}, and ${lowered.at(-1)}`;
+}
 const escape=value=>String(value).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 const outsideQuotation=(text,offset)=>(text.slice(0,offset).match(/["“”]/g)||[]).length%2===0;
 export function expandCostProgramDeclarations(text,definition){
@@ -19,7 +31,7 @@ export function expandCostProgramDeclarations(text,definition){
   const values=parseParameterDeclaration(definition.reminder,definition.keyword,original,definition.template);
   if(!values)return original;
   const program=bindReminderParameters(definition.expansion,definition.keyword,values).trim().replace(/[.!?]+$/,'').replace(/[.!?]/g,';');
-  return `Pay the cost "${program}"`;
+  return costPhrase(program,{activation:activation&&!additional&&!resolvingOptional});
  });
 }
 export function costProgramReferences(text,definition){
@@ -35,8 +47,6 @@ export function costProgramReferences(text,definition){
    return `${space}${intro} you perform the ${label} action with an amount of ${amount} or more${qualifier||''},${body.split(/("[^"\n]*"|“[^”\n]*”)/g).map((part,index)=>index%2?part:part.replace(/\bthat number(?:[ \t]+of)?\b/gi,'that many')).join('')}`;
   });
  }
- const additional=[...result.matchAll(/As an additional cost to cast this spell, you may pay the cost "[^"\n]+"/gi)];
- if(additional.length!==1)return result;
  const optional=result.match(/As an additional cost to cast this spell, you may\b/gi)||[];
  if(optional.length!==1)return result;
  for(const reference of definition.paymentReferences||[]){
@@ -63,10 +73,8 @@ export function expandLocalChoiceCountPrograms(text,definition){
  });
 }
 
-function resolvedPaymentProgram(definition,program){
- const payment=`You may pay the cost "${program}"`;
- const label=definition.forms?.eventLabel;
- return label ? `Perform the ${label} action with objects chosen this way if the following cost is paid: ${payment}` : payment;
+function resolvedPaymentProgram(_definition,program){
+ return `You may ${costPhrase(program)}`;
 }
 function expandResolvingReceiptPrograms(text,definition){
  if(!definition.forms?.eventLabel)return text;

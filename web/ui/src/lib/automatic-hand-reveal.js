@@ -41,3 +41,17 @@ export function verifiedConsultRevealCommand(state) {
       || new Set(ids).size !== ids.length) return null;
   return { type: 'select_objects', object_ids: ids };
 }
+
+// The peek offer of a batched Verified-mode consultation. Accepting costs at
+// most a few hundred milliseconds on a short reveal and saves seconds on a
+// long one, and the answer depends on nothing private, so the library owner's
+// client always accepts without asking.
+export function verifiedConsultPeekCommand(state) {
+  const decision = state?.decision;
+  if (state?.game_over || decision?.kind !== 'select_options'
+      || state?.verified_consult?.step !== 'peek_offer'
+      || state?.perspective == null || decision.player == null
+      || String(decision.player) !== String(state.perspective)) return null;
+  const yes = (decision.options || []).find(option => option.index === 1 && option.legal !== false);
+  return yes ? { type: 'select_options', option_indices: [1] } : null;
+}

@@ -19,6 +19,7 @@ from stream_scryfall_blocks import (
     has_digital_only_oracle_marker,
     is_non_paper_print,
     is_non_playable,
+    iter_cards,
 )
 
 
@@ -33,7 +34,15 @@ DUNGEON_SOURCE_PATH = ROOT / "crates" / "ironsmith-card-source" / "data" / "dung
 FRONTEND_CARD_ASSET_VERSION = 1
 
 
-def iter_registry_cards(db_path: Path):
+def current_print_names(cards_file: Path) -> dict[str, set[str]]:
+    names: dict[str, set[str]] = {}
+    for card in iter_cards(cards_file):
+        if card.get("id") and card.get("name"):
+            names.setdefault(card["id"], set()).add(card["name"])
+    return names
+
+
+def iter_registry_cards(db_path: Path, print_names: dict[str, set[str]] | None = None):
     conn = sqlite3.connect(db_path)
     try:
         seen_any = False
@@ -41,7 +50,12 @@ def iter_registry_cards(db_path: Path):
             "SELECT raw_card_json FROM registry_card ORDER BY card_name COLLATE NOCASE ASC"
         ):
             seen_any = True
-            yield json.loads(raw_card_json)
+            card = json.loads(raw_card_json)
+            # The history database keeps provisional names after a printing
+            # receives its Oracle name. Only its current name is a card choice.
+            current_names = (print_names or {}).get(card.get("id"))
+            if current_names is None or card.get("name") in current_names:
+                yield card
         if not seen_any:
             raise RuntimeError(
                 f"[generate_baked_registry] no registry_card rows found in {db_path}; run sync_registry_db first"
@@ -135,12 +149,14 @@ def frontend_card_route_key(name: str) -> str:
         char for char in normalized if not unicodedata.combining(char)
     )
     slug = re.sub(r"[^a-z0-9_]+", "-", without_marks).strip("-")
-    return slug or "card"
+    # A doubled hyphen cannot occur in a normalized name. Reserve index.json for the manifest.
+    return "index--card" if slug == "index" else slug or "card"
 
 
 def collect_unique_blocks(
     db_path: Path,
     semantic_scores: Dict[str, float],
+    print_names: dict[str, set[str]] | None = None,
 ) -> Tuple[
     Dict[str, SingleEntry], List[FlipPair], List[FlipPair], List[SplitPair], List[AliasEntry]
 ]:
@@ -269,7 +285,7 @@ def collect_unique_blocks(
                 continue
             maybe_register_alias(face.get("printed_name"), canonical)
 
-    for card in iter_registry_cards(db_path):
+    for card in iter_registry_cards(db_path, print_names):
         oracle_text = card_oracle_text(card)
         if (
             oracle_text
@@ -1810,6 +1826,11 @@ def parse_args() -> argparse.Namespace:
         help="Path to the registry SQLite DB",
     )
     parser.add_argument(
+        "--cards",
+        type=Path,
+        help="Current Scryfall bulk file used to resolve renamed printings",
+    )
+    parser.add_argument(
         "--frontend-cards-dir",
         dest="frontend_cards_dir",
         default=None,
@@ -1827,7 +1848,8 @@ def main() -> None:
             f"[generate_baked_registry] registry DB not found: {db_path}"
         )
     semantic_scores = load_latest_semantic_scores(db_path)
-    cards, flips, prepares, splits, aliases = collect_unique_blocks(db_path, semantic_scores)
+    print_names = current_print_names(args.cards) if args.cards is not None else None
+    cards, flips, prepares, splits, aliases = collect_unique_blocks(db_path, semantic_scores, print_names)
     write_generated_source(cards, flips, splits, aliases, output_path)
     if args.frontend_cards_dir:
         write_frontend_card_assets(

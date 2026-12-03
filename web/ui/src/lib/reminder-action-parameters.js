@@ -204,7 +204,8 @@ export function expandActionParameterDeclarations(text, definition, sourceName =
     // Quantified bodies stay inside one participant's scope. A multi-sentence
     // body needs a native scope boundary before it can be repeated safely.
     if (quantified && /[.!?;\n]/.test(body)) return original;
-    const optionalPayment = /^You may pay the cost ["“]/i.test(body);
+    // An optional payment body: "You may <cost>. If you do, ...".
+    const optionalPayment = /^You may (?!do the following\b)[^.]+\.\s*If you do\b/i.test(body);
     // A subject-result pronoun belongs to this declared payment, inside the
     // same bound recipient scope. Declining payment cannot become completion
     // merely because an enclosing 'may have' was accepted.

@@ -6,8 +6,8 @@ const definition=()=>validateMechanic({keyword:'Scriptmark {Cost}',forms:{partic
 test('attachment-or-relation recipient becomes two native source-scoped statics',()=>{
  const text='Equipped or scriptmarked creature gets +2/+1.';
  assert.equal(expandSourceObjectRelationReferences(text,[definition()]),'Equipped creature gets +2/+1.\nAs long as this card is in exile, creature from the scripted host collection gets +2/+1.');
- const result=compileDraftInput({faces:[{name:'Attachment witness',oracleText:text}]},[definition()]).faces[0];
- assert.equal(result.oracleText,'Equipped creature gets +2/+1.\nAs long as this card is in exile, creature from the scripted host collection gets +2/+1.');
+ // The collection expansion is custom-only wording, so the card is rejected.
+ assert.throws(()=>compileDraftInput({faces:[{name:'Attachment witness',oracleText:text}]},[definition()]),/uses named collections, which the rules engine doesn't read/);
 });
 test('death subject and event recipient preserve source exile scope independently',()=>{
  const def=definition();

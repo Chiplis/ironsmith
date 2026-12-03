@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { automaticHandRevealCommand, verifiedConsultRevealCommand } from '../src/lib/automatic-hand-reveal.js';
+import { automaticHandRevealCommand, verifiedConsultPeekCommand, verifiedConsultRevealCommand } from '../src/lib/automatic-hand-reveal.js';
 
 function fixture() {
   return { perspective: 1, decision: { kind: 'select_objects', player: 1,
@@ -56,4 +56,15 @@ test('a consultation stays manual for other seats and malformed suggestions', ()
     const state = consultFixture(); change(state);
     assert.equal(verifiedConsultRevealCommand(state), null);
   }
+});
+
+test('the library owner accepts a consultation peek without a prompt', () => {
+  const peek = () => ({ perspective: 0, verified_consult: { step: 'peek_offer', cards: 47 },
+    decision: { kind: 'select_options', player: 0, options: [
+      { index: 1, description: 'Yes', legal: true }, { index: 0, description: 'No', legal: true }] } });
+  assert.deepEqual(verifiedConsultPeekCommand(peek()), { type: 'select_options', option_indices: [1] });
+  const opponent = peek(); opponent.perspective = 1;
+  assert.equal(verifiedConsultPeekCommand(opponent), null);
+  const other = peek(); other.verified_consult = null;
+  assert.equal(verifiedConsultPeekCommand(other), null);
 });

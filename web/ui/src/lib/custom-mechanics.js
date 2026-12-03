@@ -47,6 +47,7 @@ import { expandGrantedTriggeredPrograms } from './reminder-ability-grants.js';
 import { listCustomSubtypes, withDraftSubtypes, canonicalSubtypeText } from './custom-subtypes.js';
 import { expandKnownReminderDefinition } from './official-reminder-definitions.js';
 import { hasReminderMaterialParameter, bindReminderMaterials, hasExileCastDefinition, bindExileCastObject, hasNextUntapCostDefinition, nextUntapCostText, hasReminderCardParameter, bindReminderCard, isActivationReminder, bindActivationReminder, bindReminderCost, hasReminderCostReference, bindReminderActivationLabel, bindReminderValueFromDeclaration, hasRepeatedCopyPayment, expandRepeatedCopyPayment, bindReminderCostFromDeclaration, hasReminderParameters, parseParameterDeclaration, bindReminderParameters, parameterExample, reminderParameters, templateParameters } from './reminder-costs.js';
+import { assertSupportedWording } from './removed-wording.js';
 import { MTG_KEYWORD_RULES } from './mtg-keyword-rules.generated.js';
 import { OFFICIAL_KEYWORD_FORMS, officialSurfaceForms, customKeywordForms, normalizeFormOverrides, surfaceForms, deriveParticiple } from './keyword-forms.js';
 import { applyCustomTokens, draftTokens } from './custom-tokens.js';
@@ -700,6 +701,7 @@ export function compileDraftInput(draft, definitions, options = {}) {
       text = bindLinkedEntryExileReference(text,def,face.name);
       text = expandSelfTransformActionReferences(text,def,face.name);
     }
+    assertSupportedWording(text, `"${face.name || draft.name || 'This card'}"'s expanded text`);
     const payments = used.filter(def => definitionPayment(text, def)).map(def => def.keyword);
     const result = { ...face, ...(suppliedDefinitions.length?{suppliedCardDefinitions:suppliedDefinitions}:{}), oracleText: text, displayOracleText,
       originalPrintedRulesText: face.originalPrintedRulesText ?? face.oracleText,

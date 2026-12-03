@@ -100,6 +100,9 @@ import { usePeerLobbyEndOfMatchDisclosure } from "./peer-lobby/end-of-match-disc
 import { usePeerLobbyTournamentWitness } from "./peer-lobby/tournament-witness.js";
 import { redeemTournamentInvite as redeemInviteWithAuditKey } from "../lib/tournament/credentials.js";
 
+// Shortest gap between two "Opening revealed card" UI updates of one action.
+const OPENING_PREVIEW_FLUSH_MS = 200;
+
 export function usePeerLobby({
   game,
   state,
@@ -981,6 +984,9 @@ export function usePeerLobby({
         let localOpeningPreviewCount = 0;
         let localOpeningPreviewTotal = 0;
         const localOpeningPreviewKeys = new Set();
+        let pendingOpeningPreview = null;
+        let openingPreviewTimer = null;
+        let lastOpeningPreviewFlushAt = 0;
         const broadcastLocalActionProgress = (
           phase = "payload_generation",
           responseTimeoutMs = ZIFFLE_REVEAL_TOKEN_TIMEOUT_MS_PER_CARD,
@@ -1049,13 +1055,44 @@ export function usePeerLobby({
             Number.isFinite(metadataTotal) && metadataTotal > 0 ? metadataTotal : 0,
             localOpeningPreviewCount
           );
-          const progress = {
-            progressCurrent: localOpeningPreviewCount,
-            progressTotal: localOpeningPreviewTotal,
+          assertSubmissionActive();
+          pendingOpeningPreview = {
+            preview,
+            progress: {
+              progressCurrent: localOpeningPreviewCount,
+              progressTotal: localOpeningPreviewTotal,
+            },
           };
+          // Each flush re-renders the board here and at every peer. A long
+          // reveal opens dozens of cards back to back, so show the latest one
+          // at most every OPENING_PREVIEW_FLUSH_MS instead of starving the
+          // crypto pipeline on the same thread.
+          if (openingPreviewTimer) return;
+          const wait = OPENING_PREVIEW_FLUSH_MS - (Date.now() - lastOpeningPreviewFlushAt);
+          if (wait <= 0) {
+            flushOpeningPreview();
+          } else {
+            openingPreviewTimer = setTimeout(() => {
+              openingPreviewTimer = null;
+              // The action finished or failed meanwhile: its wait is gone.
+              if (multiplayerRef.current.peerWait?.requestId !== localActionWaitId) return;
+              try {
+                flushOpeningPreview();
+              } catch {
+                // A cancelled submission reports through its own await chain.
+              }
+            }, wait);
+          }
+        };
+        const flushOpeningPreview = () => {
+          const pending = pendingOpeningPreview;
+          pendingOpeningPreview = null;
+          if (!pending) return;
+          lastOpeningPreviewFlushAt = Date.now();
+          const { preview, progress } = pending;
           previewAuditOpeningInInspector(preview, stateRef.current, {
-            previewIndex: localOpeningPreviewCount - 1,
-            previewTotal: localOpeningPreviewTotal,
+            previewIndex: progress.progressCurrent - 1,
+            previewTotal: progress.progressTotal,
             previewZone: preview.zone,
           });
           // Local inspection remains useful, but peer progress precedes the

@@ -7,6 +7,16 @@ from pathlib import Path
 import generate_baked_registry as registry
 
 
+class FrontendRoutesTest(unittest.TestCase):
+    def test_index_has_its_own_route_distinct_from_the_manifest_and_other_names(self):
+        routes = {}
+        for name in ("Index", "Index Card"):
+            registry.add_frontend_route(routes, name, {"canonicalName": name})
+        self.assertNotIn("index", routes)
+        self.assertEqual(len(routes), 2)
+        self.assertEqual(routes[registry.frontend_card_route_key("Index")]["canonicalName"], "Index")
+
+
 class FaceScoresTest(unittest.TestCase):
     def test_face_scores_do_not_inherit_whole_card_score(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -39,6 +49,22 @@ class FaceScoresTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             with self.assertRaisesRegex(RuntimeError, "sync_card_status_db"):
                 registry.load_latest_semantic_scores(Path(directory) / "old.sqlite3")
+
+    def test_current_printing_name_supersedes_all_preview_names(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            bulk = root / "cards.json"
+            bulk.write_text(json.dumps([{"id": "printing", "name": "Published Name"}]))
+            with sqlite3.connect(root / "registry.sqlite3") as db:
+                db.execute("CREATE TABLE registry_card (card_name, raw_card_json)")
+                for name, printing in [("Preview Name", "printing"), ("Published Name", "printing"),
+                                       ("Separate Printing", "other"), ("Local Card", None)]:
+                    db.execute("INSERT INTO registry_card VALUES (?, ?)",
+                               (name, json.dumps({"name": name, "id": printing})))
+            names = registry.current_print_names(bulk)
+            cards = registry.iter_registry_cards(root / "registry.sqlite3", names)
+            self.assertEqual({card["name"] for card in cards},
+                             {"Published Name", "Separate Printing", "Local Card"})
 
 
 if __name__ == "__main__":

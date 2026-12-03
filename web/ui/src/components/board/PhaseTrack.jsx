@@ -43,6 +43,8 @@ export default function PhaseTrack({ compact = false, reserveCombatSpace = false
   // The legend starts at the same x as the mana symbols on the left edge of
   // the table. If that would run into the Untap icon (narrow layouts), it
   // stays in flow beside the track instead.
+  const scheduleLegendMeasure = useRef(null);
+  const hasLegend = Boolean(state?.players?.length);
   useLayoutEffect(() => {
     const body = bodyRef.current;
     const legend = legendRef.current;
@@ -50,7 +52,20 @@ export default function PhaseTrack({ compact = false, reserveCombatSpace = false
     // Measure the symbols themselves, not their padded chips or container.
     const manaLeft = () => Math.min(...[...document.querySelectorAll('.mana-pool-chip :is(img, svg)')]
       .map(node => node.getBoundingClientRect()).filter(rect => rect.width > 0).map(rect => rect.left));
+    const collides = () => {
+      const icon = body.querySelector('.phase-track-stop-icon');
+      return Boolean(icon && legend.getBoundingClientRect().right + 12 > icon.getBoundingClientRect().left);
+    };
+    const anchoredOffset = () => parseFloat(legend.style.getPropertyValue('--phase-legend-left') || 'NaN');
     const measure = () => {
+      // Nothing moved: read only. Writes force extra full-board layouts, and
+      // this runs after every state change.
+      if (legend.dataset.anchored === 'true') {
+        const left = manaLeft();
+        if (Number.isFinite(left)
+          && Math.abs(left - body.getBoundingClientRect().left - anchoredOffset()) < 0.5
+          && !collides()) return;
+      }
       legend.removeAttribute('data-anchored');
       legend.style.removeProperty('--phase-legend-left');
       if (!Number.isFinite(manaLeft())) return;
@@ -59,26 +74,27 @@ export default function PhaseTrack({ compact = false, reserveCombatSpace = false
       // mana column, so settle the offset against the anchored layout.
       for (let pass = 0; pass < 3; pass += 1) {
         const offset = manaLeft() - body.getBoundingClientRect().left;
-        if (Math.abs(offset - parseFloat(legend.style.getPropertyValue('--phase-legend-left') || 'NaN')) < 0.5) break;
+        if (Math.abs(offset - anchoredOffset()) < 0.5) break;
         legend.style.setProperty('--phase-legend-left', `${offset}px`);
       }
-      const icon = body.querySelector('.phase-track-stop-icon');
-      if (icon && legend.getBoundingClientRect().right + 12 > icon.getBoundingClientRect().left) {
+      if (collides()) {
         legend.removeAttribute('data-anchored');
         legend.style.removeProperty('--phase-legend-left');
       }
     };
     measure();
-    // The mana column and the track can slide without resizing (transitions,
-    // late images and fonts), so re-measure after those as well. Resize
-    // observations already arrive once per frame and are measured directly.
-    let timer = 0;
+    // The mana column and the track can slide without resizing (re-renders,
+    // transitions, late images and fonts), so re-measure after those too, at
+    // most once per frame and just before paint, when layout is computed
+    // anyway.
+    let frame = 0;
     let disposed = false;
     const schedule = () => {
-      if (disposed || timer) return;
-      timer = setTimeout(() => { timer = 0; if (!disposed) measure(); }, 0);
+      if (disposed || frame) return;
+      frame = requestAnimationFrame(() => { frame = 0; if (!disposed) measure(); });
     };
-    const observer = new ResizeObserver(measure);
+    scheduleLegendMeasure.current = schedule;
+    const observer = new ResizeObserver(schedule);
     for (const node of [body, body.closest('.topbar-phase-shell'), body.closest('.topbar-phase-shell')?.parentElement, document.documentElement]) {
       if (node) observer.observe(node);
     }
@@ -87,11 +103,14 @@ export default function PhaseTrack({ compact = false, reserveCombatSpace = false
     document.fonts?.ready.then(schedule);
     return () => {
       disposed = true;
+      scheduleLegendMeasure.current = null;
       observer.disconnect();
       for (const type of events) document.removeEventListener(type, schedule, true);
-      clearTimeout(timer);
+      cancelAnimationFrame(frame);
     };
-  });
+  }, [hasLegend, compact]);
+  // Any render can move the mana column (a chip appears, a zone grows).
+  useLayoutEffect(() => { scheduleLegendMeasure.current?.(); });
   const { t } = useI18n();
   const ui = useUiText();
   const active = state ? normalizePhaseStep(state.phase, state.step) : null;
