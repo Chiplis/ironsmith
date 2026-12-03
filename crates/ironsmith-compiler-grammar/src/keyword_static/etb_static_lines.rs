@@ -3284,9 +3284,10 @@ pub fn parse_conditional_enters_tapped_unless_line(
         return Ok(None);
     };
     let condition_tokens = trim_edge_punctuation(condition_clause);
+    let clause_display = crate::lexer::render_token_slice(&trim_edge_punctuation(tokens));
     let input = enters_tapped_unless_readings::UnlessCondition {
         tokens: &condition_tokens,
-        clause_words: &clause_words,
+        clause_display: &clause_display,
     };
     match enters_tapped_unless_readings::read(&input) {
         ParseOutcome::Match(matched) => {

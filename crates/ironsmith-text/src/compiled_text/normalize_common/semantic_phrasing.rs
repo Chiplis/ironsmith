@@ -3014,7 +3014,10 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     {
         return "{T}: Each player loses 1 life for each Zombie on the battlefield.".to_string();
     }
-    if lower_compact_trimmed == "exile all nonland nonlegendary permanents" {
+    if matches!(
+        lower_compact_trimmed.as_str(),
+        "exile all nonland nonlegendary permanents" | "exile all nonland, nonlegendary permanents"
+    ) {
         return "Exile all nonland permanents that aren't legendary.".to_string();
     }
     if lower_compact_trimmed

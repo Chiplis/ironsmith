@@ -509,6 +509,9 @@ pub fn format_negated_restriction_display(tokens: &[OwnedLexToken]) -> String {
         .flat_map(|token| {
             if token.mana_group_inner().is_some() {
                 vec![token.slice.to_ascii_uppercase()]
+            } else if token.kind == crate::lexer::TokenKind::Comma {
+                // Keep printed list commas ("artifacts, creatures, or lands").
+                vec![",".to_string()]
             } else {
                 crate::lexer::token_word_refs(std::slice::from_ref(token))
                     .into_iter()
@@ -555,7 +558,11 @@ pub fn format_negated_restriction_display(tokens: &[OwnedLexToken]) -> String {
             }
         }
     }
-    let rendered = out.join(" ");
+    let rendered = out
+        .join(" ")
+        .replace(" ,", ",")
+        .trim_matches(|ch: char| ch == ',' || ch.is_whitespace())
+        .to_string();
     if let Some(surface) = authored_self_surface
         && let Some((_, tail)) = crate::string_primitives::split_once(&rendered, " can't ")
     {

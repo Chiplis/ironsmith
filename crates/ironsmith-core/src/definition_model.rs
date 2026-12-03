@@ -34,6 +34,10 @@ pub struct CardDefinition<A, E, C, AC, OC> {
     /// True when the card's rules text refers to ante. CR 407.3 makes such a
     /// card illegal outside a game played for ante.
     pub refers_to_ante: bool,
+    /// Printed comma choices of the rules text (see [`crate::comma_surface`]),
+    /// recorded at compile time for compiled-text rendering.
+    #[cfg_attr(feature = "serde", serde(default, skip_serializing_if = "Vec::is_empty"))]
+    pub comma_surfaces: Vec<crate::CommaSurface>,
 }
 
 impl<A, E, C, AC, OC> CardDefinition<A, E, C, AC, OC>
@@ -54,6 +58,7 @@ where
             optional_costs: Vec::new(),
             additional_cost: TotalCost::free(),
             refers_to_ante: false,
+            comma_surfaces: Vec::new(),
         }
     }
 
@@ -150,6 +155,7 @@ where
             optional_costs,
             additional_cost: self.additional_cost.try_map(map_cost)?,
             refers_to_ante: self.refers_to_ante,
+            comma_surfaces: self.comma_surfaces,
         })
     }
 }

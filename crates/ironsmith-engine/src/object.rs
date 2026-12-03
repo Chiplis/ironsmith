@@ -1999,6 +1999,7 @@ impl Object {
             additional_cost: self.additional_cost.to_owned_value(),
             refers_to_ante: false,
             ability_counter_definitions: definition_metadata.ability_counter_definitions.clone(),
+            comma_surfaces: Vec::new(),
         }
     }
 

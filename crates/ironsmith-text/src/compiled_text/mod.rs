@@ -5746,6 +5746,14 @@ pub fn compiled_text_lines(def: &CardDefinition) -> Vec<String> {
         .collect();
     let lines = preserve_as_long_as_its_your_turn_surface(def, lines);
     prefix_attraction_visit_surface(def, append_typed_standard_reminder_lines(def, lines))
+        .into_iter()
+        .map(|line| {
+            ironsmith_core::comma_surface::apply_comma_surfaces(
+                &line,
+                &def.comma_surfaces,
+            )
+        })
+        .collect()
 }
 
 /// A sticker sheet (CR 123.2) prints one row per sticker: an ability-sticker

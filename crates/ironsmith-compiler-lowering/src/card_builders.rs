@@ -2765,6 +2765,7 @@ impl CardDefinitionBuilder {
             additional_cost: self.additional_cost,
             refers_to_ante,
             ability_counter_definitions: std::collections::BTreeMap::new(),
+            comma_surfaces: Vec::new(),
         }
     }
 }

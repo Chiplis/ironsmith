@@ -14,7 +14,8 @@ use crate::registry::{
 /// The input the readings read.
 pub(super) struct UnlessCondition<'a> {
     pub(super) tokens: &'a [OwnedLexToken],
-    pub(super) clause_words: &'a [&'a str],
+    /// The whole clause as printed, punctuation included, for display.
+    pub(super) clause_display: &'a str,
 }
 
 impl UnlessCondition<'_> {
@@ -141,12 +142,11 @@ pub(super) fn read(input: &UnlessCondition<'_>) -> ParseOutcome<RuleMatch<Static
 fn read_revealed_this_way_or_control(
     input: &UnlessCondition<'_>,
 ) -> Result<Option<StaticAbility>, CardTextError> {
-    let clause_words = input.clause_words;
     let condition_tokens = input.tokens;
     if let Some(condition) = parse_revealed_this_way_or_control_condition(&condition_tokens) {
         return Ok(Some(StaticAbility::enters_tapped_unless_condition(
             condition,
-            clause_words.join(" "),
+            input.clause_display.to_string(),
         )));
     }
     Ok(None)
@@ -154,11 +154,10 @@ fn read_revealed_this_way_or_control(
 fn read_control_quantity(
     input: &UnlessCondition<'_>,
 ) -> Result<Option<StaticAbility>, CardTextError> {
-    let clause_words = input.clause_words;
     let condition_tokens = input.tokens;
     if let Some(ability) = parse_enters_tapped_unless_control_quantity_static_ability(
         &condition_tokens,
-        clause_words.join(" "),
+        input.clause_display.to_string(),
     ) {
         return Ok(Some(ability));
     }
@@ -191,12 +190,11 @@ fn read_two_or_more_opponents(
 fn read_first_three_turns(
     input: &UnlessCondition<'_>,
 ) -> Result<Option<StaticAbility>, CardTextError> {
-    let clause_words = input.clause_words;
     let condition_tokens = input.tokens;
     if etb_grammar::parse_first_three_turns_prefix_tokens(&condition_tokens).is_some() {
         return Ok(Some(StaticAbility::enters_tapped_unless_condition(
             PredicateAst::YourFirstTurnsOfTheGameOrFewer(3),
-            clause_words.join(" "),
+            input.clause_display.to_string(),
         )));
     }
     Ok(None)
@@ -204,7 +202,6 @@ fn read_first_three_turns(
 fn read_generic_control_filter(
     input: &UnlessCondition<'_>,
 ) -> Result<Option<StaticAbility>, CardTextError> {
-    let clause_words = input.clause_words;
     let condition_tokens = input.tokens;
     // Generic: "unless you control <object filter>" (covers Mount/Vehicle, etc.).
     if let Some(control_condition) = crate::grammar::conditions::parse_control_condition(
@@ -222,7 +219,7 @@ fn read_generic_control_filter(
         let condition = PredicateAst::YouControl(control_condition.filter);
         return Ok(Some(StaticAbility::enters_tapped_unless_condition(
             condition,
-            clause_words.join(" "),
+            input.clause_display.to_string(),
         )));
     }
     Ok(None)

@@ -19,6 +19,7 @@ pub mod card;
 pub mod cardinal;
 pub mod cause_model;
 pub mod color;
+pub mod comma_surface;
 pub mod continuous_model;
 pub mod cost_model;
 pub mod counter;
@@ -103,6 +104,7 @@ pub use cost_model::{
 };
 pub use counter::CounterType;
 pub use definition_model::CardDefinition;
+pub use comma_surface::CommaSurface;
 pub use effect::{
     DELAYED_DURATION_PLAYER_TAG,
     AdaptEffect, AddManaEffect, AddManaEqualToManaCostEffect, AddManaLostThisWayEffect,

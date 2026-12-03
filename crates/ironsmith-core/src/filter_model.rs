@@ -5817,6 +5817,10 @@ impl ObjectFilter {
     }
 
     pub fn description(&self) -> String {
+        comma_separate_stacked_negations(self.description_text())
+    }
+
+    fn description_text(&self) -> String {
         if let Some(text) = describe_controlled_permanent_or_owned_zone_card_union(self) {
             return text;
         }
@@ -12604,4 +12608,35 @@ pub fn with_chosen_player_as_that_player<R>(render: impl FnOnce() -> R) -> R {
     }
     let _restore = Restore(CHOSEN_PLAYER_AS_THAT_PLAYER.with(|cell| cell.replace(true)));
     render()
+}
+
+/// Oracle always separates stacked negated qualifiers with commas
+/// ("nonartifact, nonblack creature", "non-Angel, non-Demon creature"),
+/// whichever filter fields produced them.
+fn comma_separate_stacked_negations(text: String) -> String {
+    fn is_negated_qualifier(word: &str) -> bool {
+        let word = word.trim_end_matches(',');
+        word.len() > 3
+            && word.starts_with("non")
+            && !word.starts_with("none")
+            && word[3..].chars().all(|ch| ch.is_alphabetic() || ch == '-')
+    }
+    let words = text.split(' ').collect::<Vec<_>>();
+    if words.len() < 2 {
+        return text;
+    }
+    let mut out = String::with_capacity(text.len() + 4);
+    for (index, word) in words.iter().enumerate() {
+        if index > 0 {
+            out.push(' ');
+        }
+        out.push_str(word);
+        if !word.ends_with(',')
+            && is_negated_qualifier(word)
+            && words.get(index + 1).is_some_and(|next| is_negated_qualifier(next))
+        {
+            out.push(',');
+        }
+    }
+    out
 }

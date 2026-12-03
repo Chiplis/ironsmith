@@ -5289,7 +5289,6 @@ pub fn parse_activated_abilities_cant_be_activated_line(
     // "Activated abilities of artifacts and creatures ..." should be a union of types.
     // Our general object filter parser treats type lists joined by "and" as intersection,
     // which is correct for many adjective chains, but incorrect for this rules pattern.
-    let subject_words = crate::util::non_article_token_word_refs(subject_tokens);
 
     let filter = if let Some(filter) = activated_ability_subject_special_filter(subject_tokens) {
         filter
@@ -5305,7 +5304,7 @@ pub fn parse_activated_abilities_cant_be_activated_line(
         Restriction::activate_abilities_of(filter)
     };
 
-    let display_subject = subject_words.join(" ");
+    let display_subject = render_token_slice(trim_lexed_commas(subject_tokens));
     let display = if non_mana_only {
         format!(
             "Activated abilities of {display_subject} can't be activated unless they're mana abilities."
@@ -5378,8 +5377,6 @@ pub fn parse_activated_abilities_cant_be_activated_line_lexed(
         return Ok(None);
     }
 
-    let subject_words = crate::util::non_article_token_word_refs(subject_tokens);
-
     let filter = if let Some(filter) = activated_ability_subject_special_filter(subject_tokens) {
         filter
     } else {
@@ -5394,7 +5391,7 @@ pub fn parse_activated_abilities_cant_be_activated_line_lexed(
         Restriction::activate_abilities_of(filter)
     };
 
-    let display_subject = subject_words.join(" ");
+    let display_subject = render_token_slice(trim_lexed_commas(subject_tokens));
     let display = if non_mana_only {
         format!(
             "Activated abilities of {display_subject} can't be activated unless they're mana abilities."
@@ -7393,18 +7390,27 @@ pub fn parse_choose_named_options_as_enters_line(
     // Option names keep their authored capitalization ("Khans", "Dragons"),
     // whose word views are not the registered lowercase pieces; claim their
     // tokens too.
-    if let Some(choice_token) =
-        crate::lexer::TokenWordView::new(tail_tokens).map_word_to_token_start(choice_offset)
-    {
+    let choice_token =
+        crate::lexer::TokenWordView::new(tail_tokens).map_word_to_token_start(choice_offset);
+    if let Some(choice_token) = choice_token {
         crate::word_claims::claim_tokens(&tail_tokens[choice_token..]);
     }
     if card_type_options.len() >= 2 {
+        // Render the printed choice with its list punctuation intact.
+        let choice_display = match choice_token {
+            Some(choice_token) => crate::lexer::render_token_slice(
+                crate::util::trim_edge_punctuation_tokens(&tail_tokens[choice_token..]),
+            )
+            .trim()
+            .to_string(),
+            None => choice_words.join(" "),
+        };
         return Ok(Some(StaticAbility::choose_named_option_as_enters(
             card_type_options
                 .iter()
                 .map(|card_type| card_type.name().to_string())
                 .collect(),
-            format!("As {display_subject} enters, {}.", choice_words.join(" ")),
+            format!("As {display_subject} enters, {choice_display}."),
         )));
     }
 
@@ -7793,7 +7799,7 @@ fn parse_trigger_duplication_core(
             Some(source_filter),
             event_matcher,
             1,
-            crate::lexer::token_word_refs(&tokens).join(" "),
+            render_token_slice(&tokens),
         ),
         condition,
     )))
@@ -7941,7 +7947,7 @@ pub fn parse_trigger_suppression_line_ast(
         None => None,
     };
     let event_matcher = parse_trigger_duplication_event_matcher(spec.cause_tokens)?;
-    let display = crate::lexer::token_word_refs(&tokens).join(" ");
+    let display = render_token_slice(&tokens);
 
     Ok(Some(StaticAbilityAst::from(
         StaticAbility::suppress_matching_triggered_abilities(
@@ -8780,8 +8786,9 @@ pub fn parse_enter_as_copy_as_enters_line(
             let display = if labeled || !copy_followups.is_empty() {
                 full_display.clone()
             } else if let Some(split) = exception_display_split {
+                // The printed comma before "except" is part of the wording.
                 format!(
-                    "{} {}",
+                    "{}, {}",
                     render_token_slice(split.before_separator).trim(),
                     render_token_slice(split.after_separator).trim()
                 )

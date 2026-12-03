@@ -36,6 +36,7 @@ pub fn compile_card_text_with_policy(
     allow_unsupported: bool,
 ) -> Result<facade::CompiledCardText<CardDefinition>, CardTextError> {
     let text = ironsmith_compiler_source::join_parenthetical_line_breaks(text.into());
+    let surface_text = text.clone();
     // One vocabulary scope per compiled card: subtypes its own type line
     // declares (CR 205.3) are readable in its rules text, and never leak.
     ironsmith_core::custom_subtypes::with_compilation_scope(move || util::with_cached_parser_trace(move || {
@@ -46,9 +47,16 @@ pub fn compile_card_text_with_policy(
             builder,
             text,
         )
-        .map(|lowered| facade::CompiledCardText {
-            definition: lowered.definition,
-            annotations: lowered.annotations,
+        .map(|lowered| {
+            let mut definition = lowered.definition;
+            definition.comma_surfaces =
+                ironsmith_core::comma_surface::record_comma_surfaces(
+                    &surface_text,
+                );
+            facade::CompiledCardText {
+                definition,
+                annotations: lowered.annotations,
+            }
         })
     }))
 }

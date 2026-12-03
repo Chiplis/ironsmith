@@ -425,7 +425,7 @@ pub(super) fn parse_sakashimas_student_copy_exception_adds_ninja_subtype() {
     assert!(
         rendered_lower.contains("ninjutsu {1}{u}")
             && rendered_lower.contains(
-                "copy of any creature on the battlefield except it's a ninja in addition to its other creature types"
+                "copy of any creature on the battlefield, except it's a ninja in addition to its other creature types"
             ),
         "expected Sakashima's Student compiled text to include compact ninjutsu and the Ninja copy exception, got {rendered}"
     );
