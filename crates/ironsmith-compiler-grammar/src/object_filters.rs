@@ -5503,6 +5503,12 @@ mod named_action_role_filter_tests {
             }
         }
     }
+    #[test]
+    fn first_participant_reference_is_claimed_in_a_complete_named_action_program() {
+        let text="Type: Creature — Human\nPower/Toughness: 1/1\nWhenever another creature you control attacks, you may tap this creature. If this creature was tapped this way, have the first creature perform the cadence action with objects tapped this way.";
+        let (result,loss)=crate::parse_loss::capture(||crate::word_claims::with_enforcement_options(true,true,||crate::compile_card_text(ironsmith_compiler_lowering::CardDefinitionBuilder::new(crate::CardId::new(),"Role witness"),text,false)));
+        assert!(result.is_ok(),"{result:?}");assert!(!loss.is_lossy(),"{}",loss.reasons_text());
+    }
 }
 
 /// A permanent filter ending in "that wasn't cast from <zone>" split before

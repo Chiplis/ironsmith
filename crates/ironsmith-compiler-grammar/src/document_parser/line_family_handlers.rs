@@ -1692,6 +1692,18 @@ pub(super) fn run_activation_line_family(
     ctx: &LineDispatchContext<'_>,
 ) -> ParseOutcome<LineDispatchResult> {
     let rule = RuleId::new("activated-line");
+    // "Return target spell ... . If you controlled it, perform the catalyze
+    // action as follows: ...": a sentence ends before the colon, which closes
+    // a named-action program header, never an activation cost.
+    if ctx.line.tokens.iter().position(|token| token.kind == crate::lexer::TokenKind::Colon).is_some_and(|colon| {
+        let head = crate::lexer::parser_token_word_refs(&ctx.line.tokens[..colon]);
+        // "... With X equal to that creature's power, do the following: [...]"
+        // (It's Alive!) likewise opens a bracketed program, not a cost.
+        (head.ends_with(&["action", "as", "follows"]) || head.ends_with(&["do", "the", "following"]))
+            && ctx.line.tokens[..colon].iter().any(|token| token.kind == crate::lexer::TokenKind::Period)
+    }) {
+        return ParseOutcome::NoMatch;
+    }
     if (!line_starts_with_lparen_token(ctx.line) || is_fully_parenthetical_line(ctx.line))
         && let Some((cost_tokens, effect_parse_tokens)) = split_label_prefix_lexed(&ctx.line.tokens)
             .filter(|(label, _, _)| is_named_ability_label(label.as_str()))
@@ -2754,6 +2766,12 @@ pub(super) fn run_colon_nonactivation_statement_line_family(
     // This compatibility fallback must not re-advertise a different packet.
     if line_family_claimed!(rule, run_statement_probe_line_family(ctx))
         || line_family_claimed!(rule, run_activation_line_family(ctx)) {
+        return ParseOutcome::NoMatch;
+    }
+    // A complete static reading owns its colon too ("As you reveal this card
+    // ..., you may perform the <X> action ... as follows: [<program>]"). A
+    // failing static probe leaves the fallback available.
+    if matches!(run_static_line_family(ctx), ParseOutcome::Match(_)) {
         return ParseOutcome::NoMatch;
     }
 

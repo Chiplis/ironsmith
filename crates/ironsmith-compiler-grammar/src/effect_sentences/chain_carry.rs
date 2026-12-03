@@ -503,6 +503,9 @@ pub(crate) fn parse_coordinated_loyalty_action(tokens: &[OwnedLexToken]) -> Resu
 }
 
 pub fn parse_effect_chain_lexed(tokens: &[OwnedLexToken]) -> Result<Vec<EffectAst>, CardTextError> {
+    if let Some(program)=super::document_readings::parse_bounded_foreach_program(tokens)? {
+        return Ok(program);
+    }
     if crate::grammar::effects::for_each_shapes::parse_participant_clause_shape(tokens)
         .is_some_and(|shape| !shape.participant_is_actor && shape.inner_tokens.first().is_some_and(|token| token.is_word("you")))
         && let Some(effect) = crate::effect_sentences::for_each_helpers::parse_for_each_player_clause(tokens)?

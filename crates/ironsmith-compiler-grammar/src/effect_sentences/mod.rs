@@ -1,4 +1,6 @@
 pub(crate) mod face_state_actions;
+mod named_action_inputs;
+mod named_action_atom;
 mod co_target_combat_history;
 mod ability_loss_templates;
 mod hand_reveal_clause;
@@ -133,7 +135,7 @@ mod dispatch_inner;
 mod divvy;
 mod sector_programs;
 mod document_readings;
-pub(crate) use document_readings::parse_bounded_program;
+pub(crate) use document_readings::{parse_scoped_following_tokens, parse_bounded_program,parse_bounded_instruction_program_tokens,parse_named_action_program_tokens};
 mod exiled_top_procedure;
 mod fanout_family;
 mod for_each_helpers;

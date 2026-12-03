@@ -584,6 +584,16 @@ pub fn parse_stack_retarget_filter(
 
 pub fn run_clause_primitives(tokens: &[OwnedLexToken]) -> Result<Option<EffectAst>, CardTextError> {
     const PRIMITIVES: &[ClausePrimitive] = &[
+        specific_primitive!(
+            "named-action-performer",
+            &["have"],
+            super::named_action_atom::parse_have_performer,
+        ),
+        specific_primitive!(
+            "named-action-perform",
+            &["perform"],
+            super::named_action_atom::parse_perform_clause,
+        ),
         specific_primitive!("typed-text-change", &["change"], super::text_changes::parse_text_change),
         specific_primitive!(
             "bounded-number-choice",

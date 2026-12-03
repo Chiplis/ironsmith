@@ -57,7 +57,7 @@ pub use damage_redirection::parse_scoped_damage_redirection_line;
 pub(crate) use damage_redirection::redirection_recipient_filters;
 mod life_change_replacements;
 mod event_instead_replacements;
-pub use event_instead_replacements::{parse_if_event_would_happen_instead_line,parse_timed_event_replacement_program};
+pub use event_instead_replacements::{parse_if_event_would_happen_instead_line,parse_timed_event_replacement_program,parse_resolving_spell_replacement_program};
 mod event_amount_replacements;
 pub use event_amount_replacements::{
     parse_damage_life_floor_static_line, parse_damage_removes_all_counters_line,

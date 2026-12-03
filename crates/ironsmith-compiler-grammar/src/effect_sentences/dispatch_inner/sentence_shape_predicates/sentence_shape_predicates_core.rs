@@ -106,14 +106,14 @@ fn parse_effect_sentence_lexed_uncached(
     {
         return Ok(effects);
     }
+    if let Some(effect)=crate::keyword_static::parse_resolving_spell_replacement_program(tokens)? {return Ok(vec![effect]);}
     if let Some(effect)=parse_owner_bottom_or_beneath_top_x(tokens)? {return Ok(vec![effect]);}
     if let Some(effect)=crate::keyword_static::parse_timed_event_replacement_program(tokens)? {return Ok(vec![effect]);}
     if let Some(effect) = crate::effect_sentences::for_each_helpers::parse_for_each_participant_you_clause(tokens)? {
         return Ok(vec![effect]);
     }
     if let Some(effects)=crate::effect_sentences::face_state_actions::parse(tokens)?{return Ok(effects);}
-    if tokens.first().is_some_and(|token| token.is_word("unless"))
-        && let Some(program) = crate::effect_sentences::document_readings::parse_leading_unless(tokens)? { return Ok(program); }
+    if let Some(program) = crate::effect_sentences::parse_scoped_following_tokens(tokens)? { return Ok(program); }
     if let Some(effects) = crate::effect_sentences::parse_described_effect_bundle(tokens)? {
         return Ok(effects);
     }

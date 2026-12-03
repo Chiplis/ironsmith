@@ -3048,6 +3048,27 @@ pub(super) fn parse_effect_sentences_from_sentence_inputs(
         let previous_sentence_effects_start = sentence_effects_start.min(effects.len());
         sentence_effects_start = effects.len();
         let authored_sentence = sentences[sentence_idx].lexed();
+        // "Tap up to two target creatures. Perform the germinate action as
+        // follows: ..." — a later named-program sentence keeps its program.
+        if sentence_idx > 0
+            && authored_sentence.iter().any(|token| token.kind == TokenKind::Colon)
+            && {
+                let words = crate::lexer::parser_token_word_refs(authored_sentence);
+                (words.starts_with(&["perform", "the"]) || words.starts_with(&["then", "perform", "the"])
+                    || words.starts_with(&["you", "perform", "the"])
+                    || words.starts_with(&["if", "you", "do", "perform", "the"])
+                    || words.starts_with(&["that", "player", "performs", "the"])
+                    || words.starts_with(&["its", "controller", "performs", "the"])
+                    || words.starts_with(&["its", "owner", "performs", "the"]))
+                    && words.windows(2).any(|pair| pair == ["as", "follows"])
+            }
+            && let Some(program) = super::document_readings::parse_named_action_program_sentence(authored_sentence)?
+        {
+            effects.extend(program);
+            carried_context = None;
+            sentence_idx += 1;
+            continue;
+        }
         let comma_then =
             super::lex_chain_helpers::split_segments_on_comma_then_lexed(vec![authored_sentence]);
         if let [target_clause, flip_clause] = comma_then.as_slice()
