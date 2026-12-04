@@ -28106,14 +28106,34 @@ fn is_hidden_gift_etb_ability(ability: &Ability) -> bool {
     if !matches!(
         triggered.intervening_if.as_ref(),
         Some(Condition::ThisSpellPaidLabel(label))
-            if label.display_label().eq_ignore_ascii_case("Gift")
+            if label.kind == crate::cost::OptionalCostKind::Gift
     ) || !triggered.choices.is_empty()
         || !trigger_is_this_enters_battlefield(&triggered.trigger)
     {
         return false;
     }
-    let rendered = describe_resolution_program(&triggered.effects).to_ascii_lowercase();
-    rendered.starts_with("if the gift was promised") || is_standard_gift_render_payload(&rendered)
+    let Some(Condition::ThisSpellPaidLabel(label)) = triggered.intervening_if.as_ref() else {
+        return false;
+    };
+    // A permanent's gift delivery is part of its Gift keyword (CR 702.174):
+    // hide it only when it delivers exactly the gift the keyword line names.
+    let Some(keyword_gift) = label
+        .discriminator
+        .as_deref()
+        .map(|gift| gift.split(" (").next().unwrap_or(gift).trim())
+    else {
+        return false;
+    };
+    let rendered = describe_resolution_program(&triggered.effects);
+    let rendered = rendered.trim().trim_end_matches('.');
+    let rendered = rendered
+        .strip_prefix("If the gift was promised, ")
+        .unwrap_or(rendered);
+    rendered
+        .strip_prefix("The chosen player ")
+        .or_else(|| rendered.strip_prefix("the chosen player "))
+        .and_then(super::audit_gift_for_delivery)
+        .is_some_and(|gift| gift.eq_ignore_ascii_case(keyword_gift))
 }
 
 fn apply_self_replacement_presentation_label(
