@@ -26,7 +26,7 @@ pub(in crate::compiled_text) fn describe_source_exiled_return_partition(
     };
     let returned_tag = wrapped_effect_tag(return_effect)?;
     let returned = structural_unwrap_render_wrappers(return_effect)
-        .downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+        .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     let ChooseSpec::WithCount(inner, count) = returned.target.unhinted() else {
         return None;
     };
@@ -96,7 +96,7 @@ pub(in crate::compiled_text) fn describe_source_exiled_return_partition(
         return None;
     }
     let bottom = structural_unwrap_render_wrappers(&conditional.if_false[0])
-        .downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+        .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     let expected_bottom =
         crate::effects::MoveToZoneEffect::new(ChooseSpec::Iterated, Zone::Library, false);
     let expected_bottom_with_surface = expected_bottom

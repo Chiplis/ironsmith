@@ -218,13 +218,13 @@ fn pump(game: &mut GameState, id: ObjectId, amount: i32) {
 }
 fn return_effect(
     def: &CardDefinition,
-) -> ironsmith::effects::ReturnFromGraveyardToBattlefieldEffect {
+) -> ironsmith::effects::MoveToZoneEffect {
     fn visit(
         effect: &Effect,
-        found: &mut Vec<ironsmith::effects::ReturnFromGraveyardToBattlefieldEffect>,
+        found: &mut Vec<ironsmith::effects::MoveToZoneEffect>,
     ) {
         if let Some(effect) =
-            effect.downcast_ref::<ironsmith::effects::ReturnFromGraveyardToBattlefieldEffect>()
+            effect.downcast_ref::<ironsmith::effects::MoveToZoneEffect>()
         {
             found.push(effect.clone());
         }

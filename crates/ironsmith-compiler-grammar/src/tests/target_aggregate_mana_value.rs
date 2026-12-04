@@ -20,7 +20,7 @@ fn targeted_graveyard_return_keeps_total_mana_value_as_a_set_constraint() {
         .flattened_default_effects()
         .iter()
         .find_map(|effect| {
-            super::find_nested_effect::<crate::effects::ReturnFromGraveyardToBattlefieldEffect>(
+            super::find_nested_effect::<crate::effects::MoveToZoneEffect>(
                 effect,
             )
         })

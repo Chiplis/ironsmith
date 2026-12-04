@@ -201,7 +201,7 @@ pub use effect::{
     RestartGameEffect, RestrictionDurationSurface, RestrictionStart,
     RetainManaUntilEndOfTurnEffect, RetargetMode, RetargetStackObjectEffect,
     ReturnAllToBattlefieldEffect, ReturnAsAuraOptions,
-    ReturnFromGraveyardOrExileToBattlefieldEffect, ReturnFromGraveyardToBattlefieldEffect,
+    ReturnFromGraveyardOrExileToBattlefieldEffect,
     ReturnFromGraveyardToHandEffect, ReturnToHandEffect, RevealChosenPlayerEffect,
     RevealChosenSubtypeEffect,
     RevealFromHandEffect, RevealSourceFromHandDuration, RevealSourceFromHandEffect,

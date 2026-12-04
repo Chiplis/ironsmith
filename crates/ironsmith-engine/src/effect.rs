@@ -3888,8 +3888,7 @@ impl Effect {
 
     /// Create a "return target card from graveyard to battlefield" effect.
     pub fn return_from_graveyard_to_battlefield(target: ChooseSpec, tapped: bool) -> Self {
-        use crate::effects::ReturnFromGraveyardToBattlefieldEffect;
-        Self::new(ReturnFromGraveyardToBattlefieldEffect::new(target, tapped))
+        Self::new(crate::effects::MoveToZoneEffect::return_from_graveyard(target, tapped))
     }
 
     /// Create a "return this card from graveyard or exile to battlefield" effect.

@@ -318,6 +318,7 @@ struct PreparedMoveSelection {
     selected: bool,
     entry_ids: Vec<crate::ids::ObjectId>,
     entry_batch: Option<super::PreparedBattlefieldEntryBatch>,
+    graveyard_entry: super::graveyard_return::GraveyardEntry,
 }
 
 #[derive(Debug)]
@@ -498,6 +499,7 @@ fn prepare_move_zone_proposals(
                 game, ctx, object,
                 prepared.counters.get(&object).cloned().unwrap_or_default(),
                 prepared.attachment_destinations.clone(),
+                &prepared.graveyard_entry,
             );
             prepared.entry_ids.push(object);
             entry_requests.push((object, options));
@@ -528,6 +530,7 @@ fn move_entry_options(
     object: crate::ids::ObjectId,
     counters: Vec<(crate::object::CounterType, u32)>,
     attachment_destinations: Option<Vec<crate::object::AttachmentTarget>>,
+    graveyard_entry: &super::graveyard_return::GraveyardEntry,
 ) -> BattlefieldEntryOptions {
     // "If a land enters this way, it enters tapped": a per-object entry
     // status inside the one simultaneous move.
@@ -571,7 +574,12 @@ fn move_entry_options(
                 // it puts was in that player's own zone.
                 .or_else(|| game.object(object).map(|candidate| candidate.owner))
         });
-    let options = match effect.battlefield_controller {
+    // "that creature's controller returns this Aura ... to the battlefield"
+    // (Traveling Plague): the returning player puts it onto the battlefield
+    // and controls it (CR 110.2a).
+    let options = if let Some(player) = graveyard_entry.returning_player {
+        BattlefieldEntryOptions::specific(player, enters_tapped)
+    } else { match effect.battlefield_controller {
         BattlefieldController::Preserve if instructed_put => {
             BattlefieldEntryOptions::specific(ctx.controller, enters_tapped)
         }
@@ -583,7 +591,7 @@ fn move_entry_options(
         BattlefieldController::You => {
             BattlefieldEntryOptions::specific(ctx.controller, enters_tapped)
         }
-    };
+    } };
     let mut options = options
         .with_initial_counters(counters)
         .with_entry_attachment(None)
@@ -601,7 +609,13 @@ fn move_entry_options(
     }
     options.entry_attachment_candidates = attachment_destinations;
     options.entry_attachment_specified |= ctx.pending_entry_attachment.is_some();
+    if let Some(host) = graveyard_entry.aura_host {
+        options = options.with_entry_attachment(Some(crate::object::AttachmentTarget::Object(host)));
+    }
     let mut modifications = effect.entry_modifications.clone();
+    if let Some(as_aura) = &effect.as_aura {
+        modifications.extend(super::graveyard_return::returned_aura_modifications(as_aura));
+    }
     if let Some(changes) = &effect.entry_type_changes
         && changes.minimum_x.is_none_or(|minimum| ctx.x_value.unwrap_or(0) >= minimum)
     {
@@ -985,16 +999,66 @@ impl SharedLookbackExecute for MoveToZoneEffect {
         }
         let resolved = if let Some(prepared) = &prepared {
             Ok(prepared.objects.clone())
+        } else if let (Some(zone), ChooseSpec::Tagged(_)) =
+            (self.required_from_zones.first(), self.target.base())
+        {
+            // A tagged card follows its object into the zone a return names
+            // (CR 400.7, 603.6c); a stale incarnation is invalid.
+            super::graveyard_return::resolve_graveyard_return_targets(game, ctx, &self.target, *zone)
         } else {
             super::resolve_zone_move_objects(game, ctx, &self.target)
         };
         ctx.iteration.iterated_player = saved_iterated_player;
         let mut object_ids = match resolved {
+            Err(ExecutionError::InvalidTarget)
+                if !self.required_from_zones.is_empty()
+                    && !self.target.is_target()
+                    && matches!(self.target.base(), ChooseSpec::Object(_))
+                    && ctx.targets.iter().any(|target| {
+                        matches!(target, crate::effects::ResolvedTarget::Object(_))
+                    }) =>
+            {
+                return Ok(EffectOutcome::target_invalid());
+            }
             Err(ExecutionError::InvalidTarget) if self.target.count().min == 0 => Vec::new(),
             other => other?,
         };
         if ctx.decision_maker.awaiting_choice() {
             return Ok(EffectOutcome::count(0));
+        }
+        // "Return ... from your graveyard": only objects still in a required
+        // zone move (CR 400.7, 608.2b). The returned Aura's host and the
+        // returning player are fixed once, before anything moves.
+        let mut graveyard_entry = prepared
+            .as_ref()
+            .map(|prepared| prepared.graveyard_entry.clone())
+            .unwrap_or_default();
+        let mut graveyard_chosen_memory = Vec::new();
+        if !self.required_from_zones.is_empty() {
+            if prepared.is_none() {
+                object_ids.retain(|id| {
+                    game.object(*id)
+                        .is_some_and(|object| self.required_from_zones.contains(&object.zone))
+                });
+                if object_ids.is_empty() {
+                    return Ok(EffectOutcome::target_invalid());
+                }
+            }
+            graveyard_chosen_memory = object_ids
+                .iter()
+                .filter_map(|id| game.object(*id).map(|object| ObjectSnapshot::from_object(object, game)))
+                .collect::<Vec<_>>();
+            if prepared.is_none() {
+                if let Some(as_aura) = &self.as_aura {
+                    match super::graveyard_return::choose_aura_attachment_target(game, ctx, as_aura)? {
+                        Some(host) => graveyard_entry.aura_host = Some(host),
+                        None => return Ok(EffectOutcome::target_invalid()),
+                    }
+                }
+                if let Some(player) = &self.returning_player {
+                    graveyard_entry.returning_player = Some(resolve_player_filter(game, player, ctx)?);
+                }
+            }
         }
         // CR 726.4: after a restart, "then put those cards onto the
         // battlefield" happens once the new game's starting procedure is done.
@@ -1251,6 +1315,7 @@ impl SharedLookbackExecute for MoveToZoneEffect {
             selection.lookback = pre_event_lookback;
             selection.counters = authored_counters;
             selection.attachment_destinations = entry_attachment_destinations;
+            selection.graveyard_entry = graveyard_entry.clone();
             selection.attack_player = configured_attack_player;
             selection.attack_player_unavailable = attack_player_unavailable;
             selection.selected = true;
@@ -1297,6 +1362,7 @@ impl SharedLookbackExecute for MoveToZoneEffect {
                     game, ctx, object_id,
                     authored_counters.remove(&object_id).unwrap_or_default(),
                     (!enters_without_attachment_role).then(|| entry_attachment_destinations.clone()).flatten(),
+                    &graveyard_entry,
                 );
                 battlefield_entries.push((
                     object_id,
@@ -1383,6 +1449,7 @@ impl SharedLookbackExecute for MoveToZoneEffect {
                         game, ctx, object_id,
                         authored_counters.remove(&object_id).unwrap_or_default(),
                         (!enters_without_attachment_role).then(|| entry_attachment_destinations.clone()).flatten(),
+                        &graveyard_entry,
                     );
                     zone_entry_proposals.insert(object_id, proposal);
                     battlefield_entries.push((
@@ -1925,6 +1992,9 @@ impl SharedLookbackExecute for MoveToZoneEffect {
                     EffectOutcome::with_objects(moved_ids).with_affected_objects(affected_ids);
                 if !affected_memory.is_empty() {
                     outcome = outcome.with_affected_object_memory(affected_memory);
+                }
+                if !graveyard_chosen_memory.is_empty() {
+                    outcome = outcome.with_chosen_object_memory(graveyard_chosen_memory.clone());
                 }
                 return outcome;
             }

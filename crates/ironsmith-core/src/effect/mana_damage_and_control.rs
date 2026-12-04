@@ -5149,22 +5149,6 @@ impl ReturnAsAuraOptions {
     }
 }
 
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
-pub struct ReturnFromGraveyardToBattlefieldEffect {
-    pub target: ChooseSpec,
-    pub tapped: bool,
-    pub as_aura: Option<ReturnAsAuraOptions>,
-    /// Counters that are part of this object's battlefield-entry event.
-    pub enters_with_counters: Vec<BattlefieldEntryCounterSpec>,
-    /// "that creature's controller returns this Aura ... to the battlefield"
-    /// (Traveling Plague): the authored player who puts the card onto the
-    /// battlefield, and so controls it (CR 110.2a). `None` keeps the card's
-    /// own controller (its owner, for a card in a graveyard). Appended.
-    #[cfg_attr(feature = "serde", serde(default))]
-    pub returning_player: Option<PlayerFilter>,
-}
-
 /// Return the resolving ability's source from either its owner's graveyard or
 /// exile to the battlefield. This is intentionally source-only: the two-zone
 /// origin is what makes the ability functional outside the battlefield.
@@ -5184,63 +5168,6 @@ impl ReturnFromGraveyardOrExileToBattlefieldEffect {
     pub fn under_control_of(mut self, player: PlayerFilter) -> Self {
         self.returning_player = Some(player);
         self
-    }
-}
-
-impl ReturnFromGraveyardToBattlefieldEffect {
-    pub fn new(target: ChooseSpec, tapped: bool) -> Self {
-        Self {
-            target,
-            tapped,
-            as_aura: None,
-            enters_with_counters: Vec::new(),
-            returning_player: None,
-        }
-    }
-
-    pub fn with_entry_counter(mut self, counter: BattlefieldEntryCounterSpec) -> Self {
-        self.enters_with_counters.push(counter);
-        self
-    }
-
-    pub fn with_returning_player(mut self, player: PlayerFilter) -> Self {
-        self.returning_player = Some(player);
-        self
-    }
-
-    pub fn as_aura(mut self, attachment_filter: ObjectFilter) -> Self {
-        self.as_aura = Some(ReturnAsAuraOptions::new(attachment_filter));
-        self
-    }
-
-    pub fn as_aura_removing_all_abilities(mut self, attachment_filter: ObjectFilter) -> Self {
-        self.as_aura = Some(ReturnAsAuraOptions::new(attachment_filter).remove_all_abilities());
-        self
-    }
-
-    pub fn creature() -> Self {
-        Self::new(
-            ChooseSpec::Object(ObjectFilter::creature().in_zone(crate::zone::Zone::Graveyard)),
-            false,
-        )
-    }
-
-    pub fn creature_tapped() -> Self {
-        Self::new(
-            ChooseSpec::Object(ObjectFilter::creature().in_zone(crate::zone::Zone::Graveyard)),
-            true,
-        )
-    }
-
-    pub fn any_card() -> Self {
-        Self::new(
-            ChooseSpec::card_in_zone(crate::zone::Zone::Graveyard),
-            false,
-        )
-    }
-
-    pub fn any_card_tapped() -> Self {
-        Self::new(ChooseSpec::card_in_zone(crate::zone::Zone::Graveyard), true)
     }
 }
 

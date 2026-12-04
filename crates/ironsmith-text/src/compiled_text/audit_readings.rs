@@ -1319,6 +1319,14 @@ fn copy_static_ability_variants(spec: &ironsmith_core::CopyStaticAbilityVariants
             S::ProtectionFromColor => "protection from any color".to_string(),
         })
         .collect::<Vec<_>>();
+    // CR 702.11e: an effect that looks for hexproof finds every "hexproof
+    // from [quality]" ability, so the pair of selectors is the one quality
+    // "hexproof".
+    let names = if names.iter().any(|name| name == "hexproof") {
+        names.into_iter().filter(|name| name != "hexproof from").collect()
+    } else {
+        names
+    };
     let Some((first, rest)) = names.split_first() else {
         return format!("This source has no static abilities of {}", objects(&spec.filter));
     };
@@ -4812,7 +4820,7 @@ fn audit_chosen_kind_reveal_until(replacement: &[Effect]) -> Option<String> {
     let mode_order = |mode_effects: &[Effect], land_kind: bool| -> Option<ironsmith_core::LibraryBottomOrder> {
         let [consult, keep, rest] = mode_effects else { return None; };
         let consult = consult.downcast_ref::<crate::effects::ConsultTopOfLibraryEffect>()?;
-        let keep = keep.downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+        let keep = keep.downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
         let rest = rest.downcast_ref::<crate::effects::PutTaggedRemainderOnLibraryBottomEffect>()?;
         let kind_matches = if land_kind {
             consult.filter.card_types.as_slice() == [CardType::Land]
@@ -5136,7 +5144,7 @@ fn audit_parity_gated_entry_then_sacrifice(
     }
     let puts_it_onto_battlefield = |effect: &Effect| {
         effect
-            .downcast_ref::<crate::effects::MoveToZoneEffect>()
+            .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
             .is_some_and(|movement| {
                 movement.zone == Zone::Battlefield
                     && matches!(movement.target.base(), crate::target::ChooseSpec::Tagged(_))

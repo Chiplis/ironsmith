@@ -831,7 +831,7 @@ mod tests {
         let effect = ScheduleDelayedTriggerEffect::new(
             Trigger::beginning_of_end_step(PlayerFilter::Any),
             vec![Effect::new(
-                crate::effects::ReturnFromGraveyardToBattlefieldEffect::new(
+                crate::effects::MoveToZoneEffect::return_from_graveyard(
                     crate::target::ChooseSpec::Tagged("triggering".into()),
                     false,
                 ),
@@ -857,7 +857,10 @@ mod tests {
     }
 
     #[test]
-    fn returned_object_enter_watcher_defers_payload_and_ignores_other_entries() {
+    fn enter_watcher_created_after_the_return_does_not_see_that_entry() {
+        // CR 603.2: an ability triggers when its event occurs. A delayed
+        // trigger created after the return resolved was not there to see the
+        // entry, so it does not fire for it, nor for an unrelated entry.
         let mut game = setup_game();
         let alice = PlayerId::from_index(0);
         let bob = PlayerId::from_index(1);
@@ -877,12 +880,10 @@ mod tests {
             .build();
         let decoy = game.create_object_from_card(&decoy_card, bob, Zone::Graveyard);
 
-        game.move_object_by_effect(decoy, Zone::Battlefield)
-            .expect("decoy should enter first");
         let mut ctx = ExecutionContext::new_default(source, alice);
         crate::effects::TaggedEffect::new(
             "returned",
-            Effect::new(crate::effects::ReturnFromGraveyardToBattlefieldEffect::new(
+            Effect::new(crate::effects::MoveToZoneEffect::return_from_graveyard(
                 ChooseSpec::SpecificObject(watched),
                 false,
             )),
@@ -899,26 +900,26 @@ mod tests {
         )
         .execute(&mut game, &mut ctx)
         .expect("linked enter watcher should register");
+        assert_eq!(game.effect_store.delayed_triggers.len(), 1);
+
+        game.move_object_by_effect(decoy, Zone::Battlefield)
+            .expect("decoy should enter after the watcher exists");
 
         let life_before = game.player(alice).expect("Alice should exist").life;
         let mut trigger_queue = TriggerQueue::new();
         crate::game_loop::drain_pending_trigger_events(&mut game, &mut trigger_queue);
-        assert_eq!(
-            trigger_queue.entries.len(),
-            1,
-            "only the linked returned permanent's entry should fire"
+        assert!(
+            trigger_queue.entries.is_empty(),
+            "neither the earlier return nor an unrelated entry fires the watcher"
         );
         assert_eq!(
             game.player(alice).expect("Alice should exist").life,
             life_before
         );
-
-        put_triggers_on_stack(&mut game, &mut trigger_queue)
-            .expect("linked delayed trigger should go on the stack");
-        resolve_stack_entry(&mut game).expect("linked delayed payload should resolve");
         assert_eq!(
-            game.player(alice).expect("Alice should exist").life,
-            life_before + 3
+            game.effect_store.delayed_triggers.len(),
+            1,
+            "the one-shot watcher is not consumed"
         );
     }
 

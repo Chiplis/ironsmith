@@ -143,6 +143,11 @@ if filter.zone == Some(Zone::Hand)
         if let Some(text) = describe_battlefield_assimilate_sequence(&sequence.effects) {
             return text;
         }
+        if let Some(text) =
+            effect_lists::describe_target_returns_with_shared_entry_rider(&sequence.effects)
+        {
+            return text;
+        }
         if let Some(text) = effect_lists::describe_face_down_pile_then_manifest(&sequence.effects) {
             return text;
         }
@@ -294,7 +299,7 @@ if filter.zone == Some(Zone::Hand)
             && for_each.tag == choose.tag
             && let [move_effect] = for_each.effects.as_slice()
             && let Some(move_to_zone) =
-                move_effect.downcast_ref::<crate::effects::MoveToZoneEffect>()
+                move_effect.downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
             && move_to_zone.zone == Zone::Battlefield
             && matches!(move_to_zone.target, ChooseSpec::Iterated)
             && !move_to_zone.enters_tapped
@@ -852,8 +857,8 @@ if filter.zone == Some(Zone::Hand)
             )
             && first_tagged.tag == second_tagged.tag
             && let (Some(first_move), Some(second_move)) = (
-                first_tagged.effect.downcast_ref::<crate::effects::MoveToZoneEffect>(),
-                second_tagged.effect.downcast_ref::<crate::effects::MoveToZoneEffect>(),
+                first_tagged.effect.downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move),
+                second_tagged.effect.downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move),
             )
             && [first_move, second_move].iter().all(|movement| {
                 movement.zone == Zone::Library
@@ -889,7 +894,7 @@ if filter.zone == Some(Zone::Hand)
         ) && let [first, second] = sequence.effects.as_slice()
             && let Some(tagged) = first.downcast_ref::<crate::effects::TaggedEffect>()
             && let Some(move_back) = structural_unwrap_render_wrappers(second)
-                .downcast_ref::<crate::effects::MoveToZoneEffect>()
+                .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
             && let Some(compact) = describe_exile_then_return(tagged, move_back)
         {
             return compact;
@@ -952,7 +957,7 @@ if filter.zone == Some(Zone::Hand)
             && let Some(choose) = structural_unwrap_render_wrappers(choose_effect)
                 .downcast_ref::<crate::effects::ChooseObjectsEffect>()
             && let Some(move_to_zone) = structural_unwrap_render_wrappers(move_effect)
-                .downcast_ref::<crate::effects::MoveToZoneEffect>()
+                .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
             && let Some(compact) = describe_choose_then_move_to_graveyard(choose, move_to_zone)
         {
             return compact;
@@ -1950,7 +1955,7 @@ if filter.zone == Some(Zone::Hand)
             let tag = for_each_tagged.tag.as_str();
             let plain_iterated_move = |effect: &Effect, zone: Zone| {
                 structural_unwrap_render_wrappers(effect)
-                    .downcast_ref::<crate::effects::MoveToZoneEffect>()
+                    .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
                     .is_some_and(|moved| {
                         (matches!(moved.target.base(), ChooseSpec::Iterated)
                             || matches!(moved.target.base(), ChooseSpec::Tagged(t) if t.as_str() == "__it__"))
@@ -2009,7 +2014,7 @@ if filter.zone == Some(Zone::Hand)
             && conditional.if_true.is_empty()
             && let [rest_move] = conditional.if_false.as_slice()
             && let Some(moved) = structural_unwrap_render_wrappers(rest_move)
-                .downcast_ref::<crate::effects::MoveToZoneEffect>()
+                .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
             && matches!(moved.target.base(), ChooseSpec::Iterated)
             && moved.remainder_surface == Some(ironsmith_core::LibraryRemainderSurface::Rest)
             && moved.zone == Zone::Graveyard
@@ -2022,7 +2027,7 @@ if filter.zone == Some(Zone::Hand)
         if crate::cards::is_sentence_helper_tag(for_each_tagged.tag.as_str(), "consult_match")
             && let [moved_effect] = for_each_tagged.effects.as_slice()
             && let Some(moved) = structural_unwrap_render_wrappers(moved_effect)
-                .downcast_ref::<crate::effects::MoveToZoneEffect>()
+                .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
             && matches!(moved.target.base(), ChooseSpec::Iterated)
         {
             let rendered = describe_effect_list(&for_each_tagged.effects);
@@ -2073,7 +2078,7 @@ if filter.zone == Some(Zone::Hand)
         if tag == "triggering"
             && let [move_effect, shuffle_effect] = for_each_tagged.effects.as_slice()
             && let Some(moved) = structural_unwrap_render_wrappers(move_effect)
-                .downcast_ref::<crate::effects::MoveToZoneEffect>()
+                .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
             && matches!(moved.target, ChooseSpec::Iterated)
             && moved.zone == Zone::Library
             && !moved.to_top
@@ -2090,7 +2095,7 @@ if filter.zone == Some(Zone::Hand)
         if tag.starts_with("targeted")
             && let [move_effect, shuffle_effect] = for_each_tagged.effects.as_slice()
             && let Some(moved) = structural_unwrap_render_wrappers(move_effect)
-                .downcast_ref::<crate::effects::MoveToZoneEffect>()
+                .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
             && matches!(moved.target, ChooseSpec::Iterated)
             && moved.zone == Zone::Library
             && !moved.to_top
@@ -3196,7 +3201,7 @@ if filter.zone == Some(Zone::Hand)
             && for_players.effects.len() == 1
             && let Some(return_to_battlefield) =
                 for_players.effects[0]
-                    .downcast_ref::<crate::effects::ReturnFromGraveyardToBattlefieldEffect>()
+                    .downcast_ref::<crate::effects::MoveToZoneEffect>().and_then(crate::effect_text_shared::GraveyardReturn::from_move)
             && graveyard_owner_from_spec(&return_to_battlefield.target)
                 == Some(Some(PlayerFilter::IteratedPlayer))
         {
@@ -4086,7 +4091,7 @@ if filter.zone == Some(Zone::Hand)
             describe_possessive_choose_spec(&move_choice.target)
         );
     }
-    if let Some(move_to_zone) = effect.downcast_ref::<crate::effects::MoveToZoneEffect>() {
+    if let Some(move_to_zone) = effect.downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move) {
         // "put the top card of the pile you exiled into your hand" (Parallel
         // Thoughts): the random member of the shuffled face-down pile reads
         // as the authored pile reference.
@@ -4183,6 +4188,15 @@ if filter.zone == Some(Zone::Hand)
         if let Some(text) = describe_move_entering_as_typed_object_with_ability(move_to_zone) {
             return text;
         }
+        // "It's a 1/1 Spirit creature with flying in addition to its other
+        // types" (Abuelo's Awakening): keyword grants owned by an additive
+        // typed arrival read inside its description (CR 611.2e).
+        if let Some(keywords) = entry_keyword_grants(move_to_zone)
+            && !keywords.is_empty()
+            && let Some(text) = describe_additive_entry_rider(move_to_zone, &keywords)
+        {
+            return text;
+        }
         if !move_to_zone.entry_modifications.is_empty() {
             let mut plain = move_to_zone.clone();
             plain.entry_modifications.clear();
@@ -4229,39 +4243,8 @@ if filter.zone == Some(Zone::Hand)
             let rendered = describe_effect(&Effect::new(plain_move));
             // Purely additive entry changes read as Oracle's "It's a black
             // Zombie in addition to its other colors and types".
-            if changes.set_card_types.is_none() && changes.removed_subtype_families.is_empty()
-                && (!changes.added_subtypes.is_empty() || !changes.added_card_types.is_empty())
-                && changes.color_changes.iter().all(|change| {
-                    matches!(change, ironsmith_core::effect::BattlefieldEntryColorChange::Add(_))
-                })
-            {
-                let mut words = Vec::new();
-                for change in &changes.color_changes {
-                    if let ironsmith_core::effect::BattlefieldEntryColorChange::Add(colors) = change {
-                        words.extend(
-                            crate::color::Color::ALL
-                                .into_iter()
-                                .filter(|color| colors.contains(*color))
-                                .map(|color| color.name().to_string()),
-                        );
-                    }
-                }
-                let others = if words.is_empty() { "types" } else { "colors and types" };
-                words.extend(changes.added_subtypes.iter().map(|kind| format!("{kind}")));
-                words.extend(changes.added_card_types.iter().map(|kind| kind.name().to_string()));
-                let mut description = with_indefinite_article(&words.join(" "));
-                if let Some((power, toughness)) = changes.base_power_toughness {
-                    description.push_str(&format!(" with base power and toughness {power}/{toughness}"));
-                }
-                let plural = move_to_zone.target_plural_surface || choose_spec_is_plural(&move_to_zone.target);
-                let subject = match (changes.minimum_x, plural) {
-                    (Some(minimum), true) => format!("If X is {minimum} or more, each of them is"),
-                    (Some(minimum), false) => format!("If X is {minimum} or more, it is"),
-                    (None, true) => "Each of them is".into(),
-                    (None, false) => "It's".into(),
-                };
-                return format!("{}. {subject} {} in addition to its other {others}",
-                    rendered.trim_end_matches('.'), description);
+            if let Some(text) = describe_additive_entry_rider(move_to_zone, &[]) {
+                return text;
             }
             let mut clauses = changes.removed_subtype_families.iter()
                 .map(|family| format!("it loses all {}s", family.type_phrase())).collect::<Vec<_>>();
@@ -7493,7 +7476,7 @@ if filter.zone == Some(Zone::Hand)
         } else { "Reveal this card from your hand".to_string() };
     }
     if let Some(return_to_battlefield) =
-        effect.downcast_ref::<crate::effects::ReturnFromGraveyardToBattlefieldEffect>()
+        effect.downcast_ref::<crate::effects::MoveToZoneEffect>().and_then(crate::effect_text_shared::GraveyardReturn::from_move)
     {
         let where_clause = choose_spec_dynamic_count_value_where_clause(&return_to_battlefield.target)
             .or_else(|| choose_spec_filter_where_x_clause(&return_to_battlefield.target))
@@ -11586,7 +11569,7 @@ if filter.zone == Some(Zone::Hand)
             && filter.excluded_subtypes.is_empty()
             && let [returned] = conditional.if_true.as_slice()
             && let Some(returned) = structural_unwrap_render_wrappers(returned)
-                .downcast_ref::<crate::effects::MoveToZoneEffect>()
+                .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
             && returned.zone == Zone::Battlefield
             && matches!(
                 returned.exiled_with_source_surface.as_ref(),
@@ -11988,9 +11971,9 @@ if filter.zone == Some(Zone::Hand)
             && matches!(may.decider.as_ref(), None | Some(PlayerFilter::You))
             && let [moved] = may.effects.as_slice()
             && let Some(onto) = unwrap_basic_tag_wrappers(moved)
-                .downcast_ref::<crate::effects::MoveToZoneEffect>()
+                .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
             && onto.zone == Zone::Battlefield
-            && let Some(back) = fallback.downcast_ref::<crate::effects::MoveToZoneEffect>()
+            && let Some(back) = fallback.downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
             && back.target == onto.target
             && back.zone != Zone::Battlefield
             && !false_branch.trim().is_empty()
@@ -12475,7 +12458,7 @@ if filter.zone == Some(Zone::Hand)
                 unwrap_basic_tag_wrappers(reveal_effect).downcast_ref::<crate::effects::RevealTaggedEffect>()
             && reveal.tag == choose.tag
             && let Some(moved) =
-                unwrap_basic_tag_wrappers(move_effect).downcast_ref::<crate::effects::MoveToZoneEffect>()
+                unwrap_basic_tag_wrappers(move_effect).downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
             && moved.zone == Zone::Hand
             && matches!(moved.target.unhinted(), ChooseSpec::Tagged(tag) if *tag == choose.tag)
             && matches!(choose.filter.owner, None | Some(PlayerFilter::You))
@@ -12552,7 +12535,7 @@ if filter.zone == Some(Zone::Hand)
                 || crate::cards::is_sentence_helper_tag(constraint.tag.as_str(), "exiled"))
             && let [move_effect] = for_each.effects.as_slice()
             && let Some(move_to_zone) =
-                move_effect.downcast_ref::<crate::effects::MoveToZoneEffect>()
+                move_effect.downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
             && *move_to_zone
                 == crate::effects::MoveToZoneEffect::new(
                     ChooseSpec::Iterated,
@@ -12607,7 +12590,7 @@ if filter.zone == Some(Zone::Hand)
             }
             && let [move_effect] = for_each.effects.as_slice()
             && let Some(move_to_zone) = structural_unwrap_render_wrappers(move_effect)
-                .downcast_ref::<crate::effects::MoveToZoneEffect>()
+                .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
             && matches!(move_to_zone.target, ChooseSpec::Iterated)
             && move_to_zone.zone == Zone::Hand
             && move_to_zone.destination_player_surface.is_none()
@@ -12803,7 +12786,7 @@ if filter.zone == Some(Zone::Hand)
             && let [first, second] = sequence.effects.as_slice()
             && [first, second].iter().all(|effect| {
                 structural_unwrap_render_wrappers(effect)
-                    .downcast_ref::<crate::effects::MoveToZoneEffect>()
+                    .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
                     .is_some_and(|move_to_zone| move_to_zone.zone == Zone::Exile)
             })
         {
@@ -13295,5 +13278,6 @@ if filter.zone == Some(Zone::Hand)
         return format!("You may {inner}");
     }
 }
+
 
 

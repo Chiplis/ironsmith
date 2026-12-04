@@ -15,9 +15,9 @@ pub(crate) fn describe_declared_graveyard_random_partition(effects: &[Effect]) -
     let remainder = structural_unwrap_render_wrappers(remainder_effect)
         .downcast_ref::<crate::effects::TagMatchingObjectsEffect>()?;
     let returned = structural_unwrap_render_wrappers(return_effect)
-        .downcast_ref::<crate::effects::ReturnFromGraveyardToBattlefieldEffect>()?;
+        .downcast_ref::<crate::effects::MoveToZoneEffect>().and_then(crate::effect_text_shared::GraveyardReturn::from_move)?;
     let bottom = structural_unwrap_render_wrappers(bottom_effect)
-        .downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+        .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     let announced = declared.target.count();
     let selected = choose_exact_count(choose)?;
     let ChooseSpec::Object(filter) = declared.target.base() else { return None; };
@@ -37,7 +37,7 @@ pub(crate) fn describe_declared_graveyard_random_partition(effects: &[Effect]) -
     let mut bottom = bottom.clone();
     bottom.target_plural_surface = false;
     if *choose != expected_choose || *remainder != expected_remainder
-        || *returned != crate::effects::ReturnFromGraveyardToBattlefieldEffect::new(
+        || *returned.effect != crate::effects::MoveToZoneEffect::return_from_graveyard(
             ChooseSpec::Tagged(choose.tag.clone()), false)
         || bottom != crate::effects::MoveToZoneEffect::new(
             ChooseSpec::All(ObjectFilter::default().in_zone(Zone::Graveyard).match_tagged(
@@ -99,7 +99,7 @@ pub(crate) fn describe_choose_then_return_from_graveyard(
         ));
     }
     let returned = structural_unwrap_render_wrappers(return_effect)
-        .downcast_ref::<crate::effects::ReturnFromGraveyardToBattlefieldEffect>()?;
+        .downcast_ref::<crate::effects::MoveToZoneEffect>().and_then(crate::effect_text_shared::GraveyardReturn::from_move)?;
 
     if choose.is_search
         || choose.reveal

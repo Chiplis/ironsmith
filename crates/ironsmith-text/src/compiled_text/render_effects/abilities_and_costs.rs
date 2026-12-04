@@ -169,7 +169,7 @@ pub(super) fn describe_zone_change_triggering_card_to_your_library(
         return None;
     };
     let tag_triggering = tag_effect.downcast_ref::<crate::effects::TagTriggeringObjectEffect>()?;
-    let move_to_zone = move_effect.downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+    let move_to_zone = move_effect.downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     if move_to_zone.zone != Zone::Library
         || !move_to_zone.to_top
         || move_to_zone.battlefield_controller != crate::effects::BattlefieldController::Preserve
@@ -947,7 +947,7 @@ fn restore_command_zone_origin(
             .iter()
             .any(|effect| {
                 effect
-                    .downcast_ref::<crate::effects::MoveToZoneEffect>()
+                    .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
                     .is_some_and(|move_to_zone| {
                         matches!(move_to_zone.zone, Zone::Battlefield | Zone::Hand)
                             && match move_to_zone.target.base() {
@@ -2330,7 +2330,7 @@ fn describe_soulbond_shared_delayed_return(granted: &Ability) -> Option<String> 
     let [move_effect] = may.effects.as_slice() else {
         return None;
     };
-    let move_to_zone = move_effect.downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+    let move_to_zone = move_effect.downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     let expected = crate::effects::MoveToZoneEffect::new(
         ChooseSpec::Tagged(tag.tag.clone()),
         Zone::Battlefield,
@@ -4207,7 +4207,7 @@ fn describe_graveyard_self_library_cost(
                 .downcast_ref::<crate::costs::CostEffect>()
                 .and_then(|cost_effect| {
                     unwrap_basic_tag_wrappers(cost_effect.effect())
-                        .downcast_ref::<crate::effects::MoveToZoneEffect>()
+                        .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
                 })
             else {
                 return part;

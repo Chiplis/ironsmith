@@ -2498,6 +2498,10 @@ fn audit_gift_for_delivery(action: &str) -> Option<&'static str> {
         "creates a 1/1 blue Fish creature token" => "a Fish",
         "creates a tapped 1/1 blue Fish creature token" => "a tapped Fish",
         "creates an 8/8 blue Octopus creature token" => "an Octopus",
+        // Name-implied token characteristics render by name.
+        "creates a Fish token" => "a Fish",
+        "creates a tapped Fish token" => "a tapped Fish",
+        "creates an Octopus token" => "an Octopus",
         "takes an extra turn after this one" => "an extra turn",
         _ => return None,
     })
@@ -4134,6 +4138,9 @@ fn audit_cast_and_activate_restrictions(lines: Vec<String>) -> Vec<String> {
                 .map(|color| format!("{lead}non{color} {noun} on the battlefield"))
                 .collect::<Vec<_>>()
                 .join(" or there are 0 ");
+            // Stacked negations may read comma-separated ("nonartifact,
+            // nonwhite creatures"); the comparison is over the words.
+            let condition = condition.replace(", non", " non");
             (!noun.is_empty() && condition == format!("{expected}."))
                 .then(|| format!("{head} as long as they all share a color."))
         });
@@ -4665,7 +4672,8 @@ fn audit_blocker_exception(line: &str) -> Option<String> {
         _ => (blockers.strip_suffix(" creature")?, None),
     };
     let mut allowed = Vec::new();
-    for quality in qualities.split(' ') {
+    // Stacked negations may read comma-separated ("Non-Kraken, non-Leviathan").
+    for quality in qualities.split(' ').map(|quality| quality.trim_end_matches(',')) {
         let subtype = quality.strip_prefix("Non-").or_else(|| quality.strip_prefix("non-"))?;
         allowed.push(pluralize_noun_phrase(subtype));
     }
@@ -12310,7 +12318,7 @@ fn audit_graveyard_return_keyword_replacement(
         return None;
     }
     let [returned] = replacement_effects.as_slice() else { return None; };
-    let returned = returned.downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+    let returned = returned.downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     if returned.zone != Zone::Battlefield
         || !matches!(returned.target.base(), ChooseSpec::Source)
         || returned.enters_tapped

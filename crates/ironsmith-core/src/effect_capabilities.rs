@@ -389,7 +389,6 @@ pub fn library_movement_policy(type_name: &str) -> LibraryMovementPolicy {
         | "RetainManaUntilEndOfTurnEffect"
         | "RetargetStackObjectEffect"
         | "ReturnFromGraveyardOrExileToBattlefieldEffect"
-        | "ReturnFromGraveyardToBattlefieldEffect"
         | "ReturnFromGraveyardToHandEffect"
         | "RevealChosenPlayerEffect"
         | "RevealChosenSubtypeEffect"

@@ -395,11 +395,6 @@ pub fn extract_previous_replacement_target(effect: &crate::effect::Effect) -> Op
     {
         return Some(return_to_hand.target.clone());
     }
-    if let Some(return_to_battlefield) =
-        effect.downcast_ref::<crate::effects::ReturnFromGraveyardToBattlefieldEffect>()
-    {
-        return Some(return_to_battlefield.target.clone());
-    }
     if let Some(destroy) = effect.downcast_ref::<crate::effects::DestroyNoRegenerationEffect>() {
         return destroy.target.clone();
     }

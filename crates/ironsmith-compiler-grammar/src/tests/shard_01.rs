@@ -629,7 +629,7 @@ pub(super) fn return_it_as_aura_enchantment_lowers_to_atomic_aura_return() {
 
     let debug = format!("{def:#?}");
     assert!(
-        debug.contains("ReturnFromGraveyardToBattlefieldEffect")
+        debug.contains("required_from_zones: [Graveyard")
             && debug.contains("AddCardTypes")
             && debug.contains("Enchantment")
             && debug.contains("AddSubtypes")

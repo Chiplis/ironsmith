@@ -489,7 +489,7 @@ pub(super) fn cross_segment_variable_consult_keeps_typed_matched_collection() {
 
     let effects = [consult, move_matches];
     let move_to_zone = effects[1]
-        .downcast_ref::<crate::effects::MoveToZoneEffect>()
+        .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
         .expect("second effect should be a move");
     assert!(choose_spec_references_tagged_object(
         &move_to_zone.target,
@@ -3526,7 +3526,7 @@ pub(super) fn describe_effect_list_compacts_sacrifice_that_many_graveyard_return
         .downcast_ref::<crate::effects::ChooseObjectsEffect>()
         .expect("choose returned");
     let return_to_battlefield = unwrap_basic_tag_wrappers(refs[3])
-        .downcast_ref::<crate::effects::ReturnFromGraveyardToBattlefieldEffect>()
+        .downcast_ref::<crate::effects::MoveToZoneEffect>().and_then(crate::effect_text_shared::GraveyardReturn::from_move)
         .expect("return effect");
 
     assert_eq!(choose_primary_zone(choose), Some(Zone::Battlefield));

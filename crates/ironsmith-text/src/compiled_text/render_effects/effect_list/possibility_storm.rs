@@ -26,7 +26,7 @@ pub(super) fn describe_cast_from_hand_consult_source_exiled_cleanup(
     let exiled = exile_triggering.downcast_ref::<crate::effects::TaggedEffect>()?;
     let exile = exiled
         .effect
-        .downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+        .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     if exile.zone != Zone::Exile
         || exile.actor_surface != Some(PlayerFilter::IteratedPlayer)
         || !matches!(exile.target.base(), ChooseSpec::Tagged(tag) if tag == &triggering.tag)
@@ -77,7 +77,7 @@ pub(super) fn describe_cast_from_hand_consult_source_exiled_cleanup(
         return None;
     }
 
-    let cleanup = cleanup_effect.downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+    let cleanup = cleanup_effect.downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     let ChooseSpec::All(cleanup_filter) = cleanup.target.base() else {
         return None;
     };
@@ -193,7 +193,7 @@ mod tests {
             .last_mut()
             .and_then(|effect| {
                 let cloned = effect
-                    .downcast_ref::<crate::effects::MoveToZoneEffect>()?
+                    .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?
                     .clone();
                 Some(cloned)
             })

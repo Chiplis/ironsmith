@@ -2582,7 +2582,7 @@ pub(super) fn parse_return_from_graveyard_attached_followup_targets_returned_cre
 
     let debug = format!("{:?}", def.spell_effect);
     assert!(
-        debug.contains("ReturnFromGraveyardToBattlefieldEffect")
+        debug.contains("required_from_zones: [Graveyard")
             && debug.contains("MoveToZoneEffect")
             && debug.contains("AttachObjectsEffect")
             && debug.contains("Aura")

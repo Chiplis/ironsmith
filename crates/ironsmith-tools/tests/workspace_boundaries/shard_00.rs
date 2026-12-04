@@ -217,7 +217,6 @@ pub(super) fn migrated_effect_payloads_are_core_owned() {
         "RenownEffect",
         "RepeatEffectsEffect",
         "RepeatProcessEffect",
-        "ReturnFromGraveyardToBattlefieldEffect",
         "ReturnFromGraveyardToHandEffect",
         "RevealTopEffect",
         "SacrificePlayerEffect",

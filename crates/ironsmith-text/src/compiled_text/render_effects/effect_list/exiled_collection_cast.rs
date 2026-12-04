@@ -29,7 +29,7 @@ pub(super) fn describe_per_card_type_exiled_cast(effects: &[Effect]) -> Option<S
         ChooseSpec::Iterated, Zone::Battlefield, false,
     );
     let [move_effect] = for_each.effects.as_slice() else { return None; };
-    let moved = move_effect.downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+    let moved = move_effect.downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     if for_each.tag != choose.tag
         || for_each.controller_at_last_blocked_by.is_some()
         || *moved != expected_move
@@ -768,7 +768,7 @@ fn exact_remaining_move(
     random_bottom: bool,
 ) -> Option<(RemainingKind, crate::tag::TagKey, crate::tag::TagKey)> {
     let moved = structural_unwrap_render_wrappers(effect)
-        .downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+        .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     let ChooseSpec::All(filter) = moved.target.base() else {
         return None;
     };

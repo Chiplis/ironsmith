@@ -89,7 +89,7 @@ pub(super) fn describe_delayed_unplayed_source_exiled_card_to_graveyard(
     let [move_effect] = conditional.if_true.as_slice() else {
         return None;
     };
-    let moved = move_effect.downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+    let moved = move_effect.downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     if moved.zone != Zone::Graveyard {
         return None;
     }
@@ -408,7 +408,7 @@ pub(super) fn describe_collection_scoped_each_upkeep_return(
     }
 
     let return_effect = structural_unwrap_render_wrappers(move_effect)
-        .downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+        .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     if return_effect.zone != Zone::Battlefield
         || return_effect.verb_surface != ironsmith_core::MoveToZoneVerbSurface::Return
         || return_effect.battlefield_controller != crate::effects::BattlefieldController::Owner
@@ -817,7 +817,7 @@ fn describe_choose_card_type_reveal_partition(
     }
 
     fn is_plain_iterated_move(effect: &Effect, zone: Zone) -> bool {
-        let Some(moved) = effect.downcast_ref::<crate::effects::MoveToZoneEffect>() else {
+        let Some(moved) = effect.downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move) else {
             return false;
         };
         matches!(moved.target.base(), ChooseSpec::Iterated)
@@ -1013,7 +1013,7 @@ fn describe_may_single_hand_move_with_entry_grant(
         .downcast_ref::<crate::effects::ChooseObjectsEffect>()?;
     let moved_tag = effect_outer_tag(move_effect)?;
     let move_to_zone = structural_unwrap_render_wrappers(move_effect)
-        .downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+        .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     if choose.is_search
         || choose.chooser != PlayerFilter::You
         || choose.count != crate::effect::ChoiceCount::exactly(1)
@@ -1092,7 +1092,7 @@ fn describe_may_put_from_hand_or_graveyard_with_entry_counters(
     let choose = structural_unwrap_render_wrappers(choose_effect)
         .downcast_ref::<crate::effects::ChooseObjectsEffect>()?;
     let move_to_zone = structural_unwrap_render_wrappers(move_effect)
-        .downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+        .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     if choose.is_search
         || choose.reveal
         || choose.chooser != PlayerFilter::You
@@ -3419,7 +3419,7 @@ pub(super) fn describe_structural_craft_keyword(
         _ => return None,
     };
     let returns_source = return_effect
-        .downcast_ref::<crate::effects::MoveToZoneEffect>()
+        .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
         .is_some_and(|move_to_zone| {
             (matches!(move_to_zone.target, ChooseSpec::Source)
                 || matches!(&move_to_zone.target, ChooseSpec::All(filter)
@@ -4325,7 +4325,7 @@ pub(super) fn cumulative_upkeep_payment_text(payment: &[Effect]) -> Option<Strin
 fn cumulative_upkeep_known_payment_text(payment: &[Effect]) -> Option<String> {
     if let [choice, movement] = payment
         && let Some(choice) = choice.downcast_ref::<crate::effects::ChooseObjectsEffect>()
-        && let Some(movement) = movement.downcast_ref::<crate::effects::MoveToZoneEffect>()
+        && let Some(movement) = movement.downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
         && matches!(movement.target.base(), ChooseSpec::Tagged(tag) if tag == &choice.tag)
     {
         let mut visible = movement.clone();
@@ -4419,7 +4419,7 @@ fn cumulative_upkeep_known_payment_text(payment: &[Effect]) -> Option<String> {
                 &sacrifice.filter,
                 &sacrifice.count,
             )?);
-        } else if let Some(move_to_zone) = effect.downcast_ref::<crate::effects::MoveToZoneEffect>()
+        } else if let Some(move_to_zone) = effect.downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
         {
             parts.push(cumulative_upkeep_move_to_zone_text(move_to_zone)?);
         } else if let Some(apply_continuous) =
@@ -5606,7 +5606,7 @@ pub(super) fn describe_structural_persist_or_undying_keyword(
             .downcast_ref::<crate::effects::TaggedEffect>()
             .map(|tagged| tagged.effect.as_ref())
             .unwrap_or(move_effect);
-        let move_effect = move_effect.downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+        let move_effect = move_effect.downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
         let [counter] = move_effect.enters_with_counters.as_slice() else {
             return None;
         };
@@ -7281,9 +7281,9 @@ pub(crate) fn describe_linked_exile_may_put_else_hand(
         return None;
     };
     let to_battlefield = structural_unwrap_render_wrappers(move_effect)
-        .downcast_ref::<crate::effects::MoveToZoneEffect>()?;
-    let to_hand = fallback.downcast_ref::<crate::effects::MoveToZoneEffect>()?;
-    let otherwise = otherwise.downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+        .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
+    let to_hand = fallback.downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
+    let otherwise = otherwise.downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     let linked = ChooseSpec::Tagged(tag.clone());
     if to_battlefield.zone != Zone::Battlefield
         || to_hand.zone != Zone::Hand
@@ -7310,6 +7310,155 @@ pub(crate) fn describe_linked_exile_may_put_else_hand(
 /// color," and it loses all other card types." (Vraska, the Silencer): the
 /// arrival's typed entry changes replace its card types with one type plus a
 /// subtype and grant it one ability.
+/// A battlefield arrival's purely additive descriptive rider (CR 611.2e):
+/// "It's a 1/1 Spirit creature with flying in addition to its other types",
+/// "They're black Zombies in addition to their other colors and types".
+pub(super) fn describe_additive_entry_rider(
+    move_to_zone: &crate::effects::MoveToZoneEffect,
+    keywords: &[String],
+) -> Option<String> {
+    let changes = move_to_zone.entry_type_changes.as_ref()?;
+    // A plural rider ("They're artifacts ...") names the arriving objects of
+    // a tagged multi-object choice as "each of them" (The War in Heaven).
+    let rider_plural = !matches!(
+        changes.subject_surface,
+        ironsmith_core::effect::EntryRiderSubjectSurface::Pronoun
+    );
+    let plural = move_to_zone.target_plural_surface
+        || choose_spec_is_plural(&move_to_zone.target)
+        || rider_plural;
+    let rider = additive_entry_rider_sentence(changes, plural, keywords)?;
+    let mut plain = move_to_zone.clone();
+    plain.entry_type_changes = None;
+    plain.entry_modifications.clear();
+    let mut rendered = describe_effect(&Effect::new(plain));
+    if rider_plural && matches!(move_to_zone.target.base(), ChooseSpec::Tagged(_)) {
+        for (single, each) in [("Return it ", "Return each of them "), ("Put it ", "Put each of them ")] {
+            if let Some(rest) = rendered.strip_prefix(single) {
+                rendered = format!("{each}{rest}");
+                break;
+            }
+        }
+    }
+    Some(format!("{}. {rider}", rendered.trim_end_matches('.')))
+}
+
+/// Keyword grants owned by a battlefield arrival, when that is all its entry
+/// modifications are.
+pub(crate) fn entry_keyword_grants(move_to_zone: &crate::effects::MoveToZoneEffect) -> Option<Vec<String>> {
+    move_to_zone
+        .entry_modifications
+        .iter()
+        .map(|modification| match modification {
+            crate::continuous::Modification::AddAbility(ability) if ability.is_keyword() => {
+                Some(ability.display().to_ascii_lowercase())
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+/// The rider sentence alone: "They're black Zombies in addition to their
+/// other colors and types".
+pub(crate) fn additive_entry_rider_sentence(
+    changes: &ironsmith_core::effect::BattlefieldEntryTypeChanges,
+    plural: bool,
+    keywords: &[String],
+) -> Option<String> {
+    if changes.set_card_types.is_some()
+        || !changes.removed_subtype_families.is_empty()
+        || (changes.added_subtypes.is_empty() && changes.added_card_types.is_empty())
+        || !changes.color_changes.iter().all(|change| {
+            matches!(change, ironsmith_core::effect::BattlefieldEntryColorChange::Add(_))
+        })
+    {
+        return None;
+    }
+    let mut words = Vec::new();
+    for change in &changes.color_changes {
+        if let ironsmith_core::effect::BattlefieldEntryColorChange::Add(colors) = change {
+            words.extend(
+                crate::color::Color::ALL
+                    .into_iter()
+                    .filter(|color| colors.contains(*color))
+                    .map(|color| color.name().to_string()),
+            );
+        }
+    }
+    let others = if words.is_empty() { "types" } else { "colors and types" };
+    words.extend(changes.added_subtypes.iter().map(|kind| format!("{kind}")));
+    words.extend(changes.added_card_types.iter().map(|kind| kind.name().to_string()));
+    let noun = words.join(" ");
+    let noun = if plural { pluralize_noun_phrase(&noun) } else { noun };
+    // Oracle prints a descriptive base P/T ahead of the types: "a 1/1 Spirit".
+    let pt = changes
+        .base_power_toughness
+        .map(|(power, toughness)| format!("{power}/{toughness} "))
+        .unwrap_or_default();
+    let mut description = format!("{pt}{noun}");
+    if !plural {
+        let article = if pt.is_empty() { return_article(&noun) } else { pt_article(&pt) };
+        description = format!("{article} {description}");
+    }
+    if !keywords.is_empty() {
+        description.push_str(&format!(" with {}", join_with_and(keywords)));
+    }
+    use ironsmith_core::effect::EntryRiderSubjectSurface as Surface;
+    let (subject, description, possessive) = match (plural, changes.subject_surface) {
+        (false, _) => ("it's", description, "its"),
+        (
+            true,
+            surface @ (Surface::EachOfThem
+            | Surface::EachOfThoseCreatures
+            | Surface::EachOfThosePermanents
+            | Surface::EachOfThoseCards),
+        ) => {
+            // "Each of them is a 1/1 Spirit with flying in addition to its
+            // other types" (Storm of Souls).
+            let singular = format!("{pt}{}", words.join(" "));
+            let article = if pt.is_empty() { return_article(&singular) } else { pt_article(&pt) };
+            let mut singular = format!("{article} {singular}");
+            if !keywords.is_empty() {
+                singular.push_str(&format!(" with {}", join_with_and(keywords)));
+            }
+            let subject = match surface {
+                Surface::EachOfThoseCreatures => "each of those creatures is",
+                Surface::EachOfThosePermanents => "each of those permanents is",
+                Surface::EachOfThoseCards => "each of those cards is",
+                _ => "each of them is",
+            };
+            (subject, singular, "its")
+        }
+        (true, Surface::UncontractedPronoun) => ("they are", description, "their"),
+        (true, Surface::ThosePermanents) => ("those permanents are", description, "their"),
+        (true, Surface::ThoseCreatures) => ("those creatures are", description, "their"),
+        (true, Surface::ThoseCards) => ("those cards are", description, "their"),
+        (true, Surface::Pronoun | Surface::PluralPronoun) => ("they're", description, "their"),
+    };
+    let lead = match changes.minimum_x {
+        Some(minimum) => format!("If X is {minimum} or more, {subject}"),
+        None => capitalize_first(subject),
+    };
+    Some(format!("{lead} {description} in addition to {possessive} other {others}"))
+}
+
+/// "an 8/8", "an 11/11", "a 1/1".
+fn pt_article(pt: &str) -> &'static str {
+    if pt.starts_with('8') || pt.starts_with("11/") || pt.starts_with("18/") { "an" } else { "a" }
+}
+
+fn return_article(noun: &str) -> &'static str {
+    if noun
+        .chars()
+        .next()
+        .is_some_and(|ch| matches!(ch.to_ascii_lowercase(), 'a' | 'e' | 'i' | 'o' | 'u'))
+    {
+        "an"
+    } else {
+        "a"
+    }
+}
+
 pub(super) fn describe_move_entering_as_typed_object_with_ability(
     move_to_zone: &crate::effects::MoveToZoneEffect,
 ) -> Option<String> {

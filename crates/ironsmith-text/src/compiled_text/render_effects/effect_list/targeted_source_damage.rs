@@ -215,7 +215,7 @@ pub(in crate::compiled_text) fn describe_choose_outside_game_then_put_into_hand(
     let choose = structural_unwrap_render_wrappers(choose_effect)
         .downcast_ref::<crate::effects::ChooseObjectsEffect>()?;
     let movement = structural_unwrap_render_wrappers(move_effect)
-        .downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+        .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     if choose.is_search
         || choose.reveal
         || choose.chooser != PlayerFilter::You
@@ -366,7 +366,7 @@ pub(in crate::compiled_text) fn describe_chosen_name_matches_to_hand_rest_gravey
         return None;
     };
     let hand_move = structural_unwrap_render_wrappers(hand_move)
-        .downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+        .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     if to_hand.tag != tag_matching.tag
         || !matches!(hand_move.target.base(), ChooseSpec::Iterated)
         || hand_move.zone != Zone::Hand
@@ -390,7 +390,7 @@ pub(in crate::compiled_text) fn describe_chosen_name_matches_to_hand_rest_gravey
         return None;
     };
     let graveyard_move = structural_unwrap_render_wrappers(graveyard_move)
-        .downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+        .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     if &rest.tag != revealed_tag
         || iterated.as_str() != "__it__"
         || !conditional.if_true.is_empty()

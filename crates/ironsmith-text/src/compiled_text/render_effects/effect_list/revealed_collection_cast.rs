@@ -879,7 +879,7 @@ pub(super) fn describe_revealed_cast_count_override(effects: &[&Effect]) -> Opti
         return None;
     }
     let moved = structural_unwrap_render_wrappers(&remainder_conditional.if_false[0])
-        .downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+        .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     if moved != &crate::effects::MoveToZoneEffect::new(ChooseSpec::Iterated, Zone::Graveyard, false)
         .with_remainder_surface(ironsmith_core::LibraryRemainderSurface::SentenceLeadingThenRest)
     {

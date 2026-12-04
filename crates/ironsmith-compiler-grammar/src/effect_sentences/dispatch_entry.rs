@@ -4016,10 +4016,10 @@ pub(super) fn parse_effect_sentences_from_sentence_inputs(
             {
                 // CR 614.1c / 611.2e: the description is how the card enters,
                 // so creature-entry triggers never see it (Vraska, the Silencer).
-                if !super::bundle_rules::attach_described_entry(branch, &exact_type_effects) {
+                if !super::bundle_rules::attach_described_entry(branch, &exact_type_effects, sentence) {
                     branch.append(&mut exact_type_effects);
                 }
-            } else if !super::bundle_rules::attach_described_entry(&mut effects, &exact_type_effects) {
+            } else if !super::bundle_rules::attach_described_entry(&mut effects, &exact_type_effects, sentence) {
                 effects.append(&mut exact_type_effects);
             }
             carried_context = None;

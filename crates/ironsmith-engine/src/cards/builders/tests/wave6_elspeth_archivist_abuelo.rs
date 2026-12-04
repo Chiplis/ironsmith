@@ -102,7 +102,7 @@ fn abuelos_awakening_keeps_owned_graveyard_and_x_entry_counters() {
     let returned = program
         .flattened_default_effects()
         .iter()
-        .find_map(find_nested::<crate::effects::ReturnFromGraveyardToBattlefieldEffect>)
+        .find_map(find_nested::<crate::effects::MoveToZoneEffect>)
         .expect("the first sentence should remain a typed graveyard return");
     let ChooseSpec::Object(filter) = returned.target.base() else {
         panic!("expected one typed target filter: {returned:#?}");

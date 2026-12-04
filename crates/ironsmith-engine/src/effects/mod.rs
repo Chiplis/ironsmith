@@ -286,7 +286,7 @@ pub use zones::{
     MoveToLibraryNthFromTopEffect, MoveToLibraryTopOrBottomChoiceEffect,
     MoveToZoneAttackTargetMode, MoveToZoneEffect, PutOntoBattlefieldEffect, ReorderGraveyardEffect,
     ReorderLibraryTopEffect, ReturnAllToBattlefieldEffect, ReturnAsAuraOptions,
-    ReturnFromGraveyardOrExileToBattlefieldEffect, ReturnFromGraveyardToBattlefieldEffect,
+    ReturnFromGraveyardOrExileToBattlefieldEffect,
     ReturnFromGraveyardToHandEffect, ReturnToHandEffect, SacrificeEffect, SacrificeTargetEffect,
     ShuffleObjectsIntoLibraryEffect,
 };

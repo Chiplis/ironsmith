@@ -85,7 +85,7 @@ pub use ironsmith_core::{
     ReplaceNextDamageToTargetEffect as CoreReplaceNextDamageToTargetEffect, ReplacementApplyMode,
     ResolvesDespiteIllegalTargetsEffect, RestartGameEffect, RetainManaUntilEndOfTurnEffect,
     RetargetMode, RetargetStackObjectEffect, ReturnAllToBattlefieldEffect, ReturnAsAuraOptions,
-    ReturnFromGraveyardOrExileToBattlefieldEffect, ReturnFromGraveyardToBattlefieldEffect,
+    ReturnFromGraveyardOrExileToBattlefieldEffect,
     ReturnFromGraveyardToHandEffect, ReturnToHandEffect, RevealChosenPlayerEffect,
     RevealChosenSubtypeEffect,
     RevealFromHandEffect, RevealSourceFromHandDuration, RevealSourceFromHandEffect,

@@ -651,7 +651,7 @@ pub(super) fn pre_war_formalwear_attaches_to_the_returned_creature() {
         if let Some(tagged) = effect.downcast_ref::<crate::effects::TaggedEffect>() {
             let is_battlefield_return = tagged
                 .effect
-                .downcast_ref::<crate::effects::ReturnFromGraveyardToBattlefieldEffect>()
+                .downcast_ref::<crate::effects::MoveToZoneEffect>()
                 .is_some();
             let is_generic_battlefield_move = tagged
                 .effect
@@ -2434,7 +2434,7 @@ pub(super) fn parse_tayam_oracle_text_regression() {
         "expected runtime graveyard choice in tayam activated ability, got {effects_debug}"
     );
     assert!(
-        effects_debug.contains("ReturnFromGraveyardToBattlefieldEffect"),
+        effects_debug.contains("required_from_zones: [Graveyard"),
         "expected return-from-graveyard effect in tayam activated ability, got {effects_debug}"
     );
     assert!(
@@ -3195,7 +3195,7 @@ pub(super) fn parse_sacrifice_any_number_then_return_that_many_uses_sacrifice_re
         "expected sacrifice choice to include artifacts, enchantments, or tokens, got {debug}"
     );
     assert!(
-        debug.contains("EffectValue") && debug.contains("ReturnFromGraveyardToBattlefieldEffect"),
+        debug.contains("EffectValue") && debug.contains("required_from_zones: [Graveyard"),
         "expected return count to reference sacrifice result count, got {debug}"
     );
 

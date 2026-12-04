@@ -1129,7 +1129,6 @@ where
         )));
     }
     clone_direct!(
-        crate::effects::ReturnFromGraveyardToBattlefieldEffect,
         crate::effects::ReturnFromGraveyardOrExileToBattlefieldEffect,
         crate::effects::ReturnFromGraveyardToHandEffect,
         crate::effects::PutOntoBattlefieldEffect,

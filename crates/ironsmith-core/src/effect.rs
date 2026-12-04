@@ -3925,6 +3925,35 @@ pub struct BattlefieldEntryTypeChanges {
     pub added_card_types: Vec<crate::types::CardType>,
     pub removed_subtype_families: Vec<crate::types::SubtypeFamily>,
     pub added_subtypes: Vec<crate::types::Subtype>,
+    /// How the printed rider names the arriving objects. Presentation only.
+    #[cfg_attr(feature = "serde", serde(default, skip_serializing_if = "EntryRiderSubjectSurface::is_pronoun"))]
+    pub subject_surface: EntryRiderSubjectSurface,
+}
+
+/// The subject of a descriptive entry rider as printed: "it's"/"they're",
+/// "they are", "each of them is", or "those permanents are".
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, TagKeyWalk)]
+pub enum EntryRiderSubjectSurface {
+    #[default]
+    Pronoun,
+    /// "they're": the rider names several arriving objects.
+    PluralPronoun,
+    UncontractedPronoun,
+    EachOfThem,
+    ThosePermanents,
+    ThoseCreatures,
+    ThoseCards,
+    /// "each of those creatures is ...", one description per object.
+    EachOfThoseCreatures,
+    EachOfThosePermanents,
+    EachOfThoseCards,
+}
+
+impl EntryRiderSubjectSurface {
+    pub fn is_pronoun(&self) -> bool {
+        *self == Self::Pronoun
+    }
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -4022,6 +4051,22 @@ pub struct MoveToZoneEffect<M = ()> {
     pub enters_with_noted_counters: Option<TagKey>,
     #[cfg_attr(feature = "serde", serde(default, skip_serializing_if = "Option::is_none"))]
     pub entry_type_changes: Option<BattlefieldEntryTypeChanges>,
+    /// The zones a moved object must still be in when the move happens
+    /// (CR 400.7, 608.2b): "return ... from your graveyard" does nothing to a
+    /// card that has left the graveyard. Empty: any zone. A tagged reference
+    /// follows its card into the first listed zone (CR 603.6c).
+    #[cfg_attr(feature = "serde", serde(default, skip_serializing_if = "Vec::is_empty"))]
+    pub required_from_zones: Vec<crate::zone::Zone>,
+    /// "Return ... to the battlefield attached to a creature" (Dance of the
+    /// Dead family): the card enters as an Aura enchanting an object the
+    /// resolving controller chooses (CR 303.4f).
+    #[cfg_attr(feature = "serde", serde(default, skip_serializing_if = "Option::is_none"))]
+    pub as_aura: Option<crate::effect::ReturnAsAuraOptions>,
+    /// "that creature's controller returns this Aura ... to the battlefield"
+    /// (Traveling Plague): the authored player puts the card onto the
+    /// battlefield and so controls it (CR 110.2a).
+    #[cfg_attr(feature = "serde", serde(default, skip_serializing_if = "Option::is_none"))]
+    pub returning_player: Option<PlayerFilter>,
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -4068,6 +4113,9 @@ impl<M> MoveToZoneEffect<M> {
             enters_tapped_if: self.enters_tapped_if,
             enters_with_noted_counters: self.enters_with_noted_counters,
             entry_type_changes: self.entry_type_changes,
+            required_from_zones: self.required_from_zones,
+            as_aura: self.as_aura,
+            returning_player: self.returning_player,
         })
     }
     pub fn new(target: ChooseSpec, zone: crate::zone::Zone, to_top: bool) -> Self {
@@ -4104,7 +4152,41 @@ impl<M> MoveToZoneEffect<M> {
             enters_as_non_aura: false,
             enters_tapped_if: None,
             enters_with_noted_counters: None,
+            required_from_zones: Vec::new(),
+            as_aura: None,
+            returning_player: None,
         }
+    }
+
+    /// "Return <target> from a graveyard to the battlefield": a battlefield
+    /// move whose objects must still be in a graveyard (or, for the source
+    /// itself, in exile) when it happens.
+    pub fn return_from_graveyard(target: ChooseSpec, tapped: bool) -> Self {
+        let mut effect = Self::new(target, crate::zone::Zone::Battlefield, false);
+        effect.required_from_zones = if matches!(effect.target.base(), ChooseSpec::Source) {
+            vec![crate::zone::Zone::Graveyard, crate::zone::Zone::Exile]
+        } else {
+            vec![crate::zone::Zone::Graveyard]
+        };
+        effect.enters_tapped = tapped;
+        effect.verb_surface = MoveToZoneVerbSurface::Return;
+        effect
+    }
+
+    /// Whether this is a graveyard return ([`Self::return_from_graveyard`]).
+    pub fn is_graveyard_return(&self) -> bool {
+        self.zone == crate::zone::Zone::Battlefield
+            && self.required_from_zones.first() == Some(&crate::zone::Zone::Graveyard)
+    }
+
+    pub fn with_returning_player(mut self, player: PlayerFilter) -> Self {
+        self.returning_player = Some(player);
+        self
+    }
+
+    pub fn returned_as_aura(mut self, options: crate::effect::ReturnAsAuraOptions) -> Self {
+        self.as_aura = Some(options);
+        self
     }
 
     /// Each moved object enters with the counters noted under `tag`.

@@ -59,7 +59,7 @@ pub(super) fn describe(effects: &[Effect]) -> Option<String> {
     }
     let move_to_hand = tagged_move
         .effect
-        .downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+        .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     let expected_move = crate::effects::MoveToZoneEffect::new(
         ChooseSpec::Tagged(choice.tag.clone()),
         Zone::Hand,
@@ -159,7 +159,7 @@ mod tests {
             .unwrap();
         let mut changed_move = move_effect.clone();
         let mut move_to_hand = changed_move.effect
-            .downcast_ref::<crate::effects::MoveToZoneEffect>()
+            .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
             .unwrap()
             .clone();
         move_to_hand.zone = Zone::Battlefield;

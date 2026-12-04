@@ -1541,7 +1541,7 @@ fn tagged_behold_cost(effect: &Effect) -> Option<(&crate::TagKey, &crate::effect
 
 fn exile_cost_uses_tag(effect: &Effect, expected_tag: &crate::TagKey) -> bool {
     let effect = unwrap_basic_tag_wrappers(effect);
-    if let Some(move_to_zone) = effect.downcast_ref::<crate::effects::MoveToZoneEffect>() {
+    if let Some(move_to_zone) = effect.downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move) {
         return move_to_zone.zone == Zone::Exile
             && matches!(move_to_zone.target.base(), ChooseSpec::Tagged(tag) if tag == expected_tag);
     }
@@ -1826,7 +1826,7 @@ fn describe_cost_component_parts_with_target(
                 .and_then(|effect| effect.downcast_ref::<crate::effects::ChooseObjectsEffect>())
             && let Some(move_to_zone) = costs[idx + 1]
                 .effect_ref()
-                .and_then(|effect| effect.downcast_ref::<crate::effects::MoveToZoneEffect>())
+                .and_then(|effect| effect.downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move))
             && let Some(compact) =
                 describe_put_opponent_owned_exiled_card_into_graveyard_cost(choose, move_to_zone)
                     .or_else(|| {
@@ -1843,7 +1843,7 @@ fn describe_cost_component_parts_with_target(
                 .and_then(|effect| effect.downcast_ref::<crate::effects::ChooseObjectsEffect>())
             && let Some(move_to_zone) = costs[idx + 1]
                 .effect_ref()
-                .and_then(|effect| effect.downcast_ref::<crate::effects::MoveToZoneEffect>())
+                .and_then(|effect| effect.downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move))
             && let Some(compact) =
                 describe_choose_then_put_on_bottom_of_library_cost(choose, move_to_zone)
         {
@@ -1857,7 +1857,7 @@ fn describe_cost_component_parts_with_target(
                 .and_then(|effect| effect.downcast_ref::<crate::effects::ChooseObjectsEffect>())
             && let Some(move_to_zone) = costs[idx + 1]
                 .effect_ref()
-                .and_then(|effect| effect.downcast_ref::<crate::effects::MoveToZoneEffect>())
+                .and_then(|effect| effect.downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move))
             && let Some(compact) =
                 describe_choose_then_put_on_top_of_library_cost(choose, move_to_zone)
         {
@@ -5382,7 +5382,7 @@ pub(in crate::compiled_text) fn describe_for_players_choose_graveyard_then_exile
         };
         complement
     } else {
-        let move_to_zone = moved.downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+        let move_to_zone = moved.downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
         if move_to_zone.zone != Zone::Exile
             || move_to_zone.library_order.is_some()
             || move_to_zone.verb_surface != ironsmith_core::MoveToZoneVerbSurface::Canonical
@@ -5887,7 +5887,7 @@ pub(crate) fn describe_for_players_choose_move_then_characteristics(
     };
     let for_players = for_players_effect.downcast_ref::<crate::effects::ForPlayersEffect>()?;
     let move_to_zone = unwrap_basic_tag_wrappers(move_effect)
-        .downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+        .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     let base = describe_for_players_choose_then_move_to_battlefield(for_players, move_to_zone)?;
     let choose = for_players.effects[0].downcast_ref::<crate::effects::ChooseObjectsEffect>()?;
     let tag = &choose.tag;
@@ -5972,7 +5972,7 @@ pub(crate) fn describe_for_players_choose_move_then_combined_characteristics(
     };
     let for_players = for_players_effect.downcast_ref::<crate::effects::ForPlayersEffect>()?;
     let move_to_zone = unwrap_basic_tag_wrappers(move_effect)
-        .downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+        .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     let base = describe_for_players_choose_then_move_to_battlefield(for_players, move_to_zone)?;
     let choose = for_players.effects[0].downcast_ref::<crate::effects::ChooseObjectsEffect>()?;
     let apply = tagged_apply_continuous_effect(apply_effect)?;
@@ -6067,7 +6067,7 @@ pub(super) fn describe_for_players_may_choose_then_move_to_battlefield(
     }
     let choose = choose_effect.downcast_ref::<crate::effects::ChooseObjectsEffect>()?;
     let move_to_zone = unwrap_tag_wrapped_effect(move_effect)
-        .downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+        .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     let any_number = choose.count.min == 0
         && choose.count.max.is_none()
         && !choose.count.dynamic_x

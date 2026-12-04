@@ -256,3 +256,40 @@ where
         EffectTarget::AttachedTo(_) => ("the attached permanent".to_string(), false),
     }
 }
+
+/// Whether a moved effect is a plain zone move rather than a graveyard return
+/// ([`crate::effects::MoveToZoneEffect::return_from_graveyard`]). Graveyard
+/// returns keep their own renderings, reached through [`GraveyardReturn`].
+pub(crate) fn is_plain_move(moved: &&crate::effects::MoveToZoneEffect) -> bool {
+    !moved.is_graveyard_return()
+}
+
+/// A graveyard return seen through the fields its renderings read.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct GraveyardReturn<'a> {
+    pub target: &'a ChooseSpec,
+    pub tapped: bool,
+    pub as_aura: &'a Option<crate::effects::ReturnAsAuraOptions>,
+    pub enters_with_counters: &'a Vec<ironsmith_core::BattlefieldEntryCounterSpec>,
+    pub returning_player: &'a Option<crate::target::PlayerFilter>,
+    pub effect: &'a crate::effects::MoveToZoneEffect,
+}
+
+impl<'a> GraveyardReturn<'a> {
+    pub(crate) fn from_move(moved: &'a crate::effects::MoveToZoneEffect) -> Option<Self> {
+        moved.is_graveyard_return().then_some(Self {
+            target: &moved.target,
+            tapped: moved.enters_tapped,
+            as_aura: &moved.as_aura,
+            enters_with_counters: &moved.enters_with_counters,
+            returning_player: &moved.returning_player,
+            effect: moved,
+        })
+    }
+}
+
+impl PartialEq for GraveyardReturn<'_> {
+    fn eq(&self, other: &Self) -> bool {
+        self.effect == other.effect
+    }
+}

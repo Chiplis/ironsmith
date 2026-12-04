@@ -694,7 +694,7 @@ pub(crate) fn describe_for_players_reveal_top_mana_value_life_then_put_into_hand
         crate::compiled_text::render_effects::sequences_and_votes::unwrap_basic_tag_wrappers(
             &for_players.effects[2],
         )
-        .downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+        .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     if move_to_zone.zone != Zone::Hand {
         return None;
     }
@@ -751,7 +751,7 @@ pub(super) fn describe_for_players_shuffle_then_conditional_consult(
     }
 
     let move_to_library = unwrap_tagged(&for_players.effects[2])
-        .downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+        .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     if move_to_library.zone != Zone::Library || move_to_library.to_top {
         return None;
     }
@@ -808,7 +808,7 @@ pub(super) fn describe_for_players_shuffle_then_conditional_consult(
     }
 
     let move_to_battlefield = unwrap_tagged(&conditional.if_true[1])
-        .downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+        .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     if move_to_battlefield.zone != Zone::Battlefield
         || move_to_battlefield.to_top
         || move_to_battlefield.enters_tapped
@@ -875,7 +875,7 @@ pub(super) fn describe_for_players_shuffle_reveal_permanents_put_rest_bottom(
     pool.zone = Some(Zone::Library);
     let (last, categories) = effects[2..].split_last()?;
     let rest = structural_unwrap_render_wrappers(last)
-        .downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+        .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     if rest.zone != Zone::Library
         || rest.to_top
         || rest.battlefield_controller != crate::effects::BattlefieldController::Preserve
@@ -886,7 +886,7 @@ pub(super) fn describe_for_players_shuffle_reveal_permanents_put_rest_bottom(
     let mut phrases = Vec::new();
     for effect in categories {
         let movement = structural_unwrap_render_wrappers(effect)
-            .downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+            .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
         if movement.zone != Zone::Battlefield
             || movement.enters_tapped
             || movement.battlefield_controller != crate::effects::BattlefieldController::Owner
@@ -4009,7 +4009,7 @@ pub(super) fn describe_move_to_battlefield_with_additional_counters(
     };
     let moved_tag = structural_effect_tag(move_effect)?;
     let move_to_zone = unwrap_structural_effect_tag(move_effect)
-        .downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+        .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     if move_to_zone.zone != Zone::Battlefield
         || move_to_zone.enters_tapped
         || move_to_zone.enters_attacking
@@ -4113,8 +4113,7 @@ pub(super) fn describe_return_from_graveyard_with_counters(effects: &[Effect]) -
     }
 
     let return_to_battlefield = unwrap_basic_tag_wrappers(return_effect)
-        .downcast_ref::<crate::effects::ReturnFromGraveyardToBattlefieldEffect>(
-    )?;
+        .downcast_ref::<crate::effects::MoveToZoneEffect>().and_then(crate::effect_text_shared::GraveyardReturn::from_move)?;
     if return_to_battlefield.as_aura.is_some() {
         return None;
     }
@@ -4427,7 +4426,7 @@ pub(super) fn describe_no_more_counters_move_then_each_player_return(
     if !conditional.if_false.is_empty() || conditional.if_true.len() != 2 {
         return None;
     }
-    let move_to_zone = conditional.if_true[0].downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+    let move_to_zone = conditional.if_true[0].downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     if move_to_zone.zone != Zone::Graveyard
         || !matches!(
             move_to_zone.target.base(),
@@ -5686,9 +5685,9 @@ pub(super) fn describe_looked_card_split_destinations_structural(
         bottom_choose_effect.downcast_ref::<crate::effects::ChooseObjectsEffect>()?;
     let exile_choose = exile_choose_effect.downcast_ref::<crate::effects::ChooseObjectsEffect>()?;
     let hand_move = unwrap_basic_tag_wrappers(hand_move_effect)
-        .downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+        .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     let bottom_move = unwrap_basic_tag_wrappers(bottom_move_effect)
-        .downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+        .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     let exile_move = move_to_zone_surface_view(unwrap_basic_tag_wrappers(exile_move_effect))?;
     let grant = grant_effect.downcast_ref::<crate::effects::GrantPlayTaggedEffect>().filter(|permission| permission.alternative_cost.is_none())?;
 
@@ -6141,7 +6140,7 @@ pub(crate) fn for_each_moves_tag_to_hand(
     }
     let unwrapped = unwrap_tag_wrapped_effect(&for_each.effects[0]);
     if matches!(
-        unwrapped.downcast_ref::<crate::effects::MoveToZoneEffect>(),
+        unwrapped.downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move),
         Some(move_to_zone)
             if move_to_zone.zone == Zone::Hand
                 && iterated_or_tagged(&move_to_zone.target, tag)
@@ -6184,7 +6183,7 @@ pub(crate) fn for_each_moves_unselected_to_zone(
         return false;
     }
     let Some(move_to_zone) = unwrap_tag_wrapped_effect(&conditional.if_false[0])
-        .downcast_ref::<crate::effects::MoveToZoneEffect>()
+        .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
     else {
         return false;
     };
@@ -6238,7 +6237,7 @@ pub(in crate::compiled_text) fn condition_matches_tagged_object_membership(
 
 pub(super) fn effect_moves_iterated_to_zone(effect: &Effect, zone: Zone) -> bool {
     matches!(
-        effect.downcast_ref::<crate::effects::MoveToZoneEffect>(),
+        effect.downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move),
         Some(move_to_zone)
             if move_to_zone.zone == zone
                 && !move_to_zone.to_top

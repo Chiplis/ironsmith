@@ -216,7 +216,7 @@ fn modifier_colon_name_lexes_and_reflexive_chain_keeps_the_attach() {
     let debug = p4_debug("Ratonhnhaké꞉ton", "Type: Legendary Creature — Human Assassin\nAs long as Ratonhnhaké꞉ton hasn't dealt damage yet, it has hexproof and can't be blocked.\nWhenever Ratonhnhaké꞉ton deals combat damage to a player, create a 1/1 black Assassin creature token with menace. When you do, return target Equipment card from your graveyard to the battlefield, then attach it to that token.");
     assert!(debug.contains("SourceHasDealtDamageSinceEntered"), "{debug}");
     assert!(debug.contains("ReflexiveTriggerEffect"), "{debug}");
-    assert!(debug.contains("ReturnFromGraveyardToBattlefieldEffect"), "{debug}");
+    assert!(debug.contains("required_from_zones: [Graveyard"), "{debug}");
     assert!(debug.contains("AttachObjectsEffect"), "the attach to the token must survive: {debug}");
 }
 

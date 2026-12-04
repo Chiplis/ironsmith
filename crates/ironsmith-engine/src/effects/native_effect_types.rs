@@ -164,7 +164,6 @@ macro_rules! with_shared_native_effect_types {
             crate::effects::RetainManaUntilEndOfTurnEffect,
             crate::effects::RetargetStackObjectEffect,
             crate::effects::ReturnAllToBattlefieldEffect,
-            crate::effects::ReturnFromGraveyardToBattlefieldEffect,
             crate::effects::ReturnFromGraveyardToHandEffect,
             crate::effects::ReturnToHandEffect,
             crate::effects::RevealFromHandEffect,

@@ -1,29 +1,27 @@
-//! Return from graveyard to battlefield effect implementation.
+//! Graveyard returns: battlefield moves whose objects must still be in a
+//! graveyard ([`MoveToZoneEffect::return_from_graveyard`]). The move itself
+//! is `MoveToZoneEffect`; these helpers carry the parts specific to a return
+//! from a graveyard (tagged re-finding, the returned-Aura host, the returning
+//! player).
 
-use super::battlefield_entry::{
-    BattlefieldEntryOptions, BattlefieldEntryOutcome, resolve_battlefield_entry_counters,
-};
 use crate::continuous::Modification;
 use crate::decisions::make_decision;
 use crate::decisions::specs::objects::ChooseObjectsSpec;
-use crate::effect::EffectOutcome;
-use crate::effects::EffectExecutor;
 use crate::effects::helpers::resolve_objects_for_effect;
 use crate::effects::{ExecutionContext, ExecutionError};
 use crate::filter::ObjectFilterExt as _;
 use crate::game_state::GameState;
 use crate::ids::ObjectId;
-use crate::object::AttachmentTarget;
-use crate::snapshot::ObjectSnapshot;
 use crate::target::ChooseSpec;
 use crate::types::{CardType, Subtype};
 use crate::zone::Zone;
-pub use ironsmith_core::{ReturnAsAuraOptions, ReturnFromGraveyardToBattlefieldEffect};
+pub use ironsmith_core::ReturnAsAuraOptions;
 
-fn resolve_graveyard_return_targets(
+pub(super) fn resolve_graveyard_return_targets(
     game: &mut GameState,
     ctx: &mut ExecutionContext,
     target: &ChooseSpec,
+    zone: Zone,
 ) -> Result<Vec<ObjectId>, ExecutionError> {
     let ChooseSpec::Tagged(tag) = target.base() else {
         return resolve_objects_for_effect(game, ctx, target);
@@ -46,7 +44,7 @@ fn resolve_graveyard_return_targets(
         // A retained last-known record of an earlier incarnation is not the
         // card now in the graveyard (CR 400.7).
         if object.stable_id != snapshot.stable_id
-            || object.zone != Zone::Graveyard
+            || object.zone != zone
             || game.find_object_by_stable_id(snapshot.stable_id) != Some(object_id)
         {
             return Err(ExecutionError::InvalidTarget);
@@ -56,7 +54,7 @@ fn resolve_graveyard_return_targets(
     Ok(ids)
 }
 
-fn choose_aura_attachment_target(
+pub(super) fn choose_aura_attachment_target(
     game: &mut GameState,
     ctx: &mut ExecutionContext,
     options: &ReturnAsAuraOptions,
@@ -99,7 +97,7 @@ fn choose_aura_attachment_target(
     Ok(chosen.into_iter().find(|id| candidates.contains(id)))
 }
 
-fn returned_aura_modifications(options: &ReturnAsAuraOptions) -> Vec<Modification> {
+pub(super) fn returned_aura_modifications(options: &ReturnAsAuraOptions) -> Vec<Modification> {
     let mut modifications = vec![
         Modification::AddCardTypes(vec![CardType::Enchantment]),
         Modification::RemoveCardTypes(vec![
@@ -124,189 +122,14 @@ fn returned_aura_modifications(options: &ReturnAsAuraOptions) -> Vec<Modificatio
     modifications
 }
 
-/// Effect that returns a target card from a graveyard to the battlefield.
-///
-/// This is used for reanimation spells like Animate Dead, Reanimate, etc.
-///
-/// # Fields
-///
-/// * `target` - Which card to return
-/// * `tapped` - Whether the permanent enters tapped
-///
-/// # Example
-///
-/// ```ignore
-/// // Return target creature card from your graveyard to the battlefield
-/// let effect = ReturnFromGraveyardToBattlefieldEffect::new(
-///     ChooseSpec::creature_card_in_graveyard(),
-///     false
-/// );
-/// ```
-impl EffectExecutor for ReturnFromGraveyardToBattlefieldEffect {
-    #[crate::effects::project_effect_outcome]
-    fn execute_with_outputs(
-        &self,
-        game: &mut GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<crate::effects::CompletedEffectOutputs, ExecutionError> {
-        if ctx.decision_maker.awaiting_choice() {
-            return Ok(crate::effects::CompletedEffectOutputs::aggregate_only(
-                EffectOutcome::with_objects(Vec::new()),
-            ));
-        }
-        crate::effects::composition::execute_transaction(
-            game,
-            ctx,
-            || {
-                crate::effects::CompletedEffectOutputs::aggregate_only(EffectOutcome::with_objects(
-                    Vec::new(),
-                ))
-            },
-            |game, ctx| {
-                if matches!(self.target.base(), ChooseSpec::Source)
-                    && crate::effects::helpers::resolve_source_object_id(game, ctx).is_none()
-                {
-                    return Ok(crate::effects::CompletedEffectOutputs::aggregate_only(
-                        EffectOutcome::target_invalid(),
-                    ));
-                }
-                let target_ids = match resolve_graveyard_return_targets(game, ctx, &self.target) {
-                    Ok(selected) => selected,
-                    Err(ExecutionError::InvalidTarget)
-                        if !self.target.is_target()
-                            && matches!(self.target.base(), ChooseSpec::Object(_))
-                            && ctx.targets.iter().any(|target| {
-                                matches!(target, crate::effects::ResolvedTarget::Object(_))
-                            }) =>
-                    {
-                        return Ok(crate::effects::CompletedEffectOutputs::aggregate_only(
-                            EffectOutcome::target_invalid(),
-                        ));
-                    }
-                    Err(error) => return Err(error),
-                };
-                // Each target refers to its announced incarnation. An earlier instruction
-                // may already have moved it (CR 400.7, 608.2b, 609.3).
-                let returning_source = matches!(self.target.base(), ChooseSpec::Source);
-                let (target_ids, memories): (Vec<_>, Vec<_>) = target_ids.into_iter()
-                    .filter_map(|id| {
-                        let object = game.object(id)?;
-                        (object.zone == Zone::Graveyard || (returning_source && object.zone == Zone::Exile))
-                            .then(|| (id, ObjectSnapshot::from_object(object, game)))
-                    })
-                    .unzip();
-                if target_ids.is_empty() {
-                    return Ok(crate::effects::CompletedEffectOutputs::aggregate_only(
-                        EffectOutcome::target_invalid(),
-                    ));
-                }
-
-                let attachment_target = if let Some(as_aura) = &self.as_aura {
-                    match choose_aura_attachment_target(game, ctx, as_aura)? {
-                        Some(target) => Some(target),
-                        None => {
-                            return Ok(crate::effects::CompletedEffectOutputs::aggregate_only(
-                                EffectOutcome::target_invalid(),
-                            ));
-                        }
-                    }
-                } else {
-                    None
-                };
-
-                // "that creature's controller returns this Aura ... to the
-                // battlefield" (Traveling Plague): the returning player puts
-                // it onto the battlefield and controls it (CR 110.2a).
-                let returning_player = match &self.returning_player {
-                    Some(player) => Some(crate::effects::helpers::resolve_player_filter(
-                        game, player, ctx,
-                    )?),
-                    None => None,
-                };
-                let requests = target_ids
-                    .iter()
-                    .map(|target_id| {
-                        resolve_battlefield_entry_counters(
-                            game,
-                            ctx,
-                            *target_id,
-                            &self.enters_with_counters,
-                        )
-                        .map(|initial_counters| {
-                            (
-                                *target_id,
-                                returning_player
-                                    .map_or_else(
-                                        || BattlefieldEntryOptions::preserve(self.tapped),
-                                        |player| {
-                                            BattlefieldEntryOptions::specific(player, self.tapped)
-                                        },
-                                    )
-                                    .with_initial_counters(initial_counters)
-                                    .with_entry_attachment(
-                                        attachment_target.map(AttachmentTarget::Object),
-                                    )
-                                    .with_entry_modifications(
-                                        self.as_aura
-                                            .as_ref()
-                                            .map(returned_aura_modifications)
-                                            .unwrap_or_default(),
-                                    ),
-                            )
-                        })
-                    })
-                    .collect::<Result<Vec<_>, _>>()?;
-                super::execute_battlefield_entries_with_outputs(
-                    game,
-                    ctx,
-                    requests,
-                    false,
-                    |_, _, receipts| {
-                        let mut moved = Vec::new();
-                        let chosen_memory = memories.clone();
-                        let mut affected_memory = Vec::new();
-                        for (receipt, memory) in receipts.iter().zip(memories) {
-                            match &receipt.outcome {
-                                BattlefieldEntryOutcome::Moved(new_id) => {
-                                    moved.push(*new_id);
-                                    affected_memory.push(memory);
-                                }
-                                BattlefieldEntryOutcome::Redirected(change) => {
-                                    if !change.new_object_ids.is_empty() {
-                                        affected_memory.push(memory);
-                                    }
-                                    moved.extend(change.new_object_ids.iter().copied());
-                                }
-                                BattlefieldEntryOutcome::Prevented => {}
-                            }
-                        }
-                        Ok(crate::effects::CompletedEffectOutputs::aggregate_only(
-                            if moved.is_empty() {
-                                EffectOutcome::impossible()
-                            } else {
-                                EffectOutcome::with_objects(moved)
-                                    .with_affected_object_memory(affected_memory)
-                                    .with_chosen_object_memory(chosen_memory)
-                            },
-                        ))
-                    },
-                )
-                .map(|commit| commit.outcome)
-            },
-        )
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.target)
-    }
-
-    fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
-        Some(self.target.count())
-    }
-
-    fn target_description(&self) -> &'static str {
-        "card in graveyard to return"
-    }
+/// The per-resolution choices of a graveyard return, made once before the
+/// objects move.
+#[derive(Debug, Clone, Default)]
+pub(super) struct GraveyardEntry {
+    /// The object a returned Aura enchants (CR 303.4f).
+    pub aura_host: Option<ObjectId>,
+    /// The player who puts the cards onto the battlefield (CR 110.2a).
+    pub returning_player: Option<crate::ids::PlayerId>,
 }
 
 #[cfg(test)]
@@ -318,9 +141,57 @@ mod tests {
     use crate::effects::ResolvedTarget;
     use crate::ids::{CardId, ObjectId, PlayerId};
     use crate::mana::{ManaCost, ManaSymbol};
-    use crate::object::Object;
+    use crate::object::{AttachmentTarget, Object};
     use crate::snapshot::ObjectSnapshot;
     use crate::types::CardType;
+
+    use crate::effects::EffectExecutor as _;
+    use crate::effects::MoveToZoneEffect;
+
+    /// The graveyard returns these tests exercise, built as the compiler
+    /// builds them: `MoveToZoneEffect::return_from_graveyard`.
+    struct GraveyardReturn;
+
+    impl GraveyardReturn {
+        fn new(target: ChooseSpec, tapped: bool) -> MoveToZoneEffect {
+            MoveToZoneEffect::return_from_graveyard(target, tapped)
+        }
+
+        fn creature() -> MoveToZoneEffect {
+            Self::new(
+                ChooseSpec::Object(crate::filter::ObjectFilter::creature().in_zone(Zone::Graveyard)),
+                false,
+            )
+        }
+
+        fn creature_tapped() -> MoveToZoneEffect {
+            Self::new(
+                ChooseSpec::Object(crate::filter::ObjectFilter::creature().in_zone(Zone::Graveyard)),
+                true,
+            )
+        }
+    }
+
+    trait GraveyardReturnBuilder {
+        fn with_entry_counter(self, counter: ironsmith_core::BattlefieldEntryCounterSpec) -> Self;
+        fn as_aura(self, filter: crate::filter::ObjectFilter) -> Self;
+        fn as_aura_removing_all_abilities(self, filter: crate::filter::ObjectFilter) -> Self;
+    }
+
+    impl GraveyardReturnBuilder for MoveToZoneEffect {
+        fn with_entry_counter(mut self, counter: ironsmith_core::BattlefieldEntryCounterSpec) -> Self {
+            self.enters_with_counters.push(counter);
+            self
+        }
+
+        fn as_aura(self, filter: crate::filter::ObjectFilter) -> Self {
+            self.returned_as_aura(ReturnAsAuraOptions::new(filter))
+        }
+
+        fn as_aura_removing_all_abilities(self, filter: crate::filter::ObjectFilter) -> Self {
+            self.returned_as_aura(ReturnAsAuraOptions::new(filter).remove_all_abilities())
+        }
+    }
 
     fn setup_game() -> GameState {
         crate::tests::test_helpers::setup_two_player_game()
@@ -389,7 +260,7 @@ mod tests {
         let mut ctx = ExecutionContext::new_default(source, alice)
             .with_targets(vec![ResolvedTarget::Object(creature_id)]);
 
-        let effect = ReturnFromGraveyardToBattlefieldEffect::creature();
+        let effect = GraveyardReturn::creature();
         let result = effect.execute(&mut game, &mut ctx).unwrap();
 
         // Should return Objects with new ID
@@ -415,7 +286,7 @@ mod tests {
         let mut ctx = ExecutionContext::new_default(source, alice)
             .with_targets(vec![ResolvedTarget::Object(creature_id)])
             .with_x(3);
-        let effect = ReturnFromGraveyardToBattlefieldEffect::creature().with_entry_counter(
+        let effect = GraveyardReturn::creature().with_entry_counter(
             ironsmith_core::BattlefieldEntryCounterSpec::new(
                 crate::CounterType::PlusOnePlusOne,
                 crate::effect::Value::X,
@@ -444,7 +315,7 @@ mod tests {
         let mut ctx = ExecutionContext::new_default(source, alice)
             .with_targets(vec![ResolvedTarget::Object(creature_id)]);
 
-        let effect = ReturnFromGraveyardToBattlefieldEffect::creature_tapped();
+        let effect = GraveyardReturn::creature_tapped();
         let result = effect.execute(&mut game, &mut ctx).unwrap();
 
         // Should return Objects with new ID
@@ -471,7 +342,7 @@ mod tests {
         };
         let mut ctx = ExecutionContext::new_default(source, alice).with_decision_maker(&mut dm);
 
-        let effect = ReturnFromGraveyardToBattlefieldEffect::creature();
+        let effect = GraveyardReturn::creature();
         let result = effect.execute(&mut game, &mut ctx).unwrap();
 
         let crate::effect::OutcomeValue::Objects(ids) = result.value else {
@@ -506,7 +377,7 @@ mod tests {
         let mut ctx = ExecutionContext::new_default(source, alice)
             .with_targets(vec![ResolvedTarget::Object(creature_id)]);
 
-        let effect = ReturnFromGraveyardToBattlefieldEffect::creature()
+        let effect = GraveyardReturn::creature()
             .as_aura_removing_all_abilities(crate::filter::ObjectFilter::creature().you_control());
         let result = effect.execute(&mut game, &mut ctx).unwrap();
 
@@ -537,7 +408,7 @@ mod tests {
         let mut ctx = ExecutionContext::new_default(source, alice)
             .with_targets(vec![ResolvedTarget::Object(creature_id)]);
 
-        let effect = ReturnFromGraveyardToBattlefieldEffect::creature()
+        let effect = GraveyardReturn::creature()
             .as_aura(crate::filter::ObjectFilter::creature().you_control());
         let result = effect.execute(&mut game, &mut ctx).unwrap();
 
@@ -561,7 +432,7 @@ mod tests {
         let mut filter = crate::filter::ObjectFilter::creature();
         filter.zone = Some(Zone::Graveyard);
 
-        let effect = ReturnFromGraveyardToBattlefieldEffect::new(
+        let effect = GraveyardReturn::new(
             ChooseSpec::Object(filter).with_count(crate::effect::ChoiceCount::exactly(2)),
             false,
         );
@@ -591,7 +462,7 @@ mod tests {
         let mut ctx = ExecutionContext::new_default(source, alice)
             .with_targets(vec![ResolvedTarget::Object(creature_id)]);
 
-        let effect = ReturnFromGraveyardToBattlefieldEffect::creature();
+        let effect = GraveyardReturn::creature();
         let result = effect.execute(&mut game, &mut ctx).unwrap();
 
         // Should fail - target not in graveyard
@@ -609,7 +480,7 @@ mod tests {
         let mut ctx = ExecutionContext::new_default(source, alice)
             .with_targets(vec![ResolvedTarget::Object(creature_id)]);
 
-        let effect = ReturnFromGraveyardToBattlefieldEffect::creature();
+        let effect = GraveyardReturn::creature();
         let result = effect.execute(&mut game, &mut ctx).unwrap();
 
         // Should succeed
@@ -631,11 +502,13 @@ mod tests {
         let source = game.new_object_id();
         let mut ctx = ExecutionContext::new_default(source, alice);
 
-        let effect = ReturnFromGraveyardToBattlefieldEffect::creature();
+        let effect = GraveyardReturn::creature();
         let result = effect.execute(&mut game, &mut ctx);
 
-        // Should return error - no target
-        assert!(result.is_err());
+        // An untargeted card is chosen as the return resolves; with no
+        // creature card in a graveyard nothing enters.
+        assert!(result.map_or(true, |outcome| !outcome.status.is_success()));
+        assert!(game.battlefield.is_empty());
     }
 
     #[test]
@@ -648,7 +521,7 @@ mod tests {
         let snapshot = ObjectSnapshot::from_object(game.object(creature_id).unwrap(), &game);
         ctx.tag_object("reanimate_target", snapshot);
 
-        let effect = ReturnFromGraveyardToBattlefieldEffect::new(
+        let effect = GraveyardReturn::new(
             ChooseSpec::Tagged("reanimate_target".into()),
             false,
         );
@@ -694,7 +567,7 @@ mod tests {
         ));
         ctx.tag_object("reanimate_target", snapshot);
 
-        let effect = ReturnFromGraveyardToBattlefieldEffect::new(
+        let effect = GraveyardReturn::new(
             ChooseSpec::Tagged("reanimate_target".into()),
             false,
         );
@@ -707,9 +580,9 @@ mod tests {
 
     #[test]
     fn test_reanimate_clone_box() {
-        let effect = ReturnFromGraveyardToBattlefieldEffect::creature();
+        let effect = GraveyardReturn::creature();
         let cloned = effect.clone_box();
-        assert!(format!("{:?}", cloned).contains("ReturnFromGraveyardToBattlefieldEffect"));
+        assert!(format!("{:?}", cloned).contains("MoveToZoneEffect"));
     }
 
     struct RandomOnly;
@@ -719,8 +592,8 @@ mod tests {
         }
     }
 
-    fn random_return(count: crate::effect::ChoiceCount) -> ReturnFromGraveyardToBattlefieldEffect {
-        ReturnFromGraveyardToBattlefieldEffect::new(
+    fn random_return(count: crate::effect::ChoiceCount) -> MoveToZoneEffect {
+        GraveyardReturn::new(
             ChooseSpec::Object(
                 crate::filter::ObjectFilter::creature()
                     .in_zone(Zone::Graveyard)
@@ -840,7 +713,15 @@ mod tests {
 
     #[test]
     fn test_reanimate_get_target_spec() {
-        let effect = ReturnFromGraveyardToBattlefieldEffect::creature();
-        assert!(effect.get_target_spec().is_some());
+        // Only a targeted return announces its target when it is put on the
+        // stack; an untargeted card is chosen as the return resolves.
+        let targeted = GraveyardReturn::new(
+            ChooseSpec::target(ChooseSpec::Object(
+                crate::filter::ObjectFilter::creature().in_zone(Zone::Graveyard),
+            )),
+            false,
+        );
+        assert!(targeted.get_target_spec().is_some());
+        assert!(GraveyardReturn::creature().get_target_spec().is_none());
     }
 }

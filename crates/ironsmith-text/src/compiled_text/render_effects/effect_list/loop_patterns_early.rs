@@ -379,7 +379,7 @@
             && others.tagged_constraints.iter().any(|constraint| constraint.tag == reveal.tag)
             && let [put] = return_loop.effects.as_slice()
             && let Some(put) = structural_unwrap_render_wrappers(put)
-                .downcast_ref::<crate::effects::MoveToZoneEffect>()
+                .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
             && put.zone == Zone::Hand
             && let ChooseSpec::Object(own) = put.target.base()
             && own.owner == Some(PlayerFilter::IteratedPlayer)
@@ -443,7 +443,7 @@
             })
             && let [move_effect] = move_each.effects.as_slice()
             && let Some(moved) = structural_unwrap_render_wrappers(move_effect)
-                .downcast_ref::<crate::effects::MoveToZoneEffect>()
+                .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
             && moved.zone == Zone::Battlefield
             && (matches!(moved.target.base(), ChooseSpec::Iterated)
                 || matches!(moved.target.base(), ChooseSpec::Tagged(t) if t.as_str() == "__it__"))
@@ -519,7 +519,7 @@
                     && rest_conditional.if_true.is_empty()
                     && let [rest_move] = rest_conditional.if_false.as_slice()
                     && let Some(rest_move) = structural_unwrap_render_wrappers(rest_move)
-                        .downcast_ref::<crate::effects::MoveToZoneEffect>()
+                        .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
                     && matches!(rest_move.zone, Zone::Graveyard | Zone::Hand)
                     && matches!(rest_move.target.base(), ChooseSpec::Iterated)
                     && let crate::effect::Condition::TaggedObjectMatches(it_tag, membership) =
@@ -541,7 +541,7 @@
             }
             && let [move_effect] = move_each.effects.as_slice()
             && let Some(moved) = structural_unwrap_render_wrappers(move_effect)
-                .downcast_ref::<crate::effects::MoveToZoneEffect>()
+                .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
             && (matches!(moved.target.base(), ChooseSpec::Iterated)
                 || matches!(moved.target.base(), ChooseSpec::Tagged(t) if t.as_str() == "__it__"))
             && !moved.to_top

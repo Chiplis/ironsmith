@@ -32,7 +32,7 @@ fn describe_graveyard_exile(inner: &Effect) -> String {
             ChooseSpec::Object(filter) => Some(filter),
             _ => None,
         }
-    } else if let Some(moved) = inner.downcast_ref::<crate::effects::MoveToZoneEffect>() {
+    } else if let Some(moved) = inner.downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move) {
         match moved.target.base() {
             ChooseSpec::Object(filter) => Some(filter),
             _ => None,
@@ -122,7 +122,7 @@ fn exact_graveyard_exile(effect: &Effect) -> Option<(&crate::tag::TagKey, &Effec
         }
         &exile.spec
     } else {
-        let moved = inner.downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+        let moved = inner.downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
         exact_face_up_graveyard_move_to_exile(moved)?
     };
     let ChooseSpec::Object(filter) = spec.base() else {
@@ -153,7 +153,7 @@ fn exact_coordinated_graveyard_move_and_copy(
     // original effect for rendering so target/count surfaces such as
     // `up to one target` are not reconstructed.
     let moved_target =
-        if let Some(moved) = move_inner.downcast_ref::<crate::effects::MoveToZoneEffect>() {
+        if let Some(moved) = move_inner.downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move) {
             exact_face_up_graveyard_move_to_exile(moved)?
         } else {
             let exile = move_inner.downcast_ref::<crate::effects::ExileEffect>()?;

@@ -1281,7 +1281,7 @@ pub(super) fn parse_source_pronoun_transformed_return_uses_object_motion_not_pla
         "expected blink-style transformed return payload, got {debug}"
     );
     assert!(
-        !debug.contains("ReturnFromGraveyardToBattlefieldEffect")
+        !debug.contains("required_from_zones: [Graveyard")
             && !debug.contains("target: Player(IteratedPlayer)"),
         "expected source pronoun to avoid player/graveyard lowering, got {debug}"
     );

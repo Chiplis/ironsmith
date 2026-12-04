@@ -6584,7 +6584,7 @@
             if let [returned, characteristics] = delayed_effects
                 && let Some(returned_tag) = wrapped_effect_tag(returned)
                 && structural_unwrap_render_wrappers(returned)
-                    .downcast_ref::<crate::effects::MoveToZoneEffect>()
+                    .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
                     .is_some_and(|move_to_zone| move_to_zone.zone == Zone::Battlefield)
                 && structural_unwrap_render_wrappers(characteristics)
                     .downcast_ref::<crate::effects::ApplyContinuousEffect>()

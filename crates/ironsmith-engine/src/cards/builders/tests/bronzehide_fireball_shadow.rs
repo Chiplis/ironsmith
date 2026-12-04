@@ -46,7 +46,7 @@ fn bronzehide_lion_keeps_atomic_aura_return_loss_and_granted_activation() {
         .iter()
         .find_map(|effect| {
             transparent_provenance_leaf(effect)
-                .downcast_ref::<crate::effects::ReturnFromGraveyardToBattlefieldEffect>()
+                .downcast_ref::<crate::effects::MoveToZoneEffect>()
         })
         .expect("the dies trigger should atomically return the source as an Aura");
     let aura = returned

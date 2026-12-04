@@ -32,7 +32,7 @@ fn consult_put_match_in_hand_rest_bottom_branch(
     }
 
     let move_to_zone = structural_unwrap_render_wrappers(move_effect)
-        .downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+        .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     let expected_move = crate::effects::MoveToZoneEffect::new(
         ChooseSpec::Tagged(consult.match_tag.clone()),
         Zone::Hand,
@@ -153,7 +153,7 @@ pub(super) fn describe_counted_consult_matches_to_graveyard_then_bottom(
     }
 
     let move_to_zone = structural_unwrap_render_wrappers(move_effect)
-        .downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+        .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     if !exact_consult_match_collection(&move_to_zone.target, consult) {
         return None;
     }

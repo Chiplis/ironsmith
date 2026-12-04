@@ -245,7 +245,7 @@ fn immortal_obligation_goads_and_restricts_the_returned_creature_as_spell_effect
     let abilities = format!("{:?}", definition.abilities);
     assert!(!abilities.contains("RuleRestriction"), "no statics on an instant: {abilities}");
     let spell = format!("{:?}", definition.spell_effect);
-    assert!(spell.contains("ReturnFromGraveyardToBattlefieldEffect"), "{spell}");
+    assert!(spell.contains("required_from_zones: [Graveyard"), "{spell}");
     assert!(spell.contains("GoadEffect"), "the returned creature is goaded: {spell}");
     assert!(spell.contains("Named(\"duty\")"), "{spell}");
     assert!(spell.matches("CantEffect").count() >= 2, "attack and block restrictions: {spell}");

@@ -825,7 +825,7 @@ fn coordinated_target_spec<'a>(effect: &'a Effect, family: &str) -> Option<&'a C
             .map(|exile| &exile.spec)
             .or_else(|| {
                 effect
-                    .downcast_ref::<crate::effects::MoveToZoneEffect>()
+                    .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
                     .filter(|moved| moved.zone == Zone::Exile)
                     .map(|moved| &moved.target)
             }),
@@ -834,9 +834,9 @@ fn coordinated_target_spec<'a>(effect: &'a Effect, family: &str) -> Option<&'a C
             .filter(|returned| !returned.random)
             .map(|returned| &returned.target),
         "ReturnFromGraveyardToBattlefield" => effect
-            .downcast_ref::<crate::effects::ReturnFromGraveyardToBattlefieldEffect>()
+            .downcast_ref::<crate::effects::MoveToZoneEffect>().and_then(crate::effect_text_shared::GraveyardReturn::from_move)
             .filter(|returned| returned.as_aura.is_none())
-            .map(|returned| &returned.target),
+            .map(|returned| returned.target),
         "ReturnToHand" => effect
             .downcast_ref::<crate::effects::ReturnToHandEffect>()
             .map(|returned| &returned.spec),
@@ -3152,9 +3152,9 @@ fn describe_source_and_plural_cost_set_exile(effects: &[Effect]) -> Option<Strin
         return None;
     };
     let source = structural_unwrap_render_wrappers(source_effect)
-        .downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+        .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     let set = structural_unwrap_render_wrappers(set_effect)
-        .downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+        .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     if !move_to_zone_is_plain_exile(source)
         || !move_to_zone_is_plain_exile(set)
         || !matches!(source.target.base(), ChooseSpec::Source)
@@ -3585,7 +3585,7 @@ fn dream_cache_library_move(
         return None;
     };
     let move_effect = structural_unwrap_render_wrappers(effect)
-        .downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+        .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     if move_effect.zone != Zone::Library
         || move_effect.library_order.is_some()
         || move_effect.remainder_surface.is_some()
@@ -3852,7 +3852,7 @@ pub(super) fn describe_searched_partition_battlefield_and_hand(
     let battlefield = structural_unwrap_render_wrappers(battlefield_effect)
         .downcast_ref::<crate::effects::ReturnAllToBattlefieldEffect>()?;
     let hand = structural_unwrap_render_wrappers(hand_effect)
-        .downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+        .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     let shuffle = shuffle_effect.downcast_ref::<crate::effects::ShuffleLibraryEffect>()?;
     let has = |filter: &ObjectFilter,
                tag: &crate::TagKey,
@@ -3916,7 +3916,7 @@ fn describe_consult_battlefield_then_bottom_rest(
     let consult = structural_unwrap_render_wrappers(consult_effect)
         .downcast_ref::<crate::effects::ConsultTopOfLibraryEffect>()?;
     let moved = structural_unwrap_render_wrappers(move_effect)
-        .downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+        .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     let remainder =
         remainder_effect.downcast_ref::<crate::effects::PutTaggedRemainderOnLibraryBottomEffect>()?;
     if consult.mode != crate::effects::consult_helpers::LibraryConsultMode::Reveal
@@ -9092,7 +9092,7 @@ pub(crate) fn describe_exile_then_return(
 pub(super) fn describe_source_exile_then_return(first: &Effect, second: &Effect) -> Option<String> {
     let exile_move = move_to_zone_surface_view(unwrap_basic_tag_wrappers(first))?;
     let move_back =
-        unwrap_basic_tag_wrappers(second).downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+        unwrap_basic_tag_wrappers(second).downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     if exile_move.zone != Zone::Exile || move_back.zone != Zone::Battlefield {
         return None;
     }
@@ -9189,7 +9189,7 @@ pub(super) fn describe_exile_then_return_transformed_with_counter(
     let exile_tag = wrapped_effect_tag(exile_effect);
     let exile_move = move_to_zone_surface_view(unwrap_basic_tag_wrappers(exile_effect))?;
     let move_back = unwrap_basic_tag_wrappers(return_effect)
-        .downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+        .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     let put_counter = unwrap_basic_tag_wrappers(put_counter_effect)
         .downcast_ref::<crate::effects::PutCountersEffect>()?;
     if move_back.zone != Zone::Battlefield
@@ -9268,9 +9268,9 @@ pub(crate) fn describe_exile_return_then_transform(
     transform_effect: &Effect,
 ) -> Option<String> {
     let exile_move = unwrap_basic_tag_wrappers(exile_effect)
-        .downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+        .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     let move_back = unwrap_basic_tag_wrappers(return_effect)
-        .downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+        .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     let transform = unwrap_basic_tag_wrappers(transform_effect)
         .downcast_ref::<crate::effects::TransformEffect>()?;
     if exile_move.zone != Zone::Exile || move_back.zone != Zone::Battlefield {
@@ -9344,13 +9344,13 @@ pub(super) fn move_to_zone_for_transform_compaction(
     &crate::effects::MoveToZoneEffect,
     Option<&crate::tag::TagKey>,
 )> {
-    if let Some(move_to_zone) = effect.downcast_ref::<crate::effects::MoveToZoneEffect>() {
+    if let Some(move_to_zone) = effect.downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move) {
         return Some((move_to_zone, None));
     }
     if let Some(tagged) = effect.downcast_ref::<crate::effects::TaggedEffect>() {
         let move_to_zone = tagged
             .effect
-            .downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+            .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
         return Some((move_to_zone, Some(&tagged.tag)));
     }
     if let Some(with_id) = effect.downcast_ref::<crate::effects::WithIdEffect>() {
@@ -9435,7 +9435,7 @@ pub(crate) fn describe_reveal_top_then_if_put_into_hand(
     if cond_tag != reveal_tag {
         return None;
     }
-    let move_to_zone = conditional.if_true[0].downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+    let move_to_zone = conditional.if_true[0].downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     if move_to_zone.zone != Zone::Hand {
         return None;
     }
@@ -9504,7 +9504,7 @@ pub(super) fn move_to_zone_for_tag<'a>(
     if let Some(tagged) = effect.downcast_ref::<crate::effects::TaggedEffect>() {
         return move_to_zone_for_tag(&tagged.effect, tag);
     }
-    let move_to_zone = effect.downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+    let move_to_zone = effect.downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     matches!(move_to_zone.target.base(), ChooseSpec::Tagged(target_tag) if target_tag == tag)
         .then_some(move_to_zone)
 }
@@ -14199,7 +14199,7 @@ fn describe_manifest_dread_graveyard_card_to_hand(
     if tag.tag.as_str() != crate::tag::MANIFEST_DREAD_GRAVEYARD_TAG {
         return None;
     }
-    let move_to_hand = move_effect.downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+    let move_to_hand = move_effect.downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     if move_to_hand.zone != Zone::Hand || move_to_hand.to_top {
         return None;
     }
@@ -15300,7 +15300,7 @@ fn describe_optional_self_exile_collect_evidence_then_return(
     let [evidence_move_effect] = evidence_loop.effects.as_slice() else {
         return None;
     };
-    let evidence_move = evidence_move_effect.downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+    let evidence_move = evidence_move_effect.downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
 
     let expected_evidence_filter = ObjectFilter::default()
         .in_zone(Zone::Graveyard)
@@ -15347,7 +15347,7 @@ fn describe_optional_self_exile_collect_evidence_then_return(
     let [return_effect] = conditional.then.as_slice() else {
         return None;
     };
-    let returned = return_effect.downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+    let returned = return_effect.downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     if conditional.condition != with_id.id
         || conditional.predicate != crate::effect::EffectPredicate::Happened
         || !conditional.else_.is_empty()
@@ -17036,7 +17036,7 @@ pub(super) fn rewrite_died_object_return_against_other_object_condition(
 
     fn returns_triggering_to_battlefield(effect: &Effect) -> bool {
         if effect
-            .downcast_ref::<crate::effects::MoveToZoneEffect>()
+            .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
             .is_some_and(|move_to_zone| {
                 move_to_zone.zone == Zone::Battlefield
                     && matches!(move_to_zone.target.base(), ChooseSpec::Tagged(tag) if tag.as_str() == "triggering")
@@ -17143,7 +17143,7 @@ fn describe_exile_triggering_object_then_return_source(
         return None;
     };
     let tag = tag_effect.downcast_ref::<crate::effects::TagTriggeringObjectEffect>()?;
-    let move_to_zone = move_effect.downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+    let move_to_zone = move_effect.downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     let return_to_hand = return_effect.downcast_ref::<crate::effects::ReturnToHandEffect>()?;
     if move_to_zone.zone != Zone::Exile
         || !matches!(move_to_zone.target.base(), ChooseSpec::Tagged(key) if key == &tag.tag)
@@ -17296,7 +17296,7 @@ pub(super) fn describe_return_triggering_object_then_remove_all_abilities(
     }
 
     let return_effect = unwrap_basic_tag_wrappers(return_effect)
-        .downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+        .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     if return_effect.zone != Zone::Battlefield
         || return_effect.to_top
         || return_effect.enters_tapped
@@ -19968,7 +19968,7 @@ pub(super) fn source_return_from_graveyard_subject(
 
 pub(super) fn source_return_from_graveyard_subject_in_effect(effect: &Effect) -> Option<String> {
     if let Some(return_to_battlefield) =
-        effect.downcast_ref::<crate::effects::ReturnFromGraveyardToBattlefieldEffect>()
+        effect.downcast_ref::<crate::effects::MoveToZoneEffect>().and_then(crate::effect_text_shared::GraveyardReturn::from_move)
         && matches!(return_to_battlefield.target.unhinted(), ChooseSpec::Source)
     {
         return Some(describe_choose_spec(&return_to_battlefield.target));
@@ -20108,7 +20108,7 @@ pub(super) fn describe_delayed_owned_object_return_at_next_upkeep(
         return None;
     };
     let returned = unwrap_basic_tag_wrappers(return_effect)
-        .downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+        .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     if returned.zone != Zone::Battlefield
         || returned.verb_surface != ironsmith_core::MoveToZoneVerbSurface::Return
         || returned.battlefield_controller != crate::effects::BattlefieldController::Owner
@@ -20366,7 +20366,7 @@ pub(super) fn describe_delayed_each_player_discard_hand_return_exiled(
     {
         &return_to_hand.spec
     } else {
-        let move_to_hand = return_effect.downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+        let move_to_hand = return_effect.downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
         if move_to_hand.zone != Zone::Hand {
             return None;
         }

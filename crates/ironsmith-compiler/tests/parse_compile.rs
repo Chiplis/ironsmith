@@ -3101,7 +3101,7 @@ fn returned_object_followups_remain_references_without_new_target_choices() {
         let tagged = effect.downcast_ref::<ironsmith_compiler::effects::TaggedEffect>()?;
         tagged
             .effect
-            .downcast_ref::<ironsmith_compiler::effects::ReturnFromGraveyardToBattlefieldEffect>()
+            .downcast_ref::<ironsmith_compiler::effects::MoveToZoneEffect>()
             .map(|_| tagged.tag.as_str())
     });
     assert_eq!(returned_tag, Some("returned_0"));

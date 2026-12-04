@@ -73,7 +73,7 @@ pub(super) fn describe_face_down_library_search(effects: &[Effect]) -> Option<St
         let capture = |tag: &crate::tag::TagKey| ObjectFilter::tagged(tag.clone())
             .in_zone(Zone::Library)
             .match_tagged(tag.clone(), crate::filter::TaggedOpbjectRelation::SameObjectId);
-        let exile = exile.downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+        let exile = exile.downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
         let mut expected_exile = crate::effects::MoveToZoneEffect::new(
             ChooseSpec::All(capture(exiled)), Zone::Exile, false,
         ).with_verb_surface(ironsmith_core::MoveToZoneVerbSurface::Put);
@@ -87,7 +87,7 @@ pub(super) fn describe_face_down_library_search(effects: &[Effect]) -> Option<St
         if *search != expected_search { return None; }
         if selected.as_ref().is_some_and(|tag| tag != &search.tag) { return None; }
         selected = Some(search.tag.clone());
-        let hand = hand.downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+        let hand = hand.downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
         let expected_hand = crate::effects::MoveToZoneEffect::new(
             ChooseSpec::Tagged(search.tag.clone()), Zone::Hand, false,
         ).with_verb_surface(ironsmith_core::MoveToZoneVerbSurface::Put);

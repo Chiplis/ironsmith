@@ -26,7 +26,7 @@ pub(super) fn describe_consult_battlefield_attachment_remainder(
     }
 
     let move_to_zone = structural_unwrap_render_wrappers(move_effect)
-        .downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+        .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     if move_to_zone.zone != Zone::Battlefield
         || move_to_zone.to_top
         || move_to_zone.library_order.is_some()

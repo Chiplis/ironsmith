@@ -86,6 +86,7 @@ pub(crate) fn parse_entry_type_rider(
             continue;
         };
         let mut changes = BattlefieldEntryTypeChanges::default();
+        changes.subject_surface = entry_rider_subject_surface(words);
         let mut grants = Vec::new();
         let body = if copula_start > 0 {
             let [
@@ -162,11 +163,32 @@ pub(crate) fn parse_entry_type_rider(
 /// the arrival printed just before it (CR 611.2e): fold it into that move's
 /// entry characteristics so the object never enters with its old types.
 /// Leaves `effects` untouched and returns false when no arrival owns it.
+/// How the rider names the arriving objects ("they're", "each of them is",
+/// ...), kept so the rendering follows the printing.
+fn entry_rider_subject_surface(words: &[&str]) -> ironsmith_core::effect::EntryRiderSubjectSurface {
+    use ironsmith_core::effect::EntryRiderSubjectSurface as Surface;
+    match words {
+        ["they", "are", ..] => Surface::UncontractedPronoun,
+        ["theyre" | "they're" | "they’re", ..] => Surface::PluralPronoun,
+        ["each", "of", "them", ..] => Surface::EachOfThem,
+        ["each", "of", "those", "creatures", ..] => Surface::EachOfThoseCreatures,
+        ["each", "of", "those", "permanents", ..] => Surface::EachOfThosePermanents,
+        ["each", "of", "those", "cards", ..] => Surface::EachOfThoseCards,
+        ["those", "permanents", ..] => Surface::ThosePermanents,
+        ["those", "creatures", ..] => Surface::ThoseCreatures,
+        ["those", "cards", ..] => Surface::ThoseCards,
+        _ => Surface::Pronoun,
+    }
+}
+
 pub(crate) fn attach_described_entry(
     effects: &mut Vec<EffectAst>,
     description: &[EffectAst],
+    sentence: &[crate::lexer::OwnedLexToken],
 ) -> bool {
     let mut changes = BattlefieldEntryTypeChanges::default();
+    changes.subject_surface =
+        entry_rider_subject_surface(&crate::lexer::TokenWordView::new(sentence).word_refs());
     let mut grants = Vec::new();
     if !collect_descriptions(description, &mut changes, &mut grants) {
         return false;
@@ -331,6 +353,7 @@ fn attach_to_arrival(
                 }
                 entry_grants.extend_from_slice(grants);
                 entry.minimum_x = changes.minimum_x;
+                entry.subject_surface = changes.subject_surface;
                 if let Some(pt) = changes.base_power_toughness {
                     entry.base_power_toughness = Some(pt);
                 }

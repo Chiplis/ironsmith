@@ -4131,7 +4131,7 @@ pub(super) fn saga_source_exile_then_return_uses_battlefield_move_not_graveyard_
     assert!(debug.contains("__source_exiled__"), "{debug}");
     assert!(debug.contains("MoveToZoneEffect"), "{debug}");
     assert!(
-        !debug.contains("ReturnFromGraveyardToBattlefieldEffect"),
+        !debug.contains("required_from_zones: [Graveyard"),
         "source-exiled return should not lower as a graveyard return: {debug}"
     );
 }

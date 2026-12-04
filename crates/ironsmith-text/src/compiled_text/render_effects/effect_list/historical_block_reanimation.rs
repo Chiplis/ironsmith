@@ -84,7 +84,7 @@ pub(in crate::compiled_text) fn describe_historical_block_reanimation(
         return None;
     };
     let move_effect = structural_unwrap_render_wrappers(move_effect)
-        .downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+        .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     let mut creature_card = ObjectFilter::creature();
     creature_card.zone = Some(Zone::Graveyard);
     creature_card.owner = Some(PlayerFilter::IteratedPlayer);

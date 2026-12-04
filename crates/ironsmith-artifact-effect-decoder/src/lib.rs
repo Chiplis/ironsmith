@@ -11,6 +11,7 @@ use serde_json::Value;
 
 pub mod creation_graph;
 mod combat;
+mod legacy;
 mod composition_a_l;
 mod composition_m_z;
 mod permanent;
@@ -302,7 +303,6 @@ pub fn family_for_kind(kind: &str) -> Option<EffectFamily> {
         "RetargetStackObjectEffect" => Some(EffectFamily::StackEvent),
         "ReturnAllToBattlefieldEffect" => Some(EffectFamily::ZoneLibrary),
         "ReturnFromGraveyardOrExileToBattlefieldEffect" => Some(EffectFamily::ZoneLibrary),
-        "ReturnFromGraveyardToBattlefieldEffect" => Some(EffectFamily::ZoneLibrary),
         "ReturnFromGraveyardToHandEffect" => Some(EffectFamily::ZoneLibrary),
         "ReturnToHandEffect" => Some(EffectFamily::ZoneLibrary),
         "RevealFromHandEffect" => Some(EffectFamily::ZoneLibrary),
@@ -436,6 +436,9 @@ pub fn family_for_kind(kind: &str) -> Option<EffectFamily> {
 }
 
 pub fn decode(kind: &str, payload: Value) -> Result<ErasedPayload, String> {
+    if kind == legacy::GRAVEYARD_RETURN_KIND {
+        return legacy::decode_graveyard_return(payload);
+    }
     let decoded = match family_for_kind(kind) {
         Some(family) => match family {
             EffectFamily::ZoneLibrary => zone_library::decode(kind, payload),
@@ -621,6 +624,9 @@ fn remap_effect_payload(
     payload: Value,
     context: &card_graph::Context<'_>,
 ) -> Result<Value, String> {
+    if kind == legacy::GRAVEYARD_RETURN_KIND {
+        return card_graph::map_payload_as::<legacy::GraveyardReturnPayload>(payload, context);
+    }
     let mapped = match family_for_kind(kind) {
         Some(EffectFamily::ZoneLibrary) => zone_library::map_card_ids(kind, payload, context),
         Some(EffectFamily::Player) => player::map_card_ids(kind, payload, context),

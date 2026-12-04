@@ -5016,7 +5016,7 @@ pub(crate) fn describe_dies_return_counter_grant(
             .downcast_ref::<crate::effects::TaggedEffect>()
             .map(|nested| nested.effect.as_ref())
             .unwrap_or(tagged.effect.as_ref());
-        let Some(move_to_zone) = inner.downcast_ref::<crate::effects::MoveToZoneEffect>() else {
+        let Some(move_to_zone) = inner.downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move) else {
             return false;
         };
         move_to_zone.zone == Zone::Battlefield

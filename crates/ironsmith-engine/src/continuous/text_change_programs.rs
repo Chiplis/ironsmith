@@ -451,6 +451,10 @@ pub(crate) fn rewrite_effect_words(
     visit!(MoveToZoneEffect, model, {
         model.entry_modifications = model.entry_modifications.iter().map(|modification| super::text_change_modifications::rewrite_modification_words(modification, change)).collect::<Result<_, _>>()?;
         model.target = rewrite_choose_spec_words(&model.target, change)?;
+        model.returning_player = model.returning_player.as_ref().map(|player| rewrite_player_filter_words(player, change)).transpose()?;
+        if let Some(aura) = &mut model.as_aura {
+            aura.attachment_filter = rewrite_filter_words(&aura.attachment_filter, change)?;
+        }
         model.actor_surface = model.actor_surface.as_ref().map(|player| rewrite_player_filter_words(player, change)).transpose()?;
         model.destination_player_surface = model.destination_player_surface.as_ref()
             .map(|player| rewrite_player_filter_words(player, change)).transpose()?;
@@ -924,17 +928,6 @@ pub(crate) fn rewrite_effect_words(
             &mut model.destination_player_surface]
         {
             *player = player.as_ref().map(|player| rewrite_player_filter_words(player, change)).transpose()?;
-        }
-    });
-    visit!(ReturnFromGraveyardToBattlefieldEffect, model, {
-        model.target = rewrite_choose_spec_words(&model.target, change)?;
-        if let Some(aura) = &mut model.as_aura {
-            aura.attachment_filter = rewrite_filter_words(&aura.attachment_filter, change)?;
-        }
-        for counters in &mut model.enters_with_counters {
-            counters.amount = rewrite_value_words(&counters.amount, change)?;
-            counters.condition = counters.condition.as_ref().map(|condition| rewrite_condition_words(condition, change)).transpose()?;
-            counters.object_filter = counters.object_filter.as_ref().map(|filter| rewrite_filter_words(filter, change)).transpose()?;
         }
     });
     visit!(ReturnAllToBattlefieldEffect, model, {

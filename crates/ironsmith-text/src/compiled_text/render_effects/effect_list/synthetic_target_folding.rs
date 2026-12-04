@@ -486,7 +486,7 @@ fn effect_references_identity(effect: &Effect, identity: &SyntheticTargetIdentit
         return value_references_identity(&damage.amount, identity)
             || choose_spec_references_identity(&damage.target, identity);
     }
-    if let Some(move_to_zone) = effect.downcast_ref::<crate::effects::MoveToZoneEffect>() {
+    if let Some(move_to_zone) = effect.downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move) {
         return choose_spec_references_identity(&move_to_zone.target, identity);
     }
     if let Some(exile) = effect.downcast_ref::<crate::effects::ExileEffect>() {

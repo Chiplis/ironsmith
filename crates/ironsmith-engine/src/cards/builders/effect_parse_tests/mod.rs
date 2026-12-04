@@ -9,7 +9,7 @@ use crate::effects::{
     ExchangeZonesEffect, ExileInsteadOfGraveyardEffect, FatesealEffect, ForEachObject,
     ForPlayersEffect, GrantBySpecEffect, LookAtHandEffect, ModifyPowerToughnessForEachEffect,
     PutCountersEffect, RemoveCountersEffect, RemoveUpToAnyCountersEffect,
-    ReturnFromGraveyardToBattlefieldEffect, SacrificeEffect, SetBasePowerToughnessEffect,
+    SacrificeEffect, SetBasePowerToughnessEffect,
     SetLifeTotalEffect, SkipCombatPhasesEffect, SkipDrawStepEffect,
     SkipNextCombatPhaseThisTurnEffect, SkipTurnEffect, SurveilEffect, TaggedEffect, TapEffect,
 };

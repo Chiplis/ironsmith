@@ -1034,7 +1034,7 @@
         if idx + 1 < filtered.len()
             && let Some(tagged) = filtered[idx].downcast_ref::<crate::effects::TaggedEffect>()
             && let Some(move_back) = unwrap_basic_tag_wrappers(filtered[idx + 1])
-                .downcast_ref::<crate::effects::MoveToZoneEffect>()
+                .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
             && let Some(compact) = describe_exile_then_return(tagged, move_back)
         {
             parts.push(compact);
@@ -1551,7 +1551,7 @@
                 filtered[idx + 1].downcast_ref::<crate::effects::RevealTaggedEffect>()
             && reveal.tag == choose.tag
             && let Some(move_to_zone) =
-                filtered[idx + 2].downcast_ref::<crate::effects::MoveToZoneEffect>()
+                filtered[idx + 2].downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
         {
             let shuffle = filtered
                 .get(idx + 3)
@@ -1586,7 +1586,7 @@
                 continue;
             }
             if let Some(move_to_zone) =
-                filtered[idx + 2].downcast_ref::<crate::effects::MoveToZoneEffect>()
+                filtered[idx + 2].downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
             {
                 let shuffle = filtered.get(idx + 3).and_then(|effect| {
                     effect.downcast_ref::<crate::effects::ShuffleLibraryEffect>()
@@ -1693,7 +1693,7 @@
                 continue;
             }
             if let Some(move_to_zone) =
-                next_effect.downcast_ref::<crate::effects::MoveToZoneEffect>()
+                next_effect.downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
                 && let Some(compact) =
                     describe_search_choose_then_move(choose, None, move_to_zone, shuffle)
             {
@@ -1739,7 +1739,7 @@
                 continue;
             }
             if let Some(move_to_zone) =
-                filtered[idx + 1].downcast_ref::<crate::effects::MoveToZoneEffect>()
+                filtered[idx + 1].downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
             {
                 let shuffle = filtered.get(idx + 2).and_then(|effect| {
                     effect.downcast_ref::<crate::effects::ShuffleLibraryEffect>()
@@ -1865,7 +1865,7 @@
             && let Some(for_players) =
                 filtered[idx].downcast_ref::<crate::effects::ForPlayersEffect>()
             && let Some(move_to_zone) = unwrap_tag_wrappers(filtered[idx + 1])
-                .downcast_ref::<crate::effects::MoveToZoneEffect>()
+                .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
             && let Some(compact) =
                 describe_for_players_choose_then_move_to_battlefield(for_players, move_to_zone)
         {
@@ -1877,7 +1877,7 @@
             && let Some(choose) =
                 filtered[idx].downcast_ref::<crate::effects::ChooseObjectsEffect>()
             && let Some(move_to_zone) = unwrap_tag_wrappers(filtered[idx + 1])
-                .downcast_ref::<crate::effects::MoveToZoneEffect>()
+                .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
             && let Some(compact) = describe_choose_then_move_to_hand(choose, move_to_zone)
         {
             parts.push(compact);
@@ -1888,7 +1888,7 @@
             && let Some(choose) =
                 filtered[idx].downcast_ref::<crate::effects::ChooseObjectsEffect>()
             && let Some(move_to_zone) = unwrap_tag_wrappers(filtered[idx + 1])
-                .downcast_ref::<crate::effects::MoveToZoneEffect>()
+                .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
             && let Some(compact) = describe_choose_then_move_to_graveyard(choose, move_to_zone)
         {
             parts.push(compact);
@@ -1899,7 +1899,7 @@
             && let Some(choose) =
                 filtered[idx].downcast_ref::<crate::effects::ChooseObjectsEffect>()
             && let Some(move_to_zone) =
-                filtered[idx + 1].downcast_ref::<crate::effects::MoveToZoneEffect>()
+                filtered[idx + 1].downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
             && let Some(compact) = describe_choose_then_move_to_battlefield(choose, move_to_zone)
         {
             parts.push(compact);
@@ -1910,7 +1910,7 @@
             && let Some(choose) =
                 filtered[idx].downcast_ref::<crate::effects::ChooseObjectsEffect>()
             && let Some(move_to_zone) = unwrap_tag_wrappers(filtered[idx + 1])
-                .downcast_ref::<crate::effects::MoveToZoneEffect>()
+                .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
             && let Some(compact) = describe_choose_then_move_to_battlefield(choose, move_to_zone)
         {
             parts.push(compact);
@@ -1921,7 +1921,7 @@
             && let Some(choose) =
                 filtered[idx].downcast_ref::<crate::effects::ChooseObjectsEffect>()
             && let Some(move_to_zone) = unwrap_tag_wrappers(filtered[idx + 1])
-                .downcast_ref::<crate::effects::MoveToZoneEffect>()
+                .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
             && let Some(compact) = describe_choose_then_move_to_library(choose, move_to_zone)
         {
             parts.push(compact);
@@ -2000,7 +2000,7 @@
             && let Some(look_at_top) =
                 filtered[idx].downcast_ref::<crate::effects::LookAtTopCardsEffect>()
             && let Some(move_to_zone) =
-                filtered[idx + 1].downcast_ref::<crate::effects::MoveToZoneEffect>()
+                filtered[idx + 1].downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
             && let Some(compact) =
                 describe_look_at_top_then_move_to_exile(look_at_top, move_to_zone)
         {
@@ -2244,11 +2244,11 @@
             && let Some(exile_choose) =
                 filtered[idx + 3].downcast_ref::<crate::effects::ChooseObjectsEffect>()
             && let Some(hand_move) = unwrap_tag_wrappers(filtered[idx + 4])
-                .downcast_ref::<crate::effects::MoveToZoneEffect>()
+                .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
             && let Some(bottom_move) = unwrap_tag_wrappers(filtered[idx + 5])
-                .downcast_ref::<crate::effects::MoveToZoneEffect>()
+                .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
             && let Some(exile_move) = unwrap_tag_wrappers(filtered[idx + 6])
-                .downcast_ref::<crate::effects::MoveToZoneEffect>()
+                .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
             && let Some(grant) =
                 filtered[idx + 7].downcast_ref::<crate::effects::GrantPlayTaggedEffect>().filter(|permission| permission.alternative_cost.is_none())
             && let Some(compact) = describe_look_at_top_split_hand_bottom_exile_then_play_exiled(
@@ -2549,7 +2549,7 @@
             && let Some(choose) =
                 filtered[idx + 1].downcast_ref::<crate::effects::ChooseObjectsEffect>()
             && let Some(move_to_zone) =
-                filtered[idx + 2].downcast_ref::<crate::effects::MoveToZoneEffect>()
+                filtered[idx + 2].downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
             && let Some(compact) =
                 describe_look_at_top_then_choose_move_to_exile(look_at_top, choose, move_to_zone)
         {
@@ -2576,7 +2576,7 @@
             && let Some(choose) =
                 filtered[idx + 1].downcast_ref::<crate::effects::ChooseObjectsEffect>()
             && let Some(move_to_hand) = unwrap_tag_wrappers(filtered[idx + 2])
-                .downcast_ref::<crate::effects::MoveToZoneEffect>()
+                .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
             && let Some(rest) = filtered[idx + 3]
                 .downcast_ref::<crate::effects::PutTaggedRemainderOnLibraryBottomEffect>(
             )
@@ -3774,9 +3774,9 @@
                     && constraint.tag == choose.tag
             })
             && let Some(picked_move) = unwrap_tag_wrappers(filtered[idx + 2])
-                .downcast_ref::<crate::effects::MoveToZoneEffect>()
+                .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
             && let Some(rest_move) = unwrap_tag_wrappers(filtered[idx + 3])
-                .downcast_ref::<crate::effects::MoveToZoneEffect>()
+                .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
             && matches!(picked_move.target.base(), ChooseSpec::Tagged(tag) if *tag == choose.tag)
             && matches!(rest_move.target.base(), ChooseSpec::Tagged(tag) if *tag == capture.tag)
             && matches!(
@@ -3817,7 +3817,7 @@
             && for_each.tag == choose.tag
             && let [move_effect] = for_each.effects.as_slice()
             && let Some(moved) =
-                unwrap_tag_wrappers(move_effect).downcast_ref::<crate::effects::MoveToZoneEffect>()
+                unwrap_tag_wrappers(move_effect).downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
             && moved.zone == Zone::Battlefield
             && matches!(moved.target.base(), ChooseSpec::Iterated)
             && moved.battlefield_controller == crate::effects::BattlefieldController::Preserve

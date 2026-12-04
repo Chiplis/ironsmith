@@ -922,7 +922,7 @@ fn parse_enchanted_creature_dies_return_under_your_control_uses_move_to_zone() {
         "expected under-your-control return semantics, got {abilities_debug}"
     );
     assert!(
-        !abilities_debug.contains("ReturnFromGraveyardToBattlefieldEffect"),
+        !abilities_debug.contains("required_from_zones: [Graveyard"),
         "expected compile to avoid target-only graveyard return helper, got {abilities_debug}"
     );
 }
@@ -1012,9 +1012,9 @@ fn parse_return_to_battlefield_from_graveyard_from_text() {
     let debug = format!("{effects:?}");
     assert!(
         effects.iter().any(|e| e
-            .downcast_ref::<ReturnFromGraveyardToBattlefieldEffect>()
+            .downcast_ref::<MoveToZoneEffect>()
             .is_some())
-            || debug.contains("ReturnFromGraveyardToBattlefieldEffect")
+            || debug.contains("required_from_zones: [Graveyard")
             || debug.contains("MoveToZoneEffect"),
         "should include return-to-battlefield effect, got {debug}"
     );
@@ -1105,7 +1105,7 @@ fn parse_gruesome_menagerie_from_text() {
             && debug.contains("mana_value: Some(Equal(1))")
             && debug.contains("mana_value: Some(Equal(2))")
             && debug.contains("mana_value: Some(Equal(3))")
-            && debug.contains("ReturnFromGraveyardToBattlefieldEffect"),
+            && debug.contains("required_from_zones: [Graveyard"),
         "expected three ordered graveyard choices and a shared return, got {debug}"
     );
 

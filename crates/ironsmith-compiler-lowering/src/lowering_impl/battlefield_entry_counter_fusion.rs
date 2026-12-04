@@ -214,9 +214,6 @@ fn is_entry_producer(effect: &Effect) -> bool {
     effect.downcast_ref::<crate::effects::CreateTokenEffect>().is_some()
         || effect.downcast_ref::<crate::effects::CreateTokenCopyEffect>().is_some()
         || effect
-        .downcast_ref::<crate::effects::ReturnFromGraveyardToBattlefieldEffect>()
-        .is_some()
-        || effect
             .downcast_ref::<crate::effects::ReturnAllToBattlefieldEffect>()
             .is_some()
         || effect
@@ -254,12 +251,6 @@ fn entry_producer_tag(effect: &Effect) -> Option<TagKey> {
     if let Some(schedule) = effect.downcast_ref::<crate::effects::ScheduleDelayedTriggerEffect>() {
         return schedule.effects.iter().find_map(entry_producer_tag);
     }
-    if let Some(return_effect) =
-        effect.downcast_ref::<crate::effects::ReturnFromGraveyardToBattlefieldEffect>()
-        && let ChooseSpec::Tagged(tag) = return_effect.target.base()
-    {
-        return Some(tag.clone());
-    }
     if let Some(move_effect) = effect.downcast_ref::<crate::effects::MoveToZoneEffect>()
         && move_effect.zone == Zone::Battlefield
         && let ChooseSpec::Tagged(tag) = move_effect.target.base()
@@ -288,11 +279,6 @@ fn entry_producer_body_consumes_tag(effect: &Effect, tag: &TagKey) -> bool {
     }
     if let Some(with_id) = effect.downcast_ref::<crate::effects::WithIdEffect>() {
         return entry_producer_body_consumes_tag(&with_id.effect, tag);
-    }
-    if let Some(return_effect) =
-        effect.downcast_ref::<crate::effects::ReturnFromGraveyardToBattlefieldEffect>()
-    {
-        return matches!(return_effect.target.base(), ChooseSpec::Tagged(target) if target == tag);
     }
     if let Some(return_all) = effect.downcast_ref::<crate::effects::ReturnAllToBattlefieldEffect>()
     {
@@ -416,12 +402,6 @@ fn characteristic_filter_from_choose_spec(spec: &ChooseSpec) -> Option<ObjectFil
 fn producer_characteristic_filter(effect: &Effect, tag: &TagKey) -> Option<ObjectFilter> {
     if let Some(tagged) = effect.downcast_ref::<crate::effects::TaggedEffect>() {
         if &tagged.tag == tag {
-            if let Some(return_effect) = tagged
-                .effect
-                .downcast_ref::<crate::effects::ReturnFromGraveyardToBattlefieldEffect>(
-            ) {
-                return characteristic_filter_from_choose_spec(&return_effect.target);
-            }
             if let Some(move_effect) = tagged
                 .effect
                 .downcast_ref::<crate::effects::MoveToZoneEffect>()
@@ -504,13 +484,6 @@ fn attach_counter_to_producer(
                 let replacement = copy.clone().with_entry_counter(counter.clone());
                 return Some(Effect::new(tagged.with_effect(Effect::new(replacement))));
             }
-            if let Some(return_effect) = tagged
-                .effect
-                .downcast_ref::<crate::effects::ReturnFromGraveyardToBattlefieldEffect>(
-            ) {
-                let replacement = return_effect.clone().with_entry_counter(counter.clone());
-                return Some(Effect::new(tagged.with_effect(Effect::new(replacement))));
-            }
             if let Some(move_effect) = tagged
                 .effect
                 .downcast_ref::<crate::effects::MoveToZoneEffect>()
@@ -558,14 +531,6 @@ fn attach_counter_to_producer(
             }
         }
     }
-    if let Some(return_effect) =
-        effect.downcast_ref::<crate::effects::ReturnFromGraveyardToBattlefieldEffect>()
-        && matches!(return_effect.target.base(), ChooseSpec::Tagged(target) if target == tag)
-    {
-        return Some(Effect::new(
-            return_effect.clone().with_entry_counter(counter.clone()),
-        ));
-    }
     if let Some(move_effect) = effect.downcast_ref::<crate::effects::MoveToZoneEffect>()
         && move_effect.zone == Zone::Battlefield
         && matches!(move_effect.target.base(), ChooseSpec::Tagged(target) if target == tag)
@@ -587,11 +552,6 @@ fn producer_selects_single_object(effect: &Effect) -> bool {
     }
     if let Some(with_id) = effect.downcast_ref::<crate::effects::WithIdEffect>() {
         return producer_selects_single_object(&with_id.effect);
-    }
-    if let Some(return_effect) =
-        effect.downcast_ref::<crate::effects::ReturnFromGraveyardToBattlefieldEffect>()
-    {
-        return return_effect.target.count().is_single();
     }
     if let Some(move_effect) = effect.downcast_ref::<crate::effects::MoveToZoneEffect>() {
         return move_effect.target.count().is_single();
@@ -883,7 +843,8 @@ fn fuse_source_return_entry_counters(effects: &mut Vec<Effect>) {
     let mut index = 0usize;
     while index + 1 < effects.len() {
         let Some(returned) = effects[index]
-            .downcast_ref::<crate::effects::ReturnFromGraveyardToBattlefieldEffect>()
+            .downcast_ref::<crate::effects::MoveToZoneEffect>()
+            .filter(|returned| returned.is_graveyard_return())
             .cloned()
         else {
             index += 1;

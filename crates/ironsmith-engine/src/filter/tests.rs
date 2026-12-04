@@ -1231,7 +1231,7 @@ fn test_filter_description_includes_excluded_subtypes() {
         .without_subtype(crate::types::Subtype::Zombie);
     assert_eq!(
         filter.description(),
-        "non-Vampire non-Werewolf non-Zombie creature"
+        "non-Vampire, non-Werewolf, non-Zombie creature"
     );
 }
 
@@ -1490,7 +1490,7 @@ fn test_filter_description_includes_excluded_colors() {
         ColorSet::from_color(crate::color::Color::Black)
             .union(ColorSet::from_color(crate::color::Color::Red)),
     );
-    assert_eq!(filter.description(), "nonblack nonred creature");
+    assert_eq!(filter.description(), "nonblack, nonred creature");
 }
 
 #[test]

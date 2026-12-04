@@ -205,7 +205,9 @@ pub(crate) fn capture_tagged_runtime_state(
         // Milling exposes the exact public successors (CR 701.17c), while
         // its affected-object memories retain the original library objects.
         result_object_reference: effect.downcast_ref::<crate::effects::MillEffect>().is_some()
-            || effect.downcast_ref::<crate::effects::ReturnFromGraveyardToBattlefieldEffect>().is_some(),
+            || effect
+                .downcast_ref::<crate::effects::MoveToZoneEffect>()
+                .is_some_and(|moved| moved.is_graveyard_return()),
     }
 }
 

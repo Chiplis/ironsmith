@@ -2606,7 +2606,7 @@ pub(super) fn compile_subject_verb_middle(
                     && !matches!(player, PlayerAst::You | PlayerAst::Implicit)
                 {
                     effect = Effect::new(
-                        crate::effects::ReturnFromGraveyardToBattlefieldEffect::new(
+                        crate::effects::MoveToZoneEffect::return_from_graveyard(
                             resolved_spec.clone(),
                             *tapped,
                         )
@@ -2633,17 +2633,17 @@ pub(super) fn compile_subject_verb_middle(
                             ));
                         }
                     }
-                    let mut return_effect =
-                        crate::effects::ReturnFromGraveyardToBattlefieldEffect::new(
+                    let mut options = crate::effects::ReturnAsAuraOptions::new(attachment_filter);
+                    if as_aura.remove_all_abilities {
+                        options = options.remove_all_abilities();
+                    }
+                    effect = Effect::new(
+                        crate::effects::MoveToZoneEffect::return_from_graveyard(
                             resolved_spec.clone(),
                             *tapped,
                         )
-                        .as_aura(attachment_filter.clone());
-                    if as_aura.remove_all_abilities {
-                        return_effect =
-                            return_effect.as_aura_removing_all_abilities(attachment_filter);
-                    }
-                    effect = Effect::new(return_effect);
+                        .returned_as_aura(options),
+                    );
                 }
                 effect
             };

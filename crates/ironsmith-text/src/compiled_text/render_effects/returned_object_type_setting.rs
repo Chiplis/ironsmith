@@ -161,7 +161,7 @@ pub(in crate::compiled_text) fn describe_returned_object_set_to_enchantment(
         .tag;
     let returned_tag = outer_object_tag(return_effect)?;
     let returned =
-        unwrap_render_wrappers(return_effect).downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+        unwrap_render_wrappers(return_effect).downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     if returned.zone != Zone::Battlefield
         || returned.to_top
         || returned.library_order.is_some()
@@ -224,7 +224,7 @@ pub(super) fn describe_returned_object_exact_types_with_quoted_ability(
 
     let returned_tag = outer_object_tag(return_effect)?;
     let returned =
-        unwrap_render_wrappers(return_effect).downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+        unwrap_render_wrappers(return_effect).downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     if returned.zone != Zone::Battlefield || returned.to_top || returned.enters_face_down {
         return None;
     }
@@ -302,13 +302,13 @@ pub(in crate::compiled_text) fn describe_returned_battlefield_object_then_animat
     let returned_tag = outer_object_tag(return_effect)?;
     let returned = unwrap_render_wrappers(return_effect);
     let plural = if let Some(move_to_zone) =
-        returned.downcast_ref::<crate::effects::MoveToZoneEffect>()
+        returned.downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
     {
         (move_to_zone.zone == Zone::Battlefield).then(|| {
             move_to_zone.target_plural_surface || choose_spec_allows_multiple(&move_to_zone.target)
         })?
     } else if let Some(return_from_graveyard) =
-        returned.downcast_ref::<crate::effects::ReturnFromGraveyardToBattlefieldEffect>()
+        returned.downcast_ref::<crate::effects::MoveToZoneEffect>().and_then(crate::effect_text_shared::GraveyardReturn::from_move)
     {
         choose_spec_allows_multiple(&return_from_graveyard.target)
     } else {

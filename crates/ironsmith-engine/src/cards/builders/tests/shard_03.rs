@@ -1412,7 +1412,7 @@ pub(super) fn test_parse_arden_angel_rolls_four_sided_die_and_returns_itself_fro
     assert!(debug.contains("sides: 4"), "{debug}");
     assert!(debug.contains("SourceIsInZone(Graveyard)"), "{debug}");
     assert!(
-        debug.contains("ReturnFromGraveyardToBattlefieldEffect")
+        debug.contains("required_from_zones: [Graveyard")
             && debug.contains("FullName(\"Arden Angel\")")
             && !debug.contains("ChooseObjectsEffect"),
         "expected Arden Angel to return itself, not choose an Angel card, got {debug}"
@@ -1645,7 +1645,7 @@ pub(super) fn test_parse_sevinnes_reclamation_flashback_copy_clause() {
 
     let debug = format!("{:?}", def.spell_effect);
     assert!(
-        debug.contains("ReturnFromGraveyardToBattlefieldEffect"),
+        debug.contains("required_from_zones: [Graveyard"),
         "expected graveyard return effect, got {debug}"
     );
     assert!(

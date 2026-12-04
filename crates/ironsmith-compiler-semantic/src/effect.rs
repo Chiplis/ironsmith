@@ -716,11 +716,6 @@ impl Effect {
         if let Some(payload) = self.downcast_ref::<crate::effects::AttachObjectsEffect>() {
             return Some(&payload.target);
         }
-        if let Some(payload) =
-            self.downcast_ref::<crate::effects::ReturnFromGraveyardToBattlefieldEffect>()
-        {
-            return Some(&payload.target);
-        }
         if let Some(payload) = self.downcast_ref::<crate::effects::GrantEffect>() {
             return Some(&payload.target);
         }
@@ -1102,9 +1097,7 @@ impl Effect {
         target: crate::target::ChooseSpec,
         tapped: bool,
     ) -> Self {
-        Self::new(crate::effects::ReturnFromGraveyardToBattlefieldEffect::new(
-            target, tapped,
-        ))
+        Self::new(crate::effects::MoveToZoneEffect::return_from_graveyard(target, tapped))
     }
 
     pub fn put_onto_battlefield(

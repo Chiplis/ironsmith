@@ -1,6 +1,6 @@
 use ironsmith::ability::AbilityKind;
 use ironsmith::cards::{CardDefinition, builders::CardDefinitionBuilder};
-use ironsmith::effects::{EffectContext, ResolvedTarget, ReturnFromGraveyardToBattlefieldEffect};
+use ironsmith::effects::{EffectContext, ResolvedTarget, MoveToZoneEffect};
 use ironsmith::game_loop::extract_target_requirements_from_program_with_modes;
 use ironsmith::mana::{ManaCost, ManaSymbol};
 use ironsmith::object::CounterType;
@@ -31,7 +31,7 @@ fn return_program(definition: &CardDefinition) -> &ResolutionProgram {
 /// battlefield move (with its entry counters and target) rather than the
 /// dedicated return effect.
 fn find_return(effect: &ironsmith::effect::Effect) -> Option<(ChooseSpec, Vec<ironsmith_core::BattlefieldEntryCounterSpec>)> {
-    if let Some(returned) = effect.downcast_ref::<ReturnFromGraveyardToBattlefieldEffect>() {
+    if let Some(returned) = effect.downcast_ref::<MoveToZoneEffect>() {
         return Some((returned.target.clone(), returned.enters_with_counters.clone()));
     }
     if let Some(moved) = effect.downcast_ref::<ironsmith::effects::MoveToZoneEffect>()

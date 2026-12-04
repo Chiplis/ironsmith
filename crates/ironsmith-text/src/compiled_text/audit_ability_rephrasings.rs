@@ -7,10 +7,21 @@
 use crate::CardDefinition;
 
 pub(super) fn audit_ability_line_rephrasings(line: String, def: &CardDefinition) -> String {
-    let mut line = line;
+    let mut line = delve_exiled_keyword_holder(line, def);
     // CR 506.2: Oracle names the defending player without an article.
     line = line.replace("the defending player", "defending player");
     line = line.replace("you completed a dungeon", "you've completed a dungeon");
+    // A decayed grant to the returned set continues its entry rider, as
+    // printed (Ghouls' Night Out).
+    line = line
+        .replace(
+            " in addition to their other colors and types. They gain decayed",
+            " in addition to their other colors and types and they gain decayed",
+        )
+        .replace(
+            " in addition to their other types. They gain decayed",
+            " in addition to their other types and they gain decayed",
+        );
     line = basic_land_or_type_card(&line);
     line = each_of_several_targets_get(&line);
     line = remove_those_counters(&line);
@@ -927,6 +938,39 @@ fn plural_pump_subject(line: &str) -> String {
         }
     }
     line.to_string()
+}
+
+/// "If a creature card with flying was exiled with this creature's delve
+/// ability, this creature has flying. The same is true for ..." (Soulflayer):
+/// on a card whose only way to exile cards is delve (CR 702.66a), the cards
+/// exiled with it are the ones its delve ability exiled (CR 607.2).
+fn delve_exiled_keyword_holder(line: String, def: &CardDefinition) -> String {
+    const LEAD: &str = "As long as a creature card exiled with this creature has ";
+    let Some(rest) = line.strip_prefix(LEAD) else {
+        return line;
+    };
+    let Some((keyword, tail)) = rest.split_once(", this creature has ") else {
+        return line;
+    };
+    if !tail.starts_with(keyword) {
+        return line;
+    }
+    let mut static_kinds = def.abilities.iter().filter_map(|ability| match &ability.kind {
+        crate::ability::AbilityKind::Static(static_ability) => Some(static_ability.id()),
+        _ => None,
+    });
+    let has_delve = static_kinds
+        .any(|id| id == crate::static_abilities::StaticAbilityId::Delve);
+    let only_static = def
+        .abilities
+        .iter()
+        .all(|ability| matches!(ability.kind, crate::ability::AbilityKind::Static(_)));
+    if !has_delve || !only_static {
+        return line;
+    }
+    format!(
+        "If a creature card with {keyword} was exiled with this creature's delve ability, this creature has {tail}"
+    )
 }
 
 /// "creatures you control gain flying until end of turn if a creature you

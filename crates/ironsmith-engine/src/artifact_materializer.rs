@@ -642,9 +642,6 @@ fn decode_wire_effect_monolithic_reference<T: 'static>(effect: &wire::WireEffect
         "ReturnFromGraveyardOrExileToBattlefieldEffect" => {
             decode_as::<T, ironsmith_core::ReturnFromGraveyardOrExileToBattlefieldEffect>(effect)
         }
-        "ReturnFromGraveyardToBattlefieldEffect" => {
-            decode_as::<T, ironsmith_core::ReturnFromGraveyardToBattlefieldEffect>(effect)
-        }
         "ReturnFromGraveyardToHandEffect" => {
             decode_as::<T, ironsmith_core::ReturnFromGraveyardToHandEffect>(effect)
         }

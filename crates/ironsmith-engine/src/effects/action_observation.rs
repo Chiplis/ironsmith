@@ -294,7 +294,7 @@ mod completed_departure_duration_tests {
         let old=object(&mut game,"Independent returned member",a,Zone::Graveyard);
         let mut ctx=crate::effects::ExecutionContext::new_default(source,a);
         let (_,observations)=with_action_observations(&mut game,|game|crate::effects::execute_effect(game,
-            &crate::Effect::new(crate::effects::ReturnFromGraveyardToBattlefieldEffect::new(crate::ChooseSpec::SpecificObject(old),false)),&mut ctx)).unwrap();
+            &crate::Effect::new(crate::effects::MoveToZoneEffect::return_from_graveyard(crate::ChooseSpec::SpecificObject(old),false)),&mut ctx)).unwrap();
         let movement=observations.iter().find_map(|event|event.downcast::<crate::events::ZoneChangeEvent>()
             .filter(|movement|movement.original_objects().contains(&old)&&movement.to==Zone::Battlefield)).expect("completed return retains the exact original target");
         assert!(!movement.objects.contains(&old),"the real publisher names the destination, not the old graveyard object");

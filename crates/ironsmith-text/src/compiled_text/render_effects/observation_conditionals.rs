@@ -297,7 +297,7 @@ fn normalize_observed_action(effect: &Effect, text: &str) -> Option<String> {
     }
     let mut text = lowercase_first(text);
     if structural_unwrap_render_wrappers(effect)
-        .downcast_ref::<crate::effects::MoveToZoneEffect>()
+        .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
         .is_some_and(|move_to_zone| move_to_zone.zone == Zone::Hand)
     {
         for reference in ["it", "them", "that card", "the card"] {
@@ -347,7 +347,7 @@ fn describe_branch_member(effect: &Effect) -> Option<String> {
         let reveal = structural_unwrap_render_wrappers(reveal_effect)
             .downcast_ref::<crate::effects::RevealTaggedEffect>()?;
         let moved = structural_unwrap_render_wrappers(move_effect)
-            .downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+            .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
         // "you may reveal it and put it into your hand" is the same
         // two-step observed action whether authored as a plain or a
         // coordinated ("and") sequence.
@@ -407,7 +407,7 @@ fn describe_observed_life_stat_move_sequence(
     let gain_axis = observed_stat_axis(&gain.amount, observed_tag)?;
     let lose_axis = observed_stat_axis(&lose.amount, observed_tag)?;
     let move_to_zone = structural_unwrap_render_wrappers(move_effect)
-        .downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+        .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     if !choose_spec_references_tagged_object(&move_to_zone.target, observed_tag) {
         return None;
     }
@@ -430,7 +430,7 @@ fn describe_observed_move_with_actor(
         return None;
     }
     let move_to_zone = structural_unwrap_render_wrappers(effect)
-        .downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+        .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     if !choose_spec_references_tagged_object(&move_to_zone.target, observed_tag)
         || !move_to_zone
             .destination_player_surface
@@ -567,7 +567,7 @@ fn tagged_battlefield_move(may: &crate::effects::MayEffect) -> Option<&TagKey> {
         return None;
     };
     let move_to_zone = structural_unwrap_render_wrappers(move_effect)
-        .downcast_ref::<crate::effects::MoveToZoneEffect>()?;
+        .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
     if move_to_zone.zone != Zone::Battlefield {
         return None;
     }
@@ -780,7 +780,7 @@ fn describe_observation_continuation(
         })
         .unwrap_or(effect);
     let unwrapped = structural_unwrap_render_wrappers(effect);
-    if let Some(move_to_zone) = unwrapped.downcast_ref::<crate::effects::MoveToZoneEffect>() {
+    if let Some(move_to_zone) = unwrapped.downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move) {
         if !choose_spec_references_tagged_object(&move_to_zone.target, observation.tag) {
             return None;
         }
@@ -808,7 +808,7 @@ fn describe_observation_continuation(
 fn effect_tree_moves_observed_to_zone(effect: &Effect, observed_tag: &TagKey, zone: Zone) -> bool {
     let effect = structural_unwrap_render_wrappers(effect);
     if effect
-        .downcast_ref::<crate::effects::MoveToZoneEffect>()
+        .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
         .is_some_and(|move_to_zone| {
             move_to_zone.zone == zone
                 && matches!(

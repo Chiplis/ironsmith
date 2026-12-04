@@ -9,7 +9,7 @@ use ironsmith_core::{LibraryBottomOrder, PtValue, ValueSurfaceHint, ordinal_word
 pub(in crate::compiled_text) fn move_to_zone_surface_view(
     effect: &Effect,
 ) -> Option<std::borrow::Cow<'_, crate::effects::MoveToZoneEffect>> {
-    if let Some(movement) = effect.downcast_ref::<crate::effects::MoveToZoneEffect>() {
+    if let Some(movement) = effect.downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move) {
         return Some(std::borrow::Cow::Borrowed(movement));
     }
     let exile = effect.downcast_ref::<crate::effects::ExileEffect>()?;
