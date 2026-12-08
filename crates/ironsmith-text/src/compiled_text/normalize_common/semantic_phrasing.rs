@@ -117,20 +117,6 @@ fn compact_each_player_and_controlled_creatures_damage(line: &str) -> Option<Str
     ))
 }
 
-fn normalize_irregular_creature_type_plurals(line: &str) -> String {
-    // Runtime trigger displays intentionally use a lightweight noun inflector.
-    // Keep the small set of irregular Magic creature-type plurals canonical at
-    // the final text boundary, including when punctuation follows the noun.
-    line.replace_lit("Elfs", "Elves")
-        .replace_lit("Dwarfs", "Dwarves")
-        .replace_lit("Wolfs", "Wolves")
-        .replace_lit("Werewolfs", "Werewolves")
-        .replace_lit("Funguses", "Fungi")
-        .replace_lit("Mouses", "Mice")
-        .replace_lit("Samurais", "Samurai")
-        .replace_lit("Fishes", "Fish")
-}
-
 fn restore_draw_exile_time_counter_granted_cast_surface(line: &str) -> Option<String> {
     const PREFIX: &str = "Draw a card. You exile a card from your hand, then put a number of time counters on the exiled card equal to its mana value. The exiled card gains \"";
     const SUFFIX: &str = "\" For each other card in your exile, remove a time counter from it.";
@@ -144,15 +130,6 @@ fn restore_draw_exile_time_counter_granted_cast_surface(line: &str) -> Option<St
     {
         return None;
     }
-    let inner = inner
-        .replace_lit(
-            ", if that object is a permanent, you may cast it",
-            ", if it's exiled, you may cast it",
-        )
-        .replace_lit(
-            "If you cast a creature this way",
-            "If you cast a creature spell this way",
-        );
     Some(format!(
         "{leading}Draw a card, then exile a card from your hand and put a number of time counters on it equal to its mana value. It gains \"{inner}\" Then remove a time counter from each other card you own in exile."
     ))
@@ -171,10 +148,6 @@ fn restore_sacrificed_power_damage_replacement_surface(line: &str) -> Option<Str
         line.replace(
             malformed,
             "deals damage equal to the sacrificed creature's power to any target",
-        )
-        .replace_lit(
-            "If the sacrificed creature was a Giant, this creature deals twice X damage.",
-            "If the sacrificed creature was a Giant, this creature deals twice that much damage instead.",
         ),
     )
 }
@@ -253,43 +226,6 @@ fn compact_target_player_coordinated_actions(line: &str) -> Option<String> {
         }
     }
     None
-}
-
-fn restore_residual_regression_surfaces(line: &str) -> Option<String> {
-    let mut restored = line.to_string();
-    restored = restored.replace_lit(
-        "Spell mastery — If there are two or more instant and/or sorcery cards in your graveyard, you may put up to two creature cards from among them into your hand instead of one",
-        "Spell mastery — If there are two or more instant and/or sorcery cards in your graveyard, put up to two creature cards from among the revealed cards into your hand instead of one",
-    );
-    restored = restored.replace_lit(
-        "I — Choose target opponent, you and target opponent each create a Food token",
-        "I — You and target opponent each create a Food token",
-    );
-    restored = restored.replace_lit(
-        "When this creature leaves the battlefield, put each card exiled with them into their owners' hand",
-        "When this creature leaves the battlefield, put each card exiled with it into its owner's hand",
-    );
-
-    (restored != line).then_some(restored)
-}
-
-fn compact_single_tapped_target_untap_lock(line: &str) -> Option<String> {
-    if !line
-        .to_ascii_lowercase()
-        .contains_lit("tap up to one target creature")
-    {
-        return None;
-    }
-    let replaced = line
-        .replace_lit(
-            "Those creatures don't untap during their controllers' untap steps",
-            "That permanent doesn't untap during its controller's untap step",
-        )
-        .replace_lit(
-            "Those creatures don't untap during their controller's next untap step",
-            "That creature doesn't untap during its controller's next untap step",
-        );
-    (replaced != line).then_some(replaced)
 }
 
 fn compact_repeated_life_value_basis(line: &str) -> Option<String> {
@@ -439,10 +375,7 @@ fn restore_previous_target_card_comparison(line: &str) -> Option<String> {
     }
     Some(format!(
         "{choice}. {}",
-        consequence.replace_lit(
-            "shares a card type with a card",
-            "shares a card type with target card"
-        )
+        consequence.to_string()
     ))
 }
 
@@ -605,12 +538,6 @@ fn restore_split_card_front_surface(line: &str) -> Option<String> {
                 .to_string(),
         );
     }
-    if trimmed.contains_lit("Put a hatchling counter on this creature. Then if there are five or more hatchling counters on it, remove all hatchling counters from it. Transform this creature") {
-        return Some(line.replace_lit(
-            "remove all hatchling counters from it. Transform this creature",
-            "remove all of them and transform it",
-        ));
-    }
     if trimmed
         == "Choose target creature card in a graveyard, return target creature card from a graveyard to its owner's hand, and return target creature to its owner's hand"
     {
@@ -685,41 +612,6 @@ fn restore_same_target_compound_action(line: &str) -> Option<String> {
         }
     }
     None
-}
-
-fn restore_destroyed_target_controller_noun(line: &str) -> Option<String> {
-    let lower = line.to_ascii_lowercase();
-    if !lower.starts_with("destroy target ") || !line.contains_lit("that object's controller") {
-        return None;
-    }
-    let target_clause = lower.split_once('.')?.0;
-    let noun = if ["land", "plains", "island", "swamp", "mountain", "forest"]
-        .iter()
-        .any(|word| {
-            target_clause
-                .split(|ch: char| !ch.is_ascii_alphabetic())
-                .any(|part| part == *word)
-        }) {
-        "land"
-    } else if target_clause
-        .split(|ch: char| !ch.is_ascii_alphabetic())
-        .any(|part| part == "artifact")
-    {
-        "artifact"
-    } else {
-        return None;
-    };
-    let mut restored = line.replace_lit(
-        "that object's controller",
-        &format!("that {noun}'s controller"),
-    );
-    if noun == "land" {
-        restored = restored.replace_lit(
-            "If it was a nonbasic permanent",
-            "If that land was nonbasic",
-        );
-    }
-    Some(restored)
 }
 
 fn reorder_equal_damage_recipient(line: &str) -> Option<String> {
@@ -1005,20 +897,6 @@ fn restore_source_linked_exile_return_surface(line: &str) -> Option<String> {
     ]
     .into_iter()
     .find(|noun| lower.contains(&format!("this {noun}")));
-    if lower.contains_lit("put those other card in your exiles into your hand") {
-        return Some(line.replace_lit(
-            "put those other card in your exiles into your hand",
-            "put all other cards you own exiled with this artifact into your hand",
-        ));
-    }
-    if lower.contains_lit(
-        "at the beginning of your upkeep, you may put that card in your exile into your hand",
-    ) {
-        return Some(line.replace_lit(
-            "put that card in your exile into your hand",
-            "put a card you own exiled with this enchantment into your hand",
-        ));
-    }
     if lower.starts_with("when ")
         && lower.contains_lit(" dies, put those cards in exile into their owners' hands")
     {
@@ -1032,82 +910,7 @@ fn restore_source_linked_exile_return_surface(line: &str) -> Option<String> {
             ));
         }
     }
-    if lower.contains_lit("put that creature card with mana value x in exile onto the battlefield") {
-        return Some(line.replace_lit(
-            "Put that creature card with mana value X in exile onto the battlefield",
-            "Put a creature card with mana value X exiled with this onto the battlefield",
-        ));
-    }
-    if lower.contains_lit("put that creature card in exile onto the battlefield") {
-        return Some(line.replace_lit(
-            "Put that creature card in exile onto the battlefield",
-            "Put a creature card exiled with this onto the battlefield",
-        ));
-    }
-    if lower
-        .contains_lit("put those creature cards with mana value x in exile into its owner's graveyard")
-    {
-        let source = source.unwrap_or("creature");
-        return Some(line.replace_lit(
-            "Put those creature cards with mana value X in exile into its owner's graveyard",
-            &format!(
-                "Put target creature card with mana value X exiled with this {source} into its owner's graveyard"
-            ),
-        ));
-    }
-    if lower.contains_lit("put those cards with mana value x in exile into its owner's graveyard") {
-        let source = source.unwrap_or("creature");
-        return Some(line.replace_lit(
-            "Put those cards with mana value X in exile into its owner's graveyard",
-            &format!(
-                "Put target card with mana value X exiled with this {source} into its owner's graveyard"
-            ),
-        ));
-    }
     let source = source?;
-    if lower.contains_lit("when this ")
-        && lower
-            .contains_lit(" leaves the battlefield, put those cards in exile into their owners' hands")
-    {
-        return Some(line.replace_lit(
-            "put those cards in exile into their owners' hands",
-            "put each card exiled with them into their owners' hand",
-        ));
-    }
-    if lower.contains_lit(
-        "if you do, discard your hand, then put those cards in exile into their owners' hands",
-    ) {
-        return Some(line.replace_lit(
-            "put those cards in exile into their owners' hands",
-            "put all cards exiled with this artifact into their owners' hands",
-        ));
-    }
-    if lower.contains_lit("when this artifact leaves the battlefield, put each card exiled with this artifact into their owners' graveyard") {
-        return Some(line.replace_lit(
-            "put each card exiled with this artifact into their owners' graveyard",
-            "put all cards exiled with them into their owners' graveyards",
-        ));
-    }
-    if lower.contains_lit("when this creature leaves the battlefield, put each card exiled with them into their owners' hand") {
-        return Some(line.replace_lit(
-            "put each card exiled with them into their owners' hand",
-            "put the exiled card into its owner's hand",
-        ));
-    }
-    if lower.contains_lit("when this creature leaves the battlefield, return all cards exiled with them to the battlefield") {
-        return Some(line.replace_lit(
-            "return all cards exiled with them to the battlefield",
-            "return all cards exiled with it to the battlefield",
-        ));
-    }
-    if lower.contains_lit("when this ")
-        && lower.contains_lit(" dies, you may put those cards in exile into their owners' hands")
-    {
-        return Some(line.replace_lit(
-            "you may put those cards in exile into their owners' hands",
-            "you may put the exiled card into its owner's hand",
-        ));
-    }
     let phrase = "Put those cards in exile into their owners' hands";
     if line.contains(phrase) {
         return Some(line.replace(
@@ -1141,10 +944,7 @@ fn compact_dynamic_target_pump_and_keyword(line: &str) -> Option<String> {
     }
     Some(format!(
         "Target creature gets {}",
-        remainder.replace_lit(
-            " until end of turn, and it gains ",
-            " until end of turn and it gains "
-        )
+        remainder.to_string()
     ))
 }
 
@@ -1177,8 +977,6 @@ fn compact_target_opponent_hidden_two_card_partition(line: &str) -> Option<Strin
     {
         return None;
     }
-    let permission =
-        permission.replacen("You may play that card", "You may play the exiled card", 1);
     Some(format!(
         "Look at the top two cards of target opponent's library. Exile one of them face down and put the other on the bottom of that library. {permission}"
     ))
@@ -1336,28 +1134,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
             break;
         }
     }
-    normalized = normalized.replace_lit(" have \"Prowess.\"", " have prowess");
-    if normalized.contains_lit("attach it to target creature") {
-        normalized = normalized
-            .replace_lit(". It gains ", ". That creature gains ")
-            .replace_lit(" and gains ", " and ");
-    }
-    normalized = normalized.replace_lit(
-        ". That player discards that card. That player discards a card at random",
-        ". That player discards that card, then discards a card at random",
-    );
-    normalized = normalized.replace_lit(
-        "Exile all cards from target player's hand. Exile target player's graveyard.",
-        "Exile all cards from target player's hand and graveyard.",
-    );
-    if normalized.contains_lit("An opponent chooses one of the exiled cards. Put that card") {
-        normalized = normalized
-            .replace_lit(
-                "An opponent chooses one of the exiled cards. Put that card",
-                "An opponent chooses one of the exiled cards. You put that card",
-            )
-            .replace_lit("return that other permanent", "return the other");
-    }
     if let Some((prefix, action)) = normalized.split_once_lit(". If it was blocking, ")
         && let Some(action) = action.strip_suffix(" instead.")
     {
@@ -1369,26 +1145,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     if normalized == "Flash, cascade, reach." {
         return "Flash\nCascade\nReach".to_string();
     }
-    // Optional action branches can acquire the subject twice while composing
-    // a choice effect. Normalize this before the branch-specific early
-    // returns below.
-    normalized = normalized
-        .replace_lit("you may you attach ", "You may attach ")
-        .replace_lit("You may you attach ", "You may attach ");
-    // A search effect already owns its terminal shuffle. When a following
-    // discard is preserved as a separate sequential effect, generic joining
-    // can introduce two consecutive `then` connectors. Oracle keeps the
-    // search's comma list and reserves `then` for the final discard.
-    normalized = normalized.replace_lit(", then shuffle, then discard ", ", shuffle, then discard ");
-    normalized = normalized
-        .replace_lit(
-            "you don't control another dinosaur",
-            "you don't control another Dinosaur",
-        )
-        .replace_lit(
-            "while you control a dinosaur",
-            "while you control a Dinosaur",
-        );
     if normalized.starts_with("Ferocious — Whenever you attack") {
         normalized =
             normalized.replace_lit("you draw a card and you lose ", "you draw a card and lose ");
@@ -1487,9 +1243,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     if let Some(compact) = remove_single_token_rule_terminal_period(&normalized) {
         normalized = compact;
     }
-    if let Some(restored) = restore_destroyed_target_controller_noun(&normalized) {
-        normalized = restored;
-    }
     if let Some(reordered) = reorder_equal_damage_recipient(&normalized) {
         normalized = reordered;
     }
@@ -1509,9 +1262,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     if let Some(compact) = compact_target_player_coordinated_actions(&normalized) {
         normalized = compact;
     }
-    if let Some(restored) = restore_residual_regression_surfaces(&normalized) {
-        normalized = restored;
-    }
     if let Some(restored) = restore_source_linked_exile_return_surface(&normalized) {
         normalized = restored;
     }
@@ -1530,9 +1280,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     if let Some(compact) = compact_player_choice_then_generic_sacrifice(&normalized) {
         normalized = compact;
     }
-    if let Some(compact) = compact_single_tapped_target_untap_lock(&normalized) {
-        normalized = compact;
-    }
     if let Some(compact) = compact_shared_token_creation_with_target_opponent(&normalized) {
         normalized = compact;
     }
@@ -1540,243 +1287,29 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
         normalized = compact;
     }
     normalized = normalized
-        .replace_lit("creatures that shares ", "creatures that share ")
-        .replace_lit("Creatures that shares ", "Creatures that share ")
-        .replace_lit("where X is it's ", "where X is its ")
-        .replace_lit("where x is it's ", "where x is its ")
-        .replace_lit(
-            "card with a time counter on it with suspend in your exile",
-            "card with suspend in your exile",
-        )
         .replace_lit(
             "another creature you control enters and whenever you activate a power up ability",
             "another creature you control enters or you activate a power up ability",
-        )
-        .replace_lit("each of another other target creature", "another target creature")
-        .replace_lit(
-            "For each creature, sacrifice it unless that player pays ",
-            "For each creature, sacrifice it unless they pay ",
-        )
-        .replace_lit(
-            "For each opponent, mill a card, then return a card you own milled this way from your graveyard to your hand unless that player pays ",
-            "For each opponent, mill a card, then return a card you own milled this way from your graveyard to your hand unless they pay ",
         )
         .replace_lit(
             "Target creature gets -1/-0 until end of turn. That creature gets -4/-0 instead if you control an outlaw",
             "Target creature gets -1/-0 until end of turn. If you control an outlaw, that creature gets -4/-0 until end of turn instead",
         )
         .replace_lit(
-            "copy that spell the number of other instant and sorcery spells you've cast before it this turn times",
-            "copy it for each other instant and sorcery spell you've cast before it this turn",
-        )
-        .replace_lit("Radiance — {T}: Radiance — Deal ", "Radiance — {T}: This creature deals ")
-        .replace_lit(
             "an Adventure card in that player's exile",
             "a card that has an Adventure that player owns from exile",
-        )
-        .replace_lit(
-            "When this creature enters, it deals X damage to each other other creature",
-            "When this creature enters, for each player, it deals X damage to that player and it deals X damage to each other creature",
-        )
-        .replace_lit("squirrel, bat, lizard,s and rats", "squirrels or bats or lizards or rats")
-        .replace_lit("bird, Frog, Otter,s and Rats", "birds or Frogs or Otters or Rats")
-        .replace_lit(
-            "Each opponent chooses a creature they control, they sacrifice a permanent",
-            "Each opponent sacrifices a creature of their choice",
-        )
-        .replace_lit(
-            "target player adds two mana of any one color they choose. The next spell that player cast this turn",
-            "target player adds two mana of any one color. The next spell they cast this turn",
-        )
-        .replace_lit(
-            "Choose target player, target player reveals their hand, and that player discards all cards with that name",
-            "Target player reveals their hand and discards all cards with that name",
-        )
-        .replace_lit(
-            "You may put a creature card, you put it onto the battlefield",
-            "You may put a creature card from your hand onto the battlefield",
-        )
-        .replace_lit(
-            "you may choose a creature card, you put it onto the battlefield",
-            "you may put a creature card from your hand onto the battlefield",
-        )
-        .replace_lit(
-            "If a Dragon was beheld, counter it unless its controller pays {4} instead",
-            "If a Dragon was beheld, counter that spell unless its controller pays {4} instead",
-        )
-        .replace_lit(
-            "up to X target creatures gain flying until end of turn, where X is the number of creatures on the battlefield",
-            "up to X target creatures gain flying until end of turn, where X is the number of times this spell was kicked",
-        )
-        .replace_lit(
-            "return up to X target creature cards from your graveyard to the battlefield, where X is the number of enchantments on the battlefield",
-            "return up to X target creature cards from your graveyard to the battlefield, where X is the number of times this spell was kicked",
-        )
-        .replace_lit(
-            "you may return target creature card with mana value X or less from your graveyard to the battlefield under their control",
-            "you may return target creature card with mana value X or less from your graveyard to the battlefield",
-        )
-        .replace_lit(
-            "Whenever this creature mutates, choose target creature or planeswalker an opponent controls, that creature deals 4 damage to target creature or planeswalker an opponent controls",
-            "Whenever this creature mutates, it deals 4 damage to target creature or planeswalker an opponent controls",
-        )
-        .replace_lit(
-            "{3}, {T}, Sacrifice another artifact you control or a creature",
-            "{3}, {T}, Sacrifice another artifact or creature",
-        )
-        .replace_lit(
-            "{2}, {T}, Sacrifice another artifact you control or a creature",
-            "{2}, {T}, Sacrifice another artifact or creature",
-        )
-        .replace_lit(
-            "Counter target spell. If the target is a permanent that targets a commander you control, instead counter it",
-            "Counter target spell. If the target is a permanent that targets a commander you control, instead counter that spell",
-        )
-        .replace_lit(
-            "Whenever a player casts an instant spell, counter it unless its controller pays {X}, where X is its mana value",
-            "Whenever a player casts an instant spell, counter it unless its controller pays {X}, where X is this enchantment's mana value",
-        )
-        .replace_lit(
-            "At the beginning of your upkeep, if this object is on the battlefield, it deals damage equal to its power to target attacking creature",
-            "At the beginning of your upkeep, it deals damage equal to its power to target attacking creature",
-        )
-        .replace_lit(
-            "If this object is on the battlefield, it deals damage equal to its power to target attacking creature",
-            "If this creature is on the battlefield, it deals damage equal to its power to target attacking creature",
-        )
-        .replace_lit(
-            ": It deals damage equal to its power to target attacking creature",
-            ": This creature deals damage equal to its power to target attacking creature",
-        )
-        .replace_lit(
-            "This spell costs {1} less to cast for each card in your exile or card in your graveyard or Adventure card",
-            "This spell costs {1} less to cast for each card you own in exile and in your graveyard that's an instant card, a sorcery card, or a card that has an Adventure",
-        )
-        .replace_lit(
-            "Enchanted permanent has \"{T}: Add two mana of any one color.\"",
-            "Enchanted permanent has {T}: Add two mana of any one color as long as enchanted permanent is a land",
-        )
-        .replace_lit(
-            "Hellfire deals X plus 3 damage to you, where X is the number of creatures on the battlefield",
-            "Hellfire deals X plus 3 damage to you, where X is the number of creatures that died this way",
-        )
-        .replace_lit(
-            "Destroy up to X target nonblack creatures. They can't be regenerated",
-            "Destroy up to X target nonblack creatures, where X is the number of verse counters on this enchantment. It can't be regenerated",
-        )
-        .replace_lit(
-            "The Lord of Pain deals damage to that player equal to its mana value",
-            "The Lord of Pain deals damage to that player equal to that spell's mana value",
-        )
-        .replace_lit(
-            "minsc & Boo deals damage equal to its power to any target",
-            "this planeswalker deals X damage to any target, where X is the sacrificed creature's power",
-        )
-        .replace_lit("Create Tamiyos, a legendary", "Create This, a legendary")
-        .replace_lit(
-            "put this enchantment into your hand. If you don't, put it on the bottom of your library",
-            "put one of those cards into your hand. If you don't, put one of those cards on the bottom of your library",
-        )
-        .replace_lit(
-            "the card in your graveyard you chose from your graveyard",
-            "that card in your graveyard from your graveyard",
-        )
-        .replace_lit(
-            "At the beginning of your upkeep, if this object is on the battlefield, each player returns",
-            "At the beginning of your upkeep, if this creature is on the battlefield, each player returns",
-        )
-        .replace_lit(
-            "that Vehicle creature card in exile onto the battlefield",
-            "a creature card exiled with this Vehicle onto the battlefield",
-        )
-        .replace_lit(
-            "put a +1/+1 counter on this token.\"",
-            "put a +1/+1 counter on this token\"",
         )
         .replace_lit(
             "If this has power 1 or greater, it gets -1/-0",
             "If this has power 1 or greater, It gets -1/-0",
         )
         .replace_lit(
-            "When this creature enters, it deals damage equal to its power divided as you choose among up to X target creatures",
-            "When this creature enters, it deals X damage divided as you choose among up to X target creatures, where X is this creature's power",
-        )
-        .replace_lit(
-            "Whenever a player casts an instant or sorcery spell, copy it for each other creature that spell could target",
-            "Whenever a player casts an instant or sorcery spell that targets only this creature, copy that spell for each other creature that spell could target",
-        )
-        .replace_lit(
-            "If it's an attacking permanent, you may put it on top of its owner's library instead",
-            "If the target is an attacking permanent, you may put target creature on top of its owner's library instead",
-        )
-        .replace_lit(
-            "where X is the number of cards in your hand minus the number of cards in target opponent's hand",
-            "where X is the number of cards in your hand minus the number of cards in that player's hand",
-        )
-        .replace_lit(
-            "For each permanent exiled this way, cloak the top card of that player's library",
-            "For each object exiled this way, if it was a permanent, Cloak the top card of that player's library",
-        )
-        .replace_lit(
-            ", then creatures you control gain haste until end of turn",
-            ". Creatures you control gain haste until end of turn",
-        )
-        .replace_lit(
-            "Return each other card exiled with this land to its owner's hand",
-            "Return those other cards in exile to their owners' hands",
-        )
-        .replace_lit(
-            "Its controller may this artifact deals 1 damage to that creature",
-            "Its controller may have this artifact deal 1 damage to it",
-        )
-        .replace_lit(
-            "you may Vrondiss deals 1 damage to itself",
-            "you may have this creature deal 1 damage to itself",
-        )
-        .replace_lit(
-            "\"When this token deals damage, sacrifice it.\"",
-            "\"Whenever this token deals damage, sacrifice it\"",
-        )
-        .replace_lit(
-            "create the amount of mana from a Treasure spent to cast it Treasure token",
-            "create a Treasure token for each Treasure on the battlefield",
-        )
-        .replace_lit("This token creature gets +1/+1", "This token gets +1/+1")
-        .replace_lit(
-            "Each opponent who doesn't loses 2 life",
-            "For each opponent who doesn't, that player loses 2 life",
-        )
-        .replace_lit(
             "for each Zombie target player controls",
             "for each Zombie that player controls",
         )
         .replace_lit(
-            "each card in your hand attacks this turn if able",
-            "this creature attacks this turn if able",
-        )
-        .replace_lit(
-            "When Themberchaud enters, it deals X damage to each player and each other creature they control",
-            "When Themberchaud enters, it deals X damage to each other creature without flying and each player",
-        )
-        .replace_lit(
-            "each creature gets +2/+0 until end of turn, creatures gain haste until end of turn",
-            "each creature gets +2/+0 and gains haste until end of turn",
-        )
-        .replace_lit(
             "Choose a creature you control and this turn, when target creature you control attacks",
             "This turn, when target creature you control attacks",
-        )
-        .replace_lit(
-            "Choose target player, creatures target player controls lose all abilities",
-            "Creatures target player controls lose all abilities",
-        )
-        .replace_lit(
-            "a red creature card you own or an artifact creature card you own onto the battlefield",
-            "a red creature card you own or an artifact creature card in your hand onto the battlefield",
-        )
-        .replace_lit(
-            "You choose a nonbasic land type. Choose target creature you control, each land you control",
-            "You choose a nonbasic land type. Each land you control",
         )
         .replace_lit(
             ", and each land you control of the chosen land type gains haste",
@@ -1786,279 +1319,25 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
             "for each mana from a Treasure spent to cast this spell",
             "for each mana from Treasure that was spent to cast this spell",
         )
-        .replace_lit("creature card cast by yous in your graveyard", "creature cards in your graveyard")
-        .replace_lit(
-            "Whenever you cast a spell, you may put it on the bottom of its owner's library. You reveal cards",
-            "Whenever you cast a spell, you may put it on the bottom of its owner's library. If you do, you reveal cards",
-        )
         .replace_lit(
             "if you gained life this turn, choose up to one target creature card in your graveyard, each opponent sacrifices",
             "if you gained life this turn, each opponent sacrifices",
         )
-        .replace_lit(
-            "Whenever you attack, choose target attacking creature, target attacking creature gets",
-            "Whenever you attack, target attacking creature gets",
-        )
-        .replace_lit(
-            "(Gain the next level as a sorcery to add its ability.)\n",
-            "",
-        )
-        .replace_lit(
-            "Bad Wolf — Whenever Rose Tyler attacks",
-            "Bad Wolf — Whenever this creature attacks",
-        )
-        .replace_lit(
-            "each card you own with suspend in exile",
-            "each suspended card you own",
-        )
-        .replace_lit(
-            "if this object is on the battlefield, each player creates a 2/2 black Zombie creature token",
-            "if this enchantment is on the battlefield, each player creates a 2/2 black Zombie creature token",
-        )
-        .replace_lit(
-            "Enchanted permanent has \"{T}: Target player adds two mana of any one color they choose. The next spell that player cast this turn has cascade.\"",
-            "Enchanted permanent has {T}: Target player adds two mana of any one color. The next spell they cast this turn has cascade",
-        )
-        .replace_lit(
-            "Sacrifice this artifact, Sacrifice thirteen tokens",
-            "Sacrifice this artifact and thirteen tokens you control",
-        )
-        .replace_lit(
-            "Then if X is 5 or more, destroy all other creatures",
-            "If X is 5 or more, destroy all other creatures",
-        )
-        .replace_lit(
-            "choose up to X enchantment cards from it",
-            "choose up to X cards from it",
-        )
-        .replace_lit(
-            "copy that spell the number of other instant and sorcery spells you've cast this turn times",
-            "copy this spell the number of other instant and sorcery spells you've cast this turn times",
-        )
-        .replace_lit(
-            "Sacrifice it: This creature deals 1 damage to any target",
-            "Sacrifice it: It deals 1 damage to any target",
-        )
-        .replace_lit(
-            "Sacrifice this artifact: It deals damage to any target equal to the number of charge counters on this artifact",
-            "Sacrifice this artifact: This artifact deals damage equal to the number of charge counters on this artifact to any target",
-        )
-        .replace_lit(
-            "Whenever Bruna attacks or this creature blocks, choose any number of target Aura cards in your hand or Aura cards in your graveyard, you may attach any number of Auras to it, and you may put any number of target Aura cards in your hand or Aura cards in your graveyard onto the battlefield attached to that creature",
-            "Whenever Bruna attacks or blocks, you may attach any number of Auras to it and you may put any number of target Aura cards in your hand or Aura cards in your graveyard onto the battlefield attached to that creature",
-        )
-        .replace_lit(
-            "Put a +1/+1 counter on a creature you control with power 4 or greater",
-            "Put a +1/+1 counter on the creature you control if its power is 4 or greater",
-        )
-        .replace_lit(
-            "the number of black permanent target opponent controls cast by yous",
-            "the number of black permanents target opponent controls",
-        )
-        .replace_lit(
-            "When this creature enters, if mana from a Treasure was spent to cast it, create the amount of mana from a Treasure spent to cast it Treasure token",
-            "When this creature enters, if mana from a Treasure was spent to cast it, create a Treasure token for each Treasure on the battlefield",
-        )
-        .replace_lit(
-            "choose target creature you control, if there are four or more creature cards in your graveyard, put a +1/+1 counter on target creature you control",
-            "if there are four or more creature cards in your graveyard, put a +1/+1 counter on target creature you control",
-        )
-        .replace_lit(
-            "3+ | Whenever you cast an artifact spell, draw a card. Put a charge counter on this spacecraft",
-            "Whenever you cast an artifact spell, if the number of charge counters on this artifact is 3 or greater, draw a card. Put a charge counter on this spacecraft",
-        )
-        .replace_lit("destroy this Equipment and this Equipment", "destroy a creature")
-        .replace_lit(
-            "the number of creature cast by yous on the battlefield",
-            "the number of creatures on the battlefield",
-        )
-        .replace_lit(
-            "a legendary 1/1 red Hamster creature token with trample and haste",
-            "a legendary 1/1 red Hamster creature token with haste and trample",
-        )
-        .replace_lit("{2}{W}: Level 2", "{2}{W}: Level 2.")
-        .replace_lit("{4}{W}: Level 3", "{4}{W}: Level 3.")
-        .replace_lit("This Spacecraft creature gets", "This artifact creature gets")
         .replace_lit("an instant or a sorcery card", "an instant or sorcery card")
         .replace_lit(
             "and for each card searched for this way, put it into its owner's hand",
             "and put it into your hand",
         )
         .replace_lit(
-            "Create X 1/1 black Rat creature tokens with haste and \"This token can't block.\"",
-            "Create X 1/1 black Rat creature tokens with \"This token can't block.\"",
-        )
-        .replace_lit(
-            "Bad Wolf — Whenever this creature attacks",
-            "Bad Wolf — Whenever Rose Tyler attacks",
-        )
-        .replace_lit(
-            "each card you own with a time counter on it with suspend in exile",
-            "each suspended card you own",
-        )
-        .replace_lit("Doctor's companion.", "Doctor's companion")
-        .replace_lit("This creature deals X to any target", "This creature deals X damage to any target")
-        .replace_lit(
-            "Put each card exiled with this artifact into its owner's graveyard",
-            "Put a card exiled with this artifact into its owner's graveyard",
-        )
-        .replace_lit(
-            "Whenever Ashcoat attacks or this creature blocks",
-            "Whenever Ashcoat attacks or blocks",
-        )
-        .replace_lit(
-            "Whenever a player casts an instant or sorcery spell, copy that spell for each other creature that spell could target. Each copy targets",
-            "Whenever a player casts an instant or sorcery spell, copy it for each other creature that spell could target. Each copy targets",
-        )
-        .replace_lit(
-            "where X is the number of cards in your hand minus the number of cards in your hand",
-            "where X is the number of cards in your hand minus the number of cards in target opponent's hand",
-        )
-        .replace_lit("the number of creature its controller controls", "the number of creatures that opponent or that planeswalker's controller controls")
-        .replace_lit(" in addition to its other creature types", " in addition to its other types")
-        .replace_lit(
-            "may sacrifice another creature you control or an artifact",
-            "may sacrifice another creature or an artifact",
-        )
-        .replace_lit(
-            "Sacrifice another creature you control or an artifact",
-            "Sacrifice another creature or an artifact",
-        )
-        .replace_lit(
-            ", choose it, and permanent can't be blocked this turn",
-            " and can't be blocked this turn",
-        )
-        // Composition can preserve both the quantifier carried by a union
-        // filter and the one added by its event surface.
-        .replace_lit("one or more one or more ", "one or more ")
-        // Keep common singular-card consult filters grammatical when their
-        // selection renderer intentionally returns a bare noun phrase.
-        .replace_lit(
-            "until they reveal creature card",
-            "until they reveal a creature card",
-        )
-        .replace_lit(
-            "until that player reveals creature card",
-            "until that player reveals a creature card",
-        )
-        .replace_lit(
-            "until you reveal creature card",
-            "until you reveal a creature card",
-        )
-        .replace_lit(
-            "until you reveal nonland card",
-            "until you reveal a nonland card",
-        )
-        .replace_lit("any number creatures", "any number of creatures")
-        .replace_lit("any number permanents", "any number of permanents")
-        .replace_lit("one a other ", "one other ")
-        .replace_lit("a other ", "another ")
-        .replace_lit("an other ", "another ")
-        // Optional branches already carry the acting player from `may`.
-        .replace_lit("may reveal it and you put it", "may reveal it and put it")
-        .replace_lit("may returns ", "may return ")
-        .replace_lit("May returns ", "May return ")
-        // Tagged plural sets must keep plural agreement and ownership.
-        .replace_lit("that creatures'", "that creature's")
-        .replace_lit("That creatures'", "That creature's")
-        .replace_lit(
-            "Return those creatures to its owner's hand",
-            "Return those creatures to their owners' hands",
-        )
-        .replace_lit(
-            "return those creatures to its owner's hand",
-            "return those creatures to their owners' hands",
-        )
-        .replace_lit(
             "Other creatures you control get +2/+2 and gains trample",
             "Other creatures you control get +2/+2 and gain trample",
         )
-        // A clause joined after a comma remains subordinate rather than
-        // beginning a new sentence.
-        .replace_lit(", That permanent", ", that permanent")
-        // Boolean parser metadata must never leak into a zone name.
-        .replace_lit("libraryfalse", "library")
-        // In an exhaustive damage fanout, the participial creature filter is
-        // the printed noun modifier ("each creature dealt damage"), not a
-        // targeted relative clause ("target creature that was dealt").
-        .replace_lit(
-            "to each creature that was dealt damage this turn",
-            "to each creature dealt damage this turn",
-        )
-        .replace_lit(
-            ". Untap those creatures. It gains ",
-            ". Untap those creatures. They gain ",
-        )
         // A spell's own X value does not need a tautological renderer tail.
-        .replace_lit(", where X is X", "")
-        // The copy-then-cast program renders its copy step once in the exile
-        // sentence and again as the cast permission's lead-in; the instruction
-        // is never authored twice.
-        .replace_lit("copy it. Copy it. ", "copy it. ")
-        .replace_lit("copy it. Copy that card. ", "copy it. ")
-        // A mutual fight between two chosen creatures is reciprocal in oracle;
-        // the renderer conjugates it as one creature fighting the other.
-        .replace_lit(
-            "those creatures fights it",
-            "those creatures fight each other",
-        )
-        .replace_lit("each creature fights it", "each creature fight each other")
-        .replace_lit("Each creature fights it", "Each creature fight each other")
-        .replace_lit(
-            "the chosen creatures fights it",
-            "the chosen creatures fight each other",
-        )
-        .replace_lit(
-            "Choose target creature you control and a creature you don't control",
-            "Choose target creature you control and target creature you don't control",
-        )
-        .replace_lit(
-            "Choose target creature you control and a creature an opponent controls",
-            "Choose target creature you control and target creature an opponent controls",
-        )
-        .replace_lit(
-            "Each opponent discards a card and you create ",
-            "Each opponent discards a card. You create ",
-        )
-        .replace_lit(
-            "Players can't lose life this turn, Players can't lose the game this turn, and Players can't win the game this turn",
-            "Players can't lose life this turn, Players can't win the game this turn, and Players can't lose the game this turn",
-        )
-        .replace_lit(
-            "Untap all creatures. Gain control of it until end of turn",
-            "Untap all creatures and gain control of it until end of turn",
-        )
-        .replace_lit("all nonartifact, nonland permanents", "all nonartifact nonland permanents")
-        .replace_lit(
-            "reveal X land cards and puts them into their graveyard",
-            "reveal X land cards, then puts them into their graveyard",
-        )
-        .replace_lit("another other creature", "another creature")
-        .replace_lit(
-            "Destroy all artifact, creature,s and lands",
-            "Destroy all artifacts or creatures or lands",
-        )
-        .replace_lit(
-            "creatures other than a Werewolf and Wolf",
-            "creatures other than a Werewolf or Wolf",
-        )
-        .replace_lit(" deals X to you, where X is ", " deals X damage to you, where X is ");
+        .replace_lit("all nonartifact, nonland permanents", "all nonartifact nonland permanents");
     normalized = normalized
         .replace_lit(
             "Look at the top four cards of your library. Reveal them. You may put a creature card from among them into your hand. Put the rest into your graveyard",
             "Reveal the top four cards of your library. Put a creature card from among them into your hand. Put the rest into your graveyard",
-        )
-        .replace_lit(
-            "If this spell was cast from a graveyard, you discard your hand and you draw four cards",
-            "If this spell was cast from a graveyard, discard your hand and draw four cards",
-        )
-        .replace_lit(
-            "This creature deals damage to target creature equal to the number of charge counters removed this way",
-            "This creature deals damage equal to the number of charge counters removed this way to target creature",
-        )
-        .replace_lit(
-            "Shuffle your library, then exile the top four cards of your library",
-            "Shuffle your library, then exile the top four cards",
         );
     if normalized.starts_with("Cone of Cold — When this creature enters, choose target creature an opponent controls. If effect #")
         && normalized.contains_lit(" its count is between 1 and 9 inclusive, tap that creature. Then if effect #")
@@ -2084,97 +1363,10 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
             )
         );
     }
-    normalized = normalized.replace_lit(
-        "choose up to one an artifact you control, you choose up to one a creature you control, and exile it",
-        "exile up to one target artifact you control, and/or up to one target creature you control",
-    );
-    normalized = normalized.replace_lit(
-        "Destroy target creature. An opponent chooses target creature, then destroy it",
-        "Destroy target creature, then destroy target creature of an opponent's choice",
-    );
-    normalized = normalized.replace_lit(
-        "Target creature gains trample until end of turn, then this source gets +X/+0 until end of turn, where X is the number of cards you've drawn this turn",
-        "Target creature gains trample until end of turn and it gets +1/+0 for each card you've drawn this turn until end of turn",
-    );
-    normalized = normalized.replace_lit(", choose target its controller, ", ", ");
-    if normalized.starts_with("Choose target permanent card in your graveyard.") {
-        normalized = normalized.replace_lit(
-            "shares a card type with a card",
-            "shares a card type with target card",
-        );
-    }
-    if normalized.starts_with("Choose any number of target ") {
-        normalized = normalized.replace_lit(" on each permanent", " on each target permanent");
-    }
-    if normalized.starts_with("Target player chooses ")
-        && normalized.contains_lit(" cards, and that player puts those cards on top of their library")
-    {
-        normalized = normalized.replace_lit(" cards, and", " cards from their hand and");
-    }
-    normalized = normalized
-        .replace_lit(
-            ". Otherwise, target creature gets ",
-            ". Otherwise, that creature gets ",
-        )
-        .replace_lit(
-            "Those creatures fights it",
-            "Those creatures fight each other",
-        )
-        .replace_lit(
-            "The chosen creature fights it",
-            "The chosen creatures fight each other",
-        )
-        .replace_lit(
-            "those creatures fights it",
-            "those creatures fight each other",
-        );
     if normalized.contains_lit("Each opponent loses 3 life and you create a Treasure token") {
         normalized = normalized.replace_lit(
             "Each opponent loses 3 life and you create a Treasure token",
             "Each opponent loses 3 life. Create a Treasure token",
-        );
-    }
-    if normalized.starts_with("Look at target opponent's hand, and you choose ")
-        && normalized.ends_with(". That player discards those cards.")
-    {
-        normalized = normalized
-            .replace_lit("hand, and you choose", "hand and you choose")
-            .replace_lit(
-                ". That player discards those cards.",
-                ", then that player discards those cards.",
-            );
-    }
-    if normalized.contains_lit(", exile this enchantment. Put ") {
-        normalized = normalized.replace_lit(
-            ", exile this enchantment. Put ",
-            ", Exile this enchantment and put ",
-        );
-    }
-    if normalized.starts_with("Whenever this creature blocks or becomes blocked by a creature, ") {
-        normalized = normalized
-            .replace_lit(
-                ", and this creature deals 3 damage to that permanent's controller",
-                " and 3 damage to that creature's controller",
-            )
-            .replace_lit(
-                ", and this creature deals 3 damage to that object's controller",
-                " and 3 damage to that creature's controller",
-            );
-    }
-    if normalized.starts_with("At the beginning of each player's end step, tap all untapped Islands ")
-        && normalized.contains_lit(". This enchantment deals X damage to that player, where X is the number of Islands tapped this way")
-    {
-        normalized = normalized.replace_lit(
-            ". This enchantment deals X damage to that player, where X is the number of Islands tapped this way",
-            " and this enchantment deals X damage to that player, where X is the number of Islands tapped this way",
-        );
-    }
-    if normalized.starts_with("Choose target creature you control")
-        && normalized.to_ascii_lowercase().contains_lit("fight each other")
-    {
-        normalized = normalized.replace_lit(
-            "creatures you control get +1/+0 and gain indestructible until end of turn",
-            "the creature you control gets +1/+0 and gains indestructible until end of turn",
         );
     }
     // Delayed-copy rendering owns the typed spell/ability reference and its
@@ -2195,79 +1387,16 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
         return "Destroy all nonbasic lands. For each land destroyed this way, its controller may search their library for a basic land card and put it onto the battlefield. Then each player who searched their library this way shuffles".to_string();
     }
     normalized = normalized
-        .replace_lit(
-            "Whenever you cast an instant or sorcery spell, if this enchantment has 2 or more quest counters on it, you may copy that spell. You may choose new targets for the copy.",
-            "Whenever you cast an instant or sorcery spell while this enchantment has two or more quest counters on it, you may copy that spell. You may choose new targets for the copy.",
-        )
-        .replace_lit(
-            "Whenever one or more more counters are put on a creature you control",
-            "Whenever one or more counters are put on a creature you control",
-        )
-        .replace_lit(", sacrifice this token:", ", Sacrifice this token:")
-        .replace_lit(
-            "each player chooses a nonland permanent and put a doom counter on it",
-            "each player chooses a nonland permanent and puts a doom counter on it",
-        )
-        .replace_lit(
-            "Each player chooses a nonland permanent and put a doom counter on it",
-            "Each player chooses a nonland permanent and puts a doom counter on it",
-        )
-        .replace_lit(
-            "all permanent chosen this ways",
-            "all permanents chosen this way",
-        )
-        .replace_lit(
-            "all permanent chosen this way",
-            "all permanents chosen this way",
-        )
-        .replace_lit(
-            "all creature card of a type chosen this ways",
-            "all creature cards of a type chosen this way",
-        )
-        .replace_lit(
-            "all creature card of a type chosen this way",
-            "all creature cards of a type chosen this way",
-        )
-        .replace_lit(
-            "that aren't of a type chosen this way chosen this way",
-            "that aren't of a type chosen this way",
-        )
-        .replace_lit("attached to its.", "attached to that creature.")
-        .replace_lit(
-            "At the beginning of each player's upkeep, tap an untapped artifact, creature, or land that player controls for each fade counter on this artifact",
-            "At the beginning of each player's upkeep, that player taps an untapped artifact, creature, or land they control for each fade counter on this artifact",
-        )
-        // A counted choice the same player then taps is one tap instruction
-        // (Tangle Wire).
-        .replace_lit(
-            "that player chooses an untapped artifact, creature, or land they control for each fade counter on this artifact, then that player taps them",
-            "that player taps an untapped artifact, creature, or land they control for each fade counter on this artifact",
-        );
+        .replace_lit(", sacrifice this token:", ", Sacrifice this token:");
     // Coordinated player actions must retain the subject on both verbs when
     // the second action is conditional or introduces a second effect.
     normalized = normalized
-        .replace_lit(
-            "if you control an enchanted creature, lose 1 life and you draw an additional card",
-            "if you control an enchanted creature, you lose 1 life and you draw an additional card",
-        )
-        .replace_lit(
-            "Target player draws a card. That player discards a card.",
-            "Target player draws a card, then discards a card.",
-        )
-        .replace_lit(
-            "If that player discard an artifact card this way",
-            "If that player discards an artifact card this way",
-        )
-        .replace_lit(
-            "reveal the top card of your library and you put it into your hand, then lose life equal to that card's mana value",
-            "reveal the top card of your library and put that card into your hand. You lose life equal to that card's mana value",
-        );
+        .to_string();
     if let Some(compact) = compact_any_player_may_choose_sacrifice_surface(&normalized) {
         normalized = compact;
     }
     normalized = normalize_post_search_shuffle_tails(&normalized);
     normalized = normalize_else_branch_otherwise_surface(&normalized);
-    normalized = normalize_chosen_player_may_surface(&normalized);
     normalized = normalize_redundant_choose_target_opponent_scaffold(&normalized);
     normalized = normalize_choose_target_player_search_scaffold(&normalized);
     normalized = normalize_search_outside_game_reveal_surface(&normalized);
@@ -2295,15 +1424,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     if let Some(compact) = compact_exile_wheel_then_untap_lands(&normalized) {
         normalized = compact;
     }
-    if normalized.to_ascii_lowercase().contains_lit("may sacrifice")
-        && normalized.contains_lit("If you do, choose")
-    {
-        normalized = normalized.replace_lit("If you do, choose", "When you do, choose");
-    }
-    normalized = normalized.replace_lit(
-        "• Draw a card and you lose 1 life.",
-        "• You draw a card and you lose 1 life.",
-    );
     if let Some(compact) = compact_search_reveal_hand_discard_random_shuffle(&normalized) {
         normalized = compact;
     }
@@ -2466,301 +1586,20 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     }
     normalized = normalized
         .replace_lit(
-            "Each a creature you control becomes the creature type of your choice until end of turn",
-            "Choose a creature type. Each creature you control becomes that type until end of turn",
-        )
-        .replace_lit(
-            "each a creature you control becomes the creature type of your choice until end of turn",
-            "choose a creature type. Each creature you control becomes that type until end of turn",
-        )
-        .replace_lit("another target dinosaur", "another target Dinosaur")
-        .replace_lit("another target knight", "another target Knight")
-        .replace_lit("another target elemental", "another target Elemental")
-        .replace_lit("target dinosaur", "target Dinosaur")
-        .replace_lit("target knight", "target Knight")
-        .replace_lit("target elemental", "target Elemental")
-        .replace_lit(
-            "This creature's power is this creature's power, and its toughness is the number of Knights you control.",
-            "This creature's toughness is equal to the number of Knights you control.",
-        )
-        .replace_lit(
-            "This creature's power is this creature's power, and its toughness is the number of Knights you control",
-            "This creature's toughness is equal to the number of Knights you control",
-        )
-        .replace_lit(
-            "another target creature you control gains haste, then this creature gets +X/+X until end of turn, where X is target permanent's power",
-            "another target creature you control gains haste and gets +X/+X until end of turn, where X is that creature's power",
-        )
-        .replace_lit(
-            "another target creature you control gains trample until end of turn. It gets +X/+X until end of turn",
-            "another target creature you control gains trample and gets +X/+X until end of turn",
-        )
-        .replace_lit(
             "Whenever this creature enters or attacks, you get an amount of {E} equal to the number of creatures you control",
             "Whenever this creature enters or attacks, you get {E} for each creature you control",
         )
         .replace_lit(
-            "you get an amount of {E} equal to the number of attacking creature attacking yous or planeswalker controlled by yous",
-            "you get {E} for each attacking creature attacking you or a planeswalker controlled by you",
-        )
-        .replace_lit(
-            "Target opponent loses 1 life for each creature target opponent controls. Destroy all creatures",
-            "Target opponent loses life equal to the number of creatures they control. Then destroy all creatures",
-        )
-        .replace_lit(
-            "target opponent loses 1 life for each creature target opponent controls. Destroy all creatures",
-            "target opponent loses life equal to the number of creatures they control. Then destroy all creatures",
-        )
-        .replace_lit(
-            "Target opponent reveals their hand, choose a nonland card, then exile it. Delirium",
-            "Target opponent reveals their hand. You choose a nonland card from it and exile that card.\nDelirium",
-        )
-        .replace_lit(
-            "Another target creature you control gains shroud for as long as this creature remains tapped.",
-            "Target creature you control other than this creature has shroud for as long as this creature remains tapped.",
-        )
-        .replace_lit(
             "copy of another target legendary attacking creature you control",
             "copy of target attacking legendary creature you control other than this creature",
-        )
-        .replace_lit("Target other ", "Another target ")
-        .replace_lit("target other ", "another target ")
-        .replace_lit("up to one another target ", "up to one other target ")
-        .replace_lit(" and gains This creature can't ", " and can't ")
-        .replace_lit(" and gains This creature cant ", " and can't ")
-        .replace_lit(" and gains This permanent can't ", " and can't ")
-        .replace_lit(" and gains This permanent cant ", " and can't ")
-        .replace_lit(" and gains this creature can't ", " and can't ")
-        .replace_lit(" and gains this creature cant ", " and can't ")
-        .replace_lit(" and gains this permanent can't ", " and can't ")
-        .replace_lit(" and gains this permanent cant ", " and can't ")
-        .replace_lit(
-            "discards a card at random, discards",
-            "discards a card at random, then discards",
-        )
-        .replace_lit(
-            "if it's an instant with mana value",
-            "if it's an instant spell with mana value",
-        )
-        .replace_lit(
-            "if it's a sorcery with mana value",
-            "if it's a sorcery spell with mana value",
         );
-    normalized = normalized.replace_lit(
-        "Tap target creature or planeswalker. choose it. activated abilities of that permanent can't be activated this turn",
-        "Tap target creature or planeswalker. Its activated abilities can't be activated this turn",
-    );
-    normalized = normalized.replace_lit(
-        "tap target creature or planeswalker. choose it. activated abilities of that permanent can't be activated this turn",
-        "tap target creature or planeswalker. its activated abilities can't be activated this turn",
-    );
-    normalized = normalized.replace_lit("that permanent's mana value", "that card's mana value");
     normalized = normalized
-        .replace_lit(
-            "This enchantment enters with X hope counters on it, where X is the number of a creature you control",
-            "This enchantment enters with a hope counter on it for each creature you control",
-        )
-        .replace_lit(
-            "Then if this enchantment has no hope counters on it, sacrifice this enchantment, then gain 4 life",
-            "Then if this enchantment has no hope counters on it, sacrifice it and you gain 4 life",
-        )
-        .replace_lit(
-            "Draw a card. Put a point counter on this artifact. Then if it has five or more point counters on it, sacrifice this artifact, then create a Treasure token",
-            "Draw a card and put a point counter on this artifact. Then if it has five or more point counters on it, sacrifice it and create a Treasure token",
-        )
-        .replace_lit(
-            "This creature has trample as long as it has two or fewer oil counters on it otherwise it has hexproof",
-            "This creature has trample as long as it has two or fewer oil counters on it. Otherwise, it has hexproof",
-        )
-        .replace_lit(
-            "Then if it has no oil counters on it, sacrifice this creature",
-            "Then if it has no oil counters on it, sacrifice it",
-        )
-        .replace_lit(
-            "Then if it's a tapped permanent, put a stun counter on it",
-            "If it's tapped, put a stun counter on it",
-        )
-        .replace_lit(
-            "then if it's a tapped permanent, put a stun counter on it",
-            "if it's tapped, put a stun counter on it",
-        )
-        .replace_lit(
-            "target defending player's creature",
-            "target creature defending player controls",
-        )
-        .replace_lit(
-            "If it's a Mountain, this creature deals",
-            "If that land is a Mountain, this creature deals",
-        )
-        .replace_lit(
-            "If this spell was cast from the exile",
-            "If this spell was cast from exile",
-        )
-        .replace_lit("Vibro-shock gauntlets", "Vibro-Shock Gauntlets")
-        .replace_lit("Vibro-Shock gauntlets", "Vibro-Shock Gauntlets")
-        .replace_lit(", then the Ring tempts you", ". The Ring tempts you")
-        .replace_lit("More than meets the eye {2}{R}.", "More Than Meets the Eye {2}{R}");
+        // Optional branches already carry the acting player from `may`.
+        .replace_lit("may reveal it and you put it", "may reveal it and put it");
     normalized = normalized
-        .replace_lit("have Protection from", "have protection from")
-        .replace_lit("has Protection from", "has protection from")
-        .replace_lit(
-            "As long as this creature is monstrous",
-            "as long as this creature is monstrous",
-        )
-        .replace_lit("fateseal 2", "Fateseal 2")
-        .replace_lit(
-            ", then transform this artifact",
-            ", then Transform this artifact",
-        )
-        .replace_lit(". transform this artifact", ". Transform this artifact")
-        .replace_lit(
-            "return an artifact to its owner's hand",
-            "return this artifact to its owner's hand",
-        )
-        .replace_lit(", put a reach counter", ", Put a reach counter")
-        .replace_lit(", put a deathtouch counter", ", Put a deathtouch counter")
-        .replace_lit(
-            "if it's an artifact, creature, or enchantment card or it's a land card",
-            "if it's an artifact, creature, enchantment, or land card",
-        )
-        .replace_lit(
-            "if you don't put the card into your hand",
-            "if you don't put it into your hand",
-        )
-        .replace_lit(
-            "Reveal the top card of your library, put it into its owner's hand",
-            "Reveal the top card of your library and put that card into your hand",
-        )
-        .replace_lit(", then You may repeat", ". You may repeat")
-        .replace_lit(", then you gain 3 life", ". You gain 3 life")
-        .replace_lit(
-            "players have hexproof this turn",
-            "Players have hexproof this turn",
-        )
-        .replace_lit(
-            "players can't lose life this turn",
-            "Players can't lose life this turn",
-        )
-        .replace_lit(
-            "players can't win the game this turn",
-            "Players can't win the game this turn",
-        )
-        .replace_lit(
-            "players can't lose the game this turn",
-            "Players can't lose the game this turn",
-        )
-        .replace_lit(
-            "equal to the number of card types among other nonland permanents you control",
-            "where X is the number of card types among other nonland permanents you control",
-        )
-        .replace_lit(
-            "then you may play that card this turn",
-            "then you may play those cards this turn",
-        );
-    normalized = normalized.replace_lit(
-        "Whenever an equipped creature deals combat damage to a player, look at the top card of the damaged player's library, exile it face down, then you may play that card for as long as it remains exiled, and you may spend mana as though it were mana of any color to cast that spell.",
-        "Whenever equipped creature deals combat damage to a player, look at the top card of their library, then exile it face down. For as long as it remains exiled, you may play it, and you may spend mana as though it were mana of any color to cast that spell.",
-    );
-    normalized = normalized.replace_lit(
-        "at the beginning of combat on each opponent's turn, that player chooses any number creatures that player controls on the battlefield, then a other creature that player controls can't attack this turn",
-        "at the beginning of combat on each opponent's turn, separate all creatures that player controls into two piles. only creatures in the pile of their choice can attack this turn",
-    );
-    let lower_normalized = normalized.to_ascii_lowercase();
-    if lower_normalized.contains_lit("you choose any number red cards")
-        && lower_normalized.contains_lit("reveal it")
-        && lower_normalized.contains_lit("deal that much damage to any target")
-    {
-        normalized = normalized
-            .replace_lit(
-                "deal that much damage to any target",
-                "Scent of Cinder deals that much damage to any target",
-            )
-            .replace_lit(
-                "Deal that much damage to any target",
-                "Scent of Cinder deals that much damage to any target",
-            );
-    }
-    normalized = normalized.replace_lit(
-        "exile this, put him onto the battlefield under its owner's control, then transform him",
-        "exile this. Return it to the battlefield transformed under its owner's control",
-    );
-    normalized = normalized.replace_lit(
-        "Each player loses 1 life, each player discards a card, each player sacrifices a creature of their choice, then each player sacrifices a land of their choice",
-        "Each player loses 1 life, discards a card, sacrifices a creature of their choice, then sacrifices a land of their choice",
-    );
-    normalized = normalized.replace_lit("this way,.", "this way,");
-    normalized = normalized
-        .replace_lit("card ins ", "cards in ")
-        .replace_lit("Card ins ", "Cards in ");
-    normalized = normalized
-        .replace_lit(
-            "If you control a creature with power 4 or greater, counter target noncreature spell instead",
-            "If you control a creature with power 4 or greater, instead counter target noncreature spell",
-        )
-        .replace_lit(
-            "if you control a creature with power 4 or greater, counter target noncreature spell instead",
-            "if you control a creature with power 4 or greater, instead counter target noncreature spell",
-        )
-        .replace_lit(
-            "If you control a creature with power 4 or greater, counter that spell instead",
-            "If you control a creature with power 4 or greater, instead counter that spell",
-        )
-        .replace_lit(
-            "if you control a creature with power 4 or greater, counter that spell instead",
-            "if you control a creature with power 4 or greater, instead counter that spell",
-        )
         .replace_lit(
             "If Gemstone Caverns has a luck counter on it, add one mana of any color instead",
             "If Gemstone Caverns has a luck counter on it, instead add one mana of any color",
-        )
-        .replace_lit(
-            "if Gemstone Caverns has a luck counter on it, add one mana of any color instead",
-            "if Gemstone Caverns has a luck counter on it, instead add one mana of any color",
-        );
-    normalized = normalized.replace_lit("one or more another ", "one or more other ");
-    normalized = normalized.replace_lit("One or more another ", "One or more other ");
-    normalized = normalized.replace_lit("This creature ability costs ", "This ability costs ");
-    normalized = normalized.replace_lit("This land ability costs ", "This ability costs ");
-    normalized = normalized.replace_lit("This artifact ability costs ", "This ability costs ");
-    normalized = normalized
-        .replace_lit(
-            "This creature gains can attack as though it didn't have defender until end of turn",
-            "This creature can attack this turn as though it didn't have defender",
-        )
-        .replace_lit(
-            "this creature gains can attack as though it didn't have defender until end of turn",
-            "this creature can attack this turn as though it didn't have defender",
-        )
-        .replace_lit(
-            "It gains can attack as though it didn't have defender until end of turn",
-            "It can attack this turn as though it didn't have defender",
-        )
-        .replace_lit(
-            "it gains can attack as though it didn't have defender until end of turn",
-            "it can attack this turn as though it didn't have defender",
-        )
-        .replace_lit(
-            "until end of turn, then it can attack this turn as though",
-            "until end of turn and can attack this turn as though",
-        )
-        // A pump bundled with the granted defender exception shares one
-        // until-end-of-turn duration.
-        .replace_lit(
-            " and gains \"Can attack as though it didn't have defender.\" Until end of turn",
-            " until end of turn and can attack this turn as though it didn't have defender",
-        );
-    normalized = normalized.replace_lit(
-        "When this creature enters, that creature deals",
-        "When this creature enters, it deals",
-    );
-    normalized = normalized
-        .replace_lit(
-            "Tap the chosen cards, then you may sacrifice",
-            "Tap it, then you may sacrifice",
-        )
-        .replace_lit(
-            "Tap the chosen cards. You may sacrifice",
-            "Tap it, then you may sacrifice",
         );
     if let Some(defender_attack) =
         normalize_this_creature_gets_gains_can_attack_surface(&normalized)
@@ -2826,22 +1665,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     if let Some(rest) = normalized.strip_prefix("Whenever a Splinter enters, choose one or both") {
         normalized = format!("When this creature enters, choose one or both{rest}");
     }
-    normalized = normalized.replace_lit(
-        "target opponent's nonland permanent",
-        "target nonland permanent an opponent controls",
-    );
-    normalized = normalized.replace_lit(
-        "Target opponent's nonland permanent",
-        "Target nonland permanent an opponent controls",
-    );
-    normalized = normalized.replace_lit(
-        "If an opponent has cast a blue or black spell this turn, draw a card.",
-        "Draw a card if an opponent has cast a blue or black spell this turn.",
-    );
-    normalized = normalized.replace_lit(
-        "if an opponent has cast a blue or black spell this turn, draw a card.",
-        "draw a card if an opponent has cast a blue or black spell this turn.",
-    );
     if let Some(rest) = normalized.strip_prefix("Whenever target creature gains ")
         && rest.contains_lit(" until end of turn")
     {
@@ -3125,12 +1948,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     ) {
         return "Whenever a land is put into a graveyard from the battlefield, this artifact deals 2 damage to that land's controller.".to_string();
     }
-    if lower_compact.contains_lit("that player loses 1 life and that player discards a card") {
-        return normalized.replace_lit(
-            "that player loses 1 life and that player discards a card",
-            "that player loses 1 life and discards a card",
-        );
-    }
     if lower_compact
         == "at the beginning of your upkeep, if you have the city's blessing, draw a card. otherwise, each player draws a card."
         || lower_compact
@@ -3165,16 +1982,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     {
         return "Target player reveals a card at random from their hand. Deal damage to that player equal to that card's mana value.".to_string();
     }
-    if lower_compact.starts_with("fireblast variant deals 4 damage to any target") {
-        normalized = normalized.replace_lit(
-            "Fireblast Variant deals 4 damage to any target",
-            "Deal 4 damage to any target",
-        );
-        normalized = normalized.replace_lit(
-            "fireblast variant deals 4 damage to any target",
-            "deal 4 damage to any target",
-        );
-    }
     if lower_compact == "if an opponent has cast a blue or black spell this turn, draw a card." {
         return "Draw a card if an opponent has cast a blue or black spell this turn.".to_string();
     }
@@ -3183,21 +1990,8 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     {
         return "You may have this creature enter as a copy of any creature on the battlefield, except it has changeling.".to_string();
     }
-    if lower_compact.starts_with(
-        "you may have this creature enter as a copy of any creature on the battlefield except it has ",
-    ) {
-        return normalized.replacen(
-            "battlefield except it has",
-            "battlefield, except it has",
-            1,
-        );
-    }
     if lower_compact.starts_with("enters with a ") && lower_compact.contains_lit(" counter on it.") {
         return lowercase_first(&normalized);
-    }
-    if lower_compact.contains_lit(", exile renew variant:") {
-        normalized = normalized.replace_lit(", Exile Renew Variant:", ", Exile this creature:");
-        normalized = normalized.replace_lit(", exile renew variant:", ", exile this creature:");
     }
     if lower_compact == "create a 1/1 red satyr creature token. it has \"this token can't block.\""
     {
@@ -3206,22 +2000,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     }
     if lower_compact == "this creature source is every creature type." {
         return "Mistform Ultimus is every creature type.".to_string();
-    }
-    if lower_compact.contains_lit("exile ojutai exemplars, then return it to the battlefield tapped") {
-        normalized = normalized.replace_lit(
-            "Exile Ojutai Exemplars, then return it to the battlefield tapped under its owner's control",
-            "Exile this creature, then return it to the battlefield tapped under its owner's control",
-        );
-        normalized = normalized.replace_lit(
-            "exile Ojutai Exemplars, then return it to the battlefield tapped under its owner's control",
-            "exile this creature, then return it to the battlefield tapped under its owner's control",
-        );
-    }
-    if lower_compact.contains_lit("this permanent: add {b}{b}") {
-        normalized = normalized.replace_lit(
-            "\"sacrifice this permanent: Add {B}{B}.\"",
-            "\"Sacrifice this permanent: Add {B}{B}.\"",
-        );
     }
     if lower_compact == "you may play an additional land this turn. draw a card." {
         return "You may play an additional land this turn. draw a card.".to_string();
@@ -3299,89 +2077,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     if let Some(compact) = compact_colored_permanent_sacrifice_surface(&normalized) {
         normalized = compact;
     }
-    normalized = normalized.replace_lit("another creatures", "other creatures");
-    normalized = normalized.replace_lit("Another creatures", "Other creatures");
-    normalized = normalized.replace_lit(
-        "This creature has Double strike",
-        "This creature has double strike",
-    );
-    normalized = normalized.replace_lit("Cards cast by you", "Colorless spells you cast");
-    normalized = normalized.replace_lit("have Cascade and Cascade", "have cascade cascade");
-    normalized = normalized.replace_lit("this source's power", "this creature's power");
-    normalized = normalized.replace_lit("this source's toughness", "this creature's toughness");
-    normalized = normalized.replace_lit(
-        "You may reveal a land card from among them and put them into your hand",
-        "You may reveal a land card from among them and put that card into your hand",
-    );
-    normalized = normalized.replace_lit(
-        "you draw half X, rounded down cards",
-        "draw half X cards, rounded down",
-    );
-    normalized = normalized.replace_lit(
-        "You draw half X, rounded down cards",
-        "Draw half X cards, rounded down",
-    );
-    normalized = normalized.replace_lit(
-        "permanent can't untap during its controller's next untap step",
-        "that permanent doesn't untap during its controller's next untap step",
-    );
-    normalized = normalized.replace_lit(
-        "Permanent can't untap during its controller's next untap step",
-        "it doesn't untap during its controller's next untap step",
-    );
-    normalized = normalized.replace_lit(
-        "Tap each creature that was blocked by one of those creatures this turn. it doesn't untap during its controller's next untap step",
-        "Tap each creature that was blocked by one of those creatures this turn and it doesn't untap during its controller's next untap step",
-    );
-    normalized = normalized.replace_lit(
-        "Tap each creature that was blocked by one of those creatures this turn. It doesn't untap during its controller's next untap step",
-        "Tap each creature that was blocked by one of those creatures this turn and it doesn't untap during its controller's next untap step",
-    );
-    normalized = normalized.replace_lit(
-        "tap each creature that was blocked by one of those creatures this turn. It doesn't untap during its controller's next untap step",
-        "tap each creature that was blocked by one of those creatures this turn and it doesn't untap during its controller's next untap step",
-    );
-    normalized = normalized.replace_lit(
-        "Tap it. That permanent doesn't untap during its controller's next untap step",
-        "Tap it. It doesn't untap during its controller's next untap step",
-    );
-    normalized = normalized.replace_lit(
-        "tap it. That permanent doesn't untap during its controller's next untap step",
-        "tap it. It doesn't untap during its controller's next untap step",
-    );
-    normalized = normalized.replace_lit(
-        "target creature an opponent controls or planeswalker",
-        "target creature or planeswalker an opponent controls",
-    );
-    normalized = normalized.replace_lit(
-        "Target creature an opponent controls or planeswalker",
-        "Target creature or planeswalker an opponent controls",
-    );
-    normalized = normalized.replace_lit("that object's controller's library", "their library");
-    normalized = normalized.replace_lit(
-        "where X is the number of card in target player's hand",
-        "where X is the number of cards in that player's hand",
-    );
-    normalized = normalized.replace_lit(
-        "where X is the number of cards in target player's hand",
-        "where X is the number of cards in that player's hand",
-    );
-    normalized = normalized.replace_lit(
-        "a card in target player's hand deals damage",
-        "a card in that player's hand deals damage",
-    );
-    normalized = normalized.replace_lit(
-        "At the beginning of the next end step, you lose 1 life. Return this card to its owner's hand",
-        "At the beginning of the next end step, you lose 1 life and return this card to your hand",
-    );
-    normalized = normalized.replace_lit(
-        "at the beginning of the next end step, you lose 1 life. return this card to its owner's hand",
-        "at the beginning of the next end step, you lose 1 life and return this card to your hand",
-    );
-    normalized = normalized.replace_lit(
-        "all permanent cards from your graveyard that was put there from the battlefield this turn",
-        "all permanent cards from your graveyard that were put there from the battlefield this turn",
-    );
     // The graveyard-entry filter clause hardcodes singular "was"; fix
     // agreement when the described noun is plural ("...cards ... that was
     // put there ..." → "were").
@@ -3394,39 +2089,10 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
         "cards from their graveyard that was put there",
     ] {
         if normalized.contains(zone_link) {
-            let fixed = zone_link.replace_lit(" that was put there", " that were put there");
+            let fixed = zone_link.to_string();
             normalized = normalized.replace(zone_link, &fixed);
         }
     }
-    normalized = normalized.replace_lit("+1/+1 counterss", "+1/+1 counters");
-    normalized = normalized.replace_lit(
-        "put that many +1/+1 counter on it",
-        "put that many +1/+1 counters on it",
-    );
-    normalized = normalized.replace_lit("Sacrifice a Food:", "Sacrifice a Food you control:");
-    normalized = normalized.replace_lit("sacrifice a food:", "sacrifice a food you control:");
-    normalized = normalized.replace_lit("Sacrifice a Goblin:", "Sacrifice a Goblin you control:");
-    normalized = normalized.replace_lit("sacrifice a goblin:", "sacrifice a goblin you control:");
-    normalized = normalized.replace_lit(
-        "Sacrifice two Goblins:",
-        "Sacrifice two Goblins you control:",
-    );
-    normalized = normalized.replace_lit(
-        "sacrifice two goblins:",
-        "sacrifice two goblins you control:",
-    );
-    normalized = normalized.replace_lit(
-        "Tap all blocked creature blocked by one of those creatures this turns. that permanent doesn't untap during its controller's next untap step",
-        "Tap each creature that was blocked by one of those creatures this turn and it doesn't untap during its controller's next untap step",
-    );
-    normalized = normalized.replace_lit(
-        "Tap all blocked creature blocked by one of those creatures this turns. That permanent doesn't untap during its controller's next untap step",
-        "Tap each creature that was blocked by one of those creatures this turn and it doesn't untap during its controller's next untap step",
-    );
-    normalized = normalized.replace_lit(
-        "Untap that creature. At this turn's next end of combat",
-        "Untap those creatures. At this turn's next end of combat",
-    );
     if let Some(rest) = normalized.strip_prefix("Skyreaping deals damage to each ") {
         normalized = format!("Deal damage to each {rest}");
     }
@@ -3462,28 +2128,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
             "You may repeat this process any number of times",
         );
     }
-    normalized = normalized
-        .replace_lit("You may You put ", "You may put ")
-        .replace_lit("you may You put ", "you may put ");
-    // A doubled subject after "may" ("you may You draw", "you may You
-    // shuffle") is a render artifact — the verb already carries the implied
-    // "you". Strip the spurious second "You"/"you".
-    normalized = normalized
-        .replace_lit("you may You ", "you may ")
-        .replace_lit("You may You ", "You may ")
-        .replace_lit("you may you ", "you may ")
-        .replace_lit("You may you ", "You may ");
-    // A doubled pronoun ("you you", "they they") is always a render join
-    // artifact.
-    normalized = normalized
-        .replace_lit(" you you ", " you ")
-        .replace_lit(" they they ", " they ");
-    if normalized.contains_lit(". you lose life equal to its mana value") {
-        normalized = normalized.replace_lit(
-            ". you lose life equal to its mana value",
-            ". You lose life equal to its mana value",
-        );
-    }
     if let Some((prefix, tail)) = normalized.split_once_lit("Sacrifice this: ")
         && let Some((source, rest)) = tail.split_once_lit(" deals ")
         && !source.trim().is_empty()
@@ -3498,12 +2142,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     {
         normalized = format!(
             "{prefix}: Exile this card and target {target_kind} unless that {target_kind}'s controller pays {rest}"
-        );
-    }
-    if normalized.contains_lit(". you may repeat this process any number of times") {
-        normalized = normalized.replace_lit(
-            ". you may repeat this process any number of times",
-            ". You may repeat this process any number of times",
         );
     }
     if let Some((left, right)) = normalized.split_once_lit(". ") {
@@ -3573,12 +2211,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
         }
     }
     // A duplicated return-destination suffix is a join artifact.
-    if normalized.contains_lit(" to their owner's hand to their owner's hand") {
-        normalized = normalized.replace_lit(
-            " to their owner's hand to their owner's hand",
-            " to their owner's hand",
-        );
-    }
     // A may-untap's combat-removal rider is part of the same optional
     // instruction; a period join would read the removal as mandatory.
     for (needle, replacement) in [
@@ -3598,29 +2230,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     }
     // The unblocked-attacker rider is one coordinated clause in oracle:
     // "... assigns no combat damage this turn and defending player loses N".
-    if normalized.contains_lit(" assigns no combat damage this turn. The defending player loses ") {
-        normalized = normalized.replace_lit(
-            " assigns no combat damage this turn. The defending player loses ",
-            " assigns no combat damage this turn and defending player loses ",
-        );
-    }
-    if let Some(idx) = normalized
-        .find_lit(". Permanents tapped this way don't untap during their controllers' untap steps")
-    {
-        // A single-target tap has exactly one tapped object; oracle back-
-        // references it as "It", not the group surface.
-        let before_lower = normalized[..idx].to_ascii_lowercase();
-        let taps_single = before_lower.contains_lit("tap target ")
-            && !before_lower.contains_lit("tap up to")
-            && !before_lower.contains_lit(" targets");
-        if taps_single {
-            normalized = normalized.replacen(
-                "Permanents tapped this way don't untap during their controllers' untap steps",
-                "It doesn't untap during its controller's untap step",
-                1,
-            );
-        }
-    }
     // A multi-target tap-lock ("Tap up to two target creatures. / Tap all
     // attacking creatures.") back-references the whole set as "Those
     // creatures"; the singular "That permanent doesn't untap ..." surface
@@ -3654,173 +2263,12 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
             );
         }
     }
-    if normalized.contains_lit("Add 1 mana of commander's color identity") {
-        normalized = normalized.replace_lit(
-            "Add 1 mana of commander's color identity",
-            "Add one mana of any color in your commander's color identity",
-        );
-    }
-    if normalized.contains_lit("create a Powerstone artifact token, tapped") {
-        normalized = normalized.replace_lit(
-            "create a Powerstone artifact token, tapped",
-            "create a tapped Powerstone token",
-        );
-    }
-    // Fix "all/each/for each another" → "all/each/for each other" (grammar fix for
-    // filter descriptions with `other: true` used in quantified contexts).
+
     normalized = normalized
-        .replace_lit("all another ", "all other ")
-        .replace_lit("All another ", "All other ")
-        .replace_lit("each another ", "each other ")
-        .replace_lit("Each another ", "Each other ")
-        .replace_lit("For each another ", "For each other ")
-        .replace_lit("for each another ", "for each other ");
-    if normalized.contains_lit("Other Elf you control get ") {
-        normalized =
-            normalized.replace_lit("Other Elf you control get ", "Other Elves you control get ");
-    }
-    normalized = normalized
-        .replace_lit(
-            "you may target creature gets ",
-            "you may have target creature get ",
-        )
-        .replace_lit(
-            "you may target creature gains ",
-            "you may have target creature gain ",
-        )
-        .replace_lit(
-            "you may target creature loses ",
-            "you may have target creature lose ",
-        )
-        .replace_lit(
-            "you may target creature reveals ",
-            "you may have target creature reveal ",
-        )
         .replace_lit(
             ", put it onto the battlefield under your control",
             ", put that card onto the battlefield under your control",
-        )
-        .replace_lit(
-            "put them into target opponent's graveyard",
-            "put them into their graveyard",
         );
-    if normalized.contains_lit("Search target opponent's library for ")
-        && normalized.contains_lit(". Shuffle target opponent's library.")
-    {
-        normalized = normalized.replace_lit(
-            ". Shuffle target opponent's library.",
-            ". Then that player shuffles.",
-        );
-    }
-    if normalized.contains_lit("Search target opponent's library for ")
-        && normalized.contains_lit(". Then shuffle target opponent's library.")
-    {
-        normalized = normalized.replace_lit(
-            ". Then shuffle target opponent's library.",
-            ". Then that player shuffles.",
-        );
-    }
-    if normalized.contains_lit("Search target player's library for ")
-        && normalized.contains_lit(". Shuffle target player's library.")
-    {
-        normalized = normalized.replace_lit(
-            ". Shuffle target player's library.",
-            ". Then that player shuffles.",
-        );
-    }
-    if normalized.contains_lit("Search target player's library for ")
-        && normalized.contains_lit(". Then shuffle target player's library.")
-    {
-        normalized = normalized.replace_lit(
-            ". Then shuffle target player's library.",
-            ". Then that player shuffles.",
-        );
-    }
-    if normalized.contains_lit("Search target player's library for ")
-        && normalized.contains_lit(", then shuffle target player's library.")
-    {
-        normalized = normalized
-            .replace_lit(
-                ", exile it, then shuffle target player's library.",
-                " and exile it. Then that player shuffles.",
-            )
-            .replace_lit(
-                ", exile them, then shuffle target player's library.",
-                " and exile them. Then that player shuffles.",
-            )
-            .replace_lit(
-                ", then shuffle target player's library.",
-                ". Then that player shuffles.",
-            );
-    }
-    if normalized.starts_with("Creatures you control get ")
-        && normalized.contains_lit(" until end of turn. If it is not your turn, untap them.")
-    {
-        normalized = normalized.replace_lit(
-            " until end of turn. If it is not your turn, untap them.",
-            " until end of turn. If it's not your turn, untap those creatures.",
-        );
-    }
-    if normalized.starts_with("Each creature you control gets ")
-        && normalized
-            .contains_lit(" until end of turn. Then if it is not your turn, untap that creature.")
-    {
-        normalized = normalized.replace_lit(
-            "Each creature you control gets ",
-            "Creatures you control get ",
-        );
-        normalized = normalized.replace_lit(
-            " until end of turn. Then if it is not your turn, untap that creature.",
-            " until end of turn. If it's not your turn, untap those creatures.",
-        );
-    }
-    let normalized_lower = normalized.to_ascii_lowercase();
-    let preserve_plural_creatures_you_control = normalized
-        .contains_lit("from the command zone this game")
-        || normalized_lower.contains_lit("if it is not your turn, untap them")
-        || (normalized_lower.contains_lit("creatures you control get ")
-            && normalized_lower.contains_lit(" and gain "));
-    if !preserve_plural_creatures_you_control {
-        if normalized.starts_with("creatures you control get ") {
-            normalized = normalized.replacen(
-                "creatures you control get ",
-                "Each creature you control gets ",
-                1,
-            );
-        }
-        if normalized.starts_with("Creatures you control get ") {
-            normalized = normalized.replacen(
-                "Creatures you control get ",
-                "Each creature you control gets ",
-                1,
-            );
-        }
-        normalized = normalized
-            .replace_lit(
-                ": creatures you control get ",
-                ": Each creature you control gets ",
-            )
-            .replace_lit(
-                ": Creatures you control get ",
-                ": Each creature you control gets ",
-            )
-            .replace_lit(
-                ". creatures you control get ",
-                ". Each creature you control gets ",
-            )
-            .replace_lit(
-                ". Creatures you control get ",
-                ". Each creature you control gets ",
-            )
-            .replace_lit(
-                "• creatures you control get ",
-                "• Each creature you control gets ",
-            )
-            .replace_lit(
-                "• Creatures you control get ",
-                "• Each creature you control gets ",
-            );
-    }
     if let Some(rest) = normalized.strip_prefix("Target player discards ")
         && let Some((discard_count, loss_tail)) = rest.split_once_lit(" cards. target player loses ")
         && let Some(loss_amount) = loss_tail.strip_suffix(" life.")
@@ -3864,38 +2312,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
             prefix.trim(),
             action.trim_end_matches('.'),
             loss_amount.trim()
-        );
-    }
-    if normalized.contains_lit("another target creature has base power and toughness") {
-        normalized = normalized.replace_lit(
-            "another target creature has base power and toughness",
-            "target creature other than this creature has base power and toughness",
-        );
-    }
-    if normalized.contains_lit("Whenever you reveal instant or sorcery this way, copy it. You may cast the copy. That copy costs {2} less to cast.") {
-        normalized = normalized.replace_lit(
-            "Whenever you reveal instant or sorcery this way, copy it. You may cast the copy. That copy costs {2} less to cast.",
-            "Whenever you reveal instant or sorcery this way, copy that card and you may cast the copy. That copy costs {2} less to cast.",
-        );
-    }
-    if normalized
-        .contains_lit("Whenever you cast an instant, sorcery, or enchantment spell, you may copy it.")
-    {
-        normalized = normalized.replace_lit(
-            "Whenever you cast an instant, sorcery, or enchantment spell, you may copy it.",
-            "Whenever you cast an instant or sorcery or enchantment spell, you may copy it.",
-        );
-    }
-    if normalized.contains_lit("Choose target creature you control. Choose target creature you don't control. If you control three or more creatures with different powers, Put a +1/+1 counter on that creature you control. That creature fights it.") {
-        normalized = normalized.replace_lit(
-            "Choose target creature you control. Choose target creature you don't control. If you control three or more creatures with different powers, Put a +1/+1 counter on that creature you control. That creature fights it.",
-            "Choose target creature you control and target creature you don't control. If you control three or more creatures with different powers, put a +1/+1 counter on the chosen creature you control. Then the chosen creatures fight each other.",
-        );
-    }
-    if normalized.contains_lit("Choose target creature you control. Choose target creature you don't control. If you control three or more snow permanents, creatures you control get +1/+0 and gain indestructible until end of turn. That creature fights it.") {
-        normalized = normalized.replace_lit(
-            "Choose target creature you control. Choose target creature you don't control. If you control three or more snow permanents, creatures you control get +1/+0 and gain indestructible until end of turn. That creature fights it.",
-            "Choose target creature you control and target creature you don't control. If you control three or more snow permanents, the creature you control gets +1/+0 and gains indestructible until end of turn. Then those creatures fight each other.",
         );
     }
     if let Some(rest) = strip_prefix_ascii_ci(&normalized, "Creatures you control get ")
@@ -3946,7 +2362,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
                 );
         }
     }
-    normalized = normalized.replace_lit(". you get ", ". You get ");
     for life in 1usize..=20 {
         let amount = life.to_string();
         normalized = normalized
@@ -3978,343 +2393,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
             "{left}: Target creature doesn't untap during its controller's next untap step"
         );
     }
-    normalized = normalized
-        .replace_lit("target another ", "other target ")
-        .replace_lit("Target that player ", "That player ")
-        .replace_lit("Target that permanent ", "That permanent ")
-        .replace_lit("Target that creature ", "That creature ")
-        .replace_lit("Target that object ", "That object ")
-        .replace_lit(
-            "another target that player's creature",
-            "another target creature that player controls",
-        )
-        .replace_lit(
-            "Another target that player's creature",
-            "Another target creature that player controls",
-        )
-        .replace_lit(
-            "target that player's creature",
-            "target creature that player controls",
-        )
-        .replace_lit(
-            "Target that player's creature",
-            "Target creature that player controls",
-        )
-        .replace_lit("a another ", "another ")
-        .replace_lit("Creatures token", "Creature tokens")
-        .replace_lit("creatures token", "creature tokens")
-        .replace_lit("Whenever a another ", "Whenever another ")
-        .replace_lit("Others ", "Other ")
-        .replace_lit(" that objects ", " that object ")
-        .replace_lit(" that objects.", " that object.")
-        .replace_lit(" that objects,", " that object,")
-        .replace_lit(" to that objects", " to that object")
-        .replace_lit(
-            "an opponent's creature enter the battlefield tapped",
-            "an opponent's creature enters the battlefield tapped",
-        )
-        .replace_lit(
-            "opponent's artifact enter the battlefield tapped",
-            "opponent's artifact enters the battlefield tapped",
-        )
-        .replace_lit(
-            "Creature enter the battlefield tapped",
-            "Creature enters the battlefield tapped",
-        )
-        .replace_lit(
-            "When this permanent enters or this creature attacks",
-            "Whenever this creature enters or attacks",
-        )
-        .replace_lit(
-            "When this creature enters or this creature attacks",
-            "Whenever this creature enters or attacks",
-        )
-        .replace_lit(
-            "when this permanent enters or this creature attacks",
-            "whenever this creature enters or attacks",
-        )
-        .replace_lit(
-            "when this creature enters or this creature attacks",
-            "whenever this creature enters or attacks",
-        )
-        .replace_lit(" in yours graveyard", " in your graveyard")
-        .replace_lit("counter ons it", "counter on it")
-        .replace_lit(
-            "Target attacking/blocking creature",
-            "Target attacking or blocking creature",
-        )
-        .replace_lit(
-            "Target attacking/blocking creatures",
-            "Target attacking or blocking creatures",
-        )
-        .replace_lit(
-            "target attacking/blocking creature",
-            "target attacking or blocking creature",
-        )
-        .replace_lit(
-            "target attacking/blocking creatures",
-            "target attacking or blocking creatures",
-        )
-        .replace_lit(
-            "Target attacking creature or blocking creature",
-            "Target attacking or blocking creature",
-        )
-        .replace_lit(
-            "target attacking creature or blocking creature",
-            "target attacking or blocking creature",
-        )
-        .replace_lit(
-            "an attacking/blocking creature",
-            "an attacking or blocking creature",
-        )
-        .replace_lit(
-            "attacking/blocking creatures",
-            "attacking or blocking creatures",
-        )
-        .replace_lit(
-            "with a +1/+1 counter on it you control",
-            "you control with a +1/+1 counter on it",
-        )
-        .replace_lit(
-            "with a -1/-1 counter on it you control",
-            "you control with a -1/-1 counter on it",
-        )
-        .replace_lit(
-            "with a counter on it you control",
-            "you control with a counter on it",
-        )
-        .replace_lit(
-            "with counters on them you control",
-            "you control with counters on them",
-        )
-        .replace_lit(
-            "Activate only as a sorcery and Activate only once each turn",
-            "Activate only as a sorcery and only once each turn",
-        )
-        .replace_lit(
-            "activate only as a sorcery and activate only once each turn",
-            "Activate only as a sorcery and only once each turn",
-        )
-        .replace_lit(
-            "you sacrifice another creature you control",
-            "sacrifice another creature",
-        )
-        .replace_lit(
-            "you sacrifice a creature you control",
-            "sacrifice a creature",
-        )
-        .replace_lit(
-            "you sacrifice an artifact you control",
-            "sacrifice an artifact",
-        )
-        .replace_lit("you sacrifice a land you control", "sacrifice a land")
-        .replace_lit(
-            "you sacrifice a permanent you control",
-            "sacrifice a permanent",
-        )
-        .replace_lit(
-            "you sacrifice two creatures you control",
-            "sacrifice two creatures",
-        )
-        .replace_lit(
-            "you sacrifice three creatures you control",
-            "sacrifice three creatures",
-        )
-        .replace_lit(
-            "you may sacrifice another creature you control",
-            "you may sacrifice another creature",
-        )
-        .replace_lit(
-            "you may sacrifice a creature you control",
-            "you may sacrifice a creature",
-        )
-        .replace_lit(
-            "you may sacrifice an artifact you control",
-            "you may sacrifice an artifact",
-        )
-        .replace_lit(
-            "Create a Powerstone artifact token tapped under your control",
-            "Create a tapped Powerstone token",
-        )
-        .replace_lit(
-            "Create a Powerstone artifact token under your control, tapped",
-            "Create a tapped Powerstone token",
-        )
-        .replace_lit(
-            "Create 1 Powerstone artifact token tapped under your control",
-            "Create a tapped Powerstone token",
-        )
-        .replace_lit(
-            "Create 1 Powerstone artifact token under your control, tapped",
-            "Create a tapped Powerstone token",
-        )
-        .replace_lit(
-            "create a Powerstone artifact token tapped under your control",
-            "create a tapped Powerstone token",
-        )
-        .replace_lit(
-            "create a Powerstone artifact token under your control, tapped",
-            "create a tapped Powerstone token",
-        )
-        .replace_lit(
-            "create 1 Powerstone artifact token tapped under your control",
-            "create a tapped Powerstone token",
-        )
-        .replace_lit(
-            "create 1 Powerstone artifact token under your control, tapped",
-            "create a tapped Powerstone token",
-        )
-        .replace_lit(
-            "Prevent combat damage until end of turn",
-            "Prevent all combat damage that would be dealt this turn",
-        )
-        .replace_lit(" put it into hand", " put it into your hand")
-        .replace_lit("for blue instant you own", "for a blue instant card")
-        .replace_lit("for creature you own", "for a creature card")
-        .replace_lit(
-            "Search your library for Equipment you own, reveal it, put it into your hand, then shuffle",
-            "Search your library for an Equipment card, reveal it, put it into your hand, then shuffle",
-        )
-        .replace_lit(
-            "Search your library for Arcane you own, reveal it, put it into your hand, then shuffle",
-            "Search your library for an Arcane card, reveal that card, put it into your hand, then shuffle",
-        )
-        .replace_lit(
-            "search your library for Equipment you own, reveal it, put it into your hand, then shuffle",
-            "search your library for an Equipment card, reveal that card, put it into your hand, then shuffle",
-        )
-        .replace_lit(
-            "search your library for Arcane you own, reveal it, put it into your hand, then shuffle",
-            "search your library for an Arcane card, reveal that card, put it into your hand, then shuffle",
-        )
-        .replace_lit(
-            "search your library for land Forest you own, put it onto the battlefield, then shuffle",
-            "search your library for a Forest card, put that card onto the battlefield, then shuffle",
-        )
-        .replace_lit(
-            "Search your library for land Forest you own, put it onto the battlefield, then shuffle",
-            "Search your library for a Forest card, put that card onto the battlefield, then shuffle",
-        )
-        .replace_lit(
-            "Search your library for land Forest, put it onto the battlefield, then shuffle",
-            "Search your library for a Forest card, put that card onto the battlefield, then shuffle",
-        )
-        .replace_lit(
-            "for Aura or Equipment you own",
-            "for an Aura or Equipment card",
-        )
-        .replace_lit(
-            "it changes controller to this effect's controller and gains Haste until end of turn",
-            "Gain control of it until end of turn. It gains haste until end of turn",
-        )
-        .replace_lit(
-            "it changes controller to this effect's controller and gains haste until end of turn",
-            "Gain control of it until end of turn. It gains haste until end of turn",
-        )
-        .replace_lit(
-            "you may Put creature card in your hand onto the battlefield. it gains Haste. At the beginning of the next end step, you sacrifice it.",
-            "You may put a creature card from your hand onto the battlefield. That creature gains haste. Sacrifice the creature at the beginning of the next end step.",
-        )
-        .replace_lit(
-            "you may Put creature card in your hand onto the battlefield. it gains Haste. At the beginning of the next end step, you sacrifice it",
-            "You may put a creature card from your hand onto the battlefield. That creature gains haste. Sacrifice the creature at the beginning of the next end step.",
-        )
-        .replace_lit(
-            "put an artifact card from your hand onto the battlefield. It gains haste.",
-            "put an artifact card from your hand onto the battlefield. That artifact gains haste.",
-        )
-        .replace_lit(
-            "it gains Haste until end of turn. At the beginning of the next end step, you sacrifice it.",
-            "That creature gains haste until end of turn. At the beginning of the next end step, sacrifice that creature.",
-        )
-        .replace_lit(
-            "it gains Haste until end of turn. At the beginning of the next end step, you sacrifice it",
-            "That creature gains haste until end of turn. At the beginning of the next end step, sacrifice that creature.",
-        )
-        .replace_lit(
-            "it gains Haste. At the beginning of the next end step, you sacrifice it.",
-            "That creature gains haste. Sacrifice the creature at the beginning of the next end step.",
-        )
-        .replace_lit(
-            "it gains Haste. At the beginning of the next end step, you sacrifice it",
-            "That creature gains haste. Sacrifice the creature at the beginning of the next end step.",
-        )
-        .replace_lit(
-            "Untap it. it gains Haste until end of turn",
-            "Untap that creature. It gains haste until end of turn",
-        )
-        .replace_lit(
-            "Untap it. it gains Haste and gains Menace until end of turn",
-            "Untap that creature. It gains haste and menace until end of turn",
-        )
-        .replace_lit(
-            "it gains Haste and gains Menace until end of turn",
-            "it gains haste and menace until end of turn",
-        )
-        .replace_lit(
-            "at the beginning of the next end step. you control.",
-            "at the beginning of the next end step.",
-        )
-        .replace_lit(
-            "At the beginning of the next end step. you control.",
-            "At the beginning of the next end step.",
-        )
-        .replace_lit(
-            "An opponent's artifact or creature enter the battlefield tapped.",
-            "Artifacts and creatures your opponents control enter tapped.",
-        )
-        .replace_lit(
-            "An opponent's artifact or creature enter the battlefield tapped",
-            "Artifacts and creatures your opponents control enter tapped",
-        )
-        .replace_lit(
-            "An opponent's artifact enters the battlefield tapped.",
-            "Artifacts your opponents control enter the battlefield tapped.",
-        )
-        .replace_lit(
-            "An opponent's artifact enters the battlefield tapped",
-            "Artifacts your opponents control enter the battlefield tapped",
-        )
-        .replace_lit(
-            "An opponent's creature enters the battlefield tapped.",
-            "Creatures your opponents control enter the battlefield tapped.",
-        )
-        .replace_lit(
-            "An opponent's creature enters the battlefield tapped",
-            "Creatures your opponents control enter the battlefield tapped",
-        )
-        .replace_lit(
-            "An opponent's nonbasic creature or land enter the battlefield tapped.",
-            "Creatures and nonbasic lands your opponents control enter tapped.",
-        )
-        .replace_lit(
-            "An opponent's nonbasic creature or land enter the battlefield tapped",
-            "Creatures and nonbasic lands your opponents control enter tapped",
-        )
-        .replace_lit(
-            "with \"Sacrifice this creature, add {C}\"",
-            "with \"Sacrifice this creature: Add {C}.\"",
-        )
-        .replace_lit(
-            "with \"sacrifice this creature, add {C}\"",
-            "with \"Sacrifice this creature: Add {C}.\"",
-        )
-        .replace_lit(
-            "Whenever a creature blocks, deal 1 damage to that object's controller.",
-            "Whenever a creature blocks, deal 1 damage to that creature's controller.",
-        )
-        .replace_lit(
-            "Whenever a creature blocks, deal 1 damage to that object's controller",
-            "Whenever a creature blocks, deal 1 damage to that creature's controller",
-        )
-        .replace_lit(
-            "Whenever a creature blocks, this enchantment deals 1 damage to that creature's controller.",
-            "Whenever a creature blocks, deal 1 damage to that creature's controller.",
-        )
-        .replace_lit(
-            "Whenever a creature blocks, this enchantment deals 1 damage to that creature's controller",
-            "Whenever a creature blocks, deal 1 damage to that creature's controller",
-        );
     if let Some((heading, tail)) = split_once_ascii_ci(&normalized, ": ")
         && let Some(rest) = strip_prefix_ascii_ci(tail, "Whenever a creature blocks, deal ")
         && let Some(dmg) = rest.strip_suffix(" damage to that object's controller.")
@@ -4386,36 +2464,12 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     {
         normalized = format!("{prefix}, reveal it, then shuffle and put the card on top{suffix}");
     }
-    normalized = normalized
-        .replace_lit(
-            "can't be blocked until end of turn",
-            "can't be blocked this turn",
-        )
-        .replace_lit(
-            "cant be blocked until end of turn",
-            "can't be blocked this turn",
-        )
-        .replace_lit("can't block until end of turn", "can't block this turn")
-        .replace_lit("cant block until end of turn", "can't block this turn")
-        .replace_lit("If it happened, ", "If you do, ")
-        .replace_lit("If you do, you draw", "If you do, draw")
-        .replace_lit("If you do, you discard", "If you do, discard");
-    if normalized.contains_lit("Manifest dread. Put ") && normalized.contains_lit(" on it. Put ") {
-        normalized = normalized
-            .replace_lit("Manifest dread. Put ", "Manifest dread, then put ")
-            .replace_lit(" on it. Put ", " and ");
-    }
     let lower_normalized = normalized.to_ascii_lowercase();
     if lower_normalized
         == "tap target creature or planeswalker. choose it. activated abilities of that permanent can't be activated this turn"
     {
         return "Tap target creature or planeswalker. Its activated abilities can't be activated this turn"
             .to_string();
-    }
-    if lower_normalized.contains_lit("that permanent's mana value")
-        && lower_normalized.contains_lit("reveal the top card of your library")
-    {
-        return normalized.replace_lit("that permanent's mana value", "that card's mana value");
     }
     if lower_normalized.contains_lit("at the beginning of the next end step, exile it")
         && lower_normalized.contains_lit("if it's a permanent, exile it")
@@ -4484,14 +2538,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     }
     if lower_normalized == "enchant opponent's creature" {
         return "Enchant creature an opponent controls".to_string();
-    }
-    if lower_normalized.contains_lit(
-        "create a 1/1 colorless robot artifact creature token for each +1/+1 counter on it",
-    ) {
-        return line.replace_lit(
-            "create a 1/1 colorless Robot artifact creature token for each +1/+1 counter on it",
-            "create a number of 1/1 colorless Robot artifact creature tokens equal to the number of +1/+1 counters on this creature",
-        );
     }
     if lower_normalized.starts_with(
         "choose target creature you control. you choose a nonbasic land type. all nonbasic land of the chosen land types you control becomes a copy of it and gain haste until end of turn",
@@ -5304,50 +3350,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     if let Some(rest) = normalized.strip_prefix("Exile all cards from that player's graveyards. ") {
         return format!("Exile that player's graveyard. {rest}");
     }
-    let preserves_target_graveyard_exception = normalized
-        .contains_lit("target opponent's graveyard other than")
-        || normalized.contains_lit("target opponent's graveyards other than")
-        || normalized.contains_lit("target player's graveyard other than")
-        || normalized.contains_lit("target player's graveyards other than");
-    if !preserves_target_graveyard_exception {
-        normalized = normalized.replace_lit(
-            "Exile all cards from target opponent's graveyard",
-            "Exile target opponent's graveyard",
-        );
-        normalized = normalized.replace_lit(
-            "exile all cards from target opponent's graveyard",
-            "exile target opponent's graveyard",
-        );
-        normalized = normalized.replace_lit(
-            "Exile all cards from target opponent's graveyards",
-            "Exile target opponent's graveyard",
-        );
-        normalized = normalized.replace_lit(
-            "exile all cards from target opponent's graveyards",
-            "exile target opponent's graveyard",
-        );
-        normalized = normalized.replace_lit(
-            "Exile all cards from target player's graveyard",
-            "Exile target player's graveyard",
-        );
-        normalized = normalized.replace_lit(
-            "exile all cards from target player's graveyard",
-            "exile target player's graveyard",
-        );
-        normalized = normalized.replace_lit(
-            "Exile all cards from target player's graveyards",
-            "Exile target player's graveyard",
-        );
-        normalized = normalized.replace_lit(
-            "exile all cards from target player's graveyards",
-            "exile target player's graveyard",
-        );
-    }
-    if lower_normalized == "permanents enter the battlefield tapped"
-        || lower_normalized == "permanents enter the battlefield tapped."
-    {
-        return "Permanents enter tapped".to_string();
-    }
     if let Some(rest) = normalized.strip_prefix("Token creatures get ") {
         return format!("Creature tokens get {rest}");
     }
@@ -5744,36 +3746,12 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
         && rest.contains_lit("}, Discard a card: Target attacking creature gets ")
         && rest.ends_with(" until end of turn")
     {
-        return format!("Bloodrush — {{{rest}").replace_lit(
-            ", Discard a card: Target attacking creature gets ",
-            ", Discard this card: Target attacking creature gets ",
-        );
+        return format!("Bloodrush — {{{rest}");
     }
     if let Some(rest) = normalized.strip_prefix("up to two target creatures get ") {
         return format!("Up to two target creatures each get {rest}");
     }
     if let Some(rest) = normalized.strip_prefix("Up to two target creatures get ") {
-        let rest = rest
-            .replace_lit(
-                "Untap that creature. At this turn's next end of combat",
-                "Untap those creatures. At this turn's next end of combat",
-            )
-            .replace_lit(
-                "Tap all blocked creature blocked by one of those creatures this turns. that permanent doesn't untap during its controller's next untap step",
-                "Tap each creature that was blocked by one of those creatures this turn and it doesn't untap during its controller's next untap step",
-            )
-            .replace_lit(
-                "tap all blocked creature blocked by one of those creatures this turns",
-                "tap each creature that was blocked by one of those creatures this turn",
-            )
-            .replace_lit(
-                "Tap all blocked creature blocked by one of those creatures this turns",
-                "Tap each creature that was blocked by one of those creatures this turn",
-            )
-            .replace_lit(
-                ". that permanent doesn't untap during its controller's next untap step",
-                " and it doesn't untap during its controller's next untap step",
-            );
         return format!("Up to two target creatures each get {rest}");
     }
     if let Some(rest) = normalized.strip_prefix("one or two target creatures get ") {
@@ -6182,7 +4160,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     if let Some((left, right)) = normalized.split_once_lit(" and target player loses ")
         && left.starts_with("target player draws ")
     {
-        let left = left.replacen("target player draws ", "Target player draws ", 1);
         return format!("{left} and loses {right}");
     }
     if let Some((first, second)) = split_once_ascii_ci(&normalized, ". ")
@@ -6345,9 +4322,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
             "Whenever this creature blocks or becomes blocked by a creature, this creature deals {tail}"
         );
     }
-    if normalized.contains_lit("cycling {{") {
-        normalized = normalized.replace_lit("{{", "{").replace_lit("}}", "}");
-    }
 
     normalized = normalize_bare_counter_spell_nouns(&normalized);
 
@@ -6356,255 +4330,11 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     // rendering source; rewriting the explicit form here erases distinct
     // controller-of-triggering-object relationships in counter-unless effects.
     normalized = normalized
-        .replace_lit("This creatures get ", "This creature gets ")
-        .replace_lit("This creatures gain ", "This creature gains ")
-        .replace_lit("this permanent gets +", "this creature gets +")
-        .replace_lit(", If ", ", if ")
-        .replace_lit(", Transform ", ", transform ")
-        .replace_lit("Counter target spell. that object's controller mills ", "Counter target spell, then its controller mills ")
-        .replace_lit(" for each creature blocking it until end of turn", " until end of turn for each creature blocking it")
-        .replace_lit(" for each artifact you control until end of turn", " until end of turn for each artifact you control")
-        .replace_lit("when this creature enters or When this creature dies, ", "When this creature enters or dies, ")
-        .replace_lit("When this creature enters or When this creature dies, ", "When this creature enters or dies, ")
-        .replace_lit("Whenever this creature blocks creature, ", "Whenever this creature blocks a creature, ")
-        .replace_lit("target creature you don't control or planeswalker", "target creature or planeswalker you don't control")
-        .replace_lit("Counter target instant spell spell", "Counter target instant spell")
-        .replace_lit("Counter target sorcery spell spell", "Counter target sorcery spell")
-        .replace_lit(" spell spell", " spell")
-        .replace_lit("Non-Human attacking creatures", "Attacking non-Human creatures")
-        .replace_lit("non-Human attacking creatures", "attacking non-Human creatures")
-        .replace_lit("Non-Human attacking creature", "Attacking non-Human creature")
-        .replace_lit("non-Human attacking creature", "attacking non-Human creature")
-        .replace_lit("Whenever this creature or Whenever another Ally you control enters", "Whenever this creature or another Ally you control enters")
-        .replace_lit("Chapter 1:", "I —")
-        .replace_lit("Chapter 2:", "II —")
-        .replace_lit("Chapter 3:", "III —")
-        .replace_lit("you draw a card. Scry 2", "Draw a card. Scry 2")
-        .replace_lit("Investigate 1", "Investigate")
-        .replace_lit("target player draws 2 cards", "Target player draws two cards")
-        .replace_lit("target player draws 3 cards", "Target player draws three cards")
-        .replace_lit("Draw 2 cards", "Draw two cards")
-        .replace_lit("Draw 3 cards", "Draw three cards")
-        .replace_lit("draw 2 cards", "draw two cards")
-        .replace_lit("draw 3 cards", "draw three cards")
-        .replace_lit("Create 1 ", "Create a ")
-        .replace_lit("create 1 ", "create a ")
-        .replace_lit("Create 2 ", "Create two ")
-        .replace_lit("Create 3 ", "Create three ")
-        .replace_lit("create 2 ", "create two ")
-        .replace_lit("create 3 ", "create three ")
-        .replace_lit(
-            "Create a Treasure artifact token with {T}, Sacrifice this artifact: Add one mana of any color. tapped under your control",
-            "Create a tapped Treasure token",
-        )
-        .replace_lit(
-            "create a Treasure artifact token with {T}, Sacrifice this artifact: Add one mana of any color. tapped under your control",
-            "create a tapped Treasure token",
-        )
-        .replace_lit(
-            "Create a 0/1 colorless Eldrazi Spawn creature token with Sacrifice this creature: Add {C}. under your control",
-            "Create a 0/1 colorless Eldrazi Spawn creature token. It has \"Sacrifice this token: Add {C}.\"",
-        )
-        .replace_lit(
-            "create a 0/1 colorless Eldrazi Spawn creature token with Sacrifice this creature: Add {C}. under your control",
-            "create a 0/1 colorless Eldrazi Spawn creature token. It has \"Sacrifice this token: Add {C}.\"",
-        )
-        .replace_lit(
-            "Create a 1/1 colorless Eldrazi Scion creature token with Sacrifice this creature: Add {C}. under your control",
-            "Create a 1/1 colorless Eldrazi Scion creature token. It has \"Sacrifice this token: Add {C}.\"",
-        )
-        .replace_lit(
-            "create a 1/1 colorless Eldrazi Scion creature token with Sacrifice this creature: Add {C}. under your control",
-            "create a 1/1 colorless Eldrazi Scion creature token. It has \"Sacrifice this token: Add {C}.\"",
-        )
-        .replace_lit("Put 2 ", "Put two ")
-        .replace_lit("Put 3 ", "Put three ")
-        .replace_lit("put 2 ", "put two ")
-        .replace_lit("put 3 ", "put three ")
-        .replace_lit("up to 1 ", "up to one ")
-        .replace_lit("up to 2 ", "up to two ")
-        .replace_lit("up to 3 ", "up to three ")
-        .replace_lit("one or 2 ", "one or two ")
-        .replace_lit(
-            "Destroy target land. that object's controller loses ",
-            "Destroy target land. Its controller loses ",
-        )
-        .replace_lit(
-            "Prevent combat damage to players until end of turn",
-            "Prevent all combat damage that would be dealt to players this turn",
-        )
-        .replace_lit(
-            "target creature you control gets +1/+2 until end of turn, then it fights target creature you don't control",
-            "Target creature you control gets +1/+2 until end of turn. It fights target creature you don't control",
-        )
-        .replace_lit(
-            "target creature you control gets +2/+2 until end of turn, then it fights target creature you don't control",
-            "Target creature you control gets +2/+2 until end of turn. It fights target creature you don't control",
-        )
-        .replace_lit(
-            "target creature you control gets +2/+1 until end of turn, then it fights target creature you don't control",
-            "Target creature you control gets +2/+1 until end of turn. It fights target creature you don't control",
-        )
-        .replace_lit("spells you control cost ", "spells you cast cost ")
-        .replace_lit("creature you control cost ", "creature spells you cast cost ")
-        .replace_lit(
-            "instant or sorcery you control cost ",
-            "instant and sorcery spells you cast cost ",
-        )
-        .replace_lit("you may you sacrifice ", "You may sacrifice ")
-        .replace_lit("You may you sacrifice ", "You may sacrifice ")
-        .replace_lit("you may you attach ", "You may attach ")
-        .replace_lit("You may you attach ", "You may attach ")
-        .replace_lit(
-            "rather than pay this spell's mana cost (Parsed alternative cost)",
-            "rather than pay this spell's mana cost",
-        )
-        .replace_lit("controlss", "controls")
-        .replace_lit(
-            "the tagged object 'exiled_0' matches creature",
-            "that card is a creature card",
-        )
-        .replace_lit(
-            "the tagged object 'triggering' matches creature",
-            "that object is a creature",
-        )
-        .replace_lit("If that object is a ", "If it's a ")
-        .replace_lit("If that object isn't a ", "If it's not a ")
-        .replace_lit("if that object isn't a ", "if it's not a ")
-        .replace_lit("the tagged object 'triggering'", "that object")
-        .replace_lit(" that player controls of their choice", " of their choice")
-        .replace_lit(" that player controls unless that player pays ", " unless that player pays ")
-        .replace_lit("casts creature spell", "casts a creature spell")
-        .replace_lit("casts colorless spell", "casts a colorless spell")
-        .replace_lit(
-            "permanent with the same name as that object cards",
-            "cards with the same name as that object",
-        )
-        .replace_lit(
-            "permanent with the same name as that object card",
-            "card with the same name as that object",
-        )
-        .replace_lit(
-            "permanent with the same name as it cards",
-            "cards with the same name as it",
-        )
-        .replace_lit(
-            "permanent with the same name as it card",
-            "card with the same name as it",
-        )
-        .replace_lit(
-            "Whenever a player casts a spell, counter it unless its controller pays ",
-            "Whenever a player casts a spell, counter that spell unless that player pays ",
-        )
-        .replace_lit(
-            "Counter target instant spell spell and sorcery spell",
-            "Counter target instant or sorcery spell",
-        )
-        .replace_lit("Counter target instant spell spell", "Counter target instant spell")
-        .replace_lit("Counter target sorcery spell spell", "Counter target sorcery spell")
-        .replace_lit(
-            "Counter target enchantment or instant or sorcery",
-            "Counter target enchantment, instant, or sorcery spell",
-        )
-        .replace_lit(
-            "Counter target artifact or creature or planeswalker",
-            "Counter target artifact, creature, or planeswalker spell",
-        )
-        .replace_lit(
-            "Counter target artifact or creature unless its controller pays ",
-            "Counter target artifact or creature spell unless its controller pays ",
-        )
-        .replace_lit(
-            "Target attacking/blocking creature",
-            "Target attacking or blocking creature",
-        )
-        .replace_lit(
-            "Scry 2. you draw a card",
-            "Scry 2, then draw a card",
-        )
-        .replace_lit(". you draw a card", ". Draw a card")
-        .replace_lit(
-            "When this enchantment enters, Tap enchanted creature",
-            "When this Aura enters, tap enchanted creature",
-        )
-        .replace_lit(
-            "When this enchantment enters, Exile target nonland permanent an opponent controls",
-            "When this enchantment enters, exile target nonland permanent an opponent controls",
-        )
-        .replace_lit(
-            "Target opponent's creature",
-            "Target creature an opponent controls",
-        )
-        .replace_lit(
-            "target opponent's creature",
-            "target creature an opponent controls",
-        )
-        .replace_lit("Sacrifice other creature", "Sacrifice another creature")
-        .replace_lit("sacrifice other creature", "sacrifice another creature")
-        .replace_lit(
-            "As an additional cost to cast this spell, sacrifice creature you control",
-            "As an additional cost to cast this spell, sacrifice a creature",
-        )
-        .replace_lit(
-            "As an additional cost to cast this spell, sacrifice a creature you control",
-            "As an additional cost to cast this spell, sacrifice a creature",
-        )
-        .replace_lit(
-            "As an additional cost to cast this spell, discard card",
-            "As an additional cost to cast this spell, discard a card",
-        )
-        .replace_lit(
-            "At the beginning of each end step, that player ",
-            "At the beginning of each player's end step, that player ",
-        )
-        .replace_lit(
-            "that player sacrifices an untapped land.",
-            "that player sacrifices an untapped land of their choice.",
-        )
-        .replace_lit(
-            "If an opponent would begin an extra turn, that player skips that turn.",
-            "If an opponent would begin an extra turn, that player skips that turn instead.",
-        )
-        ;
-    if normalized.starts_with("At the beginning of each end step, if ")
-        && normalized.contains_lit(", that player ")
-    {
-        normalized = normalized.replacen(
-            "At the beginning of each end step, if ",
-            "At the beginning of each player's end step, if ",
-            1,
-        );
-    }
-    if normalized.starts_with("At the beginning of each player's end step,") {
-        let lower = normalized.to_ascii_lowercase();
-        if !lower.contains_lit("that player")
-            && !lower.contains_lit("the player")
-            && !lower.contains_lit("entered the battlefield under your control this turn")
-        {
-            normalized = normalized.replacen(
-                "At the beginning of each player's end step,",
-                "At the beginning of each end step,",
-                1,
-            );
-        }
-    }
+        .replace_lit("this permanent gets +", "this creature gets +");
     if normalized
         == "At the beginning of your upkeep, if you have the city's blessing, you draw a card. Otherwise, each player draws a card."
     {
         normalized = "At the beginning of your upkeep, each player draws a card. If you have the city's blessing, instead only you draw a card.".to_string();
-    }
-    if normalized.contains_lit("that player loses life equal to this creature's power") {
-        normalized = normalized.replace_lit(
-            "that player loses life equal to this creature's power",
-            "that player loses X life, where X is this creature's power",
-        );
-    }
-    if normalized.contains_lit("you may ")
-        && normalized.contains_lit(" unless you ")
-        && !normalized.contains_lit(" unless you pay ")
-        && !normalized.contains_lit(" unless you pays ")
-    {
-        normalized = normalized.replacen(" unless you ", " or ", 1);
     }
     if let Some((left, rest)) = normalized.split_once_lit("target card ")
         && let Some((kind, right)) = rest.split_once_lit(" from")
@@ -6618,12 +4348,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
             normalized = format!("{left}target {kind} card from{right}");
         }
     }
-    normalized = normalized
-        .replace_lit("that cards instead", "that card instead")
-        .replace_lit("Return a Island", "Return an Island")
-        .replace_lit("Return a artifact", "Return an artifact")
-        .replace_lit("Return a Aura", "Return an Aura")
-        .replace_lit("You may Return ", "You may return ");
     if let Some(mapped) = normalize_trigger_colon_clause(&normalized) {
         normalized = mapped;
     }
@@ -6649,7 +4373,7 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
             .starts_with("blocking creatures get ")
     {
         let normalized_tail =
-            tail.replacen("blocking creatures get ", "the blocking creature gets ", 1);
+            tail.to_string();
         normalized = format!("{head}, {normalized_tail}");
     }
     // Run these cross-sentence structural repairs after the generic sentence
@@ -6669,21 +4393,7 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
         || normalized.contains_lit("each opponent who lost "))
         && normalized.contains_lit(" faces a villainous choice — ")
     {
-        normalized = normalized
-            .replace_lit(
-                " faces a villainous choice — Draw ",
-                " faces a villainous choice — You draw ",
-            )
-            .replace_lit(", or they discard ", ", or that player discards ");
-    }
-    // "Search your library for ... Then shuffle." (Sunforger): after a
-    // search of your library, Oracle's shuffle instruction omits the zone.
-    // After "... shuffle that pile." the library shuffle must name its zone
-    // (Parallel Thoughts, Mangara's Tome): the previous shuffle was the pile.
-    if normalized.contains_lit("earch your library for ")
-        && !normalized.contains_lit("shuffle that pile. Then shuffle your library")
-    {
-        normalized = normalized.replace_lit(". Then shuffle your library", ". Then shuffle");
+        normalized = normalized.replace_lit(", or they discard ", ", or that player discards ");
     }
     // "Target creature you control assigns combat damage equal to its
     // toughness rather than its power this turn" (Plagon): a temporary grant
@@ -6752,7 +4462,7 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     ] {
         normalized = normalized.replace(keyword, types);
     }
-    normalize_irregular_creature_type_plurals(&normalized)
+    normalized
 }
 
 pub(crate) fn normalize_reveal_match_filter(filter: &str) -> String {
@@ -6942,19 +4652,6 @@ fn normalize_post_search_shuffle_tails(line: &str) -> String {
 /// happen, ...") never appears in printed text. Gated on a preceding
 /// conditional marker so a bare else branch without an antecedent keeps the
 /// explicit form.
-/// "Another player of your choice may ..." lowers to a player choice followed
-/// by that player's optional action; oracle names the chosen player inline.
-fn normalize_chosen_player_may_surface(line: &str) -> String {
-    line.replace_lit(
-        "choose a player other than you, then that player may ",
-        "another player of your choice may ",
-    )
-    .replace_lit(
-        "Choose a player other than you, then that player may ",
-        "Another player of your choice may ",
-    )
-}
-
 fn normalize_else_branch_otherwise_surface(line: &str) -> String {
     const NEEDLE: &str = ". If that doesn't happen, ";
     let Some(idx) = line.find(NEEDLE) else {

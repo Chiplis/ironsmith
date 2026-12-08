@@ -276,11 +276,8 @@ pub(super) fn describe_linked_same_source_damage_pair(
         && first_damage.unpreventable == second_damage.unpreventable
         && matches!(second_damage.amount.unhinted(), Value::EffectValue(id) if *id == first_id)
     {
-        let first_clause = describe_effect(first)
-            .trim()
-            .trim_end_matches('.')
-            .replace(" counters on this source", " counters on it");
-        let first_clause = capitalize_first(&first_clause);
+        let first_clause = describe_effect(first);
+        let first_clause = capitalize_first(first_clause.trim().trim_end_matches('.'));
         return Some(format!(
             "{first_clause} and that much damage to {}",
             describe_choose_spec(&second_damage.target)
@@ -4173,6 +4170,33 @@ fn describe_comma_then_sequence(sequence: &crate::effects::SequenceEffect) -> Op
         }
     }
 
+    // "..., then destroy target creature of an opponent's choice" (Diaochan,
+    // Artful Beauty): a target another player declares, consumed by the
+    // final destroy, reads as that player's choice on the destroy itself.
+    if let [leading @ .., declaration, destroy] = sequence.effects.as_slice()
+        && !leading.is_empty()
+        && let Some(tagged) = declaration.downcast_ref::<crate::effects::TaggedEffect>()
+        && let Some(target_only) = tagged
+            .effect
+            .downcast_ref::<crate::effects::TargetOnlyEffect>()
+        && let Some(chooser) = target_only.chooser.as_ref()
+        && !matches!(chooser, PlayerFilter::You)
+        && let Some(destroy) =
+            structural_unwrap_render_wrappers(destroy).downcast_ref::<crate::effects::DestroyEffect>()
+        && matches!(&destroy.spec, ChooseSpec::Tagged(tag) if *tag == tagged.tag)
+    {
+        let leading = describe_effect_list(leading);
+        let leading = leading.trim().trim_end_matches('.');
+        if !leading.is_empty() && !leading.contains(". ") {
+            return Some(format!(
+                "{}, then destroy {} of {}'s choice",
+                capitalize_first(leading),
+                describe_choose_spec(&target_only.target),
+                describe_player_filter(chooser)
+            ));
+        }
+    }
+
     let visible_indices = sequence
         .effects
         .iter()
@@ -4806,6 +4830,74 @@ fn describe_referenced_unblockable_then_characteristics(effects: &[Effect]) -> O
     ))
 }
 
+/// "Target creature with power 2 or less gains haste until end of turn and
+/// can't be blocked this turn" (Break Through the Line): an instruction on
+/// some objects, a re-selection of those same objects, and their
+/// unblockability share one subject. A leading declaration of the
+/// instruction's own target is the target the instruction names (Kang
+/// Dynasty).
+fn describe_action_then_same_objects_unblockable(effects: &[Effect]) -> Option<String> {
+    let (action, reselection, restriction) = match effects {
+        [action, reselection, restriction] => (action, reselection, restriction),
+        [declaration, action, reselection, restriction] => {
+            let declared = declaration.downcast_ref::<crate::effects::TargetOnlyEffect>()?;
+            let action_target = structural_unwrap_render_wrappers(action).0.get_target_spec()?;
+            if declared.chooser.is_some()
+                || declared.explicit_declaration
+                || declared.target.unhinted() != action_target.unhinted()
+            {
+                return None;
+            }
+            (action, reselection, restriction)
+        }
+        _ => return None,
+    };
+    let tagged = action.downcast_ref::<crate::effects::TaggedEffect>()?;
+    let reselect = structural_unwrap_render_wrappers(reselection)
+        .downcast_ref::<crate::effects::TargetOnlyEffect>()?;
+    if !matches!(reselect.target.unhinted(), ChooseSpec::Tagged(tag) if *tag == tagged.tag) {
+        return None;
+    }
+    let cant = structural_unwrap_render_wrappers(restriction)
+        .downcast_ref::<crate::effects::CantEffect>()?;
+    // "... and can't be blocked this turn" (Break Through the Line), or "...
+    // loses all abilities for as long as ... and can't attack or block" when
+    // the restriction lasts exactly as long as the instruction's own effect
+    // (Immovable Rod).
+    let (filter, tail) = match &cant.restriction {
+        crate::effect::Restriction::BeBlocked(filter) if cant.duration == Until::EndOfTurn => {
+            (filter, "can't be blocked this turn")
+        }
+        crate::effect::Restriction::AttackOrBlock(filter) => {
+            let continuous = structural_unwrap_render_wrappers(&tagged.effect)
+                .downcast_ref::<crate::effects::ApplyContinuousEffect>()?;
+            if continuous.until != cant.duration || cant.duration == Until::Forever {
+                return None;
+            }
+            (filter, "can't attack or block")
+        }
+        _ => return None,
+    };
+    let [constraint] = filter.tagged_constraints.as_slice() else {
+        return None;
+    };
+    let mut rest = filter.clone();
+    rest.tagged_constraints.clear();
+    if constraint.relation != crate::filter::TaggedOpbjectRelation::IsTaggedObject
+        || constraint.tag != tagged.tag
+        || rest != ObjectFilter::default()
+        || cant.start != crate::effect::RestrictionStart::Immediate
+    {
+        return None;
+    }
+    let action = describe_effect(action);
+    let action = action.trim().trim_end_matches('.');
+    if action.is_empty() || action.contains(". ") {
+        return None;
+    }
+    Some(format!("{action} and {tail}"))
+}
+
 /// "search your library for five cards, exile them in a face-down pile, and
 /// shuffle that pile" (Mangara's Tome, Parallel Thoughts): a multi-card
 /// search exiled face down as one shuffled group.
@@ -5211,6 +5303,12 @@ pub(super) fn describe_coordinated_sequence(
     if sequence.surface == ironsmith_core::SequenceSurface::Coordinated
         && sequence.result_label.is_none()
         && let Some(text) = describe_referenced_unblockable_then_characteristics(&sequence.effects)
+    {
+        return Some(text);
+    }
+    if sequence.surface == ironsmith_core::SequenceSurface::Coordinated
+        && sequence.result_label.is_none()
+        && let Some(text) = describe_action_then_same_objects_unblockable(&sequence.effects)
     {
         return Some(text);
     }
@@ -5670,6 +5768,11 @@ pub(super) fn describe_coordinated_sequence(
         return Some(compact);
     }
     let effect_refs = sequence.effects.iter().collect::<Vec<_>>();
+    // "that player loses 1 life and discards a card" (Gibbering Descent):
+    // one player performs both actions, so the subject is stated once.
+    if let Some(compact) = describe_player_loses_life_and_discards_pair(&effect_refs) {
+        return Some(compact);
+    }
     if let Some(compact) = describe_tagged_pump_then_conditional_keyword(&effect_refs) {
         return Some(compact);
     }
@@ -9736,6 +9839,9 @@ pub(super) fn describe_damage_amount_clause(amount: &Value) -> (String, Option<S
     if let Some(where_x) = describe_where_x_basis(amount) {
         return ("X damage".to_string(), Some(where_x));
     }
+    if let Some(x) = paid_x_backref(amount) {
+        return (format!("{x} damage"), None);
+    }
     if is_effect_count_reference(amount, None) {
         return ("that much damage".to_string(), None);
     }
@@ -9834,6 +9940,34 @@ pub(super) fn choose_spec_filter_where_x_clause(spec: &ChooseSpec) -> Option<Str
     filter_basis(filter).map(|basis| format!(", where X is {basis}"))
 }
 
+/// A damage recipient that is the player already chosen as a target (a
+/// player spec over `PlayerFilter::Target`, not a targeting spec of its own).
+pub(in crate::compiled_text) fn damage_target_refers_to_chosen_target_player(
+    target: &ChooseSpec,
+) -> bool {
+    matches!(
+        target.unhinted(),
+        ChooseSpec::Player(PlayerFilter::Target(inner)) if matches!(inner.as_ref(), PlayerFilter::Any)
+    )
+}
+
+/// "deals damage to <recipient> equal to <amount>": the recipient leads an
+/// amount that may itself introduce the target player ("equal to the number
+/// of cards in target player's hand", Tibalt, the Fiend-Blooded), so a
+/// recipient naming that target player reads as the target, not as a
+/// back-reference to it.
+pub(in crate::compiled_text) fn describe_deal_damage_equal_to(
+    target: &ChooseSpec,
+    amount: &str,
+) -> String {
+    let recipient = if damage_target_refers_to_chosen_target_player(target) {
+        describe_choose_spec(target)
+    } else {
+        describe_damage_target(target)
+    };
+    format!("Deal damage to {recipient} equal to {amount}")
+}
+
 pub(in crate::compiled_text) fn describe_damage_target(target: &ChooseSpec) -> String {
     // The kicker-scaled target set is announced by its own "Choose any
     // target, then choose another target for each time this spell was
@@ -9845,6 +9979,12 @@ pub(in crate::compiled_text) fn describe_damage_target(target: &ChooseSpec) -> S
     }
     if let Some(text) = describe_counted_any_damage_target(target) {
         return text;
+    }
+    // "deals 3 damage to that player" (Thought Hemorrhage): a player spec
+    // naming the already chosen target player refers back to it; only a
+    // targeting spec announces a new "target player".
+    if damage_target_refers_to_chosen_target_player(target) {
+        return "that player".to_string();
     }
     if let ChooseSpec::Object(filter) = target.unhinted()
         && filter.set_quantifier_surface() == Some(ironsmith_core::SetQuantifierSurface::Each)
@@ -9888,7 +10028,22 @@ pub(in crate::compiled_text) fn describe_damage_target(target: &ChooseSpec) -> S
                 "that creature's controller".to_string()
             }
             crate::target::ObjectRef::Target => "that permanent's controller".to_string(),
-            _ => "that object's controller".to_string(),
+            // "Detonate deals X damage to that artifact's controller": the
+            // tag names a single declared target, whose noun it keeps.
+            crate::target::ObjectRef::Tagged(tag)
+                if declared_tag_is_single_target(tag.as_str())
+                    // An untyped permanent target (Word of Blasting's Wall)
+                    // has no noun of its own to keep.
+                    && declared_tag_target_subject(tag.as_str()).as_deref()
+                        != Some("That permanent") =>
+            {
+                let subject = declared_tag_target_subject(tag.as_str()).unwrap_or_default();
+                format!("{}'s controller", lowercase_first(&subject))
+            }
+            _ => match crate::compiled_text::normalize_common::triggering_stack_object_noun() {
+                Some(noun) => format!("that {noun}'s controller"),
+                None => "that object's controller".to_string(),
+            },
         };
     }
     if let ChooseSpec::Player(PlayerFilter::OwnerOf(reference)) = target.base() {
@@ -10416,10 +10571,11 @@ pub(crate) fn describe_inline_ability_with_self_subject(
                     self_subject
                 };
                 effects = replace_this_spell_self_reference(effects, self_subject);
-                line.push_str(&normalize_ability_self_reference_surface(
+                // The effect after the cost colon begins its own sentence.
+                line.push_str(&capitalize_first(&normalize_ability_self_reference_surface(
                     &effects,
                     self_subject,
-                ));
+                )));
             }
             if let Some(x_definition) = trailing_x_definition {
                 append_sentence_clause(&mut line, &x_definition);
@@ -11165,6 +11321,11 @@ fn restore_as_enters_with_counter_surface(
     }
 
     let lower = body.to_ascii_lowercase();
+    // Several counter puts (one per keyword, Indominus Rex) are not one
+    // entry counter.
+    if lower.matches("put ").count() > 1 {
+        return body.to_string();
+    }
     let Some(put_idx) = lower.rfind("put ") else {
         return body.to_string();
     };
@@ -11191,6 +11352,13 @@ fn restore_as_enters_with_counter_surface(
 
     let prefix = &body[..put_idx];
     let suffix = &body[after_put_idx + marker_idx + marker_len..];
+    // The marker must end the object phrase: " on this" is not " on this
+    // source".
+    if suffix.chars().next().is_some_and(char::is_alphanumeric)
+        || suffix.starts_with(' ') && suffix[1..].chars().next().is_some_and(char::is_alphanumeric)
+    {
+        return body.to_string();
+    }
     let rendered_subject = if matches!(prefix.trim_end().chars().last(), Some('.' | '!' | '?')) {
         capitalize_first(&subject_lower)
     } else {
@@ -12332,6 +12500,19 @@ pub(crate) fn describe_static_ability_with_subject(
                 _ => head,
             };
         }
+        if !also_turns_face_up
+            && !turns_face_up_only
+            && transforms_into.is_none()
+            && !entry_instead_surface
+            && presentation_label.is_none()
+            && *uses_enters_with_counter_surface
+            && let Some(rendered) = describe_discarded_keyword_entry_counters(
+                program,
+                &format!("As {authored_subject} enters"),
+            )
+        {
+            return rendered;
+        }
         let timing = if let Some(destination) = transforms_into {
             format!("As {authored_subject} transforms into {destination}")
         } else if *turns_face_up_only {
@@ -12588,8 +12769,20 @@ pub(crate) fn describe_static_ability_with_subject(
             | "this Siege"
             | "this Vehicle"
     );
+    let names_own_ability = static_ability.compiled_model().is_some_and(|model| {
+        matches!(
+            &model.payload,
+            ironsmith_core::StaticAbilityPayload::ActivatedAbilityCostReduction { filter, .. }
+                | ironsmith_core::StaticAbilityPayload::ActivatedAbilityCostIncrease { filter, .. }
+                if filter.source
+        )
+    });
     let mut line = if let Some(rest) = trimmed.strip_prefix("This ") {
-        if typed_self_subject
+        // "This ability costs {1} less to activate": a cost change bound to
+        // its own ability names that ability, not the card's object subject.
+        if names_own_ability {
+            trimmed.to_string()
+        } else if typed_self_subject
             && let Some(tail) = ["creature", "permanent", "artifact", "enchantment", "land"]
                 .into_iter()
                 .find_map(|generic| {
@@ -12626,6 +12819,8 @@ pub(crate) fn describe_static_ability_with_subject(
         } else {
             format!("{capitalized_subject} {rest}")
         }
+    } else if names_own_ability && trimmed.starts_with("this ") {
+        capitalize_first(trimmed)
     } else if let Some(rest) = trimmed.strip_prefix("this ") {
         // A generic self-reference noun ("this source is ...") names the
         // same object as the card's own subject; don't stack both nouns.
@@ -13469,6 +13664,43 @@ pub(super) fn describe_trigger_surface_with_frequency(
 ) -> String {
     if let Some(rewritten) = rewrite_capped_trigger_surface(triggered, trigger_frequency) {
         return rewrite_source_bound_trigger_subject(triggered, rewritten, self_subject);
+    }
+
+    // An each-combat trigger whose effects act on the iterated player names
+    // that player's turn: "At the beginning of combat on each player's turn,
+    // that player may draw a card" (Peace in Our Time).
+    if triggered
+        .trigger
+        .downcast_ref::<crate::triggers::BeginningOfCombatTrigger>()
+        .is_some_and(|combat| combat.player == PlayerFilter::Any)
+        && triggered
+            .effects
+            .all_effects()
+            .into_iter()
+            .any(|effect| {
+                // A per-player loop ("any opponent may ...") iterates its own
+                // players, not the turn's.
+                let debug = format!("{effect:?}");
+                debug.contains("IteratedPlayer") && !debug.contains("ForPlayersEffect")
+            })
+    {
+        return "At the beginning of combat on each player's turn".to_string();
+    }
+
+    // "At the beginning of each upkeep, if no spells were cast last turn,
+    // transform this creature" (the daybound werewolves, Pestilence's kin):
+    // an intervening-if upkeep trigger that never refers back to the
+    // upkeep's player names no player.
+    if triggered
+        .trigger
+        .downcast_ref::<crate::triggers::BeginningOfUpkeepTrigger>()
+        .is_some_and(|upkeep| upkeep.player == PlayerFilter::Any)
+        && let Some(condition) = triggered.intervening_if.as_ref()
+        && ![format!("{condition:?}"), format!("{:?}", triggered.effects)]
+            .iter()
+            .any(|debug| debug.contains("IteratedPlayer") || debug.contains("Active"))
+    {
+        return "At the beginning of each upkeep".to_string();
     }
 
     if let Some(chapters) = triggered.trigger.saga_chapters() {
@@ -15929,7 +16161,41 @@ fn describe_triggered_power_difference_counters(
     ))
 }
 
+/// Whether the trigger itself names the player being attacked ("Whenever a
+/// creature attacks one of your opponents", "Whenever this creature attacks
+/// a player"), so its defending player reads "that player".
+fn trigger_names_attacked_player(triggered: &crate::ability::TriggeredAbility) -> bool {
+    if let Some(attacks) = triggered.trigger.downcast_ref::<crate::triggers::AttacksTrigger>() {
+        return !attacks.one_or_more
+            && (attacks.filter.attacking_player_only || attacks.filter.targets_only_player.is_some())
+            && matches!(
+                attacks.filter.attacking_player_or_planeswalker_controlled_by,
+                Some(PlayerFilter::Opponent | PlayerFilter::Any)
+            );
+    }
+    triggered
+        .trigger
+        .downcast_ref::<crate::triggers::PlayerAttacksOneOrMoreTrigger>()
+        .is_some_and(|attacks| {
+            matches!(
+                attacks.target,
+                ironsmith_core::AttackTargetRestriction::Player(PlayerFilter::Opponent)
+            )
+        })
+}
+
 pub(super) fn describe_triggered_resolution_text(
+    triggered: &crate::ability::TriggeredAbility,
+    subject: &str,
+    rewrite_it_deals: bool,
+) -> Option<String> {
+    ironsmith_core::filter_model::with_attacked_player_named(
+        trigger_names_attacked_player(triggered),
+        || describe_triggered_resolution_text_scoped(triggered, subject, rewrite_it_deals),
+    )
+}
+
+fn describe_triggered_resolution_text_scoped(
     triggered: &crate::ability::TriggeredAbility,
     subject: &str,
     rewrite_it_deals: bool,
@@ -15949,10 +16215,69 @@ pub(super) fn describe_triggered_resolution_text(
         })
         .unwrap_or("player");
     let previous_noun = DAMAGE_BATCH_PLAYER_NOUN.with(|noun| noun.replace(batch_noun));
-    let text = describe_triggered_resolution_text_inner(triggered, subject, rewrite_it_deals);
+    // The triggering stack object, named by the kind its trigger fixes:
+    // "counter that spell or ability unless its controller pays {2}"
+    // (Diffusion Sliver), "counter that ability" (Strict Proctor).
+    // The audit reads the reference by its kind; display text keeps the
+    // compact "that source" wording it is scored on.
+    let trigger = &triggered.trigger;
+    let stack_object_noun = if !ironsmith_core::semantic_audit::semantic_audit_active() {
+        None
+    } else if trigger
+        .downcast_ref::<crate::triggers::BecomesTargetedTrigger>()
+        .is_some()
+        || trigger
+            .downcast_ref::<crate::triggers::BecomesTargetedObjectTrigger>()
+            .is_some()
+        || trigger
+            .downcast_ref::<crate::triggers::BecomesTargetedBySourceControllerTrigger>()
+            .is_some()
+        || trigger
+            .downcast_ref::<crate::triggers::PlayerOrObjectBecomesTargetedBySourceControllerTrigger>()
+            .is_some()
+    {
+        Some("spell or ability")
+    } else if trigger
+        .downcast_ref::<crate::triggers::AbilityTriggeredTrigger>()
+        .is_some()
+    {
+        Some("ability")
+    } else if triggers_on_spell_cast_or_copy(trigger)
+        || trigger
+            .downcast_ref::<crate::triggers::combat::DealsDamageToTrigger>()
+            .is_some_and(|damage| {
+                damage.source_filter.stack_kind
+                    == Some(ironsmith_core::filter_model::StackObjectKind::Spell)
+            })
+    {
+        // "If that spell's mana value is 5 or greater" (Prismari Pianist),
+        // "that spell's controller" (Tephraderm): a cast trigger's object,
+        // or a damaging spell, is the spell.
+        Some("spell")
+    } else {
+        None
+    };
+    let previous_stack_noun = crate::compiled_text::normalize_common::TRIGGERING_STACK_OBJECT_NOUN
+        .with(|noun| noun.replace(stack_object_noun));
+    let text = ironsmith_core::filter_model::with_triggering_object_spell(
+        stack_object_noun == Some("spell"),
+        || describe_triggered_resolution_text_inner(triggered, subject, rewrite_it_deals),
+    );
+    crate::compiled_text::normalize_common::TRIGGERING_STACK_OBJECT_NOUN
+        .with(|noun| noun.set(previous_stack_noun));
     DAMAGE_BATCH_PLAYER_NOUN.with(|noun| noun.set(previous_noun));
     RENDERING_TRIGGERED_RESOLUTION.with(|flag| flag.set(previous));
     text
+}
+
+/// Whether `trigger` fires on a spell being cast or copied (Magecraft's
+/// "cast or copy" is an any-of of both): its object is that spell.
+fn triggers_on_spell_cast_or_copy(trigger: &crate::triggers::Trigger) -> bool {
+    if let Some(any_of) = trigger.downcast_ref::<crate::triggers::OrTrigger>() {
+        return !any_of.triggers.is_empty() && any_of.triggers.iter().all(triggers_on_spell_cast_or_copy);
+    }
+    trigger.downcast_ref::<crate::triggers::SpellCastTrigger>().is_some()
+        || trigger.downcast_ref::<crate::triggers::SpellCopiedTrigger>().is_some()
 }
 
 fn describe_triggered_resolution_text_inner(
@@ -16213,11 +16538,9 @@ fn describe_triggered_resolution_text_inner(
 
     let mut effects = super::ast_render::describe_resolution_program(&triggered.effects);
     effects = super::super::normalize_chosen_creature_type_surface(&effects);
-    if effects.contains("Whenever that creature ") {
-        effects = effects.replace(", draw ", ", you draw ");
-    }
     effects = rewrite_exact_attacked_player_references(triggered, effects);
     effects = rewrite_each_upkeep_active_player_reference(triggered, effects);
+    effects = rewrite_per_attacking_player_reference(triggered, effects);
     effects = rewrite_spell_activity_damage_recipient(triggered, effects);
     effects = rewrite_typed_triggering_object_player_reference(triggered, effects);
     effects = rewrite_damaged_player_reference_for_damage_trigger(triggered, effects);
@@ -16486,7 +16809,7 @@ fn rewrite_exact_attacked_player_references(
     // trigger's demonstrative antecedent ("that player") in its effect.
     effects
         .replace(
-            " that are attacking the defending player",
+            " that are attacking defending player",
             " attacking that player",
         )
         .replace(
@@ -16494,7 +16817,7 @@ fn rewrite_exact_attacked_player_references(
             " attacking that player",
         )
         .replace(
-            " that's attacking the defending player",
+            " that's attacking defending player",
             " attacking that player",
         )
 }
@@ -16683,17 +17006,48 @@ fn rewrite_spell_activity_damage_recipient(
 /// trigger proves that the active player is the player just introduced by the
 /// trigger. Outside that typed context, "the active player" remains the
 /// correct standalone rules term and must not be rewritten.
+/// "Whenever a player attacks enchanted player with one or more creatures,
+/// that attacking player may discard a card" (Curse of Chaos): a trigger that
+/// fires once per attacking player names that player as the trigger's own.
+fn rewrite_per_attacking_player_reference(
+    triggered: &crate::ability::TriggeredAbility,
+    text: String,
+) -> String {
+    let per_attacking_player = triggered
+        .trigger
+        .downcast_ref::<crate::triggers::AttacksTrigger>()
+        .is_some_and(|attacks| attacks.per_attacking_player);
+    if !per_attacking_player {
+        return text;
+    }
+    if let Some(rest) = text.strip_prefix("the attacking player ") {
+        return format!("that attacking player {rest}");
+    }
+    if let Some(rest) = text.strip_prefix("The attacking player ") {
+        return format!("That attacking player {rest}");
+    }
+    // After an intervening condition: "if that opponent has more life ...,
+    // that attacking player draws a card" (Breena, the Demagogue).
+    text.replacen(", the attacking player ", ", that attacking player ", 1)
+}
+
 pub(super) fn rewrite_each_upkeep_active_player_reference(
     triggered: &crate::ability::TriggeredAbility,
     mut text: String,
 ) -> String {
-    let Some(upkeep) = triggered
+    // Each player's upkeep, and each combat (on each player's turn), name
+    // the active player as "that player".
+    let each_player = triggered
         .trigger
         .downcast_ref::<crate::triggers::BeginningOfUpkeepTrigger>()
-    else {
-        return text;
-    };
-    if upkeep.player != PlayerFilter::Any {
+        .map(|upkeep| upkeep.player == PlayerFilter::Any)
+        .or_else(|| {
+            triggered
+                .trigger
+                .downcast_ref::<crate::triggers::BeginningOfCombatTrigger>()
+                .map(|combat| combat.player == PlayerFilter::Any)
+        });
+    if each_player != Some(true) {
         return text;
     }
 
@@ -16817,6 +17171,22 @@ pub(super) fn rewrite_each_upkeep_active_player_reference(
     ] {
         for lead in ["If they do, they ", "if they do, they ", "If they don't, they ", "if they don't, they "] {
             text = text.replace(&format!("{lead}{singular} "), &format!("{lead}{plural} "));
+        }
+    }
+    // A counter put by the ability's controller after the active player's
+    // clause names its own actor: "If they do, they can't attack this turn
+    // and you put a peace counter on this enchantment."
+    fn puts_counters(effect: &Effect) -> bool {
+        let mut found = effect.downcast_ref::<crate::effects::PutCountersEffect>().is_some();
+        effect.visit_child_effects(&mut |child| found |= puts_counters(child));
+        found
+    }
+    if triggered.effects.all_effects().into_iter().any(puts_counters)
+        && let Some(at) = text.find("If they do, they ")
+    {
+        let sentence_end = text[at..].find(". ").map_or(text.len(), |end| at + end);
+        if let Some(offset) = text[at..sentence_end].find(" and put ") {
+            text.replace_range(at + offset..at + offset + " and put ".len(), " and you put ");
         }
     }
     text
@@ -19779,6 +20149,17 @@ pub(super) fn describe_trigger_intervening_condition(
     triggered: &crate::ability::TriggeredAbility,
     self_subject: Option<&str>,
 ) -> String {
+    ironsmith_core::filter_model::with_attacked_player_named(
+        trigger_names_attacked_player(triggered),
+        || describe_trigger_intervening_condition_scoped(condition, triggered, self_subject),
+    )
+}
+
+fn describe_trigger_intervening_condition_scoped(
+    condition: &Condition,
+    triggered: &crate::ability::TriggeredAbility,
+    self_subject: Option<&str>,
+) -> String {
     if let Condition::AttachedToSourceMatches(filter) = condition
         && filter.card_types == [CardType::Creature]
         && (self_subject.is_some_and(|subject| subject.eq_ignore_ascii_case("this aura"))
@@ -21249,5 +21630,64 @@ fn describe_exile_source_then_return_under_chosen_opponent(
     }
     Some(format!(
         "{exile_text}, then return it to the battlefield under an opponent's control"
+    ))
+}
+
+/// "As Indominus Rex enters, discard any number of creature cards. It enters
+/// with a flying counter on it if a card discarded this way has flying. The
+/// same is true for first strike, ..., and vigilance." The entry program
+/// discards a tagged set, then puts one keyword counter on the source for
+/// each keyword some discarded card has.
+pub(crate) fn describe_discarded_keyword_entry_counters(
+    program: &crate::resolution::ResolutionProgram,
+    lead: &str,
+) -> Option<String> {
+    let [discard_effect, conditionals @ ..] = program.flattened_default_effects() else {
+        return None;
+    };
+    let tagged = discard_effect.downcast_ref::<crate::effects::TaggedEffect>()?;
+    let discard = tagged.effect.downcast_ref::<crate::effects::DiscardEffect>()?;
+    if !discard.any_number || discard.random || discard.player != PlayerFilter::You {
+        return None;
+    }
+    let mut discarded = discard.card_filter.clone()?;
+    if discarded.zone != Some(Zone::Hand) {
+        return None;
+    }
+    discarded.zone = None;
+    discarded.owner = None;
+    // Discarded objects are cards in hand: "discard ... creature cards".
+    discarded.set_explicit_card_noun(true);
+    if conditionals.len() < 2 {
+        return None;
+    }
+    let mut keywords = Vec::with_capacity(conditionals.len());
+    for effect in conditionals {
+        let conditional = effect.downcast_ref::<crate::effects::ConditionalEffect>()?;
+        let crate::effect::Condition::TaggedObjectMatches(tag, filter) = &conditional.condition else {
+            return None;
+        };
+        if *tag != tagged.tag || filter.static_abilities.len() != 1 || !conditional.if_false.is_empty() {
+            return None;
+        }
+        let [put_effect] = conditional.if_true.as_slice() else { return None };
+        let put = put_effect.downcast_ref::<crate::effects::PutCountersEffect>()?;
+        if !matches!(put.target.base(), ChooseSpec::Source)
+            || !matches!(put.amount.unhinted(), crate::effect::Value::Fixed(1))
+        {
+            return None;
+        }
+        keywords.push(describe_counter_type(put.counter_type));
+    }
+    let (first, others) = keywords.split_first()?;
+    let list = match others {
+        [only] => only.clone(),
+        [init @ .., last] => format!("{}, and {last}", init.join(", ")),
+        [] => return None,
+    };
+    Some(format!(
+        "{lead}, discard any number of {}. It enters with {} on it if a card discarded this way has {first}. The same is true for {list}",
+        pluralize_noun_phrase(strip_leading_article(&discarded.description())),
+        with_indefinite_article(&format!("{first} counter")),
     ))
 }

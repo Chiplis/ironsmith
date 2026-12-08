@@ -37,7 +37,7 @@ fn leader_connive_replacement_compiles_to_a_keyword_action_replacement() {
     assert_eq!(
         crate::compiled_text::compiled_text_lines(&definition),
         [
-            "If a creature you control would connive, instead draw a card, then that creature connives."
+            "If a creature you control would connive, instead you draw a card, then that creature connives."
         ]
     );
     let debug = format!("{:#?}", definition.abilities);

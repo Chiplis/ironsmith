@@ -46,14 +46,11 @@ pub(crate) fn describe_choose_land_of_each_basic_land_type(effects: &[Effect]) -
     if !base.card_types.contains(&CardType::Land) {
         base.card_types.push(CardType::Land);
     }
+    base.set_each_basic_land_type_surface(true);
     let mut synthetic = (*first).clone();
     synthetic.filter = base;
     let choice = describe_effect_list(&[Effect::new(synthetic)]);
-    let choice = choice.trim().trim_end_matches('.');
-    if !choice.contains(" land") {
-        return None;
-    }
-    let choice = choice.replacen(" land", " land of each basic land type", 1);
+    let choice = choice.trim().trim_end_matches('.').to_string();
     let rest = &effects[BASIC_LAND_TYPES.len()..];
     if rest.is_empty() {
         return Some(choice);

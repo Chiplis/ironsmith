@@ -2041,5 +2041,8 @@ impl ShuffleProof {
 impl_valid_and_deser!(RevealTokenProof { t_g, t_c1, z });
 impl_valid_and_deser!(OwnershipProof { a, z });
 
+mod seal;
+pub use seal::{SealKey, SealProof, SealPublicKey, SealedPoint, SealedSlotProof};
+
 #[cfg(test)]
 mod test;

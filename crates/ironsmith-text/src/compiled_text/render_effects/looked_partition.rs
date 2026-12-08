@@ -2514,14 +2514,11 @@ fn looked_count_replacement_selection(
     if choose.count.min == 0 && maximum == 1 {
         surface_choice.count = ChoiceCount::exactly(1);
     }
-    let mut selection = format!(
+    let selection = format!(
         "{} from among them",
         describe_looked_battlefield_selection(&surface_choice)?
     );
     if maximum > 1 {
-        selection = selection
-            .replace(" or ", " and/or ")
-            .replace(" creatures and/or ", " creature and/or ");
     }
     Some(selection)
 }

@@ -983,6 +983,19 @@ impl TriggerMatcher for AttacksTrigger {
         }
         let subject = if articleless_attachment_subject || antecedent_reference {
             subject
+        } else if display_filter_takes_indefinite_article(&display_filter) {
+            // "Whenever a creature attacks this turn" (Basri, Devoted
+            // Paladin): a filter with no determiner of its own (no
+            // controller, owner, exclusion, target or reference) names one
+            // arbitrary attacker.
+            let article = if described_subject
+                .starts_with(['a', 'e', 'i', 'o', 'u', 'A', 'E', 'I', 'O', 'U'])
+            {
+                "an"
+            } else {
+                "a"
+            };
+            format!("{article} {described_subject}")
         } else {
             described_subject
         };
@@ -1067,6 +1080,20 @@ fn defending_player_for_attack_target(
     crate::combat_state::defending_player_for_attack_target(game, target)
 }
 
+/// Whether the filter's own description opens without a determiner, so a
+/// singular trigger subject needs an indefinite article.
+fn display_filter_takes_indefinite_article(filter: &ObjectFilter) -> bool {
+    matches!(filter.controller, None | Some(PlayerFilter::Any))
+        && filter.owner.is_none()
+        && !filter.other
+        && !filter.source
+        && !filter.is_target_object
+        && filter.tagged_constraints.is_empty()
+        && filter.any_of.is_empty()
+        && !filter.union_is_one_or_more()
+        && filter.set_quantifier_surface().is_none()
+}
+
 pub(crate) fn pluralize_one_or_more_attack_subject(subject: &str) -> String {
     // "one or more" replaces the singular article ("a creature you control").
     let subject = subject
@@ -1075,6 +1102,12 @@ pub(crate) fn pluralize_one_or_more_attack_subject(subject: &str) -> String {
         .unwrap_or(subject);
     if subject == "creature" {
         return "creatures".to_string();
+    }
+    // "creature token" is one noun phrase; its head noun is "token".
+    if let Some(rest) = subject.strip_prefix("creature token")
+        && (rest.is_empty() || rest.starts_with(' '))
+    {
+        return format!("creature tokens{rest}");
     }
     if let Some(rest) = subject.strip_prefix("creature ") {
         return format!("creatures {rest}");
@@ -2133,4 +2166,23 @@ mod tests {
 
         assert_eq!(trigger.event_value_amount(&event, &ctx), Some(2));
     }
+}
+
+/// The indefinite article a single-object trigger subject takes ("a
+/// creature", "an Elf"), unless the described noun phrase already opens
+/// with a determiner or possessive.
+pub(crate) fn with_trigger_subject_article(description: String) -> String {
+    let lower = description.to_ascii_lowercase();
+    let determined = [
+        "a ", "an ", "another ", "the ", "this ", "that ", "those ", "each ", "one ", "your ",
+        "target ", "enchanted ", "equipped ", "any ",
+    ]
+    .iter()
+    .any(|determiner| lower.starts_with(determiner))
+        || lower.starts_with(|first: char| first.is_ascii_digit());
+    if determined || description.is_empty() {
+        return description;
+    }
+    let article = if lower.starts_with(['a', 'e', 'i', 'o', 'u']) { "an" } else { "a" };
+    format!("{article} {description}")
 }

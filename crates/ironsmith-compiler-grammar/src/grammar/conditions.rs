@@ -994,6 +994,13 @@ fn finish_control_condition(
     if options.bind_filter_controller_to_subject && filter.controller.is_none() {
         filter.controller = player_filter.clone();
     }
+    // "if you control at least five other Mountains" (Valakut): the
+    // threshold's authored "at least" form.
+    if quantity_words.first().is_some_and(|word| word == "at")
+        && quantity_words.get(1).is_some_and(|word| word == "least")
+    {
+        filter.set_count_at_least_surface(true);
+    }
 
     Some(ControlConditionAst {
         player,
@@ -1063,6 +1070,13 @@ fn finish_control_condition_words(
     }
     if options.bind_filter_controller_to_subject && filter.controller.is_none() {
         filter.controller = player_filter.clone();
+    }
+    // "if you control at least five other Mountains" (Valakut): the
+    // threshold's authored "at least" form.
+    if quantity_words.first().is_some_and(|word| word == "at")
+        && quantity_words.get(1).is_some_and(|word| word == "least")
+    {
+        filter.set_count_at_least_surface(true);
     }
 
     Some(ControlConditionAst {

@@ -1306,7 +1306,18 @@ pub(super) fn describe_for_players_correlated_result_loop(
             capitalize_first(head)
         ));
     }
-    if let Some(action) = followup
+    // "Each opponent who doesn't loses 2 life" names the player as the
+    // subject of their one consequence; a consequence with several actions
+    // ("that player loses 2 life and you draw a card", Braids, Arisen
+    // Nightmare) keeps the per-player loop: "For each opponent who doesn't,".
+    let single_consequence = match conditional.then.as_slice() {
+        [only] => only
+            .downcast_ref::<crate::effects::SequenceEffect>()
+            .is_none_or(|sequence| sequence.effects.len() == 1),
+        _ => false,
+    };
+    if single_consequence
+        && let Some(action) = followup
         .strip_prefix("that player ")
         .or_else(|| followup.strip_prefix("That player "))
     {
@@ -1314,7 +1325,8 @@ pub(super) fn describe_for_players_correlated_result_loop(
             "{first}. Each {quantified_player} who {relative} {action}"
         ));
     }
-    if let Some(action) = followup
+    if single_consequence
+        && let Some(action) = followup
         .strip_prefix("they ")
         .or_else(|| followup.strip_prefix("They "))
     {
@@ -1347,6 +1359,13 @@ pub(super) fn describe_choose_sacrifice_result_sequence(
     let setup = describe_choose_then_sacrifice(choose, sacrifice)?;
     let subject = describe_player_filter(sacrifice.player);
     let who = if subject == "you" { "you" } else { "they" };
+    // "Sacrifice another creature. If you can't, ..." (Lord of the Pit):
+    // your own sacrifice opens the instruction, and the result clause names
+    // you, so the sacrifice is imperative.
+    let setup = match setup.strip_prefix("you sacrifice ") {
+        Some(rest) if who == "you" => format!("sacrifice {rest}"),
+        _ => setup,
+    };
     let condition = match conditional.predicate {
         EffectPredicate::DidNotHappen => format!("If {who} can't"),
         EffectPredicate::Happened | EffectPredicate::Chosen => {
@@ -1364,7 +1383,7 @@ pub(super) fn describe_choose_sacrifice_result_sequence(
     if who == "they"
         && let Some(rest) = followup
             .strip_prefix("that player ")
-            .or_else(|| followup.strip_prefix("the defending player "))
+            .or_else(|| followup.strip_prefix("defending player "))
     {
         followup = format!("they {}", normalize_you_verb_phrase(rest));
     }
@@ -11916,7 +11935,7 @@ fn describe_reveal_contest_unique_winner_retarget(effects: &[Effect]) -> Option<
     let mut text = "Each player reveals the top card of their library. The player who reveals the card with the greatest mana value may change the target or targets. If two or more cards are tied for greatest, the target or targets remain unchanged".to_string();
     if retarget.doesnt_trigger_same_named_sources {
         text.push_str(". Changing targets this way doesn't trigger abilities of permanents named ");
-        text.push_str(crate::compiled_text::SOURCE_CARD_NAME_SURFACE);
+        text.push_str(&crate::compiled_text::source_card_name_surface());
     }
     Some(text)
 }
@@ -14583,7 +14602,8 @@ pub(super) fn describe_opponent_and_you_draw(effects: &[Effect]) -> Option<Strin
     let action = second
         .strip_prefix("you draw ")
         .or_else(|| second.strip_prefix("You draw "))
-        .or_else(|| second.strip_prefix("Draw "))?;
+        .or_else(|| second.strip_prefix("Draw "))
+        .or_else(|| second.strip_prefix("draw "))?;
     if first.contains(". ") || second.contains(". ") {
         return None;
     }

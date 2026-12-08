@@ -20,7 +20,7 @@ fn repeated_mana_symbol_count_preserves_group_and_cast_reference() {
 
     assert_eq!(
         describe_effect(&repeat),
-        "For each {U}{U} spent to cast it, you draw a card"
+        "For each {U}{U} spent to cast it, draw a card"
     );
 }
 

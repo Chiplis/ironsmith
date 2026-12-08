@@ -126,6 +126,8 @@ pub struct ChooseObjectsSpec {
     pub require_explicit_choice: bool,
     /// Send a mandatory whole-hand reveal through the normal owner proof protocol.
     pub automatic_public_reveal: bool,
+    /// See `SelectObjectsContext::private_gate`.
+    pub private_gate: Option<crate::decisions::context::PrivateRevealGate>,
     /// Whether hidden candidate identities should be opened while the decision is active.
     pub hidden_card_visibility: DecisionHiddenCardVisibility,
     /// How the *chosen* candidates are revealed, independent of
@@ -158,6 +160,7 @@ impl ChooseObjectsSpec {
             allow_partial_completion: false,
             require_explicit_choice: false,
             automatic_public_reveal: false,
+            private_gate: None,
             hidden_card_visibility: DecisionHiddenCardVisibility::None,
             selection_reveal_policy: None,
         }
@@ -281,6 +284,7 @@ impl DecisionSpec for ChooseObjectsSpec {
 
         let mut ctx = ctx;
         ctx.automatic_public_reveal = self.automatic_public_reveal;
+        ctx.private_gate = self.private_gate;
         DecisionContext::SelectObjects(ctx)
     }
 }

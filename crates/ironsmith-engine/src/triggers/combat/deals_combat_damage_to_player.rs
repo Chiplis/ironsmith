@@ -358,7 +358,17 @@ impl TriggerMatcher for DealsCombatDamageToPlayerTrigger {
         } else {
             self.player.description()
         };
-        let subject = with_indefinite_article(surface_filter.description());
+        // "equipped creature" / "enchanted creature" names the one object
+        // the source is attached to (CR 301.5c, 303.4e): no article.
+        let names_attached_object = surface_filter.tagged_constraints.iter().any(|constraint| {
+            constraint.relation == crate::filter::TaggedOpbjectRelation::IsTaggedObject
+                && matches!(constraint.tag.as_str(), "equipped" | "enchanted")
+        });
+        let subject = if names_attached_object {
+            surface_filter.description()
+        } else {
+            with_indefinite_article(surface_filter.description())
+        };
         format!("Whenever {} deals combat damage to {}{}", subject, player,
             if self.during_your_turn { " during your turn" } else { "" })
     }

@@ -2110,18 +2110,36 @@ export function deckSlotOpeningsForManifest(manifest) {
   return sanitizeDeckSlotOpenings(manifest?.slotSecrets);
 }
 
+// A seat's published card lists. A committed deck (one with a Verified deck
+// manifest) is private: only its commanders, which start in the command zone,
+// are public; its library and sideboard are known only through the cards the
+// match opens. An uncommitted (Trusted) deck is published whole.
 export function openDecklistPlayerFields({
   deck = [],
   sideboard = [],
   commanders = [],
   deckSlotOpenings = [],
+  committed = false,
 } = {}) {
+  if (committed) {
+    return {
+      deck: [],
+      sideboard: [],
+      commanders: sanitizeCardList(commanders),
+      deckSlotOpenings: [],
+    };
+  }
   return {
     deck: sanitizeCardList(deck),
     sideboard: sanitizeCardList(sideboard),
     commanders: sanitizeCardList(commanders),
     deckSlotOpenings: sanitizeDeckSlotOpenings(deckSlotOpenings),
   };
+}
+
+// Whether a lobby seat's deck is committed, and so private.
+export function hasCommittedDeck(player) {
+  return Boolean(publicDeckManifest(player?.deckAuditManifest));
 }
 
 export function parseDeckSubmission(format, deckText, commanderText = "") {
@@ -2769,6 +2787,7 @@ export function toPublicPlayer(player) {
       sideboard: player.sideboard,
       commanders: player.commanders,
       deckSlotOpenings: player.deckSlotOpenings,
+      committed: hasCommittedDeck(player),
     }),
   };
 }

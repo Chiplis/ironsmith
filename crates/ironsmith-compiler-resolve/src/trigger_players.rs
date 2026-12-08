@@ -441,6 +441,8 @@ pub fn inferred_trigger_player_filter(trigger: &TriggerSpec) -> Option<PlayerFil
             }
         }
         TriggerSpec::BeginningOfTheEndStep => Some(PlayerFilter::Active),
+        // Same binding as `BeginningOfEndStep(Any)`.
+        TriggerSpec::BeginningOfEachPlayersEndStep => Some(PlayerFilter::IteratedPlayer),
         TriggerSpec::PlayerBecomesTargeted { .. }
         | TriggerSpec::PlayerTurnsFaceUp { .. } => Some(PlayerFilter::IteratedPlayer),
         TriggerSpec::BeginningOfMonarchEndStep => Some(PlayerFilter::IteratedPlayer),

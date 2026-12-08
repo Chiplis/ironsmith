@@ -1,6 +1,7 @@
 use super::*;
 use crate::cards::builders::ConditionalEffectAst;
 use crate::cards::builders::StatChangeActionAst;
+use crate::cards::builders::CharacteristicActionAst;
 
 pub(super) fn parse_gain_ability_sentence_with_subject(
     tokens: &[OwnedLexToken],
@@ -1228,8 +1229,24 @@ pub(super) fn parse_gain_ability_sentence_with_subject(
         effects.push(become_effect.clone());
     }
     if let Some((power, toughness, _has_idx, base_pt_duration)) = &leading_base_pt_effect {
-        effects.push(shared_subject_base_axes_effect(power.clone(), toughness.clone(),
-            TargetAst::Object(filter.clone(), None, None), base_pt_duration.clone()));
+        let mut base_pt = shared_subject_base_axes_effect(power.clone(), toughness.clone(),
+            TargetAst::Object(filter.clone(), None, None), base_pt_duration.clone());
+        // "each creature you control has base power and toughness 10/10 and
+        // gains trample" (Oko, the Trickster) keeps its distributive subject;
+        // a bare plural ("creatures you control have", Greensleeves) does not.
+        if real_subject_tokens.first().is_some_and(|token| token.is_word("each"))
+            && let EffectAst::SubjectVerb(SubjectVerbEffectAst {
+                action:
+                    SubjectVerbActionAst::Characteristics(CharacteristicActionAst::SetBasePowerToughness {
+                        set_quantifier_surface,
+                        ..
+                    }),
+                ..
+            }) = &mut base_pt
+        {
+            *set_quantifier_surface = Some(ironsmith_core::SetQuantifierSurface::Each);
+        }
+        effects.push(base_pt);
     }
     if let Some((power, toughness, _, pump_duration, _condition, _for_each)) = pump_effect {
         effects.push(EffectAst::subject_verb_pump_all(

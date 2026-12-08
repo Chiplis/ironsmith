@@ -111,7 +111,7 @@ fn describe_sacrificed_source_damage_each_and_each_player(effects: &[Effect]) ->
         Value::Fixed(amount) => format!("{amount} damage"),
         amount => format!(
             "damage equal to {}",
-            describe_value(amount).replace(" on this creature", " on it")
+            describe_value(amount)
         ),
     };
     Some(format!(

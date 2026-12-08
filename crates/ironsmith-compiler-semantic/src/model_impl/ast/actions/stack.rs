@@ -103,6 +103,10 @@ pub enum StackActionAst {
     CounterUnlessPays {
         target: TargetAst,
         cost: ironsmith_core::TotalCost<crate::model::CompilerCost>,
+        /// The payer was authored as "that player" rather than "its
+        /// controller"; the payer is the countered spell's controller either
+        /// way.
+        payer_that_player_surface: bool,
     },
     ReduceNextSpellCostThisTurn {
         filter: ObjectFilter,

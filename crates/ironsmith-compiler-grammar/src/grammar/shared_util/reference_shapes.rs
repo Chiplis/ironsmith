@@ -17,6 +17,9 @@ pub(crate) fn named_action_role(words: &[&str]) -> Option<&'static str> {
 pub enum FilterKeywordConstraint {
     Static(StaticAbilityId),
     Marker(&'static str),
+    /// A keyword marker Oracle named with the ability noun: "a card with a
+    /// kicker ability" (Coralhelm Chronicler). Matches as [`Self::Marker`].
+    MarkerAbilityNoun(&'static str),
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -492,7 +495,21 @@ fn read_filter_keyword_constraint_words(
     if matches!(words.get(article), Some(&"kicker" | &"multikicker")) {
         let noun = usize::from(words.get(article + 1)
             .is_some_and(|word| matches!(*word, "ability" | "abilities")));
-        return Some((FilterKeywordConstraint::Marker("kicker"), article + 1 + noun));
+        let constraint = if noun == 1 {
+            FilterKeywordConstraint::MarkerAbilityNoun("kicker")
+        } else {
+            FilterKeywordConstraint::Marker("kicker")
+        };
+        return Some((constraint, article + 1 + noun));
+    }
+    // "a card with a cycling ability" (Rooting Moloch): the explicit ability
+    // noun is the authored surface of the cycling marker.
+    if words.get(article).is_some_and(|word| *word == "cycling")
+        && words
+            .get(article + 1)
+            .is_some_and(|word| matches!(*word, "ability" | "abilities"))
+    {
+        return Some((FilterKeywordConstraint::MarkerAbilityNoun("cycling"), article + 2));
     }
     if prefix_one_of(words, &[&["mana", "ability"], &["mana", "abilities"]]) {
         return Some((FilterKeywordConstraint::Marker("mana ability"), 2));

@@ -39,7 +39,7 @@ fn shared_type_unless_blocking_is_static_and_keeps_the_full_condition() {
     let text = ironsmith_text::compiled_text_lines(&definition).join("\n");
     assert!(
         text.contains(
-            "can't be blocked unless the defending player controls three or more creatures that share a creature type"
+            "can't be blocked unless defending player controls three or more creatures that share a creature type"
         ),
         "{text}"
     );

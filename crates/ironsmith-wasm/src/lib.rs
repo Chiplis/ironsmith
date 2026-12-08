@@ -3120,6 +3120,13 @@ enum DecisionView {
         max: Option<usize>,
         allow_partial_completion: bool,
         automatic_public_reveal: bool,
+        /// Optional owner gate (closed decklists) and, for its chooser only,
+        /// the candidates that could qualify: an empty list lets the owner
+        /// client decline without asking.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        private_gate: Option<&'static str>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        private_gate_qualifying: Option<Vec<u64>>,
         selection_alternatives: Vec<ObjectSelectionAlternativeView>,
         selection_identity: String,
         reveal_policy: String,
@@ -3163,6 +3170,39 @@ fn selection_reveal_policy_name(policy: SelectionRevealPolicy) -> String {
 
 fn selection_identity_name(identity: SelectionIdentity) -> String {
     identity.as_str().to_string()
+}
+
+/// The chooser's candidates that could qualify for an optional private
+/// reveal gate, judged from identities only the chooser's engine holds. A
+/// placeholder, or a grant that could make any card qualify, counts as
+/// qualifying, so an empty list proves the reveal is pointless.
+fn private_gate_qualifying(
+    game: &GameState,
+    gate: ironsmith::decisions::context::PrivateRevealGate,
+    objects: &ironsmith::decisions::context::SelectObjectsContext,
+) -> Vec<u64> {
+    use ironsmith::decisions::context::PrivateRevealGate;
+    let grant = game.private_reveal_gate_grant_may_apply(gate, objects.player);
+    objects
+        .candidates
+        .iter()
+        .filter(|candidate| {
+            grant || game.is_hidden_card_placeholder(candidate.id)
+                || game
+                    .object(candidate.id)
+                    .and_then(|object| object.card)
+                    .and_then(|card| game.retained_card_definition(card))
+                    .is_none_or(|definition| match gate {
+                        PrivateRevealGate::Miracle => {
+                            wasm_game_impl::card_definition_may_trigger_when_drawn(definition)
+                        }
+                        PrivateRevealGate::HandEventCast => {
+                            wasm_game_impl::card_definition_has_hand_event_reveal_cast(definition)
+                        }
+                    })
+        })
+        .map(|candidate| candidate.id.0)
+        .collect()
 }
 
 fn decision_zone_name(zone: Zone) -> String {
@@ -3796,6 +3836,8 @@ impl DecisionView {
                 max: Some(partition.cards.len()),
                 allow_partial_completion: false,
                 automatic_public_reveal: false,
+                private_gate: None,
+                private_gate_qualifying: None,
                 selection_alternatives: Vec::new(),
                 selection_identity: selection_identity_name(SelectionIdentity::ObjectId),
                 reveal_policy: selection_reveal_policy_name(SelectionRevealPolicy::None),
@@ -3882,6 +3924,10 @@ impl DecisionView {
                 max: objects.max,
                 allow_partial_completion: objects.allow_partial_completion,
                 automatic_public_reveal: objects.automatic_public_reveal,
+                private_gate: objects.private_gate.map(|gate| gate.name()),
+                private_gate_qualifying: objects.private_gate
+                    .filter(|_| decision_player_for(objects.player) == perspective)
+                    .map(|gate| private_gate_qualifying(game, gate, objects)),
                 selection_alternatives: objects.alternatives.iter()
                     // Membership can reveal a hidden card's type. Only the chooser
                     // or a viewer who can see the whole pool may receive it.

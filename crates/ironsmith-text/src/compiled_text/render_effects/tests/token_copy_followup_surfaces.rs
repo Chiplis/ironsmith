@@ -46,7 +46,7 @@ fn plural_copy_followups_keep_sentence_boundaries_and_anaphors() {
 
     assert_eq!(
         describe_effect(&Effect::new(create)),
-        "Create 2 tokens that are copies of it. Those tokens gain haste. Exile them at the beginning of the next end step"
+        "Create two tokens that are copies of it. Those tokens gain haste. Exile them at the beginning of the next end step"
     );
 }
 

@@ -3709,7 +3709,7 @@ pub(super) fn rewrite_lexed_trigger_clause_preserves_this_aura_leaves_surface() 
     let debug = format!("{parsed:?}");
 
     assert!(
-        debug.contains("ThisLeavesBattlefieldWithSurface") && debug.contains("this aura"),
+        debug.contains("ThisLeavesBattlefieldWithSurface") && debug.contains("this Aura"),
         "expected this-aura leaves trigger to preserve surface, got {debug}"
     );
 }

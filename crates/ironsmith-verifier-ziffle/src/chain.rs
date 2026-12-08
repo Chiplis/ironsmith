@@ -28,7 +28,15 @@ pub(super) struct ZiffleInputDeck {
     sources: Vec<CiphertextRef>,
 }
 
-pub(super) type ManifestRevealer = Rc<dyn Fn(AggregateRevealToken, MaskedCard) -> Option<usize>>;
+/// A decrypted card's original manifest slot, with its opening when the
+/// manifest is sealed.
+pub(super) struct ManifestReveal {
+    pub slot: usize,
+    pub opening: Option<SlotOpening>,
+}
+
+pub(super) type ManifestRevealer =
+    Rc<dyn Fn(AggregateRevealToken, MaskedCard) -> Option<ManifestReveal>>;
 
 #[derive(Clone)]
 pub(super) struct PreparedInput {

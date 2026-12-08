@@ -2632,7 +2632,7 @@ fn normalize_anaphoric_object_surfaces(text: &str) -> String {
         ),
         // Feldon picks one exiled card to play.
         (
-            "You choose a card exiled this way. You may play that card until the end of your next turn",
+            "Choose a card exiled this way. You may play that card until the end of your next turn",
             "Choose one of them. Until the end of your next turn, you may play that card",
         ),
         // Invasion of Ravnica matches singular color-count agreement.

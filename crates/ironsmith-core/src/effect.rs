@@ -665,6 +665,10 @@ pub struct GrantPlayTaggedSurface {
     /// any type to cast it." Runtime semantics stay on the mana spend mode.
     #[cfg_attr(feature = "serde", serde(default))]
     pub mana_spend_followup: bool,
+    /// The follow-up rider was authored in the passive voice: "If you cast
+    /// a spell this way, mana of any type can be spent to cast it."
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub mana_spend_passive: bool,
 }
 
 impl GrantPlayTaggedSurface {

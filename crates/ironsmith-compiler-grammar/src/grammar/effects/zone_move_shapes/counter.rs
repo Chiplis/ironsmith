@@ -17,6 +17,9 @@ pub enum CounterClauseShapeError {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CounterPaymentPayer {
     SpellController,
+    /// "unless that player pays": the spell's controller, authored as the
+    /// player the trigger already named.
+    ThatPlayer,
     You,
 }
 
@@ -275,7 +278,7 @@ fn parse_unless_shape<'a>(
             primitives::phrase(&["that", "abilitys", "controller"]).value(CounterPaymentPayer::SpellController),
             primitives::phrase(&["that", "ability's", "controller"]).value(CounterPaymentPayer::SpellController),
             primitives::phrase(&["they"]).value(CounterPaymentPayer::SpellController),
-            primitives::phrase(&["that", "player"]).value(CounterPaymentPayer::SpellController),
+            primitives::phrase(&["that", "player"]).value(CounterPaymentPayer::ThatPlayer),
         )),
         "counter-payment-payer",
     ).map_err(|_| CounterClauseShapeError::UnsupportedPayer)?;

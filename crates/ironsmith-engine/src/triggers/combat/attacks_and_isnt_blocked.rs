@@ -99,7 +99,7 @@ impl TriggerMatcher for AttacksAndIsntBlockedTrigger {
         }
         format!(
             "Whenever {} attacks and isn't blocked",
-            self.filter.description()
+            super::attacks::with_trigger_subject_article(self.filter.description())
         )
     }
 }

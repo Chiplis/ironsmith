@@ -2336,7 +2336,7 @@ fn enters_counters_render_singular_revealed_card_for_each_basis() {
 
     assert_eq!(
         ability.display(),
-        "Enters the battlefield with a +1/+1 counter on it for each card revealed this way"
+        "Enters with a +1/+1 counter on it for each card revealed this way"
     );
 }
 
@@ -2347,7 +2347,7 @@ fn enters_counters_preserve_authored_additional_surface_hint() {
 
     assert_eq!(
         ability.display(),
-        "Enters the battlefield with an additional +1/+1 counter on it"
+        "Enters with an additional +1/+1 counter on it"
     );
 }
 

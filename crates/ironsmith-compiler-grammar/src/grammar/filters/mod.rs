@@ -71,6 +71,9 @@ use naming_and_reference::*;
 pub(crate) use naming_and_reference::parse_source_number_spell_axes;
 use player_relations::*;
 pub(crate) use player_relations::split_trailing_counters_put_on_this_turn_clause;
+pub(crate) use player_relations::{
+    render_display_token_slice, source_noun_case_display, this_source_noun_surface,
+};
 pub(super) use predicate_phrases::*;
 pub use predicate_phrases::{
     WinnowAtom as PermissionAtom, WinnowCaptureKind as PermissionCaptureKind,

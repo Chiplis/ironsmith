@@ -8,55 +8,17 @@ use crate::CardDefinition;
 
 pub(super) fn audit_ability_line_rephrasings(line: String, def: &CardDefinition) -> String {
     let mut line = delve_exiled_keyword_holder(line, def);
-    // CR 506.2: Oracle names the defending player without an article.
-    line = line.replace("the defending player", "defending player");
-    line = line.replace("you completed a dungeon", "you've completed a dungeon");
     // A decayed grant to the returned set continues its entry rider, as
     // printed (Ghouls' Night Out).
     line = line
-        .replace(
-            " in addition to their other colors and types. They gain decayed",
-            " in addition to their other colors and types and they gain decayed",
-        )
-        .replace(
-            " in addition to their other types. They gain decayed",
-            " in addition to their other types and they gain decayed",
-        );
+        .to_string();
+    line = display_oracle_line_rephrasings(line);
     line = basic_land_or_type_card(&line);
     line = each_of_several_targets_get(&line);
     line = remove_those_counters(&line);
-    // CR 702.51a: the creatures that convoked the spell that became this
-    // permanent.
-    line = line
-        .replace(
-            "each creature that convoked this spell on the battlefield",
-            "each creature that convoked it",
-        )
-        .replace(
-            "that convoked this spell on the battlefield",
-            "that convoked this creature",
-        );
-    // A follow-up restriction on the creature just returned / controlled.
-    line = line.replace(". Permanent can't ", ". That creature can't ");
     line = targets_only_a_single(&line);
-    line = line.replace(
-        "Whenever a spell is countered by a spell or ability you control",
-        "Whenever a spell or ability you control counters a spell",
-    );
-    line = line
-        .replace("that object's power", "its power")
-        .replace("that object's toughness", "its toughness");
     line = shared_trigger_subject(&line);
     line = sacrifice_cost_without_you_control(&line);
-    line = line.replace(
-        "You may exile a nonland card from target opponent's hand. Its owner may play that card for as long as it remains exiled.",
-        "You may exile a nonland card from it. For as long as that card remains exiled, its owner may play it.",
-    );
-    line = return_the_exiled_cards(&line);
-    line = line.replace(
-        "assimilate that creature card in exile",
-        "assimilate a creature card exiled with it",
-    );
     for (from, to) in [
         ("if you haven't cast a spell this turn", "if you didn't cast a spell this turn"),
         (
@@ -81,62 +43,23 @@ pub(super) fn audit_ability_line_rephrasings(line: String, def: &CardDefinition)
             &format!("on {attached} creature if it's "),
         );
     }
-    line = line.replace("library for exactly ", "library for ");
     line = line
         .replace(", for each card searched for this way, put it", ", put it")
         .replace(" and for each card searched for this way, you put it", " and put it");
-    line = line.replace(", then shuffle your library.", ", then shuffle.");
     if let Some(rest) = line.strip_prefix("• You draw ") {
         line = format!("• Draw {rest}");
     }
     line = shared_keyword_condition(&line);
-    // "At the beginning of each upkeep" when nothing refers back to the
-    // upkeep's player.
-    if line.starts_with("At the beginning of each player's upkeep, if ")
-        && !line.contains("that player")
-        && !line.contains("their ")
-    {
-        line = line.replacen("each player's upkeep", "each upkeep", 1);
-    }
     if line.starts_with("Whenever a player attacks") {
         line = line.replacen(", the attacking player ", ", that attacking player ", 1);
     }
     line = event_amount_where_x(&line);
-    line = dead_permanent_conditions(&line);
     line = you_may_have(&line);
     line = each_creature_without_battlefield(&line);
     line = commander_name(&line, &def.card.name);
     line = mode_source_damage(&line, def);
     line = bare_self_reference(&line, def);
-    // The controller returns the card itself; Oracle leaves "you" implicit.
-    line = line
-        .replace(": You return this card ", ": Return this card ")
-        .replace(", you return this card ", ", return this card ");
-    if let Some(rest) = line.strip_prefix("You return this card ") {
-        line = format!("Return this card {rest}");
-    }
-    line = line.replace(
-        "if there are no creatures on the battlefield",
-        "if no creatures are on the battlefield",
-    );
     line = reanimation_aura_surface(&line);
-    // The ability's controller acts in the imperative, unless another
-    // player acted first in the sentence ("that player reveals their hand,
-    // you choose a nonland card from it": Devour Intellect).
-    let other_actor_first = line.split(", you choose ").next().is_some_and(|head| {
-        let clause = head.rsplit(". ").next().unwrap_or(head);
-        clause.contains(" their ") || clause.contains("player ") || clause.contains("opponent ")
-    });
-    if !other_actor_first {
-        line = line.replace(", you choose ", ", choose ");
-    }
-    line = line
-        .replace(". Then you choose ", ". Then choose ")
-        .replace(", you sacrifice ", ", sacrifice ");
-    // A trigger's subject is any one object of the kind.
-    line = line
-        .replace("Whenever creature ", "Whenever a creature ")
-        .replace("Whenever permanent ", "Whenever a permanent ");
     line = collapse_counter_choice(&line);
     line = trailing_where_x(&line);
     line = dangling_where_x(&line);
@@ -163,21 +86,17 @@ pub(super) fn audit_ability_line_rephrasings(line: String, def: &CardDefinition)
                 );
         }
     }
-    line = line.replace("if it's attacking attacking ", "if it's attacking ").replace("If it's attacking attacking ", "If it's attacking ");
     line = audit_ability_line_rephrasings_r5t(line);
     line = audit_resync_line_rephrasings(line);
     line = revealed_hand_choice_from_it_r5f(&line);
     line = damage_dealt_to_this_r5f(&line);
     line = alternative_cost_rather_than_r5f(&line);
     line = each_permanent_doesnt_untap_r5f(&line);
-    line = line.replace(" can't attack as long as it's an extra turn.", " can't attack during extra turns.");
     line = trigger_event_gerunds_r5f(&line);
     line = serial_predicate_list_r5f(&line);
     line = self_zone_references_r5f(&line, def);
     line = keyword_non_mana_cost_dash_r5f(&line);
 
-    // The replaced life gain is yours, so you draw (Nefarious Lich).
-    line = line.replace("If you would gain life, that player draws ", "If you would gain life, draw ");
     // Basic land types are proper subtypes (CR 205.3i): "are Plains",
     // "control no Islands", "a snow Mountain".
     for basic in ["Plains", "Islands", "Swamps", "Mountains", "Forests", "Island", "Swamp", "Mountain", "Forest"] {
@@ -188,10 +107,6 @@ pub(super) fn audit_ability_line_rephrasings(line: String, def: &CardDefinition)
             }
         }
     }
-    line = line.replace(
-        "Creatures you control can't be blocked by more than one creature",
-        "Each creature you control can't be blocked by more than one creature",
-    );
     // A card-type setting plus an added Vehicle subtype and crew grant
     // (Swift Reconfiguration): the set type replaces the other card types
     // (CR 205.1a); only the subtype is added.
@@ -202,40 +117,52 @@ pub(super) fn audit_ability_line_rephrasings(line: String, def: &CardDefinition)
     {
         line = format!("{head} is a Vehicle artifact with crew {amount} and it loses all other card types{rest}");
     }
-    // Two successive type choices read as one instruction, and the land
-    // type change names them by order (Vision Charm).
-    line = line.replace(
-        "You choose a land type. Choose a basic land type. Each land of the chosen land type becomes that type",
-        "Choose a land type and a basic land type. Each land of the first chosen type becomes the second chosen type",
-    );
-    // CR 609.4b mana-type permission, in Oracle's passive form: "mana of
-    // any type can be spent to cast that spell".
-    line = line
-        .replace(
-            "Players may spend mana as though it were mana of any type to activate abilities of this creature",
-            "Mana of any type can be spent to activate this creature's abilities",
-        )
-        .replace(
-            "You may spend mana as though it were mana of any type to cast ",
-            "Mana of any type can be spent to cast ",
-        )
-        .replace(
-            "you may spend mana as though it were mana of any type to cast ",
-            "mana of any type can be spent to cast ",
-        );
-    // A self-replacement that deals more damage to the same target leaves
-    // the recipient implicit: "deals 5 damage instead if a creature died
-    // this turn" (Brimstone Volley, Galvanic Blast).
-    line = line.replace(
-        " damage to that permanent or player instead if ",
-        " damage instead if ",
-    );
     line
 }
 
 /// A keyword cost with a non-mana part follows an em dash (CR 702 keyword
 /// costs): "Squad\u{2014}Exile four cards from your graveyard.",
 /// "Eternalize\u{2014}{3}{U}{U}, Discard a card."
+/// Oracle-wording rewrites shared by the display and the audit: each keys on
+/// one rendered shape whose meaning it keeps.
+pub(super) fn display_oracle_line_rephrasings(line: String) -> String {
+    let mut line = line;
+    line = mana_value_at_most_count(&line);
+    line = coin_flip_loss_branch_r5t(&line);
+    line = chosen_name_r5t(&line);
+    line = dangling_where_x(&line);
+    // "Target opponent reveals their hand. You may choose a nonland card
+    // from it." (Specter's Shriek): one revealed hand.
+    if line.contains("Target opponent reveals their hand. ") || line.contains("Target player reveals their hand. ") {
+        line = revealed_hand_choice_from_it_r5f(&line);
+    }
+    line
+}
+
+/// "spells with mana value the number of Officers you control or less from
+/// among them" reads "with mana value less than or equal to the number of
+/// Officers you control from among those cards" (Captain Benjamin Sisko).
+fn mana_value_at_most_count(line: &str) -> String {
+    const HEAD: &str = "with mana value the number of ";
+    const TAIL: &str = " or less from among them ";
+    let Some(at) = line.find(HEAD) else {
+        return line.to_string();
+    };
+    let start = at + HEAD.len();
+    let Some(offset) = line[start..].find(TAIL) else {
+        return line.to_string();
+    };
+    let counted = &line[start..start + offset];
+    if counted.contains(['.', ',']) {
+        return line.to_string();
+    }
+    format!(
+        "{}with mana value less than or equal to the number of {counted} from among those cards {}",
+        &line[..at],
+        &line[start + offset + TAIL.len()..]
+    )
+}
+
 fn keyword_non_mana_cost_dash_r5f(line: &str) -> String {
     const KEYWORDS: [&str; 20] = [
         "Squad", "Eternalize", "Embalm", "Bestow", "Escape", "Unearth", "Disturb", "Encore",
@@ -264,19 +191,8 @@ fn keyword_non_mana_cost_dash_r5f(line: &str) -> String {
 /// is in the command zone or on the battlefield" (eminence, CR 207.2c);
 /// "As long as this creature is on the battlefield, it has ...".
 fn self_zone_references_r5f(line: &str, def: &CardDefinition) -> String {
-    let name = def.card.name.as_str();
     let subject = super::subject_for_card(&def.card);
-    let mut line = line
-        .replace(
-            "this card is in the command zone or this object is on the battlefield",
-            &format!("{name} is in the command zone or on the battlefield"),
-        )
-        .replace(
-            "this card is in your graveyard or this object is on the battlefield",
-            &format!("{name} is in your graveyard or on the battlefield"),
-        )
-        .replace(" as long as a this entered this turn.", &format!(" as long as {subject} entered this turn."))
-        .replace(" unless a this creature entered ", " unless this creature entered ");
+    let mut line = line.to_string();
     // "This creature has annihilator X, where X is the number of +1/+1
     // counters on this source": the source is the subject itself.
     if line.starts_with("This ") && line.ends_with(" counters on this source.") {
@@ -335,19 +251,11 @@ fn serial_predicate_list_r5f(line: &str) -> String {
     format!("{}, and {last}.", init.join(", "))
 }
 
-/// Events that cause abilities to trigger read as gerunds (CR 603.2):
-/// "Creatures entering or dying don't cause abilities to trigger", "If
+/// Events that cause abilities to trigger read as gerunds (CR 603.2): "If
 /// turning a face-down permanent face up causes ...", "If a legendary
 /// permanent or an artifact entering or leaving the battlefield causes ...".
 fn trigger_event_gerunds_r5f(line: &str) -> String {
-    let mut line = line.replace(
-        "A creature entering or a creature dies doesn't cause abilities to trigger.",
-        "Creatures entering or dying don't cause abilities to trigger.",
-    );
-    line = line.replace(
-        "If face-down permanent being turned face up causes ",
-        "If turning a face-down permanent face up causes ",
-    );
+    let mut line = line.to_string();
     if let Some(rest) = line.strip_prefix("If a ")
         && let Some((subject, tail)) = rest.split_once(" entering or a ")
         && let Some(after) = tail.strip_prefix(subject)
@@ -611,10 +519,6 @@ fn reanimation_aura_surface(line: &str) -> String {
     )
     .replace(" Return enchanted creature to the battlefield ", " Return enchanted creature card to the battlefield ")
     .replace(" Put enchanted creature onto the battlefield ", " Put enchanted creature card onto the battlefield ")
-    .replace(
-        "When this Aura leaves the battlefield, its controller sacrifices it.",
-        "When this Aura leaves the battlefield, that creature's controller sacrifices it.",
-    )
 }
 
 /// The card's own self reference ("this land", "this Spacecraft", a spell's
@@ -667,7 +571,9 @@ fn bare_self_reference(line: &str, def: &CardDefinition) -> String {
             }
             if !capital
                 && after.starts_with("from ")
-                && ["return ", "put ", "exile "].iter().any(|verb| out.ends_with(verb))
+                && ["return ", "put ", "exile ", "Return ", "Put ", "Exile "]
+                    .iter()
+                    .any(|verb| out.ends_with(verb))
             {
                 out.push_str("this card ");
                 rest = after;
@@ -852,36 +758,6 @@ fn sacrifice_cost_without_you_control(line: &str) -> String {
     format!("{parts}{}", &line[colon..])
 }
 
-/// "return all cards exiled with it to the battlefield" -> "return the
-/// exiled cards to the battlefield".
-fn return_the_exiled_cards(line: &str) -> String {
-    const MARK: &str = "return all cards exiled with ";
-    const TAIL: &str = " to the battlefield";
-    let Some(at) = line.find(MARK) else {
-        return line.to_string();
-    };
-    // Per-player returns keep "all cards exiled with it" (Parallax Wave).
-    if line[..at].ends_with("for each player, ") {
-        return line.to_string();
-    }
-    let rest = &line[at + MARK.len()..];
-    let consumed = if rest.starts_with("it to the battlefield") {
-        "it".len()
-    } else if let Some(this) = rest.strip_prefix("this ") {
-        match this.find(' ') {
-            Some(end) if this[end..].starts_with(TAIL) => "this ".len() + end,
-            _ => return line.to_string(),
-        }
-    } else {
-        return line.to_string();
-    };
-    format!(
-        "{}return the exiled cards{}",
-        &line[..at],
-        &rest[consumed..]
-    )
-}
-
 /// "Each other creature you control gets +1/+1 until end of turn" ->
 /// "Other creatures you control get +1/+1 until end of turn".
 fn plural_pump_subject(line: &str) -> String {
@@ -1024,35 +900,6 @@ fn event_amount_where_x(line: &str) -> String {
     line.replacen(MARK, &format!(", where X is {amount}"), 1)
 }
 
-/// Conditions on a permanent that just died or was destroyed / exiled from
-/// the battlefield: it was necessarily a permanent, so only the rest of the
-/// condition reads.
-fn dead_permanent_conditions(line: &str) -> String {
-    if !line.contains("t was a permanent ") && !line.contains("the amount of damage dealt to it this turn is ") {
-        return line.to_string();
-    }
-    let mut out = line
-        .replace("if it was a permanent without a counter on it", "if it had no counters on it")
-        .replace("if it was a permanent without ", "if it didn't have ")
-        .replace("if it was a permanent and it ", "if it ")
-        .replace("If it was a permanent and it ", "If it ")
-        .replace("if it was a permanent and the amount", "if the amount");
-    const MARK: &str = "if the amount of damage dealt to it this turn is ";
-    if let Some(at) = out.find(MARK) {
-        let rest = &out[at + MARK.len()..];
-        if let Some((amount, tail)) = rest.split_once(" or greater")
-            && !amount.is_empty()
-            && amount.chars().all(|ch| ch.is_ascii_digit())
-        {
-            out = format!(
-                "{}if {amount} or more damage was dealt to it this turn{tail}",
-                &out[..at]
-            );
-        }
-    }
-    out
-}
-
 /// "you may your life total becomes ..." -> "you may have your life total
 /// become ...": an optional effect another object or player performs.
 fn you_may_have(line: &str) -> String {
@@ -1163,48 +1010,21 @@ fn audit_ability_line_rephrasings_r5t(line: String) -> String {
     let mut line = coin_flip_loss_branch_r5t(&line);
     // CR 702.62b: a suspended card is a card with suspend in exile with a
     // time counter on it.
-    line = line.replace(
-        "if this card is exiled and this creature has a time counter on it",
-        "if this card is suspended",
-    );
-    line = line.replace(
-        ". Put a card from among them into your hand",
-        ". Put one of them into your hand",
-    );
-    line = cast_spell_trigger_referent_r5t(&line);
+    line = line.to_string();
     line = base_pt_becomes_equal_r5t(&line);
     line = each_of_up_to_one_targets_r5t(&line);
     line = graveyard_card_has_keyword_r5t(&line);
     line = also_gains_after_target_pump_r5t(&line).unwrap_or(line);
     line = also_gain_after_group_pump_r5t(&line).unwrap_or(line);
-    // A follow-up test of the card just exiled or revealed: "If it's a land
-    // card, ..." (Kianne, The Creation of Avacyn).
-    line = line.replace(". Then if it's ", ". If it's ");
-    line = line
-        .replace(" card with kicker from ", " card with a kicker ability from ")
-        .replace(" card with cycling from ", " card with a cycling ability from ");
     line = discarded_card_mana_value_r5t(&line);
     line = chosen_name_r5t(&line);
-    line = line.replace(
-        "When you unlock this door, this enchantment ",
-        "When you unlock this door, this Room ",
-    );
-    line = line.replace("if this creature has power ", "if this creature's power is ");
-    line = negated_condition_surfaces_r5t(&line);
     line = revealed_this_way_present_r5t(&line);
-    line = line.replace("if you control five or more other ", "if you control at least five other ");
     for count in ["two", "three", "X"] {
         line = line.replace(
             &format!("up to {count} target creatures have base "),
             &format!("up to {count} target creatures each have base "),
         );
     }
-    // A granted attack/block tax: within the granted ability "you" is the
-    // creature's controller (Whipgrass Entangler).
-    line = line.replace(
-        "\"This creature source can't attack or block unless you pay ",
-        "\"This creature can't attack or block unless its controller pays ",
-    );
     line = shared_gain_keyword_list_r5t(&line);
     // CR 702.22c: losing "bands with other" for an unrestricted quality is
     // losing every such ability (Shelkin Brownie, Tolaria).
@@ -1217,63 +1037,19 @@ fn audit_ability_line_rephrasings_r5t(line: String) -> String {
             "loses banding and bands with other permanent ",
             "loses banding and all \"bands with other\" abilities ",
         );
-    // Subtypes keep their capital: "a snow Mountain", "enchanted Equipment",
-    // "that non-Wall creature"; Eldrazi is its own plural.
+    // Subtypes keep their capital: "a snow Mountain", "that non-Wall
+    // creature".
     for basic in ["Plains", "Island", "Swamp", "Mountain", "Forest"] {
         line = line.replace(
             &format!(" snow {}", basic.to_ascii_lowercase()),
             &format!(" snow {basic}"),
         );
     }
-    line = line
-        .replace("enchanted equipment", "enchanted Equipment")
-        .replace("that non-wall creature", "that non-Wall creature")
-        .replace("Eldrazis", "Eldrazi");
-    line = line
-        .replace(
-            "If the attacking player does, the attacking player draws a card.",
-            "If the player does, they draw a card.",
-        )
-        .replace(
-            "If the number of +1/+1 counters put on creatures this way is 2 or greater, you draw a card.",
-            "If you put two or more +1/+1 counters on creatures this way, draw a card.",
-        );
-    // The ability's controller discards / draws in the imperative ("Then
-    // discard a card unless ...", "If it's a creature card, draw a card");
-    // an alternative cost of the unless clause continues the sentence in
-    // lowercase ("unless you exile a historic card").
-    line = line
-        .replace(". Then you discard ", ". Then discard ")
-        .replace(" enters, you discard ", " enters, discard ")
-        .replace(", you discard your hand", ", discard your hand")
-        .replace(" card, you draw a card.", " card, draw a card.")
-        .replace("unless you Exile ", "unless you exile ")
-        .replace("unless you You ", "unless you ");
+    line = line.replace("that non-wall creature", "that non-Wall creature");
     line = absent_counter_condition_r5t(&line);
     line = aura_entry_attached_condition_r5t(&line);
-    line = line
-        .replace(
-            "if the permanent this Equipment is attached to is a permanent and the amount of combat damage dealt by the equipped creature to creature this turn is equal to 0,",
-            "if equipped creature didn't deal combat damage to a creature this turn,",
-        )
-        .replace(
-            "if the number of times this creature regenerated this turn is 1 or greater, if this creature regenerated this turn,",
-            "if this creature regenerated this turn,",
-        )
-        .replace(
-            "Then if the number of +1/+1 counters on it is equal to 4,",
-            "Then if it has exactly four +1/+1 counters on it,",
-        );
     line = looked_at_hand_choice_from_it_r5t(&line);
     line = same_player_then_draws_r5t(&line);
-    // The player just named reveals and then acts: "that player puts it
-    // into their hand" (Goblin Guide).
-    if line.contains("defending player reveals ") {
-        line = line.replace(
-            ", defending player puts it into their hand",
-            ", that player puts it into their hand",
-        );
-    }
     line
 }
 
@@ -1405,32 +1181,6 @@ fn shared_gain_keyword_list_r5t(line: &str) -> String {
     format!("{} gain {first}, {second}, and {third}{}", &line[..start], &line[end..])
 }
 
-/// Negated conditions in Oracle's words: "if it isn't being declared as an
-/// attacker" (Verity Circle), "If you're not the monarch" (Court of
-/// Vantress), "if you didn't lose life this turn" (Luminarch Ascension).
-fn negated_condition_surfaces_r5t(line: &str) -> String {
-    line.replace(
-        "if it isn't the case that it's being declared as an attacker",
-        "if it isn't being declared as an attacker",
-    )
-    .replace(
-        "If it isn't the case that you're the monarch,",
-        "If you're not the monarch,",
-    )
-    .replace(
-        "if it isn't the case that you've lost life this turn",
-        "if you didn't lose life this turn",
-    )
-    .replace(
-        "if it isn't the case that they attacked you that turn",
-        "if they didn't attack you that turn",
-    )
-    .replace(
-        "if this creature didn't attack this turn and it isn't the case that this creature came under your control this turn,",
-        "if this creature didn't attack or come under your control this turn,",
-    )
-}
-
 /// "If a creature card is revealed this way, ..." (Runo Stromkirk, Deceiver
 /// of Form): Oracle tests a card revealed by the same ability in the present
 /// tense.
@@ -1472,41 +1222,12 @@ fn coin_flip_loss_branch_r5t(line: &str) -> String {
     format!("{}. If you lose the flip, {}", &line[..at], &line[at + NEGATED.len()..])
 }
 
-/// A cast trigger's object is the spell: "If that spell's mana value is 5 or
-/// greater" (Prismari Pianist), "with that spell's mana value" (Celestial
-/// Kirin), "that spell's controller" (Tephraderm).
-fn cast_spell_trigger_referent_r5t(line: &str) -> String {
-    let Some(start) = line.find("Whenever ") else {
-        return line.to_string();
-    };
-    if start != 0 && !line[..start].ends_with("\u{2014} ") {
-        return line.to_string();
-    }
-    let head = line[start..].split(", ").next().unwrap_or_default();
-    let cast_trigger = head.contains(" cast") && head.contains(" spell");
-    if !cast_trigger && !head.contains("a spell deals damage") {
-        return line.to_string();
-    }
-    let mut out = line.replace("that object's ", "that spell's ");
-    if cast_trigger {
-        out = out.replace("with the same mana value as it", "with that spell's mana value");
-    }
-    out
-}
 
 /// "this creature's base power and toughness become equal to that
 /// creature's power and toughness": a dynamic base characteristic reads
 /// "becomes equal to" (Shape Stealer, Wall of Tombstones, PuPu UFO).
 fn base_pt_becomes_equal_r5t(line: &str) -> String {
-    let mut line = line
-        .replace(
-            "have this creature have base power and toughness equal to ",
-            "have this creature's base power and toughness become equal to ",
-        )
-        .replace(
-            "this creature has base power and toughness equal to ",
-            "this creature's base power and toughness become equal to ",
-        );
+    let mut line = line.to_string();
     for stat in ["power", "toughness"] {
         line = replace_dynamic_base_stat_r5t(
             &line,
@@ -1688,7 +1409,14 @@ fn chosen_name_r5t(line: &str) -> String {
     let head = &line[..at];
     // A later Saga chapter refers back to an earlier chapter's choice
     // ("When you next cast a spell with that name": Medomai's Prophecy).
-    if head.contains("name") || head.contains(" next cast ") || head.to_ascii_lowercase().contains("choose a ") {
+    // "Choose target creature ... a creature card with that name" (March of
+    // Burgeoning Life): the target supplies the name.
+    if head.contains("name")
+        || head.contains(" next cast ")
+        || head.to_ascii_lowercase().contains("choose a ")
+        || head.contains(" target ")
+        || head.starts_with("Choose target ")
+    {
         return line.to_string();
     }
     format!("{head}with the chosen name{}", &line[at + THAT.len()..])
@@ -1704,29 +1432,14 @@ fn audit_resync_line_rephrasings(line: String) -> String {
         let bare = format!(" damage to up to {count} target ");
         if line.contains(&bare) {
             line = line.replace(&bare, &format!(" damage to each of up to {count} target "));
-            line = line.replace(
-                " target creatures. That creature can't ",
-                " target creatures. Those creatures can't ",
-            );
         }
     }
-    // "is the chosen type in addition to its other types" (10 of 11).
-    line = line.replace(
-        " the chosen creature type in addition to ",
-        " the chosen type in addition to ",
-    );
     // Mode bullets sit inside one multi-line entry, so these act per line.
     line = line
         .split('\n')
         .map(audit_resync_mode_line)
         .collect::<Vec<_>>()
         .join("\n");
-    // Shadow of the Grave: the cycled/discarded history is a relative
-    // clause after the zone.
-    line = line.replace(
-        "all cards you cycleds or discarded this turns in your graveyard",
-        "all cards in your graveyard that you cycled or discarded this turn",
-    );
     line
 }
 

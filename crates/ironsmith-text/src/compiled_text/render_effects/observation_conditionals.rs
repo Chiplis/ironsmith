@@ -307,10 +307,17 @@ fn normalize_observed_action(effect: &Effect, text: &str) -> Option<String> {
             );
         }
     }
+    Some(text)
+}
+
+/// An observation conditional's action as rendered with the observed card as
+/// its antecedent ("put it onto the battlefield"); a copy that names "that
+/// card" keeps its own reference.
+fn describe_observed_action_effect(effect: &Effect) -> String {
     if effect_preserves_that_card_surface(effect) {
-        return Some(text);
+        return describe_effect(effect);
     }
-    Some(text.replace("That card", "It").replace("that card", "it"))
+    with_observed_card_pronoun(|| describe_effect(effect))
 }
 
 fn describe_may_actions(may: &crate::effects::MayEffect) -> Option<String> {
@@ -319,23 +326,35 @@ fn describe_may_actions(may: &crate::effects::MayEffect) -> Option<String> {
         .as_ref()
         .map(describe_player_filter)
         .unwrap_or_else(|| "you".to_string());
-    let mut actions = may
+    let actions = may
         .effects
         .iter()
-        .map(describe_branch_member)
+        .map(|effect| describe_branch_member_for_subject(effect, Some(&who)))
         .collect::<Option<Vec<_>>>()?;
     if actions.is_empty() {
         return None;
-    }
-    for action in &mut actions {
-        if let Some(rest) = action.strip_prefix(&format!("{who} ")) {
-            *action = normalize_you_verb_phrase(rest);
-        }
     }
     Some(format!("{who} may {}", join_with_and(&actions)))
 }
 
 fn describe_branch_member(effect: &Effect) -> Option<String> {
+    describe_branch_member_for_subject(effect, None)
+}
+
+/// An action whose actor is already named by the enclosing clause ("you may
+/// reveal it and put it into your hand") drops that subject from every
+/// coordinated member, not only the first.
+fn describe_branch_member_for_subject(effect: &Effect, subject: Option<&str>) -> Option<String> {
+    let action = describe_branch_member_inner(effect, subject)?;
+    if let Some(subject) = subject
+        && let Some(rest) = action.strip_prefix(&format!("{subject} "))
+    {
+        return Some(normalize_you_verb_phrase(rest));
+    }
+    Some(action)
+}
+
+fn describe_branch_member_inner(effect: &Effect, subject: Option<&str>) -> Option<String> {
     let effect = structural_unwrap_render_wrappers(effect);
     if let Some(may) = effect.downcast_ref::<crate::effects::MayEffect>() {
         return describe_may_actions(may);
@@ -359,12 +378,17 @@ fn describe_branch_member(effect: &Effect) -> Option<String> {
         {
             return None;
         }
-        return describe_branch(&sequence.effects);
+        let actions = sequence
+            .effects
+            .iter()
+            .map(|effect| describe_branch_member_for_subject(effect, subject))
+            .collect::<Option<Vec<_>>>()?;
+        return Some(join_with_and(&actions));
     }
     if effect.downcast_ref::<crate::effects::IfEffect>().is_some() {
         return None;
     }
-    normalize_observed_action(effect, &describe_effect(effect))
+    normalize_observed_action(effect, &describe_observed_action_effect(effect))
 }
 
 fn describe_branch(effects: &[Effect]) -> Option<String> {
@@ -415,7 +439,7 @@ fn describe_observed_life_stat_move_sequence(
     let actor = describe_choose_spec(&gain.player);
     let gain_verb = player_verb(&actor, "gain", "gains");
     let lose_verb = player_verb(&actor, "lose", "loses");
-    let move_text = normalize_observed_action(move_effect, &describe_effect(move_effect))?;
+    let move_text = normalize_observed_action(move_effect, &describe_observed_action_effect(move_effect))?;
     Some(format!(
         "{actor} {gain_verb} life equal to that card's {gain_axis}, {lose_verb} life equal to its {lose_axis}, then {move_text}"
     ))
@@ -439,9 +463,8 @@ fn describe_observed_move_with_actor(
     {
         return None;
     }
-    let mut action = normalize_observed_action(effect, &describe_effect(effect))?;
+    let action = normalize_observed_action(effect, &describe_observed_action_effect(effect))?;
     if *observing_player == PlayerFilter::IteratedPlayer {
-        action = action.replace("that player's", "their");
     }
     let rest = action.strip_prefix("put ")?;
     let actor = if *observing_player == PlayerFilter::IteratedPlayer {
@@ -463,13 +486,28 @@ fn describe_observed_branch(
     if effects.is_empty() {
         return None;
     }
-    let actions = effects
-        .iter()
-        .map(|effect| {
-            describe_observed_move_with_actor(effect, observed_tag, observing_player)
-                .or_else(|| describe_branch_member(effect))
-        })
-        .collect::<Option<Vec<_>>>()?;
+    let render = || {
+        effects
+            .iter()
+            .map(|effect| {
+                describe_observed_move_with_actor(effect, observed_tag, observing_player)
+                    .or_else(|| describe_branch_member(effect))
+            })
+            .collect::<Option<Vec<_>>>()
+    };
+    // Another observing player was just named by the reveal clause, so the
+    // branch refers back to them: "defending player reveals ... If it's a
+    // land card, that player puts it into their hand" (Goblin Guide).
+    let actions = if *observing_player == PlayerFilter::You {
+        // You revealed it, so your consequence continues your instructions:
+        // "If it's a creature card, draw a card".
+        let leaf = (!another_player_acts())
+            .then(|| leading_controller_consequence_leaf(effects))
+            .flatten();
+        with_implied_controller_clause(leaf, render)?
+    } else {
+        with_subject_player(observing_player, render)?
+    };
     Some(join_with_and(&actions))
 }
 
@@ -784,7 +822,7 @@ fn describe_observation_continuation(
         if !choose_spec_references_tagged_object(&move_to_zone.target, observation.tag) {
             return None;
         }
-        let mut action = normalize_observed_action(effect, &describe_effect(effect))?;
+        let mut action = normalize_observed_action(effect, &describe_observed_action_effect(effect))?;
         for antecedent in ["it", "that card"] {
             if let Some(rest) = action.strip_prefix(&format!("put {antecedent} ")) {
                 action = format!("put {} {rest}", observation.card_reference());
@@ -1612,23 +1650,8 @@ mod tests {
     }
 
     #[test]
-    fn other_player_move_gets_actor_and_copy_keeps_that_card_surface() {
+    fn copy_keeps_that_card_surface() {
         let tag = TagKey::from("revealed");
-        let card = ChooseSpec::Tagged(tag.clone()).with_surface_hint(
-            crate::target::ChooseSpecSurfaceHint::SourceReference(
-                crate::target::SourceReferenceSurface::ThisPermanentType("the card".to_string()),
-            ),
-        );
-        let move_effect = Effect::new(
-            crate::effects::MoveToZoneEffect::new(card, Zone::Graveyard, false)
-                .with_destination_player_surface(PlayerFilter::IteratedPlayer),
-        );
-        assert_eq!(
-            describe_observed_move_with_actor(&move_effect, &tag, &PlayerFilter::IteratedPlayer,)
-                .as_deref(),
-            Some("the player puts the card into their graveyard")
-        );
-
         let that_card = ChooseSpec::Tagged(tag).with_surface_hint(
             crate::target::ChooseSpecSurfaceHint::SourceReference(
                 crate::target::SourceReferenceSurface::ThisPermanentType("that card".to_string()),

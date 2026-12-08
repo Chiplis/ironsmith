@@ -9,6 +9,26 @@
 use super::*;
 use ironsmith_core::StaticAbilityPayload as P;
 
+std::thread_local! {
+    /// Set while a static ability granted to another object is read: its
+    /// "you" is that object's controller, which Oracle names "its
+    /// controller" (Whipgrass Entangler).
+    static GRANTED_TO_RECIPIENT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Read `render` as a static ability granted to another object (see
+/// [`GRANTED_TO_RECIPIENT`]).
+pub(crate) fn with_granted_recipient<R>(render: impl FnOnce() -> R) -> R {
+    struct Restore(bool);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            GRANTED_TO_RECIPIENT.with(|cell| cell.set(self.0));
+        }
+    }
+    let _restore = Restore(GRANTED_TO_RECIPIENT.with(|cell| cell.replace(true)));
+    render()
+}
+
 /// Compact structural reading of a nested value without an English reader.
 fn sr(value: &dyn std::fmt::Debug) -> String {
     ironsmith_core::semantic_audit::structural_reading(value, &[])
@@ -86,14 +106,65 @@ fn times(count: u32) -> String {
     }
 }
 
+/// The trailing gate of a conditional static rule: "as long as C"; "unless
+/// C" for a negation with no wording of its own; "during turns other than
+/// yours" for a negated "it's your turn"; and the threshold count reads as
+/// the cards present ("there are seven or more cards in your graveyard").
+fn static_condition_clause(condition: &crate::ConditionExpr) -> String {
+    use crate::ConditionExpr as C;
+    match condition {
+        C::Not(inner) if matches!(inner.as_ref(), C::YourTurn) => {
+            "during turns other than yours".to_string()
+        }
+        // "This creature can't attack during extra turns" (Medomai the
+        // Ageless): a gate on the turn's kind is a time window.
+        C::CurrentTurnIsExtra => "during extra turns".to_string(),
+        C::ValueComparison {
+            left: crate::effect::Value::CardsInGraveyard(PlayerFilter::You),
+            operator: crate::effect::ValueComparisonOperator::GreaterThanOrEqual,
+            right: crate::effect::Value::Fixed(count),
+        } if *count > 0 => format!(
+            "as long as there are {} or more cards in your graveyard",
+            small_number_word(*count as u32).unwrap_or_else(|| count.to_string())
+        ),
+        // "unless it has an even number of counters on it" (Sab-Sunen): a
+        // gate on the source's own counter parity is a positive "unless".
+        C::Not(inner)
+            if matches!(inner.as_ref(), C::SourceMatches(filter) if filter.total_counters_parity.is_some()) =>
+        {
+            format!("unless {}", describe_condition(inner))
+        }
+        // "doesn't untap ... unless that player is the monarch" (Fall from
+        // Favor): a gate on holding the monarchy reads as a positive "unless".
+        C::Not(inner) if matches!(inner.as_ref(), C::PlayerIsMonarch { .. }) => {
+            format!("unless {}", describe_condition(inner))
+        }
+        C::Not(inner) => {
+            let positive = describe_condition(inner);
+            let negated = describe_condition(condition);
+            if negated == format!("it isn't the case that {positive}") {
+                format!("unless {positive}")
+            } else {
+                format!("as long as {negated}")
+            }
+        }
+        _ => format!(
+            "as long as {}",
+            super::normalize_common::with_perfect_history_conditions(|| describe_condition(condition))
+        ),
+    }
+}
+
 /// A damage source filter: with no zone it matches spells as well as
 /// permanents, so its noun is "source" ("a red source you control").
 fn damage_source_objects(source: &ObjectFilter) -> String {
-    let description = objects(source);
+    if source.is_source_only() {
+        return event_object(source);
+    }
     let description = if source.zone.is_none() {
-        description.replacen("permanent", "source", 1)
+        source.description_with_default_noun("source")
     } else {
-        description
+        objects(source)
     };
     // "a Giant source you control" (Calamity Bearer): a subtype-only dealer
     // in no zone is any source of that subtype.
@@ -167,7 +238,7 @@ fn value_words(value: &crate::effect::Value) -> String {
 
 fn damaged_by_subject(source: &ironsmith_core::DamagedBySource) -> &'static str {
     match source {
-        ironsmith_core::DamagedBySource::ThisCreature => "this source",
+        ironsmith_core::DamagedBySource::ThisCreature => this_src(),
         ironsmith_core::DamagedBySource::EquippedCreature => "equipped creature",
         ironsmith_core::DamagedBySource::EnchantedCreature => "enchanted creature",
     }
@@ -225,6 +296,9 @@ fn ability_model(ability: &AbilityModel) -> String {
 fn ability_model_for_recipient(ability: &AbilityModel, recipient: &ObjectFilter) -> String {
     let runtime = crate::static_abilities::StaticAbilityModelInterpreter::ability_from_model(ability);
     let subject = super::render_effects::granted_ability_self_subject_for_filter(recipient);
+    // The granted ability's self-references name its recipient, not the
+    // granting card.
+    let _recipient = ironsmith_core::filter_model::SourceSelfReferenceScope::install(subject);
     let text = super::render_effects::describe_inline_ability_with_self_subject(&runtime, subject);
     let text = super::render_effects::normalize_ability_self_reference_surface(&text, subject);
     let text = text.trim().trim_end_matches('.');
@@ -248,7 +322,10 @@ fn enter_as_copy(spec: &ironsmith_core::EnterAsCopyAsEntersSpec<
     let source = if spec.copy_source_self {
         "itself".to_string()
     } else if spec.copy_source_enchanted {
-        "enchanted permanent".to_string()
+        format!(
+            "enchanted {}",
+            ironsmith_core::filter_model::enchanted_object_noun().as_deref().unwrap_or("permanent")
+        )
     } else if spec.filter.zone == Some(Zone::Battlefield) && spec.filter.controller.is_none() {
         // "any creature on the battlefield": no controller restriction.
         format!("any {} on the battlefield", strip_indefinite_article(&objects(&spec.filter)))
@@ -261,7 +338,7 @@ fn enter_as_copy(spec: &ironsmith_core::EnterAsCopyAsEntersSpec<
     // "Creatures you control enter as a copy of this creature" (Essence of
     // the Wild): the entering objects are the affected ones, not the source.
     let source = match (&spec.affected_filter, spec.copy_source_self) {
-        (Some(_), true) => "this source".to_string(),
+        (Some(_), true) => this_src().to_string(),
         _ => source,
     };
     let mut text = if let Some(affected) = &spec.affected_filter {
@@ -277,15 +354,15 @@ fn enter_as_copy(spec: &ironsmith_core::EnterAsCopyAsEntersSpec<
         // with a number of additional +1/+1 counters on it equal to the power
         // of the other card."
         format!(
-            "As this source enters, {}exile two {}. If you do, it enters{tapped} as a copy of one of those cards with a number of additional {} counters on it equal to the power of the other card",
+            "As {this_src} enters, {}exile two {}. If you do, it enters{tapped} as a copy of one of those cards with a number of additional {} counters on it equal to the power of the other card",
             if spec.may { "you may " } else { "" },
             pluralize_relative_object_phrase(strip_indefinite_article(&objects(&spec.filter))),
             describe_counter_type(pair.counter_type)
-        )
+        , this_src = this_src())
     } else if spec.may {
-        format!("You may have this source enter{tapped} as a copy of {source}")
+        format!("You may have {this_src} enter{tapped} as a copy of {source}", this_src = this_src())
     } else {
-        format!("This source enters{tapped} as a copy of {source}")
+        format!("{cap_this_src} enters{tapped} as a copy of {source}", cap_this_src = cap_this_src())
     };
     // "As this artifact enters, you may have it become a copy of any
     // creature on the battlefield until end of turn" (Cursed Mirror): a
@@ -295,9 +372,9 @@ fn enter_as_copy(spec: &ironsmith_core::EnterAsCopyAsEntersSpec<
         && spec.linked_exile_pair.is_none();
     if copy_until_end_of_turn {
         text = if spec.may {
-            format!("As this source enters, you may have it become a copy of {source}{tapped} until end of turn")
+            format!("As {this_src} enters, you may have it become a copy of {source}{tapped} until end of turn", this_src = this_src())
         } else {
-            format!("As this source enters, it becomes a copy of {source}{tapped} until end of turn")
+            format!("As {this_src} enters, it becomes a copy of {source}{tapped} until end of turn", this_src = this_src())
         };
     }
     let mut exceptions = Vec::new();
@@ -608,7 +685,7 @@ fn cant_attack_unless(
             ),
         }),
     };
-    format!("This source can't {verb} unless {clause}")
+    format!("{cap_this_src} can't {verb} unless {clause}", cap_this_src = cap_this_src())
 }
 
 /// "When you do, ..." for a reflexive trigger linked to an optional action.
@@ -960,7 +1037,63 @@ fn multiple(factor: u32) -> String {
 
 /// "an artifact or creature entering": a trigger event as the subject of
 /// "causes ... to trigger".
+/// The replacing draw of a life-gain replacement, read as yours: the
+/// replaced gainer ("that player") is you.
+fn replaced_gainers_own_draw(replacement_effects: &[Effect]) -> Option<Vec<Effect>> {
+    let [only] = replacement_effects else {
+        return None;
+    };
+    let draw = only.downcast_ref::<crate::effects::DrawCardsEffect>()?;
+    if draw.player != PlayerFilter::IteratedPlayer {
+        return None;
+    }
+    let mut own_draw = draw.clone();
+    own_draw.player = PlayerFilter::You;
+    Some(vec![Effect::new(own_draw)])
+}
+
+/// The plural objects and joined gerunds of an any-of trigger whose arms
+/// are each an entering or dying event of the same objects: ("creatures",
+/// "entering or dying").
+fn shared_subject_zone_change_gerunds(trigger: &crate::triggers::Trigger) -> Option<(String, String)> {
+    use crate::triggers::zone_changes::{PlayerRelation, ZonePattern};
+    let any_of = trigger.downcast_ref::<crate::triggers::OrTrigger>()?;
+    if any_of.triggers.len() < 2 {
+        return None;
+    }
+    let mut shared: Option<&ObjectFilter> = None;
+    let mut gerunds = Vec::new();
+    for arm in &any_of.triggers {
+        let zone_change = arm.downcast_ref::<crate::triggers::ZoneChangeTrigger>()?;
+        if zone_change.this_object
+            || zone_change.cause_filter.is_some()
+            || zone_change.player != PlayerRelation::Any
+            || zone_change.during_turn.is_some()
+            || shared.is_some_and(|filter| *filter != zone_change.object_filter)
+        {
+            return None;
+        }
+        shared = Some(&zone_change.object_filter);
+        gerunds.push(match (&zone_change.from, &zone_change.to) {
+            (_, ZonePattern::Specific(Zone::Battlefield)) => "entering",
+            (ZonePattern::Specific(Zone::Battlefield), ZonePattern::Specific(Zone::Graveyard)) => "dying",
+            _ => return None,
+        });
+    }
+    let mut objects_filter = shared?.clone();
+    objects_filter.zone = None;
+    let nouns = pluralize_noun_phrase(strip_indefinite_article(&objects(&objects_filter)));
+    Some((nouns, gerunds.join(" or ")))
+}
+
 fn trigger_gerund(trigger: &crate::triggers::Trigger) -> String {
+    // "turning a face-down permanent face up" (Panoptic Projektor): the
+    // turning is the event, its object the gerund's object.
+    if let Some(face_up) = trigger.downcast_ref::<crate::triggers::PermanentTurnedFaceUpTrigger>()
+        && face_up.player.is_none()
+    {
+        return format!("turning {} face up", with_indefinite_article(&objects(&face_up.filter)));
+    }
     let text = trigger.display();
     let event = ["Whenever ", "When ", "At "]
         .iter()
@@ -978,7 +1111,7 @@ fn trigger_gerund(trigger: &crate::triggers::Trigger) -> String {
             other => format!("{}ing", other.trim_end_matches('s')),
         };
     }
-    words.join(" ").replacen("entering the battlefield", "entering", 1)
+    words.join(" ")
 }
 
 /// "Creatures your opponents control with hexproof can be the targets of
@@ -1268,17 +1401,17 @@ fn die_roll_adjustment(adjustment: &ironsmith_core::static_ability_model::DieRol
     }
     if let Some(counter) = &adjustment.source_counter_cost {
         costs.push(format!(
-            "remove {} from this source",
+            "remove {} from {this_src}",
             with_indefinite_article(&format!("{} counter", describe_counter_type(*counter)))
-        ));
+        , this_src = this_src()));
     }
     let cost = costs.join(" and ");
     let once = if adjustment.once_each_turn { ". Do this only once each turn" } else { "" };
     let mut text = if adjustment.exchange_with_source_base_pt {
         format!(
-            "If {who} would roll one or more {sides}dice, instead {} them and {who} may exchange one result with this source's base power or base toughness",
+            "If {who} would roll one or more {sides}dice, instead {} them and {who} may exchange one result with {this_src}'s base power or base toughness",
             if you { "roll" } else { "they roll" }
-        )
+        , this_src = this_src())
     } else if adjustment.reroll {
         let pay = if cost.is_empty() { String::new() } else { format!("{cost} to ") };
         format!(
@@ -1328,7 +1461,7 @@ fn copy_static_ability_variants(spec: &ironsmith_core::CopyStaticAbilityVariants
         names
     };
     let Some((first, rest)) = names.split_first() else {
-        return format!("This source has no static abilities of {}", objects(&spec.filter));
+        return format!("{cap_this_src} has no static abilities of {}", objects(&spec.filter), cap_this_src = cap_this_src());
     };
     let holder = with_indefinite_article(&objects(&spec.filter));
     let first_quality = if first == "protection from any color" { "protection from a color" } else { first.as_str() };
@@ -1354,8 +1487,8 @@ fn copy_static_ability_variants(spec: &ironsmith_core::CopyStaticAbilityVariants
         })
         .flatten();
     let mut text = match opponent_holder {
-        Some(clause) => format!("As long as {clause}, this source has {first}"),
-        None => format!("As long as {holder} has {first_quality}, this source has {first}"),
+        Some(clause) => format!("As long as {clause}, {this_src} has {first}", this_src = this_src()),
+        None => format!("As long as {holder} has {first_quality}, {this_src} has {first}", this_src = this_src()),
     };
     if !rest.is_empty() {
         let list = match rest.len() {
@@ -1407,6 +1540,22 @@ fn zone_phrase(zone: &Zone) -> &'static str {
         Zone::Stack => "the stack",
         other => other.name(),
     }
+}
+
+/// The object an event names: the bare source is the card's own subject
+/// ("If this creature would die"), anything else an indefinite object.
+fn event_object(filter: &ObjectFilter) -> String {
+    let mut anywhere = filter.clone();
+    anywhere.zone = None;
+    // A by-name or bare self-reference names the card's own kind; a written
+    // "this permanent" keeps its own words (granted abilities, Pulmonic Sliver).
+    if anywhere.is_source_only()
+        && !matches!(&filter.source_surface,
+            Some(ironsmith_core::SourceReferenceSurface::ThisPermanentType(noun)) if noun.split_whitespace().count() > 1)
+    {
+        return ironsmith_core::filter_model::this_src().to_string();
+    }
+    article(&objects(filter))
 }
 
 /// An object phrase with an article unless it already has a determiner.
@@ -1471,7 +1620,7 @@ fn replaced_event(event: &ironsmith_core::ReplacedEventSpec) -> String {
                 );
             }
             let self_reference = object.source;
-            let object = article(&objects(object));
+            let object = event_object(object);
             match (from, to) {
                 (None, Some(Zone::Battlefield)) => format!("{object} would enter the battlefield"),
                 // CR 700.4: only a creature dies; another named permanent kind
@@ -1508,7 +1657,7 @@ fn replaced_event(event: &ironsmith_core::ReplacedEventSpec) -> String {
         E::LifeReducedToZeroOrLess { player: who } => {
             format!("{} life total would be reduced to 0 or less", possessive(who))
         }
-        E::SourceDestructionRegenerates => "this source would be destroyed".to_string(),
+        E::SourceDestructionRegenerates => format!("{this_src} would be destroyed", this_src = this_src()).to_string(),
         // "If you would pay life while your library has at least that many
         // cards in it" (Ashiok, Wicked Manipulator).
         E::LifePayment { player: who, require_library_capacity } => format!(
@@ -1673,6 +1822,37 @@ fn or_list(options: &[String]) -> String {
 
 /// The structural audit reading of a static payload, or `None` when this
 /// family has no reader (the engine display then reports it explicitly).
+/// "If damage would be dealt to this creature, prevent that damage. Put a
+/// -1/-1 counter on this creature for each 1 damage prevented this way."
+/// (Phyrexian Hydra): all damage to the source is prevented and the follow-up
+/// puts one counter on the source per prevented point.
+fn prevent_all_damage_to_self_counter_follow_up(
+    spec: &ironsmith_core::StaticDamagePreventionFollowUp<crate::effect::Effect>,
+) -> Option<String> {
+    if spec.source_filter != ObjectFilter::default()
+        || spec.target_player_filter.is_some()
+        || !spec.target_object_filter.as_ref().is_some_and(ObjectFilter::is_source_only)
+        || spec.combat_only
+        || spec.noncombat_only
+        || spec.damage_source_tag.is_some()
+        || !matches!(spec.amount_basis, ironsmith_core::PreventionFollowUpAmount::Prevented)
+    {
+        return None;
+    }
+    let [put_effect] = spec.effects.as_slice() else { return None };
+    let put = put_effect.downcast_ref::<crate::effects::PutCountersEffect>()?;
+    if !matches!(put.target.base(), crate::target::ChooseSpec::Source)
+        || !matches!(put.amount.unhinted(), Value::EventValue(EventValueSpec::Amount))
+    {
+        return None;
+    }
+    Some(format!(
+        "If damage would be dealt to {this_perm}, prevent that damage. Put a {} counter on {this_perm} for each 1 damage prevented this way",
+        describe_counter_type(put.counter_type),
+        this_perm = this_perm()
+    ))
+}
+
 pub(crate) fn audit_payload_reading(
     model: &crate::static_abilities::CompiledStaticAbility,
 ) -> Option<String> {
@@ -1769,7 +1949,10 @@ pub(crate) fn audit_payload_reading(
                 {
                     return milled;
                 }
-                let display = grant.display();
+                // A permission is a standing gate: your own turn history
+                // reads in the perfect ("as long as you've rolled a 6 this
+                // turn", Eelectrocute).
+                let display = super::normalize_common::with_perfect_history_conditions(|| grant.display());
                 // A play permission with no prose reading reads from its
                 // typed origin, filter, beneficiary and use limit.
                 if display.ends_with(" have play from zone") {
@@ -1966,7 +2149,7 @@ pub(crate) fn audit_payload_reading(
                 .join(" and ")
         ),
         P::None if model.id == Some(crate::static_abilities::StaticAbilityId::StaticEffectsContinueUntilEndOfTurnAfterLeaving) =>
-            "If this permanent leaves the battlefield, its static effects continue until end of turn".to_string(),
+            format!("If {this_perm} leaves the battlefield, its static effects continue until end of turn", this_perm = this_perm()).to_string(),
         P::None if matches!(model.id, Some(
             crate::static_abilities::StaticAbilityId::DraftRuleText
             | crate::static_abilities::StaticAbilityId::KeywordMarker
@@ -2015,16 +2198,22 @@ pub(crate) fn audit_payload_reading(
                     bare.controller = None;
                     bare == ObjectFilter::default()
                 };
+                // The damage history reads its controller at the time, in
+                // the past: "a source you controlled".
                 let damager_noun = if any_source {
-                    objects(&source).replacen("permanent", "source", 1)
+                    match &source.controller {
+                        Some(PlayerFilter::You) => "source you controlled".to_string(),
+                        Some(player) => {
+                            format!("source {} controlled", describe_player_filter(player))
+                        }
+                        None => "source".to_string(),
+                    }
                 } else {
                     objects(&source)
                 };
                 subject.push_str(&format!(
                     " dealt damage this turn by {}",
                     with_indefinite_article(&damager_noun)
-                        .replace(" you control", " you controlled")
-                        .replace(" an opponent controls", " an opponent controlled")
                 ));
             }
             let mut text = format!("If {subject} would die, exile it instead");
@@ -2063,16 +2252,16 @@ pub(crate) fn audit_payload_reading(
                     .collect::<Vec<_>>();
                 withs.push(counters);
                 return Some(format!(
-                    "If {}, this source enters with {}, where X is {where_x}",
+                    "If {}, {this_src} enters with {}, where X is {where_x}",
                     describe_condition(condition),
                     withs.join(" and with ")
-                ));
+                , this_src = this_src()));
             }
             // "This creature escapes with ..." is the escape-only entry.
             let mut text = if matches!(condition, crate::ConditionExpr::ThisSpellEscaped) {
-                format!("This source escapes with {counters}")
+                format!("{cap_this_src} escapes with {counters}", cap_this_src = cap_this_src())
             } else {
-                format!("If {}, this source enters with {counters}", describe_condition(condition))
+                format!("If {}, {this_src} enters with {counters}", describe_condition(condition), this_src = this_src())
             };
             for ability in added_abilities {
                 text.push_str(&format!(" and with {}", ability_model(ability)));
@@ -2081,21 +2270,21 @@ pub(crate) fn audit_payload_reading(
         }
         P::ExertAttack { only_if_not_exerted_this_turn, linked_trigger, .. } => {
             let mut text = format!(
-                "You may exert this source as it attacks{}",
+                "You may exert {this_src} as it attacks{}",
                 if *only_if_not_exerted_this_turn { " if it wasn't exerted this turn" } else { "" }
-            );
+            , this_src = this_src());
             if let Some(trigger) = linked_trigger {
                 text.push_str(&format!(". {}", when_you_do(trigger)));
             }
             text
         }
         P::EnlistAttack { linked_trigger, .. } => format!(
-            "As this source attacks, you may tap a nonattacking creature you control without summoning sickness. {}",
+            "As {this_src} attacks, you may tap a nonattacking creature you control without summoning sickness. {}",
             when_you_do(linked_trigger)
-        ),
+        , this_src = this_src()),
         P::AttackCost { attackers, covers_planeswalkers, cost, planeswalkers_only, .. } => format!(
             "{} can't attack {} unless {} {}{}",
-            if attackers.source { "This source".to_string() } else { set_subject(attackers).0 },
+            if attackers.source { cap_this_src() } else { set_subject(attackers).0 },
             if *planeswalkers_only {
                 "planeswalkers you control"
             } else if *covers_planeswalkers {
@@ -2136,7 +2325,7 @@ pub(crate) fn audit_payload_reading(
             blockers, blocker_is_attached_to_source, attackers, cost, also_attack_cost, attack_only, ..
         } => {
             let subject = if blockers.source {
-                "this source".to_string()
+                this_src().to_string()
             } else if *blocker_is_attached_to_source {
                 format!("{} this is attached to", objects(blockers))
             } else {
@@ -2192,11 +2381,35 @@ pub(crate) fn audit_payload_reading(
                     ));
                 }
             }
+            // A life payment is the object of "pays" ("unless its controller
+            // pays 1 life"; Heat Wave), not its own "Pay ..." instruction.
+            let payment = match cost.kind() {
+                ironsmith_core::TotalCostKind::All(costs)
+                    if costs.iter().any(|component| component.life_amount().is_some()) =>
+                {
+                    costs
+                        .iter()
+                        .map(|component| {
+                            component
+                                .life_amount()
+                                .map(|life| format!("{life} life"))
+                                .or_else(|| component.mana_cost_ref().map(|mana| mana.to_oracle()))
+                        })
+                        .collect::<Option<Vec<_>>>()
+                        .map(|parts| parts.join(" and "))
+                }
+                _ => None,
+            }
+            .unwrap_or_else(|| cost.display());
             format!(
                 "{} can't {action} unless {} {}",
                 capitalize_first(&subject),
-                if blockers.source { "you pay" } else { "its controller pays" },
-                cost.display()
+                if blockers.source && !GRANTED_TO_RECIPIENT.with(std::cell::Cell::get) {
+                    "you pay"
+                } else {
+                    "its controller pays"
+                },
+                payment
             )
         }
         P::EntersWithCounterChoice { counter_types, count, condition, kinds, .. } => {
@@ -2214,9 +2427,9 @@ pub(crate) fn audit_payload_reading(
                 format!("your choice of {}", or_list(&choices))
             };
             match condition {
-                Some(crate::ConditionExpr::ThisSpellEscaped) => format!("This source escapes with {choice} on it"),
-                Some(condition) => format!("If {}, this source enters with {choice} on it", describe_condition(condition)),
-                None => format!("This source enters with {choice} on it"),
+                Some(crate::ConditionExpr::ThisSpellEscaped) => format!("{cap_this_src} escapes with {choice} on it", cap_this_src = cap_this_src()),
+                Some(condition) => format!("If {}, {this_src} enters with {choice} on it", describe_condition(condition), this_src = this_src()),
+                None => format!("{cap_this_src} enters with {choice} on it", cap_this_src = cap_this_src()),
             }
         }
         // "If you would put one or more counters on a creature you control
@@ -2255,14 +2468,14 @@ pub(crate) fn audit_payload_reading(
             pluralize_relative_object_phrase(strip_indefinite_article(&objects(filter)))
         ),
         P::ChooseBasicLandTypesAsEnters { count, .. } => format!(
-            "As this permanent enters, choose {} basic land types",
+            "As {this_perm} enters, choose {} basic land types",
             count_words(*count)
-        ),
+        , this_perm = this_perm()),
         P::CountersRemainAcrossZoneChanges { excluded_destinations, .. } => {
             // "Counters remain on Skullbriar as it moves to any zone other
             // than a player's hand or library."
             if excluded_destinations.is_empty() {
-                "Counters on this permanent remain on it as it changes zones".to_string()
+                format!("Counters on {this_perm} remain on it as it changes zones", this_perm = this_perm()).to_string()
             } else {
                 let zones = excluded_destinations
                     .iter()
@@ -2272,9 +2485,9 @@ pub(crate) fn audit_payload_reading(
                     })
                     .collect::<Vec<_>>();
                 format!(
-                    "Counters remain on this permanent as it moves to any zone other than a player's {}",
+                    "Counters remain on {this_perm} as it moves to any zone other than a player's {}",
                     zones.join(" or ")
-                )
+                , this_perm = this_perm())
             }
         }
         P::TriggerClassEventChoice { class, official_keyword, event, sources, include_event_source, destination_subject, maximum, optional, automatic, caused_by_event } => {
@@ -2286,24 +2499,24 @@ pub(crate) fn audit_payload_reading(
         }
         P::IntrinsicImmediateAction { cost, timing, source_zone, player: actor, condition, shared_turn_group, effects: program, once } => {
             let timing = match timing {
-                ironsmith_core::static_ability_model::ImmediateActionTiming::Priority => "Any time you have priority",
-                ironsmith_core::static_ability_model::ImmediateActionTiming::Sorcery => "Any time you could cast a sorcery",
-                ironsmith_core::static_ability_model::ImmediateActionTiming::Attacking => "Any time you have priority and this permanent is attacking",
+                ironsmith_core::static_ability_model::ImmediateActionTiming::Priority => "Any time you have priority".to_string(),
+                ironsmith_core::static_ability_model::ImmediateActionTiming::Sorcery => "Any time you could cast a sorcery".to_string(),
+                ironsmith_core::static_ability_model::ImmediateActionTiming::Attacking => format!("Any time you have priority and {this_perm} is attacking", this_perm = this_perm()),
             };
             let zone = if *source_zone == Zone::Battlefield { String::new() }
                 else { format!(" Take this action only while this card is in your {}.", source_zone.name()) };
             let pronoun = if *actor == PlayerFilter::You { "you" } else { "they" };
             let actor = if *actor == PlayerFilter::You { "you".to_string() } else { player(actor) };
             let condition = condition.as_ref().map(|condition| format!(" Take this action only if {}.", describe_condition(condition))).unwrap_or_default();
-            let group = shared_turn_group.as_ref().map(|group| format!(" Actions of this permanent in group \"{group}\" share one use each turn.")).unwrap_or_default();
+            let group = shared_turn_group.as_ref().map(|group| format!(" Actions of {this_perm} in group \"{group}\" share one use each turn.", this_perm = this_perm())).unwrap_or_default();
             format!("{timing}, {actor} may pay {} to take a special action. If {pronoun} do, {}.{}{zone}{condition}{group}",
                 cost.display(), lowercase_first(&effects(program)),
                 if *once { " Take this action only once." } else { "" })
         }
         P::AnyPlayerMayPayManaToIgnoreSourceEffectUntilEndOfTurn { cost, .. } => format!(
-            "Any player may pay {} to ignore this permanent's effect until end of turn",
+            "Any player may pay {} to ignore {this_perm}'s effect until end of turn",
             cost.to_oracle()
-        ),
+        , this_perm = this_perm()),
         P::Companion(condition) => if model.id == Some(ironsmith_core::StaticAbilityId::Companion) {
             format!("Companion \u{2014} {}", companion_condition(condition))
         } else {
@@ -2321,7 +2534,7 @@ pub(crate) fn audit_payload_reading(
                 && !spec.exclude_loyalty_abilities =>
         {
             let mut text =
-                "This source has each activated ability of the exiled cards used to craft it".to_string();
+                format!("{cap_this_src} has each activated ability of the exiled cards used to craft it", cap_this_src = cap_this_src()).to_string();
             if spec.force_once_each_turn {
                 text.push_str(". You may activate each of those abilities only once each turn");
             }
@@ -2336,15 +2549,30 @@ pub(crate) fn audit_payload_reading(
             });
             let mut text = if chosen_object {
                 format!(
-                    "This source has all {}abilities of {}",
+                    "{cap_this_src} has all {}abilities of {}",
                     if spec.only_loyalty { "loyalty " } else { "activated " },
                     objects(&spec.filter)
-                )
+                , cap_this_src = cap_this_src())
             } else {
-                format!(
-                    "This source has all {}abilities of all {}",
-                    if spec.only_loyalty { "loyalty " } else { "activated " },
+                // "all creatures your opponents control" (Drana and Linvala).
+                let all = describe_plural_card_type_set(&spec.filter).unwrap_or_else(|| {
                     pluralize_relative_object_phrase(strip_indefinite_article(&objects(&spec.filter)))
+                });
+                // A name exclusion restricts the set, so it isn't "all" of
+                // them: "abilities of creatures ... that don't have the same
+                // name as this creature" (Marvin, Murderous Mimic).
+                let quantifier = if spec.exclude_source_name
+                    && spec.counter.is_none()
+                    && !spec.only_loyalty
+                {
+                    ""
+                } else {
+                    "all "
+                };
+                format!(
+                    "{cap_this_src} has all {}abilities of {quantifier}{all}",
+                    if spec.only_loyalty { "loyalty " } else { "activated " },
+                    cap_this_src = cap_this_src()
                 )
             };
             // The filter's own counter requirement already reads "with cage
@@ -2356,8 +2584,7 @@ pub(crate) fn audit_payload_reading(
             }
             // Excluding this object's name already excludes this object.
             if spec.exclude_source_name && spec.counter.is_none() && !spec.only_loyalty {
-                text = text.replacen(" abilities of all ", " abilities of ", 1);
-                text.push_str(" that don't have the same name as this source");
+                text.push_str(&format!(" that don't have the same name as {this_src}", this_src = this_src()));
             } else if spec.exclude_source_name {
                 text.push_str(" except those with this object's name");
             }
@@ -2481,21 +2708,21 @@ pub(crate) fn audit_payload_reading(
             }
         ),
         P::ControlAttachedPermanent(_) => "You control the permanent this is attached to".into(),
-        P::ChooseBasicLandTypeAsEnters(_) => "As this permanent enters, choose a basic land type".into(),
-        P::ChooseLandTypeAsEnters(_) => "As this permanent enters, choose a land type".into(),
-        P::ChooseCreatureTypeAsEnters(_) => "As this permanent enters, choose a creature type".into(),
-        P::EnchantedLandIsChosenType(_) => "The land this is attached to is the chosen land type".into(),
-        P::SourceLandIsChosenType(_) => "This land is the chosen land type".into(),
+        P::ChooseBasicLandTypeAsEnters(_) => format!("As {this_perm} enters, choose a basic land type", this_perm = this_perm()).into(),
+        P::ChooseLandTypeAsEnters(_) => format!("As {this_perm} enters, choose a land type", this_perm = this_perm()).into(),
+        P::ChooseCreatureTypeAsEnters(_) => format!("As {this_perm} enters, choose a creature type", this_perm = this_perm()).into(),
+        P::EnchantedLandIsChosenType(_) => "The land this is attached to is the chosen type".into(),
+        P::SourceLandIsChosenType(_) => "This land is the chosen type".into(),
         P::AttachedIsCopyOfChosenObject(_) => {
             "The permanent this is attached to is a copy of the chosen object".into()
         }
         P::AdditionalSpellTargets { filter, amount } => format!("As you choose targets for {}, choose up to {amount} additional targets",objects(filter)),
         P::AttachedIsCopyOfSource { retain_original_types } => {
             let tail = if *retain_original_types { " except for its card types, supertypes, and subtypes" } else { "" };
-            format!("The permanent this is attached to is a copy of this permanent{tail}")
+            format!("The permanent this is attached to is a copy of {this_perm}{tail}", this_perm = this_perm())
         }
-        P::NoteLifeTotalAsEnters(_) => "As this permanent enters, note your life total".into(),
-        P::DiscardHandAsEnters(_) => "As this permanent enters, discard your hand".into(),
+        P::NoteLifeTotalAsEnters(_) => format!("As {this_perm} enters, note your life total", this_perm = this_perm()).into(),
+        P::DiscardHandAsEnters(_) => format!("As {this_perm} enters, discard your hand", this_perm = this_perm()).into(),
         P::Enchant(filter) => format!("Enchant {}", describe_enchant_filter(filter)),
         P::FlashIfTargetsMatching(filter) => format!(
             "You may cast this spell as though it had flash if it targets {}",
@@ -2520,14 +2747,18 @@ pub(crate) fn audit_payload_reading(
                 } else {
                     set_subject(filter)
                 };
-            format!(
-                "{subject} {is} the chosen creature type{}",
-                if *replace_existing { String::new() } else { format!(" in addition to {its} other types") }
-            )
+            // An added type reads "the chosen type in addition to its other
+            // types" (Metallic Mimic); a replacing one names its kind
+            // ("are the chosen creature type", Conspiracy).
+            if *replace_existing {
+                format!("{subject} {is} the chosen creature type")
+            } else {
+                format!("{subject} {is} the chosen type in addition to {its} other types")
+            }
         }
         P::AddChosenBasicLandType { filter, .. } => {
             let (subject, is, its) = set_subject(filter);
-            format!("{subject} {is} the chosen basic land type in addition to {its} other types")
+            format!("{subject} {is} the chosen type in addition to {its} other types")
         }
         P::SourceHasAbilityStickerAbilitiesOf { filter, .. } => format!(
             "This has the abilities of ability stickers on {}",
@@ -2580,6 +2811,14 @@ pub(crate) fn audit_payload_reading(
                 format!("abilities of {}", pluralize_relative_object_phrase(&strip_indefinite_article(&objects(filter))))
             });
             match event_matcher {
+                // "Creatures entering or dying don't cause abilities to
+                // trigger" (Hushbringer): every arm of the trigger is a zone
+                // change of the same objects, read as one plural subject with
+                // its gerunds.
+                Some(trigger) if shared_subject_zone_change_gerunds(trigger).is_some() => {
+                    let (nouns, gerunds) = shared_subject_zone_change_gerunds(trigger).unwrap_or_default();
+                    format!("{} {gerunds} don't cause {abilities} to trigger", capitalize_first(&nouns))
+                }
                 Some(trigger) => {
                     let gerund = trigger_gerund(trigger);
                     // "Artifacts and creatures entering don't cause abilities
@@ -2616,16 +2855,16 @@ pub(crate) fn audit_payload_reading(
             "Rather than pay {{2}} for each previous time you've cast this spell from the command zone this game, pay {life_per_previous_cast} life that many times"
         ),
         P::ChooseColorAsEnters { excluded, count, .. } => format!(
-            "As this permanent enters, choose {} color{}{}",
+            "As {this_perm} enters, choose {} color{}{}",
             if *count == 1 { "a".to_string() } else { count_words(*count) },
             if *count == 1 { "" } else { "s" },
             excluded.map_or(String::new(), |color| format!(" other than {}", color.name()))
-        ),
+        , this_perm = this_perm()),
         P::ChoosePlayerAsEnters { filter, count, .. } => match (count, filter) {
-            (1, _) => format!("As this permanent enters, choose {}", player(filter)),
-            (n, PlayerFilter::Any) => format!("As this permanent enters, choose {} players", count_words(*n)),
-            (n, PlayerFilter::Opponent) => format!("As this permanent enters, choose {} opponents", count_words(*n)),
-            (n, _) => format!("As this permanent enters, choose {n} {}", player(filter)),
+            (1, _) => format!("As {this_perm} enters, choose {}", player(filter), this_perm = this_perm()),
+            (n, PlayerFilter::Any) => format!("As {this_perm} enters, choose {} players", count_words(*n), this_perm = this_perm()),
+            (n, PlayerFilter::Opponent) => format!("As {this_perm} enters, choose {} opponents", count_words(*n), this_perm = this_perm()),
+            (n, _) => format!("As {this_perm} enters, choose {n} {}", player(filter), this_perm = this_perm()),
         },
         P::RevealFromHandAsEnters { filter, count, optional, .. } => {
             // "you may reveal any number of other artifact cards", "a Dragon
@@ -2656,9 +2895,9 @@ pub(crate) fn audit_payload_reading(
                 _ => format!("{} {described}", sr(count)),
             };
             format!(
-                "As this permanent enters, {}reveal {quantity} from your hand",
+                "As {this_perm} enters, {}reveal {quantity} from your hand",
                 may(*optional)
-            )
+            , this_perm = this_perm())
         }
         P::ChooseCardNameAsEnters {
             reveal_opponents_hands,
@@ -2667,7 +2906,7 @@ pub(crate) fn audit_payload_reading(
             exclude_basic_land_names,
             ..
         } => {
-            let mut text = "As this permanent enters, ".to_string();
+            let mut text = format!("As {this_perm} enters, ", this_perm = this_perm()).to_string();
             if *reveal_opponents_hands
                 && *require_nonland_from_revealed_opponents
                 && !*opponent_also_chooses
@@ -2708,14 +2947,14 @@ pub(crate) fn audit_payload_reading(
                 [rest @ .., last] => format!("{}, and {last}", rest.join(", ")),
                 [] => String::new(),
             };
-            format!("As this permanent enters, choose {count} abilities from among {list}")
+            format!("As {this_perm} enters, choose {count} abilities from among {list}", this_perm = this_perm())
         }
         P::ChooseNamedOptionAsEnters { options, at_random, each_player, .. } => format!(
-            "As this permanent enters, {} {}{}",
+            "As {this_perm} enters, {} {}{}",
             if *each_player { "each player chooses" } else { "choose" },
             or_list(options),
             if *at_random { " at random" } else { "" }
-        ),
+        , this_perm = this_perm()),
         P::ChoosePowerToughnessAsEntersOrTurnsFaceUp { options, at_random, enters_only, .. } => {
             let options = options
                 .iter()
@@ -2761,15 +3000,15 @@ pub(crate) fn audit_payload_reading(
                 && let [heads, tails] = options.as_slice()
             {
                 return Some(format!(
-                    "As this source enters, flip a coin. If the coin comes up heads, this source enters as {heads}. If it comes up tails, this source enters as {tails}"
-                ));
+                    "As {this_src} enters, flip a coin. If the coin comes up heads, {this_src} enters as {heads}. If it comes up tails, {this_src} enters as {tails}"
+                , this_src = this_src()));
             }
             format!(
-                "As this source {}, it becomes {}{}",
+                "As {this_src} {}, it becomes {}{}",
                 if *enters_only { "enters" } else { "enters or is turned face up" },
                 if *at_random { "one of these at random: " } else { "your choice of " },
                 or_list(&options)
-            )
+            , this_src = this_src())
         }
         P::EnterAsCopyAsEnters { spec, .. } => enter_as_copy(spec),
         P::CastAnnouncementProgram {program} => format!("As you cast this spell, {}",effects(program.flattened_default_effects())),
@@ -2790,7 +3029,19 @@ pub(crate) fn audit_payload_reading(
                     Adjustment::CounterKind(kind) => format!("counters on it become {} counters instead", kind.description()),
                     Adjustment::ColorsFromNamedActivationPayment(label) => format!("for each color of mana spent to {label} it, it becomes that color"),
                 };
-                return Some(format!("As this permanent transforms into this face, {body}"));
+                return Some(format!("As {this_perm} transforms into this face, {body}", this_perm = this_perm()));
+            }
+            if *uses_enters_with_counter_surface
+                && !*turns_face_up_only
+                && !*also_turns_face_up
+                && transforms_into.is_none()
+                && !*entry_instead_surface
+                && let Some(rendered) = super::render_effects::describe_discarded_keyword_entry_counters(
+                    program,
+                    &format!("As {} enters", this_perm()),
+                )
+            {
+                return Some(rendered);
             }
             let event = if *turns_face_up_only {
                 "is turned face up"
@@ -2817,10 +3068,10 @@ pub(crate) fn audit_payload_reading(
             {
                 let roll = effects(std::slice::from_ref(roll_effect));
                 return Some(format!(
-                    "As this permanent enters, {}. It enters with a number of {} counters on it equal to the total of those results",
+                    "As {this_perm} enters, {}. It enters with a number of {} counters on it equal to the total of those results",
                     roll.trim().trim_end_matches('.'),
                     describe_counter_type(put.counter_type)
-                ));
+                , this_perm = this_perm()));
             }
             // "As this creature enters, remove all counters from all
             // permanents. This creature enters with a +1/+1 counter on it for
@@ -2836,10 +3087,10 @@ pub(crate) fn audit_payload_reading(
                 && counters_removed_this_way_multiplier(&put.amount) == Some(1)
             {
                 return Some(format!(
-                    "As this permanent enters, {}. This permanent enters with {} on it for each counter removed this way",
+                    "As {this_perm} enters, {}. {cap_this_perm} enters with {} on it for each counter removed this way",
                     effects(prefix),
                     with_indefinite_article(&format!("{} counter", describe_counter_type(put.counter_type)))
-                ));
+                , cap_this_perm = cap_this_perm(), this_perm = this_perm()));
             }
             // "As Mimeoplasm enters, exile up to X creature cards from your
             // graveyard. It enters with three +1/+1 counters on it for each
@@ -2878,10 +3129,10 @@ pub(crate) fn audit_payload_reading(
                         .unwrap_or_else(|| multiplier.to_string());
                     let exiled = effects(std::slice::from_ref(exile_effect));
                     return Some(format!(
-                        "As this permanent enters, {}. It enters with {amount} {} counters on it for each creature card exiled this way",
+                        "As {this_perm} enters, {}. It enters with {amount} {} counters on it for each creature card exiled this way",
                         exiled.trim().trim_end_matches('.'),
                         describe_counter_type(put.counter_type)
-                    ));
+                    , this_perm = this_perm()));
                 }
             }
             // "As this creature enters, exile X creature cards from your
@@ -2908,9 +3159,9 @@ pub(crate) fn audit_payload_reading(
                 && !program.flattened_default_effects().is_empty()
             {
                 return Some(format!(
-                    "If this permanent would enter, instead {}, then put this permanent onto the battlefield",
+                    "If {this_perm} would enter, instead {}, then put {this_perm} onto the battlefield",
                     effects(program.flattened_default_effects())
-                ));
+                , this_perm = this_perm()));
             }
             // "As Shimatsu enters, sacrifice any number of permanents.
             // Shimatsu enters with that many +1/+1 counters on it": the
@@ -2931,10 +3182,10 @@ pub(crate) fn audit_payload_reading(
                 let steps = steps.trim().trim_end_matches('.');
                 let steps = steps.strip_prefix("you choose ").map_or(steps.to_string(), |rest| format!("choose {rest}"));
                 return Some(format!(
-                    "As this permanent enters, {}. This permanent enters with that many {} counters on it",
+                    "As {this_perm} enters, {}. {cap_this_perm} enters with that many {} counters on it",
                     lowercase_first(&steps),
                     describe_counter_type(put.counter_type)
-                ));
+                , cap_this_perm = cap_this_perm(), this_perm = this_perm()));
             }
             // The imperative "choose" is the controller's choice.
             let body = match program.flattened_default_effects() {
@@ -2969,9 +3220,9 @@ pub(crate) fn audit_payload_reading(
             // runs as the permanent becomes the face that carries it, which
             // the card-level pass names ("transforms into Shinryu, ...").
             if transforms_into.is_some() && !*turns_face_up_only && !*also_turns_face_up {
-                return Some(format!("As this permanent transforms into this face, {body}"));
+                return Some(format!("As {this_perm} transforms into this face, {body}", this_perm = this_perm()));
             }
-            let mut text = format!("As this permanent {event}, {body}");
+            let mut text = format!("As {this_perm} {event}, {body}", this_perm = this_perm());
             if let Some(face) = transforms_into {
                 text.push_str(&format!("; it transforms into {}", sr(face)));
             }
@@ -3031,16 +3282,19 @@ pub(crate) fn audit_payload_reading(
             && damage_scope(source_filter, target_player_filter, target_object_filter, "")
                 .ends_with(" would deal damage") =>
         {
-            let dealers = damage_source_objects(source_filter);
             // "Double all damage that creature sources you control would
             // deal" (Absorbing Man and Titania): an unzoned creature dealer
             // is a creature source in any zone, not a creature permanent.
             let dealers = if source_filter.zone.is_none()
                 && source_filter.card_types.as_slice() == [CardType::Creature]
+                && source_filter.subtypes.is_empty()
+                && !source_filter.is_source_only()
             {
-                dealers.replacen("creature", "creature source", 1)
+                let mut untyped = source_filter.clone();
+                untyped.card_types.clear();
+                article(&untyped.description_with_default_noun("creature source"))
             } else {
-                dealers
+                damage_source_objects(source_filter)
             };
             let dealers = pluralize_relative_object_phrase(strip_indefinite_article(&dealers));
             let verb = if *factor == 2 { "Double" } else { "Triple" };
@@ -3266,8 +3520,43 @@ pub(crate) fn audit_payload_reading(
             format!("If {subject} would perform the {label} action{subjects}, {}instead {}", may(*optional), effects(replacement_effects))
         }
         P::KeywordActionReplacement { action, source_filter, performer_filter: None, replacement_effects, optional, .. } => {
-            let effects_text = effects(replacement_effects);
-            let effects_text = effects_text.replacen(". It ", ", then it ", 1);
+            // "instead scry 1, then it explores" (Twists and Turns): when the
+            // replacement ends with the object performing the replaced
+            // action, that action follows the rest in sequence.
+            let performs_replaced_action = |effect: &Effect| {
+                let effect = structural_unwrap_render_wrappers(effect);
+                match action {
+                ironsmith_core::KeywordActionKind::Explore => {
+                    effect.downcast_ref::<crate::effects::ExploreEffect>().is_some()
+                }
+                ironsmith_core::KeywordActionKind::Connive => {
+                    effect.downcast_ref::<crate::effects::ConniveEffect>().is_some()
+                }
+                _ => effect
+                    .downcast_ref::<crate::effects::EmitKeywordActionEffect>()
+                    .is_some_and(|emit| emit.action == *action),
+                }
+            };
+            // A replacement that repeats the replaced action ("it explores,
+            // then it explores again" — Topography Tracker) is sequenced by
+            // the effect-list renderer itself.
+            let effects_text = match replacement_effects.as_slice() {
+                [init @ .., last]
+                    if !init.is_empty()
+                        && performs_replaced_action(last)
+                        && !init.iter().any(|effect| performs_replaced_action(effect)) =>
+                {
+                    // The replaced object acts last, so your own clause
+                    // before it keeps its subject: "instead you draw a card,
+                    // then it connives".
+                    format!(
+                        "{}, then {}",
+                        with_stated_controller_subject(|| effects(init)),
+                        effects(std::slice::from_ref(last))
+                    )
+                }
+                _ => effects(replacement_effects),
+            };
             // "If you would proliferate, proliferate twice instead": an
             // untyped source you control is your own player action.
             if *source_filter
@@ -3383,9 +3672,18 @@ pub(crate) fn audit_payload_reading(
             }
         }
         P::ConditionalDrawReplacement { condition, replacement_effects, optional, except_first_of_draw_step, .. } => {
+            // An always-true gate (a constant compared with itself) adds no
+            // window ("If you would draw a card, ..." on Abundance).
+            let always = matches!(condition,
+                crate::ConditionExpr::ValueComparison {
+                    left: crate::effect::Value::Fixed(left),
+                    operator: crate::effect::ValueComparisonOperator::Equal,
+                    right: crate::effect::Value::Fixed(right),
+                } if left == right);
             // A timing window reads as the window ("during your draw step").
             let condition = describe_condition(condition);
             let when = match condition.strip_prefix("timing restriction: ") {
+                _ if always => String::new(),
                 Some(window) => format!(" {window}"),
                 None => format!(" while {condition}"),
             };
@@ -3609,20 +3907,30 @@ pub(crate) fn audit_payload_reading(
         }
         P::ManaSpendPermission { permission, .. } => mana_spend_permission(permission),
         P::TargetingAsThoughNoAbility(spec) => targeting_as_though_no_ability(spec),
+        // "If damage would be dealt to this creature, prevent that damage.
+        // Put a -1/-1 counter on this creature for each 1 damage prevented
+        // this way." (Phyrexian Hydra): all damage to the source is prevented
+        // and the follow-up puts one counter on the source per prevented point.
+        P::PreventMatchingDamageWithFollowUp(spec)
+            if prevent_all_damage_to_self_counter_follow_up(spec).is_some() =>
+        {
+            prevent_all_damage_to_self_counter_follow_up(spec)?
+        }
         P::PreventDamageToSelfPutCountersInstead { counter_type, .. } => format!(
-            "If damage would be dealt to this permanent, put that many {} counters on it instead",
+            "If damage would be dealt to {this_perm}, put that many {} counters on it instead",
             describe_counter_type(*counter_type)
-        ),
+        , this_perm = this_perm()),
         P::HealDamageBeforeDamageToSelf { .. } => {
-            "If damage would be dealt to this permanent, instead that damage is dealt, but all other damage already dealt to it is healed".into()
+            format!("If damage would be dealt to {this_perm}, instead that damage is dealt, but all other damage already dealt to it is healed", this_perm = this_perm()).into()
         }
         P::PreventConstrainedDamageToSelfPutCountersInstead { counter_type, source_filter, combat_only, .. } => format!(
             // Oracle: "prevent that damage. Put a +1/+1 counter on this
             // creature for each 1 damage prevented this way" (Stormwild Capridor).
-            "If {}damage{} would be dealt to this permanent, prevent that damage. Put a {} counter on this permanent for each 1 damage prevented this way",
+            "If {}damage{} would be dealt to {this_perm}, prevent that damage. Put a {} counter on {this_perm} for each 1 damage prevented this way",
             match combat_only { Some(true) => "combat ", Some(false) => "noncombat ", None => "" },
             source_filter.as_ref().map_or(String::new(), |s| format!(" from {}", objects(s))),
-            describe_counter_type(*counter_type)
+            describe_counter_type(*counter_type),
+            this_perm = this_perm()
         ),
         P::PreventDamageToYouFromSourceFilter { amount, source_filter, .. } => format!(
             "If {} would deal damage to you, prevent {amount} of that damage",
@@ -3691,8 +3999,8 @@ pub(crate) fn audit_payload_reading(
                 && let Some(chosen) = audit_chosen_other_token_copy_template(template)
             {
                 return Some(format!(
-                    "If you would create one or more {created}, you may instead choose {chosen} other than this permanent and create that many tokens that are copies of that creature"
-                ));
+                    "If you would create one or more {created}, you may instead choose {chosen} other than {this_perm} and create that many tokens that are copies of that creature"
+                , this_perm = this_perm()));
             }
             let per_token = !matches!(mode, Mode::AppendOnce);
             let added = templates
@@ -3711,12 +4019,29 @@ pub(crate) fn audit_payload_reading(
                         }
                         return text;
                     }
-                    let plural = text
-                        .strip_prefix("a ")
-                        .or_else(|| text.strip_prefix("an "))
-                        .unwrap_or(&text)
-                        .replacen("token that's a copy of ", "tokens that are copies of ", 1);
-                    let plural = if plural.contains("tokens") { plural } else { plural.replacen(" token", " tokens", 1) };
+                    // Each replaced token becomes one of these: the template
+                    // read with a plural count names the tokens in the plural
+                    // ("that many Clue tokens", "that many tokens that are
+                    // copies of ...").
+                    let plural_template = if let Some(create) =
+                        template.downcast_ref::<crate::effects::CreateTokenEffect>()
+                    {
+                        let mut create = create.clone();
+                        create.count = Value::Fixed(2);
+                        Some(Effect::new(create))
+                    } else if let Some(copy) =
+                        template.downcast_ref::<crate::effects::CreateTokenCopyEffect>()
+                    {
+                        let mut copy = copy.clone();
+                        copy.count = Value::Fixed(2);
+                        Some(Effect::new(copy))
+                    } else {
+                        None
+                    };
+                    let plural = plural_template
+                        .map(|plural| effects(std::slice::from_ref(&plural)))
+                        .and_then(|plural| plural.strip_prefix("create two ").map(str::to_string))
+                        .unwrap_or_else(|| strip_indefinite_article(&text).to_string());
                     format!("that many {plural}")
                 })
                 .collect::<Vec<_>>();
@@ -3796,7 +4121,7 @@ pub(crate) fn audit_payload_reading(
         P::GenericManaTapPayment { spells, activated_abilities, exclude_source, name, .. } => {
             let mut programs = Vec::new();
             if *spells { programs.push("For each generic mana in this spell's total cost, you may tap an untapped creature you control rather than pay that mana".to_string()); }
-            if *activated_abilities { programs.push(format!("For each generic mana in the total cost of this permanent's abilities, you may tap {} untapped creature you control rather than pay that mana", if *exclude_source {"another"} else {"an"})); }
+            if *activated_abilities { programs.push(format!("For each generic mana in the total cost of {this_perm}'s abilities, you may tap {} untapped creature you control rather than pay that mana", if *exclude_source {"another"} else {"an"}, this_perm = this_perm())); }
             if let Some(name)=name { programs.push(format!("This generic tap payment is named {name}")); }
             programs.join(". ")
         }
@@ -3865,7 +4190,7 @@ pub(crate) fn audit_payload_reading(
         // which names no other card set than "exiled with this".
         P::LookAtSourceExiledCards { pair, .. } => format!(
             "You may look at cards exiled with {}",
-            if pair.is_some() { "this source" } else { "this" }
+            if pair.is_some() { this_src() } else { "this" }
         ),
         P::EventReplacementWithEffects {
             event: ironsmith_core::ReplacedEventSpec::LifeGain { player: who, from_own_spell_or_ability: false },
@@ -3876,7 +4201,7 @@ pub(crate) fn audit_payload_reading(
             event: ironsmith_core::ReplacedEventSpec::SourceDestructionRegenerates,
             replacement_effects,
             ..
-        } if replacement_effects.is_empty() => "If this source would be destroyed, regenerate it".to_string(),
+        } if replacement_effects.is_empty() => format!("If {this_src} would be destroyed, regenerate it", this_src = this_src()).to_string(),
         P::EventReplacementWithEffects {
             event: ironsmith_core::ReplacedEventSpec::DamageToPlayer {
                 player: who,
@@ -3933,6 +4258,21 @@ pub(crate) fn audit_payload_reading(
         } if audit_parity_gated_entry_then_sacrifice(object, replacement_effects).is_some() => {
             audit_parity_gated_entry_then_sacrifice(object, replacement_effects).unwrap_or_default()
         }
+        // "If you would gain life, draw that many cards instead" (Lich): the
+        // replacing draw is the replaced gainer's, who is you.
+        P::EventReplacementWithEffects {
+            event: event @ ironsmith_core::ReplacedEventSpec::LifeGain { player: PlayerFilter::You, .. },
+            replacement_effects,
+            optional,
+            ..
+        } if replaced_gainers_own_draw(replacement_effects).is_some() => {
+            let own = replaced_gainers_own_draw(replacement_effects).unwrap_or_default();
+            let draw = with_implied_controller_clause(
+                super::render_effects::leading_controller_consequence_leaf(&own),
+                || effects(&own),
+            );
+            format!("If {}, {}{draw} instead", replaced_event(event), may(*optional))
+        }
         P::EventReplacementWithEffects { event, replacement_effects, optional, .. } => format!(
             "If {}, {}{} instead",
             replaced_event(event),
@@ -3977,8 +4317,8 @@ pub(crate) fn audit_payload_reading(
                 format!(" and has the text {}", granted.join(" and "))
             };
             format!(
-                "As long as the top card of your graveyard is {card}, this permanent has the full text of that card{rider}"
-            )
+                "As long as the top card of your graveyard is {card}, {this_perm} has the full text of that card{rider}"
+            , this_perm = this_perm())
         }
         P::RevealActionOffer { label, source_zones, max_per_player_turn, arrival_zone, effects: program, .. } => {
             let zones = if source_zones.len() == 2 && source_zones.contains(&Zone::Hand) && source_zones.contains(&Zone::Library) {
@@ -4004,9 +4344,9 @@ pub(crate) fn audit_payload_reading(
             effects(if_you_do)
         ),
         P::PlayerMaySacrificePermanentToIgnoreSourceEffectUntilEndOfTurn { player: who, .. } => format!(
-            "{} may sacrifice a permanent to ignore this permanent's effect until end of turn",
+            "{} may sacrifice a permanent to ignore {this_perm}'s effect until end of turn",
             capitalize_first(&player(who))
-        ),
+        , this_perm = this_perm()),
         // CR 601.2c: only this spell's own target announcement is limited;
         // the resolution recheck ignores it (Enthralling Hold, Dream Leash).
         P::CastTargetRestriction { forbidden, .. } => format!(
@@ -4148,7 +4488,7 @@ pub(crate) fn audit_payload_reading(
                 && matches!(attached.as_ref(), crate::ConditionExpr::AttachedToSourceMatches(filter)
                     if { let mut bare = filter.clone(); bare.zone = Some(Zone::Battlefield); bare == ObjectFilter::creature() }) =>
         {
-            "As long as this source is attached to a creature, your opponents can't cast spells during your turn"
+            format!("As long as {this_src} is attached to a creature, your opponents can't cast spells during your turn", this_src = this_src())
                 .to_string()
         }
         // "You may cast this card from your graveyard if a non-Zombie creature
@@ -4229,6 +4569,7 @@ pub(crate) fn audit_payload_reading(
                     lowercase_first(inner.trim().trim_end_matches('.'))
                 ));
             }
+            let gate = condition;
             let condition = describe_condition(condition);
             let trimmed = inner.trim();
             // A replacement or prevention instruction is a whole sentence;
@@ -4244,6 +4585,28 @@ pub(crate) fn audit_payload_reading(
             if ability.id == Some(crate::static_abilities::StaticAbilityId::Flash) {
                 let rest = condition.strip_prefix("as long as ").unwrap_or(&condition);
                 return Some(format!("You may cast this spell as though it had flash if {rest}"));
+            }
+            // "This ability costs {2} less to activate if you control a
+            // legendary creature" (Esquire of the King): a cost change bound
+            // to its own ability applies when that ability is activated, so
+            // its gate reads "if" (CR 601.2f).
+            if matches!(
+                &ability.payload,
+                P::ActivatedAbilityCostReduction { filter, .. }
+                    | P::ActivatedAbilityCostIncrease { filter, .. }
+                    if *filter == ObjectFilter::source()
+            ) && !sentence
+                && !trimmed.contains(" as long as ")
+                // "During your turn, this ability costs {1} less" keeps its
+                // timing window first (Hylda's Crown of Winter).
+                && !matches!(
+                    gate,
+                    crate::ConditionExpr::YourTurn
+                        | crate::ConditionExpr::ActivationTiming(ActivationTiming::DuringYourTurn)
+                )
+            {
+                let rest = condition.strip_prefix("as long as ").unwrap_or(&condition);
+                return Some(format!("{trimmed} if {rest}"));
             }
             match condition.strip_prefix("as long as ").or(Some(condition.as_str())) {
                 // "During your turn, prevent all damage ...".
@@ -4266,7 +4629,7 @@ pub(crate) fn audit_payload_reading(
                 {
                     format!("As long as {rest}, {}", lowercase_first(trimmed.trim_end_matches('.')))
                 }
-                _ => format!("{inner} as long as {condition}"),
+                _ => format!("{inner} {}", static_condition_clause(gate)),
             }
         }
         P::ForetellSpecialActionModifier { generic_reduction, any_players_turn, first_each_turn, plot } => format!(
@@ -4309,8 +4672,10 @@ pub(crate) fn audit_payload_reading(
             "This creature attacks a player you noted for cards named {card_name} each combat if able"
         ),
         // CR 905: typed draft-time instructions read in printed order; the
-        // card's own name is resolved by the audit assembly ("~").
+        // card's own name is the audited card's ("a card named Canal Dredger").
         P::DraftRule { rule } if rule.actions != 0 && !rule.unmodeled => {
+            let own_name = crate::compiled_text::normalize_common::audit_card_name()
+                .unwrap_or_else(|| "~".to_string());
             let mut parts = Vec::new();
             if rule.face_up {
                 parts.push("Draft this card face up.".to_string());
@@ -4323,7 +4688,7 @@ pub(crate) fn audit_payload_reading(
                 parts.push("Reveal this card as you draft it.".to_string());
             }
             for action in rule.draft_actions() {
-                parts.push(action.reading("~"));
+                parts.push(action.reading(&own_name));
                 // "... you may draft an additional card from that booster
                 // pack. If you do, put this card into that booster pack."
                 if rule.exchange_pick && action == ironsmith_core::DraftAction::DraftAdditionalCard {
@@ -4384,7 +4749,7 @@ pub(crate) fn audit_payload_reading(
                 M::ExileGraveyardCardsForGenericMana => "Each card you exile from your graveyard while casting this spell pays for {1}.".into(),
                 M::TapCreaturesForMana => "Each creature you tap while casting this spell pays for {1} or one mana of that creature's color.".into(),
                 M::DestroyAttachmentInstead => "If enchanted permanent would be destroyed, instead remove all damage from it and destroy this Aura.".into(),
-                M::AttachWhileCreature => "This permanent can be attached while it's a creature.".into(),
+                M::AttachWhileCreature => format!("{cap_this_perm} can be attached while it's a creature.", cap_this_perm = cap_this_perm()).into(),
                 M::NoteExiledCardManaValues => "Note the mana value of each card as it's put into exile".into(),
                 M::ClassTriggerChoiceAdjustment { action,class,.. } => format!("As you {action}, you may choose another {class} ability to trigger."),
                 M::ClassTriggerMultiplication { class,once_each_turn,.. } => format!("{}If you would trigger a {class} ability of a permanent you control, you may have that ability trigger twice instead.",if *once_each_turn { "Once each turn, " } else { "" }),
@@ -4392,7 +4757,7 @@ pub(crate) fn audit_payload_reading(
                 M::ExileOnStackExitIfCastFrom { zone } => format!("If this spell was cast from your {}, exile it instead of putting it anywhere else any time it would leave the stack.", format!("{zone:?}").to_ascii_lowercase()),
                 M::TapArtifactsForGenericMana => "Each artifact you tap after you're done activating mana abilities pays for {1}.".into(),
                 M::PhaseDuringUntap => "This phases in or out before you untap during each of your untap steps.".to_string(),
-                M::DestructionImmune => "This permanent cannot be destroyed.".to_string(),
+                M::DestructionImmune => format!("{cap_this_perm} cannot be destroyed.", cap_this_perm = cap_this_perm()).to_string(),
                 M::DamageAsCounters { poison_players } => if *poison_players {
                     "This deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.".to_string()
                 } else {
@@ -4403,15 +4768,15 @@ pub(crate) fn audit_payload_reading(
                 M::EarlyCombatDamage { also_regular } => if *also_regular {
                     "This creature deals both first-strike and regular combat damage".to_string()
                 } else { "This creature deals combat damage before creatures without first strike".to_string() },
-                M::EntryCountersFromSpentColors => "If this permanent is entering as a creature, ignoring type-changing effects that would affect it, it enters with a +1/+1 counter on it for each color of mana spent to cast it. Otherwise, it enters with a charge counter on it for each color of mana spent to cast it.".into(),
+                M::EntryCountersFromSpentColors => format!("If {this_perm} is entering as a creature, ignoring type-changing effects that would affect it, it enters with a +1/+1 counter on it for each color of mana spent to cast it. Otherwise, it enters with a charge counter on it for each color of mana spent to cast it.", this_perm = this_perm()).into(),
                 M::EntryCountersAndFollowingAbilities { amount } => format!("When this creature enters, put {amount} +1/+1 counters on target creature. If that's another creature, it gains the following abilities until end of turn."),
                 M::Sunburst => "Sunburst".to_string(),
                 M::Compleated => "Compleated".to_string(),
-                M::DayNightTransformDefinition { day_face } => if *day_face { "If it's neither day nor night, it becomes day. If it's night, this permanent enters transformed. As it becomes night, if this permanent is front face up, transform it. This permanent can't transform except due to this ability. If a player casts no spells during their own turn, it becomes night next turn.".into() } else { "If it's neither day nor night and no permanent establishes day, it becomes night. As it becomes day, if this permanent is back face up, transform it. This permanent can't transform except due to this ability. If a player casts at least two spells during their own turn, it becomes day next turn.".into() },
+                M::DayNightTransformDefinition { day_face } => if *day_face { format!("If it's neither day nor night, it becomes day. If it's night, {this_perm} enters transformed. As it becomes night, if {this_perm} is front face up, transform it. {cap_this_perm} can't transform except due to this ability. If a player casts no spells during their own turn, it becomes night next turn.", cap_this_perm = cap_this_perm(), this_perm = this_perm()).into() } else { format!("If it's neither day nor night and no permanent establishes day, it becomes night. As it becomes day, if {this_perm} is back face up, transform it. {cap_this_perm} can't transform except due to this ability. If a player casts at least two spells during their own turn, it becomes day next turn.", cap_this_perm = cap_this_perm(), this_perm = this_perm()).into() },
                 M::CombatBandsAndDamageChoice => "As you declare attackers, you may group one or more attacking creatures with this ability and up to one other attacking creature into a band. Each creature can belong to only one band, and all members must attack the same player, planeswalker, or battle. The band lasts for the rest of combat even if this ability is lost; creatures removed from combat leave the band. Members don't share abilities. A creature blocking any member blocks all members, and an effect that blocks one member blocks the whole band. If this creature is blocking an attacker, you choose how that attacker divides its combat damage among its blockers. If this creature is blocked, you choose how its blockers divide their combat damage among the creatures they block.".into(),
                 M::AssignCreatureSectors => "As a state-based action, each creature without a sector designation is assigned alpha, beta, or gamma sector by its controller. Players who don't control a permanent with this ability assign first, then the other players assign, in active-player order within each group. A permanent keeps its sector until no player controls a permanent with this ability or an ability whose source has this ability. Sector designations aren't copiable.".into(),
-                M::InitializeControllerSpeed => "If you have no speed while you control this permanent, your speed becomes 1 as a state-based action. Whenever one or more opponents lose life during your turn, if your speed is less than 4, your speed increases by 1. This inherent ability has no source and triggers only once each turn. Your speed remains after this permanent leaves the battlefield. Max speed is 4.".into(),
-                M::PrecombatLoreProgression { stop_at_final_chapter } => format!("As your precombat main phase begins, put a lore counter on this permanent as a turn-based action{}.", if *stop_at_final_chapter { ", unless it has at least as many lore counters as its final chapter number" } else { "" }),
+                M::InitializeControllerSpeed => format!("If you have no speed while you control {this_perm}, your speed becomes 1 as a state-based action. Whenever one or more opponents lose life during your turn, if your speed is less than 4, your speed increases by 1. This inherent ability has no source and triggers only once each turn. Your speed remains after {this_perm} leaves the battlefield. Max speed is 4.", this_perm = this_perm()).into(),
+                M::PrecombatLoreProgression { stop_at_final_chapter } => format!("As your precombat main phase begins, put a lore counter on {this_perm} as a turn-based action{}.", if *stop_at_final_chapter { ", unless it has at least as many lore counters as its final chapter number" } else { "" }, this_perm = this_perm()),
                 M::FinalChapterResolutionRemovesCounters { counter_name } => format!("As this Saga's final chapter ability resolves, remove all {counter_name} counters from it."),
                 M::ChooseSagaEntryChapter => "As this Saga enters, choose a number between one and its final chapter number. It enters with the chosen number of lore counters. Chapter abilities of this Saga can't trigger the turn it entered unless it has exactly the number of lore counters specified in that chapter's symbol.".into(),
                 M::AnotherPlayerPaysGeneric => "As you cast this spell, before activating mana abilities, you may choose another player. That player may activate mana abilities before you do and may pay any amount of the generic mana in this spell's total cost before you pay the rest.".into(),
@@ -4420,7 +4785,7 @@ pub(crate) fn audit_payload_reading(
                 M::RecurringCopyOnFirstNameResolution => "If this is the first time a spell you control with this spell's name has resolved this game, at the beginning of each of your precombat main phases for the rest of the game, create a copy of this object in exile. You may cast the copy without paying its mana cost. Exile this spell.".into(),
                 M::RevealSharedTypesForEntryCounters { amount } => format!("As this creature enters, reveal any number of cards from your hand that share a creature type with it. This creature enters with {amount} +1/+1 counters on it for each card revealed this way."),
                 M::CastBothSplitHalvesFromHand => "You may cast one or both halves of this card from your hand. If you cast both, combine their characteristics and mana costs into one spell, then follow the left half's instructions before the right half's instructions.".into(),
-                M::LinkOnGraveyardArrival => "On a permanent, this ability means \"When this permanent is put into a graveyard from the battlefield, exile it haunting target creature.\" On an instant or sorcery spell, this ability means \"When this spell is put into a graveyard during its resolution, exile it haunting target creature.\"".into(),
+                M::LinkOnGraveyardArrival => format!("On a permanent, this ability means \"When {this_perm} is put into a graveyard from the battlefield, exile it haunting target creature.\" On an instant or sorcery spell, this ability means \"When this spell is put into a graveyard during its resolution, exile it haunting target creature.\"", this_perm = this_perm()).into(),
                 M::Paradigm => "Paradigm".to_string(),
                 M::AssignsCombatDamageAsThoughPowerPositive => {
                     "This creature assigns combat damage as though its power were positive".to_string()
@@ -4652,9 +5017,9 @@ fn audit_source_exiled_free_cast_grant(grant: &crate::grant::GrantSpec) -> Optio
         "{lead}{} may {land}cast {spell} from among {} without paying its mana cost",
         player(&grant.beneficiary),
         if this_turn {
-            "cards exiled with this permanent this turn"
+            format!("cards exiled with {this_perm} this turn", this_perm = this_perm())
         } else {
-            "the cards exiled with this permanent"
+            format!("the cards exiled with {this_perm}", this_perm = this_perm())
         }
     )))
 }
@@ -4932,8 +5297,8 @@ fn audit_chosen_other_token_copy_template(template: &Effect) -> Option<String> {
 /// instead exile it and ...": a replacement of the source's own
 /// battlefield-to-graveyard move on a card that is not a creature. CR 700.4
 /// keeps "dies" for creatures, so the zone move is named. The reading keeps
-/// the generic replacement shape and the "a this" self-subject that the audit
-/// assembly resolves to the card's own subject.
+/// the generic replacement shape and names the source by the card's own
+/// subject ("If this artifact would be put into a graveyard").
 pub(crate) fn audit_noncreature_self_graveyard_replacement(
     model: &crate::static_abilities::CompiledStaticAbility,
     card_types: &[CardType],
@@ -4958,7 +5323,7 @@ pub(crate) fn audit_noncreature_self_graveyard_replacement(
     if !object.source || replacement_effects.is_empty() {
         return None;
     }
-    let subject = article(&objects(object));
+    let subject = event_object(object);
     if subject.contains("creature") {
         return None;
     }
@@ -5031,10 +5396,10 @@ fn audit_exile_or_redirect_entry_with_counter_choice(program_effects: &[Effect])
     };
     let exiled = effects(std::slice::from_ref(exile_effect));
     Some(format!(
-        "As this permanent enters, {}. If you can't, put this permanent into its owner's graveyard instead of onto the battlefield. For each {noun} exiled this way, this permanent enters with {} on it",
+        "As {this_perm} enters, {}. If you can't, put {this_perm} into its owner's graveyard instead of onto the battlefield. For each {noun} exiled this way, {this_perm} enters with {} on it",
         exiled.trim().trim_end_matches('.'),
         with_indefinite_article(&format!("{kinds} counter"))
-    ))
+    , this_perm = this_perm()))
 }
 
 /// "choose two abilities from among first strike, vigilance, and lifelink"
@@ -5243,7 +5608,7 @@ fn audit_active_player_source_exiled_play_refill(grant: &crate::grant::GrantSpec
         return None;
     }
     Some(
-        "During each player's turn, that player may play a land or cast a spell from among cards exiled with this permanent, and they may spend mana as though it were mana of any color to cast that spell. When they do, exile the top card of their library"
+        format!("During each player's turn, that player may play a land or cast a spell from among cards exiled with {this_perm}, and they may spend mana as though it were mana of any color to cast that spell. When they do, exile the top card of their library", this_perm = this_perm())
             .to_string(),
     )
 }
@@ -5302,3 +5667,5 @@ fn conjunctive_controlled_set_subject(filter: &ObjectFilter) -> Option<String> {
         format!("{} and {second} you control", capitalize_first(first))
     })
 }
+
+use ironsmith_core::filter_model::{cap_this_perm, cap_this_src, this_perm, this_src};

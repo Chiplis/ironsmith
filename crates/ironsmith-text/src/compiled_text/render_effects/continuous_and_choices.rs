@@ -41,7 +41,6 @@ pub(super) fn normalize_looked_card_filter_description(
     ) {
         return "instant and/or sorcery card".to_string();
     }
-    card_desc = card_desc.replace("permanent named ", "card named ");
     if filter.card_types.is_empty()
         && filter.all_card_types.is_empty()
         && !filter.token
@@ -368,7 +367,7 @@ pub(crate) fn describe_look_at_top_then_put_onto_battlefield_and_into_hand_rest_
     // Amount-valued event references use mass-noun wording (`that much`) in
     // the general value renderer. A looked-at collection is countable, so its
     // authored backreference is `that many cards` (and `twice that many`).
-    let count_text = count_text.replace("that much", "that many");
+    let count_text = count_text.to_string();
     let opener = if reveal_top.is_some() || look_at_top.reveal {
         "Reveal"
     } else {
@@ -1429,10 +1428,6 @@ pub(super) fn looked_set_sentence(
     let owner = describe_possessive_player_filter(&look_at_top.player);
     let (count_text, noun, where_clause) =
         describe_top_count_noun_and_where_clause(&look_at_top.count);
-    // General amount references use mass-noun wording (`that much`). This
-    // helper always describes a countable card collection, so preserve the
-    // authored `that many cards` / `twice that many cards` surface here.
-    let count_text = count_text.replace("that much", "that many");
     let opener = if reveal_top || look_at_top.reveal {
         "Reveal"
     } else {
@@ -1918,9 +1913,8 @@ pub(crate) fn describe_look_at_top_then_reveal_put_matching_into_hand_rest_grave
     } else {
         describe_possessive_player_filter(&look_at_top.player)
     };
-    let (mut count_text, noun, _) = describe_look_count_and_noun(&look_at_top.count);
+    let (count_text, noun, _) = describe_look_count_and_noun(&look_at_top.count);
     if look_at_top.player == PlayerFilter::IteratedPlayer {
-        count_text = count_text.replace("that player controls", "they control");
     }
     if filter_is_only_same_name_as_tag(filter, "__chosen_name__") {
         return Some(format!(
@@ -2012,9 +2006,8 @@ pub(crate) fn describe_look_at_top_then_reveal_put_matching_into_hand_rest_botto
     } else {
         describe_possessive_player_filter(&look_at_top.player)
     };
-    let (mut count_text, noun, _) = describe_look_count_and_noun(&look_at_top.count);
+    let (count_text, noun, _) = describe_look_count_and_noun(&look_at_top.count);
     if look_at_top.player == PlayerFilter::IteratedPlayer {
-        count_text = count_text.replace("that player controls", "they control");
     }
     let matching = pluralize_noun_phrase(&describe_revealed_selection_with_cards(
         &filter.description(),
@@ -2134,9 +2127,8 @@ pub(crate) fn describe_look_at_top_then_reveal_put_matching_onto_battlefield_res
     } else {
         describe_possessive_player_filter(&look_at_top.player)
     };
-    let (mut count_text, noun, _) = describe_look_count_and_noun(&look_at_top.count);
+    let (count_text, noun, _) = describe_look_count_and_noun(&look_at_top.count);
     if look_at_top.player == PlayerFilter::IteratedPlayer {
-        count_text = count_text.replace("that player controls", "they control");
     }
     let matching = pluralize_noun_phrase(&describe_revealed_selection_with_cards(
         &filter.description(),
@@ -2173,6 +2165,20 @@ pub(crate) fn describe_look_count_and_noun(count: &Value) -> (String, &'static s
     // result, not an announced X. The "the top that many cards of" template
     // is turned into Oracle order in `normalize_common_semantic_phrasing`.
     if matches!(count.unhinted(), Value::EffectValue(_)) {
+        let count = paid_x_backref(count).unwrap_or_else(|| "that many".to_string());
+        return (count, "cards", false);
+    }
+    // An event amount counts cards here, so it reads as a countable "that
+    // many" rather than the mass-noun "that much" (Choco, Seeker of
+    // Paradise).
+    if matches!(
+        count.unhinted(),
+        Value::EventValue(
+            crate::effect::EventValueSpec::Amount
+                | crate::effect::EventValueSpec::LifeAmount
+                | crate::effect::EventValueSpec::CastSpell(_)
+        )
+    ) {
         return ("that many".to_string(), "cards", false);
     }
     (describe_value(count), "cards", false)
@@ -2544,8 +2550,8 @@ pub(crate) fn describe_draw_then_discard(
     let player = describe_player_filter(&draw.player);
     let draw_clause = describe_draw_for_each(draw).unwrap_or_else(|| {
         format!(
-            "{player} {} {draw_count}",
-            player_verb(&player, "draw", "draws")
+            "{} {draw_count}",
+            player_clause_lead(draw, &draw.player, "draw", "draws")
         )
     });
     let mut text = format!(
@@ -2618,8 +2624,8 @@ pub(crate) fn describe_fixed_draw_then_equal_to_draw(
 
     let player = describe_player_filter(&first.player);
     Some(format!(
-        "{player} {} {}, then {} {}",
-        player_verb(&player, "draw", "draws"),
+        "{} {}, then {} {}",
+        player_clause_lead(first, &first.player, "draw", "draws"),
         describe_card_count(&first.count),
         player_verb(&player, "draw", "draws"),
         describe_card_count(&second.count),
@@ -2701,8 +2707,7 @@ pub(crate) fn describe_draw_then_lose_life(
         ));
     }
     let where_x = describe_where_x_basis(&draw.count)?
-        .replace("that player controls", "they control")
-        .replace("target player controls", "they control");
+        .to_string();
     Some(format!(
         "You draw X cards and you lose X life, where X is {where_x}"
     ))
@@ -2757,8 +2762,7 @@ pub(super) fn describe_target_player_draw_then_lose_life(
         ));
     }
     let where_x = describe_where_x_basis(&draw.count)?
-        .replace("that player controls", "they control")
-        .replace("target player controls", "they control");
+        .to_string();
     Some(format!(
         "Target player draws X cards and loses X life, where X is {where_x}"
     ))
@@ -2986,7 +2990,19 @@ pub(crate) fn describe_mill_then_may_return(
         player_verb(&player, "mill", "mills"),
         describe_mill_count_for_player(&mill.count, &mill.player)
     );
-    let return_clause = lowercase_first(&describe_effect(return_effect));
+    // "{player} may return ...": the may clause names the decider, so a
+    // return the decider performs drops its own actor surface.
+    let return_effect = match return_effect
+        .downcast_ref::<crate::effects::ReturnFromGraveyardToHandEffect>()
+    {
+        Some(return_from_gy) if return_from_gy.actor_surface.as_ref() == Some(decider) => {
+            let mut imperative = return_from_gy.clone();
+            imperative.actor_surface = None;
+            Effect::new(imperative)
+        }
+        _ => return_effect.clone(),
+    };
+    let return_clause = lowercase_first(&describe_effect(&return_effect));
     Some(format!("{mill_clause}, then {player} may {return_clause}"))
 }
 
@@ -3034,14 +3050,14 @@ pub(super) fn describe_mill_where_x_basis_for_player(
         Value::Count(filter) if filter.zone == Some(Zone::Hand) => filter.owner.as_ref(),
         _ => None,
     };
-    let mut basis = describe_where_x_basis(count)?;
-    if hand_owner == Some(player) {
-        // The mill clause has already introduced this same contextual player
-        // as its actor ("that player mills"). Use the authored possessive
-        // back-reference instead of repeating "that player's".
-        basis = basis.replace("that player's hand", "their hand");
+    // The mill clause has already introduced this same iterated player as
+    // its actor ("that player mills"), so their hand is "their hand".
+    if hand_owner == Some(player) && *player == PlayerFilter::IteratedPlayer {
+        return ironsmith_core::filter_model::with_iterated_player_pronoun(|| {
+            describe_where_x_basis(count)
+        });
     }
-    Some(basis)
+    describe_where_x_basis(count)
 }
 
 pub(super) fn describe_choose_filter_from_tagged_cards(
@@ -4613,10 +4629,10 @@ pub(crate) fn describe_may_enlist(may: &crate::effects::MayEffect) -> Option<Str
                 if matches!(spec.as_ref(), ChooseSpec::Tagged(tag) if tag.as_str() == "enlisted_creature")
         )
     {
-        let enlisted_desc =
-            strip_leading_article(&choose.filter.description()).replace(" in the battlefield", "");
+        let enlisted_full = choose.filter.description();
+        let enlisted_desc = strip_leading_article(&enlisted_full);
         let enlisted = if enlisted_desc.starts_with("another ") {
-            enlisted_desc
+            enlisted_desc.to_string()
         } else {
             with_indefinite_article(&enlisted_desc)
         };
@@ -4640,8 +4656,7 @@ pub(crate) fn describe_may_enlist(may: &crate::effects::MayEffect) -> Option<Str
             .trim_start_matches("you choose exactly 1 ")
             .split(" and tags it as 'enlisted_creature'")
             .next()
-            .unwrap_or("another nonattacking creature you control")
-            .replace(" in the battlefield", "");
+            .unwrap_or("another nonattacking creature you control");
         return Some(format!(
             "you may tap {enlisted}. When you do, this creature gets +X/+0 until end of turn, where X is that creature's power"
         ));

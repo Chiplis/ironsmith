@@ -1154,6 +1154,29 @@ impl StaticAbilityKind for GrantObjectAbilityForFilter {
                     ),
                 })
                 .collect::<Vec<_>>();
+            // "Creatures you control can attack as though they didn't have
+            // defender" (Felothar the Steadfast), "Tapped creatures you
+            // control can block as though they were untapped" (Masako the
+            // Humorless): a granted combat permission is the set's own rule,
+            // and its pronoun follows the plural subject.
+            if self.additional_abilities.is_empty()
+                && self.condition.is_none()
+                && !self.filter.source
+                && self.filter.tagged_constraints.is_empty()
+                && self.set_quantifier_surface.is_none()
+                && let AbilityKind::Static(granted) = &self.ability.kind
+                && let Some(permission) = match granted.id() {
+                    StaticAbilityId::CanAttackAsThoughNoDefender => {
+                        Some("can attack as though they didn't have defender")
+                    }
+                    StaticAbilityId::CanBlockAsThoughUntapped => {
+                        Some("can block as though they were untapped")
+                    }
+                    _ => None,
+                }
+            {
+                return format!("{} {permission}", pluralized_subject_text(&self.filter));
+            }
             // "Basic lands each player controls have shroud as long as that
             // player controls three or fewer lands" (Sheltering Prayers): the
             // gate counts each recipient controller's own permanents.
@@ -1203,6 +1226,19 @@ impl StaticAbilityKind for GrantObjectAbilityForFilter {
                     let (subject, _) =
                         grant_subject_with_set_quantifier(&self.filter, self.set_quantifier_surface);
                     format!("{subject} has {}", granted.join(" and "))
+                }
+                // "As long as you control exactly one creature, that
+                // creature has deathtouch" (Deadly Wanderings): the gate's
+                // single counted object is the recipient.
+                None if exact_one_condition_antecedent_subject(&self.filter, self.condition.as_ref())
+                    .is_some() =>
+                {
+                    format!(
+                        "{} has {}",
+                        exact_one_condition_antecedent_subject(&self.filter, self.condition.as_ref())
+                            .unwrap_or_default(),
+                        granted.join(" and ")
+                    )
                 }
                 None => format!("{} has {}", self.filter.description(), granted.join(" and ")),
             };

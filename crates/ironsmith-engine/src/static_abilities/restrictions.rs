@@ -519,9 +519,9 @@ impl StaticAbilityKind for MinimumSpellTotalMana {
 
     fn display(&self) -> String {
         format!(
-            "As long as this permanent is untapped, each spell that would cost less than {} mana to cast costs {} mana to cast",
+            "As long as {this_perm} is untapped, each spell that would cost less than {} mana to cast costs {} mana to cast",
             self.minimum, self.minimum
-        )
+        , this_perm = ironsmith_core::filter_model::this_perm())
     }
 
     fn activity_is_constant(&self) -> bool {
@@ -629,7 +629,7 @@ impl StaticAbilityKind for CantHaveCountersPlaced {
     }
 
     fn display(&self) -> String {
-        "Counters can't be put on this permanent".to_string()
+        format!("Counters can't be put on {this_perm}", this_perm = ironsmith_core::filter_model::this_perm()).to_string()
     }
 
     fn apply_restrictions(&self, game: &mut GameState, source: ObjectId, _controller: PlayerId) {

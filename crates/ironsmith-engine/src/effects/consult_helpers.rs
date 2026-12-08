@@ -188,7 +188,7 @@ pub fn execute_library_consult_with_outputs(
                         .map(|library_owner| library_owner.library.iter().rev().copied().collect())
                         .unwrap_or_default();
 
-                    let mut batch = crate::effects::verified_consult::VerifiedConsultBatch::default();
+                    let mut batch = crate::effects::verified_consult::VerifiedConsultBatch::new(mode);
                     for (index, object_id) in top_to_bottom.iter().copied().enumerate() {
                         // Verified mode: open the next run of private cards in
                         // one answer instead of one suspension per card.
@@ -263,6 +263,8 @@ pub fn execute_library_consult_with_outputs(
                         1,
                         crate::target::PlayerFilter::Specific(player),
                     );
+                    let mut batch = crate::effects::verified_consult::VerifiedConsultBatch::new(mode);
+                    let mut consulted = Vec::new();
                     loop {
                         let Some(top_card_id) = game
                             .player(player)
@@ -270,6 +272,13 @@ pub fn execute_library_consult_with_outputs(
                         else {
                             break;
                         };
+                        if open_private_consult_run(
+                            game, ctx, &mut batch, player, top_card_id, &stop_rule,
+                            &result, matched_mana_value, &mut is_match,
+                        )? {
+                            return Ok(LibraryConsultResult::default());
+                        }
+                        consulted.push(top_card_id);
                         let milled = crate::effects::execute_effect_with_outputs(game, &mill, ctx)?;
                         if ctx.decision_maker.awaiting_choice() {
                             return Ok(LibraryConsultResult::default());
@@ -317,8 +326,11 @@ pub fn execute_library_consult_with_outputs(
                             break;
                         }
                     }
+                    batch.finish(game, player, &consulted)?;
                 }
                 LibraryConsultMode::Exile => {
+                    let mut batch = crate::effects::verified_consult::VerifiedConsultBatch::new(mode);
+                    let mut consulted = Vec::new();
                     loop {
                         let Some(top_card_id) = game
                             .player(player)
@@ -326,6 +338,15 @@ pub fn execute_library_consult_with_outputs(
                         else {
                             break;
                         };
+                        if open_private_consult_run(
+                            game, ctx, &mut batch, player, top_card_id, &stop_rule,
+                            &result, matched_mana_value, &mut is_match,
+                        )? {
+                            return Ok(LibraryConsultResult::default());
+                        }
+                        if !consulted.contains(&top_card_id) {
+                            consulted.push(top_card_id);
+                        }
 
                         // One-shot prevention may leave the top card in place for a later attempt.
                         // This temporary rejection boundary is deliberately not a claimed CR loop detector.
@@ -393,6 +414,7 @@ pub fn execute_library_consult_with_outputs(
                             break;
                         }
                     }
+                    batch.finish(game, player, &consulted)?;
                 }
             }
 
@@ -420,6 +442,37 @@ pub fn execute_library_consult_with_outputs(
             Ok(result)
         },
     )
+}
+
+/// Verified mode: before an exile or mill step moves a top card whose
+/// identity is still private, open the next run publicly in one answer (see
+/// `effects::verified_consult`). True when the decision maker is waiting.
+#[allow(clippy::too_many_arguments)]
+fn open_private_consult_run<Output>(
+    game: &mut GameState,
+    ctx: &mut ExecutionContext,
+    batch: &mut crate::effects::verified_consult::VerifiedConsultBatch,
+    player: PlayerId,
+    top_card_id: ObjectId,
+    stop_rule: &LibraryConsultStopRule,
+    result: &LibraryConsultResult<Output>,
+    matched_mana_value: u32,
+    is_match: &mut dyn FnMut(&crate::object::Object, &GameState) -> bool,
+) -> Result<bool, ExecutionError> {
+    if !game.hidden_identity_is_private(top_card_id) {
+        return Ok(false);
+    }
+    let top_to_bottom: Vec<ObjectId> = game
+        .player(player)
+        .map(|library_owner| library_owner.library.iter().rev().copied().collect())
+        .unwrap_or_default();
+    let progress = crate::effects::verified_consult::ConsultProgress {
+        matched: result.matched_snapshots.len(),
+        matched_mana_value,
+        exposed: result.exposed_snapshots.len(),
+    };
+    let step = batch.open_next(game, ctx, player, &top_to_bottom, stop_rule, progress, is_match)?;
+    Ok(matches!(step, crate::effects::verified_consult::BatchStep::Suspended))
 }
 
 pub fn move_tagged_remainder_to_library_bottom(

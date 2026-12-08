@@ -556,6 +556,8 @@ fn parse_simple_filter_body(
     let mut terminal_noun_follows_last_characteristic = false;
     let mut saw_type_subtype_disjunction = false;
     let mut saw_and_or_union = false;
+    let mut saw_plain_and = false;
+    let mut saw_plain_or = false;
     let mut saw_inclusive_subtype_bundle = false;
 
     while !input.is_empty() {
@@ -565,6 +567,8 @@ fn parse_simple_filter_body(
             SimpleObjectFilterAtom::TypeListSeparator(separator) => {
                 saw_type_list_conjunction = true;
                 saw_and_or_union |= separator == TypeListSeparator::AndOr;
+                saw_plain_and |= separator == TypeListSeparator::Conjunction;
+                saw_plain_or |= separator == TypeListSeparator::Disjunction;
                 pending_type_separator = Some(separator);
             }
             SimpleObjectFilterAtom::AlternativeCast(kind) => {
@@ -717,6 +721,10 @@ fn parse_simple_filter_body(
     }
     if saw_and_or_union {
         filter.set_union_connective(ObjectFilterUnionConnective::AndOr);
+    } else if saw_plain_and && !saw_plain_or && filter.subtypes.len() >= 2 {
+        // "the number of Mounts and Vehicles you control" (Road Rage): one
+        // inclusive set authored with `and`; matching is the same union.
+        filter.set_conjunctive_set_surface(true);
     }
     filter.set_explicit_card_noun(saw_card);
 

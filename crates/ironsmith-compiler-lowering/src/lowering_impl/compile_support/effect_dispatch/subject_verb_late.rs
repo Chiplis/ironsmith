@@ -1904,12 +1904,30 @@ pub(super) fn compile_subject_verb_late(
                 Ok((vec![effect], choices))
             }
         }
-        SubjectVerbActionAst::Stack(StackActionAst::CounterUnlessPays { target, cost }) => {
+        SubjectVerbActionAst::Stack(StackActionAst::CounterUnlessPays {
+            target,
+            cost,
+            payer_that_player_surface,
+        }) => {
             let cost =
                 crate::lowering::cost_materialization::materialize_compiler_core_total_cost(cost)?;
             let cost = resolve_total_cost_it_tags(&cost, &current_reference_env(ctx))?;
             let compiled = compile_tagged_effect_for_target(target, ctx, "countered", |spec| {
-                Effect::counter_unless_pays_total_cost(spec, cost.clone())
+                if !*payer_that_player_surface {
+                    return Effect::counter_unless_pays_total_cost(spec, cost.clone());
+                }
+                // "unless that player pays": the same spell controller, named
+                // through the player the trigger introduced.
+                let reference = match spec.base() {
+                    ChooseSpec::SpecificObject(id) => ObjectRef::Specific(*id),
+                    ChooseSpec::Tagged(tag) => ObjectRef::Tagged(tag.clone()),
+                    _ => ObjectRef::Target,
+                };
+                Effect::unless_pays_total_cost(
+                    vec![Effect::counter(spec)],
+                    PlayerFilter::AliasedControllerOf(reference),
+                    cost.clone(),
+                )
             })?;
             if let Some(tag) = ctx.last_object_tag.clone() {
                 ctx.last_player_filter = Some(PlayerFilter::ControllerOf(ObjectRef::tagged(tag)));

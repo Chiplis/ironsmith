@@ -207,7 +207,8 @@ pub(in crate::compiled_text) fn describe_choose_one_then_turn_face_up(
 
 /// "Put a card you own from outside the game into your hand" (Ring of
 /// Ma'rûf, Burning Wish family): the owned card chosen from outside the game
-/// (CR 400.11b), then moved to hand, recorded by lowering as two steps.
+/// (CR 400.11b), then moved to hand (or on top of your library), recorded by
+/// lowering as two steps.
 pub(in crate::compiled_text) fn describe_choose_outside_game_then_put_into_hand(
     choose_effect: &Effect,
     move_effect: &Effect,
@@ -225,11 +226,19 @@ pub(in crate::compiled_text) fn describe_choose_outside_game_then_put_into_hand(
         || choose.count.dynamic_x
         || choose.filter.zone != Some(Zone::OutsideGame)
         || choose.filter.owner != Some(PlayerFilter::You)
-        || movement.zone != Zone::Hand
         || !matches!(movement.target.base(), ChooseSpec::Tagged(tag) if *tag == choose.tag)
     {
         return None;
     }
+    // The card is yours, so its owner's library is your library ("on top of
+    // your library", The Raven's Warning).
+    let destination = match movement.zone {
+        Zone::Hand => "into your hand",
+        Zone::Library if movement.to_top && movement.library_order.is_none() => {
+            "on top of your library"
+        }
+        _ => return None,
+    };
     let mut card = choose.filter.clone();
     card.zone = None;
     card.owner = None;
@@ -238,7 +247,7 @@ pub(in crate::compiled_text) fn describe_choose_outside_game_then_put_into_hand(
     } else {
         with_indefinite_article(&format!("{} card", strip_indefinite_article(&card.description())))
     };
-    Some(format!("Put {noun} you own from outside the game into your hand"))
+    Some(format!("Put {noun} you own from outside the game {destination}"))
 }
 
 /// "Cloak a card from your hand" (Vannifar, Evolved Enigma): an untargeted
@@ -1169,7 +1178,11 @@ pub(in crate::compiled_text) fn describe_tagged_and_related_others_shared_pump_g
     let first_text = describe_effect(first);
     let first_text = first_text.trim().trim_end_matches('.');
     let (subject, _) = first_text.split_once(" gets ")?;
-    let other_text = lowercase_first(describe_effect(second).trim().trim_end_matches('.'));
+    let other_text = lowercase_first(
+        ironsmith_core::filter_model::with_plural_object_noun_agreement(|| describe_effect(second))
+            .trim()
+            .trim_end_matches('.'),
+    );
     let (other_subject, predicate) = other_text.split_once(" get ")?;
     if subject.is_empty()
         || subject.contains(". ")
@@ -1179,7 +1192,6 @@ pub(in crate::compiled_text) fn describe_tagged_and_related_others_shared_pump_g
     {
         return None;
     }
-    let other_subject = other_subject.replace(" that shares ", " that share ");
     let predicate = predicate.replacen(" and gains ", " and gain ", 1);
     Some(format!("{subject} and {other_subject} each get {predicate}"))
 }

@@ -20,7 +20,7 @@ impl TriggerMatcher for BecomesUntappedTrigger {
     }
 
     fn display(&self) -> String {
-        "Whenever this permanent becomes untapped".to_string()
+        format!("Whenever {} becomes untapped", ironsmith_core::filter_model::this_perm())
     }
 }
 

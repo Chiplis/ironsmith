@@ -289,6 +289,6 @@ fn conjoined_counter_removal_surface_is_not_split() {
         "Conjoined Counter Prevention Probe",
         vec![CardType::Creature],
         vec![],
-        "If damage would be dealt to this creature, prevent that damage and remove one shield counter from it.",
+        "If damage would be dealt to this creature, prevent that damage and remove a shield counter from it.",
     );
 }

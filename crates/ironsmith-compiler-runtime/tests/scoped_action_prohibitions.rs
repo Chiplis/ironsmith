@@ -615,7 +615,7 @@ fn beckett_counter_threshold_removes_only_the_named_counters() {
 fn guinan_counts_counters_actually_placed_by_this_activation() {
     for definition in definitions("Guinan, Ancient Advisor") {
         let rendered = ironsmith_text::compiled_text::compiled_text_lines(&definition).join("\n");
-        assert!(rendered.contains("the number of +1/+1 counters put on creatures this way"), "{rendered}");
+        assert!(rendered.contains("If you put two or more +1/+1 counters on creatures this way, draw a card"), "{rendered}");
         for (entrants, double) in [(0, false), (1, false), (2, false), (1, true)] {
             let mut game = game();
             let source = game.create_object_from_definition(&definition, A, Zone::Battlefield);

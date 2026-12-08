@@ -1652,7 +1652,7 @@ fn describe_ability_in_zone(
             if let Some(condition) = intervening_condition {
                 line.push_str(", if ");
                 line.push_str(&describe_trigger_intervening_condition(
-                    &condition, triggered, None,
+                    &condition, triggered, Some(subject),
                 ));
             }
             // A parameterized keyword label ("Firebending 2") IS the whole
@@ -1696,7 +1696,7 @@ fn describe_ability_in_zone(
                 if let Some(condition) = saga_intervening_condition.as_ref() {
                     line.push_str(" — If ");
                     line.push_str(&describe_trigger_intervening_condition(
-                        condition, triggered, None,
+                        condition, triggered, Some(subject),
                     ));
                     line.push_str(", ");
                     line.push_str(&lowercase_first(&clauses.join(": ")));
@@ -1790,7 +1790,7 @@ fn describe_ability_in_zone(
             if let Some(condition) = trigger_event_only_condition.as_ref() {
                 line.push_str(". This ability triggers only if ");
                 line.push_str(&describe_trigger_intervening_condition(
-                    condition, triggered, None,
+                    condition, triggered, Some(subject),
                 ));
             }
             line = normalize_spellcast_trigger_mana_value_surface(triggered, line);
@@ -1892,7 +1892,8 @@ fn describe_ability_in_zone(
                 if subject != "This spell" {
                     effects = replace_this_spell_self_reference(effects, subject);
                 }
-                line.push_str(&effects);
+                // The effect after the cost colon begins its own sentence.
+                line.push_str(&capitalize_first(&effects));
             }
             // The typed activation condition and its authored restriction
             // string describe one restriction ("Activate only if you control
@@ -2121,7 +2122,8 @@ fn describe_ability_in_zone(
                     effects = replace_this_spell_self_reference(effects, subject);
                 }
                 effects = restore_command_zone_origin(effects, ability, activated);
-                line.push_str(&effects);
+                // The effect after the cost colon begins its own sentence.
+                line.push_str(&capitalize_first(&effects));
             }
             if let Some(x_definition) = trailing_x_definition {
                 append_sentence_clause(&mut line, &x_definition);
@@ -2946,6 +2948,9 @@ pub(crate) fn card_self_reference_phrase_for_card(card: &crate::card::Card) -> &
     if card.subtypes.contains(&Subtype::Spacecraft) {
         return "this Spacecraft";
     }
+    if card.subtypes.contains(&Subtype::Room) {
+        return "this Room";
+    }
 
     let card_types = &card.card_types;
     if card_types.contains(&CardType::Creature) {
@@ -3407,6 +3412,28 @@ pub(crate) fn describe_additional_costs(costs: &[crate::costs::Cost]) -> String 
             .map(|part| lowercase_first(&part))
             .collect::<Vec<_>>(),
     );
+    // An "any number" sacrifice cost may be paid with zero objects (CR
+    // 601.2b), so the audit reads it as optional: "you may sacrifice any
+    // number of creatures" (Torgaar, Rottenmouth Viper).
+    let any_number_choice = |cost: &crate::costs::Cost| {
+        cost.effect_ref()
+            .map(unwrap_basic_tag_wrappers)
+            .and_then(|effect| effect.downcast_ref::<crate::effects::ChooseObjectsEffect>())
+            .is_some_and(|choose| choose.count.is_any_number())
+    };
+    let sacrifice = |cost: &crate::costs::Cost| {
+        cost.effect_ref()
+            .map(unwrap_basic_tag_wrappers)
+            .and_then(sacrifice_view)
+            .is_some()
+    };
+    if ironsmith_core::semantic_audit::semantic_audit_active()
+        && costs.iter().any(any_number_choice)
+        && costs.iter().any(sacrifice)
+        && costs.iter().all(|cost| any_number_choice(cost) || sacrifice(cost))
+    {
+        return format!("you may {described}");
+    }
     if described == "may put a -1/-1 counter on a creature you control" {
         return describe_blight_cost("1");
     }
@@ -3522,7 +3549,9 @@ pub(crate) fn describe_alternative_costs(costs: &[crate::costs::Cost]) -> String
         } else if let Some(rest) = clause.strip_prefix("You ") {
             clause = normalize_you_verb_phrase(rest);
         }
-        clause = normalize_cost_phrase(&clause);
+        // The clause continues "You may ...", so an imperative effect
+        // ("Sacrifice a Mountain") loses its sentence capital.
+        clause = uncapitalize_cost_phrase(normalize_cost_phrase(&clause));
         if clause.is_empty() {
             continue;
         }

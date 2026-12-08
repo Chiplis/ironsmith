@@ -349,6 +349,9 @@ pub fn apply_filter_tail_decoration(filter: &mut ObjectFilter, decoration: Filte
             for constraint in keywords.iter().flatten() {
                 apply_filter_keyword_constraint(filter, *constraint, true);
             }
+            // "without first strike, double strike, or vigilance" (Grand
+            // Master of Flowers) keeps its `without` list surface.
+            filter.set_without_keyword_list_surface(true);
         }
     }
 }

@@ -22,7 +22,7 @@ fn up_to_draw_binds_only_the_matching_chosen_number_receipt() {
             }),
         ];
         let text = super::super::effect_lists::describe_choose_number_then_draw_that_many(&effects);
-        if accepted { assert_eq!(text.as_deref(), Some("you draw up to four cards")); }
+        if accepted { assert_eq!(text.as_deref(), Some("draw up to four cards")); }
         else { assert!(text.is_none()); }
     }
 }

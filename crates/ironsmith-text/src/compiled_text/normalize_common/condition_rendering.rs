@@ -58,7 +58,7 @@ pub(crate) fn describe_source_matches_keyword_condition(filter: &ObjectFilter) -
     let subject = subject_filter.description();
     let subject = strip_leading_article(&subject);
     if subject == "permanent" || subject == "source" {
-        Some(format!("this source has {label}"))
+        Some(format!("{this_src} has {label}", this_src = ironsmith_core::filter_model::this_src()))
     } else if subject.starts_with("this ") {
         Some(format!("{subject} has {label}"))
     } else {
@@ -241,7 +241,10 @@ fn describe_phase_step_value_comparison(
             PlayerFilter::Opponent => "an opponent".to_string(),
             _ => describe_player_filter(player),
         };
-        return Some(format!("{subject} discarded a card this turn"));
+        return Some(format!(
+            "{} a card this turn",
+            history_subject_did(player, &subject, "discarded")
+        ));
     }
 
     if let (Value::CountersOn(spec, None), GreaterThanOrEqual, Value::Fixed(count)) =
@@ -299,6 +302,9 @@ fn describe_phase_step_value_comparison(
         }
         let description = objects.description();
         let objects = pluralize_relative_object_phrase(strip_indefinite_article(&description));
+        if filter.has_absence_subject_surface() {
+            return Some(format!("no {objects} are on the battlefield"));
+        }
         return Some(format!("there are no {objects} on the battlefield"));
     }
 
@@ -310,7 +316,7 @@ fn describe_phase_step_value_comparison(
             .source_surface
             .as_ref()
             .map(|surface| surface.display_text())
-            .unwrap_or_else(|| "this permanent".to_string());
+            .unwrap_or_else(|| ironsmith_core::filter_model::this_perm().to_string());
         if *count == 1 {
             return Some(format!("there are cards exiled with {source}"));
         }
@@ -344,6 +350,32 @@ fn describe_history_filter_subject(filter: &ObjectFilter, historical_default: &s
         subject = stripped.to_string();
     }
     subject
+}
+
+thread_local! {
+    /// Set while a standing gate ("as long as ...") reads this turn's history:
+    /// your own history reads in the perfect ("as long as you've sacrificed
+    /// an artifact this turn"), a trigger's check in the simple past.
+    static PERFECT_HISTORY_CONDITIONS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Render `render` with your own turn history in the perfect tense (see
+/// [`PERFECT_HISTORY_CONDITIONS`]).
+pub(crate) fn with_perfect_history_conditions<T>(render: impl FnOnce() -> T) -> T {
+    let previous = PERFECT_HISTORY_CONDITIONS.with(|cell| cell.replace(true));
+    let rendered = render();
+    PERFECT_HISTORY_CONDITIONS.with(|cell| cell.set(previous));
+    rendered
+}
+
+/// "you sacrificed" / "you've sacrificed": `player` did `participle` this
+/// turn, in the perfect for your own history under a standing gate.
+fn history_subject_did(player: &PlayerFilter, subject: &str, participle: &str) -> String {
+    if *player == PlayerFilter::You && PERFECT_HISTORY_CONDITIONS.with(std::cell::Cell::get) {
+        format!("you've {participle}")
+    } else {
+        format!("{subject} {participle}")
+    }
 }
 
 fn describe_history_player_subject(player: &PlayerFilter) -> String {
@@ -625,8 +657,8 @@ fn describe_turn_history_value_comparison_prose(
             _ => return None,
         };
         return Some(format!(
-            "this permanent has dealt {quantity} damage this turn"
-        ));
+            "{this_perm} has dealt {quantity} damage this turn"
+        , this_perm = ironsmith_core::filter_model::this_perm()));
     }
     // "Whenever you play a land, if it wasn't the first land you played this
     // turn": the just-played land is counted, so any count other than one.
@@ -859,13 +891,14 @@ fn describe_turn_history_value_comparison_prose(
             }
             Some(quantified_history(subject, plural, &action))
         }
-        ironsmith_core::TurnHistoryCount::Sacrificed { player, filter } => {
-            let player = describe_history_player_subject(player);
+        ironsmith_core::TurnHistoryCount::Sacrificed { player: player_filter, filter } => {
+            let player = describe_history_player_subject(player_filter);
             let subject = describe_history_filter_subject(filter, "permanent");
             let plural = pluralize_relative_object_phrase(&subject);
             if is_present {
                 Some(format!(
-                    "{player} sacrificed {} this turn",
+                    "{} {} this turn",
+                    history_subject_did(player_filter, &player, "sacrificed"),
                     with_indefinite_article(&subject)
                 ))
             } else if is_absent {
@@ -1162,14 +1195,8 @@ fn describe_turn_history_value_comparison_prose(
             // The history matches the damage-time snapshot, so the controller
             // is the one at that time: "a creature or planeswalker an opponent
             // controlled was dealt excess damage this turn" (Rith).
-            let described = filter.description();
-            let described = if filter.controller.is_some() {
-                described
-                    .replacen(" an opponent controls", " an opponent controlled", 1)
-                    .replacen(" you control", " you controlled", 1)
-            } else {
-                described
-            };
+            let described =
+                ironsmith_core::filter_model::with_past_tense_control(|| filter.description());
             let subject = with_indefinite_article(&described);
             if is_present {
                 Some(format!("{subject} was dealt excess damage this turn"))
@@ -1573,6 +1600,32 @@ fn describe_two_named_creatures_control_condition(
     ))
 }
 
+/// "you cast it from your hand" / "you didn't cast it from your hand".
+fn describe_cast_from_zone(
+    origin: &ironsmith_core::value_model::CastOriginCondition,
+    negated: bool,
+) -> String {
+    let action = match (origin.by_you, origin.triggering_object, negated) {
+        (true, _, false) => "you cast it",
+        (true, _, true) => "you didn't cast it",
+        (false, true, false) => "it was cast",
+        (false, true, true) => "it wasn't cast",
+        (false, false, false) => "this spell was cast",
+        (false, false, true) => "this spell wasn't cast",
+    };
+    let location = if origin.your_zone {
+        format!("your {}", origin.zone)
+    } else {
+        match origin.zone {
+            Zone::Hand | Zone::Library | Zone::Graveyard => format!("a {}", origin.zone),
+            Zone::Command => "the command zone".to_string(),
+            zone => zone.to_string(),
+        }
+    };
+    let outside = if origin.outside_zone { "anywhere other than " } else { "" };
+    format!("{action} from {outside}{location}")
+}
+
 fn describe_turn_history_condition(condition: &ironsmith_core::TurnHistoryCondition) -> String {
     use ironsmith_core::TurnHistoryCondition;
 
@@ -1624,20 +1677,7 @@ fn describe_turn_history_condition(condition: &ironsmith_core::TurnHistoryCondit
         }
         TurnHistoryCondition::TriggeringObjectWasCast => "it was cast".to_string(),
         TurnHistoryCondition::TriggeringObjectWasCastByController => "you cast it".to_string(),
-        TurnHistoryCondition::CastFromZone(origin) => {
-            let action = if origin.by_you { "you cast it" } else if origin.triggering_object { "it was cast" } else { "this spell was cast" };
-            let location = if origin.your_zone {
-                format!("your {}", origin.zone)
-            } else {
-                match origin.zone {
-                    Zone::Hand | Zone::Library | Zone::Graveyard => format!("a {}", origin.zone),
-                    Zone::Command => "the command zone".to_string(),
-                    zone => zone.to_string(),
-                }
-            };
-            let outside = if origin.outside_zone { "anywhere other than " } else { "" };
-            format!("{action} from {outside}{location}")
-        }
+        TurnHistoryCondition::CastFromZone(origin) => describe_cast_from_zone(origin, false),
         TurnHistoryCondition::TriggeringObjectWasCastFromZone(zone) => {
             format!("it was cast from your {zone}")
         }
@@ -1809,7 +1849,8 @@ fn describe_turn_history_condition(condition: &ironsmith_core::TurnHistoryCondit
             "casting a spell with emerge".to_string()
         }
         TurnHistoryCondition::TriggeringPlayerWasAttackedThisTurnBy { attackers } => {
-            let attacker = attackers.description().replace(" you control", " you controlled");
+            let attacker =
+                ironsmith_core::filter_model::with_past_tense_control(|| attackers.description());
             format!("they were attacked this turn by {attacker}")
         }
     }
@@ -1977,9 +2018,9 @@ fn describe_source_attachment_target_condition(
         return None;
     }
     Some(format!(
-        "this permanent is attached to {}",
+        "{this_perm} is attached to {}",
         ensure_indefinite_article(&filter.description())
-    ))
+    , this_perm = ironsmith_core::filter_model::this_perm()))
 }
 
 fn describe_attachment_state_disjunction(condition: &Condition) -> Option<String> {
@@ -2137,6 +2178,16 @@ pub(crate) fn describe_coin_result_comparison_for(
     }
 }
 
+/// The possessive of an implicitly referenced object: the triggering stack
+/// object's kind when its trigger fixes one ("that spell's mana value",
+/// Prismari Pianist), otherwise "that object's".
+fn triggering_object_possessive() -> String {
+    match crate::compiled_text::normalize_common::triggering_stack_object_noun() {
+        Some(noun) => format!("that {noun}'s"),
+        None => "that object's".to_string(),
+    }
+}
+
 pub(crate) fn describe_condition(condition: &Condition) -> String {
     if let Some(text) = describe_controls_permanent_of_each_color(condition) {
         return text;
@@ -2153,7 +2204,102 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
     {
         return format!("you had {count} or more cards in your starting deck");
     }
-    if ironsmith_core::semantic_audit::semantic_audit_active() {
+    // "if Edgar Markov is in the command zone or on the battlefield"
+    // (eminence, CR 207.2c): the card's own location in either zone names
+    // the card once.
+    if let Condition::Or(left, right) = condition
+        && let (Condition::SourceIsInZone(first), Condition::SourceIsInZone(second)) =
+            (left.as_ref(), right.as_ref())
+        && let Some(name) = crate::compiled_text::normalize_common::audit_card_name()
+    {
+        let location = |zone: &Zone| match zone {
+            Zone::Command => Some("in the command zone"),
+            Zone::Graveyard => Some("in your graveyard"),
+            Zone::Hand => Some("in your hand"),
+            Zone::Exile => Some("in exile"),
+            Zone::Battlefield => Some("on the battlefield"),
+            _ => None,
+        };
+        if let (Some(first), Some(second)) = (location(first), location(second)) {
+            return format!("{name} is {first} or {second}");
+        }
+    }
+    // "if it has greater power or toughness than Hulkling" (Hulkling,
+    // Burgeoning Bruiser): the triggering object beats this source in
+    // either characteristic.
+    if let Condition::Or(left, right) = condition {
+        let beats_source = |condition: &Condition, power: bool| {
+            let Condition::TaggedObjectMatches(tag, filter) = condition else {
+                return false;
+            };
+            let (compared, other, source) = if power {
+                (&filter.power, &filter.toughness, Value::SourcePower)
+            } else {
+                (&filter.toughness, &filter.power, Value::SourceToughness)
+            };
+            let mut bare = filter.clone();
+            bare.power = None;
+            bare.toughness = None;
+            bare.zone = None;
+            tag.as_str() == "triggering"
+                && other.is_none()
+                && bare == ObjectFilter::default()
+                && matches!(
+                    compared,
+                    Some(crate::filter::Comparison::GreaterThanExpr(value))
+                        if value.unhinted() == &source
+                )
+        };
+        if beats_source(left, true) && beats_source(right, false) {
+            return "it has greater power or toughness than this creature".to_string();
+        }
+    }
+    // "If you put two or more +1/+1 counters on creatures this way" (Guinan,
+    // Ancient Advisor): a threshold on the counters the ability just put.
+    if let Condition::ValueComparison {
+        left,
+        operator: crate::effect::ValueComparisonOperator::GreaterThanOrEqual,
+        right,
+    } = condition
+        && let Value::PriorEffectMetric { query, .. } = left.unhinted()
+        && query.metric == crate::effect::EffectMetric::CountersPut
+        && query.player.is_none()
+        && let Value::Fixed(count @ 2..) = right.unhinted()
+    {
+        let kind = query
+            .counter_type
+            .map(|kind| format!("{} ", describe_counter_type(kind)))
+            .unwrap_or_default();
+        let recipients = query
+            .filter
+            .as_ref()
+            .map(|_| format!(" on {}", prior_effect_query_noun(query, true)))
+            .unwrap_or_default();
+        let count = number_word(*count).unwrap_or_else(|| count.to_string());
+        return format!("you put {count} or more {kind}counters{recipients} this way");
+    }
+    // A last-known check that the object was a permanent, made on an object
+    // that just left the battlefield, is necessarily true: only the other
+    // half reads, through the shared conjunction reading below ("If it
+    // was dealt damage this turn", Sold Out; "if 4 or more damage was dealt
+    // to it this turn", Burning-Eye Zubera).
+    let guarded_by_last_known_permanent = matches!(condition, Condition::And(left, right)
+        if is_last_known_bare_permanent_condition(left)
+            || is_last_known_bare_permanent_condition(right));
+    // The attachment check only anchors a damage history to the equipped
+    // host ("if equipped creature didn't deal combat damage to a creature
+    // this turn", Thirsting Axe): one predicate, read below.
+    let attached_damage_history_anchor = matches!(condition, Condition::And(left, right)
+        if matches!(left.as_ref(), Condition::AttachedToSourceMatches(_))
+            && matches!(right.as_ref(), Condition::ValueComparison {
+                left: Value::DamageHistory(query),
+                operator: crate::effect::ValueComparisonOperator::Equal,
+                right: Value::Fixed(0),
+            } if matches!(query.sources, ironsmith_core::DamageHistorySources::SourceAttachedObject)));
+    if ironsmith_core::semantic_audit::semantic_audit_active()
+        && !guarded_by_last_known_permanent
+        && !attached_damage_history_anchor
+    {
         // "you've done all four this turn" (Avatar Aang): only the authored
         // anaphor, retained as a typed hint on every restated threshold.
         if let Some(text) = describe_all_listed_actions_done_condition(condition) {
@@ -2183,6 +2329,14 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
         // permanent has a time counter on it".
         if let Condition::And(left, right) = condition
             && let Some(text) = describe_source_exiled_with_counter_condition(left, right)
+        {
+            return text;
+        }
+        // "if this creature didn't attack or come under your control this
+        // turn" (Mad Dog): two negated source-activity predicates sharing
+        // one subject and window.
+        if let Condition::And(left, right) = condition
+            && let Some(text) = describe_source_neither_attacked_nor_entered_condition(left, right)
         {
             return text;
         }
@@ -2963,7 +3117,8 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                     described_filter.owner = Some(player.clone());
                 }
                 return format!(
-                    "there is {}",
+                    "{} {}",
+                    filter.existential_there_is(),
                     with_indefinite_article(&described_filter.description())
                 );
             }
@@ -3155,6 +3310,13 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             let noun = pluralize_noun_phrase(&described);
             let count_text = small_number_word(*count)
                 .unwrap_or_else(|| count.to_string());
+            if filter.has_count_at_least_surface() {
+                return format!(
+                    "{} {} at least {count_text} {noun}",
+                    subject,
+                    player_verb(&subject, "control", "controls"),
+                );
+            }
             format!(
                 "{} {} {} or more {}",
                 subject,
@@ -3489,7 +3651,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             let subject = describe_player_filter(player);
             let suffix = if *minimum == 1 { String::new() } else { format!(" at least {minimum} times") };
             let amount = if *minimum_amount == 0 { String::new() } else { format!(" with an amount of {minimum_amount} or more") };
-            let window = if subject == "you" { window.surface().to_string() } else { window.surface().replace("your", "their") };
+            let window = window.surface();
             format!("{subject} {} performed the {label} action{amount} {window}{suffix}", player_verb(&subject, "have", "has"))
         }
         Condition::PlayerHasDesignation { player, designation } => {
@@ -3525,7 +3687,10 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             }
         }
         Condition::PlayerRolledResultThisTurn { player, result } => {
-            format!("{} rolled a {result} this turn", describe_player_filter(player))
+            format!(
+                "{} a {result} this turn",
+                history_subject_did(player, &describe_player_filter(player), "rolled")
+            )
         }
         Condition::PlayerCompletedDungeon {
             player,
@@ -3663,10 +3828,10 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
         Condition::YourTurn => "it's your turn".to_string(),
         Condition::CurrentTurnIsExtra => "it's an extra turn".to_string(),
         Condition::YourFirstTurnsOfTheGameOrFewer(3) => {
-            "it is your first, second, or third turn of the game".to_string()
+            "it's your first, second, or third turn of the game".to_string()
         }
         Condition::YourFirstTurnsOfTheGameOrFewer(count) => {
-            format!("it is one of your first {count} turns of the game")
+            format!("it's one of your first {count} turns of the game")
         }
         Condition::CreatureDiedThisTurn => "a creature died this turn".to_string(),
         Condition::CreatureDiedThisTurnOrMore(1) => {
@@ -3800,8 +3965,11 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                 Some(PlayerFilter::You) => "your graveyard",
                 _ => "a graveyard",
             };
-            let object = with_indefinite_article(strip_leading_article(&object_filter.description()))
-                .replace(" you control", " you controlled");
+            let object = with_indefinite_article(strip_leading_article(
+                &ironsmith_core::filter_model::with_past_tense_control(|| {
+                    object_filter.description()
+                }),
+            ));
             format!("{object} was put into {destination} from the battlefield this turn")
         }
         Condition::SourceWasCast => "you cast it".to_string(),
@@ -3883,7 +4051,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
         Condition::SourceControllersCombatPhase => "it's your combat phase".to_string(),
         Condition::SourceControllersEndStep => "during your end step".to_string(),
         Condition::SourceControllersUntapStep => "during your untap step".to_string(),
-        Condition::SourceStartedTurnUntapped => "this permanent started the turn untapped".to_string(),
+        Condition::SourceStartedTurnUntapped => format!("{this_perm} started the turn untapped", this_perm = ironsmith_core::filter_model::this_perm()).to_string(),
         Condition::OpponentsEndStep => "during each opponent's end step".to_string(),
         Condition::SpellsWereCastLastTurnOrMore(count) => {
             let count_text = small_number_word(*count)
@@ -4048,8 +4216,8 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
         Condition::SourceBlockedOrBecameBlockedSinceLastUpkeep => {
             "this creature has blocked or been blocked since your last upkeep".to_string()
         }
-        Condition::SourceIsTapped => "this source is tapped".to_string(),
-        Condition::SourceIsSaddled => "this source is saddled".to_string(),
+        Condition::SourceIsTapped => format!("{this_src} is tapped", this_src = ironsmith_core::filter_model::this_src()).to_string(),
+        Condition::SourceIsSaddled => format!("{this_src} is saddled", this_src = ironsmith_core::filter_model::this_src()).to_string(),
         Condition::SourceCrewedByExactly { count, filter } => {
             let count_text = small_number_word(*count).unwrap_or_else(|| count.to_string());
             let filter_text = if *count == 1 {
@@ -4058,17 +4226,17 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                 pluralize_noun_phrase(&filter.description())
             };
             format!(
-                "this source was crewed by exactly {count_text} {filter_text}"
-            )
+                "{this_src} was crewed by exactly {count_text} {filter_text}"
+            , this_src = ironsmith_core::filter_model::this_src())
         }
         Condition::SourceDevouredCreaturesOrMore(count) => {
             if *count == 1 {
-                "this source devoured a creature".to_string()
+                format!("{this_src} devoured a creature", this_src = ironsmith_core::filter_model::this_src()).to_string()
             } else {
-                format!("this source devoured {count} or more creatures")
+                format!("{this_src} devoured {count} or more creatures", this_src = ironsmith_core::filter_model::this_src())
             }
         }
-        Condition::SourceIsFaceDown => "this source is transformed".to_string(),
+        Condition::SourceIsFaceDown => format!("{this_src} is transformed", this_src = ironsmith_core::filter_model::this_src()).to_string(),
         Condition::SourceMatches(filter) => {
             // "unless it was unattached from a Ninja" (Shuriken): the granted
             // ability's source named as the object it was unattached from.
@@ -4109,7 +4277,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                 state.modified = false;
                 if state.zone == Some(Zone::Battlefield) { state.zone = None; }
                 if state == ObjectFilter::default() {
-                    return "this source is modified".to_string();
+                    return format!("{this_src} is modified", this_src = ironsmith_core::filter_model::this_src()).to_string();
                 }
             }
             // "unless it's attacking or blocking" (Tromokratis): a bare
@@ -4135,7 +4303,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                 if exact_zone_branch(command, Zone::Command)
                     && exact_zone_branch(battlefield, Zone::Battlefield))
             {
-                return "this source is in the command zone or on the battlefield".to_string();
+                return format!("{this_src} is in the command zone or on the battlefield", this_src = ironsmith_core::filter_model::this_src()).to_string();
             }
             let mut entered_this_turn = ObjectFilter::creature();
             entered_this_turn.entered_battlefield_this_turn = true;
@@ -4156,6 +4324,22 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             if let Some(text) = describe_source_matches_keyword_condition(filter) {
                 return text;
             }
+            // "unless it has an even number of counters on it" (Sab-Sunen):
+            // a parity of the source's own counters is what it has.
+            if let Some(parity @ (ironsmith_core::filter_model::ParityRequirement::Odd
+            | ironsmith_core::filter_model::ParityRequirement::Even)) = filter.total_counters_parity
+                && {
+                    let mut rest = filter.clone();
+                    rest.total_counters_parity = None;
+                    rest.zone = None;
+                    rest.source = false;
+                    rest.source_surface = None;
+                    rest == ObjectFilter::default()
+                }
+            {
+                let parity = if parity == ironsmith_core::filter_model::ParityRequirement::Odd { "odd" } else { "even" };
+                return format!("it has an {parity} number of counters on it");
+            }
             // "it has no oil counters on it".
             if let Some(absent) = &filter.without_counter
                 && (ObjectFilter::from(ironsmith_core::filter_model::ObjectFilterFields {
@@ -4172,15 +4356,15 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                     ironsmith_core::CounterConstraint::Any => {
                         "it has no counters on it".to_string()
                     }
-                    _ => format!("this permanent is {}", ensure_indefinite_article(&filter.description())),
+                    _ => format!("{this_perm} is {}", ensure_indefinite_article(&filter.description()), this_perm = ironsmith_core::filter_model::this_perm()),
                 };
             }
             let desc = filter.description();
             let stripped = strip_leading_article(&desc).to_ascii_lowercase();
             if stripped == "permanent" {
-                "this source is a permanent".to_string()
+                format!("{this_src} is a permanent", this_src = ironsmith_core::filter_model::this_src()).to_string()
             } else {
-                format!("this permanent is {}", ensure_indefinite_article(&desc))
+                format!("{this_perm} is {}", ensure_indefinite_article(&desc), this_perm = ironsmith_core::filter_model::this_perm())
             }
         }
         Condition::AttachedToSourceMatches(filter) => {
@@ -4189,7 +4373,11 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             if let Some(face_down) = filter.face_down
                 && without_orientation == ObjectFilter::default()
             {
-                return format!("enchanted permanent is face {}", if face_down { "down" } else { "up" });
+                return format!(
+                    "enchanted {} is face {}",
+                    ironsmith_core::filter_model::enchanted_object_noun().as_deref().unwrap_or("permanent"),
+                    if face_down { "down" } else { "up" }
+                );
             }
             let mut enchanted_creature_power = ObjectFilter::creature();
             enchanted_creature_power.power =
@@ -4224,9 +4412,9 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             }
             let desc = filter.description();
             format!(
-                "the permanent this source is attached to is {}",
+                "the permanent {this_src} is attached to is {}",
                 ensure_indefinite_article(&desc)
-            )
+            , this_src = ironsmith_core::filter_model::this_src())
         }
         Condition::AttachmentCount {
             attachment,
@@ -4237,7 +4425,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             Some(display) => display.to_string(),
             None => {
                 let host = match host {
-                    ironsmith_core::AttachmentConditionHost::Source => "this permanent".to_string(),
+                    ironsmith_core::AttachmentConditionHost::Source => ironsmith_core::filter_model::this_perm().to_string(),
                     ironsmith_core::AttachmentConditionHost::SourceAttachedObject => {
                         "the object this is attached to".to_string()
                     }
@@ -4271,35 +4459,41 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             crate::effect::SourceCounterThresholdSurface::SourceHas => {
                 if *count == 1 {
                     format!(
-                        "this source has {} on it",
+                        "{this_src} has {} on it",
                         with_indefinite_article(&format!(
                             "{} counter",
                             counter_type.description()
                         ))
-                    )
+                    , this_src = ironsmith_core::filter_model::this_src())
                 } else {
                     // Oracle text spells small thresholds ("five or more").
                     let count_text =
                         small_number_word(*count).unwrap_or_else(|| count.to_string());
                     format!(
-                        "this source has {count_text} or more {} counters on it",
+                        "{this_src} has {count_text} or more {} counters on it",
                         counter_type.description()
-                    )
+                    , this_src = ironsmith_core::filter_model::this_src())
                 }
             }
             crate::effect::SourceCounterThresholdSurface::SourceHasOneOrMore => format!(
-                "this source has one or more {} counters on it",
+                "{this_src} has one or more {} counters on it",
                 counter_type.description()
-            ),
+            , this_src = ironsmith_core::filter_model::this_src()),
         },
-        Condition::SourceHasCountersAtLeast(1) => "this source has counters on it".to_string(),
+        Condition::SourceHasCountersAtLeast(1) => format!("{this_src} has counters on it", this_src = ironsmith_core::filter_model::this_src()).to_string(),
         Condition::SourceHasCountersAtLeast(count) => {
             let count_text = small_number_word(*count).unwrap_or_else(|| count.to_string());
             format!("there are {count_text} or more counters on it")
         }
-        Condition::SourcePowerAtLeast(min_power) => {
-            format!("this has power {min_power} or greater")
-        }
+        Condition::SourcePowerAtLeast(min_power, surface) => match surface {
+            ironsmith_core::SourcePowerThresholdSurface::Has => {
+                format!("this has power {min_power} or greater")
+            }
+            ironsmith_core::SourcePowerThresholdSurface::Possessive => format!(
+                "{}'s power is {min_power} or greater",
+                ironsmith_core::filter_model::source_self_reference("this creature")
+            ),
+        },
         Condition::TargetIsAttacking => "the target is attacking".to_string(),
         Condition::ManaSpentToCastThisSpellAtLeast { amount, symbol } => {
             let amount_text = small_number_word(*amount).unwrap_or_else(|| amount.to_string());
@@ -4341,7 +4535,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
         Condition::ColorsOfManaSpentToCastThisSpellOrMore(amount) => {
             let amount_text = small_number_word(*amount)
                 .unwrap_or_else(|| amount.to_string());
-            format!("{} or more colors of mana were spent to cast this spell", amount_text)
+            format!("{} or more colors of mana were spent to cast it", amount_text)
         }
         // Rendered as its gate; the trigger-only timing is the surrounding
         // ability's presentation, not part of the condition's words.
@@ -4479,6 +4673,31 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                 }
             {
                 return "it has a single target".to_string();
+            }
+            // "if its power is greater than this creature's power" (Ensign
+            // Harry Kim, Pelt Collector; Hulkling for toughness): the
+            // triggering object's power or toughness against this source's,
+            // with nothing else asked of it.
+            if tag.as_str() == "triggering" {
+                let greater_than_source = |comparison: &Option<crate::filter::Comparison>, source: Value| {
+                    matches!(
+                        comparison,
+                        Some(crate::filter::Comparison::GreaterThanExpr(value))
+                            if value.unhinted() == &source
+                    )
+                };
+                let mut bare = filter.clone();
+                bare.power = None;
+                bare.toughness = None;
+                bare.zone = None;
+                if bare == ObjectFilter::default() {
+                    if greater_than_source(&filter.power, Value::SourcePower) && filter.toughness.is_none() {
+                        return "its power is greater than this creature's power".to_string();
+                    }
+                    if greater_than_source(&filter.toughness, Value::SourceToughness) && filter.power.is_none() {
+                        return "its toughness is greater than this creature's toughness".to_string();
+                    }
+                }
             }
             // "return that card ... if it's a Samurai card" (Oathkeeper): a
             // card predicate read on the card the dies event put into the
@@ -5299,14 +5518,11 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                 let card_context = is_generated_internal_tag(tag.as_str())
                     || tag.as_str().starts_with("exiled_")
                     || tag.as_str().starts_with("revealed_");
-                let is_clause = |noun_phrase: &str| {
-                    let phrase = with_indefinite_article(noun_phrase);
-                    if subject == "it" {
-                        format!("it's {phrase}")
-                    } else {
-                        format!("{subject} is {phrase}")
-                    }
-                };
+                // A type identity of the referenced object reads with the
+                // pronoun, the trigger's own event object included ("If
+                // it's a Spider", Aunt May; "if it's not a token").
+                let is_clause =
+                    |noun_phrase: &str| format!("it's {}", with_indefinite_article(noun_phrase));
 
                 if let Some(state_clause) =
                     describe_implicit_tagged_object_state_condition(subject, filter)
@@ -5530,9 +5746,9 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                         other => format!("matches {:?}", other).to_ascii_lowercase(),
                     };
                     let possessive = if subject == "it" {
-                        "its"
+                        "its".to_string()
                     } else {
-                        "that object's"
+                        triggering_object_possessive()
                     };
                     return format!("{possessive} power {comparison}");
                 }
@@ -5553,9 +5769,9 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                 }
                 if let Some((_, rest)) = stripped.split_once(" with mana value ") {
                     let possessive = if subject == "it" {
-                        "its"
+                        "its".to_string()
                     } else {
-                        "that object's"
+                        triggering_object_possessive()
                     };
                     return format!("{possessive} mana value is {}", rest.trim());
                 }
@@ -5627,14 +5843,15 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                     let subtype = filter.subtypes[0].to_string();
                     return is_clause(&subtype);
                 }
-                return describe_implicit_tagged_object_fallback_condition(subject, &desc);
+                return describe_implicit_tagged_object_fallback_condition("it", &desc);
                 }
                 format!("the tagged object '{}' matches {desc}", tag.as_str())
             }
         Condition::TaggedObjectMatchedLastKnown(tag, filter) => {
             if is_implicit_reference_tag(tag.as_str())
-                && let Some(state) = describe_implicit_tagged_object_state_condition("it", filter)
-            { return state.replace("it isn't", "it wasn't").replace("it's", "it was").replace("it is ", "it was "); }
+                && let Some(state) =
+                    describe_implicit_tagged_object_state_condition_in_tense("it", filter, true)
+            { return state; }
             if matches!(tag.as_str(), "equipped" | "enchanted")
                 && let Some(states) = exact_attachment_state_reference(tag, filter)
             {
@@ -5662,10 +5879,9 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                 if rest == ObjectFilter::default() {
                     let mut attached = attached.clone();
                     attached.zone = None;
-                    let described = attached
-                        .description()
-                        .replace(" you control", " you controlled")
-                        .replace(" an opponent controls", " an opponent controlled");
+                    let described = ironsmith_core::filter_model::with_past_tense_control(|| {
+                        attached.description()
+                    });
                     return format!(
                         "{} was attached to it",
                         with_indefinite_article(strip_leading_article(&described))
@@ -5837,7 +6053,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
         Condition::FirstTimeThisTurn => "this is the first time this ability triggered this turn"
             .to_string(),
         Condition::SourceFirstCrewedThisTurn => {
-            "this is the first time this source was crewed this turn".to_string()
+            format!("this is the first time {this_src} was crewed this turn", this_src = ironsmith_core::filter_model::this_src()).to_string()
         }
         Condition::ThisAbilityActivatedThisTurnAtLeast(count) => format!(
             "this ability has been activated {} or more times this turn", small_number_word(*count).unwrap_or_else(|| count.to_string())
@@ -6075,7 +6291,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             format!("timing restriction: {label}")
         }
         Condition::EachCurrentDesignatedAbilityActivatedByYou { designation } => {
-            format!("you have activated each of this permanent's activated abilities with designation {designation}")
+            format!("you have activated each of {this_perm}'s activated abilities with designation {designation}", this_perm = ironsmith_core::filter_model::this_perm())
         }
         Condition::MaxActivationsPerObject(limit) => {
             format!("this ability has been activated fewer than {limit} times on this object")
@@ -6087,14 +6303,14 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             "this ability has been activated fewer times this turn than the counted number"
                 .to_string()
         }
-        Condition::SourceIsEquipped => "this permanent is equipped".to_string(),
-        Condition::SourceIsEnchanted => "this permanent is enchanted".to_string(),
-        Condition::SourceIsMonstrous => "this permanent is monstrous".to_string(),
-        Condition::SourceHasDealtDamageSinceEntered => "this permanent has dealt damage".to_string(),
+        Condition::SourceIsEquipped => format!("{this_perm} is equipped", this_perm = ironsmith_core::filter_model::this_perm()).to_string(),
+        Condition::SourceIsEnchanted => format!("{this_perm} is enchanted", this_perm = ironsmith_core::filter_model::this_perm()).to_string(),
+        Condition::SourceIsMonstrous => format!("{this_perm} is monstrous", this_perm = ironsmith_core::filter_model::this_perm()).to_string(),
+        Condition::SourceHasDealtDamageSinceEntered => format!("{this_perm} has dealt damage", this_perm = ironsmith_core::filter_model::this_perm()).to_string(),
         Condition::SourceHasDealtCombatDamageSinceEntered => {
-            "this permanent has dealt combat damage".to_string()
+            format!("{this_perm} has dealt combat damage", this_perm = ironsmith_core::filter_model::this_perm()).to_string()
         }
-        Condition::SourceIsHarnessed => "this permanent is harnessed".to_string(),
+        Condition::SourceIsHarnessed => format!("{this_perm} is harnessed", this_perm = ironsmith_core::filter_model::this_perm()).to_string(),
         Condition::SourceIsPrepared => "this creature is prepared".to_string(),
         Condition::SourceIsRenowned => "this creature is renowned".to_string(),
         Condition::EnchantedPermanentIsCreature => {
@@ -6279,6 +6495,11 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                             filter.tagged_constraints[0].tag.as_str()
                         );
                     }
+                    if *n == 1
+                        && let Some(commander) = base.possessive_commander_description()
+                    {
+                        return format!("{controls} {commander}");
+                    }
                     if *n == 1 {
                         let described = if description.starts_with("a ")
                             || description.starts_with("an ")
@@ -6304,6 +6525,21 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                     && let ironsmith_core::Comparison::GreaterThanOrEqual(n) = comparison
                     && *n > 0
                 {
+                    // "this planeswalker entered this turn" (The Wandering
+                    // Emperor): the source itself, named by its own kind.
+                    let bare = ObjectFilter::from(ironsmith_core::filter_model::ObjectFilterFields {
+                        entered_battlefield_this_turn: false,
+                        source: false,
+                        source_surface: None,
+                        zone: None,
+                        ..ironsmith_core::filter_model::ObjectFilterFields::from(filter.clone())
+                    });
+                    if *n == 1 && filter.source && bare == ObjectFilter::default() {
+                        return format!(
+                            "{} entered this turn",
+                            ironsmith_core::filter_model::this_perm()
+                        );
+                    }
                     let description = filter.description();
                     let noun = strip_indefinite_article(&description);
                     if let Some((head, tail)) = noun.split_once(" that entered ")
@@ -6406,6 +6642,21 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                         return format!("it has the same name as one of the cards {tail}");
                     }
                 }
+                // "if a creature is attacking and a creature is blocking"
+                // (Fated Clash): a combat status names the state, not a count.
+                if let ironsmith_core::Comparison::GreaterThanOrEqual(1) = comparison
+                    && filter.attacking != filter.blocking
+                    && {
+                        let mut rest = filter.clone();
+                        rest.attacking = false;
+                        rest.blocking = false;
+                        rest.zone = Some(Zone::Battlefield);
+                        rest == ObjectFilter::creature()
+                    }
+                {
+                    let status = if filter.attacking { "attacking" } else { "blocking" };
+                    return format!("a creature is {status}");
+                }
                 if let ironsmith_core::Comparison::GreaterThanOrEqual(1) = comparison {
                     return format!(
                         "at least one {}",
@@ -6437,10 +6688,10 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                             describe_counter_type(*counter_type)
                         ),
                         _ => format!(
-                            "the number of {} counters on this permanent {}",
+                            "the number of {} counters on {this_perm} {}",
                             describe_counter_type(*counter_type),
                             describe_comparison(comparison)
-                        ),
+                        , this_perm = ironsmith_core::filter_model::this_perm()),
                     },
                     // "this creature is enchanted by two or more Auras",
                     // "exactly one Aura" (Timber Paladin, Kitsune Mystic).
@@ -6480,9 +6731,9 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                         aura.subtypes = vec![crate::types::Subtype::Aura];
                         aura.union_surface = attached.union_surface.clone();
                         if attached == aura {
-                            format!("this permanent is enchanted by {quantity} {noun}")
+                            format!("{this_perm} is enchanted by {quantity} {noun}", this_perm = ironsmith_core::filter_model::this_perm())
                         } else {
-                            format!("{quantity} {noun} {} attached to this permanent", if plural { "are" } else { "is" })
+                            format!("{quantity} {noun} {} attached to {this_perm}", if plural { "are" } else { "is" }, this_perm = ironsmith_core::filter_model::this_perm())
                         }
                     }
                     other => format!(
@@ -6505,7 +6756,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                                 "the number of {}",
                                 pluralize_noun_phrase(strip_indefinite_article(&filter.description()))
                             ),
-                            Count::SourcePower => "this permanent's power".to_string(),
+                            Count::SourcePower => format!("{this_perm}'s power", this_perm = ironsmith_core::filter_model::this_perm()).to_string(),
                             other => format!(
                                 "the count {}",
                                 ironsmith_core::semantic_audit::structural_reading(other, &[])
@@ -6966,10 +7217,18 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                 } else {
                     "that share a creature type"
                 };
+                // "at least two creatures" (Synchronized Eviction) keeps the
+                // authored prefix comparison.
+                let count_text =
+                    if right.has_surface_hint(ironsmith_core::ValueSurfaceHint::ExplicitComparison) {
+                        format!("at least {count_text}")
+                    } else {
+                        format!("{count_text} or more")
+                    };
                 return format!(
-                    "{} {count_text} or more {} {relation}",
+                    "{} {count_text} {} {relation}",
                     if filter.controller == Some(PlayerFilter::Defending) {
-                        "the defending player controls"
+                        "defending player controls"
                     } else {
                         "you control"
                     },
@@ -7466,6 +7725,25 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                     counter_type.description()
                 );
             }
+            // "if it has exactly four +1/+1 counters on it" (Ayara's
+            // Oathsworn): a typed counter total equal to a positive number.
+            if let (
+                Value::CountersOn(spec, Some(counter_type)),
+                crate::effect::ValueComparisonOperator::Equal,
+                Value::Fixed(count),
+            ) = (left.unhinted(), operator, right.unhinted())
+                && *count >= 1
+            {
+                let count_text =
+                    small_number_word(*count as u32).unwrap_or_else(|| count.to_string());
+                return format!(
+                    "{} has exactly {} {} {} on it",
+                    describe_choose_spec(spec),
+                    count_text,
+                    counter_type.description(),
+                    if *count == 1 { "counter" } else { "counters" }
+                );
+            }
             if let (
                 Value::CountersOn(spec, Some(counter_type)),
                 crate::effect::ValueComparisonOperator::GreaterThanOrEqual,
@@ -7510,7 +7788,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             {
                 let count_text = small_number_word(*count as u32)
                     .unwrap_or_else(|| count.to_string());
-                return format!("{count_text} or more cards have been exiled with this permanent");
+                return format!("{count_text} or more cards have been exiled with {this_perm}", this_perm = ironsmith_core::filter_model::this_perm());
             }
             // Upper bounds on a counted set read as "fewer": "if you control
             // four or fewer lands", "if there are fewer than six creature
@@ -7877,6 +8155,17 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                     "{objects} you control have total {characteristic} {count} or greater"
                 );
             }
+            // "If exactly one creature is attacking" (Pitfall Trap): an exact
+            // count of one attacker reads as the attack itself.
+            if *operator == crate::effect::ValueComparisonOperator::Equal
+                && let Value::Fixed(1) = right.unhinted()
+                && let Value::Count(filter) = left.unhinted()
+                && filter.attacking
+            {
+                let mut attacker = filter.clone();
+                attacker.attacking = false;
+                return format!("exactly one {} is attacking", attacker.quantified_description());
+            }
             // Counted thresholds read as existence: "if there are two or more
             // counters among creatures you control", "if you control two or
             // more nontoken permanents with the same name as one another".
@@ -8018,6 +8307,17 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                     let action = describe_prior_effect_action_clause(action);
                     return format!("{} was {action} this way", with_indefinite_article(&noun));
                 }
+                // "if Spiny Starfish regenerated this turn": regenerating at
+                // least once is the regeneration itself.
+                if *operator == crate::effect::ValueComparisonOperator::GreaterThanOrEqual
+                    && *count == 1
+                    && matches!(left.unhinted(), Value::SourceRegeneratedThisTurnCount)
+                {
+                    return format!(
+                        "{} regenerated this turn",
+                        ironsmith_core::filter_model::this_perm()
+                    );
+                }
                 match operator {
                     crate::effect::ValueComparisonOperator::GreaterThanOrEqual => {
                         // "if there are four or more creature cards exiled
@@ -8026,7 +8326,6 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                             && let Some(objects) = described.strip_prefix("the number of ")
                             && objects.contains(" exiled with ")
                         {
-                            let objects = objects.replacen("permanents ", "cards ", 1);
                             let count_text = small_number_word(*count as u32)
                                 .unwrap_or_else(|| count.to_string());
                             return format!("there are {count_text} or more {objects}");
@@ -8039,17 +8338,20 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                         if *count == 0
                             && let Some(objects) = described.strip_prefix("the number of ")
                         {
-                            let objects = if objects.contains(" exiled with ") {
-                                objects.replacen("permanents ", "cards ", 1)
-                            } else {
-                                objects.to_string()
-                            };
                             return format!("there are no {objects}");
                         }
                         return format!("{} is {count} or less", describe_value(left));
                     }
                     _ => {}
                 }
+            }
+            // "a player has no cards in hand" (Lupine Prototype): fewer
+            // players hold a card than there are players.
+            if *operator == crate::effect::ValueComparisonOperator::LessThan
+                && let Value::CountPlayersWithCardsInHandAtLeast(PlayerFilter::Any, 1) = left.unhinted()
+                && let Value::CountPlayers(PlayerFilter::Any) = right.unhinted()
+            {
+                return "a player has no cards in hand".to_string();
             }
             // "If X is 2, ..." (Multiple Choice): an exact announced-X
             // threshold reads as a plain copula.
@@ -8104,7 +8406,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             "this creature came under your control this turn".to_string()
         }
         Condition::SourceCameUnderYourControlSinceYourLastUpkeep => {
-            "this permanent came under your control since the beginning of your last upkeep"
+            format!("{this_perm} came under your control since the beginning of your last upkeep", this_perm = ironsmith_core::filter_model::this_perm())
                 .to_string()
         }
         Condition::SourceAttackedOrBlockedThisCombat => {
@@ -8117,9 +8419,9 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
         Condition::SourceChosenOption(option) => {
             format!("the chosen option is {}", option)
         }
-        Condition::SourceIsUntapped => "this source is untapped".to_string(),
-        Condition::SourceIsAttacking => "this source is attacking".to_string(),
-        Condition::SourceIsBlocking => "this source is blocking".to_string(),
+        Condition::SourceIsUntapped => format!("{this_src} is untapped", this_src = ironsmith_core::filter_model::this_src()).to_string(),
+        Condition::SourceIsAttacking => format!("{this_src} is attacking", this_src = ironsmith_core::filter_model::this_src()).to_string(),
+        Condition::SourceIsBlocking => format!("{this_src} is blocking", this_src = ironsmith_core::filter_model::this_src()).to_string(),
         Condition::SourceIsSoulbondPaired => {
             "this creature is paired with another creature".to_string()
         }
@@ -8148,6 +8450,42 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             {
                 // "If X is 2 or less" (Slumbering Trudge).
                 format!("X is {} or less", minimum - 1)
+            } else if let Condition::PlayerIsMonarch { player } = inner.as_ref()
+                && *player != PlayerFilter::Any
+            {
+                // "If you're not the monarch" (Court of Vantress).
+                let subject = describe_player_filter(player);
+                if subject == "you" {
+                    "you're not the monarch".to_string()
+                } else {
+                    format!("{subject} isn't the monarch")
+                }
+            } else if let Condition::ValueComparison {
+                left,
+                operator: crate::effect::ValueComparisonOperator::GreaterThanOrEqual,
+                right,
+            } = inner.as_ref()
+                && let Value::LifeLostThisTurn(player) = left.unhinted()
+                && matches!(right.unhinted(), Value::Fixed(count) if *count <= 1)
+            {
+                // "if you didn't lose life this turn" (Luminarch Ascension).
+                let subject = describe_player_filter(player);
+                let subject = if matches!(player, PlayerFilter::Target(_)) {
+                    "they".to_string()
+                } else {
+                    subject
+                };
+                format!("{subject} didn't lose life this turn")
+            } else if let Condition::TurnHistory(
+                ironsmith_core::TurnHistoryCondition::ActivePlayerAttackedControllerThisTurn,
+            ) = inner.as_ref()
+            {
+                // "if they didn't attack you that turn" (Faramir, Prince of
+                // Ithilien).
+                "they didn't attack you that turn".to_string()
+            } else if let Condition::TriggeringObjectTappedForAttack = inner.as_ref() {
+                // "if it isn't being declared as an attacker" (Verity Circle).
+                "it isn't being declared as an attacker".to_string()
             } else if let Condition::Or(left, right) = inner.as_ref()
                 && let (Condition::TargetMatches(first), Condition::TargetMatches(second)) =
                     (left.as_ref(), right.as_ref())
@@ -8332,7 +8670,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             {
                 "no colored mana was spent to cast it".to_string()
             } else if let Condition::SourceIsTapped = inner.as_ref() {
-                "this source is untapped".to_string()
+                format!("{this_src} is untapped", this_src = ironsmith_core::filter_model::this_src()).to_string()
             } else if let Condition::SourceIsRenowned = inner.as_ref() {
                 "this creature isn't renowned".to_string()
             } else if let Condition::YourTurn = inner.as_ref() {
@@ -8420,12 +8758,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                     counter_type.description()
                 )
             } else if let Condition::TurnHistory(ironsmith_core::TurnHistoryCondition::CastFromZone(origin)) = inner.as_ref() {
-                let positive = describe_turn_history_condition(&ironsmith_core::TurnHistoryCondition::CastFromZone(*origin));
-                if origin.by_you {
-                    positive.replacen("you cast", "you didn't cast", 1)
-                } else {
-                    positive.replacen("was cast", "wasn't cast", 1)
-                }
+                describe_cast_from_zone(origin, true)
             } else if let Condition::ThisSpellWasCastFromZone(Zone::Hand) = inner.as_ref() {
                 // The negation of "you cast it from your hand" keeps its
                 // viewpoint (Epochrasite, Phage the Untouchable).
@@ -8450,9 +8783,9 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                 let mut entered_this_turn = ObjectFilter::creature();
                 entered_this_turn.entered_battlefield_this_turn = true;
                 if *filter == entered_this_turn {
-                    "this creature didn't enter the battlefield this turn".to_string()
+                    "this creature didn't enter this turn".to_string()
                 } else if *filter == ObjectFilter::creature() {
-                    "this permanent isn't a creature".to_string()
+                    format!("{this_perm} isn't a creature", this_perm = ironsmith_core::filter_model::this_perm()).to_string()
                 } else {
                     let positive = describe_condition(inner);
                     negate_simple_self_state_condition(&positive)
@@ -8463,7 +8796,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             } else if let Condition::CreatureDiedThisTurn = inner.as_ref() {
                 "no creatures died this turn".to_string()
             } else if let Condition::SourceHasDealtDamageSinceEntered = inner.as_ref() {
-                "this permanent hasn't dealt damage yet".to_string()
+                format!("{this_perm} hasn't dealt damage yet", this_perm = ironsmith_core::filter_model::this_perm()).to_string()
             } else if let Condition::PlayerIsMonarch {
                 player: PlayerFilter::Any,
             } = inner.as_ref()
@@ -8557,10 +8890,17 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                     "all cards revealed this way are {} cards",
                     excluded.to_string().to_ascii_lowercase()
                 )
-            } else if let Condition::TaggedObjectMatches(_, _) = inner.as_ref() {
+            } else if let Condition::TaggedObjectMatches(tag, _) = inner.as_ref() {
                 let positive = describe_condition(inner);
+                // The trigger's event object is denied with "it's not"
+                // ("if it's not a token", Vaultborn Tyrant; "if it's not a
+                // Kree", Captain Marvel).
                 if let Some(rest) = positive.strip_prefix("it's ") {
-                    format!("it isn't {rest}")
+                    if tag.as_str() == "triggering" {
+                        format!("it's not {rest}")
+                    } else {
+                        format!("it isn't {rest}")
+                    }
                 } else if let Some((before, after)) = positive.split_once(" has ") {
                     format!("{before} doesn't have {after}")
                 } else if let Some((before, after)) = positive.split_once(" have ") {
@@ -8824,7 +9164,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                 } else {
                     format!("is {last}")
                 };
-                return format!("this permanent {init}, and {last}");
+                return format!("{this_perm} {init}, and {last}", this_perm = ironsmith_core::filter_model::this_perm());
             }
             // "as long as it's attacking alone": the source is attacking and
             // exactly one creature is attacking.
@@ -8971,13 +9311,23 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             {
                 return exiled_counter_condition;
             }
+            // "it was a permanent and it wasn't dealt damage this turn": a
+            // last-known check that the object was a permanent, made on an
+            // object that just left the battlefield, is necessarily true, so
+            // only the other half reads (Faller's Faithful).
+            if is_last_known_bare_permanent_condition(left) {
+                return describe_condition(right);
+            }
+            if is_last_known_bare_permanent_condition(right) {
+                return describe_condition(left);
+            }
             // Avoid parentheses here: the semantic comparison pipeline strips parentheticals,
             // and these are just internal grouping markers, not oracle reminder text.
             format!("{} and {}", describe_condition(left), describe_condition(right))
         }
         Condition::Or(left, right) => {
             if let Some(states) = source_status_alternatives(condition) {
-                return format!("this permanent is {states}");
+                return format!("{this_perm} is {states}", this_perm = ironsmith_core::filter_model::this_perm());
             }
             // "if you've played a land or cast a spell this turn from
             // anywhere other than your hand" (Spider-Man 2099): one
@@ -9128,9 +9478,9 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                 let left_text = describe_condition(left);
                 let right_text = describe_condition(right);
                 let state = |text: &str| -> Option<String> {
-                    ["this source is ", "this permanent is ", "it's "]
+                    [format!("{this_src} is ", this_src = ironsmith_core::filter_model::this_src()), format!("{this_perm} is ", this_perm = ironsmith_core::filter_model::this_perm()), "it's ".to_string()]
                         .iter()
-                        .find_map(|prefix| text.strip_prefix(prefix))
+                        .find_map(|prefix| text.strip_prefix(prefix.as_str()))
                         .filter(|state| !state.contains(" or ") && !state.contains(" and "))
                         .map(str::to_string)
                 };
@@ -9140,7 +9490,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                         .iter()
                         .any(|text| matches!(*text, "it's attacking" | "it's blocking"))
                 {
-                    return format!("this source is {left_state} or {right_state}");
+                    return format!("{this_src} is {left_state} or {right_state}", this_src = ironsmith_core::filter_model::this_src());
                 }
             }
             let mut ordinal_fragments = Vec::new();
@@ -9255,6 +9605,19 @@ fn bare_color_adjective_words(filter: &ObjectFilter) -> Option<String> {
     (!color_words.is_empty()).then(|| color_words.join(" or "))
 }
 
+/// A last-known check that the object was a permanent, with no other
+/// characteristic.
+fn is_last_known_bare_permanent_condition(condition: &Condition) -> bool {
+    let Condition::TaggedObjectMatchedLastKnown(_, filter) = condition else {
+        return false;
+    };
+    let mut bare = filter.clone();
+    if matches!(bare.zone, Some(Zone::Battlefield)) {
+        bare.zone = None;
+    }
+    bare == ObjectFilter::permanent() || bare == ObjectFilter::default()
+}
+
 fn describe_last_known_tagged_object_condition(tag: &TagKey, filter: &ObjectFilter) -> String {
     // "if it wasn't cast this way" (Beseech the Mirror): the referenced card
     // is identical to the spell an earlier cast instruction produced.
@@ -9273,6 +9636,18 @@ fn describe_last_known_tagged_object_condition(tag: &TagKey, filter: &ObjectFilt
     }
     if filter.has_nonbasic_land_type {
         return "that land had a nonbasic land type".to_string();
+    }
+    // "if it didn't have decayed" (Wilhelt, the Rotcleaver): a permanent
+    // lacking one keyword is that keyword's absence.
+    if let [marker] = filter.excluded_ability_markers.as_slice() {
+        let mut bare = filter.clone();
+        bare.excluded_ability_markers.clear();
+        if matches!(bare.zone, Some(Zone::Battlefield)) {
+            bare.zone = None;
+        }
+        if bare == ObjectFilter::permanent() || bare == ObjectFilter::default() {
+            return format!("it didn't have {marker}");
+        }
     }
     // A bare controller predicate reads as agency in oracle: "If you
     // controlled it" / "If you controlled that creature", not "it was a
@@ -9496,6 +9871,13 @@ fn describe_last_known_tagged_object_condition(tag: &TagKey, filter: &ObjectFilt
             ensure_indefinite_article(&filter.description())
         );
     }
+    // "if its power was 3 or greater" (Deathknell Berserker): a last-known
+    // power/toughness check reads in the past.
+    if is_implicit_reference_tag(tag.as_str())
+        && let Some(pt) = describe_implicit_tagged_object_pt_condition_in_tense("it", filter, true)
+    {
+        return pt;
+    }
     let current = describe_condition(&Condition::TaggedObjectMatches(tag.clone(), filter.clone()));
     if let Some(rest) = current.strip_prefix("that object is ") {
         return format!("it was {rest}");
@@ -9616,8 +9998,19 @@ pub(crate) fn describe_implicit_tagged_object_state_condition(
     subject: &str,
     filter: &ObjectFilter,
 ) -> Option<String> {
+    describe_implicit_tagged_object_state_condition_in_tense(subject, filter, false)
+}
+
+/// The object's combat or tap state, in the present ("it's tapped") or, for
+/// a last-known reading, the past ("it was tapped").
+pub(crate) fn describe_implicit_tagged_object_state_condition_in_tense(
+    subject: &str,
+    filter: &ObjectFilter,
+    past: bool,
+) -> Option<String> {
     let mut base = filter.clone();
     base.attacking = false;
+    base.attacking_battle = false;
     base.nonattacking = false;
     base.blocking = false;
     base.nonblocking = false;
@@ -9632,57 +10025,54 @@ pub(crate) fn describe_implicit_tagged_object_state_condition(
         return None;
     }
 
-    if filter.tapped {
-        return Some(if subject == "it" {
-            "it's tapped".to_string()
+    // The subject-verb pair: "it's" / "it isn't" / "it was" / "it wasn't",
+    // and "<subject> is" or "that object is" for other subjects.
+    let state = |negated: bool, named_subject: bool, state: &str| -> String {
+        let verb = match (past, negated) {
+            (false, false) => "is",
+            (false, true) => "isn't",
+            (true, false) => "was",
+            (true, true) => "wasn't",
+        };
+        if subject == "it" {
+            if !past && !negated {
+                format!("it's {state}")
+            } else {
+                format!("it {verb} {state}")
+            }
+        } else if named_subject {
+            format!("{subject} {verb} {state}")
         } else {
-            format!("{subject} is tapped")
-        });
+            format!("that object {verb} {state}")
+        }
+    };
+    if filter.tapped {
+        return Some(state(false, true, "tapped"));
     }
     if filter.untapped {
-        return Some(if subject == "it" {
-            "it's untapped".to_string()
-        } else {
-            format!("{subject} is untapped")
-        });
+        return Some(state(false, true, "untapped"));
+    }
+    // "If it's attacking a battle" (Rampaging Geoderm).
+    if filter.attacking_battle {
+        return Some(state(false, true, "attacking a battle"));
     }
     if filter.attacking {
-        return Some("it's attacking".to_string());
+        return Some(if past { "it was attacking".to_string() } else { "it's attacking".to_string() });
     }
     if filter.nonattacking {
-        return Some(if subject == "it" {
-            "it isn't attacking".to_string()
-        } else {
-            "that object isn't attacking".to_string()
-        });
+        return Some(state(true, false, "attacking"));
     }
     if filter.blocking {
-        return Some(if subject == "it" {
-            "it's blocking".to_string()
-        } else {
-            "that object is blocking".to_string()
-        });
+        return Some(state(false, false, "blocking"));
     }
     if filter.nonblocking {
-        return Some(if subject == "it" {
-            "it isn't blocking".to_string()
-        } else {
-            "that object isn't blocking".to_string()
-        });
+        return Some(state(true, false, "blocking"));
     }
     if filter.blocked {
-        return Some(if subject == "it" {
-            "it's blocked".to_string()
-        } else {
-            "that object is blocked".to_string()
-        });
+        return Some(state(false, false, "blocked"));
     }
     if filter.unblocked {
-        return Some(if subject == "it" {
-            "it's unblocked".to_string()
-        } else {
-            "that object is unblocked".to_string()
-        });
+        return Some(state(false, false, "unblocked"));
     }
 
     None
@@ -9846,6 +10236,25 @@ pub(crate) fn describe_implicit_tagged_object_pt_condition(
     subject: &str,
     filter: &ObjectFilter,
 ) -> Option<String> {
+    describe_implicit_tagged_object_pt_condition_in_tense(subject, filter, false)
+}
+
+/// The object's power/toughness predicate, in the present ("its power is 3
+/// or greater") or, for a last-known reading, the past ("its power was 3 or
+/// greater", Deathknell Berserker).
+pub(crate) fn describe_implicit_tagged_object_pt_condition_in_tense(
+    subject: &str,
+    filter: &ObjectFilter,
+    past: bool,
+) -> Option<String> {
+    let (is, are, arent) = if past { ("was", "were", "weren't") } else { ("is", "are", "aren't") };
+    let comparison = |comparison: &ironsmith_core::FilterComparison| {
+        let clause = describe_filter_comparison_clause(comparison);
+        match clause.strip_prefix("is ") {
+            Some(rest) => format!("{is} {rest}"),
+            None => clause,
+        }
+    };
     let mut base = filter.clone();
     base.power = None;
     base.power_parity = None;
@@ -9861,10 +10270,12 @@ pub(crate) fn describe_implicit_tagged_object_pt_condition(
         return None;
     }
 
-    let possessive = if subject == "it" {
-        "its"
-    } else {
-        "that object's"
+    // With no known noun for the triggering object, the possessive is the
+    // pronoun ("Then if its power is 10 or greater", Level Up), never the
+    // placeholder "that object's".
+    let possessive = match crate::compiled_text::normalize_common::triggering_stack_object_noun() {
+        Some(noun) if subject != "it" => format!("that {noun}'s"),
+        _ => "its".to_string(),
     };
 
     if let (Some(power), Some(toughness)) = (&filter.power, &filter.toughness)
@@ -9878,7 +10289,7 @@ pub(crate) fn describe_implicit_tagged_object_pt_condition(
             ironsmith_core::PtReference::Effective => "power and toughness",
             ironsmith_core::PtReference::Base => "base power and toughness",
         };
-        return Some(format!("{possessive} {label} are {power}/{toughness}"));
+        return Some(format!("{possessive} {label} {are} {power}/{toughness}"));
     }
 
     if let Some(power) = &filter.power {
@@ -9886,13 +10297,10 @@ pub(crate) fn describe_implicit_tagged_object_pt_condition(
             ironsmith_core::PtReference::Effective => "power",
             ironsmith_core::PtReference::Base => "base power",
         };
-        return Some(format!(
-            "{possessive} {label} {}",
-            describe_filter_comparison_clause(power)
-        ));
+        return Some(format!("{possessive} {label} {}", comparison(power)));
     }
     if filter.power_greater_than_base_power {
-        return Some(format!("{possessive} power is greater than its base power"));
+        return Some(format!("{possessive} power {is} greater than its base power"));
     }
     if let Some(operator) = filter.power_comparison_to_base {
         let relation = match operator {
@@ -9903,25 +10311,25 @@ pub(crate) fn describe_implicit_tagged_object_pt_condition(
             ironsmith_core::ValueComparisonOperator::LessThanOrEqual => "less than or equal to",
             ironsmith_core::ValueComparisonOperator::NotEqual => "different from",
         };
-        return Some(format!("{possessive} power is {relation} its base power"));
+        return Some(format!("{possessive} power {is} {relation} its base power"));
     }
     if let Some(relation) = filter.power_toughness_relation {
         return Some(match relation {
             ironsmith_core::PowerToughnessRelation::PowerGreaterThanToughness => {
-                format!("{possessive} power is greater than its toughness")
+                format!("{possessive} power {is} greater than its toughness")
             }
             ironsmith_core::PowerToughnessRelation::ToughnessGreaterThanPower => {
-                format!("{possessive} toughness is greater than its power")
+                format!("{possessive} toughness {is} greater than its power")
             }
             ironsmith_core::PowerToughnessRelation::NotEqual => {
-                format!("{possessive} power and toughness aren't equal")
+                format!("{possessive} power and toughness {arent} equal")
             }
         });
     }
     if let Some(relation) = filter.power_relative_to_source {
         return Some(match relation {
             ironsmith_core::SourcePowerRelation::LessThanSource => {
-                format!("{possessive} power is less than this creature's power")
+                format!("{possessive} power {is} less than this creature's power")
             }
         });
     }
@@ -9930,16 +10338,10 @@ pub(crate) fn describe_implicit_tagged_object_pt_condition(
             ironsmith_core::PtReference::Effective => "toughness",
             ironsmith_core::PtReference::Base => "base toughness",
         };
-        return Some(format!(
-            "{possessive} {label} {}",
-            describe_filter_comparison_clause(toughness)
-        ));
+        return Some(format!("{possessive} {label} {}", comparison(toughness)));
     }
     if let Some(total) = &filter.total_power_toughness {
-        return Some(format!(
-            "{possessive} total power and toughness {}",
-            describe_filter_comparison_clause(total)
-        ));
+        return Some(format!("{possessive} total power and toughness {}", comparison(total)));
     }
 
     None
@@ -10347,8 +10749,7 @@ pub(crate) fn compact_repeated_unless_joined_with_and_loses(line: &str) -> Optio
 
 pub(crate) fn normalize_repeated_process_first_pass_surface(first_pass: &str) -> String {
     first_pass
-        .replace(" unless target opponent ", " unless that player ")
-        .replace(" unless target player ", " unless that player ")
+        .to_string()
 }
 
 pub(crate) fn compact_until_next_turn_token_copy_haste_surface(line: &str) -> Option<String> {
@@ -10363,8 +10764,7 @@ pub(crate) fn compact_until_next_turn_token_copy_haste_surface(line: &str) -> Op
     }
 
     let target = target
-        .trim()
-        .replace("white or black or red", "red, white, or black");
+        .trim();
     Some(format!(
         "At the beginning of combat on your turn, exile target {target} from your graveyard. Create a token that's a copy of that card, except it's 1/1. It gains haste until your next turn."
     ))
@@ -11172,9 +11572,11 @@ fn describe_played_from_anywhere_but_hand_audit(condition: &Condition) -> Option
     Some(format!("{subject} played a land or cast a spell this turn from anywhere other than your hand"))
 }
 
-/// "you control a permanent of each color" (Spirit of Resistance): a
-/// conjunction of exactly five "you control a <color> permanent"
-/// requirements, one per color, otherwise identical permanent filters.
+/// "you control a permanent of each color" (Spirit of Resistance), "you
+/// control a land of each basic land type and a creature of each color"
+/// (Coalition Victory): a conjunction of "you control <X>" requirements that
+/// splits into complete groups, five single-color filters over one shared
+/// base (one card type or none), or five lands of the five basic land types.
 fn describe_controls_permanent_of_each_color(condition: &Condition) -> Option<String> {
     fn flatten<'a>(condition: &'a Condition, out: &mut Vec<&'a Condition>) {
         match condition {
@@ -11185,37 +11587,70 @@ fn describe_controls_permanent_of_each_color(condition: &Condition) -> Option<St
             other => out.push(other),
         }
     }
+    enum Group {
+        BasicLandTypes(ObjectFilter, Vec<Subtype>),
+        Colors(ObjectFilter, crate::color::ColorSet),
+    }
     if !matches!(condition, Condition::And(..)) {
         return None;
     }
     let mut parts = Vec::new();
     flatten(condition, &mut parts);
-    if parts.len() != 5 {
-        return None;
-    }
-    let mut seen = crate::color::ColorSet::default();
-    let mut base: Option<ObjectFilter> = None;
+    let mut groups: Vec<Group> = Vec::new();
     for part in parts {
         let Condition::PlayerControls { player: PlayerFilter::You, filter } = part else {
             return None;
         };
+        if filter.colors.is_none()
+            && filter.card_types == [crate::types::CardType::Land]
+            && let [subtype] = filter.subtypes.as_slice()
+            && subtype.is_basic_land_type()
+        {
+            let mut rest = filter.clone();
+            rest.subtypes.clear();
+            match groups.iter_mut().find_map(|group| match group {
+                Group::BasicLandTypes(known, seen) if *known == rest => Some(seen),
+                _ => None,
+            }) {
+                Some(seen) if seen.contains(subtype) => return None,
+                Some(seen) => seen.push(*subtype),
+                None => groups.push(Group::BasicLandTypes(rest, vec![*subtype])),
+            }
+            continue;
+        }
         let color = filter.colors?;
-        if color.count() != 1 || seen.intersection(color).count() != 0 {
+        if color.count() != 1 || !filter.subtypes.is_empty() || filter.card_types.len() > 1 {
             return None;
         }
-        seen = seen.union(color);
-        let mut rest = filter.clone();
-        rest.colors = None;
-        if !rest.card_types.is_empty() || !rest.subtypes.is_empty() {
-            return None;
-        }
-        match &base {
-            Some(known) if *known != rest => return None,
-            Some(_) => {}
-            None => base = Some(rest),
+        let mut base = filter.clone();
+        base.colors = None;
+        match groups.iter_mut().find_map(|group| match group {
+            Group::Colors(known, seen) if *known == base => Some(seen),
+            _ => None,
+        }) {
+            Some(seen) if seen.intersection(color).count() != 0 => return None,
+            Some(seen) => *seen = seen.union(color),
+            None => groups.push(Group::Colors(base, color)),
         }
     }
-    (seen.count() == 5).then(|| "you control a permanent of each color".to_string())
+    let mut phrases = Vec::with_capacity(groups.len());
+    for group in &groups {
+        match group {
+            Group::BasicLandTypes(_, seen) if seen.len() == 5 => {
+                phrases.push("a land of each basic land type".to_string());
+            }
+            Group::Colors(base, seen) if seen.count() == 5 => {
+                let noun = match base.card_types.as_slice() {
+                    [] => "permanent".to_string(),
+                    [card_type] => card_type.name().to_string(),
+                    _ => return None,
+                };
+                phrases.push(format!("{} of each color", with_indefinite_article(&noun)));
+            }
+            _ => return None,
+        }
+    }
+    Some(format!("you control {}", join_with_and(&phrases)))
 }
 
 /// "if you've done all four this turn" (Avatar Aang): the parser restates the

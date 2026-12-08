@@ -286,7 +286,10 @@ impl EffectExecutor for ExileEffect {
             rest.nontoken = false;
             rest.union_surface = Default::default();
             if rest == crate::target::ObjectFilter::default() {
-                return Some("Exile all cards from your graveyard".to_string());
+                return Some(format!(
+                    "Exile all cards from {} graveyard",
+                    ironsmith_core::filter_model::payer_possessive()
+                ));
             }
             return Some(format!("Exile all {}", filter.description()));
         }

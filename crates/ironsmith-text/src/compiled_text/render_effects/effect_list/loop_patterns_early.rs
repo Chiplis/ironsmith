@@ -87,8 +87,7 @@
             && copied_spell_targets_tag(filtered[idx + 1], exiled_tag)
             && may_cast_copy_targets_tag(filtered[idx + 2], exiled_tag)
         {
-            let exile_text = describe_effect(filtered[idx])
-                .replace(" in your graveyard", " from your graveyard");
+            let exile_text = describe_effect(filtered[idx]);
             parts.push(format!("{exile_text}. Copy it. You may cast the copy"));
             idx += 3;
             continue;

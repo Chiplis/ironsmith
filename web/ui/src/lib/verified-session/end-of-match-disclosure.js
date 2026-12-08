@@ -91,12 +91,14 @@ export function disclosureDueForPlayer(uiState, playerIndex) {
   return Boolean(uiState?.game_over) || playerLeftGame(uiState, playerIndex);
 }
 
-export function endOfMatchDisclosurePayload({ matchId, player, openings }) {
+export function endOfMatchDisclosurePayload({ matchId, player, openings, decklist }) {
   return {
     domain: END_OF_MATCH_DISCLOSURE_DOMAIN,
     matchId: String(matchId || ""),
     player: Number(player),
     openings: cloneMultiplayerPayload(Array.isArray(openings) ? openings : []),
+    // Closed decklists only: every committed slot's opening.
+    ...(Array.isArray(decklist) ? { decklist: cloneMultiplayerPayload(decklist) } : {}),
   };
 }
 
@@ -241,7 +243,8 @@ export function createEndOfMatchDisclosure(base, servicesRef, host) {
           await svc.buildLocalOpeningsForCommand({}, list, openingOptions),
           await svc.buildLocalRequirementOpeningsForRequirements(list, openingOptions)
         );
-      const payload = endOfMatchDisclosurePayload({ matchId, player: localSeat, openings });
+      const decklist = svc.localDecklistDisclosure?.(localSeat) ?? null;
+      const payload = endOfMatchDisclosurePayload({ matchId, player: localSeat, openings, decklist });
       const { keyPair } = await svc.ensureAuditIdentity();
       const disclosure = {
         ...payload,
@@ -291,6 +294,8 @@ export function createEndOfMatchDisclosure(base, servicesRef, host) {
       }
       // Deck-manifest commitments and ziffle position proofs.
       await svc.verifyAuditOpeningsAgainstManifests(payload.openings, { endOfMatchDisclosure: true });
+      // Closed decklists: the whole committed list, and its format legality.
+      await svc.verifyDisclosedDecklist?.(player, payload.decklist ?? null);
       // Bind each opening to the hidden card it must open and check that
       // card's pending claims (face-down cast kinds, withheld cards).
       const result = await currentGame.verifyEndOfMatchDisclosure(player, payload.openings);
@@ -402,9 +407,13 @@ export function createEndOfMatchDisclosure(base, servicesRef, host) {
           pendingClaims = null;
         }
         if (String(services().currentAuditMatchId?.() || "") !== matchId) return;
-        if (pendingClaims != null && pendingClaims > 0) {
-          const reason = `withheld its end-of-match disclosure with ${pendingClaims} pending`
-            + ` claim${pendingClaims === 1 ? "" : "s"} about hidden cards`;
+        // A closed decklist is always owed: its legality is unchecked until then.
+        const owesDecklist = services().closedDecklistMatch?.() === true;
+        if (owesDecklist || (pendingClaims != null && pendingClaims > 0)) {
+          const reason = pendingClaims > 0
+            ? `withheld its end-of-match disclosure with ${pendingClaims} pending`
+              + ` claim${pendingClaims === 1 ? "" : "s"} about hidden cards`
+            : "withheld its private decklist at the end of the match";
           const name = playerNameForIndex(multiplayerRef.current.players, player);
           setDisclosureStatus(matchId, player, DISCLOSURE_STATUS_WITHHELD, reason);
           recordPeerSyncPerf("end_of_match_disclosure:withheld", { player, pendingClaims });

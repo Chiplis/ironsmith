@@ -126,16 +126,6 @@ fn describe_optional_sacrifice_then_lesser_mana_consult_partition(
         move_effect,
         remainder_effect,
     ])?;
-    let partition = partition
-        .replace(" with lesser mana value than it", " with lesser mana value")
-        .replace(
-            ". Put that card onto the battlefield",
-            ", put it onto the battlefield",
-        )
-        .replace(
-            " and the rest on the bottom",
-            ", then put the rest on the bottom",
-        );
     let may_text = describe_effect(&Effect::new(may.clone()));
     Some(format!(
         "{}. If you do, {}",

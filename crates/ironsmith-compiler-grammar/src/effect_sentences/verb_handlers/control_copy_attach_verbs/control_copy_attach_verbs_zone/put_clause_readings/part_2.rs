@@ -4,6 +4,19 @@ use crate::cards::builders::ConditionalEffectAst;
 use crate::cards::builders::ObjectChoiceEffectAst;
 use super::*;
 
+/// "put that card onto the battlefield": the authored back-reference noun of
+/// a singular tagged object, kept as presentation metadata so the move renders
+/// the same noun instead of the bare pronoun.
+fn singular_card_reference_surface(
+    tokens: &[OwnedLexToken],
+) -> Option<ironsmith_core::SearchResultReferenceSurface> {
+    matches!(
+        crate::lexer::token_word_refs(crate::util::trim_edge_punctuation_tokens(tokens)).as_slice(),
+        ["that", "card"]
+    )
+    .then_some(ironsmith_core::SearchResultReferenceSurface::ThatCard)
+}
+
 /// Fixed source/tag references have no production that consumes mana tokens
 /// or internal punctuation. Their word-only recognizers cannot establish raw
 /// token ownership. Number tokens remain words; ordinary object filters retain
@@ -801,7 +814,10 @@ pub(super) fn read_onto_clause(input: &PutClause<'_>) -> Result<Option<EffectAst
                 destination_shape.face_down,
                 attached_to_target.clone(),
             )
-            .with_exiled_with_source_surface(exiled_with_source_surface.clone());
+            .with_exiled_with_source_surface(exiled_with_source_surface.clone())
+            .with_move_to_zone_target_reference_surface_if(singular_card_reference_surface(
+                target_tokens,
+            ));
             let rest_target = parse_target_phrase(rest_target_tokens)?;
             let rest_effect = if cca_shapes::starts_with_all_or_each(rest_target_tokens) {
                 EffectAst::subject_verb_move_all_to_zone(
@@ -1186,7 +1202,10 @@ pub(super) fn read_onto_clause(input: &PutClause<'_>) -> Result<Option<EffectAst
             cca_shapes::is_plural_tagged_object_reference(target_tokens),
         )
         .with_battlefield_transformed(destination_shape.transformed)
-        .with_source_top_only(source_top_only);
+        .with_source_top_only(source_top_only)
+        .with_move_to_zone_target_reference_surface_if(singular_card_reference_surface(
+            target_tokens,
+        ));
         return Ok(Some(if let Some(predicate) = trailing_predicate {
             EffectAst::Conditionals(ConditionalEffectAst::TrailingIf {
                 predicate,

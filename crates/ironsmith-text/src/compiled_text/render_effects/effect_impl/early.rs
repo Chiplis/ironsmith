@@ -85,23 +85,16 @@ if filter.zone == Some(Zone::Hand)
         );
     }
     if let Some(bind) = effect.downcast_ref::<crate::effects::BindXValueEffect>() {
-        let body = bind.effects.iter().map(describe_effect).collect::<Vec<_>>().join(". ");
+        let render_body =
+            || bind.effects.iter().map(describe_effect).collect::<Vec<_>>().join(". ");
         // "add an amount of {C} equal to the amount of mana that player lost
-        // this way" (Pygmy Hippo): when the bound X is used exactly once as
-        // an "equal to X" amount, the definition reads in place.
+        // this way" (Pygmy Hippo): when the bound X is used exactly once, the
+        // definition reads in place.
         let value_text = describe_value(&bind.value);
-        let is_x_word = |text: &str| {
-            text.split(|ch: char| !ch.is_ascii_alphanumeric())
-                .any(|word| word == "X")
-        };
-        if body.matches("equal to X").count() == 1
-            && !value_text.is_empty()
-            && !is_x_word(&value_text)
-        {
-            let inlined = body.replacen("equal to X", &format!("equal to {value_text}"), 1);
-            if !is_x_word(&inlined) {
-                return inlined.trim_end_matches('.').to_string();
-            }
+        let (body, uses) = with_bound_x(value_text.clone(), false, render_body);
+        if uses == 1 && !value_text.is_empty() && !matches!(bind.value, Value::X) {
+            let (inlined, _) = with_bound_x(value_text, true, render_body);
+            return inlined.trim_end_matches('.').to_string();
         }
         return format!(
             "{}, where X is {}",
@@ -409,7 +402,11 @@ if filter.zone == Some(Zone::Hand)
             && conditional.if_true.len() == prefix.len()
         {
             let first_run = describe_effect_list(prefix);
-            let second_run = describe_effect_list(&conditional.if_true);
+            // The repeat renders as the same instruction of yours.
+            let second_run = with_implied_controller_clause(
+                leading_controller_clause_leaf(&conditional.if_true),
+                || describe_effect_list(&conditional.if_true),
+            );
             let first_run = first_run.trim().trim_end_matches('.');
             if !first_run.is_empty() && first_run == second_run.trim().trim_end_matches('.') {
                 return format!(
@@ -750,8 +747,7 @@ if filter.zone == Some(Zone::Hand)
             if let Some((compact, consumed)) = describe_looked_card_selected_partition(&refs)
                 && consumed == refs.len()
             {
-                return compact.replacen(". Put ", ", then put ", 1)
-                    .replacen("one of them", "one of those cards", 1);
+                return compact.to_string();
             }
         }
         // "Mill four cards, then return a creature card and a land card from
@@ -939,8 +935,52 @@ if filter.zone == Some(Zone::Hand)
         if let Some(compact) = super::describe_shared_recipient_counter_pair(&sequence.effects) {
             return compact;
         }
+        // "Another player of your choice may gain control of that
+        // permanent" (Stardew Valley): your choice of another player who
+        // then decides names the chosen player as the decider.
+        if let [choose_effect, may_effect] = sequence.effects.as_slice()
+            && let Some(choose) = choose_effect.downcast_ref::<crate::effects::ChoosePlayerEffect>()
+            && choose.chooser == PlayerFilter::You
+            && choose.filter == PlayerFilter::NotYou
+            && !choose.random
+            && !choose.secretly
+            && choose.accumulate_into.is_none()
+            && choose.excluded_tags.is_empty()
+            && let Some(may) = may_effect.downcast_ref::<crate::effects::MayEffect>()
+            && matches!(
+                may.decider.as_ref(),
+                Some(PlayerFilter::TaggedPlayer(tag))
+                    if tag == &choose.tag || tag.as_str() == "__it__"
+            )
+        {
+            return with_may_decider_subject("another player of your choice", || {
+                describe_effect(may_effect)
+            });
+        }
+        if sequence.surface == ironsmith_core::SequenceSurface::SentenceLeadingThen
+            && your_library_searched()
+            && let [only] = sequence.effects.as_slice()
+            && structural_unwrap_render_wrappers(only)
+                .downcast_ref::<crate::effects::ShuffleLibraryEffect>()
+                .is_some_and(|shuffle| {
+                    shuffle.player == PlayerFilter::You && shuffle.target_spec.is_none()
+                })
+        {
+            // "Search your library for ... Then shuffle." (Sunforger): the
+            // searched library needs no second mention.
+            return "Then shuffle".to_string();
+        }
         if sequence.surface == ironsmith_core::SequenceSurface::SentenceLeadingThen {
-            let body = describe_effect_list(&sequence.effects);
+            // "Then" continues the controller's instructions: "Then discard
+            // a card unless ...". After another player's action the
+            // controller's subject is restated ("Each player discards a
+            // card. Then you draw ...", Kefka, Court Mage).
+            let leaf = (!another_player_acts())
+                .then(|| leading_controller_consequence_leaf(&sequence.effects))
+                .flatten();
+            let body = with_implied_controller_clause(leaf, || {
+                describe_effect_list(&sequence.effects)
+            });
             let body = body.trim().trim_end_matches('.');
             if body.is_empty() {
                 return String::new();
@@ -1454,8 +1494,7 @@ if filter.zone == Some(Zone::Hand)
             creation_only.sacrifice_at_next_end_step = false;
             creation_only.exile_at_next_end_step = false;
             let creation = lowercase_first(&describe_effect(&Effect::new(creation_only)));
-            let filter_text = describe_for_each_filter(&for_each.filter)
-                .replace("modified attacking creature", "attacking modified creature");
+            let filter_text = describe_for_each_filter(&for_each.filter);
             let distributive_prefix = if for_each.filter.has_for_each_leading_then_surface() {
                 "Then for each"
             } else {
@@ -1654,8 +1693,22 @@ if filter.zone == Some(Zone::Hand)
                 && matches!(negated_power.unhinted(), Value::Scaled(value, -1) if value.unhinted() == power.unhinted())
                 && for_each.filter.card_types.as_slice() == [CardType::Creature]
             {
-                let subject = describe_for_each_filter(&for_each.filter)
-                    .replace(" its base power", " that creature's base power");
+                // The base-power comparison names the iterand ("that
+                // creature's base power"), so it is built here from the
+                // filter's flag rather than the filter's own "its".
+                let mut without_base = for_each.filter.clone();
+                let mut compares_base =
+                    std::mem::take(&mut without_base.power_greater_than_base_power);
+                if without_base.power_comparison_to_base
+                    == Some(crate::effect::ValueComparisonOperator::GreaterThan)
+                {
+                    without_base.power_comparison_to_base = None;
+                    compares_base = true;
+                }
+                let mut subject = describe_for_each_filter(&without_base);
+                if compares_base {
+                    subject.push_str(" with power greater than that creature's base power");
+                }
                 return format!(
                     "For each {subject}, put a number of {} counters on that creature equal to the difference",
                     describe_counter_type(put.counter_type)
@@ -1783,22 +1836,21 @@ if filter.zone == Some(Zone::Hand)
         // Inside an explicit per-object loop, the generic object reference is
         // unambiguously the current iterand. Keep this scoped to ForEachObject:
         // outside a loop, "that object" can be the only clear antecedent.
-        let mut effect_text = describe_effect_list(&for_each.effects)
-            .replace("That object's", "Its")
-            .replace("that object's", "its")
-            .replace("That object", "It")
-            .replace("that object", "it");
-        if effect_text.contains("flip")
-            && effect_text.contains("combat damage that would be dealt by it")
-        {
-            effect_text = effect_text.replace(
-                "combat damage that would be dealt by it",
-                &format!(
-                    "combat damage that would be dealt by that {}",
-                    describe_iterated_object_reference_noun(&for_each.filter)
-                ),
-            );
-        }
+        let opens_with_flip = for_each.effects.first().is_some_and(|first| {
+            structural_unwrap_render_wrappers(first)
+                .downcast_ref::<crate::effects::FlipCoinEffect>()
+                .is_some()
+        });
+        let effect_text = with_iterand_pronoun(|| {
+            if opens_with_flip {
+                with_iterand_reference_noun(
+                    describe_iterated_object_reference_noun(&for_each.filter),
+                    || describe_effect_list(&for_each.effects),
+                )
+            } else {
+                describe_effect_list(&for_each.effects)
+            }
+        });
         // "each blocking creature is sacrificed by its controller" (Tide of
         // War): every iterand is sacrificed by its own controller.
         if effect_text
@@ -3255,7 +3307,8 @@ if filter.zone == Some(Zone::Hand)
                 && draw.player == PlayerFilter::You
                 && draw.count == Value::Fixed(1)
             {
-                return format!("you draw a card for each {each_player} who {relative}");
+                let lead = player_clause_lead(draw, &draw.player, "draw", "draws");
+                return format!("{lead} a card for each {each_player} who {relative}");
             }
             if let [create_effect] = inner_effects
                 && let Some(create) = unwrap_basic_tag_wrappers(create_effect)
@@ -3301,13 +3354,6 @@ if filter.zone == Some(Zone::Hand)
             if let Some(search_text) = describe_iterated_player_search_effects(inner_effects)
                 && let Some(rest) = search_text.strip_prefix("Search ")
             {
-                let rest = rest
-                    .replace(", reveal ", ", reveals ")
-                    .replace(". Reveal ", ". Reveals ")
-                    .replace(", put ", ", puts ")
-                    .replace(". Put ", ". Puts ")
-                    .replace(", then shuffle", ", then shuffles")
-                    .replace(". Then shuffle", ", then shuffles");
                 return format!("Each {each_player} who {relative} searches {rest}");
             }
             let mut inner = describe_effect_list(inner_effects);
@@ -3423,7 +3469,7 @@ if filter.zone == Some(Zone::Hand)
             && let [then] = if_effect.then.as_slice()
             && then.downcast_ref::<crate::effects::CantEffect>().is_some()
         {
-            let rendered = describe_effect(then);
+            let rendered = with_subject_player(&PlayerFilter::IteratedPlayer, || describe_effect(then));
             let rendered = rendered.trim().trim_end_matches('.');
             if let Some(rest) = rendered
                 .strip_prefix("Creatures that player controls ")
@@ -3432,8 +3478,7 @@ if filter.zone == Some(Zone::Hand)
                 let player_filter_text = describe_for_each_player_filter(&for_players.filter);
                 let each_player = strip_leading_article(&player_filter_text);
                 return format!(
-                    "Each {each_player} who does {}",
-                    rest.replace("that player's next turn", "their next turn")
+                    "Each {each_player} who does {rest}"
                 );
             }
         }
@@ -3445,7 +3490,12 @@ if filter.zone == Some(Zone::Hand)
         {
             lowercase_first(&text)
         } else {
-            lowercase_first(&describe_effect_list(&for_players.effects))
+            // The per-player instruction is still yours: "For each opponent,
+            // choose a land card that player owns exiled this way".
+            let leaf = leading_controller_clause_leaf(&for_players.effects);
+            lowercase_first(&with_implied_controller_clause(leaf, || {
+                describe_effect_list(&for_players.effects)
+            }))
         };
         // "For each opponent who has three or more poison counters as you
         // cast this spell, put ..." (Geth's Summons): the participant gate
@@ -3475,6 +3525,7 @@ if filter.zone == Some(Zone::Hand)
         return format!("For each {}, {}", each_player, inner);
     }
     if let Some(choose) = effect.downcast_ref::<crate::effects::ChooseObjectsEffect>() {
+        let may_names_chooser = choose.chooser == PlayerFilter::You && take_may_decider_you();
         if choose.chooser == PlayerFilter::You && choose.count.is_single()
             && choose.filter.has_one_of_tagged_set_surface() && !choose.is_search && !choose.reveal
         {
@@ -3495,12 +3546,25 @@ if filter.zone == Some(Zone::Hand)
         } else {
             None
         };
+        // "Defending player chooses an untapped creature they control": the
+        // chooser owns the controller scope.
+        let chooser_controls_choice = choose.chooser == PlayerFilter::Defending
+            && choose.filter.controller == Some(PlayerFilter::Defending);
+        let select = |choose: &crate::effects::ChooseObjectsEffect| {
+            if chooser_controls_choice {
+                ironsmith_core::filter_model::with_clause_subject_player(&choose.chooser, || {
+                    describe_choose_selection(choose)
+                })
+            } else {
+                describe_choose_selection(choose)
+            }
+        };
         let choice_text = if search_like
             && choose.search_mode == SearchSelectionMode::Exact
             && choose.count.min == 0
             && choose.count.max == Some(1)
         {
-            describe_choose_selection(&crate::effects::ChooseObjectsEffect {
+            select(&crate::effects::ChooseObjectsEffect {
                 count: ChoiceCount::exactly(1),
                 ..choose.clone()
             })
@@ -3519,7 +3583,7 @@ if filter.zone == Some(Zone::Hand)
                 format!("the top {filter_text}")
             }
         } else {
-            describe_choose_selection(choose)
+            select(choose)
         };
         // "Search that player's graveyard, hand, and library for all cards
         // with that name" (Thought Hemorrhage): an all-matching search keyed
@@ -3669,25 +3733,27 @@ if filter.zone == Some(Zone::Hand)
                 format!(" {location}")
             }
         };
-        // "Defending player chooses an untapped creature they control": the
-        // chooser owns the controller scope.
-        let choice_text = if choose.chooser == PlayerFilter::Defending
-            && choose.filter.controller == Some(PlayerFilter::Defending)
+        // Inside "you may", your own choice drops its subject: "you may
+        // choose a card you own outside the game"; so does the clause that
+        // opens or continues your own instructions ("{1}: Choose a card
+        // exiled with this artifact").
+        let implied_chooser =
+            choose.chooser == PlayerFilter::You && is_implied_controller_clause(choose);
+        if (may_names_chooser || implied_chooser) && !search_like {
+            return format!("Choose {choice_text}{location_suffix}");
+        }
+        let verb = if search_like {
+            "searches for".to_string()
+        } else if let Some((plain, third_person)) =
+            crate::compiled_text::render_effects::take_choice_action_verb()
         {
-            choice_text.replacen(" defending player controls", " they control", 1)
+            player_verb(&chooser, plain, third_person).to_string()
         } else {
-            choice_text
+            choose_verb.to_string()
         };
         return capitalize_first(&format!(
             "{} {} {}{}",
-            chooser,
-            if search_like {
-                "searches for"
-            } else {
-                choose_verb
-            },
-            choice_text,
-            location_suffix
+            chooser, verb, choice_text, location_suffix
         ));
     }
     if let Some(choose_name) = effect.downcast_ref::<crate::effects::ChooseCardNameEffect>() {
@@ -3838,17 +3904,15 @@ if filter.zone == Some(Zone::Hand)
         );
     }
     if let Some(choose_color) = effect.downcast_ref::<crate::effects::ChooseColorEffect>() {
-        let chooser = describe_player_filter(&choose_color.chooser);
-        let choose_verb = player_verb(&chooser, "choose", "chooses");
+        let lead = player_clause_lead(choose_color, &choose_color.chooser, "choose", "chooses");
         if let Some(among) = &choose_color.among {
             let among = pluralize_noun_phrase(strip_leading_article(&among.description()));
-            return format!("{chooser} {choose_verb} a color from among {among}");
+            return format!("{lead} a color from among {among}");
         }
-        return format!("{chooser} {choose_verb} a color");
+        return format!("{lead} a color");
     }
     if let Some(choose_land_type) = effect.downcast_ref::<crate::effects::ChooseLandTypeEffect>() {
-        let chooser = describe_player_filter(&choose_land_type.chooser);
-        let choose_verb = player_verb(&chooser, "choose", "chooses");
+        let lead = player_clause_lead(choose_land_type, &choose_land_type.chooser, "choose", "chooses");
         let kind = if choose_land_type.exclude_basic {
             "a nonbasic land type"
         } else if choose_land_type.basic_only {
@@ -3856,11 +3920,10 @@ if filter.zone == Some(Zone::Hand)
         } else {
             "a land type"
         };
-        return format!("{chooser} {choose_verb} {kind}");
+        return format!("{lead} {kind}");
     }
     if let Some(choose_card_type) = effect.downcast_ref::<crate::effects::ChooseCardTypeEffect>() {
-        let chooser = describe_player_filter(&choose_card_type.chooser);
-        let choose_verb = player_verb(&chooser, "choose", "chooses");
+        let lead = player_clause_lead(choose_card_type, &choose_card_type.chooser, "choose", "chooses");
         if let Some((filter, count)) = &choose_card_type.shared_among {
             let count_text = number_word(*count as i32).unwrap_or_else(|| count.to_string());
             let description = filter.description();
@@ -3874,7 +3937,7 @@ if filter.zone == Some(Zone::Hand)
             } else {
                 filter.description()
             };
-            return format!("{chooser} {choose_verb} a card type shared among {count_text} {domain}");
+            return format!("{lead} a card type shared among {count_text} {domain}");
         }
         let permanent_type_options = [
             crate::types::CardType::Artifact,
@@ -3885,10 +3948,10 @@ if filter.zone == Some(Zone::Hand)
             crate::types::CardType::Battle,
         ];
         if choose_card_type.options == permanent_type_options {
-            return format!("{chooser} {choose_verb} a permanent type");
+            return format!("{lead} a permanent type");
         }
         if choose_card_type.options.is_empty() {
-            return format!("{chooser} {choose_verb} a card type");
+            return format!("{lead} a card type");
         }
         // "a card type other than creature (or land)": options are every card
         // type except a few.
@@ -3906,7 +3969,7 @@ if filter.zone == Some(Zone::Hand)
                 .all(|card_type| all_card_types.contains(card_type))
         {
             return format!(
-                "{chooser} {choose_verb} a card type other than {}",
+                "{lead} a card type other than {}",
                 join_with_or(&excluded)
             );
         }
@@ -3915,24 +3978,22 @@ if filter.zone == Some(Zone::Hand)
             .iter()
             .map(|card_type| card_type.to_string().to_ascii_lowercase())
             .collect::<Vec<_>>();
-        return format!("{chooser} {choose_verb} {}", join_with_or(&options));
+        return format!("{lead} {}", join_with_or(&options));
     }
     if let Some(ripple) = effect.downcast_ref::<crate::effects::RippleEffect>() {
         return format!("you may reveal the top {} cards of your library; you may cast any revealed cards with the same name as this spell without paying their mana costs, then put all revealed cards not cast this way on the bottom in any order", ripple.amount);
     }
     if let Some(choose) = effect.downcast_ref::<crate::effects::ChooseNumberEffect>() {
-        let chooser = describe_player_filter(&choose.chooser);
-        return match choose.max {
-            Some(max) => format!("{chooser} {} a number between {} and {max}", player_verb(&chooser, "choose", "chooses"), choose.min),
-            None if choose.min > 0 => format!("{chooser} {} a number greater than {}", player_verb(&chooser, "choose", "chooses"), choose.min - 1),
-            None => format!("{chooser} {} a number", player_verb(&chooser, "choose", "chooses")),
-        };
+        let lead = player_clause_lead(choose, &choose.chooser, "choose", "chooses");
+        return format!(
+            "{lead} {}",
+            describe_choose_number_object(choose)
+        );
     }
     if let Some(choose_named_option) =
         effect.downcast_ref::<crate::effects::ChooseNamedOptionEffect>()
     {
-        let chooser = describe_player_filter(&choose_named_option.chooser);
-        let choose_verb = player_verb(&chooser, "choose", "chooses");
+        let lead = player_clause_lead(choose_named_option, &choose_named_option.chooser, "choose", "chooses");
         // "choose a letter" (_____ _____ Rocketship): the option set is the
         // whole alphabet.
         let is_alphabet = choose_named_option.options.len() == 26
@@ -3945,7 +4006,7 @@ if filter.zone == Some(Zone::Hand)
             return if choose_named_option.chooser == PlayerFilter::You {
                 "Choose a letter".to_string()
             } else {
-                format!("{chooser} {choose_verb} a letter")
+                format!("{lead} a letter")
             };
         }
         let options = choose_named_option
@@ -3953,7 +4014,7 @@ if filter.zone == Some(Zone::Hand)
             .iter()
             .map(|option| option.to_ascii_lowercase())
             .collect::<Vec<_>>();
-        return format!("{chooser} {choose_verb} {}", join_with_or(&options));
+        return format!("{lead} {}", join_with_or(&options));
     }
     if let Some(directional_control) =
         effect.downcast_ref::<crate::effects::DirectionalAdjacentPlayerControlEffect>()
@@ -4005,16 +4066,20 @@ if filter.zone == Some(Zone::Hand)
         }
         let chooser = describe_player_filter(&choose_creature_type.chooser);
         let choose_verb = player_verb(&chooser, "choose", "chooses");
-        let secrecy = if choose_creature_type.secretly { "secretly " } else { "" };
+        let lead = if choose_creature_type.secretly {
+            format!("{chooser} secretly {choose_verb}")
+        } else {
+            player_clause_lead(choose_creature_type, &choose_creature_type.chooser, "choose", "chooses")
+        };
         if !choose_creature_type.allowed_subtypes.is_empty() {
             let options = choose_creature_type.allowed_subtypes.iter()
                 .filter(|subtype| !choose_creature_type.excluded_subtypes.contains(subtype))
                 .map(ToString::to_string).collect::<Vec<_>>();
-            return format!("{chooser} {secrecy}{choose_verb} {}", join_with_or(&options));
+            return format!("{lead} {}", join_with_or(&options));
         }
         let type_phrase = choose_creature_type.family.type_phrase();
         if choose_creature_type.excluded_subtypes.is_empty() {
-            return format!("{chooser} {secrecy}{choose_verb} a {type_phrase}");
+            return format!("{lead} a {type_phrase}");
         }
         let excluded = choose_creature_type
             .excluded_subtypes
@@ -4022,7 +4087,7 @@ if filter.zone == Some(Zone::Hand)
             .map(|subtype| subtype.to_string().to_ascii_lowercase())
             .collect::<Vec<_>>();
         return format!(
-            "{chooser} {secrecy}{choose_verb} a {type_phrase} other than {}",
+            "{lead} a {type_phrase} other than {}",
             join_with_or(&excluded)
         );
     }
@@ -4288,101 +4353,54 @@ if filter.zone == Some(Zone::Hand)
                 None => format!("{rendered} as a non-Aura enchantment"),
             };
         }
-        if move_to_zone.actor_surface.is_some()
-            || move_to_zone.target_plural_surface
-            || move_to_zone.verb_surface
-                != ironsmith_core::MoveToZoneVerbSurface::Canonical
-        {
+        if move_to_zone.actor_surface.is_some() || move_to_zone.target_plural_surface {
             let mut canonical_move = move_to_zone.clone();
             canonical_move.actor_surface = None;
             canonical_move.target_plural_surface = false;
-            canonical_move.verb_surface = ironsmith_core::MoveToZoneVerbSurface::Canonical;
-            let mut rendered = describe_effect(&Effect::new(canonical_move));
-
-            rendered = match move_to_zone.verb_surface {
-                ironsmith_core::MoveToZoneVerbSurface::Canonical => rendered,
-                ironsmith_core::MoveToZoneVerbSurface::Put => {
-                    if move_to_zone.zone == Zone::Exile
-                        && let Some(rest) = rendered.strip_prefix("Exile ")
-                    {
-                        format!("Put {rest} into exile")
-                    } else {
-                        let mut put = rendered
-                            .strip_prefix("Return ")
-                            .or_else(|| rendered.strip_prefix("Move "))
-                            .map(|rest| format!("Put {rest}"))
-                            .unwrap_or(rendered);
-                        put = match move_to_zone.zone {
-                            Zone::Battlefield => put.replacen(
-                                " to the battlefield",
-                                " onto the battlefield",
-                                1,
-                            ),
-                            Zone::Hand | Zone::Graveyard => put.replacen(" to ", " into ", 1),
-                            _ => put,
-                        };
-                        put
-                    }
-                }
-                ironsmith_core::MoveToZoneVerbSurface::Return => {
-                    let mut returned = rendered
-                        .strip_prefix("Put ")
-                        .or_else(|| rendered.strip_prefix("Move "))
-                        .map(|rest| format!("Return {rest}"))
-                        .unwrap_or(rendered);
-                    returned = match move_to_zone.zone {
-                        Zone::Battlefield => returned.replacen(
-                            " onto the battlefield",
-                            " to the battlefield",
-                            1,
-                        ),
-                        Zone::Hand | Zone::Graveyard => {
-                            returned.replacen(" into ", " to ", 1)
-                        }
-                        _ => returned,
-                    };
-                    returned
-                }
-            };
-
-            if move_to_zone.target_plural_surface {
-                rendered = rendered.replace("those cards in exile", "the exiled cards");
-                if !rendered.contains("the exiled cards") {
-                    rendered = rendered.replacen("the exiled card", "the exiled cards", 1);
-                }
-                rendered = rendered
-                    .replacen("that card", "those cards", 1)
-                    .replacen(" it ", " them ", 1)
-                    .replacen("Put it ", "Put them ", 1)
-                    .replacen("Return it ", "Return them ", 1)
-                    .replacen("Move it ", "Move them ", 1)
-                    .replacen("Exile it", "Exile them", 1)
-                    .replace("its owner's", "their owners'")
-                    .replace("its owner", "their owners");
+            // "they put it on the bottom of their library" (Clash of
+            // Elements): an actor aliased to the moved object's owner owns
+            // the library.
+            if let Some(actor @ PlayerFilter::AliasedOwnerOf(_)) = &move_to_zone.actor_surface
+                && move_to_zone.zone == Zone::Library
+                && move_to_zone.destination_player_surface.is_none()
+            {
+                canonical_move.destination_player_surface = Some(actor.clone());
             }
+            // The actor's own zones read with "their" ("that player puts a
+            // card from their hand on top of their library", "the defending
+            // player puts it into their hand").
+            let actor_owns_destination = move_to_zone.actor_surface.as_ref().is_some_and(|actor| {
+                canonical_move.destination_player_surface.as_ref() == Some(actor)
+                    && *actor != PlayerFilter::You
+            });
+            // A quantified target ("all cards exiled with it", "each card
+            // exiled with it") already carries its own number; only an
+            // object reference reads as the plural pronoun.
+            let plural_tag = match move_to_zone.target.base() {
+                ChooseSpec::Tagged(tag) if move_to_zone.target_plural_surface => Some(tag.clone()),
+                _ => None,
+            };
+            let render_move = || match &move_to_zone.actor_surface {
+                Some(actor) if actor_owns_destination => {
+                    with_subject_player(actor, || describe_effect(&Effect::new(canonical_move)))
+                }
+                _ => describe_effect(&Effect::new(canonical_move)),
+            };
+            let mut rendered = match &plural_tag {
+                Some(tag) => with_plural_reference_tag(tag, render_move),
+                None => render_move(),
+            };
 
             if let Some(actor) = &move_to_zone.actor_surface {
                 let subject = if move_to_zone.destination_player_surface.as_ref() == Some(actor)
-                    && move_to_zone.destination_player_reference_surface.is_some()
+                    && (move_to_zone.destination_player_reference_surface.is_some()
+                        || (*actor != PlayerFilter::You && is_subject_player(actor)))
                 {
                     "that player".to_string()
                 } else {
                     describe_player_filter(actor)
                 };
-                let action = if subject == "that player"
-                    && move_to_zone.destination_player_reference_surface
-                        == Some(ironsmith_core::DestinationPlayerReferenceSurface::Pronoun)
-                {
-                    rendered.replacen("that player's", "their", 1)
-                } else if move_to_zone.destination_player_surface.as_ref() == Some(actor)
-                    && subject != "you"
-                {
-                    // "the defending player puts it into their hand" (Goblin
-                    // Guide): the actor's own zone reads as a pronoun.
-                    rendered.replacen(&format!("{subject}'s"), "their", 1)
-                } else {
-                    rendered
-                };
+                let action = rendered;
                 // "If they don't, they put it on the bottom of their library"
                 // (Clash of Elements): an actor aliased to the moved object's
                 // owner continues the pronoun of the preceding clause, and
@@ -4391,7 +4409,7 @@ if filter.zone == Some(Zone::Hand)
                     && move_to_zone.zone == Zone::Library
                     && subject == "that player"
                 {
-                    ("they".to_string(), action.replacen("its owner's library", "their library", 1))
+                    ("they".to_string(), action)
                 } else {
                     (subject, action)
                 };
@@ -4407,6 +4425,15 @@ if filter.zone == Some(Zone::Hand)
         }
         if let Some(surface) = &move_to_zone.exiled_with_source_surface {
             let mut semantic_surface = surface.clone();
+            match move_to_zone.verb_surface {
+                ironsmith_core::MoveToZoneVerbSurface::Canonical => {}
+                ironsmith_core::MoveToZoneVerbSurface::Put => {
+                    semantic_surface.verb = ironsmith_core::ExiledWithSourceMoveVerbSurface::Put;
+                }
+                ironsmith_core::MoveToZoneVerbSurface::Return => {
+                    semantic_surface.verb = ironsmith_core::ExiledWithSourceMoveVerbSurface::Return;
+                }
+            }
             if semantic_surface.subject
                 == ironsmith_core::ExiledWithSourceSubjectSurface::EachCard
                 && !matches!(move_to_zone.target.base(), ChooseSpec::All(_))
@@ -4415,7 +4442,7 @@ if filter.zone == Some(Zone::Hand)
                 semantic_surface.subject =
                     ironsmith_core::ExiledWithSourceSubjectSurface::OneCard;
             }
-            let mut rendered = describe_exiled_with_source_move(
+            let rendered = describe_exiled_with_source_move(
                 &semantic_surface,
                 move_to_zone.zone,
                 move_to_zone.destination_player_surface.as_ref(),
@@ -4437,11 +4464,6 @@ if filter.zone == Some(Zone::Hand)
                         )
             );
             if excludes_source_card && move_to_zone.zone == Zone::Battlefield {
-                rendered = rendered.replacen(
-                    " to the battlefield",
-                    " except this card to the battlefield",
-                    1,
-                );
             }
             return if move_to_zone.zone == Zone::Battlefield {
                 append_battlefield_entry_counter_surface(
@@ -4488,6 +4510,15 @@ if filter.zone == Some(Zone::Hand)
             && let Some(target) = describe_hand_or_graveyard_choice_target(&move_to_zone.target)
         {
             target
+        } else if let Some(
+            surface @ (ironsmith_core::SearchResultReferenceSurface::ThatCard
+            | ironsmith_core::SearchResultReferenceSurface::TheCard),
+        ) = move_to_zone.target_reference_surface
+            && matches!(move_to_zone.target.base(), ChooseSpec::Tagged(_))
+        {
+            // "put that card onto the battlefield": the authored noun of the
+            // singular back-reference.
+            surface.as_str().to_string()
         } else if move_to_zone.library_order.is_some()
             && let ChooseSpec::Tagged(tag) = move_to_zone.target.base()
         {
@@ -4509,6 +4540,9 @@ if filter.zone == Some(Zone::Hand)
                 Some(ironsmith_core::DestinationPlayerReferenceSurface::ThatPlayer),
                 ChooseSpec::Tagged(_),
             ) => Some("that player's".to_string()),
+            // The clause's own subject owns the destination: "that player
+            // puts it into their hand".
+            (Some(player), _, _) if is_subject_player(player) => Some("their".to_string()),
             (Some(player), reference_surface, _) => Some(match reference_surface {
                 Some(ironsmith_core::DestinationPlayerReferenceSurface::Pronoun) => {
                     "their".to_string()
@@ -4523,6 +4557,22 @@ if filter.zone == Some(Zone::Hand)
             }),
             _ => None,
         };
+        // The authored "put"/"return" voice of the move picks its verb and
+        // destination preposition; a canonical move keeps each branch's own.
+        let voice = |canonical_put: bool| -> (&'static str, &'static str) {
+            let put = match move_to_zone.verb_surface {
+                ironsmith_core::MoveToZoneVerbSurface::Canonical => canonical_put,
+                ironsmith_core::MoveToZoneVerbSurface::Put => true,
+                ironsmith_core::MoveToZoneVerbSurface::Return => false,
+            };
+            match (put, move_to_zone.zone) {
+                (false, _) => ("Return", "to"),
+                (true, Zone::Battlefield) => ("Put", "onto"),
+                (true, _) => ("Put", "into"),
+            }
+        };
+        let put_into_exile =
+            move_to_zone.verb_surface == ironsmith_core::MoveToZoneVerbSurface::Put;
         let rendered = match move_to_zone.zone {
             Zone::Exile => {
                 if let Some(owner) = graveyard_owner_from_spec(&move_to_zone.target) {
@@ -4544,7 +4594,13 @@ if filter.zone == Some(Zone::Hand)
                     };
                     let history_clause =
                         graveyard_entry_history_clause_for_spec(&move_to_zone.target);
-                    format!("Exile {target_text} from {from_text}{history_clause}")
+                    if put_into_exile {
+                        format!("Put {target_text} from {from_text}{history_clause} into exile")
+                    } else {
+                        format!("Exile {target_text} from {from_text}{history_clause}")
+                    }
+                } else if put_into_exile {
+                    format!("Put {target} into exile")
                 } else {
                     format!("Exile {target}")
                 }
@@ -4553,21 +4609,24 @@ if filter.zone == Some(Zone::Hand)
                 if let ChooseSpec::Tagged(tag) = move_to_zone.target.base()
                     && crate::cards::is_sentence_helper_tag(tag.as_str(), "exiled")
                 {
-                    "Return those cards to their owners' graveyards".to_string()
+                    let (verb, preposition) = voice(false);
+                    format!("{verb} those cards {preposition} their owners' graveyards")
                 } else if let ChooseSpec::All(filter) = move_to_zone.target.base()
                     && is_source_exiled_cards_filter(filter)
                 {
-                    "Put each card exiled with this artifact into its owner's graveyard".to_string()
+                    let (verb, preposition) = voice(true);
+                    format!("{verb} each card exiled with this artifact {preposition} its owner's graveyard")
                 } else {
                     let target = describe_owned_exile_card_target(&move_to_zone.target)
                         .or_else(|| describe_simple_exiled_card_target(&move_to_zone.target))
                         .unwrap_or_else(|| target.clone());
+                    let (verb, preposition) = voice(true);
                     if let Some(owner) = &contextual_destination {
-                        format!("Put {target} into {owner} graveyard")
+                        format!("{verb} {target} {preposition} {owner} graveyard")
                     } else if choose_spec_allows_multiple(&move_to_zone.target) {
-                        format!("Put {target} into their owners' graveyards")
+                        format!("{verb} {target} {preposition} their owners' graveyards")
                     } else {
-                        format!("Put {target} into its owner's graveyard")
+                        format!("{verb} {target} {preposition} its owner's graveyard")
                     }
                 }
             }
@@ -4597,8 +4656,9 @@ if filter.zone == Some(Zone::Hand)
                     });
                     let history_clause =
                         graveyard_entry_history_clause_for_spec(&move_to_zone.target);
+                    let (verb, preposition) = voice(false);
                     return format!(
-                        "Return {target_text} from {from_text}{history_clause} to {to_text}"
+                        "{verb} {target_text} from {from_text}{history_clause} {preposition} {to_text}"
                     );
                 }
                 let is_put = matches!(move_to_zone.target.base(), ChooseSpec::Tagged(tag)
@@ -4609,20 +4669,12 @@ if filter.zone == Some(Zone::Hand)
                         || tag.as_str().starts_with("milled_")
                         || crate::cards::is_sentence_helper_tag(tag.as_str(), "milled")
                         || tag.as_str().starts_with("discarded_"));
+                let (verb, preposition) = voice(is_put);
                 if let Some(owner) = &contextual_destination {
-                    if is_put {
-                        format!("Put {target} into {owner} hand")
-                    } else {
-                        format!("Return {target} to {owner} hand")
-                    }
-                } else if is_put {
-                    format!(
-                        "Put {target} into {}",
-                        owner_hand_phrase_for_spec(&move_to_zone.target)
-                    )
+                    format!("{verb} {target} {preposition} {owner} hand")
                 } else {
                     format!(
-                        "Return {target} to {}",
+                        "{verb} {target} {preposition} {}",
                         owner_hand_phrase_for_spec(&move_to_zone.target)
                     )
                 }
@@ -4720,15 +4772,24 @@ if filter.zone == Some(Zone::Hand)
                     })
                 {
                     "the exiled cards".to_string()
-                } else if matches!(&move_to_zone.target, ChooseSpec::Tagged(tag) if tag.as_str() == "triggering")
+                } else if let ChooseSpec::Tagged(tag) = &move_to_zone.target
+                    && tag.as_str() == "triggering"
                 {
-                    "it".to_string()
+                    match move_to_zone.target_reference_surface {
+                        Some(
+                            surface @ (ironsmith_core::SearchResultReferenceSurface::ThatCard
+                            | ironsmith_core::SearchResultReferenceSurface::TheCard),
+                        ) => surface.as_str().to_string(),
+                        _ => if is_plural_reference_tag(tag) { "them" } else { "it" }.to_string(),
+                    }
                 } else if is_source_damaged_death_graveyard_card_spec(&move_to_zone.target) {
                     "that card".to_string()
                 } else {
                     target
                 };
-                let owner_control_suffix = if choose_spec_allows_multiple(&move_to_zone.target) {
+                let owner_control_suffix = if choose_spec_allows_multiple(&move_to_zone.target)
+                    || matches!(move_to_zone.target.base(), ChooseSpec::Tagged(tag) if is_plural_reference_tag(tag))
+                {
                     " under their owners' control"
                 } else {
                     match target.to_ascii_lowercase().as_str() {
@@ -4794,13 +4855,19 @@ if filter.zone == Some(Zone::Hand)
                         move_to_zone.battlefield_controller,
                         crate::effects::BattlefieldController::Owner
                     ) {
-                        format!(
-                            "Return {target} to the battlefield{tapped_suffix}{attacking_suffix}{face_down_suffix}{transformed_suffix}{controller_suffix}"
-                        )
+                        {
+                            let (verb, preposition) = voice(false);
+                            format!(
+                                "{verb} {target} {preposition} the battlefield{tapped_suffix}{attacking_suffix}{face_down_suffix}{transformed_suffix}{controller_suffix}"
+                            )
+                        }
                     } else {
-                        format!(
-                            "Put {target} onto the battlefield{tapped_suffix}{attacking_suffix}{face_down_suffix}{transformed_suffix}{controller_suffix}"
-                        )
+                        {
+                            let (verb, preposition) = voice(true);
+                            format!(
+                                "{verb} {target} {preposition} the battlefield{tapped_suffix}{attacking_suffix}{face_down_suffix}{transformed_suffix}{controller_suffix}"
+                            )
+                        }
                     }
                 } else if let crate::target::ChooseSpec::Tagged(tag) = &move_to_zone.target
                     && (tag.as_str() == "triggering"
@@ -4808,8 +4875,9 @@ if filter.zone == Some(Zone::Hand)
                         || tag.as_str().starts_with("exiled_")
                         || crate::cards::is_sentence_helper_tag(tag.as_str(), "exiled"))
                 {
+                    let (verb, preposition) = voice(false);
                     format!(
-                        "Return {target} to the battlefield{tapped_suffix}{attacking_suffix}{face_down_suffix}{transformed_suffix}{controller_suffix}"
+                        "{verb} {target} {preposition} the battlefield{tapped_suffix}{attacking_suffix}{face_down_suffix}{transformed_suffix}{controller_suffix}"
                     )
                 } else {
                     // "put up to X land cards from your hand onto the
@@ -4834,8 +4902,9 @@ if filter.zone == Some(Zone::Hand)
                         } else {
                             "attacking"
                         };
+                        let (verb, preposition) = voice(true);
                         return format!(
-                            "Put {target} onto the battlefield{face_down_suffix}{transformed_suffix}{controller_suffix}. It enters {entry} that player"
+                            "{verb} {target} {preposition} the battlefield{face_down_suffix}{transformed_suffix}{controller_suffix}. It enters {entry} that player"
                         );
                     }
                     // "... with total mana value X or less ..., where X is
@@ -4845,12 +4914,18 @@ if filter.zone == Some(Zone::Hand)
                     } else {
                         String::new()
                     };
+                    let (verb, preposition) = voice(true);
                     format!(
-                        "Put {target} onto the battlefield{tapped_suffix}{attacking_suffix}{face_down_suffix}{transformed_suffix}{controller_suffix}{where_x}"
+                        "{verb} {target} {preposition} the battlefield{tapped_suffix}{attacking_suffix}{face_down_suffix}{transformed_suffix}{controller_suffix}{where_x}"
                     )
                 }
             }
             Zone::Stack => format!("Put {target} on the stack"),
+            Zone::Command
+                if move_to_zone.verb_surface == ironsmith_core::MoveToZoneVerbSurface::Return =>
+            {
+                format!("Return {target} to the command zone")
+            }
             Zone::Command => format!("Move {target} to the command zone"),
             Zone::Ante => format!("Ante {target}"),
             Zone::OutsideGame => format!("Move {target} outside the game"),
@@ -5194,16 +5269,19 @@ if filter.zone == Some(Zone::Hand)
             );
         }
         let target = describe_choose_spec(&exile.spec);
+        // "Exile all creature cards in all graveyards": an ownerless
+        // graveyard set exiled wholesale spans every graveyard.
         if let ChooseSpec::All(filter) = &exile.spec
             && filter.zone == Some(Zone::Graveyard)
             && filter.owner.is_none()
             && !filter.single_graveyard
-            && target.contains(" in a graveyard")
         {
-            let target = target
-                .replacen(" in a graveyard", " in all graveyards", 1)
-                .replacen(" that was put", " that were put", 1);
-            return format!("Exile {target}{face_down_suffix}");
+            let every_graveyard = ironsmith_core::filter_model::with_counted_graveyards_surface(|| {
+                describe_choose_spec(&exile.spec)
+            });
+            if every_graveyard != target {
+                return format!("Exile {every_graveyard}{face_down_suffix}");
+            }
         }
         if let Some(owner) = graveyard_owner_from_spec(&exile.spec) {
             let target = describe_choose_spec_without_graveyard_zone(&exile.spec);
@@ -5237,35 +5315,13 @@ if filter.zone == Some(Zone::Hand)
                     kicked_count(&exile.spec)
                 })
                 .unwrap_or_default();
-            // "exile up to that many target cards from their graveyard"
-            // (Froghemoth, Bloodthirsty Adversary): an event amount or a prior
-            // effect's count is oracle's inline "that many".
-            fn that_many_count(spec: &ChooseSpec) -> bool {
-                match spec {
-                    ChooseSpec::SurfaceHinted { spec, .. } | ChooseSpec::Target(spec) => {
-                        that_many_count(spec)
-                    }
-                    ChooseSpec::WithCountValue(_, _, value) => matches!(
-                        value.unhinted(),
-                        Value::EventValue(crate::effect::EventValueSpec::Amount)
-                            | Value::EffectMetric {
-                                metric: crate::effect::EffectMetric::Count,
-                                ..
-                            }
-                    ),
-                    _ => false,
-                }
-            }
-            let target = if kicked_where.is_empty()
-                && that_many_count(&exile.spec)
-                && target.starts_with("up to X ")
-            {
-                target.replacen("up to X ", "up to that many ", 1)
+            let preposition = if graveyard_history_in_preposition() && !history_clause.is_empty() {
+                "in"
             } else {
-                target
+                "from"
             };
             return format!(
-                "Exile {target} from {from}{history_clause}{kicked_where}{face_down_suffix}"
+                "Exile {target} {preposition} {from}{history_clause}{kicked_where}{face_down_suffix}"
             );
         }
         if let Some(rest) = target.strip_prefix("all cards in ") {
@@ -5321,10 +5377,16 @@ if filter.zone == Some(Zone::Hand)
         } else {
             ""
         };
-        let mut target = describe_choose_spec(&exile_until.spec);
-        if matches!(&exile_until.spec, ChooseSpec::All(_)) {
-            target = target.replace("artifacts or creatures", "artifacts and creatures");
-        }
+        // "Exile all artifacts and creatures with mana value 2 or less":
+        // a wholesale exile of several card types names the conjunctive set.
+        let target = match &exile_until.spec {
+            ChooseSpec::All(filter) if filter.card_types.len() > 1 && filter.any_of.is_empty() => {
+                let mut conjunctive = filter.clone();
+                conjunctive.set_conjunctive_set_surface(true);
+                describe_choose_spec(&ChooseSpec::All(conjunctive))
+            }
+            spec => describe_choose_spec(spec),
+        };
         return format!("Exile {target}{face_down_suffix} {duration}");
     }
     if let Some(_haunt_exile) = effect.downcast_ref::<crate::effects::HauntExileEffect>() {
@@ -5624,7 +5686,7 @@ if filter.zone == Some(Zone::Hand)
             .or_else(|| choose_spec_filter_where_x_clause(&destroy.spec))
             .unwrap_or_default();
         let target = if matches!(destroy.spec.base(), ChooseSpec::Iterated) {
-            "that object".to_string()
+            if iterand_reads_as_pronoun() { "it" } else { "that object" }.to_string()
         } else {
             describe_choose_spec(&destroy.spec)
         };
@@ -6337,10 +6399,9 @@ if filter.zone == Some(Zone::Hand)
                 | Value::SpellsCastThisTurnMatching { .. }
                 | Value::TotalManaValueOfSpellsCastThisTurnMatching { .. }
         ) {
-            return format!(
-                "Deal damage to {} equal to {}",
-                describe_damage_target(&deal_damage.target),
-                describe_value(&deal_damage.amount)
+            return describe_deal_damage_equal_to(
+                &deal_damage.target,
+                &describe_value(&deal_damage.amount),
             );
         }
         if deal_damage
@@ -6394,10 +6455,9 @@ if filter.zone == Some(Zone::Hand)
         if !value_prefers_where_x(&deal_damage.amount)
             && count_damage_prefers_equal_to(&deal_damage.amount)
         {
-            return format!(
-                "Deal damage to {} equal to {}",
-                describe_damage_target(&deal_damage.target),
-                describe_value(&deal_damage.amount)
+            return describe_deal_damage_equal_to(
+                &deal_damage.target,
+                &describe_value(&deal_damage.amount),
             );
         }
         if let Some(where_x) = describe_where_x_basis(&deal_damage.amount) {
@@ -6417,6 +6477,12 @@ if filter.zone == Some(Zone::Hand)
             let tail = amount.strip_prefix("damage ").unwrap_or(&amount);
             return format!(
                 "Deal damage to {} {tail}",
+                describe_damage_target(&deal_damage.target)
+            );
+        }
+        if let Some(x) = paid_x_backref(&deal_damage.amount) {
+            return format!(
+                "Deal {x} damage to {}",
                 describe_damage_target(&deal_damage.target)
             );
         }
@@ -6446,10 +6512,9 @@ if filter.zone == Some(Zone::Hand)
         if value_prefers_equal_to(&deal_damage.amount)
             || power_damage_prefers_equal_to(&deal_damage.amount)
         {
-            return format!(
-                "Deal damage to {} equal to {}",
-                describe_damage_target(&deal_damage.target),
-                describe_value(&deal_damage.amount)
+            return describe_deal_damage_equal_to(
+                &deal_damage.target,
+                &describe_value(&deal_damage.amount),
             );
         }
         // "If they do, Clash of Elements deals 2 damage to them": the
@@ -6531,7 +6596,17 @@ if filter.zone == Some(Zone::Hand)
             } else {
                 describe_player_filter(&distributed.chooser)
             };
-            let (amount, where_clause) = if correlated_power_source.is_some() || referenced_power_noun.is_some() {
+            // "it deals X damage divided as you choose among up to X target
+            // creatures, where X is its power" (Ravenous Gigantotherium): a
+            // target count bound to the damage amount names it X.
+            let target_count_is_amount = distributed.target.count().is_dynamic_x();
+            let (amount, where_clause) = if (correlated_power_source.is_some()
+                || referenced_power_noun.is_some())
+                && target_count_is_amount
+                && let Some(where_x) = describe_where_x_basis(&distributed.amount)
+            {
+                ("X damage".to_string(), format!(", where X is {where_x}"))
+            } else if correlated_power_source.is_some() || referenced_power_noun.is_some() {
                 ("damage equal to its power".to_string(), String::new())
             } else if let Some(where_x) = describe_where_x_basis(&distributed.amount)
             {
@@ -6664,9 +6739,7 @@ if filter.zone == Some(Zone::Hand)
         if let Some(target_text) = describe_counter_all_stack_abilities(&counter_spell.target) {
             return format!("Counter {target_text}");
         }
-        let target_text = describe_choose_spec(&counter_spell.target)
-            .replace("instant spell spell", "instant spell")
-            .replace("sorcery spell spell", "sorcery spell");
+        let target_text = describe_choose_spec(&counter_spell.target);
         // "counter target spell with mana value X or less, where X is the
         // number of Faeries you control": the filter's X comparison carries
         // its own definition.
@@ -6708,8 +6781,16 @@ if filter.zone == Some(Zone::Hand)
         let payer = match unless_pays.player {
             PlayerFilter::Any => "any player".to_string(),
             PlayerFilter::Opponent => "any opponent".to_string(),
+            PlayerFilter::IteratedPlayer => iterated_player_subject_name()
+                .unwrap_or_else(|| describe_player_filter(&unless_pays.player)),
             _ => describe_player_filter(&unless_pays.player),
         };
+        // An unless cost resolves "you" relative to its payer (unless_pays
+        // executor), so another payer's cost names their own zones
+        // ("exiles all cards from their graveyard", Grip of Amnesia).
+        let _payer_scope = ironsmith_core::filter_model::PayerPossessiveScope::install(
+            unless_pays.player != PlayerFilter::You,
+        );
         let pay_verb = player_verb(&payer, "pay", "pays");
         let counter_target = if let [counter_effect] = unless_pays.effects.as_slice() {
             counter_effect
@@ -6750,14 +6831,6 @@ if filter.zone == Some(Zone::Hand)
                 return None;
             };
             let verb = if payer == "you" { base } else { third_person };
-            // An unless cost resolves "you" relative to its payer
-            // (unless_pays executor), so another payer's cost reads with
-            // "their" ("exiles all cards from their graveyard", Grip of
-            // Amnesia).
-            if payer != "you" {
-                let rest = rest.replace("your ", "their ");
-                return Some(format!("{verb} {rest}"));
-            }
             Some(format!("{verb} {rest}"))
         };
         if let ironsmith_core::TotalCostKind::OneOf(branches) = unless_pays.cost.kind() {
@@ -6807,6 +6880,23 @@ if filter.zone == Some(Zone::Hand)
                 unless_pays.effects[0].downcast_ref::<crate::effects::CounterEffect>()
             && counter.exile_permission.is_none()
         {
+            // "counter that spell or ability unless its controller pays {2}"
+            // (Diffusion Sliver): the triggering stack object is named by
+            // its kind, and its own controller pays.
+            if let Some(noun) =
+                crate::compiled_text::normalize_common::triggering_stack_object_noun()
+                && matches!(
+                    counter.target.base(),
+                    ChooseSpec::Tagged(tag) if tag.as_str() == "triggering_source"
+                )
+                && matches!(
+                    &unless_pays.player,
+                    PlayerFilter::ControllerOf(crate::target::ObjectRef::Tagged(tag))
+                        if tag.as_str() == "triggering_source"
+                )
+            {
+                return format!("Counter that {noun} unless its controller pays {payment_text}");
+            }
             if let Some(action_text) = action_payment_text(&payment_text) {
                 return format!(
                     "Counter {} unless {} {}",
@@ -6965,8 +7055,16 @@ if filter.zone == Some(Zone::Hand)
                 .trim_start();
             return format!("{inner_text} unless that player {sacrifice}");
         }
+        // The alternative is rendered as its own sentence ("You return two
+        // Forests ...", "Exile a card ..."); inside the unless clause it
+        // continues the sentence after its payer.
+        let alt_text = lowercase_first(&alt_text);
         let unless_clause = if alt_text == player || alt_text.starts_with(&format!("{player} ")) {
             alt_text
+        } else if unless_action.player != PlayerFilter::You && alt_text.starts_with("you ") {
+            // Another player chooses an action of yours: "unless any
+            // opponent has you draw a card" (Research // Development).
+            format!("{player} {} {alt_text}", player_verb(&player, "have", "has"))
         } else {
             format!("{player} {alt_text}")
         };
@@ -7340,7 +7438,7 @@ if filter.zone == Some(Zone::Hand)
         };
         return format!(
             "Remove up to {} {} {counter_noun} {preposition} {target}",
-            describe_value(&remove_up_to_counters.max_count),
+            describe_up_to_count(&remove_up_to_counters.max_count),
             describe_counter_type(remove_up_to_counters.counter_type),
         );
     }
@@ -7407,7 +7505,7 @@ if filter.zone == Some(Zone::Hand)
         }
         return format!(
             "Remove up to {} counters {} {}",
-            describe_value(&remove_up_to_any_counters.max_count),
+            describe_up_to_count(&remove_up_to_any_counters.max_count),
             if matches!(
                 remove_up_to_any_counters.target.unhinted(),
                 ChooseSpec::All(_)
@@ -7630,14 +7728,12 @@ if filter.zone == Some(Zone::Hand)
             // mana value X or less" (Agadeem's Awakening): the distinct-value
             // constraint and the value cap read as one relative clause, which
             // trails the zone movement.
-            let distinct_value_cap = target_text
-                .contains(" with different mana values with mana value ")
-                .then(|| {
-                    target_text.replace(
-                        " with different mana values with mana value ",
-                        " that each have a different mana value ",
-                    )
-                });
+            let distinct_value_cap = matches!(
+                return_to_battlefield.target.base(),
+                ChooseSpec::Object(filter) | ChooseSpec::All(filter)
+                    if filter.distinct_mana_values && filter.mana_value.is_some()
+            )
+            .then(|| target_text.clone());
             let rendered = if let Some(target_text) = distinct_value_cap
                 && !destination_first
                 && history_clause.is_empty()
@@ -7713,14 +7809,12 @@ if filter.zone == Some(Zone::Hand)
             && let Value::CommandersCastFromCommandZoneBy(caster) = extra.unhinted()
             && caster == &draw.player
         {
-            let player = describe_player_filter(&draw.player);
             let pronoun = if draw.player == PlayerFilter::You { "you've" } else { "they've" };
-            return format!("{player} {} X cards plus an additional card for each time {pronoun} cast a commander from the command zone this game", player_verb(&player, "draw", "draws"));
+            return format!("{} X cards plus an additional card for each time {pronoun} cast a commander from the command zone this game", player_clause_lead(draw, &draw.player, "draw", "draws"));
         }
         if let Value::TaggedSnapshotCount { tag, filter } = draw.count.unhinted() {
-            let player = describe_player_filter(&draw.player);
-            return format!("{player} {} a card for each {}",
-                player_verb(&player, "draw", "draws"), describe_retained_snapshot_count(tag, filter));
+            return format!("{} a card for each {}",
+                player_clause_lead(draw, &draw.player, "draw", "draws"), describe_retained_snapshot_count(tag, filter));
         }
         if draw.player == PlayerFilter::You
             && draw
@@ -7728,7 +7822,9 @@ if filter.zone == Some(Zone::Hand)
                 .has_surface_hint(ValueSurfaceHint::AdditionalCards)
         {
             if let Some(dynamic) = describe_draw_for_each(draw)
-                && let Some(rest) = dynamic.strip_prefix("you draw ")
+                && let Some(rest) = dynamic
+                    .strip_prefix("you draw ")
+                    .or_else(|| dynamic.strip_prefix("draw "))
             {
                 return format!("Draw {rest}");
             }
@@ -7740,19 +7836,17 @@ if filter.zone == Some(Zone::Hand)
         if value_prefers_where_x(&draw.count)
             && let Some(where_x) = describe_where_x_basis(&draw.count)
         {
-            let player = describe_player_filter(&draw.player);
             return format!(
-                "{player} {} X cards, where X is {where_x}",
-                player_verb(&player, "draw", "draws")
+                "{} X cards, where X is {where_x}",
+                player_clause_lead(draw, &draw.player, "draw", "draws")
             );
         }
         if let Some(dynamic_for_each) = describe_draw_for_each(draw) {
             return dynamic_for_each;
         }
-        let player = describe_player_filter(&draw.player);
         return format!(
-            "{player} {} {}",
-            player_verb(&player, "draw", "draws"),
+            "{} {}",
+            player_clause_lead(draw, &draw.player, "draw", "draws"),
             describe_card_count(&draw.count)
         );
     }
@@ -8343,7 +8437,7 @@ if filter.zone == Some(Zone::Hand)
         );
     }
     if let Some(discard) = effect.downcast_ref::<crate::effects::DiscardEffect>() {
-        let player = describe_player_filter(&discard.player);
+        let lead = player_clause_lead(discard, &discard.player, "discard", "discards");
         let random_suffix = if discard.random { " at random" } else { "" };
         if discard_count_covers_entire_hand(discard) {
             let possessive = if discard.player == PlayerFilter::You {
@@ -8352,9 +8446,8 @@ if filter.zone == Some(Zone::Hand)
                 "their"
             };
             return format!(
-                "{} {} all the cards in {possessive} hand",
-                player,
-                player_verb(&player, "discard", "discards")
+                "{} all the cards in {possessive} hand",
+                lead
             );
         }
         // "discards a third of the cards in their hand, rounded up" (Pox).
@@ -8364,9 +8457,8 @@ if filter.zone == Some(Zone::Hand)
             && fraction.contains(" hand,")
         {
             return format!(
-                "{} {} {fraction}{random_suffix}",
-                player,
-                player_verb(&player, "discard", "discards")
+                "{} {fraction}{random_suffix}",
+                lead
             );
         }
         // "that player discards cards equal to the damage" (Jagged Poppet).
@@ -8379,9 +8471,8 @@ if filter.zone == Some(Zone::Hand)
             )
         {
             return format!(
-                "{} {} cards equal to the damage{random_suffix}",
-                player,
-                player_verb(&player, "discard", "discards")
+                "{} cards equal to the damage{random_suffix}",
+                lead
             );
         }
         if !discard.any_number
@@ -8389,9 +8480,8 @@ if filter.zone == Some(Zone::Hand)
             && let Some(for_each) = describe_create_for_each_count(&discard.count)
         {
             return format!(
-                "{} {} a card for each {for_each}{random_suffix}",
-                player,
-                player_verb(&player, "discard", "discards")
+                "{} a card for each {for_each}{random_suffix}",
+                lead
             );
         }
         if !discard.any_number
@@ -8407,47 +8497,33 @@ if filter.zone == Some(Zone::Hand)
             && let Some(where_x) = describe_where_x_basis(&discard.count)
         {
             return format!(
-                "{} {} X cards{random_suffix}, where X is {where_x}",
-                player,
-                player_verb(&player, "discard", "discards")
+                "{} X cards{random_suffix}, where X is {where_x}",
+                lead
             );
         }
         let discard_count = discard_sequence_count(discard);
         return format!(
-            "{} {} {}{}",
-            player,
-            player_verb(&player, "discard", "discards"),
+            "{} {}{}",
+            lead,
             discard_count,
             random_suffix
         );
     }
     if let Some(discard_hand) = effect.downcast_ref::<crate::effects::DiscardHandEffect>() {
-        let player = describe_player_filter(&discard_hand.player);
-        let hand = if player == "you" {
+        let lead = player_clause_lead(discard_hand, &discard_hand.player, "discard", "discards");
+        let hand = if discard_hand.player == PlayerFilter::You {
             "your hand"
         } else {
             "their hand"
         };
         return format!(
-            "{} {} {}",
-            player,
-            player_verb(&player, "discard", "discards"),
+            "{} {}",
+            lead,
             hand
         );
     }
     if let Some(add_mana) = effect.downcast_ref::<crate::effects::AddManaEffect>() {
-        let mana = if add_mana.mana.len() >= 6
-            && add_mana.mana.iter().all(|symbol| symbol == &add_mana.mana[0])
-        {
-            let count = add_mana.mana.len() as i32;
-            format!("{} {}", number_word(count).unwrap_or_else(|| count.to_string()), describe_mana_symbol(add_mana.mana[0]))
-        } else { add_mana
-            .mana
-            .iter()
-            .copied()
-            .map(describe_mana_symbol)
-            .collect::<Vec<_>>()
-            .join("") };
+        let mana = describe_add_mana_symbols(add_mana);
         if matches!(add_mana.player, PlayerFilter::ChosenPlayer) {
             return format!(
                 "A player of your choice adds {}",
@@ -8553,9 +8629,12 @@ if filter.zone == Some(Zone::Hand)
                         == crate::filter::TaggedOpbjectRelation::SharesSubtypeWithTagged
             });
             if has_tagged_shared_subtype {
-                let count_subject = pluralize_noun_phrase(&describe_for_each_count_filter(filter))
-                    .replace(" that shares ", " that share ")
-                    .replace(" that object", " it");
+                // The counted set is plural, so its relative clause agrees
+                // ("creatures you control that share a creature type").
+                let mut plural_filter = filter.clone();
+                plural_filter.set_plural_object_noun_surface(true);
+                let count_subject =
+                    pluralize_noun_phrase(&describe_for_each_count_filter(&plural_filter));
                 return format!(
                     "Add an amount of {} equal to the number of {}{}",
                     mana_text,
@@ -9066,10 +9145,21 @@ if filter.zone == Some(Zone::Hand)
                         .first()
                         .is_some_and(|constraint| constraint.tag == *tag)
                 {
+                    // "that creature's controller sacrifices it" (Animate
+                    // Dead): the authored possessive antecedent rides on the
+                    // target's source-reference hint.
+                    let authored = match sacrifice_target.target.source_reference_surface() {
+                        Some(crate::target::SourceReferenceSurface::ThisPermanentType(noun))
+                            if noun.starts_with("that ") =>
+                        {
+                            Some(format!("{}'s controller", capitalize_first(noun)))
+                        }
+                        _ => None,
+                    };
                     let subject = match tag.as_str() {
-                        "enchanted" => "Enchanted permanent's controller",
-                        "equipped" => "Equipped creature's controller",
-                        _ => "Its controller",
+                        "enchanted" => "Enchanted permanent's controller".to_string(),
+                        "equipped" => "Equipped creature's controller".to_string(),
+                        _ => authored.unwrap_or_else(|| "Its controller".to_string()),
                     };
                     return format!("{subject} sacrifices it");
                 }
@@ -9248,6 +9338,22 @@ if filter.zone == Some(Zone::Hand)
                 let history_clause =
                     graveyard_entry_history_clause_for_spec(&return_to_hand.spec);
                 if filter.has_return_destination_first_surface() {
+                    // "Return to your hand all cards in your graveyard that
+                    // you cycled or discarded this turn" (Shadow of the
+                    // Grave): the cycle/discard history follows the zone as a
+                    // relative clause.
+                    if let ChooseSpec::All(filter) = &return_to_hand.spec
+                        && let Some(actor) = &filter.discarded_or_cycled_this_turn_by
+                    {
+                        let mut objects = filter.clone();
+                        objects.discarded_or_cycled_this_turn_by = None;
+                        let target_text =
+                            describe_choose_spec_without_graveyard_zone(&ChooseSpec::All(objects));
+                        return format!(
+                            "Return to {to_text} {target_text} in {from_text}{history_clause} that {} cycled or discarded this turn",
+                            describe_player_filter(actor)
+                        );
+                    }
                     return format!(
                         "Return to {to_text} {target_text} in {from_text}{}",
                         history_clause
@@ -9283,7 +9389,15 @@ if filter.zone == Some(Zone::Hand)
             ) || return_to_hand
                 .set_reference_surface
                 .as_deref()
-                .is_some_and(subject_is_plural));
+                .is_some_and(subject_is_plural)
+                // "Return those creatures to their owners' hands" (Run Away
+                // Together): the tag names a declared multi-target set.
+                || matches!(
+                    return_to_hand.spec.base(),
+                    ChooseSpec::Tagged(tag)
+                        if declared_tag_target_subject(tag.as_str()).is_some()
+                            && !declared_tag_is_single_target(tag.as_str())
+                ));
         // "You may return one of those Dragons to its owner's hand" (Zurgo
         // and Ojutai): one object chosen from a referenced plural set.
         let one_of_referenced_set = match &return_to_hand.spec {
@@ -9542,6 +9656,15 @@ if filter.zone == Some(Zone::Hand)
             PlayerFilter::Target(inner) if matches!(inner.as_ref(), PlayerFilter::Any)
         ) {
             return "Target player shuffles their graveyard into their library".to_string();
+        }
+        // "its owner shuffles their graveyard into their library" (Emrakul,
+        // the Aeons Torn): a referenced object's owner is the acting player.
+        if matches!(
+            &shuffle_gy.player,
+            PlayerFilter::OwnerOf(crate::target::ObjectRef::Tagged(_) | crate::target::ObjectRef::Target)
+        ) && !shuffle_gy.explicit_all_cards_from
+        {
+            return "Its owner shuffles their graveyard into their library".to_string();
         }
         let possessive = describe_possessive_player_filter(&shuffle_gy.player);
         return if shuffle_gy.explicit_all_cards_from {
@@ -9826,8 +9949,11 @@ if filter.zone == Some(Zone::Hand)
                 ("reveal", "put", "shuffle")
             };
             let mut rendered = format!(
-                "{search_prefix} for {filter_desc}, {} it, {} it {destination}, then {}",
-                verbs.0, verbs.1, verbs.2
+                "{search_prefix} for {filter_desc}, {} it, {} it {destination}, {}{}",
+                verbs.0,
+                verbs.1,
+                search_shuffle_connective(),
+                verbs.2
             );
             if let Some(crate::filter::Comparison::LessThanOrEqualExpr(limit)) =
                 &search_library.filter.mana_value
@@ -9850,8 +9976,10 @@ if filter.zone == Some(Zone::Hand)
             ("put", "shuffle")
         };
         return format!(
-            "{search_prefix} for {filter_desc}, {} it {destination}, then {}",
-            verbs.0, verbs.1
+            "{search_prefix} for {filter_desc}, {} it {destination}, {}{}",
+            verbs.0,
+            search_shuffle_connective(),
+            verbs.1
         );
     }
     if let Some(search_slots) = effect.downcast_ref::<crate::effects::SearchLibrarySlotsEffect>() {
@@ -10174,7 +10302,6 @@ if filter.zone == Some(Zone::Hand)
                     && matches!(apply_continuous.target_spec.as_ref().map(ChooseSpec::unhinted),
                         Some(ChooseSpec::Tagged(tag)) if tag.as_str().starts_with("returned_"))
                 {
-                    let rest = rest.replace(" their other ", " its other ");
                     let article = if rest.starts_with("a ") || rest.starts_with("an ") {
                         ""
                     } else if rest.starts_with(['a', 'e', 'i', 'o', 'u']) {
@@ -10349,8 +10476,7 @@ if filter.zone == Some(Zone::Hand)
                 Value::BasicLandTypesAmong(power_filter),
                 Value::BasicLandTypesAmong(toughness_filter),
             ) if power_filter == toughness_filter => Some(
-                describe_basic_land_types_among(power_filter)
-                    .replace("basic land types", "basic land type"),
+                describe_basic_land_types_among(power_filter),
             ),
             (
                 Value::CreatureTypesAmong(power_filter),
@@ -10541,7 +10667,9 @@ if filter.zone == Some(Zone::Hand)
                 .winner_effects
                 .iter()
                 .map(|effect| {
-                    let text = describe_effect(effect);
+                    // Winner effects run with the high bidder as their
+                    // "you", so they keep a stated subject to conjugate.
+                    let text = with_stated_controller_subject(|| describe_effect(effect));
                     let text = text.trim().trim_end_matches('.');
                     let mut chars = text.chars();
                     chars.next().map_or_else(String::new, |first| {
@@ -10630,29 +10758,6 @@ if filter.zone == Some(Zone::Hand)
                 "Exchange control of {}{shared_suffix}",
                 permanent1
             );
-        }
-        let mut permanent2 = permanent2;
-        if let Some(reference_tag) = exchange_control.permanent1_reference_tag.as_ref()
-            && let ChooseSpec::Object(filter) = exchange_control.permanent2.base()
-            && let Some(crate::filter::Comparison::LessThanOrEqualExpr(value)) =
-                filter.power.as_ref()
-            && let Value::PowerOf(spec) = value.unhinted()
-            && choose_spec_references_exact_tag(spec, reference_tag)
-        {
-            let noun = match exchange_control.permanent1.base() {
-                ChooseSpec::Object(filter)
-                    if filter.card_types.as_slice() == [CardType::Creature] =>
-                {
-                    "creature"
-                }
-                ChooseSpec::Object(filter)
-                    if filter.card_types.as_slice() == [CardType::Artifact] =>
-                {
-                    "artifact"
-                }
-                _ => "permanent",
-            };
-            permanent2 = permanent2.replace("its power", &format!("that {noun}'s power"));
         }
         return format!(
             "Exchange control of {permanent1} and {permanent2}{shared_suffix}",
@@ -10847,6 +10952,10 @@ if filter.zone == Some(Zone::Hand)
         let die_text = if authored_sided_dice.is_some() {
             format!("{}-sided dice", small_number_word(roll_dice.sides)
                 .unwrap_or_else(|| roll_dice.sides.to_string()))
+        } else if die_text == format!("{}-sided die", roll_dice.sides) {
+            small_number_word(roll_dice.sides)
+                .map(|number| format!("{number}-sided die"))
+                .unwrap_or(die_text)
         } else {
             die_text
         };
@@ -11426,10 +11535,7 @@ if filter.zone == Some(Zone::Hand)
         {
             let body = describe_effect_list(&conditional.if_true);
             if let Some(rest) = body.strip_prefix(current) {
-                return format!("{anchor}{rest}").replace(
-                    "At the beginning of the next combat phase this turn, ",
-                    "At the beginning of that combat, ",
-                );
+                return format!("{anchor}{rest}");
             }
         }
         // "counter that spell if it has the same mana value as the revealed
@@ -11580,10 +11686,7 @@ if filter.zone == Some(Zone::Hand)
                 }) if subject.eq_ignore_ascii_case("each other card")
             )
         {
-            let returned = lowercase_first(&describe_effect_list(&conditional.if_true)).replace(
-                "under their owners' control",
-                "under its owner's control",
-            );
+            let returned = lowercase_first(&describe_effect_list(&conditional.if_true));
             return format!(
                 "If a creature is put into exile this way, {returned}",
             );
@@ -11640,15 +11743,10 @@ if filter.zone == Some(Zone::Hand)
             {
                 let mut quality = filter.clone();
                 quality.zone = None;
-                let desc = quality.description();
-                // A zone-less filter defaults to the "permanent" noun; the
-                // cast card is any card ("nonland card", not "nonland
+                // A zone-less filter would default to the "permanent" noun;
+                // the cast card is any card ("nonland card", not "nonland
                 // permanent card").
-                let desc = if quality.card_types.is_empty() {
-                    desc.replacen("nonland permanent", "nonland", 1)
-                } else {
-                    desc
-                };
+                let desc = quality.description_with_default_noun("card");
                 let desc = if quality.card_types.is_empty() && !desc.contains(" card") {
                     match desc.split_once(" with ") {
                         Some((head, tail)) => format!("{head} card with {tail}"),
@@ -11732,8 +11830,7 @@ if filter.zone == Some(Zone::Hand)
             }
             // The trailing condition checks this clause's own pending target
             // before the action happens: present tense.
-            let condition_text = describe_condition(&conditional.condition)
-                .replace("its mana value was ", "its mana value is ");
+            let condition_text = describe_condition(&conditional.condition);
             return finish_condition(format!("{effect_text} if {condition_text}"));
         }
         if conditional.surface == ironsmith_core::ConditionalSurface::Instead {
@@ -11782,7 +11879,6 @@ if filter.zone == Some(Zone::Hand)
                     .unwrap_or_else(|| rest.to_string());
                 condition_text = format!("they {rest}");
             }
-            condition_text = condition_text.replace("that player's", "their");
             // "it deals 2 damage to you unless it came under your control
             // this turn" (Erg Raiders): the exception names the same source.
             if (effect_text.starts_with("it ") || effect_text.starts_with("It "))
@@ -11917,7 +12013,12 @@ if filter.zone == Some(Zone::Hand)
         {
             return compact;
         }
-        let chosen_collection_branch = match conditional.if_true.as_slice() {
+        // The consequence continues the controller's instructions: "If
+        // there are seven or more cards in your graveyard, choose a color".
+        let true_leaf = (!another_player_acts())
+            .then(|| leading_controller_consequence_leaf(&conditional.if_true))
+            .flatten();
+        let chosen_collection_branch = with_implied_controller_clause(true_leaf, || match conditional.if_true.as_slice() {
             [producer, consumer] => describe_for_players_choose_then_destroy_chosen_collection_pair(
                 producer, consumer,
             )
@@ -11925,10 +12026,13 @@ if filter.zone == Some(Zone::Hand)
                 describe_each_player_choose_creature_then_destroy_others_pair(producer, consumer)
             }),
             _ => None,
-        };
-        let mut true_branch = chosen_collection_branch
-            .or_else(|| describe_effect_clause_list(&conditional.if_true))
-            .unwrap_or_else(|| describe_effect_list(&conditional.if_true));
+        });
+        let mut true_branch = chosen_collection_branch.unwrap_or_else(|| {
+            with_implied_controller_clause(true_leaf, || {
+                describe_effect_clause_list(&conditional.if_true)
+                    .unwrap_or_else(|| describe_effect_list(&conditional.if_true))
+            })
+        });
         if matches!(
             &conditional.condition,
             crate::effect::Condition::SourceHasCounterAtLeast {
@@ -12012,18 +12116,6 @@ if filter.zone == Some(Zone::Hand)
                 false
             };
             let condition_text = describe_condition(&conditional.condition);
-            let may_branch = may_branch.replace("put it onto", "put that card onto");
-            let false_branch = false_branch
-                .replace(
-                    "Put it into its owner's hand",
-                    "put that card into its owner's hand",
-                )
-                .replace(
-                    "put it into its owner's hand",
-                    "put that card into its owner's hand",
-                )
-                .replace("Put it into your hand", "put that card into your hand")
-                .replace("put it into your hand", "put that card into your hand");
             let fallback_condition = if explicit_may_decline {
                 "If you don't"
             } else {
@@ -12137,11 +12229,25 @@ if filter.zone == Some(Zone::Hand)
         }
         // Both consequents continue their clause ("If ..., put ... Otherwise,
         // reveal it ..."); only known imperative verbs drop their capital.
+        // An optional branch of yours opens with its "you may" subject, which
+        // continues the "Otherwise," sentence too.
+        let opens_with_your_may = |effects: &[Effect]| {
+            effects.first().is_some_and(|first| {
+                structural_unwrap_render_wrappers(first)
+                    .downcast_ref::<crate::effects::MayEffect>()
+                    .is_some_and(|may| matches!(may.decider, None | Some(PlayerFilter::You)))
+            })
+        };
+        let false_branch = if opens_with_your_may(&conditional.if_false) {
+            lowercase_first(false_branch.trim())
+        } else {
+            lowercase_may_clause(false_branch.trim())
+        };
         return format!(
             "If {}, {}. Otherwise, {}",
             condition_text,
             lowercase_may_clause(true_branch.trim()),
-            lowercase_may_clause(false_branch.trim())
+            false_branch
         );
     }
     if let Some(if_effect) = effect.downcast_ref::<crate::effects::IfEffect>() {
@@ -12291,7 +12397,9 @@ if filter.zone == Some(Zone::Hand)
             || crate::cards::is_sentence_helper_tag(tag, "searched")
             || crate::cards::is_sentence_helper_tag(tag, "consult_match");
         let spec = crate::target::ChooseSpec::Tagged(cast_tagged.tag.clone());
-        let target = if cast_tagged.copy_named_definition {
+        let target = if let Some(declaration) = folded_cast_target(&cast_tagged.tag) {
+            declaration
+        } else if cast_tagged.copy_named_definition {
             if tag == "__chosen_name__" {
                 "a copy of the card with the chosen name".to_string()
             } else {
@@ -12312,8 +12420,10 @@ if filter.zone == Some(Zone::Hand)
             // The card linked to this source by its exile ability (Hideaway,
             // Collector's Cage): "the exiled card".
             "the exiled card".to_string()
-        } else if helper_tag {
+        } else if helper_tag && !observed_card_reads_as_pronoun() {
             "that card".to_string()
+        } else if helper_tag {
+            "it".to_string()
         } else {
             describe_choose_spec(&spec)
         };
@@ -12705,6 +12815,18 @@ if filter.zone == Some(Zone::Hand)
                 describe_choose_spec(target)
             );
         }
+        // "you may have this creature's base power and toughness become equal
+        // to that creature's power and toughness" (Eldrazi Mimic): the
+        // optional base P/T change keeps the causative "have".
+        if matches!(may.decider, None | Some(PlayerFilter::You))
+            && let [apply] = may.effects.as_slice()
+            && let Some(apply) = unwrap_basic_tag_wrappers(apply)
+                .downcast_ref::<crate::effects::ApplyContinuousEffect>()
+            && let Some(reading) =
+                crate::compiled_text::normalize_common::describe_base_pt_becomes_other_pair(apply)
+        {
+            return format!("You may have {reading}");
+        }
         // "you may have it connive": the optional connive keeps the causative
         // "have" and the bare infinitive, not "you may it connives".
         if matches!(may.decider, None | Some(PlayerFilter::You))
@@ -12812,8 +12934,23 @@ if filter.zone == Some(Zone::Hand)
                 .downcast_ref::<crate::effects::RemoveFromCombatEffect>()
                 .is_some()
         {
+            // The may clause already names the deciding player; an untap
+            // the decider performs reads as the bare imperative verb.
+            let untap_effect = match untap_effect.downcast_ref::<crate::effects::UntapEffect>() {
+                Some(untap)
+                    if untap.actor.as_ref().is_some_and(|actor| {
+                        Some(actor) == may.decider.as_ref()
+                            || (may.decider.is_none() && *actor == PlayerFilter::You)
+                    }) =>
+                {
+                    let mut imperative = untap.clone();
+                    imperative.actor = None;
+                    Effect::new(imperative)
+                }
+                _ => untap_effect.clone(),
+            };
             let untap = lowercase_may_clause(&describe_effect_list(std::slice::from_ref(
-                untap_effect,
+                &untap_effect,
             )));
             let remove = lowercase_may_clause(&describe_effect_list(std::slice::from_ref(
                 remove_effect,
@@ -12911,7 +13048,9 @@ if filter.zone == Some(Zone::Hand)
                 && unwrap_basic_tag_wrappers(&may.effects[0])
                     .downcast_ref::<crate::effects::EndTurnEffect>()
                     .is_some();
-            let who = if each_opponent {
+            let who = if let Some(subject) = take_may_decider_subject() {
+                subject.to_string()
+            } else if each_opponent {
                 "each opponent".to_string()
             } else if active_end_turn {
                 // The body is fixed text; the generic inner render would
@@ -12937,10 +13076,6 @@ if filter.zone == Some(Zone::Hand)
             // clause, Oracle uses the reflexive pronoun "their" instead.
             inner = normalize_actor_owned_search_origin(decider, inner);
             if each_opponent {
-                inner = inner
-                    .replace("an opponent's library", "their library")
-                    .replace("an opponent's hand", "their hand")
-                    .replace("an opponent's graveyard", "their graveyard");
                 if let Some(rest) = inner.strip_prefix("an opponent may ") {
                     inner = rest.to_string();
                 } else if let Some(rest) = inner.strip_prefix("An opponent may ") {
@@ -13030,7 +13165,7 @@ if filter.zone == Some(Zone::Hand)
                 // is already the subject of the may clause (Wumpus
                 // Aberration, Carrion Rats).
                 inner = inner["that player ".len()..]
-                    .replace("that player's ", "their ");
+                    .to_string();
             } else {
                 // "its controller may have that creature deal damage ...": an
                 // object performs the damage the deciding player allows.
@@ -13232,7 +13367,11 @@ if filter.zone == Some(Zone::Hand)
                 } else {
                     "it"
                 };
-                let mut text = format!("Copy {copied}. You may cast the copy");
+                let mut text = if crate::compiled_text::render_effects::copy_already_made_of_tag(tag) {
+                    "You may cast the copy".to_string()
+                } else {
+                    format!("Copy {copied}. You may cast the copy")
+                };
                 if cast_tagged.without_paying_mana_cost {
                     text.push_str(" without paying its mana cost");
                 }
@@ -13266,7 +13405,17 @@ if filter.zone == Some(Zone::Hand)
             return format!("Copy it. You may {inner}");
         }
 
-        let mut inner = describe_effect_list(&may.effects);
+        let opens_with_your_choice = matches!(may.decider, None | Some(PlayerFilter::You))
+            && may.effects.first().is_some_and(|first| {
+                first
+                    .downcast_ref::<crate::effects::ChooseObjectsEffect>()
+                    .is_some_and(|choose| choose.chooser == PlayerFilter::You)
+            });
+        let mut inner = if opens_with_your_choice {
+            with_may_decider_you(|| describe_effect_list(&may.effects))
+        } else {
+            describe_effect_list(&may.effects)
+        };
         if inner.starts_with("you ") {
             inner = inner["you ".len()..].to_string();
         }

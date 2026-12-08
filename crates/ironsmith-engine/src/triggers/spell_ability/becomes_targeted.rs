@@ -20,7 +20,7 @@ impl TriggerMatcher for BecomesTargetedTrigger {
     }
 
     fn display(&self) -> String {
-        "Whenever this permanent becomes the target of a spell or ability".to_string()
+        format!("Whenever {this_perm} becomes the target of a spell or ability", this_perm = ironsmith_core::filter_model::this_perm()).to_string()
     }
 }
 

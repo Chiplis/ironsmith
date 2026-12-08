@@ -214,7 +214,7 @@ pub use effect::{ChoiceCount, DelayedTriggerSpec, Effect, EffectId, Until, Value
 pub use ids::{CardId, ObjectId, PlayerId, StableId};
 pub use ironsmith_core::{
     AttachmentConditionHost, Condition as ConditionExpr, PermanentLeftBattlefieldControlSurface,
-    SourceCounterThresholdSurface, WorkspaceSplitMarker,
+    SourceCounterThresholdSurface, SourcePowerThresholdSurface, WorkspaceSplitMarker,
 };
 pub use object::{AuraAttachmentFilter, CounterType};
 pub use tag::TagKey;

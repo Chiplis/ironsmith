@@ -133,25 +133,14 @@ fn strip_article(text: &str) -> &str {
 }
 
 fn describe_each_other_filter(filter: &ObjectFilter) -> (String, bool) {
-    let description = filter.description();
-    if filter.source_surface.is_some() {
-        let rest = strip_article(&description).trim();
-        if rest.is_empty() {
-            return ("each object".to_string(), false);
-        }
-        return (format!("each {rest}"), false);
-    }
-
-    let rest = description
-        .strip_prefix("another ")
-        .unwrap_or(description.as_str())
-        .trim();
-    let rest = strip_article(rest).trim();
+    // Quantified, the source exclusion reads "other" ("each other creature").
+    let description = filter.quantified_description();
+    let rest = strip_article(&description).trim();
     if rest.is_empty() {
-        ("each other object".to_string(), false)
-    } else {
-        (format!("each other {rest}"), false)
+        let object = if filter.source_surface.is_some() { "each object" } else { "each other object" };
+        return (object.to_string(), false);
     }
+    (format!("each {rest}"), false)
 }
 
 fn demonstrative_reference_plurality(text: &str) -> Option<bool> {
@@ -193,7 +182,7 @@ where
             return describe_each_other_filter(filter);
         }
 
-        let description = filter.description();
+        let description = filter.quantified_description();
         let rest = strip_article(&description).trim();
         if rest.is_empty() {
             return ("each object".to_string(), false);
@@ -216,7 +205,7 @@ where
             return describe_each_other_filter(filter);
         }
 
-        let description = filter.description();
+        let description = filter.quantified_description();
         let rest = strip_article(&description).trim();
         if rest.is_empty() {
             return ("each object".to_string(), false);
@@ -250,7 +239,7 @@ where
                 }
             }
         }
-        EffectTarget::Source => ("this source".to_string(), false),
+        EffectTarget::Source => (ironsmith_core::filter_model::this_src().to_string(), false),
         EffectTarget::AllPermanents => ("all permanents".to_string(), true),
         EffectTarget::AllCreatures => ("all creatures".to_string(), true),
         EffectTarget::AttachedTo(_) => ("the attached permanent".to_string(), false),

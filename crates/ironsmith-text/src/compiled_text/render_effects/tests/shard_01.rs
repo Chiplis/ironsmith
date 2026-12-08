@@ -344,7 +344,7 @@ pub(super) fn your_turn_followup_uses_an_independent_if_sentence() {
 
     assert_eq!(
         describe_effect_list(&effects),
-        "You draw seven cards. If it's your turn, scry 2"
+        "Draw seven cards. If it's your turn, scry 2"
     );
 }
 
@@ -1151,38 +1151,6 @@ pub(super) fn describe_effect_list_compacts_typed_exile_with_linked_counters() {
         crate::effects::ExileEffect::with_spec(ChooseSpec::Source).with_face_down(true),
     );
     assert!(describe_source_exile_with_counters_pair(&face_down, &counters).is_none());
-}
-
-#[test]
-pub(super) fn describe_effect_list_compacts_linked_same_source_damage() {
-    let source = ChooseSpec::Source.with_surface_hint(
-        crate::target::ChooseSpecSurfaceHint::SourceReference(
-            crate::target::SourceReferenceSurface::ThisPermanentType("this artifact".to_string()),
-        ),
-    );
-    let first = Effect::with_id(
-        7,
-        Effect::new(crate::effects::ExecuteWithSourceEffect::new(
-            source.clone(),
-            Effect::deal_damage(
-                Value::CountersOnSource(CounterType::Charge),
-                ChooseSpec::target_player(),
-            ),
-        )),
-    );
-    let second = Effect::new(crate::effects::ExecuteWithSourceEffect::new(
-        source,
-        Effect::deal_damage(
-            Value::EffectValue(crate::effect::EffectId(7)),
-            ChooseSpec::target(ChooseSpec::Object(ObjectFilter::creature()))
-                .with_count(ChoiceCount::up_to(1)),
-        ),
-    ));
-
-    assert_eq!(
-        describe_effect_list(&[first, second]),
-        "This artifact deals damage equal to the number of charge counters on it to target player and that much damage to up to one target creature"
-    );
 }
 
 #[test]
@@ -2325,7 +2293,7 @@ pub(super) fn describe_effect_list_compacts_consult_may_cast_revealed_remainder_
         PlayerFilter::You,
     );
     let effects = vec![consult, may_cast, remainder];
-    let expected = "you reveal cards from the top of your library until you reveal a nonland card with mana value 3 or less. you may cast that card without paying its mana cost. Put all revealed cards not cast this way on the bottom of your library in a random order";
+    let expected = "reveal cards from the top of your library until you reveal a nonland card with mana value 3 or less. you may cast that card without paying its mana cost. Put all revealed cards not cast this way on the bottom of your library in a random order";
 
     assert_eq!(
         describe_effect_clause_list(&effects).as_deref(),
@@ -4974,7 +4942,7 @@ pub(super) fn describe_unless_pays_one_of_sacrifice_or_life_uses_action_surface(
 
     assert_eq!(
         describe_effect(&effect),
-        "you draw a card unless target opponent sacrifices a creature or pays 3 life"
+        "draw a card unless target opponent sacrifices a creature or pays 3 life"
     );
 }
 

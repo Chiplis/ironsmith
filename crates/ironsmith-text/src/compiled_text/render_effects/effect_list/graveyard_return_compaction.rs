@@ -156,7 +156,9 @@ pub(crate) fn describe_choose_then_return_from_graveyard(
         origin
     };
     let tapped = if returned.tapped { " tapped" } else { "" };
-    let actor = if choose.aggregate_constraint.is_some() && choose.chooser == PlayerFilter::You {
+    // The controller's own return is an imperative: "Return this card from
+    // your graveyard to the battlefield" (Advanced Stitchwing).
+    let actor = if choose.chooser == PlayerFilter::You {
         String::new()
     } else {
         format!("{chooser} ")

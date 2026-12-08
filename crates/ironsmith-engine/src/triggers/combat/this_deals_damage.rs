@@ -77,12 +77,12 @@ fn describe_comparison(cmp: &Comparison) -> String {
     }
 }
 
-fn describe_player_filter(filter: &PlayerFilter) -> &'static str {
+fn describe_player_filter(filter: &PlayerFilter) -> String {
     match filter {
-        PlayerFilter::You => "you",
-        PlayerFilter::Opponent => "an opponent",
-        PlayerFilter::EffectController => "the player who cast this spell",
-        _ => "a player",
+        PlayerFilter::You => "you".to_string(),
+        PlayerFilter::Opponent => "an opponent".to_string(),
+        PlayerFilter::EffectController => ironsmith_core::filter_model::spell_caster_reference(),
+        _ => "a player".to_string(),
     }
 }
 
@@ -125,18 +125,18 @@ impl TriggerMatcher for ThisDealsDamageTrigger {
         let amount = self.amount.as_ref().map(describe_comparison);
         let mut text = if self.combat_only {
             if let Some(amount) = amount {
-                format!("Whenever this permanent deals {amount} combat damage")
+                format!("Whenever {this_perm} deals {amount} combat damage", this_perm = ironsmith_core::filter_model::this_perm())
             } else {
-                "Whenever this permanent deals combat damage".to_string()
+                format!("Whenever {this_perm} deals combat damage", this_perm = ironsmith_core::filter_model::this_perm()).to_string()
             }
         } else if let Some(amount) = amount {
-            format!("Whenever this permanent deals {amount} damage")
+            format!("Whenever {this_perm} deals {amount} damage", this_perm = ironsmith_core::filter_model::this_perm())
         } else {
-            "Whenever this permanent deals damage".to_string()
+            format!("Whenever {this_perm} deals damage", this_perm = ironsmith_core::filter_model::this_perm()).to_string()
         };
         if let Some(player_filter) = &self.damaged_player {
             text.push_str(" to ");
-            text.push_str(describe_player_filter(player_filter));
+            text.push_str(&describe_player_filter(player_filter));
         }
         text
     }

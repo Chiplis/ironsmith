@@ -50,6 +50,10 @@ fn activate_verb(subject: &str) -> &'static str {
 
 fn source_filter_phrase(filter: &ObjectFilter) -> String {
     let description = filter.description();
+    // A self-reference ("this creature") is a demonstrative: no article.
+    if filter.source {
+        return description;
+    }
     let lower = description.to_ascii_lowercase();
     if lower.starts_with("a ")
         || lower.starts_with("an ")

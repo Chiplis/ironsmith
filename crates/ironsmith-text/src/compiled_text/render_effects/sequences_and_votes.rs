@@ -944,9 +944,8 @@ pub(super) fn describe_id_backed_prior_action_count_consumer(effects: &[Effect])
             format!("{multiplier} cards")
         };
         format!(
-            "{} {} {cards} for each {counted}",
-            capitalize_first(&player),
-            player_verb(&player, "draw", "draws")
+            "{} {cards} for each {counted}",
+            capitalize_first(&player_clause_lead(draw, &draw.player, "draw", "draws"))
         )
     } else if let Some(gain) =
         unwrap_basic_tag_wrappers(consumer_effect).downcast_ref::<crate::effects::GainLifeEffect>()
@@ -4545,7 +4544,9 @@ pub(super) fn effect_count_reference_offset(
 pub(super) fn describe_each_object_subject(target: &ChooseSpec) -> Option<String> {
     match target {
         ChooseSpec::Object(filter) | ChooseSpec::All(filter) => {
-            Some(format!("Each {}", filter.description()))
+            // "Each other creature you control" (Sakashima's Will).
+            let description = filter.quantified_description();
+            Some(format!("Each {}", strip_indefinite_article(&description)))
         }
         _ => None,
     }
@@ -5587,8 +5588,15 @@ pub(super) fn describe_consult_may_cast_remainder_bottom_sequence(
         ),
     };
 
+    // Your own consult is an imperative ("exile cards from the top of your
+    // library until you exile ..." — Jodah, the Unifier).
+    let lead = if consult.player == PlayerFilter::You {
+        followup_verb.to_string()
+    } else {
+        format!("{player} {subject_verb}")
+    };
     Some(format!(
-        "{player} {subject_verb} cards from the top of {library_owner} library until {pronoun} {followup_verb} {stop_text}. {caster} may cast that card{free_cast_suffix}. Put {remainder_subject} on the bottom of {library_owner} library{order_text}"
+        "{lead} cards from the top of {library_owner} library until {pronoun} {followup_verb} {stop_text}. {caster} may cast that card{free_cast_suffix}. Put {remainder_subject} on the bottom of {library_owner} library{order_text}"
     ))
 }
 
@@ -5634,6 +5642,91 @@ pub(super) fn has_vote_winners_tag(filter: &ObjectFilter) -> bool {
     })
 }
 
+thread_local! {
+    /// Whether the rendering card fills its linked exile pile (CR 607.2a)
+    /// once: every ability of it that exiles is its own enters trigger. A
+    /// pile filled once is "the exiled cards" (Detention Sphere); one an
+    /// activated or recurring ability keeps adding to is "all cards exiled
+    /// with it" (Helvault). `None` outside a card render.
+    static SOURCE_LINKED_EXILE_ONE_SHOT: std::cell::Cell<Option<bool>> =
+        const { std::cell::Cell::new(None) };
+}
+
+/// Restores the enclosing card's linked-exile fact when dropped.
+pub(crate) struct SourceLinkedExileScope(Option<Option<bool>>);
+
+impl Drop for SourceLinkedExileScope {
+    fn drop(&mut self) {
+        if let Some(previous) = self.0 {
+            SOURCE_LINKED_EXILE_ONE_SHOT.with(|cell| cell.set(previous));
+        }
+    }
+}
+
+/// Install `def`'s linked-exile fact for the render, unless an enclosing
+/// card render already did (a token created by the card reads the pile of
+/// the card that exiled into it, Mechtitan Core).
+pub(crate) fn install_source_linked_exile_scope(def: &CardDefinition) -> SourceLinkedExileScope {
+    if SOURCE_LINKED_EXILE_ONE_SHOT.with(std::cell::Cell::get).is_some() {
+        return SourceLinkedExileScope(None);
+    }
+    let one_shot = card_fills_linked_exile_once(def);
+    SourceLinkedExileScope(Some(
+        SOURCE_LINKED_EXILE_ONE_SHOT.with(|cell| cell.replace(Some(one_shot))),
+    ))
+}
+
+fn source_linked_exile_is_one_shot() -> bool {
+    SOURCE_LINKED_EXILE_ONE_SHOT.with(std::cell::Cell::get) == Some(true)
+}
+
+fn effect_exiles_objects(effect: &Effect) -> bool {
+    let exiles = effect.downcast_ref::<crate::effects::ExileEffect>().is_some()
+        || effect.downcast_ref::<crate::effects::ExileUntilEffect>().is_some()
+        || effect.downcast_ref::<crate::effects::ExileTopOfLibraryEffect>().is_some()
+        || effect.downcast_ref::<crate::effects::ExileUntilMatchEffect>().is_some()
+        || effect.downcast_ref::<crate::effects::ExileUntilMatchCastEffect>().is_some()
+        || effect.downcast_ref::<crate::effects::ExileUntilMatchGrantPlayEffect>().is_some()
+        || effect.downcast_ref::<crate::effects::ExileTaggedWhenSourceLeavesEffect>().is_some()
+        || effect
+            .downcast_ref::<crate::effects::MoveToZoneEffect>()
+            .is_some_and(|move_to_zone| move_to_zone.zone == Zone::Exile);
+    if exiles {
+        return true;
+    }
+    let mut nested = false;
+    effect.visit_child_effects(&mut |child| nested |= effect_exiles_objects(child));
+    nested
+}
+
+/// True when at least one ability of `def` exiles and each such ability is
+/// a triggered ability of this object entering the battlefield.
+fn card_fills_linked_exile_once(def: &CardDefinition) -> bool {
+    let mut one_shot = false;
+    for ability in &def.abilities {
+        let (program, enters_trigger) = match &ability.kind {
+            AbilityKind::Triggered(triggered) => (
+                &triggered.effects,
+                trigger_is_this_enters_battlefield(&triggered.trigger),
+            ),
+            AbilityKind::Activated(activated) => (&activated.effects, false),
+            AbilityKind::Static(_) => continue,
+        };
+        if !program
+            .all_effects()
+            .into_iter()
+            .any(effect_exiles_objects)
+        {
+            continue;
+        }
+        if !enters_trigger {
+            return false;
+        }
+        one_shot = true;
+    }
+    one_shot
+}
+
 pub(super) fn describe_return_all_to_battlefield_effect(
     return_all: &crate::effects::ReturnAllToBattlefieldEffect,
 ) -> String {
@@ -5654,6 +5747,12 @@ pub(super) fn describe_return_all_to_battlefield_effect(
                 constraint.relation == crate::filter::TaggedOpbjectRelation::IsTaggedObject
                     && constraint.tag.as_str() == crate::tag::SOURCE_EXILED_TAG
             });
+    // An exiled pile read as "the exiled cards": a sentence helper's, or
+    // the pile this card exiled into once (CR 607.2a, Detention Sphere).
+    let one_shot_source_pile = source_linked_exile_is_one_shot();
+    let exiled_pile_tag = |tag: &str| {
+        helper_exile_tag(tag) || (one_shot_source_pile && tag == crate::tag::SOURCE_EXILED_TAG)
+    };
     let helper_linked_exile = if return_all.filter.zone == Some(Zone::Exile) {
         let mut base = return_all.filter.clone();
         base.zone = None;
@@ -5661,7 +5760,7 @@ pub(super) fn describe_return_all_to_battlefield_effect(
         base.source_surface = None;
         base.tagged_constraints.retain(|constraint| {
             !(constraint.relation == crate::filter::TaggedOpbjectRelation::IsTaggedObject
-                && helper_exile_tag(constraint.tag.as_str()))
+                && exiled_pile_tag(constraint.tag.as_str()))
         });
         base == ObjectFilter::default()
             && return_all
@@ -5670,7 +5769,7 @@ pub(super) fn describe_return_all_to_battlefield_effect(
                 .iter()
                 .any(|constraint| {
                     constraint.relation == crate::filter::TaggedOpbjectRelation::IsTaggedObject
-                        && helper_exile_tag(constraint.tag.as_str())
+                        && exiled_pile_tag(constraint.tag.as_str())
                 })
     } else {
         false

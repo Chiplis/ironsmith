@@ -353,7 +353,10 @@ fn canonical_this_source_surface(words: &[&str]) -> SourceReferenceSurface {
     let text = words
         .iter()
         .enumerate()
-        .map(|(index, word)| canonical_this_source_word(index, word))
+        .map(|(index, word)| {
+            let word = canonical_this_source_word(index, word);
+            if index == 1 { printed_this_source_noun(&word) } else { word }
+        })
         .collect::<Vec<_>>()
         .join(" ");
     SourceReferenceSurface::ThisPermanentType(text)
@@ -385,6 +388,18 @@ fn canonical_this_source_word(index: usize, word: &str) -> String {
         }
     }
     stripped.to_string()
+}
+
+/// A subtype names the source with its printed capital ("this Aura", "this
+/// Equipment"); a card type stays lowercase ("this creature").
+pub fn printed_this_source_noun(noun: &str) -> String {
+    if parse_leaf_card_type_complete(noun).is_err()
+        && let Ok(subtype) = parse_leaf_subtype_flexible_complete(noun)
+        && subtype.to_string().eq_ignore_ascii_case(noun)
+    {
+        return subtype.to_string();
+    }
+    noun.to_string()
 }
 
 pub fn strip_leaf_source_possessive_suffix(word: &str) -> &str {

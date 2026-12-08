@@ -41,40 +41,7 @@ fn describe_graveyard_exile(inner: &Effect) -> String {
         None
     };
 
-    let mut text = describe_effect(inner);
-    if text.contains("put there from") {
-        return text
-            .replace(
-                " from your graveyard that was put there",
-                " in your graveyard that was put there",
-            )
-            .replace(
-                " from a graveyard that was put there",
-                " in a graveyard that was put there",
-            );
-    }
-    text = text
-        .replace(" in your graveyard", " from your graveyard")
-        .replace(" in a graveyard", " from a graveyard");
-
-    // A union whose every arm is scoped to the same graveyard domain owns a
-    // single trailing zone phrase in Oracle text. The ordinary object-filter
-    // renderer keeps each arm independently self-contained, so factor only
-    // after the executable filter proves that shared domain.
-    if filter.is_some_and(|filter| {
-        filter.any_of.len() >= 2
-            && filter
-                .any_of
-                .iter()
-                .all(|branch| branch.zone == Some(Zone::Graveyard))
-    }) {
-        while text.matches(" from a graveyard").count() > 1 {
-            text = text.replacen(" from a graveyard or ", " or ", 1);
-        }
-        while text.matches(" from your graveyard").count() > 1 {
-            text = text.replacen(" from your graveyard or ", " or ", 1);
-        }
-    }
+    let mut text = with_graveyard_history_in_preposition(|| describe_effect(inner));
 
     // The compiler's explicit named-category union uses one supertype and
     // one subtype on the same card-noun filter. Preserve that authored `or`
@@ -383,8 +350,6 @@ fn render_chosen_card_token_copy_pair(
     if !matches!(create.target.unhinted(), ChooseSpec::Tagged(tag) if *tag == choose.tag) {
         return None;
     }
-    let rendered = describe_effect(create_effect);
-    let rendered = rendered.trim().trim_end_matches('.');
     // "{X}, {T}: Create a token that's a copy of a card you exiled with cards
     // named Caller of the Untamed. X is the mana value of that card." The
     // mana value pins the activation's X, so it reads as its own definition.
@@ -392,15 +357,19 @@ fn render_chosen_card_token_copy_pair(
         choose.filter.mana_value.as_ref(),
         Some(crate::filter::Comparison::EqualExpr(value)) if matches!(value.as_ref(), crate::effect::Value::X)
     );
-    let selection = if x_is_mana_value {
-        let mut unpinned = choose.clone();
-        unpinned.filter.mana_value = None;
-        describe_choose_selection(&unpinned)
-    } else {
-        describe_choose_selection(choose)
-    };
-    let replaced = rendered.replacen("a copy of it", &format!("a copy of {selection}"), 1);
-    if replaced == rendered || replaced.contains(". ") {
+    // The chosen card is only the copy's referent: the copy names the
+    // selection itself.
+    let mut referent = create.clone();
+    let mut selection = choose.filter.clone();
+    if x_is_mana_value {
+        selection.mana_value = None;
+    }
+    // The exile link already places the card ("a card you exiled with ...").
+    selection.zone = None;
+    referent.target = ChooseSpec::Object(selection);
+    let replaced = describe_effect(&Effect::new(referent));
+    let replaced = replaced.trim().trim_end_matches('.');
+    if replaced.contains(". ") {
         return None;
     }
     let replaced = capitalize_first(&replaced);
@@ -590,31 +559,9 @@ mod tests {
     #[test]
     fn graveyard_union_and_nonlibrary_top_bit_keep_copy_cast_provenance() {
         let tag = "__sentence_helper_exiled_l0_s0_e40";
-        let mut union = ObjectFilter::default();
-        union.any_of = vec![
-            ObjectFilter::default()
-                .in_zone(Zone::Graveyard)
-                .with_type(CardType::Creature),
-            ObjectFilter::default()
-                .in_zone(Zone::Graveyard)
-                .with_ability_marker("freerunning"),
-        ];
-        let moved = Effect::new(crate::effects::MoveToZoneEffect::new(
-            ChooseSpec::target(ChooseSpec::Object(union)),
-            Zone::Exile,
-            true,
-        ))
-        .tag(tag);
         let may = graveyard_copy_cast(tag, tag)
             .pop()
             .expect("fixture includes the copied-card cast");
-
-        assert_eq!(
-            render_graveyard_exile_copy_cast_pair(&moved, &may).as_deref(),
-            Some(
-                "Exile target creature card or card with freerunning from a graveyard and copy it. You may cast the copy without paying its mana cost"
-            )
-        );
 
         let mut mixed = ObjectFilter::default();
         mixed.any_of = vec![

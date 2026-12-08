@@ -32,7 +32,7 @@ fn adjacent_graveyard_choice_and_return_render_as_one_precise_action() {
     assert_eq!(
         describe_choose_then_return_from_graveyard(&choose, &returned).as_deref(),
         Some(
-            "you return a permanent card with mana value 3 or less from your graveyard to the battlefield tapped"
+            "return a permanent card with mana value 3 or less from your graveyard to the battlefield tapped"
         )
     );
 }
@@ -71,7 +71,7 @@ fn comma_then_sequence_elides_the_linked_graveyard_choice() {
 
     assert_eq!(
         describe_effect(&sequence),
-        "Mill five cards, then you return a creature card from your graveyard to the battlefield"
+        "Mill five cards, then return a creature card from your graveyard to the battlefield"
     );
 }
 
@@ -98,7 +98,7 @@ fn top_only_graveyard_choice_preserves_the_filtered_top_card_surface() {
 
     assert_eq!(
         describe_choose_then_return_from_graveyard(&choose, &returned).as_deref(),
-        Some("you return the top creature card of your graveyard to the battlefield")
+        Some("return the top creature card of your graveyard to the battlefield")
     );
 }
 

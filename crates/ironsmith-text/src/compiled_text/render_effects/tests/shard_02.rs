@@ -1368,7 +1368,7 @@ fn source_sentence_leading_then_surface_renders_the_explicit_connective() {
 
     assert_eq!(
         super::super::ast_render::describe_resolution_program(&program),
-        "you draw a card. Then you gain 1 life"
+        "draw a card. Then you gain 1 life"
     );
 }
 
@@ -1383,7 +1383,7 @@ fn ordinary_sequential_sentence_does_not_gain_a_then_connective() {
 
     assert_eq!(
         super::super::ast_render::describe_resolution_program(&program),
-        "you draw a card. you gain 1 life"
+        "draw a card. you gain 1 life"
     );
 }
 

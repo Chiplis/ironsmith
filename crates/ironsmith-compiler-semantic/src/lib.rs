@@ -11,7 +11,7 @@
 
 pub use ironsmith_core::{
     AttachmentConditionHost, Condition as ConditionExpr, PermanentLeftBattlefieldControlSurface,
-    SourceCounterThresholdSurface,
+    SourceCounterThresholdSurface, SourcePowerThresholdSurface,
 };
 
 pub mod diagnostics {

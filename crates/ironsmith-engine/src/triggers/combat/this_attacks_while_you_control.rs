@@ -73,7 +73,11 @@ impl TriggerMatcher for ThisAttacksWhileYouControlTrigger {
         }
         format!(
             "Whenever this creature attacks while you control {}",
-            with_indefinite_article(filter.description())
+            if filter.source {
+                filter.description()
+            } else {
+                with_indefinite_article(filter.description())
+            }
         )
     }
 }

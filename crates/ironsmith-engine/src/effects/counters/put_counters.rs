@@ -264,14 +264,16 @@ impl EffectExecutor for PutCountersEffect {
         {
             return Some(if count == 1 {
                 format!(
-                    "Put a {} counter on this source",
-                    self.counter_type.description()
+                    "Put a {} counter on {}",
+                    self.counter_type.description(),
+                    ironsmith_core::filter_model::this_src()
                 )
             } else {
                 format!(
-                    "Put {} {} counters on this source",
+                    "Put {} {} counters on {}",
                     count,
-                    self.counter_type.description()
+                    self.counter_type.description(),
+                    ironsmith_core::filter_model::this_src()
                 )
             });
         }

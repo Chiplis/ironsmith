@@ -568,6 +568,7 @@ mod tests {
                     steps: steps.clone(),
                     shuffler: seat.player,
                     entropy_hex: format!("feedface{:02x}", seat.player),
+                    seal: None,
                 },
             )
             .expect("step");
@@ -575,6 +576,7 @@ mod tests {
                 shuffler: seat.player,
                 deck_hex: step.deck_hex,
                 proof_hex: step.proof_hex,
+                seal: step.seal,
             });
         }
         // Seat 2 is gone; seats 0 and 1 rebuild its key from their shares.

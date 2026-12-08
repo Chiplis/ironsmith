@@ -471,7 +471,7 @@ pub(crate) fn describe_effect_count_backref(value: &Value) -> Option<String> {
             None
         }
         Value::SurfaceHinted { value, .. } => describe_effect_count_backref(value),
-        Value::EffectValue(_) => Some("that many".to_string()),
+        Value::EffectValue(_) => paid_x_backref(value).or_else(|| Some("that many".to_string())),
         Value::Scaled(value, multiplier) if *multiplier > 0 => {
             let basis = describe_effect_count_backref(value)?;
             Some(match multiplier {
@@ -701,7 +701,36 @@ fn describe_plural_conjunctive_union_branch(filter: &ObjectFilter) -> String {
 /// The outer filter can factor common zone/owner/controller facts for runtime
 /// matching, but each authored collection still needs its own `all` and noun
 /// agreement: "all enchantments ..., all Auras ..., and all Auras ...".
+/// "all artifacts, creatures, and lands" (Jokulhaups): a conjunctive set of
+/// bare card types quantifies each type as its own plural noun.
+fn describe_all_conjunctive_card_type_set(filter: &ObjectFilter) -> Option<String> {
+    if filter.card_types.len() < 2
+        || !filter.has_conjunctive_set_surface()
+        || filter.set_quantifier_surface().is_some()
+    {
+        return None;
+    }
+    let mut rest = filter.clone();
+    rest.card_types.clear();
+    rest.union_surface = Default::default();
+    if rest.zone == Some(Zone::Battlefield) {
+        rest.zone = None;
+    }
+    if rest != ObjectFilter::default() {
+        return None;
+    }
+    let plurals = filter
+        .card_types
+        .iter()
+        .map(|card_type| pluralize_noun_phrase(card_type.name()))
+        .collect::<Vec<_>>();
+    Some(format!("all {}", join_with_and(&plurals)))
+}
+
 fn describe_all_conjunctive_branch_union(filter: &ObjectFilter) -> Option<String> {
+    if let Some(card_types) = describe_all_conjunctive_card_type_set(filter) {
+        return Some(card_types);
+    }
     if filter.any_of.len() < 2 || !filter.has_conjunctive_set_surface() {
         return None;
     }
@@ -759,6 +788,27 @@ fn describe_all_conjunctive_branch_union(filter: &ObjectFilter) -> Option<String
         })
         .collect::<Vec<_>>();
     Some(join_with_and(&branches))
+}
+
+/// The bound of an "up to N" count: a small fixed bound is a number word
+/// ("up to three counters"), anything else its value.
+/// The object(s) a counter count reads: "this creature", or every member
+/// of a group ("creatures you control").
+pub(crate) fn describe_counter_holder(spec: &ChooseSpec) -> String {
+    if let ChooseSpec::All(filter) = spec.unhinted() {
+        render_effects::pluralize_noun_phrase(&filter.description())
+    } else {
+        describe_choose_spec(spec)
+    }
+}
+
+pub(crate) fn describe_up_to_count(value: &Value) -> String {
+    match value {
+        Value::Fixed(n) if *n > 1 && *n <= 20 => {
+            small_number_word(*n as u32).unwrap_or_else(|| n.to_string())
+        }
+        _ => describe_value(value),
+    }
 }
 
 pub(crate) fn describe_object_count(value: &Value) -> String {
@@ -881,10 +931,14 @@ pub(crate) fn describe_count_filter_value_subject(filter: &ObjectFilter) -> Stri
                 describe_count_filter_value_subject(&source_exiled)
             );
         }
+        // Objects in exile are cards: an untyped linked-exile count names
+        // "cards exiled with this enchantment" (Search the City).
         return format!(
-            "{} exiled with this source",
-            describe_count_filter_value_subject(&source_exiled)
-        );
+            "{} exiled with {this_src}",
+            ironsmith_core::filter_model::with_untyped_filter_default_noun("card", || {
+                describe_count_filter_value_subject(&source_exiled)
+            })
+        , this_src = ironsmith_core::filter_model::this_src());
     }
     if is_cast_modified_creatures_snapshot_filter(filter) {
         return "modified creatures you controlled as you cast this spell".to_string();
@@ -934,6 +988,14 @@ pub(crate) fn describe_count_filter_value_subject(filter: &ObjectFilter) -> Stri
             .iter()
             .any(|constraint| constraint.relation == TaggedOpbjectRelation::IsTaggedObject)
     {
+        // The cards an exile cost paid with are counted as the cost's
+        // result: "the number of cards exiled this way" (Painbringer).
+        if filter.tagged_constraints.iter().all(|constraint| {
+            constraint.relation == TaggedOpbjectRelation::IsTaggedObject
+                && constraint.tag.as_str().starts_with("exile_cost_")
+        }) {
+            return "cards exiled this way".to_string();
+        }
         return "those cards".to_string();
     }
     if filter.tagged_constraints.iter().any(|constraint| {
@@ -1021,13 +1083,15 @@ pub(crate) fn describe_count_filter_value_subject(filter: &ObjectFilter) -> Stri
     if filter.attached_to_player.is_none()
         && let Some(attached_to) = filter.attached_to_object.as_ref()
         && attached_to.source
-        && let Some(
-            ironsmith_core::SourceReferenceSurface::ThisPermanentType(host)
-            | ironsmith_core::SourceReferenceSurface::FullName(host)
-            | ironsmith_core::SourceReferenceSurface::ShortName(host),
-        ) = attached_to.source_surface.as_ref()
-        && matches!(host.as_str(), "him" | "her" | "it" | "them")
     {
+        let host = match attached_to.source_surface.as_ref() {
+            Some(
+                ironsmith_core::SourceReferenceSurface::ThisPermanentType(host)
+                | ironsmith_core::SourceReferenceSurface::FullName(host)
+                | ironsmith_core::SourceReferenceSurface::ShortName(host),
+            ) if matches!(host.as_str(), "him" | "her" | "it" | "them") => host.clone(),
+            _ => attached_to.description(),
+        };
         let mut unattached = filter.clone();
         unattached.attached_to_object = None;
         unattached.zone = None;
@@ -1097,9 +1161,17 @@ pub(crate) fn describe_count_filter_value_subject(filter: &ObjectFilter) -> Stri
         subject_filter.card_types.clear();
         subject_filter.set_explicit_card_noun(false);
     }
-    let mut subject = strip_indefinite_article(&describe_for_each_filter(&subject_filter))
-        .trim()
-        .to_string();
+    // An ownerless graveyard count spans every graveyard.
+    let counts_every_graveyard =
+        filter.owner.is_none() && !filter.single_graveyard && filter.zone == Some(Zone::Graveyard);
+    let subject_description = if counts_every_graveyard {
+        ironsmith_core::filter_model::with_counted_graveyards_surface(|| {
+            describe_for_each_filter(&subject_filter)
+        })
+    } else {
+        describe_for_each_filter(&subject_filter)
+    };
+    let mut subject = strip_indefinite_article(&subject_description).trim().to_string();
     subject = pluralize_noun_phrase(&subject);
     if let Some(rest) = subject.strip_prefix("another ") {
         subject = format!("other {rest}");
@@ -1113,12 +1185,6 @@ pub(crate) fn describe_count_filter_value_subject(filter: &ObjectFilter) -> Stri
     if attachment_already_implies_battlefield {
         subject = subject.trim_end_matches(" on the battlefield").to_string();
     }
-    if filter.subtypes.len() == 2
-        && filter.subtypes.contains(&crate::types::Subtype::Mount)
-        && filter.subtypes.contains(&crate::types::Subtype::Vehicle)
-    {
-        subject = subject.replace("Mounts or Vehicles", "Mounts and/or Vehicles");
-    }
     if let Some(rest) = subject.strip_prefix("the active player's ") {
         subject = format!("{rest} they control");
     }
@@ -1126,11 +1192,8 @@ pub(crate) fn describe_count_filter_value_subject(filter: &ObjectFilter) -> Stri
     // Zone-restricted counts with no owner specified are typically phrased
     // as "in all <zone>s" in oracle text ("all players' hands", "all graveyards").
     if filter.owner.is_none() && filter.zone == Some(Zone::Hand) {
-        subject = subject.replace(" in hand", " in all players' hands");
     }
-    if filter.owner.is_none() && !filter.single_graveyard && filter.zone == Some(Zone::Graveyard) {
-        subject = subject.replace(" in graveyard", " in all graveyards");
-        subject = subject.replace(" in a graveyard", " in all graveyards");
+    if counts_every_graveyard {
         if !subject.contains("graveyard") {
             subject.push_str(" in all graveyards");
         }
@@ -1163,6 +1226,7 @@ pub(crate) fn describe_count_filter_value_subject(filter: &ObjectFilter) -> Stri
         || filter.blocked
         || filter.unblocked;
     if filter.zone == Some(Zone::Battlefield)
+        && !attachment_implies_battlefield(filter)
         && !mentions_location
         && !mentions_controller_or_owner
         && !is_combat_restricted
@@ -1170,6 +1234,12 @@ pub(crate) fn describe_count_filter_value_subject(filter: &ObjectFilter) -> Stri
         && !filter.didnt_enter_battlefield_this_turn
         && !filter.entered_battlefield_this_turn
         && filter.entered_battlefield_controller.is_none()
+        // CR 702.51a: the convoking creatures are named by the payment
+        // record (Knight-Errant of Eos), never with a battlefield scope.
+        && !filter
+            .tagged_constraints
+            .iter()
+            .any(|constraint| constraint.tag.as_str() == "convoked_this_spell")
     {
         subject.push_str(" on the battlefield");
     }
@@ -1271,8 +1341,19 @@ pub(crate) fn describe_aggregate_filter_value_subject(filter: &ObjectFilter) -> 
 /// Whether an unscoped count subject needs its battlefield provenance spelled
 /// out. Controller/owner and combat predicates already imply the battlefield,
 /// while a bare type or subtype does not.
+/// An object attached to a permanent or player is on the battlefield by
+/// definition (CR 301.5, 303.4), so its count names no zone: "for each Aura
+/// and Equipment attached to it" (Wyleth, Catti-brie).
+fn attachment_implies_battlefield(filter: &ObjectFilter) -> bool {
+    let attached = |filter: &ObjectFilter| {
+        filter.attached_to_object.is_some() || filter.attached_to_player.is_some()
+    };
+    attached(filter) || (!filter.any_of.is_empty() && filter.any_of.iter().all(attached))
+}
+
 pub(crate) fn count_filter_needs_battlefield_surface(filter: &ObjectFilter, subject: &str) -> bool {
     filter.zone == Some(Zone::Battlefield)
+        && !attachment_implies_battlefield(filter)
         && filter.controller.is_none()
         && filter.owner.is_none()
         && !subject.contains(" in ")
@@ -1292,6 +1373,12 @@ pub(crate) fn count_filter_needs_battlefield_surface(filter: &ObjectFilter, subj
         && !filter.didnt_enter_battlefield_this_turn
         && !filter.entered_battlefield_this_turn
         && filter.entered_battlefield_controller.is_none()
+        // CR 702.51a: creatures that convoked a spell are named by the
+        // payment record, never with a battlefield scope.
+        && !filter
+            .tagged_constraints
+            .iter()
+            .any(|constraint| constraint.tag.as_str() == "convoked_this_spell")
 }
 
 pub(crate) fn describe_domain_union_count_filter_subject(filter: &ObjectFilter) -> Option<String> {
@@ -1629,20 +1716,26 @@ pub(crate) fn describe_for_each_count_filter(filter: &ObjectFilter) -> String {
         bare.owner = None;
     }
 
-    let mut subject =
-        strip_indefinite_article(&describe_object_filter_with_fixed_pt_shorthand(&bare))
-            .to_string();
-    if !keep_owner_in_subject {
-        subject = subject.replace("target player's ", "");
-        subject = subject.replace("that player's ", "");
-    }
+    // An ownerless graveyard count spans every graveyard.
+    let counts_every_graveyard =
+        owner.is_none() && !filter.single_graveyard && filter.zone == Some(Zone::Graveyard);
+    // "for each other Soldier you control": a counted set is quantified, so
+    // its source exclusion reads "other".
+    let bare_description = ironsmith_core::filter_model::with_quantified_description(|| {
+        if counts_every_graveyard && controller.is_none() {
+            ironsmith_core::filter_model::with_counted_graveyards_surface(|| {
+                describe_object_filter_with_fixed_pt_shorthand(&bare)
+            })
+        } else {
+            describe_object_filter_with_fixed_pt_shorthand(&bare)
+        }
+    });
+    let mut subject = strip_indefinite_article(&bare_description).to_string();
     let lower_subject = subject.to_ascii_lowercase();
     if lower_subject.starts_with("a ") {
         subject = subject[2..].to_string();
     } else if lower_subject.starts_with("an ") {
         subject = subject[3..].to_string();
-    } else if let Some(rest) = lower_subject.strip_prefix("another ") {
-        subject = format!("other {}", rest.trim());
     }
     if let Some(action) = tagged_this_way_action {
         if action == "discarded" && filter.zone == Some(Zone::Graveyard) {
@@ -1859,9 +1952,7 @@ pub(crate) fn describe_for_each_count_filter(filter: &ObjectFilter) -> String {
         return format!("{subject} {suffix}");
     }
 
-    if owner.is_none() && !filter.single_graveyard && filter.zone == Some(Zone::Graveyard) {
-        subject = subject.replace(" in a graveyard", " in all graveyards");
-        subject = subject.replace(" in graveyard", " in all graveyards");
+    if counts_every_graveyard {
         if !subject.contains("graveyard") {
             subject.push_str(" in all graveyards");
         }
@@ -2010,6 +2101,21 @@ pub(crate) fn describe_demonstrative_tagged_object_filter(
 
     if base == crate::filter::ObjectFilter::default() {
         return Some("it".to_string());
+    }
+
+    // A card type narrowing the source's linked exile set picks one of
+    // those cards rather than naming it: "return a creature card exiled with
+    // this land" (Northampton Farm; CR 607.2a).
+    if implicit_tag == crate::tag::SOURCE_EXILED_TAG
+        && implicit_relation == crate::filter::TaggedOpbjectRelation::IsTaggedObject
+        && !base.card_types.is_empty()
+        && base.zone == Some(crate::zone::Zone::Exile)
+    {
+        let mut selected = filter.clone();
+        selected.zone = None;
+        return Some(with_indefinite_article(
+            strip_leading_article(&selected.description()).trim(),
+        ));
     }
 
     // Objects a looked/revealed/discarded helper produced are cards; an
@@ -2296,8 +2402,18 @@ pub(crate) fn describe_attached_tagged_object_filter(
         && surface_base
             == crate::filter::ObjectFilter::default().with_type(surface_base.card_types[0])
     {
+        // "Return enchanted creature card to the battlefield" (Animate
+        // Dead): the attached object outside the battlefield is a card.
+        let card_noun = if matches!(
+            filter.zone,
+            Some(Zone::Graveyard | Zone::Exile | Zone::Hand | Zone::Library)
+        ) {
+            " card"
+        } else {
+            ""
+        };
         return Some(format!(
-            "{} {}",
+            "{} {}{card_noun}",
             attached_tag,
             describe_card_type_word_local(surface_base.card_types[0])
         ));
@@ -2368,9 +2484,16 @@ fn describe_shared_creature_battlefield_or_graveyard_filter(
                 _ => return None,
             }
         }
-        return (battlefield && graveyard).then_some(
-            "other creature from the battlefield or creature card from a graveyard".to_string(),
-        );
+        // The battlefield arm leads, so its exclusion joins a split target
+        // determiner: "up to one other target creature from the battlefield".
+        return (battlefield && graveyard).then(|| {
+            let other = if ironsmith_core::filter_model::omit_split_exclusion() {
+                ""
+            } else {
+                "other "
+            };
+            format!("{other}creature from the battlefield or creature card from a graveyard")
+        });
     }
 
     if filter.card_types.as_slice() != [CardType::Creature] {
@@ -2409,6 +2532,25 @@ fn describe_shared_creature_battlefield_or_graveyard_filter(
         "{}creature from the battlefield or creature card from a graveyard",
         if filter.other { "another " } else { "a " }
     ))
+}
+
+/// A target's noun phrase with its exclusion split off: whether the filter
+/// excludes the source or a tagged object, and the bare quantified noun
+/// ("nonland permanent"). The caller places the determiners: "another target
+/// creature", "up to one other target card".
+fn split_target_exclusion(
+    spec: &ChooseSpec,
+    render: fn(&ChooseSpec) -> String,
+) -> Option<(bool, String)> {
+    let ChooseSpec::Object(filter) = spec else {
+        return None;
+    };
+    let mut filter = filter.clone();
+    filter.is_target_object = false;
+    let spec = ChooseSpec::Object(filter);
+    let (excluded, text) =
+        ironsmith_core::filter_model::with_exclusion_split_description(|| render(&spec));
+    Some((excluded, strip_leading_article(&text).to_string()))
 }
 
 pub(crate) fn describe_object_filter_with_fixed_pt_shorthand(filter: &ObjectFilter) -> String {
@@ -2587,6 +2729,18 @@ fn describe_any_target_excluding_subtypes(
         "any target that isn't {}",
         with_indefinite_article(&join_with_or(&excluded))
     ))
+}
+
+/// Whether a dynamic choice count reads inline as "that many": the
+/// triggering event's amount ("up to that many target creatures", Heroic
+/// Feast) or the number of objects a prior effect acted on ("up to that many
+/// target cards", Froghemoth, Loamcrafter Faun).
+pub(crate) fn count_value_reads_that_many(value: &Value) -> bool {
+    matches!(
+        value.unhinted(),
+        Value::EventValue(EventValueSpec::Amount)
+            | Value::EffectMetric { metric: crate::effect::EffectMetric::Count, .. }
+    )
 }
 
 pub(crate) fn describe_choose_spec(spec: &ChooseSpec) -> String {
@@ -2908,9 +3062,9 @@ pub(crate) fn describe_choose_spec(spec: &ChooseSpec) -> String {
             }
         }
         ChooseSpec::Player(filter) => describe_player_filter(filter),
-        ChooseSpec::Source => "this source".to_string(),
+        ChooseSpec::Source => ironsmith_core::filter_model::this_src().to_string(),
         ChooseSpec::SourceController => "you".to_string(),
-        ChooseSpec::SourceOwner => "this source's owner".to_string(),
+        ChooseSpec::SourceOwner => format!("{}'s owner", ironsmith_core::filter_model::this_src()),
         ChooseSpec::Tagged(tag) => {
             if tag.as_str() == ironsmith_core::GRANTING_SOURCE_TAG {
                 // Replaced by the card's name once the card is known
@@ -2945,7 +3099,12 @@ pub(crate) fn describe_choose_spec(spec: &ChooseSpec) -> String {
                 return "the exiled card".to_string();
             }
             if tag.as_str() == "__chosen_objects__" {
-                return "the chosen cards".to_string();
+                return match crate::compiled_text::normalize_common::AS_ENTERS_CHOSEN_OBJECT_NOUN
+                    .with(std::cell::Cell::get)
+                {
+                    Some(noun) => format!("the chosen {noun}"),
+                    None => "the chosen cards".to_string(),
+                };
             }
             if tag.as_str() == ironsmith_core::tag::SURVEIL_PUT_INTO_GRAVEYARD_TAG {
                 return "that card".to_string();
@@ -2959,7 +3118,7 @@ pub(crate) fn describe_choose_spec(spec: &ChooseSpec) -> String {
                 return "the rest".to_string();
             }
             if is_implicit_reference_tag(tag.as_str()) {
-                "it".to_string()
+                if is_plural_reference_tag(tag) { "them" } else { "it" }.to_string()
             } else {
                 format!("the tagged object '{}'", tag.as_str())
             }
@@ -3033,6 +3192,18 @@ pub(crate) fn describe_choose_spec(spec: &ChooseSpec) -> String {
                 if matches!(tagged_text.as_str(), "it" | "that object") {
                     return "them".to_string();
                 }
+                // "put the exiled cards into their owners' graveyards"
+                // (Valakut Exploration): untyped cards known to be in exile.
+                if filter.zone == Some(Zone::Exile)
+                    && filter.tagged_constraints.len() == 1
+                    && !filter.other
+                    && filter.excluded_specific.is_none()
+                    && filter.card_types.is_empty()
+                    && filter.subtypes.is_empty()
+                    && filter.excluded_card_types.is_empty()
+                {
+                    return "the exiled cards".to_string();
+                }
                 if let Some(rest) = tagged_text.strip_prefix("that ") {
                     return format!("those {}", pluralize_noun_phrase(rest));
                 }
@@ -3070,17 +3241,14 @@ pub(crate) fn describe_choose_spec(spec: &ChooseSpec) -> String {
         ChooseSpec::EachPlayer(filter) => format!("each {}", describe_player_filter(filter)),
         ChooseSpec::SpecificObject(_) => "that object".to_string(),
         ChooseSpec::SpecificPlayer(_) => "that player".to_string(),
-        ChooseSpec::Iterated => "it".to_string(),
+        ChooseSpec::Iterated => ITERAND_REFERENCE_NOUN
+            .with(std::cell::Cell::get)
+            .map_or_else(|| "it".to_string(), |noun| format!("that {noun}")),
         ChooseSpec::WithCount(inner, count) | ChooseSpec::WithCountValue(inner, count, _) => {
             // "choose up to that many target creatures" (Heroic Feast): a
             // dynamic count bound to the triggering event's amount.
             let x_word = match spec {
-                ChooseSpec::WithCountValue(_, _, value)
-                    if matches!(
-                        value.unhinted(),
-                        Value::EventValue(EventValueSpec::Amount)
-                    ) =>
-                {
+                ChooseSpec::WithCountValue(_, _, value) if count_value_reads_that_many(value) => {
                     "that many"
                 }
                 _ => "X",
@@ -3190,8 +3358,8 @@ pub(crate) fn describe_choose_spec(spec: &ChooseSpec) -> String {
                 } else {
                     controller_suffix
                 };
-                let target_desc = match same_opponent_filter {
-                    Some(filter) => describe_choose_spec(&ChooseSpec::Object(filter)),
+                let target_desc = match &same_opponent_filter {
+                    Some(filter) => describe_choose_spec(&ChooseSpec::Object(filter.clone())),
                     None => describe_choose_spec(target_inner),
                 };
                 let base = strip_leading_article(&target_desc);
@@ -3229,16 +3397,20 @@ pub(crate) fn describe_choose_spec(spec: &ChooseSpec) -> String {
                     }
                     (0, Some(max)) => {
                         if max == 1 {
-                            if let Some(rest) = inner_text
-                                .strip_prefix("another target ")
-                                .or_else(|| inner_text.strip_prefix("other target "))
-                                .or_else(|| inner_text.strip_prefix("target other "))
-                            {
-                                format!(
+                            // "up to one other target nonland permanent"
+                            // (Council of Echoes): the exclusion follows the
+                            // count word, ahead of the target determiner.
+                            let split_spec = match &same_opponent_filter {
+                                Some(filter) => ChooseSpec::Object(filter.clone()),
+                                None => target_inner.as_ref().clone(),
+                            };
+                            match split_target_exclusion(&split_spec, describe_choose_spec) {
+                                Some((true, rest)) => format!(
                                     "up to one other target {rest}{controller_suffix}{random_suffix}"
-                                )
-                            } else {
-                                format!("up to one target {base}{controller_suffix}{random_suffix}")
+                                ),
+                                _ => format!(
+                                    "up to one target {base}{controller_suffix}{random_suffix}"
+                                ),
                             }
                         } else {
                             format!(
@@ -3688,6 +3860,25 @@ pub(crate) fn graveyard_owner_from_spec(spec: &ChooseSpec) -> Option<Option<Play
     owner_for_zone_from_spec(spec, Zone::Graveyard)
 }
 
+thread_local! {
+    /// Set while a graveyard copy-cast renders its exile: a card qualified by
+    /// its graveyard history is "in a graveyard that was put there ..."
+    /// (Reenact the Crime), not "from a graveyard".
+    static GRAVEYARD_HISTORY_IN_PREPOSITION: std::cell::Cell<bool> =
+        const { std::cell::Cell::new(false) };
+}
+
+pub(crate) fn with_graveyard_history_in_preposition<T>(render: impl FnOnce() -> T) -> T {
+    let previous = GRAVEYARD_HISTORY_IN_PREPOSITION.with(|cell| cell.replace(true));
+    let rendered = render();
+    GRAVEYARD_HISTORY_IN_PREPOSITION.with(|cell| cell.set(previous));
+    rendered
+}
+
+pub(crate) fn graveyard_history_in_preposition() -> bool {
+    GRAVEYARD_HISTORY_IN_PREPOSITION.with(std::cell::Cell::get)
+}
+
 /// Render the current-turn graveyard-entry clause retained on an object
 /// selection after a zone-specific effect renderer has emitted the graveyard
 /// origin separately.
@@ -3759,7 +3950,10 @@ pub(crate) fn describe_card_choice_count(count: ChoiceCount) -> String {
     }
     match (count.min, count.max) {
         (1, Some(1)) => "a card".to_string(),
-        (min, Some(max)) if min == max => format!("{min} cards"),
+        (min, Some(max)) if min == max => format!(
+            "{} cards",
+            number_word(min as i32).unwrap_or_else(|| min.to_string())
+        ),
         (0, Some(max)) => format!("up to {max} cards"),
         (0, None) => "any number of cards".to_string(),
         (min, None) => format!("at least {min} cards"),
@@ -3783,6 +3977,13 @@ pub(crate) fn describe_choose_spec_without_graveyard_zone(spec: &ChooseSpec) -> 
         ChooseSpec::Target(inner) => {
             if let Some(tagged_text) = describe_demonstrative_tagged_object_spec(inner.as_ref()) {
                 return tagged_text;
+            }
+            // "another target creature card" (Body Launderer): the exclusion
+            // takes the indefinite article ahead of the target determiner.
+            if let Some((true, rest)) =
+                split_target_exclusion(inner, describe_choose_spec_without_graveyard_zone)
+            {
+                return format!("another target {rest}");
             }
             let inner_text = describe_choose_spec_without_graveyard_zone(inner);
             if inner_text == "it" {
@@ -3880,10 +4081,23 @@ pub(crate) fn describe_choose_spec_without_graveyard_zone(spec: &ChooseSpec) -> 
                 objects.entered_graveyard_from_battlefield_this_turn = false;
                 objects.entered_graveyard_from_library_this_turn = false;
                 objects.set_graveyard_entry_history_surface(None);
+                // "all creature cards of a type chosen this way": the
+                // chosen-type qualifier is postpositive; only the noun before
+                // it is plural.
+                let this_way_qualifier =
+                    objects.chosen_creature_type && objects.has_chosen_type_this_way_surface();
+                if this_way_qualifier {
+                    objects.chosen_creature_type = false;
+                    objects.set_chosen_type_this_way_surface(false);
+                }
                 let text =
                     describe_nonbattlefield_card_filter_without_zone(&objects, Zone::Graveyard);
                 let text = strip_leading_article(&text);
-                return format!("all {}", pluralize_relative_object_phrase(text));
+                let plural = pluralize_relative_object_phrase(text);
+                if this_way_qualifier {
+                    return format!("all {plural} of a type chosen this way");
+                }
+                return format!("all {plural}");
             }
             let desc = describe_object_filter_with_fixed_pt_shorthand(filter);
             let stripped = strip_leading_article(&desc);
@@ -3902,11 +4116,20 @@ pub(crate) fn describe_choose_spec_without_graveyard_zone(spec: &ChooseSpec) -> 
                     &pluralize_noun_phrase(base),
                 );
                 let count_text = |n: usize| number_word(n as i32).unwrap_or_else(|| n.to_string());
+                // "exile up to that many target cards from their graveyard"
+                // (Froghemoth, Bloodthirsty Adversary): an event amount or a
+                // prior effect's count reads inline.
+                let x_word = match spec {
+                    ChooseSpec::WithCountValue(_, _, value) if count_value_reads_that_many(value) => {
+                        "that many"
+                    }
+                    _ => "X",
+                };
                 if count.is_up_to_dynamic_x() {
-                    return format!("up to X target {plural}{random_suffix}");
+                    return format!("up to {x_word} target {plural}{random_suffix}");
                 }
                 if count.is_dynamic_x() {
-                    return format!("X target {plural}{random_suffix}");
+                    return format!("{x_word} target {plural}{random_suffix}");
                 }
                 match (count.min, count.max) {
                     (0, None) => {
@@ -3918,14 +4141,30 @@ pub(crate) fn describe_choose_spec_without_graveyard_zone(spec: &ChooseSpec) -> 
                     }
                     (0, Some(max)) => {
                         if max == 1 {
-                            format!("up to one target {base}{random_suffix}")
+                            // "up to one other target card" (Hoarding
+                            // Recluse): the exclusion follows the count word.
+                            match split_target_exclusion(
+                                target_inner,
+                                describe_choose_spec_without_graveyard_zone,
+                            ) {
+                                Some((true, rest)) => {
+                                    format!("up to one other target {rest}{random_suffix}")
+                                }
+                                _ => format!("up to one target {base}{random_suffix}"),
+                            }
                         } else {
                             format!("up to {} target {plural}{random_suffix}", count_text(max))
                         }
                     }
                     (min, Some(max)) if min == max => {
                         if min == 1 {
-                            format!("target {base}{random_suffix}")
+                            match split_target_exclusion(
+                                target_inner,
+                                describe_choose_spec_without_graveyard_zone,
+                            ) {
+                                Some((true, rest)) => format!("another target {rest}{random_suffix}"),
+                                _ => format!("target {base}{random_suffix}"),
+                            }
                         } else {
                             format!("{} target {plural}{random_suffix}", count_text(min))
                         }
@@ -5751,6 +5990,41 @@ pub(crate) fn source_exiled_this_way_noun() -> Option<String> {
 }
 
 thread_local! {
+    /// Set while a per-object loop body renders whose first sentence does not
+    /// mention the iterand ("For each blocking creature, flip a coin. If you
+    /// win the flip, prevent all combat damage that would be dealt by that
+    /// creature this turn"): later references name it as "that <noun>".
+    static ITERAND_REFERENCE_NOUN: std::cell::Cell<Option<&'static str>> =
+        const { std::cell::Cell::new(None) };
+}
+
+pub(crate) fn with_iterand_reference_noun<T>(noun: &'static str, render: impl FnOnce() -> T) -> T {
+    let previous = ITERAND_REFERENCE_NOUN.with(|cell| cell.replace(Some(noun)));
+    let rendered = render();
+    ITERAND_REFERENCE_NOUN.with(|cell| cell.set(previous));
+    rendered
+}
+
+thread_local! {
+    /// The value an enclosing `BindXValueEffect` binds X to, the number of
+    /// times X rendered under it, and whether X reads as that value in place.
+    static BOUND_X: std::cell::RefCell<Option<(String, bool, usize)>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Render `render` with X bound to `text`: returns the rendering and how many
+/// times X rendered. With `inline`, X reads as `text` itself ("an amount of
+/// {C} equal to the amount of mana that player lost this way").
+pub(crate) fn with_bound_x<T>(text: String, inline: bool, render: impl FnOnce() -> T) -> (T, usize) {
+    let previous = BOUND_X.with(|cell| cell.replace(Some((text, inline, 0))));
+    let rendered = render();
+    let uses = BOUND_X
+        .with(|cell| cell.replace(previous))
+        .map_or(0, |(_, _, uses)| uses);
+    (rendered, uses)
+}
+
+thread_local! {
     /// Set while rendering a card whose most recent damage instruction can
     /// only hit a creature, so its excess-damage metric names "that creature".
     pub(crate) static EXCESS_DAMAGE_CREATURE_RECIPIENT: std::cell::Cell<bool> =
@@ -5791,6 +6065,10 @@ thread_local! {
     /// The maximum object count of each tagged counted tap ("Tap up to three
     /// target creatures") while the current card renders, so a later single
     /// pick out of that set knows whether "either of them" applies.
+    /// Per tagged instruction: the subject a later back-reference to its
+    /// objects reads as (see [`declared_tag_target_subject`]).
+    static DECLARED_TAG_TARGET_SUBJECTS: std::cell::RefCell<std::collections::HashMap<String, (String, bool)>> =
+        std::cell::RefCell::new(std::collections::HashMap::new());
     static DECLARED_TAG_MAX_COUNTS: std::cell::RefCell<std::collections::HashMap<String, usize>> =
         std::cell::RefCell::new(std::collections::HashMap::new());
 }
@@ -5802,6 +6080,7 @@ pub(crate) fn declared_tag_max_count(tag: &str) -> Option<usize> {
 }
 
 pub(crate) fn note_declared_target(effect: &crate::effect::Effect) {
+    note_paid_x_payment(effect);
     let Some(tagged) = effect.downcast_ref::<crate::effects::TaggedEffect>() else {
         return;
     };
@@ -5811,6 +6090,34 @@ pub(crate) fn note_declared_target(effect: &crate::effect::Effect) {
     {
         DECLARED_TAG_MAX_COUNTS.with(|counts| {
             counts.borrow_mut().insert(tagged.tag.as_str().to_string(), max);
+        });
+    }
+    // A tagged targeting instruction ("Blindblast deals 1 damage to target
+    // creature") announces its target for a later back-reference to the tag
+    // ("That creature can't block this turn").
+    let subject = if let Some(spec) = tagged.effect.0.get_target_spec()
+        && spec.is_target()
+        && let Some(noun) = declared_target_noun_for_spec(spec)
+    {
+        if spec.count().max.is_none_or(|max| max <= 1) && !spec.count().dynamic_x {
+            Some((format!("That {noun}"), true))
+        } else {
+            Some((format!("Those {}", crate::compiled_text::pluralize_noun_phrase(&noun)), false))
+        }
+    } else if let Some(phase_out) = tagged.effect.downcast_ref::<crate::effects::PhaseOutEffect>()
+        && matches!(phase_out.spec.base(), crate::target::ChooseSpec::All(_))
+    {
+        // "Each creature target opponent controls phases out. They can't
+        // phase in ..." (Teferi, Timeless Voyager): the phased-out set.
+        Some(("They".to_string(), false))
+    } else {
+        None
+    };
+    if let Some(subject) = subject {
+        DECLARED_TAG_TARGET_SUBJECTS.with(|subjects| {
+            subjects
+                .borrow_mut()
+                .insert(tagged.tag.as_str().to_string(), subject);
         });
     }
     let Some(target_only) = tagged.effect.downcast_ref::<crate::effects::TargetOnlyEffect>() else {
@@ -5823,11 +6130,83 @@ pub(crate) fn note_declared_target(effect: &crate::effect::Effect) {
     }
 }
 
+thread_local! {
+    /// Ids of the optional `{X}` payments ("you may pay {X}") rendered for
+    /// the current card: their result is the announced X.
+    static PAID_X_EFFECT_IDS: std::cell::RefCell<Vec<crate::effect::EffectId>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Record `effect` if it is an identified optional payment of a cost with
+/// a chosen `{X}` ("you may pay {X}. If you do, ...").
+pub(crate) fn note_paid_x_payment(effect: &crate::effect::Effect) {
+    // The payment may sit in a branch the rendering effect only nests
+    // ("Otherwise, you may pay {X}. When you do, ...", Rose Room Treasurer).
+    effect.0.visit_child_effects(&mut |child| note_paid_x_payment(child));
+    let Some(with_id) = effect.downcast_ref::<crate::effects::WithIdEffect>() else {
+        return;
+    };
+    let Some(may) = with_id.effect.downcast_ref::<crate::effects::MayEffect>() else {
+        return;
+    };
+    let pays_x = may.effects.iter().any(|payment| {
+        payment
+            .downcast_ref::<crate::effects::PayManaEffect>()
+            .is_some_and(|pay| {
+                // "Pay any amount of {R}" is an independent X choice and keeps "that much".
+                pay.cost.has_x() && pay.x_value.is_none() && !pay.independent_x_choice
+            })
+    });
+    if pays_x {
+        PAID_X_EFFECT_IDS.with(|ids| {
+            let mut ids = ids.borrow_mut();
+            if !ids.contains(&with_id.id) {
+                ids.push(with_id.id);
+            }
+        });
+    }
+}
+
+/// Swap the recorded `{X}` payments for `ids`, returning the previous ones:
+/// each resolution program numbers its own effects.
+pub(crate) fn replace_paid_x_effect_ids(
+    ids: Vec<crate::effect::EffectId>,
+) -> Vec<crate::effect::EffectId> {
+    PAID_X_EFFECT_IDS.with(|cell| cell.replace(ids))
+}
+
+/// "X" for the result of an optional `{X}` payment (see
+/// [`note_paid_x_payment`]): "If you do, you gain X life".
+pub(crate) fn paid_x_backref(value: &Value) -> Option<String> {
+    let Value::EffectValue(id) = value.unhinted() else {
+        return None;
+    };
+    PAID_X_EFFECT_IDS
+        .with(|ids| ids.borrow().contains(id))
+        .then(|| "X".to_string())
+}
+
 /// Forget every recorded declaration. Called where each card's render
 /// begins, so a back-reference never reads a previous card's declaration.
 pub(crate) fn reset_declared_target_nouns() {
     DECLARED_TARGET_NOUNS.with(|nouns| nouns.borrow_mut().clear());
     DECLARED_TAG_MAX_COUNTS.with(|counts| counts.borrow_mut().clear());
+    DECLARED_TAG_TARGET_SUBJECTS.with(|subjects| subjects.borrow_mut().clear());
+    PAID_X_EFFECT_IDS.with(|ids| ids.borrow_mut().clear());
+}
+
+/// The subject naming the objects a tagged instruction acted on: "That
+/// creature", or "Those creatures" when it could target more than one.
+pub(crate) fn declared_tag_target_subject(tag: &str) -> Option<String> {
+    DECLARED_TAG_TARGET_SUBJECTS.with(|subjects| {
+        subjects.borrow().get(tag).map(|(subject, _)| subject.clone())
+    })
+}
+
+/// Whether the tagged instruction `tag` acted on a single declared target.
+pub(crate) fn declared_tag_is_single_target(tag: &str) -> bool {
+    DECLARED_TAG_TARGET_SUBJECTS
+        .with(|subjects| subjects.borrow().get(tag).is_some_and(|(_, single)| *single))
 }
 
 /// The object noun the declaration tagged `tag` announced, if one rendered.
@@ -6904,6 +7283,11 @@ fn describe_turn_history_count(query: &TurnHistoryCount) -> String {
         TurnHistoryCount::MovedZones { filter, from, to } => {
             let subject = pluralize_noun_phrase(&describe_for_each_filter(filter));
             match (from, to) {
+                // "the number of artifacts that were put into graveyards from
+                // the battlefield this turn" (Anzrag's Rampage).
+                (Some(Zone::Battlefield), Some(Zone::Graveyard)) if filter.owner.is_none() => {
+                    format!("the number of {subject} that were put into graveyards from the battlefield this turn")
+                }
                 (Some(from), Some(to)) => {
                     format!("the number of {subject} put into {to} from {from} this turn")
                 }
@@ -7586,7 +7970,16 @@ pub(crate) fn describe_value(value: &Value) -> String {
             }
             format!("half {}, rounded down", describe_value(value))
         }
-        Value::X => "X".to_string(),
+        Value::X => BOUND_X.with(|cell| {
+            let mut bound = cell.borrow_mut();
+            match bound.as_mut() {
+                Some((text, inline, uses)) => {
+                    *uses += 1;
+                    if *inline { text.clone() } else { "X".to_string() }
+                }
+                None => "X".to_string(),
+            }
+        }),
         Value::XTimes(factor) => {
             if *factor == 1 {
                 "X".to_string()
@@ -8094,8 +8487,8 @@ pub(crate) fn describe_value(value: &Value) -> String {
                 describe_possessive_player_filter(filter)
             )
         }
-        Value::SourcePower => "this source's power".to_string(),
-        Value::SourceToughness => "this source's toughness".to_string(),
+        Value::SourcePower => format!("{}'s power", ironsmith_core::filter_model::this_src()),
+        Value::SourceToughness => format!("{}'s toughness", ironsmith_core::filter_model::this_src()),
         Value::PowerOf(spec) => {
             if let Some(kind) = spec.sacrificed_object_kind() {
                 format!("the sacrificed {}'s power", kind.noun())
@@ -8241,6 +8634,15 @@ pub(crate) fn describe_value(value: &Value) -> String {
                 && tag.as_str() == crate::tag::PRIOR_EXILED_CARD_TAG
             {
                 "the exiled card's mana value".to_string()
+            } else if let ChooseSpec::Tagged(tag) = spec.base()
+                && let Some(noun) = acted_on_object_noun(tag.as_str())
+            {
+                // An object an earlier instruction acted on, with no authored
+                // pronoun: "that permanent's mana value" (destroyed, Feed the
+                // Swarm), "that card's" (put onto the battlefield from a
+                // graveyard, Reanimate), "that spell's" (retargeted, Imp's
+                // Mischief).
+                format!("that {noun}'s mana value")
             } else {
                 format!("{} mana value", describe_possessive_choose_spec(spec))
             }
@@ -8732,7 +9134,8 @@ pub(crate) fn describe_value(value: &Value) -> String {
             "the highest number you noted for cards named {}",
             title_case_card_name_fragment(card_name)
         ),
-        Value::SourceChosenNumber { .. } => "the last chosen number".to_string(),
+        Value::SourceChosenNumber { .. } => crate::compiled_text::normalize_common::source_chosen_number_basis()
+            .unwrap_or_else(|| "the last chosen number".to_string()),
         Value::LastNotedLifeTotal => "the last noted life total for this permanent".to_string(),
         Value::PlayerCounters(PlayerFilter::Any, counter_type) => format!(
             "the total number of {} counters among players",
@@ -8862,33 +9265,23 @@ pub(crate) fn describe_value(value: &Value) -> String {
         Value::KickCount => "the number of times this spell was kicked".to_string(),
         Value::NamedActionCount {object,label,this_turn} => format!("the number of times {} has performed the {label} action{}",describe_choose_spec(object),if *this_turn {" this turn"}else{""}),
         Value::CountersOnSource(counter_type) => format!(
-            "the number of {} counters on this source",
-            counter_type.description()
+            "the number of {} counters on {}",
+            counter_type.description(), ironsmith_core::filter_model::this_src()
         ),
-        Value::CountersOn(spec, Some(counter_type)) => {
-            if let ChooseSpec::All(filter) = spec.unhinted() {
-                format!(
-                    "the number of {} counters on {}",
-                    counter_type.description(),
-                    render_effects::pluralize_noun_phrase(&filter.description())
-                )
-            } else {
-                format!(
-                    "the number of {} counters on {}",
-                    counter_type.description(),
-                    describe_choose_spec(spec)
-                )
-            }
+        // CR 306.5b: a planeswalker's loyalty is its number of loyalty
+        // counters ("where X is this planeswalker's loyalty").
+        Value::CountersOn(spec, Some(crate::object::CounterType::Loyalty))
+            if matches!(spec.base(), ChooseSpec::Source) =>
+        {
+            format!("{} loyalty", describe_possessive_choose_spec(spec))
         }
+        Value::CountersOn(spec, Some(counter_type)) => format!(
+            "the number of {} counters on {}",
+            counter_type.description(),
+            describe_counter_holder(spec)
+        ),
         Value::CountersOn(spec, None) => {
-            if let ChooseSpec::All(filter) = spec.unhinted() {
-                format!(
-                    "the number of counters on {}",
-                    render_effects::pluralize_noun_phrase(&filter.description())
-                )
-            } else {
-                format!("the number of counters on {}", describe_choose_spec(spec))
-            }
+            format!("the number of counters on {}", describe_counter_holder(spec))
         }
         Value::CountersOnFilterCandidate(Some(counter_type)) => {
             format!("the number of {} counters on it", counter_type.description())
@@ -9027,4 +9420,16 @@ pub(crate) fn granted_rampage_expansion_amount(ability: &crate::ability::Ability
             Value::EventValue(EventValueSpec::BlockersBeyondFirst { multiplier: toughness })
                 if *toughness == multiplier))
     .then_some(multiplier)
+}
+
+/// The noun naming an object by the action an earlier instruction took on
+/// it, from that instruction's result tag.
+fn acted_on_object_noun(tag: &str) -> Option<&'static str> {
+    let action = tag.rsplit_once('_').map_or(tag, |(action, _)| action);
+    match action {
+        "destroyed" => Some("permanent"),
+        "moved" | "returned" => Some("card"),
+        "retargeted" => Some("spell"),
+        _ => None,
+    }
 }

@@ -60,7 +60,7 @@ impl TriggerMatcher for EntersBattlefieldTappedTrigger {
 
     fn display(&self) -> String {
         format!(
-            "Whenever {} enters the battlefield tapped",
+            "Whenever {} enters tapped",
             self.filter.description()
         )
     }
@@ -194,7 +194,7 @@ mod tests {
     fn test_display() {
         let trigger = EntersBattlefieldTappedTrigger::permanent_you_control();
         let display = trigger.display();
-        assert!(display.contains("enters the battlefield tapped"));
+        assert!(display.contains("enters tapped"));
     }
 
     #[test]

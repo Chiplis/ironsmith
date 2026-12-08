@@ -249,7 +249,7 @@ fn parse_source_and_chosen_exile(
         return parse_chosen_and_source_exile(body);
     }
     let source_surface = crate::target::SourceReferenceSurface::ThisPermanentType(
-        render_token_slice(source_tokens).trim().to_string(),
+        crate::grammar::filters::render_display_token_slice(source_tokens).trim().to_string(),
     );
     let chosen_tokens = &body[and_idx + 1..];
     // In "exile this card and two other cards ... from your graveyard",
@@ -330,7 +330,7 @@ fn parse_chosen_and_source_exile(
         return Ok(None);
     }
     let source_surface = crate::target::SourceReferenceSurface::ThisPermanentType(
-        render_token_slice(source_tokens).trim().to_string(),
+        crate::grammar::filters::render_display_token_slice(source_tokens).trim().to_string(),
     );
     let chosen_tokens = &body[..and_idx];
     let Some(choice) = parse_activation_choice_prefix_tokens(chosen_tokens) else {

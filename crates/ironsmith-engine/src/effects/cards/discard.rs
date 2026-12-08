@@ -1836,7 +1836,13 @@ impl EffectExecutor for DiscardEffect {
         }
         let random_suffix = if self.random { " at random" } else { "" };
         Some(if count == 1 {
-            format!("Discard a {type_phrase}{random_suffix}")
+            // "Discard an enchantment, instant, or sorcery card" (Saruman).
+            let article = if type_phrase.starts_with(['a', 'e', 'i', 'o', 'u', 'A', 'E', 'I', 'O', 'U']) {
+                "an"
+            } else {
+                "a"
+            };
+            format!("Discard {article} {type_phrase}{random_suffix}")
         } else {
             format!("Discard {count} {type_phrase}s{random_suffix}")
         })

@@ -1423,6 +1423,12 @@ pub fn apply_filter_keyword_constraint(
                 filter.static_abilities.push(ability_id);
             }
         }
+        FilterKeywordConstraint::MarkerAbilityNoun(marker) => {
+            apply_filter_keyword_constraint(filter, FilterKeywordConstraint::Marker(marker), excluded);
+            if !excluded {
+                filter.set_keyword_ability_noun_surface(true);
+            }
+        }
         FilterKeywordConstraint::Marker(marker) => {
             if excluded {
                 if !filter

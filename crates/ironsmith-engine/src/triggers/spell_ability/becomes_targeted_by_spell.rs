@@ -85,9 +85,9 @@ impl TriggerMatcher for BecomesTargetedBySpellTrigger {
 
     fn display(&self) -> String {
         format!(
-            "Whenever this permanent becomes the target of {}",
+            "Whenever {this_perm} becomes the target of {}",
             targeting_object_phrase(&self.filter)
-        )
+        , this_perm = ironsmith_core::filter_model::this_perm())
     }
 }
 
@@ -122,9 +122,9 @@ impl TriggerMatcher for BecomesTargetedByStackObjectTrigger {
 
     fn display(&self) -> String {
         format!(
-            "Whenever this permanent becomes the target of {}",
+            "Whenever {this_perm} becomes the target of {}",
             targeting_object_phrase(&self.filter)
-        )
+        , this_perm = ironsmith_core::filter_model::this_perm())
     }
 }
 

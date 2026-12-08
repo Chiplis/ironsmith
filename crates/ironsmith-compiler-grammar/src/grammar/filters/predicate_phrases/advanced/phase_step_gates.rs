@@ -982,6 +982,13 @@ fn parse_control_gate(tokens: &[OwnedLexToken]) -> Result<Option<PredicateAst>, 
         crate::grammar::filters::parse_object_filter_with_grammar_entrypoint(filter_tokens, false)?
     };
     filter.controller = Some(controller);
+    // "if you control at least five other Forests" (Roiling Canopy): keep
+    // the authored threshold form.
+    if tail.token(0).is_some_and(|token| token_word_is(token, "at"))
+        && tail.token(1).is_some_and(|token| token_word_is(token, "least"))
+    {
+        filter.set_count_at_least_surface(true);
+    }
     crate::word_claims::claim_tokens(&full_filter_tokens[filter_tokens.len()..]);
     filter.power_greater_than_base_power |= above_base;
     if greater_mana_value_than_it {

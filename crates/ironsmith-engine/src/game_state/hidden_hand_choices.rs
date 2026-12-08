@@ -600,6 +600,26 @@ impl GameState {
             .collect()
     }
 
+    /// Sideboard placeholders (private decklists) that pass the identity-free
+    /// part of `filter`, kept choosable for the same reason as hand ones: a
+    /// wish chooses among cards only their owner can see.
+    pub(crate) fn hidden_outside_game_placeholder_candidates(
+        &self,
+        filter: &ObjectFilter,
+        filter_ctx: &FilterContext,
+        ids: impl IntoIterator<Item = ObjectId>,
+    ) -> Vec<ObjectId> {
+        let generic = identity_free_filter(filter);
+        ids.into_iter()
+            .filter(|id| self.is_hidden_card_placeholder(*id))
+            .filter(|id| {
+                self.object(*id).is_some_and(|object| {
+                    object.zone == Zone::OutsideGame && generic.matches(object, filter_ctx, self)
+                })
+            })
+            .collect()
+    }
+
     /// Placeholders among `ids` that a cost or legality check must treat as
     /// matching hand cards: the filter states a quality of hidden hand cards
     /// this peer cannot evaluate, and the owner (who never sees placeholders)
@@ -2318,7 +2338,38 @@ impl GameState {
         description: &str,
         optional: bool,
     ) -> Option<Vec<ObjectId>> {
-        self.reveal_private_hidden_cards_publicly_with_payment(decision_maker, owner, source, cards, description, optional, None, false)
+        self.reveal_private_hidden_cards_publicly_with_payment(decision_maker, owner, source, cards, description, optional, None, false, None)
+    }
+
+    /// Whether a grant (rather than the card itself) could make some hand
+    /// card of `player` qualify for `gate`. The owner client answers a gate
+    /// unprompted only when this is false and none of its cards qualifies.
+    pub fn private_reveal_gate_grant_may_apply(
+        &self,
+        gate: crate::decisions::context::PrivateRevealGate,
+        player: PlayerId,
+    ) -> bool {
+        match gate {
+            crate::decisions::context::PrivateRevealGate::Miracle => {
+                crate::effects::cards::miracle_draw::miracle_grant_may_apply(self, player)
+            }
+            crate::decisions::context::PrivateRevealGate::HandEventCast => {
+                self.hand_reveal_cast_grants_may_exist()
+            }
+        }
+    }
+
+    /// An optional reveal that only matters if a card qualifies for `gate`.
+    pub(crate) fn reveal_private_hidden_cards_publicly_for_gate(
+        &mut self,
+        decision_maker: &mut (impl crate::decision::DecisionMaker + ?Sized),
+        owner: PlayerId,
+        source: ObjectId,
+        cards: &[ObjectId],
+        description: &str,
+        gate: crate::decisions::context::PrivateRevealGate,
+    ) -> Option<Vec<ObjectId>> {
+        self.reveal_private_hidden_cards_publicly_with_payment(decision_maker, owner, source, cards, description, true, None, false, Some(gate))
     }
 
     pub(crate) fn reveal_private_hidden_cards_publicly_as_cost(
@@ -2331,7 +2382,7 @@ impl GameState {
         prospective: bool,
     ) -> Option<Vec<ObjectId>> {
         self.reveal_private_hidden_cards_publicly_with_payment(decision_maker, owner, source, cards, description, false,
-            Some(crate::decisions::context::CostPaymentIdentity { source, payer: owner }), prospective)
+            Some(crate::decisions::context::CostPaymentIdentity { source, payer: owner }), prospective, None)
     }
 
     fn reveal_private_hidden_cards_publicly_with_payment(
@@ -2344,6 +2395,7 @@ impl GameState {
         optional: bool,
         payment: Option<crate::decisions::context::CostPaymentIdentity>,
         prospective: bool,
+        gate: Option<crate::decisions::context::PrivateRevealGate>,
     ) -> Option<Vec<ObjectId>> {
         use crate::decisions::context::SelectionRevealPolicy;
         use crate::decisions::{make_decision, specs::ChooseObjectsSpec};
@@ -2378,6 +2430,7 @@ impl GameState {
                     && player.hand.iter().all(|id| cards.contains(id))
                     && cards.iter().all(|id| player.hand.contains(id))
             });
+        spec.private_gate = gate;
         let spec = if let Some(payment) = payment {
             spec.with_cost_payment(payment.source, payment.payer)
         } else { spec };
@@ -2641,6 +2694,7 @@ mod automatic_hand_reveal_tests {
                 optional,
                 payment,
                 false,
+                None,
             )
             .unwrap();
             let context = dm.0.expect("opening still needs a synchronized answer");

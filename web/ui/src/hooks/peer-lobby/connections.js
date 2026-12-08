@@ -43,6 +43,7 @@ import {
   playerNameForIndex,
   preloadPrivateDeckManifestArt,
   privateDeckManifestStorageKey,
+  lobbyDeckLegality,
   publicDeckManifest,
   randomAuditHex,
   readStoredAuditIdentity,
@@ -82,7 +83,9 @@ import {
   ziffleRuntimeCommitment,
   ziffleOriginAnchorFromOpening,
   assertZiffleOpeningOriginMatchesMetadata,
+  verifyCardOpeningAgainstManifest,
 } from "./shared.js";
+import { localDeckManifestForRoot, ziffleRevealMatchContext } from "../../lib/sealed-openings.js";
 import { recordPeerRtt } from "../../lib/action-diagnostics.js";
 import { MAX_ZIFFLE_REVEAL_TOKEN_TIMEOUT_MS } from "../../lib/ziffle-timeouts.js";
 import { buildZiffleRuntimeManifest } from "../../lib/ziffle-runtime-manifest.js";
@@ -233,7 +236,7 @@ export function usePeerLobbyConnections(base, servicesRef) {
     return await gameRef.current.getPaymentDisclosureForCommand(command);
   }
 
-  const { actionIntentOpeningPreviewKeysRef, actionQuorumVoteWaitersRef, actionSubmissionStartedAtMsRef, auditEncryptionKeyPairRef, auditEncryptionPublicKeyRef, auditKeyPairRef, auditPublicKeyRef, auditVerifyKeyCacheRef, connectionHeartbeatsRef, cryptoMaterialWaitersRef, ensureDirectPeerConnectionsRef, gameRef, ignoredActionIntentKeysRef, protocolWaitObservationsRef, liveZiffleCeremoniesRef, localRevealedOpeningsRef, localZiffleCeremonyLookupRef, matchClockConfigRef, matchStartPayloadRef, multiplayerRef, peerHeartbeatConfigRef, pendingActionIntentTimeoutsRef, pendingActionIntentsRef, privateDeckManifestsRef, privateViewDisclosuresRef, rngCommitWaitersRef, rngRevealWaitersRef, setMultiplayer, setStatus, stateRef, submissionIdleWaitersRef, timeoutVoteWaitersRef, ziffleHandRevealKeyRef, ziffleHandRevealQuickKeyRef, ziffleKeyPairsRef, ziffleOpeningPositionsRef, ziffleRevealTokenCacheRef, ziffleRevealWaitersRef, ziffleShuffleWaitersRef } = base;
+  const { actionIntentOpeningPreviewKeysRef, actionQuorumVoteWaitersRef, actionSubmissionStartedAtMsRef, auditEncryptionKeyPairRef, auditEncryptionPublicKeyRef, auditKeyPairRef, auditPublicKeyRef, auditVerifyKeyCacheRef, connectionHeartbeatsRef, cryptoMaterialWaitersRef, ensureDirectPeerConnectionsRef, gameRef, ignoredActionIntentKeysRef, protocolWaitObservationsRef, liveZiffleCeremoniesRef, localRevealedOpeningsRef, localZiffleCeremonyLookupRef, matchClockConfigRef, matchStartPayloadRef, multiplayerRef, peerHeartbeatConfigRef, pendingActionIntentTimeoutsRef, pendingActionIntentsRef, privateDeckManifestsRef, privateViewDisclosuresRef, sealedOpeningsRef, rngCommitWaitersRef, rngRevealWaitersRef, setMultiplayer, setStatus, stateRef, submissionIdleWaitersRef, timeoutVoteWaitersRef, ziffleHandRevealKeyRef, ziffleHandRevealQuickKeyRef, ziffleKeyPairsRef, ziffleOpeningPositionsRef, ziffleRevealTokenCacheRef, ziffleRevealWaitersRef, ziffleShuffleWaitersRef } = base;
   const actionHistoryEntryForSequence = useCallback((...args) => servicesRef.current.actionHistoryEntryForSequence(...args), [servicesRef]);
   const applySequencedActionMessage = useCallback((...args) => servicesRef.current.applySequencedActionMessage(...args), [servicesRef]);
   const collectZiffleRevealTokens = useCallback((...args) => servicesRef.current.collectZiffleRevealTokens(...args), [servicesRef]);
@@ -1818,6 +1821,17 @@ export function usePeerLobbyConnections(base, servicesRef) {
 	        // Ignore storage failures.
 	      }
 	    }
+	    // Private decklists: another seat's manifest holds only the openings
+	    // this seat was shown (sealed reveals and owner openings). Never cached:
+	    // it grows as cards are opened.
+	    if (payloadMatches && !payload.openDecklists && sharedManifest
+	      && Number(sharedManifest.owner) === normalizedOwner) {
+	      return {
+	        ...sharedManifest,
+	        slotSecrets: sealedOpeningsRef.current.openings(matchId, normalizedOwner),
+	        partial: true,
+	      };
+	    }
 	    // Open-decklist matches publish every player's slot openings in the
 	    // match-start payload, so any seat can reconstruct any owner's manifest.
 	    if (payloadMatches) {
@@ -1836,6 +1850,115 @@ export function usePeerLobbyConnections(base, servicesRef) {
 	    }
 	    return null;
 	  }, [currentAuditMatchId]);
+
+  // Learn the openings a sealed reveal returned (lib/sealed-openings.js). Each
+  // must open its slot's published commitment in one seat's genesis manifest:
+  // an owner whose seal opens anything else forged its deck. Reveals of other
+  // matches are not ours to judge.
+  const learnSealedRevealOpenings = useCallback(async (input, reveals) => {
+    const payload = matchStartPayloadRef.current;
+    const matchId = String(payload?.auditMatchId || "");
+    if (!payload || !matchId || ziffleRevealMatchContext(input) !== matchId) return;
+    const manifests = reindexPlayers(payload.players || [])
+      .map((player) => publicDeckManifest(
+        (payload.deckAuditManifests || []).find((entry) => Number(entry?.owner) === Number(player.index))
+          || player.deckAuditManifest
+      ))
+      .filter(Boolean);
+    for (const reveal of reveals) {
+      const slot = Number(reveal?.originalSlot);
+      const card = String(reveal?.card || "");
+      const salt = String(reveal?.salt || "");
+      let opened = null;
+      for (const manifest of manifests) {
+        if (!Number.isSafeInteger(slot) || slot < 0 || slot >= Number(manifest.deckCount || 0)) continue;
+        if (await verifyCardOpeningAgainstManifest({ manifest, slot, card, salt })) {
+          opened = manifest;
+          break;
+        }
+      }
+      if (!opened) {
+        throw new Error(`A sealed card opened slot ${slot} as "${card}", which no committed deck holds`);
+      }
+      const commitment = (opened.slotCommitments || [])
+        .find((entry) => Number(entry.slot) === slot)?.commitment || "";
+      sealedOpeningsRef.current.learn(matchId, opened.owner, { slot, card, salt, commitment });
+    }
+  }, []);
+
+  // Closed decklists: a seat's whole list is opened once its part of the
+  // match is over, so every peer can check the commitments and the format.
+  const closedDecklistPayload = () => {
+    const payload = matchStartPayloadRef.current;
+    if (!payload || payload.openDecklists !== false) return null;
+    return payload;
+  };
+  const publishedManifestForSeat = (payload, owner) => publicDeckManifest(
+    (payload.deckAuditManifests || []).find((entry) => Number(entry?.owner) === Number(owner))
+      || reindexPlayers(payload.players || []).find((player) => Number(player.index) === Number(owner))?.deckAuditManifest
+  );
+
+  const closedDecklistMatch = () => closedDecklistPayload() != null;
+
+  const localDecklistDisclosure = (owner) => {
+    const payload = closedDecklistPayload();
+    if (!payload) return null;
+    const published = publishedManifestForSeat(payload, owner);
+    if (!published) return null;
+    const full = localDeckManifestForRoot(published.commitmentRoot)
+      || privateDeckManifestForOwner(owner, payload.auditMatchId);
+    const total = Number(published.deckCount || 0) + Number(published.sideboardCount || 0);
+    if (!full || full.partial || (full.slotSecrets || []).length !== total) {
+      throw new Error("This seat's private deck manifest is unavailable for disclosure");
+    }
+    return full.slotSecrets
+      .map((secret) => ({ slot: Number(secret.slot), card: String(secret.card), salt: String(secret.salt) }))
+      .sort((left, right) => left.slot - right.slot);
+  };
+
+  const verifyDisclosedDecklist = async (owner, decklist) => {
+    const payload = closedDecklistPayload();
+    if (!payload) {
+      if (decklist != null) throw new Error("Open-decklist match carries a disclosed decklist");
+      return;
+    }
+    const published = publishedManifestForSeat(payload, owner);
+    if (!published) throw new Error(`Missing deck commitment for player ${Number(owner) + 1}`);
+    const deckCount = Number(published.deckCount || 0);
+    const total = deckCount + Number(published.sideboardCount || 0);
+    if (!Array.isArray(decklist) || decklist.length !== total) {
+      throw new Error(`Disclosed decklist has ${Array.isArray(decklist) ? decklist.length : 0} of ${total} committed cards`);
+    }
+    const seen = new Set();
+    const deck = [];
+    const sideboard = [];
+    const matchId = String(payload.auditMatchId || "");
+    for (const entry of decklist) {
+      const slot = Number(entry?.slot);
+      const card = String(entry?.card || "");
+      const salt = String(entry?.salt || "");
+      if (!Number.isSafeInteger(slot) || slot < 0 || slot >= total || seen.has(slot)) {
+        throw new Error(`Disclosed decklist repeats or misnumbers slot ${entry?.slot}`);
+      }
+      seen.add(slot);
+      if (!await verifyCardOpeningAgainstManifest({ manifest: published, slot, card, salt })) {
+        throw new Error(`Disclosed slot ${slot} does not match its deck commitment`);
+      }
+      const commitment = (published.slotCommitments || [])
+        .find((candidate) => Number(candidate.slot) === slot)?.commitment || "";
+      // Throws if it contradicts a card this peer already saw opened.
+      sealedOpeningsRef.current.learn(matchId, Number(owner), { slot, card, salt, commitment });
+      (slot < deckCount ? deck : sideboard).push(card);
+    }
+    const player = reindexPlayers(payload.players || []).find((candidate) => Number(candidate.index) === Number(owner));
+    const legality = lobbyDeckLegality(payload.format, deck, player?.commanders || [], sideboard, {
+      allowUnreleased: payload.allowUnreleased === true,
+      communityFormat: payload.communityFormat || null,
+    });
+    if (legality && !legality.ready) {
+      throw new Error(`Disclosed deck breaks the match format: ${(legality.errors || []).slice(0, 4).join("; ")}`);
+    }
+  };
 
   const rememberZiffleOpeningPosition = useCallback((owner, originalSlot, position) => {
     const normalizedOwner = Number(owner);
@@ -4260,5 +4383,5 @@ export function usePeerLobbyConnections(base, servicesRef) {
   }
 
 
-  return { pinBlindExileOpeningIntent, pinVerifiedPaymentEnvelope, restorePaymentDisclosureAtHead, assertPaymentDisclosureIntent, pinnedPaymentDisclosure, pinPaymentDisclosureIntent, acceptPaymentDisclosure, paymentDisclosureForCommand, assertLocalProtocolTimeoutObservation, handleProtocolWaitAnswerMessage, handleProtocolWaitNoticeMessage, localProtocolTimeoutContradiction, observedProtocolWaitMs, openProtocolWaitsForRequester, protocolResponseConn, IGNORED_ACTION_INTENT_TTL_MS, MAX_IGNORED_ACTION_INTENTS, actionBroadcastResponseTimeoutMs, actionIntentKeyFromProtocolClaim, actionIntentKeyFromProtocolPayload, actionIntentProgressExtraFromMessage, actionIntentProgressOperation, auditEncryptionPublicKeyForPlayer, beginPeerWait, broadcastActionIntentCancel, broadcastActionIntentProgress, cachedZiffleRevealTokens, clearAllConnectionHeartbeats, clearAllPendingActionIntents, clearConnectionHeartbeat, clearOwnerZiffleOpeningCache, clearPeerWait, clearPeerWaitForActionIntent, clearPendingActionIntent, currentAuditMatchId, emitZiffleDiagnosticNotice, ensureAuditIdentity, ensureDirectPeerConnections, ensureZiffleIdentity, ensureZiffleOpeningProof, extendZiffleRevealTokenWaitersForActionIntent, handleActionIntentCancelMessage, handleActionIntentProgressMessage, handleConnectionHeartbeatMessage, handlePendingActionIntentTimeout, hydrateZiffleCeremonyForLookup, ignoreAndClearAllPendingActionIntents, ignoredActionIntentReason, importCachedAuditPublicKey, isDirectProtocolMessage, localRevealedOpeningForExport, localRevealedOpeningForRequirement, localRevealedOpeningForZiffleReveal, localZiffleDiagnostics, makeProtocolResponseTimeoutError, makeZiffleRequestId, markConnectionAlive, matchPayloadCeremoniesForLookup, matchingAppliedActionForIntent, normalizeZiffleRevealToken, observedMatchClockElapsedForIntent, openingNeedsZiffleProof, pendingActionIntentDueAtMs, pendingActionIntentEvidenceDueAtMs, pendingActionIntentEvidenceRequestedAtMs, pendingActionIntentEvidenceTimeoutMs, pendingActionIntentFirstObservedAtMs, pendingActionIntentHardDueAtMs, pendingActionIntentHardTimeoutEvidence, pendingActionIntentHeldForProtocolWork, pendingActionIntentRecordForSequence, pendingActionIntentSuppressesHeartbeatStale, previewActionIntentOpeningInInspector, privateDeckManifestForOwner, protocolActionIntentInactiveReason, pruneIgnoredActionIntents, publicDeckManifestForOwner, publicKeyForAuditSigner, publicZiffleKey, refreshPendingActionIntentEvidenceForAction, rememberIgnoredActionIntentKey, rememberLocalRevealedOpening, rememberLocalZiffleCeremonyForLookup, rememberPendingActionIntent, rememberPrivateDeckManifest, rememberPrivateViewDisclosure, rememberZiffleOpeningPosition, rememberZiffleRevealTokens, resolveActionQuorumVote, resolveCryptoMaterial, resolveLocalCryptoPlayerIndex, resolveRngCommit, resolveRngReveal, resolveSubmissionIdleWaiters, resolveTimeoutVote, resolveZiffleRevealToken, resolveZiffleShuffleStep, runtimeManifestForZiffleCeremony, schedulePendingActionIntentTimeout, shouldReplacePendingActionIntentEvidence, shouldSuppressProtocolMessageError, showActionIntentProgressWait, signActionIntentForCommand, signPlayerGenesis, signReconnectProofForChallenge, signedZiffleKeysForPayload, startActionIntentProgressBroadcast, startConnectionHeartbeat, updateMultiplayer, updatePeerWait, updatePeerWaitForActionIntent, verifyActionMatchesPendingIntent, verifyReconnectProofForChallenge, verifySignedActionIntent, verifyZiffleOpeningCryptographicProof, verifyZiffleOpeningProofForOpening, waitForActionQuorumVote, waitForCryptoMaterial, waitForPendingActionIntentBeforeLocalSubmit, waitForProtocolResponse, waitForRngCommit, waitForRngReveal, waitForSubmissionIdle, waitForTimeoutVote, waitForZiffleRevealToken, waitForZiffleShuffleStep, ziffleCeremonyCandidatesForOwner, ziffleCeremonyForOwner, ziffleCeremonyHasObjectOrder, ziffleObjectOrderLinksOpening, ziffleOpeningPositionForSlot, ziffleOpeningProofHasAuthenticatedObjectOrder, zifflePositionForObjectId, zifflePositionForOriginalSlot, zifflePublicKeysForPlayers, ziffleRevealMatchesOpening, ziffleRevealTokenCacheKey, ziffleShuffleObjectIdForPosition, ziffleShuffleOriginalSlotForPosition, ziffleTokensForPosition };
+  return { learnSealedRevealOpenings, closedDecklistMatch, localDecklistDisclosure, verifyDisclosedDecklist, pinBlindExileOpeningIntent, pinVerifiedPaymentEnvelope, restorePaymentDisclosureAtHead, assertPaymentDisclosureIntent, pinnedPaymentDisclosure, pinPaymentDisclosureIntent, acceptPaymentDisclosure, paymentDisclosureForCommand, assertLocalProtocolTimeoutObservation, handleProtocolWaitAnswerMessage, handleProtocolWaitNoticeMessage, localProtocolTimeoutContradiction, observedProtocolWaitMs, openProtocolWaitsForRequester, protocolResponseConn, IGNORED_ACTION_INTENT_TTL_MS, MAX_IGNORED_ACTION_INTENTS, actionBroadcastResponseTimeoutMs, actionIntentKeyFromProtocolClaim, actionIntentKeyFromProtocolPayload, actionIntentProgressExtraFromMessage, actionIntentProgressOperation, auditEncryptionPublicKeyForPlayer, beginPeerWait, broadcastActionIntentCancel, broadcastActionIntentProgress, cachedZiffleRevealTokens, clearAllConnectionHeartbeats, clearAllPendingActionIntents, clearConnectionHeartbeat, clearOwnerZiffleOpeningCache, clearPeerWait, clearPeerWaitForActionIntent, clearPendingActionIntent, currentAuditMatchId, emitZiffleDiagnosticNotice, ensureAuditIdentity, ensureDirectPeerConnections, ensureZiffleIdentity, ensureZiffleOpeningProof, extendZiffleRevealTokenWaitersForActionIntent, handleActionIntentCancelMessage, handleActionIntentProgressMessage, handleConnectionHeartbeatMessage, handlePendingActionIntentTimeout, hydrateZiffleCeremonyForLookup, ignoreAndClearAllPendingActionIntents, ignoredActionIntentReason, importCachedAuditPublicKey, isDirectProtocolMessage, localRevealedOpeningForExport, localRevealedOpeningForRequirement, localRevealedOpeningForZiffleReveal, localZiffleDiagnostics, makeProtocolResponseTimeoutError, makeZiffleRequestId, markConnectionAlive, matchPayloadCeremoniesForLookup, matchingAppliedActionForIntent, normalizeZiffleRevealToken, observedMatchClockElapsedForIntent, openingNeedsZiffleProof, pendingActionIntentDueAtMs, pendingActionIntentEvidenceDueAtMs, pendingActionIntentEvidenceRequestedAtMs, pendingActionIntentEvidenceTimeoutMs, pendingActionIntentFirstObservedAtMs, pendingActionIntentHardDueAtMs, pendingActionIntentHardTimeoutEvidence, pendingActionIntentHeldForProtocolWork, pendingActionIntentRecordForSequence, pendingActionIntentSuppressesHeartbeatStale, previewActionIntentOpeningInInspector, privateDeckManifestForOwner, protocolActionIntentInactiveReason, pruneIgnoredActionIntents, publicDeckManifestForOwner, publicKeyForAuditSigner, publicZiffleKey, refreshPendingActionIntentEvidenceForAction, rememberIgnoredActionIntentKey, rememberLocalRevealedOpening, rememberLocalZiffleCeremonyForLookup, rememberPendingActionIntent, rememberPrivateDeckManifest, rememberPrivateViewDisclosure, rememberZiffleOpeningPosition, rememberZiffleRevealTokens, resolveActionQuorumVote, resolveCryptoMaterial, resolveLocalCryptoPlayerIndex, resolveRngCommit, resolveRngReveal, resolveSubmissionIdleWaiters, resolveTimeoutVote, resolveZiffleRevealToken, resolveZiffleShuffleStep, runtimeManifestForZiffleCeremony, schedulePendingActionIntentTimeout, shouldReplacePendingActionIntentEvidence, shouldSuppressProtocolMessageError, showActionIntentProgressWait, signActionIntentForCommand, signPlayerGenesis, signReconnectProofForChallenge, signedZiffleKeysForPayload, startActionIntentProgressBroadcast, startConnectionHeartbeat, updateMultiplayer, updatePeerWait, updatePeerWaitForActionIntent, verifyActionMatchesPendingIntent, verifyReconnectProofForChallenge, verifySignedActionIntent, verifyZiffleOpeningCryptographicProof, verifyZiffleOpeningProofForOpening, waitForActionQuorumVote, waitForCryptoMaterial, waitForPendingActionIntentBeforeLocalSubmit, waitForProtocolResponse, waitForRngCommit, waitForRngReveal, waitForSubmissionIdle, waitForTimeoutVote, waitForZiffleRevealToken, waitForZiffleShuffleStep, ziffleCeremonyCandidatesForOwner, ziffleCeremonyForOwner, ziffleCeremonyHasObjectOrder, ziffleObjectOrderLinksOpening, ziffleOpeningPositionForSlot, ziffleOpeningProofHasAuthenticatedObjectOrder, zifflePositionForObjectId, zifflePositionForOriginalSlot, zifflePublicKeysForPlayers, ziffleRevealMatchesOpening, ziffleRevealTokenCacheKey, ziffleShuffleObjectIdForPosition, ziffleShuffleOriginalSlotForPosition, ziffleTokensForPosition };
 }

@@ -34,6 +34,17 @@ fn start_hidden_consult_configured(
     text: &str,
     configure: impl FnOnce(&mut WasmGame),
 ) -> ConsultFixture {
+    start_hidden_consult_full(library_names, text, configure, |_, _, _| {})
+}
+
+/// `with_library` runs once the placeholders exist (top to bottom), before
+/// the spell is cast.
+fn start_hidden_consult_full(
+    library_names: &[&str],
+    text: &str,
+    configure: impl FnOnce(&mut WasmGame),
+    with_library: impl FnOnce(&mut WasmGame, PlayerId, &[ObjectId]),
+) -> ConsultFixture {
     let mut wasm = WasmGame::new();
     wasm.initialize_empty_match(vec!["Alice".to_string(), "Bob".to_string()], 20, 1);
     configure(&mut wasm);
@@ -50,8 +61,8 @@ fn start_hidden_consult_configured(
         .parse_text(text)
         .expect("consultation probe should parse");
     let debug = format!("{:?}", consult.spell_effect);
-    assert!(debug.contains("ConsultTopOfLibraryEffect") && debug.contains("Reveal"),
-        "probe must compile to a reveal-mode consultation: {debug}");
+    assert!(debug.contains("ConsultTopOfLibraryEffect"),
+        "probe must compile to a library consultation: {debug}");
     let spell = wasm.game.create_object_from_definition(&consult, alice, Zone::Hand);
     wasm.game.player_mut(alice).unwrap().mana_pool.add(ManaSymbol::Black, 1);
 
@@ -66,6 +77,7 @@ fn start_hidden_consult_configured(
         ));
     }
     library.reverse();
+    with_library(&mut wasm, alice, &library);
 
     wasm.priority_epoch_checkpoint = Some(wasm.capture_replay_checkpoint());
     wasm.pending_decision = Some(DecisionContext::Priority(PriorityContext::new(&wasm.game,
@@ -265,9 +277,8 @@ fn verified_consult_without_peek_reveals_one_card_per_answer_and_never_shuffles(
     assert_eq!(library_shuffles(&fixture.wasm, alice), shuffles_before);
 }
 
-#[test]
-fn verified_consult_offers_no_peek_when_a_known_card_sits_below_unknown_ones() {
-    let _id_counter_guard = crate::test_id_counter_guard();
+/// Four hidden placeholders, top to bottom.
+fn hidden_library_of_four() -> (WasmGame, PlayerId, PlayerId, Vec<ObjectId>) {
     let mut wasm = WasmGame::new();
     wasm.initialize_empty_match(vec!["Alice".to_string(), "Bob".to_string()], 20, 1);
     let alice = PlayerId::from_index(0);
@@ -277,11 +288,186 @@ fn verified_consult_offers_no_peek_when_a_known_card_sits_below_unknown_ones() {
         library.push(wasm.game.create_hidden_card_placeholder(
             alice, Zone::Library, slot, consult_commitment(slot as usize)));
     }
+    library.reverse();
+    (wasm, alice, bob, library)
+}
+
+#[test]
+fn verified_consult_peeks_around_a_card_the_owner_already_knows() {
+    let _id_counter_guard = crate::test_id_counter_guard();
+    let (mut wasm, alice, _bob, library) = hidden_library_of_four();
+    // Alice knows the third card (say she put it there). It stays out of the
+    // peek and keeps its place, wherever it sits.
+    wasm.game.remember_library_group(alice, alice, &library[2..3], false);
+    assert_eq!(
+        wasm.game.verified_consult_peek_candidates(alice),
+        Some(vec![library[0], library[1], library[3]]),
+    );
+}
+
+#[test]
+fn verified_consult_offers_no_peek_when_another_player_knows_a_card_the_owner_does_not() {
+    let _id_counter_guard = crate::test_id_counter_guard();
+    let (mut wasm, alice, bob, library) = hidden_library_of_four();
     assert!(wasm.game.verified_consult_peek_candidates(alice).is_some());
-    // Bob knows the bottom card (say he put it there): re-randomizing around
-    // it would need a non-top kept card, so no peek is offered.
-    wasm.game.remember_library_group(bob, alice, &library[..1], false);
+    // Only Bob knows the bottom card. Seeing every other card would name it
+    // for Alice by elimination, so no peek is offered.
+    wasm.game.remember_library_group(bob, alice, &library[3..], false);
     assert!(wasm.game.verified_consult_peek_candidates(alice).is_none());
+    // Once Alice knows it too, nothing is left to deduce.
+    wasm.game.remember_library_group(alice, alice, &library[3..], false);
+    assert!(wasm.game.verified_consult_peek_candidates(alice).is_some());
+}
+
+#[test]
+fn verified_consult_peek_rerandomizes_around_a_known_card_below_the_hit() {
+    let _id_counter_guard = crate::test_id_counter_guard();
+    // The hit is second; Alice already knows the fifth card.
+    let names = ["Swamp", "Grizzly Bears", "Island", "Swamp", "Island", "Island", "Swamp"];
+    let mut fixture = start_hidden_consult_full(
+        &names,
+        "Reveal cards from the top of your library until you reveal a creature card. Put that card into your hand and the rest into your graveyard.",
+        |_| {},
+        |wasm, alice, library| wasm.game.remember_library_group(alice, alice, &library[4..5], false),
+    );
+    let alice = fixture.alice;
+    let known = fixture.library[4];
+    assert_eq!(
+        consult_hint(&fixture.wasm),
+        Some(VerifiedConsultHint::PeekOffer { cards: names.len() - 1 }),
+    );
+    for index in (0..names.len()).filter(|index| *index != 4) {
+        open_consult_card(&mut fixture, index, &names);
+    }
+    let shuffles_before = library_shuffles(&fixture.wasm, alice);
+    dispatch_decision_select_option(&mut fixture.wasm, 1);
+    assert_eq!(
+        consult_hint(&fixture.wasm),
+        Some(VerifiedConsultHint::RevealPrefix { suggested_count: 2, peeked: true }),
+    );
+    dispatch_consult_reveal(&mut fixture.wasm, &fixture.library[..2]).expect("the run should apply");
+    assert_eq!(hand_names(&fixture.wasm, alice), vec!["Grizzly Bears".to_string()]);
+    let library = fixture.wasm.game.player(alice).unwrap().library.to_vec();
+    assert_eq!(library.len(), 5);
+    // Third from the top (index 2 from the bottom) before and after.
+    assert_eq!(library[2], known, "the known card keeps its exact position: {library:?}");
+    assert_eq!(library_shuffles(&fixture.wasm, alice), shuffles_before + 1);
+}
+
+/// Answer every reveal prompt with the suggested run, first opening the
+/// cards of the run this engine cannot see yet, the way the transport does.
+/// Returns how many runs were answered.
+fn answer_suggested_runs(fixture: &mut ConsultFixture, names: &[&str]) -> usize {
+    let mut next = 0;
+    let mut runs = 0;
+    while let Some(VerifiedConsultHint::RevealPrefix { suggested_count, .. }) = consult_hint(&fixture.wasm) {
+        for index in next..next + suggested_count {
+            if fixture.wasm.game.is_hidden_card_placeholder(fixture.library[index]) {
+                open_consult_card(fixture, index, names);
+            }
+        }
+        let run = fixture.library[next..next + suggested_count].to_vec();
+        dispatch_consult_reveal(&mut fixture.wasm, &run).expect("suggested run should apply");
+        next += suggested_count;
+        runs += 1;
+    }
+    runs
+}
+
+fn exile_names(wasm: &WasmGame) -> Vec<String> {
+    object_names(&wasm.game, &wasm.game.exile.to_vec())
+}
+
+const EXILE_UNTIL_CREATURE: &str =
+    "Exile cards from the top of your library until you exile a creature card. Put that card into your hand.";
+
+#[test]
+fn verified_exile_consult_peek_opens_the_whole_run_in_one_answer() {
+    let _id_counter_guard = crate::test_id_counter_guard();
+    let mut fixture = start_hidden_consult_with(&CONSULT_LIBRARY, EXILE_UNTIL_CREATURE);
+    let alice = fixture.alice;
+    assert_eq!(
+        consult_hint(&fixture.wasm),
+        Some(VerifiedConsultHint::PeekOffer { cards: CONSULT_LIBRARY.len() }),
+        "an exile consultation must stop for the owner before moving hidden cards",
+    );
+    for index in 0..CONSULT_LIBRARY.len() {
+        open_consult_card(&mut fixture, index, &CONSULT_LIBRARY);
+    }
+    let shuffles_before = library_shuffles(&fixture.wasm, alice);
+    dispatch_decision_select_option(&mut fixture.wasm, 1);
+    assert_eq!(
+        consult_hint(&fixture.wasm),
+        Some(VerifiedConsultHint::RevealPrefix { suggested_count: 4, peeked: true }),
+    );
+    assert_eq!(answer_suggested_runs(&mut fixture, &CONSULT_LIBRARY), 1);
+    assert_eq!(hand_names(&fixture.wasm, alice), vec!["Grizzly Bears".to_string()]);
+    let mut exiled = exile_names(&fixture.wasm);
+    exiled.sort();
+    assert_eq!(exiled, vec!["Island".to_string(), "Swamp".to_string(), "Swamp".to_string()]);
+    assert_eq!(fixture.wasm.game.player(alice).unwrap().library.len(), 2);
+    assert_eq!(library_shuffles(&fixture.wasm, alice), shuffles_before + 1);
+}
+
+#[test]
+fn verified_exile_consult_rejects_a_run_past_the_stopping_point() {
+    let _id_counter_guard = crate::test_id_counter_guard();
+    let mut fixture = start_hidden_consult_with(&CONSULT_LIBRARY, EXILE_UNTIL_CREATURE);
+    for index in 0..CONSULT_LIBRARY.len() {
+        open_consult_card(&mut fixture, index, &CONSULT_LIBRARY);
+    }
+    dispatch_decision_select_option(&mut fixture.wasm, 1);
+    assert!(
+        consult_reveal_is_rejected(&mut fixture.wasm, &fixture.library[..5]),
+        "opening a card the consultation never exiles must be rejected",
+    );
+}
+
+#[test]
+fn verified_exile_consult_without_peek_opens_one_card_per_answer() {
+    let _id_counter_guard = crate::test_id_counter_guard();
+    let mut fixture = start_hidden_consult_with(&CONSULT_LIBRARY, EXILE_UNTIL_CREATURE);
+    let alice = fixture.alice;
+    dispatch_decision_select_option(&mut fixture.wasm, 0);
+    assert_eq!(
+        consult_hint(&fixture.wasm),
+        Some(VerifiedConsultHint::RevealPrefix { suggested_count: 1, peeked: false }),
+    );
+    assert_eq!(answer_suggested_runs(&mut fixture, &CONSULT_LIBRARY), 4);
+    assert_eq!(hand_names(&fixture.wasm, alice), vec!["Grizzly Bears".to_string()]);
+    assert_eq!(exile_names(&fixture.wasm).len(), 3);
+    // The two cards below the hit were never opened.
+    let library = fixture.wasm.game.player(alice).unwrap().library.to_vec();
+    assert_eq!(library, fixture.library[4..].iter().rev().copied().collect::<Vec<_>>());
+    assert!(library.iter().all(|id| fixture.wasm.game.is_hidden_card_placeholder(*id)));
+}
+
+#[test]
+fn verified_mill_consult_peek_opens_the_whole_run_in_one_answer() {
+    let _id_counter_guard = crate::test_id_counter_guard();
+    let mut fixture = start_hidden_consult_with(
+        &CONSULT_LIBRARY,
+        "You mill a card, then repeat this process until a creature card or six cards have been put into your graveyard this way, whichever comes first.",
+    );
+    let alice = fixture.alice;
+    assert_eq!(
+        consult_hint(&fixture.wasm),
+        Some(VerifiedConsultHint::PeekOffer { cards: CONSULT_LIBRARY.len() }),
+        "a mill consultation must stop for the owner before moving hidden cards",
+    );
+    for index in 0..CONSULT_LIBRARY.len() {
+        open_consult_card(&mut fixture, index, &CONSULT_LIBRARY);
+    }
+    dispatch_decision_select_option(&mut fixture.wasm, 1);
+    assert_eq!(
+        consult_hint(&fixture.wasm),
+        Some(VerifiedConsultHint::RevealPrefix { suggested_count: 4, peeked: true }),
+    );
+    assert_eq!(answer_suggested_runs(&mut fixture, &CONSULT_LIBRARY), 1);
+    let graveyard = object_names(&fixture.wasm.game, &fixture.wasm.game.player(alice).unwrap().graveyard.to_vec());
+    assert!(graveyard.contains(&"Grizzly Bears".to_string()), "{graveyard:?}");
+    assert_eq!(graveyard.iter().filter(|name| name.as_str() != "Consultation Probe").count(), 4);
+    assert_eq!(fixture.wasm.game.player(alice).unwrap().library.len(), 2);
 }
 
 /// Engine side of the comparison benchmark (the crypto and network side is
@@ -389,4 +575,95 @@ fn verified_consult_rest_to_graveyard_keeps_hand_windows_without_a_decklist() {
     // Unknown decklists may hold an event-linked hand-reveal cast: one
     // window per event (the hand-move and each graveyard move).
     assert!(consult_rest_to_graveyard_hand_windows(false) >= 9);
+}
+
+
+const MILL_UNTIL_CREATURE: &str =
+    "You mill a card, then repeat this process until a creature card or six cards have been put into your graveyard this way, whichever comes first.";
+
+/// Alice already knows the second card (say she put it there) when a
+/// consultation runs through it and stops on Grizzly Bears, fourth. The peek
+/// leaves that card out; the runs still open it, and once it has left the
+/// library (or been revealed) the re-randomization must neither keep it nor
+/// keep a record of its position. `identity_known`: Alice's engine still has
+/// the card's face, so it does not end a run.
+fn consult_through_a_known_card(text: &str, identity_known: bool) -> (ConsultFixture, usize) {
+    let mut fixture = start_hidden_consult_full(
+        &CONSULT_LIBRARY,
+        text,
+        |_| {},
+        |wasm, alice, library| wasm.game.remember_library_group(alice, alice, &library[1..2], false),
+    );
+    let alice = fixture.alice;
+    assert_eq!(
+        consult_hint(&fixture.wasm),
+        Some(VerifiedConsultHint::PeekOffer { cards: CONSULT_LIBRARY.len() - 1 }),
+    );
+    for index in 0..CONSULT_LIBRARY.len() {
+        if index != 1 || identity_known {
+            open_consult_card(&mut fixture, index, &CONSULT_LIBRARY);
+        }
+    }
+    let shuffles_before = library_shuffles(&fixture.wasm, alice);
+    dispatch_decision_select_option(&mut fixture.wasm, 1);
+    let runs = answer_suggested_runs(&mut fixture, &CONSULT_LIBRARY);
+    assert!(fixture.wasm.pending_decision.as_ref().is_none_or(|decision|
+        matches!(decision, DecisionContext::Priority(_))),
+        "the consultation should finish: {:?}", fixture.wasm.pending_decision);
+    let library = fixture.wasm.game.player(alice).unwrap().library.to_vec();
+    assert_eq!(library.len(), 2, "only the two cards below the hit remain");
+    assert!(!library.contains(&fixture.library[1]), "the known card was consulted");
+    assert_eq!(
+        library.iter().copied().collect::<std::collections::HashSet<_>>(),
+        fixture.library[4..].iter().copied().collect(),
+        "the two peeked cards below the hit are re-randomized in place",
+    );
+    assert_eq!(library_shuffles(&fixture.wasm, alice), shuffles_before + 1);
+    assert!(
+        fixture.wasm.game.known_library_positions(alice, alice).is_empty(),
+        "no recorded position may outlive the card that left",
+    );
+    (fixture, runs)
+}
+
+#[test]
+fn verified_consult_runs_through_a_known_card() {
+    let _id_counter_guard = crate::test_id_counter_guard();
+    for identity_known in [false, true] {
+        let (fixture, runs) = consult_through_a_known_card(
+            "Reveal cards from the top of your library until you reveal a creature card. Put that card into your hand and the rest into your graveyard.",
+            identity_known,
+        );
+        // A card this engine cannot see might be the hit: the run ends there.
+        assert_eq!(runs, if identity_known { 1 } else { 2 }, "identity known: {identity_known}");
+        assert_eq!(hand_names(&fixture.wasm, fixture.alice), vec!["Grizzly Bears".to_string()]);
+        let graveyard = object_names(&fixture.wasm.game, &fixture.wasm.game.player(fixture.alice).unwrap().graveyard.to_vec());
+        assert!(graveyard.contains(&"Island".to_string()), "the known Island went to the graveyard: {graveyard:?}");
+    }
+}
+
+#[test]
+fn verified_exile_consult_runs_through_a_known_card() {
+    let _id_counter_guard = crate::test_id_counter_guard();
+    for identity_known in [false, true] {
+        let (fixture, runs) = consult_through_a_known_card(EXILE_UNTIL_CREATURE, identity_known);
+        assert_eq!(runs, if identity_known { 1 } else { 2 }, "identity known: {identity_known}");
+        assert_eq!(hand_names(&fixture.wasm, fixture.alice), vec!["Grizzly Bears".to_string()]);
+        let mut exiled = exile_names(&fixture.wasm);
+        exiled.sort();
+        assert_eq!(exiled, vec!["Island".to_string(), "Swamp".to_string(), "Swamp".to_string()]);
+    }
+}
+
+#[test]
+fn verified_mill_consult_runs_through_a_known_card() {
+    let _id_counter_guard = crate::test_id_counter_guard();
+    for identity_known in [false, true] {
+        let (fixture, runs) = consult_through_a_known_card(MILL_UNTIL_CREATURE, identity_known);
+        assert_eq!(runs, if identity_known { 1 } else { 2 }, "identity known: {identity_known}");
+        let graveyard = object_names(&fixture.wasm.game, &fixture.wasm.game.player(fixture.alice).unwrap().graveyard.to_vec());
+        let mut milled: Vec<_> = graveyard.into_iter().filter(|name| name != "Consultation Probe").collect();
+        milled.sort();
+        assert_eq!(milled, ["Grizzly Bears", "Island", "Swamp", "Swamp"].map(String::from).to_vec());
+    }
 }

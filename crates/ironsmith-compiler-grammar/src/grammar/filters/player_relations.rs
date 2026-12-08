@@ -1483,7 +1483,7 @@ pub(super) fn try_apply_put_onto_battlefield_with_source_clause(
     filter.put_onto_battlefield_with_source = true;
     filter.put_onto_battlefield_with_source_surface =
         Some(crate::target::SourceReferenceSurface::ThisPermanentType(
-            format!("this {}", phrase.last().copied().unwrap_or("permanent")),
+            this_source_noun_surface(phrase.last().copied().unwrap_or("permanent")),
         ));
     filter.zone = Some(Zone::Battlefield);
     crate::word_claims::claim_drained(all_words.drain(word_start..word_start + phrase.len()));
@@ -1491,6 +1491,52 @@ pub(super) fn try_apply_put_onto_battlefield_with_source_clause(
     authored_phrase.insert(2, "the");
     drain_segment_matching_phrase(segment_tokens, &[&authored_phrase, phrase]);
     true
+}
+
+/// "this Aura" / "this Saga" / "this creature": the lexed source noun with
+/// subtypes capitalized as printed (card types stay lowercase).
+pub(crate) fn this_source_noun_surface(noun: &str) -> String {
+    format!("this {}", crate::grammar::leaf::printed_this_source_noun(noun))
+}
+
+/// The display of a lexed clause: its words joined, with each self-reference
+/// noun ("this aura" -> "this Aura") keeping its printed subtype
+/// capitalization, which the lexer's word normalization drops.
+pub(crate) fn source_noun_case_display(words: &[&str]) -> String {
+    words
+        .iter()
+        .enumerate()
+        .map(|(idx, word)| {
+            if idx > 0 && words[idx - 1].eq_ignore_ascii_case("this") {
+                crate::grammar::leaf::printed_this_source_noun(word)
+            } else {
+                (*word).to_string()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// `render_token_slice` for a display surface: a self-reference noun
+/// ("this aura") keeps its printed subtype capitalization ("this Aura").
+pub(crate) fn render_display_token_slice(tokens: &[OwnedLexToken]) -> String {
+    let printed_noun_at = |idx: usize| {
+        if idx == 0 || !tokens[idx - 1].is_word("this") || tokens[idx].as_word().is_none() {
+            return None;
+        }
+        let printed = crate::grammar::leaf::printed_this_source_noun(&tokens[idx].slice);
+        (printed != tokens[idx].slice).then_some(printed)
+    };
+    if !(1..tokens.len()).any(|idx| printed_noun_at(idx).is_some()) {
+        return crate::lexer::render_token_slice(tokens);
+    }
+    let mut owned = tokens.to_vec();
+    for (idx, token) in owned.iter_mut().enumerate() {
+        if let Some(printed) = printed_noun_at(idx) {
+            token.slice = printed;
+        }
+    }
+    crate::lexer::render_token_slice(&owned)
 }
 
 /// "the Borg assimilated with this Saga": the source's assimilation link to
@@ -1506,14 +1552,11 @@ pub(super) fn try_apply_assimilated_with_source_clause(
         return false;
     };
 
-    let noun = match phrase.last().copied().unwrap_or("permanent") {
-        "saga" => "Saga",
-        other => other,
-    };
     filter.assimilated_with_source = true;
-    filter.assimilated_with_source_surface = Some(
-        crate::target::SourceReferenceSurface::ThisPermanentType(format!("this {noun}")),
-    );
+    filter.assimilated_with_source_surface =
+        Some(crate::target::SourceReferenceSurface::ThisPermanentType(
+            this_source_noun_surface(phrase.last().copied().unwrap_or("permanent")),
+        ));
     filter.zone = Some(Zone::Battlefield);
     crate::word_claims::claim_drained(all_words.drain(word_start..word_start + phrase.len()));
     drain_segment_matching_phrase(segment_tokens, &[phrase]);

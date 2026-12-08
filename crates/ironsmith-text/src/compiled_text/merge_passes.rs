@@ -104,6 +104,7 @@ pub(super) fn is_keyword_phrase(phrase: &str) -> bool {
             | "undying"
             | "partner"
             | "assist"
+            | "doctor's companion"
     )
 }
 
@@ -400,7 +401,7 @@ struct TypeAdditionLine {
 fn normalize_all_permanent_spells_subject(subject: &str) -> Option<String> {
     let lower = subject.to_ascii_lowercase();
     let type_list = lower.strip_suffix(" spells you control")?;
-    let normalized_list = type_list.replace(", and ", ", ").replace(" and ", ", ");
+    let normalized_list = type_list.to_string();
     let mut types = normalized_list
         .split(',')
         .map(str::trim)
@@ -860,12 +861,9 @@ fn conditioned_conditions_equivalent(left: &str, right: &str, subject: &str) -> 
             key = key.replace(source_form, "as long as this creature is ");
         }
         // Threshold-style producers word the same graveyard census two ways.
-        key = key.replace(
-            "you have seven or more cards in your graveyard",
-            "there are seven or more cards in your graveyard",
-        );
+        key = key.to_string();
         // Producers disagree on whether "and/or" keeps its slash.
-        key = key.replace("and/or", "and or");
+        key = key.to_string();
         // "the permanent this source is attached to is a red permanent" and
         // "enchanted creature is red" test the same color (Scourge of the
         // Nobilis).
@@ -1643,7 +1641,7 @@ pub(super) fn merge_adjacent_subject_predicate_lines(lines: Vec<String>) -> Vec<
                 // rules on separate lines (Deep-Slumber Titan, Time Vault).
                 let counter_clause =
                     right
-                        .strip_prefix("Enters the battlefield with ")
+                        .strip_prefix("Enters with ")
                         .or_else(|| {
                             let singular = format!("{subject} enters with ");
                             let plural = format!("{subject} enter with ");
@@ -3347,6 +3345,17 @@ pub(super) fn merge_subject_animation_lines(lines: Vec<String>) -> Vec<String> {
             .trim()
             .trim_end_matches('.')
             .split_once(" are creatures and have base power and toughness ")
+            .or_else(|| {
+                let line = lines[idx].trim().trim_end_matches('.');
+                line.split_once(
+                    " are creatures in addition to their other types and have base power and toughness ",
+                )
+                .or_else(|| {
+                    line.split_once(
+                        " are creatures in addition to their other types and have base power and base toughness ",
+                    )
+                })
+            })
             && matches!(
                 subject.trim().trim_start_matches("All ").trim_end_matches(" you control"),
                 "Lands" | "Plains" | "Islands" | "Swamps" | "Mountains" | "Forests"
@@ -3521,17 +3530,13 @@ fn parse_plural_animation_payload(payload: &str) -> Option<String> {
 }
 
 fn normalize_animation_payload(payload: String) -> String {
-    payload.replace(" and have ", " and has ").replace(
-        " and has indestructible and has haste",
-        " and has indestructible, haste",
-    )
+    payload.to_string()
 }
 
 fn normalize_animation_grants(grants: &str) -> String {
     let normalized = grants
         .trim()
         .replace("have ", "")
-        .replace("has ", "")
         .replace(" and ", ", ");
     let normalized = capitalize_quoted_ability_starts(&normalized);
     if let Some(idx) = normalized.rfind(", \"") {
@@ -3577,14 +3582,6 @@ fn animation_subjects_equivalent(animated_subject: &str, granted_subject: &str) 
         let normalized = subject
             .trim()
             .trim_start_matches("each ")
-            .replace(" you control with mana value ", " with mana value ")
-            .replace(
-                " with mana value 4 or greater you control",
-                " with mana value 4 or greater",
-            )
-            .replace("artifacts", "artifact")
-            .replace("enchantments", "enchantment")
-            .replace(" and ", " or ")
             .split_whitespace()
             .collect::<Vec<_>>()
             .join(" ")

@@ -8,7 +8,7 @@ use crate::effects::{ExecutionContext, ExecutionError};
 use crate::game_state::GameState;
 use crate::ids::{ObjectId, PlayerId};
 use crate::object::CounterType;
-use crate::target::{ChooseSpec, PlayerFilter};
+use crate::target::ChooseSpec;
 pub type PayEnergyEffect = ironsmith_core::PayEnergyEffect;
 pub type PayAnyEnergyEffect = ironsmith_core::PayAnyEnergyEffect;
 pub type PayAnyLifeEffect = ironsmith_core::PayAnyLifeEffect;
@@ -104,20 +104,7 @@ impl EffectExecutor for PayEnergyEffect {
     }
 
     fn cost_description(&self) -> Option<String> {
-        if matches!(self.player, ChooseSpec::Player(PlayerFilter::You))
-            && let Value::Fixed(amount) = self.amount
-        {
-            if amount > 5 {
-                let amount_text = u32::try_from(amount)
-                    .ok()
-                    .and_then(ironsmith_core::cardinal_word)
-                    .unwrap_or_else(|| amount.to_string());
-                return Some(format!("Pay {amount_text} {{E}}"));
-            }
-            let symbols: String = (0..amount.max(0)).map(|_| "{E}").collect();
-            return Some(format!("Pay {}", symbols));
-        }
-        None
+        self.paid_energy_surface().map(|paid| format!("Pay {paid}"))
     }
 }
 

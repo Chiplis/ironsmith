@@ -61,6 +61,11 @@ export async function ziffleShuffleStepStatement(ceremony, previousSteps, step, 
     inputDigest,
     outputDigest: await sha256Hex(`deck:${String(step?.deckHex || "")}`, cryptoImpl),
     proofDigest: await sha256Hex(`proof:${String(step?.proofHex || "")}`, cryptoImpl),
+    // A deck owner's sealed step (private decklists): bind the shuffled deck
+    // its proof produced, the seal and every blob.
+    ...(step?.seal ? {
+      sealDigest: await sha256Hex(canonicalJson({ seal: step.seal }), cryptoImpl),
+    } : {}),
   };
 }
 

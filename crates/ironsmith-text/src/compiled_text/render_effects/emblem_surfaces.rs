@@ -130,11 +130,7 @@ pub(super) fn stored_emblem_rules_text(
     if reads_creator_exile_pool {
         text = text.replace(
             " exiled with this,",
-            &format!(" exiled with {},", crate::compiled_text::SOURCE_CARD_NAME_SURFACE),
-        );
-        text = text.replace(
-            " exiled with this ",
-            &format!(" exiled with {} ", crate::compiled_text::SOURCE_CARD_NAME_SURFACE),
+            &format!(" exiled with {},", crate::compiled_text::source_card_name_surface()),
         );
     }
 

@@ -18,7 +18,7 @@ mod look_at_hand;
 mod look_at_objects;
 mod look_at_top;
 mod mill;
-mod miracle_draw;
+pub(crate) mod miracle_draw;
 mod put_tagged_remainder_on_library_bottom;
 mod rearrange_looked_cards_in_library;
 mod reorder_top_planar_deck;

@@ -415,7 +415,7 @@ fn parse_enchant_attachment_restriction_line(
     }))
 }
 
-const AS_ENTERS_AURA_SUBJECTS: &[(&str, &str)] = &[("aura", "this aura")];
+const AS_ENTERS_AURA_SUBJECTS: &[(&str, &str)] = &[("aura", "this Aura")];
 
 const AS_ENTERS_STANDARD_SUBJECTS: &[(&str, &str)] = &[
     ("land", "this land"),
@@ -430,7 +430,7 @@ const AS_ENTERS_STANDARD_SUBJECTS_WITH_AURA: &[(&str, &str)] = &[
     ("creature", "this creature"),
     ("artifact", "this artifact"),
     ("enchantment", "this enchantment"),
-    ("aura", "this aura"),
+    ("aura", "this Aura"),
     ("permanent", "this permanent"),
 ];
 
@@ -6121,14 +6121,14 @@ pub fn parse_static_text_marker_line(tokens: &[OwnedLexToken]) -> Option<StaticA
         return Some(match marker {
             keyword_static_lines::StaticTextMarkerKind::Banding => StaticAbility::banding(),
             keyword_static_lines::StaticTextMarkerKind::AuraRetentionClarification => {
+                // The printed surface; lexed clause text loses the capital
+                // of the "Aura" subtype.
                 StaticAbility::protection_doesnt_remove_auras(
                     false,
-                    keyword_static_clause_text(tokens),
+                    "This effect doesn't remove this Aura.",
                 )
             }
             keyword_static_lines::StaticTextMarkerKind::AurasRetentionClarification => {
-                // The printed surface; lexed clause text loses the capital
-                // of the "Auras" subtype.
                 StaticAbility::protection_doesnt_remove_auras(
                     true,
                     "This effect doesn't remove Auras.",
@@ -8404,16 +8404,27 @@ fn damage_amount_replacement_target_filters_exact(
             Some(ObjectFilter::creature().controlled_by(PlayerFilter::You))
         }
         ["this", "creature"] | ["this", "permanent"] => Some(ObjectFilter::source()),
-        ["equipped", "creature"] | ["enchanted", "creature"] => Some({
-            let mut filter = ObjectFilter::creature();
-            filter.with_attached_object = Some(Box::new(ObjectFilter::source()));
-            filter
-        }),
-        ["enchanted", "permanent"] => Some({
-            let mut filter = ObjectFilter::permanent();
-            filter.with_attached_object = Some(Box::new(ObjectFilter::source()));
-            filter
-        }),
+        [adjective @ ("equipped" | "enchanted"), noun @ ("creature" | "permanent")]
+            if !(*adjective == "equipped" && *noun == "permanent") =>
+        {
+            Some({
+                let mut filter = if *noun == "creature" {
+                    ObjectFilter::creature()
+                } else {
+                    ObjectFilter::permanent()
+                };
+                // The authored adjective names this source's attachment kind
+                // ("equipped creature" = the creature this Equipment is
+                // attached to).
+                let mut source = ObjectFilter::source();
+                source.source_surface =
+                    Some(ironsmith_core::SourceReferenceSurface::ThisPermanentType(
+                        (if *adjective == "equipped" { "Equipment" } else { "Aura" }).to_string(),
+                    ));
+                filter.with_attached_object = Some(Box::new(source));
+                filter
+            })
+        }
         _ => None,
     };
     if let Some(object) = object {
@@ -11024,7 +11035,7 @@ fn parse_filtered_dynamic_equipment(tokens: &[OwnedLexToken]) -> Result<Option<V
     anthem.power = ironsmith_core::AnthemValue::Dynamic(source_value);
     let equipped = crate::model::CompilerAbilityCore::static_ability(StaticAbility::new(anthem));
     Ok(Some(vec![StaticAbilityAst::Static(StaticAbility::add_subtypes_and_grant_abilities(
-        filter, vec![Subtype::Equipment], vec![equip, equipped], crate::lexer::render_token_slice(tokens),
+        filter, vec![Subtype::Equipment], vec![equip, equipped], crate::lexer::render_literal_token_slice(tokens),
     ))]))
 }
 

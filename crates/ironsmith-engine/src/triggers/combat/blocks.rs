@@ -107,7 +107,12 @@ impl TriggerMatcher for BlocksTrigger {
             }
             return format!("Whenever one or more {subject} block");
         }
-        format!("Whenever {} blocks", self.filter.description())
+        // A trigger's subject is any one object of the kind: "Whenever a
+        // creature blocks" (Battle Strain).
+        format!(
+            "Whenever {} blocks",
+            super::attacks::with_trigger_subject_article(self.filter.description())
+        )
     }
 }
 

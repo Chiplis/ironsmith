@@ -35,10 +35,9 @@ pub(super) fn describe_for_players_single_iterated_animation(
         _ => return None,
     }
 
-    let action = describe_effect(effect)
-        .trim()
-        .trim_end_matches('.')
-        .replace("that player controls", "they control");
+    // Each quantified player acts on what they control.
+    let action = ironsmith_core::filter_model::with_iterated_player_pronoun(|| describe_effect(effect));
+    let action = action.trim().trim_end_matches('.');
     Some(format!(
         "For each {quantified}, {}",
         lowercase_first(&action)
@@ -51,17 +50,31 @@ pub(super) fn describe_each_player_shuffle_hand_then_draw(
     if for_players.filter != PlayerFilter::Any {
         return None;
     }
-    let [shuffle_effect, draw_effect] = for_players.effects.as_slice() else {
+    // The per-player body may be one authored "..., then ..." sequence.
+    let body = match for_players.effects.as_slice() {
+        [only] => only
+            .downcast_ref::<crate::effects::SequenceEffect>()
+            .map_or(for_players.effects.as_slice(), |sequence| sequence.effects.as_slice()),
+        effects => effects,
+    };
+    let [shuffle_effect, draw_effect] = body else {
         return None;
     };
-    let shuffle_effect = shuffle_effect
-        .downcast_ref::<crate::effects::TaggedEffect>()
-        .map(|tagged| tagged.effect.as_ref())
-        .unwrap_or(shuffle_effect);
-    let with_id = shuffle_effect.downcast_ref::<crate::effects::WithIdEffect>()?;
-    let shuffle = with_id
-        .effect
-        .downcast_ref::<crate::effects::ShuffleObjectsIntoLibraryEffect>()?;
+    // The shuffle's result may be recorded under several ids (and tags);
+    // "that many" counts any of them.
+    let mut shuffle_ids = Vec::new();
+    let mut shuffle_effect = shuffle_effect;
+    loop {
+        if let Some(tagged) = shuffle_effect.downcast_ref::<crate::effects::TaggedEffect>() {
+            shuffle_effect = tagged.effect.as_ref();
+        } else if let Some(with_id) = shuffle_effect.downcast_ref::<crate::effects::WithIdEffect>() {
+            shuffle_ids.push(with_id.id);
+            shuffle_effect = with_id.effect.as_ref();
+        } else {
+            break;
+        }
+    }
+    let shuffle = shuffle_effect.downcast_ref::<crate::effects::ShuffleObjectsIntoLibraryEffect>()?;
     if shuffle.player != PlayerFilter::IteratedPlayer || shuffle.owner_library_destination {
         return None;
     }
@@ -78,7 +91,7 @@ pub(super) fn describe_each_player_shuffle_hand_then_draw(
     let draw = draw_effect.downcast_ref::<crate::effects::DrawCardsEffect>()?;
     if draw.player != PlayerFilter::IteratedPlayer
         || !draw.count.has_surface_hint(ValueSurfaceHint::ThatManyCards)
-        || !matches!(draw.count.unhinted(), Value::EffectValue(id) if *id == with_id.id)
+        || !matches!(draw.count.unhinted(), Value::EffectValue(id) if shuffle_ids.contains(id))
     {
         return None;
     }

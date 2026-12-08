@@ -996,7 +996,7 @@ impl ZoneChangeTrigger {
                 }
                 (_, ZonePattern::Specific(Zone::Battlefield)) => {
                     format!(
-                        "When {battlefield_subject} {enter_verb} the battlefield{origin_suffix}"
+                        "When {battlefield_subject} {enter_verb}{origin_suffix}"
                     )
                 }
                 (ZonePattern::Specific(Zone::Battlefield), _) => {
@@ -1203,7 +1203,7 @@ impl ZoneChangeTrigger {
                 );
             }
             (ZonePattern::Specific(Zone::Battlefield), ZonePattern::Specific(Zone::Graveyard))
-                if self.graveyard_surface.is_none()
+                if self.graveyard_surface != Some(GraveyardTriggerSurface::Dies)
                     && attached_subject_implies_battlefield(&self.object_filter) =>
             {
                 let verb = if self.count_mode == CountMode::OneOrMore {
@@ -1262,9 +1262,9 @@ impl ZoneChangeTrigger {
             (_, ZonePattern::Specific(Zone::Battlefield)) => {
                 parts.push(
                     if self.count_mode == CountMode::OneOrMore {
-                        "enter the battlefield"
+                        "enter"
                     } else {
-                        "enters the battlefield"
+                        "enters"
                     }
                     .to_string(),
                 );
@@ -1510,7 +1510,11 @@ impl ZoneChangeTrigger {
     pub(crate) fn this_subject_text(&self, fallback: &'static str) -> String {
         let text = match &self.this_object_surface {
             Some(surface) => surface.display_text(),
-            None => format!("this {}", self.this_subject(fallback)),
+            // An untyped self-reference names the card it is printed on.
+            None => match self.this_subject(fallback) {
+                "permanent" => ironsmith_core::filter_model::this_perm().to_string(),
+                subject => format!("this {subject}"),
+            },
         };
         match text.as_str() {
             // Equipment, Siege, and Case are printed subtypes and are capitalized in
@@ -1519,6 +1523,8 @@ impl ZoneChangeTrigger {
             "this equipment" => "this Equipment".to_string(),
             "this siege" => "this Siege".to_string(),
             "this case" => "this Case".to_string(),
+            // A generic authored self-reference names the card it is on.
+            "this permanent" => ironsmith_core::filter_model::this_perm().to_string(),
             _ => text,
         }
     }
@@ -2450,7 +2456,7 @@ mod tests {
 
         assert_eq!(
             trigger.display(),
-            "Whenever one or more nontoken creatures enter the battlefield, if one or more of them entered from exile or was cast from exile"
+            "Whenever one or more nontoken creatures enter, if one or more of them entered from exile or was cast from exile"
         );
 
         let direct_from_exile = TriggerEvent::new(
@@ -2658,7 +2664,7 @@ mod tests {
 
         assert_eq!(
             trigger.display(),
-            "Whenever one or more other Rabbits, Bats, Birds, and/or Mice you control enter the battlefield"
+            "Whenever one or more other Rabbits, Bats, Birds, and/or Mice you control enter"
         );
     }
 
@@ -2692,7 +2698,7 @@ mod tests {
 
         assert_eq!(
             trigger.display(),
-            "Whenever another artifact and/or Villain you control enters the battlefield"
+            "Whenever another artifact and/or Villain you control enters"
         );
     }
 
@@ -3078,7 +3084,7 @@ mod tests {
         assert!(dies.display().contains("dies"));
 
         let etb = ZoneChangeTrigger::enters_battlefield(ObjectFilter::default());
-        assert!(etb.display().contains("enters the battlefield"));
+        assert!(etb.display().contains("enters"));
 
         let discard = ZoneChangeTrigger::you_discard();
         assert!(discard.display().contains("discard"));
@@ -3130,7 +3136,7 @@ mod tests {
     #[test]
     fn test_display_does_not_duplicate_article_for_land_etb() {
         let trigger = ZoneChangeTrigger::enters_battlefield(ObjectFilter::land());
-        assert_eq!(trigger.display(), "Whenever a land enters the battlefield");
+        assert_eq!(trigger.display(), "Whenever a land enters");
     }
 
     #[test]

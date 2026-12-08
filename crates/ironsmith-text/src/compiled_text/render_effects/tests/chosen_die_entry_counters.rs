@@ -84,6 +84,6 @@ fn chosen_die_entry_counters_preserve_both_result_references() {
         .unwrap();
     assert_eq!(
         crate::compiled_text::compiled_text_lines(&definition).join("\n"),
-        TEXT.replace("Return a creature", "You return a creature")
+        TEXT
     );
 }

@@ -59,6 +59,13 @@ impl ironsmith_core::CostComponent for Cost {
         self.display()
     }
 
+    fn price_display(&self) -> String {
+        self.effect_ref()
+            .and_then(|effect| effect.downcast_ref::<crate::effects::PayEnergyEffect>())
+            .and_then(crate::effects::PayEnergyEffect::paid_energy_surface)
+            .unwrap_or_else(|| self.display())
+    }
+
     fn sacrifice_filter(&self) -> Option<&crate::target::ObjectFilter> {
         Cost::sacrifice_filter(self)
     }

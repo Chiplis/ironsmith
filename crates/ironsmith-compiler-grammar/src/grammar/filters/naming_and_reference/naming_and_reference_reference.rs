@@ -771,10 +771,19 @@ pub(in super::super) fn apply_reference_and_tag_stage(
         });
     }
 
-    if find_any_phrase_start(all_words, CONVOKED_THIS_SPELL_TAG_PHRASES).is_some() {
+    if let Some(phrase_index) = CONVOKED_THIS_SPELL_TAG_PHRASES
+        .iter()
+        .position(|phrase| find_phrase_start(all_words, phrase).is_some())
+    {
         filter.tagged_constraints.push(TaggedObjectConstraint {
             tag: (crate::tag::CompilerReferenceTag::ConvokedThisSpell.bind()).into(),
             relation: TaggedOpbjectRelation::IsTaggedObject,
+        });
+        // Keep the authored referent: "this spell" / "this creature" / "it".
+        filter.set_convoked_referent_surface(match phrase_index {
+            1 => 2,
+            2 => 1,
+            _ => 0,
         });
     }
     if find_phrase_start(all_words, CREWED_IT_THIS_TURN_TAG_PHRASE).is_some() {

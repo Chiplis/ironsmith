@@ -1601,7 +1601,7 @@ impl StaticAbilityKind for MaximumHandSizeFromSourceCounters {
     fn may_generate_continuous_effects(&self) -> bool { false }
     fn id(&self) -> StaticAbilityId { StaticAbilityId::SetMaximumHandSize }
     fn display(&self) -> String {
-        format!("{} maximum hand size is equal to the number of {} counters on this permanent.", hand_size_possessive(&self.player), self.counter_type.description())
+        format!("{} maximum hand size is equal to the number of {} counters on {}.", hand_size_possessive(&self.player), self.counter_type.description(), ironsmith_core::filter_model::this_perm())
     }
     fn apply_restrictions(&self, game: &mut GameState, source: ObjectId, controller: PlayerId) {
         // Finite source counters are queried in the current rule-source frame.
@@ -3634,6 +3634,16 @@ fn is_simple_source_would_die_filter(filter: &ObjectFilter) -> bool {
     filter_without_type == ObjectFilter::source()
 }
 
+/// A self-reference ("this creature") is a demonstrative and takes no
+/// article; any other filter reads as one indefinite object.
+fn indefinite_filter_phrase(filter: &ObjectFilter) -> String {
+    if filter.source {
+        filter.description()
+    } else {
+        with_indefinite_article(filter.description())
+    }
+}
+
 fn with_indefinite_article(text: String) -> String {
     let lower = text.to_ascii_lowercase();
     if lower.starts_with("a ")
@@ -3700,7 +3710,7 @@ impl StaticAbilityKind for ExileWouldDieInstead {
             });
             format!(
                 "If {} dealt damage this turn by {} would die, exile it{} instead.",
-                with_indefinite_article(self.filter.description()),
+                indefinite_filter_phrase(&self.filter),
                 source_text,
                 counter_suffix
             )
@@ -3818,7 +3828,7 @@ impl StaticAbilityKind for DiscardOrRedirectReplacement {
         let discard_phrase = describe_discard_filter_card_phrase(&self.filter);
         let redirect_phrase = describe_redirect_zone_phrase(self.redirect_zone);
         format!(
-            "If this would enter the battlefield, you may discard {} instead. If you do, put it onto the battlefield. If you don't, put it into {}.",
+            "If this would enter, you may discard {} instead. If you do, put it onto the battlefield. If you don't, put it into {}.",
             discard_phrase, redirect_phrase
         )
     }
@@ -3899,7 +3909,7 @@ impl StaticAbilityKind for SacrificeOrRedirectReplacement {
     }
 }
 
-/// "As this enters the battlefield, you may pay N life. If you don't, it enters tapped."
+/// "As this enters, you may pay N life. If you don't, it enters tapped."
 ///
 /// Used by: Shock lands (Godless Shrine, etc.), slow fetches (Vault of Champions, etc.)
 ///
@@ -3929,7 +3939,7 @@ impl StaticAbilityKind for PayLifeOrEnterTappedReplacement {
 
     fn display(&self) -> String {
         format!(
-            "As this enters the battlefield, you may pay {} life. If you don't, it enters tapped.",
+            "As this enters, you may pay {} life. If you don't, it enters tapped.",
             self.life_cost
         )
     }
@@ -3994,7 +4004,7 @@ impl StaticAbilityKind for RevealCardOrEnterTappedReplacement {
         format!(
             "As {} enters, you may reveal {} from your hand. If you don't, {} enters tapped.",
             self.subject,
-            with_indefinite_article(self.filter.description()),
+            indefinite_filter_phrase(&self.filter),
             self.tail_subject
         )
     }

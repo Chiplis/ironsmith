@@ -121,7 +121,7 @@ impl ReplacementMatcher for WouldEnterBattlefieldMatcher {
     }
 
     fn display(&self) -> String {
-        "When a permanent would enter the battlefield".to_string()
+        "When a permanent would enter".to_string()
     }
 }
 
@@ -170,7 +170,7 @@ impl ReplacementMatcher for ThisWouldEnterBattlefieldMatcher {
     }
 
     fn display(&self) -> String {
-        "When this permanent would enter the battlefield".to_string()
+        "When this permanent would enter".to_string()
     }
 }
 
@@ -1088,7 +1088,7 @@ mod tests {
         let matcher = WouldEnterBattlefieldMatcher::any();
         assert_eq!(
             matcher.display(),
-            "When a permanent would enter the battlefield"
+            "When a permanent would enter"
         );
 
         let matcher = WouldDieMatcher::creature();

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import {
   automaticHandRevealCommand,
+  privateGateDeclineCommand,
   verifiedConsultPeekCommand,
   verifiedConsultRevealCommand,
 } from '@/lib/automatic-hand-reveal';
@@ -12,9 +13,11 @@ export function useAutomaticHandReveal({ state, stateRef, dispatch, isBlocked })
   useEffect(() => {
     const handCommand = automaticHandRevealCommand(state);
     const peekCommand = handCommand ? null : verifiedConsultPeekCommand(state);
-    const command = handCommand || peekCommand || verifiedConsultRevealCommand(state);
+    const declineCommand = handCommand || peekCommand ? null : privateGateDeclineCommand(state);
+    const command = handCommand || peekCommand || declineCommand || verifiedConsultRevealCommand(state);
     const label = handCommand ? 'Reveal hand'
-      : peekCommand ? 'Look through library' : 'Reveal consulted cards';
+      : peekCommand ? 'Look through library'
+      : declineCommand ? 'Decline reveal' : 'Reveal consulted cards';
     if (!command) {
       sent.current = null;
       return;

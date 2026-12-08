@@ -668,6 +668,9 @@ pub enum TriggerSpec {
     EndOfCombat,
     BeginningOfEndStep(PlayerFilter),
     BeginningOfTheEndStep,
+    /// "each player's end step": `BeginningOfEndStep(Any)` with the
+    /// player-naming surface.
+    BeginningOfEachPlayersEndStep,
     BeginningOfMonarchEndStep,
     BeginningOfMainPhase {
         player: PlayerFilter,

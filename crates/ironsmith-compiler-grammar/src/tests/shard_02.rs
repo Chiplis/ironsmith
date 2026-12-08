@@ -2654,7 +2654,9 @@ pub(super) fn dynamic_return_count_lowers_to_prior_effect_metric_choice() {
     assert!(
         debug.contains("WithIdEffect")
             && debug.contains("ChooseObjectsEffect")
-            && debug.contains("required_from_zones: [Graveyard")
+            && debug
+                .replace(char::is_whitespace, "")
+                .contains("required_from_zones:[Graveyard")
             && (debug.contains("EffectValue") || debug.contains("EffectMetric")),
         "expected return count to bind to prior sacrifice metric choice, got {debug}"
     );

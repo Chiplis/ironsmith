@@ -1178,7 +1178,10 @@ fn parse_source_possessive_power_threshold_shape(tokens: &[OwnedLexToken]) -> Op
             )),
         });
     }
-    source_power_at_least_from_amount_tokens(amount_clause.tokens())
+    source_power_at_least_from_amount_tokens(
+        amount_clause.tokens(),
+        crate::SourcePowerThresholdSurface::Possessive,
+    )
 }
 
 fn parse_source_has_power_threshold_shape(tokens: &[OwnedLexToken]) -> Option<PredicateAst> {
@@ -1193,17 +1196,23 @@ fn parse_source_has_power_threshold_shape(tokens: &[OwnedLexToken]) -> Option<Pr
     let matched = WinnowSequence::new(&atoms).parse_full(relation.tail_clause)?;
     let amount_clause =
         matched.capture_clause_by_role(WinnowCaptureRole::Amount, relation.tail_clause)?;
-    source_power_at_least_from_amount_tokens(amount_clause.tokens())
+    source_power_at_least_from_amount_tokens(
+        amount_clause.tokens(),
+        crate::SourcePowerThresholdSurface::Has,
+    )
 }
 
-fn source_power_at_least_from_amount_tokens(tokens: &[OwnedLexToken]) -> Option<PredicateAst> {
+fn source_power_at_least_from_amount_tokens(
+    tokens: &[OwnedLexToken],
+    surface: crate::SourcePowerThresholdSurface,
+) -> Option<PredicateAst> {
     let (comparison, used) = predicate_quantity_prefix_tokens(tokens)?;
     if used != tokens.len() {
         return None;
     }
     let count = comparison_to_at_least_threshold(&comparison)?;
     Some(PredicateAst::Source(
-        SourcePredicateAst::SourcePowerAtLeast(count),
+        SourcePredicateAst::SourcePowerAtLeast(count, surface),
     ))
 }
 

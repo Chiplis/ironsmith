@@ -970,6 +970,8 @@ fn counter_with_payment_payer(
     match payer {
         zone_move_grammar::CounterPaymentPayer::SpellController =>
             EffectAst::subject_verb_counter_unless_pays(target, cost),
+        zone_move_grammar::CounterPaymentPayer::ThatPlayer =>
+            EffectAst::subject_verb_counter_unless_that_player_pays(target, cost),
         zone_move_grammar::CounterPaymentPayer::You =>
             EffectAst::Conditionals(ConditionalEffectAst::UnlessPays {
                 effects: vec![EffectAst::subject_verb_counter(target)],

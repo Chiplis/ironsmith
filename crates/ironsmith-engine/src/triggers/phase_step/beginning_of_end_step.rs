@@ -96,10 +96,15 @@ impl TriggerMatcher for BeginningOfEndStepTrigger {
             PlayerFilter::Any if self.surface == EndStepSurface::Definite => {
                 "At the beginning of the end step".to_string()
             }
+            PlayerFilter::Any if self.surface == EndStepSurface::EachPlayers => {
+                "At the beginning of each player's end step".to_string()
+            }
             PlayerFilter::Any if self.surface == EndStepSurface::Monarch => {
                 "At the beginning of the monarch's end step".to_string()
             }
-            PlayerFilter::Any => "At the beginning of each player's end step".to_string(),
+            // Oracle names every player's end step "each end step", also when
+            // the effect refers back to that player.
+            PlayerFilter::Any => "At the beginning of each end step".to_string(),
             PlayerFilter::Opponent => "At the beginning of each opponent's end step".to_string(),
             PlayerFilter::TaggedPlayer(tag) if tag.as_str() == "enchanted" => {
                 "At the beginning of enchanted player's end step".to_string()

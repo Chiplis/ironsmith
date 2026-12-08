@@ -280,7 +280,7 @@ fn two_tokens_for_each_item_scale_the_dynamic_count() {
     );
     assert_eq!(
         crate::compiled_text::compiled_text_lines(&definition).join("\n"),
-        "You choose a card type. Target opponent reveals their hand. Create two 1/1 green Saproling creature tokens for each card of the chosen type revealed this way."
+        text
     );
 }
 

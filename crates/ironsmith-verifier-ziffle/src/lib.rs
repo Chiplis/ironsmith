@@ -14,9 +14,12 @@ use ziffle::{
 
 mod chain;
 mod key_shares;
+mod seal;
 pub use chain::execute_with_input_chain;
 pub use key_shares::{KeyShareOperation, execute_key_share};
 use chain::{PreparedInput, ZiffleInputDeck};
+pub use seal::SlotOpening;
+use seal::{SealTable, ZiffleSealInput, ZiffleSealRequest};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VerifierError(String);
@@ -77,6 +80,9 @@ struct ZiffleShuffleStepInput {
     shuffler: u8,
     deck_hex: String,
     proof_hex: String,
+    /// Present on a deck owner's sealed step (see `seal`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    seal: Option<ZiffleSealInput>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -86,6 +92,8 @@ struct ZiffleShuffleStepOutput {
     deck_hex: String,
     proof_hex: String,
     deck_hash: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    seal: Option<ZiffleSealInput>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -101,6 +109,9 @@ struct ZiffleBuildShuffleStepInput {
     steps: Vec<ZiffleShuffleStepInput>,
     shuffler: u8,
     entropy_hex: String,
+    /// Seal this step with these openings (only on a root manifest ceremony).
+    #[serde(default)]
+    seal: Option<ZiffleSealRequest>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -121,6 +132,9 @@ struct ZiffleVerifyShuffleInput {
 struct ZiffleVerifyShuffleOutput {
     deck_count: usize,
     universe_count: usize,
+    /// The player whose step sealed the root manifest ceremony, if any.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    sealed_by: Option<u8>,
     root_deck_hash: String,
     root_context: String,
     state_hash: String,
@@ -255,6 +269,26 @@ struct ZiffleRevealCardsInput {
 struct ZiffleRevealCardOutput {
     card_position: usize,
     original_slot: usize,
+    /// A sealed manifest's opening of the revealed slot.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    card: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    salt: Option<String>,
+}
+
+impl ZiffleRevealCardOutput {
+    fn new(card_position: usize, reveal: chain::ManifestReveal) -> Self {
+        let (card, salt) = reveal
+            .opening
+            .map(|opening| (Some(opening.card), Some(opening.salt)))
+            .unwrap_or_default();
+        Self {
+            card_position,
+            original_slot: reveal.slot,
+            card,
+            salt,
+        }
+    }
 }
 
 fn decode<T: DeserializeOwned>(bytes: &[u8], label: &str) -> Result<T, VerifierError> {
@@ -502,6 +536,7 @@ struct VerifiedCeremony {
     shuffle: Shuffle,
     proof_context: Vec<u8>,
     prepared_input: Option<PreparedInput>,
+    seal: Option<(u8, Rc<SealTable>)>,
     state_hash: String,
 }
 
@@ -579,6 +614,7 @@ fn verify_ziffle_steps_with_input(
             })
         })
         .transpose()?;
+    let mut seal = None;
     for (index, step) in steps.iter().enumerate() {
         let expected_shuffler = verified_keys
             .get(index)
@@ -590,13 +626,22 @@ fn verify_ziffle_steps_with_input(
                 step.shuffler
             )));
         }
-        let deck = ziffle_from_hex_with(&step.deck_hex, "ziffle masked deck", |reader| {
+        if step.seal.is_some() && (prepared_input.is_some() || seal.is_some()) {
+            return Err(VerifierError::new(
+                "only one step of a root manifest ceremony may seal it",
+            ));
+        }
+        let shuffled_hex = step
+            .seal
+            .as_ref()
+            .map_or(step.deck_hex.as_str(), |seal| seal.shuffled_deck_hex.as_str());
+        let deck = ziffle_from_hex_with(shuffled_hex, "ziffle masked deck", |reader| {
             MaskedDeck::deserialize_with_len(reader, n, Compress::Yes, Validate::Yes)
         })?;
         let proof = ziffle_from_hex_with(&step.proof_hex, "ziffle shuffle proof", |reader| {
             ShuffleProof::deserialize_with_len(reader, n, Compress::Yes, Validate::Yes)
         })?;
-        verified_deck = Some(if index == 0 && prepared_input.is_none() {
+        let shuffled = if index == 0 && prepared_input.is_none() {
             shuffle
                 .verify_initial_shuffle(aggregate, deck, proof, context)
                 .ok_or_else(|| VerifierError::new("ziffle initial shuffle proof failed"))?
@@ -607,6 +652,14 @@ fn verify_ziffle_steps_with_input(
             shuffle
                 .verify_shuffle(aggregate, previous, deck, proof, context)
                 .ok_or_else(|| VerifierError::new(format!("ziffle shuffle proof {index} failed")))?
+        };
+        verified_deck = Some(if let Some(step_seal) = &step.seal {
+            let (sealed, table) =
+                seal::verify_seal(&shuffle, &shuffled, &step.deck_hex, step_seal, context)?;
+            seal = Some((step.shuffler, Rc::new(table)));
+            sealed
+        } else {
+            shuffled
         });
     }
     let verified = Rc::new(VerifiedCeremony {
@@ -616,6 +669,7 @@ fn verify_ziffle_steps_with_input(
         shuffle,
         proof_context,
         prepared_input,
+        seal,
         state_hash: cache_key.iter().map(|byte| format!("{byte:02x}")).collect(),
     });
     VERIFIED_CEREMONIES.with(|cache| {
@@ -697,12 +751,31 @@ fn build_ziffle_shuffle_step(
             .shuffle
             .shuffle_initial_deck(&mut rng, ceremony.aggregate, context)
     };
-    let deck_hex = ziffle_to_hex(&deck)?;
+    let shuffled_hex = ziffle_to_hex(&deck)?;
+    let (deck_hex, seal) = if let Some(request) = &input.seal {
+        if ceremony.prepared_input.is_some() || ceremony.seal.is_some() {
+            return Err(VerifierError::new(
+                "only one step of a root manifest ceremony may seal it",
+            ));
+        }
+        let (sealed, seal) = seal::build_seal(
+            &ceremony.shuffle,
+            &mut rng,
+            &deck,
+            shuffled_hex,
+            context,
+            request,
+        )?;
+        (ziffle_to_hex(&sealed)?, Some(seal))
+    } else {
+        (shuffled_hex, None)
+    };
     Ok(ZiffleShuffleStepOutput {
         shuffler: input.shuffler,
         proof_hex: ziffle_to_hex(&proof)?,
         deck_hash: ziffle_deck_hash(&deck_hex)?,
         deck_hex,
+        seal,
     })
 }
 
@@ -758,17 +831,14 @@ fn verify_ziffle_shuffle(
         root_context: root_context.clone(),
         universe_count,
         reveal_manifest_card: ceremony.prepared_input.as_ref().map_or_else(
-            || {
-                let manifest_shuffle = ceremony.shuffle.clone();
-                Rc::new(move |aggregate, card| manifest_shuffle.reveal_card(aggregate, card))
-                    as chain::ManifestRevealer
-            },
+            || root_manifest_revealer(&ceremony),
             |prepared| Rc::clone(&prepared.reveal_manifest_card),
         ),
     });
     Ok(ZiffleVerifyShuffleOutput {
         deck_count: n,
         universe_count,
+        sealed_by: ceremony.seal.as_ref().map(|(sealer, _)| *sealer),
         root_deck_hash,
         root_context,
         state_hash: ceremony.state_hash.clone(),
@@ -855,15 +925,35 @@ fn build_ziffle_reveal_tokens(
     Ok(out)
 }
 
+/// Resolve a root manifest ceremony's decrypted cards: by the open deck, or
+/// through the owner's seal.
+fn root_manifest_revealer(ceremony: &VerifiedCeremony) -> chain::ManifestRevealer {
+    if let Some((_, table)) = &ceremony.seal {
+        let table = Rc::clone(table);
+        return Rc::new(move |aggregate, card| {
+            table.reveal(aggregate, card).map(|opening| chain::ManifestReveal {
+                slot: opening.slot,
+                opening: Some(opening),
+            })
+        });
+    }
+    let shuffle = ceremony.shuffle.clone();
+    Rc::new(move |aggregate, card| {
+        shuffle
+            .reveal_card(aggregate, card)
+            .map(|slot| chain::ManifestReveal { slot, opening: None })
+    })
+}
+
 fn reveal_manifest_card(
     ceremony: &VerifiedCeremony,
     aggregate: AggregateRevealToken,
     card: MaskedCard,
-) -> Option<usize> {
+) -> Option<chain::ManifestReveal> {
     if let Some(prepared) = &ceremony.prepared_input {
         (prepared.reveal_manifest_card)(aggregate, card)
     } else {
-        ceremony.shuffle.reveal_card(aggregate, card)
+        root_manifest_revealer(ceremony)(aggregate, card)
     }
 }
 
@@ -909,12 +999,9 @@ fn reveal_ziffle_card(
         );
     }
     let aggregate = AggregateRevealToken::new(&verified_tokens);
-    let original_slot = reveal_manifest_card(&ceremony, aggregate, card)
+    let reveal = reveal_manifest_card(&ceremony, aggregate, card)
         .ok_or_else(|| VerifierError::new("ziffle aggregate reveal failed"))?;
-    Ok(ZiffleRevealCardOutput {
-        card_position: input.card_position,
-        original_slot,
-    })
+    Ok(ZiffleRevealCardOutput::new(input.card_position, reveal))
 }
 
 fn reveal_ziffle_cards(
@@ -964,12 +1051,9 @@ fn reveal_ziffle_cards(
             );
         }
         let aggregate = AggregateRevealToken::new(&verified_tokens);
-        let original_slot = reveal_manifest_card(&ceremony, aggregate, card)
+        let reveal = reveal_manifest_card(&ceremony, aggregate, card)
             .ok_or_else(|| VerifierError::new("ziffle aggregate reveal failed"))?;
-        out.push(ZiffleRevealCardOutput {
-            card_position,
-            original_slot,
-        });
+        out.push(ZiffleRevealCardOutput::new(card_position, reveal));
     }
     Ok(out)
 }
@@ -1018,12 +1102,14 @@ mod ziffle_backend_tests {
                 steps: steps.clone(),
                 shuffler: player,
                 entropy_hex: format!("feedfacecafebeef{player:02x}"),
+                seal: None,
             })
             .expect("shuffle step should build");
             steps.push(ZiffleShuffleStepInput {
                 shuffler: player,
                 deck_hex: step.deck_hex,
                 proof_hex: step.proof_hex,
+                seal: step.seal,
             });
         }
         let verified = verify_ziffle_shuffle(10, ZiffleVerifyShuffleInput {
@@ -1104,12 +1190,14 @@ mod ziffle_backend_tests {
                 steps: steps.clone(),
                 shuffler,
                 entropy_hex: format!("feedface0002{shuffler:02x}"),
+                seal: None,
             })
             .expect("shuffle step should verify ownership under key context");
             steps.push(ZiffleShuffleStepInput {
                 shuffler: step.shuffler,
                 deck_hex: step.deck_hex,
                 proof_hex: step.proof_hex,
+                seal: step.seal,
             });
         }
         let verified = verify_ziffle_shuffle(10, ZiffleVerifyShuffleInput {
@@ -1133,3 +1221,6 @@ mod chain_tests;
 
 #[cfg(test)]
 mod golden_tests;
+
+#[cfg(test)]
+mod seal_tests;

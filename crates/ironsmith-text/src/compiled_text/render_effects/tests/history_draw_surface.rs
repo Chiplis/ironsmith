@@ -23,7 +23,7 @@ fn typed_death_history_for_each_draw_uses_singular_event_surface() {
 
     assert_eq!(
         describe_effect(&draw),
-        "you draw a card for each Zubera that died this turn"
+        "draw a card for each Zubera that died this turn"
     );
 }
 
@@ -34,7 +34,7 @@ fn typed_spell_history_for_each_draw_preserves_spell_and_cast_origin() {
 
     assert_eq!(
         describe_effect(&draw),
-        "you draw a card for each spell you've cast from anywhere other than your hand this turn"
+        "draw a card for each spell you've cast from anywhere other than your hand this turn"
     );
 }
 

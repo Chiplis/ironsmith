@@ -51,7 +51,8 @@ impl TriggerMatcher for TapForManaTrigger {
             "taps"
         };
         let object = describe_tap_for_mana_filter(&self.filter);
-        let object_phrase = if starts_with_determiner(&object) {
+        // A self-reference ("this land") is a demonstrative: no article.
+        let object_phrase = if self.filter.source || starts_with_determiner(&object) {
             object
         } else if object.starts_with(['a', 'e', 'i', 'o', 'u', 'A', 'E', 'I', 'O', 'U']) {
             format!("an {object}")
@@ -154,7 +155,7 @@ fn describe_tap_for_mana_filter(filter: &ObjectFilter) -> String {
 
 fn describe_player_filter_fallback(filter: &PlayerFilter) -> String {
     match filter {
-        PlayerFilter::Defending => "the defending player".to_string(),
+        PlayerFilter::Defending => "defending player".to_string(),
         PlayerFilter::Attacking => "the attacking player".to_string(),
         PlayerFilter::Active => "the active player".to_string(),
         PlayerFilter::Teammate => "a teammate".to_string(),

@@ -88,6 +88,24 @@ impl SelectionIdentity {
     }
 }
 
+/// Why an optional owner reveal of private hand cards is asked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PrivateRevealGate {
+    /// "You may reveal the first card you drew this turn" (Miracle).
+    Miracle,
+    /// A hand card with a casting permission for an event.
+    HandEventCast,
+}
+
+impl PrivateRevealGate {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Miracle => "miracle",
+            Self::HandEventCast => "hand_event_cast",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum SelectionRevealPolicy {
     None,
@@ -562,6 +580,10 @@ pub struct SelectObjectsContext {
     pub require_explicit_choice: bool,
     /// A forced whole-hand disclosure whose answer can be sent by the owner client.
     pub automatic_public_reveal: bool,
+    /// An optional owner reveal every peer asks whenever the card *might*
+    /// qualify (closed decklists). The owner client may answer it unprompted
+    /// when it knows no candidate does.
+    pub private_gate: Option<PrivateRevealGate>,
     /// Default synced identity strategy for candidates in this decision.
     pub selection_identity: SelectionIdentity,
     /// Default hidden-card opening policy for selected candidates in this decision.
@@ -623,6 +645,7 @@ impl SelectObjectsContext {
             allow_partial_completion: false,
             require_explicit_choice: false,
             automatic_public_reveal: false,
+            private_gate: None,
             selection_identity: SelectionIdentity::StableId,
             reveal_policy: SelectionRevealPolicy::None,
             ui_hints: DecisionUiHints::default(),

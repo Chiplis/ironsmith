@@ -228,7 +228,8 @@ export default function TableCore({
     const deck = sanitizeDeckCards(matchPlayer?.deck);
     const sideboard = sanitizeDeckCards(matchPlayer?.sideboard);
     const commanders = sanitizeDeckCards(matchPlayer?.commanders);
-    const available = Boolean(matchPlayer && Array.isArray(matchPlayer.deck));
+    // Verified matches keep decklists private: nothing to show but stickers.
+    const available = Boolean(matchPlayer && Array.isArray(matchPlayer.deck) && deck.length > 0);
     // Chosen sticker sheets stay revealed all game (CR 123.2c).
     const stickerSheets = sanitizeDeckCards(
       (state?.sticker_sheets || []).find((entry) => samePlayerId(entry?.player, player?.id))?.sheets

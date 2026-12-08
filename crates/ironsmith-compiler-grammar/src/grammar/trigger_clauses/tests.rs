@@ -1234,7 +1234,7 @@ fn extraordinary_journey_keeps_exile_entry_or_cast_provenance() {
     ));
     assert_eq!(
         crate::compile_support::compile_trigger_spec(parsed).display(),
-        "Whenever one or more nontoken creatures enter the battlefield, if one or more of them entered from exile or was cast from exile"
+        "Whenever one or more nontoken creatures enter, if one or more of them entered from exile or was cast from exile"
     );
 }
 
@@ -1264,7 +1264,7 @@ fn generic_etb_during_your_turn_keeps_the_active_turn_qualifier() {
     );
     assert_eq!(
         compiled.display(),
-        "Whenever a land enters the battlefield during your turn"
+        "Whenever a land enters during your turn"
     );
 }
 
@@ -2064,11 +2064,11 @@ fn zone_change_unions_reach_runtime_with_quantifier_and_connective_surfaces() {
         ),
         (
             "one or more other Rabbits, Bats, Birds, and/or Mice you control enter",
-            "Whenever one or more other Rabbits, Bats, Birds, and/or Mice you control enter the battlefield",
+            "Whenever one or more other Rabbits, Bats, Birds, and/or Mice you control enter",
         ),
         (
             "another Villain and/or artifact you control enters",
-            "Whenever another Villain and/or artifact you control enters the battlefield",
+            "Whenever another Villain and/or artifact you control enters",
         ),
     ];
 

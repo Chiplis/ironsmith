@@ -30,7 +30,7 @@ impl FrozenNumericParameter {
 }
 impl std::fmt::Display for FrozenNumericParameter {
  fn fmt(&self,f:&mut std::fmt::Formatter<'_>)->std::fmt::Result { match self {
-  Self::Fixed(value)=>write!(f,"{value}"), Self::Creation(CreationNumericProperty::ManaValue)=>write!(f,"the mana value of this permanent as it was created"),
+  Self::Fixed(value)=>write!(f,"{value}"), Self::Creation(CreationNumericProperty::ManaValue)=>write!(f,"the mana value of {} as it was created", crate::filter_model::this_perm()),
  } }
 }
 
@@ -2770,6 +2770,17 @@ impl Restriction {
 /// described the source as having counters or used an existential
 /// "there are ... counters on ..." clause, including that clause's source
 /// reference.
+/// Oracle-facing surface of a source power threshold: "this creature has
+/// power 7 or greater" (Cloud, Ex-SOLDIER) or "this creature's power is 5 or
+/// greater" (Cyclonus, the Saboteur). Evaluation ignores it.
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, TagKeyWalk)]
+pub enum SourcePowerThresholdSurface {
+    #[default]
+    Has,
+    Possessive,
+}
+
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Debug, Clone, PartialEq, Eq, Default, TagKeyWalk)]
 pub enum SourceCounterThresholdSurface {
@@ -3301,7 +3312,7 @@ pub enum Condition {
         surface: SourceCounterThresholdSurface,
     },
     SourceHasCountersAtLeast(u32),
-    SourcePowerAtLeast(u32),
+    SourcePowerAtLeast(u32, SourcePowerThresholdSurface),
     SourceDealtCombatDamageToPlayerThisTurn,
     PlayerWasDealtCombatDamageByCreatureSubtypeThisTurn {
         player: PlayerFilter,

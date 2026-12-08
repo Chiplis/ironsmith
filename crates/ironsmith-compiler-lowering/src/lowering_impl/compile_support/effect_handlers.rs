@@ -44,7 +44,7 @@ pub fn compile_delayed_trigger_spec(
         TriggerSpec::BeginningOfEndStep(player) => Ok(
             ironsmith_core::DelayedTriggerSpec::BeginningOfEndStep(player.clone()),
         ),
-        TriggerSpec::BeginningOfTheEndStep => Ok(
+        TriggerSpec::BeginningOfTheEndStep | TriggerSpec::BeginningOfEachPlayersEndStep => Ok(
             ironsmith_core::DelayedTriggerSpec::BeginningOfEndStep(PlayerFilter::Any),
         ),
         TriggerSpec::EndOfCombat => Ok(ironsmith_core::DelayedTriggerSpec::EndOfCombat),

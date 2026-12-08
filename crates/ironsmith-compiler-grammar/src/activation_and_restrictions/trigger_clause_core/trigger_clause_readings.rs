@@ -339,10 +339,12 @@ fn read_while_qualified_event(
         )?;
         // "while" introduces the event-time condition (which reads itself).
         crate::word_claims::claim_tokens(&tokens[while_idx..=while_idx]);
+        // The qualification keeps its authored spelling ("while you
+        // control a Dinosaur").
         return Ok(Some(TriggerSpec::ConditionQualified {
             trigger: Box::new(trigger),
             condition,
-            surface: crate::lexer::render_token_slice(&condition_tokens)
+            surface: crate::lexer::render_literal_token_slice(&condition_tokens)
                 .trim()
                 .trim_end_matches('.')
                 .to_string(),

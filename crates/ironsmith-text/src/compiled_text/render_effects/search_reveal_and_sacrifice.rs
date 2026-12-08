@@ -453,9 +453,9 @@ pub(super) fn describe_target_opponent_look_exile_one_rest_bottom_cast(
         return None;
     }
 
-    let (count_text, noun, where_clause) = describe_look_count_and_noun(&look.count);
+    let (count_text, noun, _) = describe_look_count_and_noun(&look.count);
     Some(format!(
-        "Look at the top {count_text} {noun} of target opponent's library{where_clause}, exile one of them face down, then put the rest on the bottom of that library in a random order. You may cast that card for as long as it remains exiled, and mana of any type can be spent to cast that spell"
+        "Look at the top {count_text} {noun} of target opponent's library, exile one of them face down, then put the rest on the bottom of that library in a random order. You may cast that card for as long as it remains exiled, and mana of any type can be spent to cast that spell"
     ))
 }
 
@@ -5868,6 +5868,9 @@ pub(in crate::compiled_text) fn describe_life_amount_phrase(amount: &Value) -> S
 }
 
 fn describe_scalar_life_backref(amount: &Value) -> Option<String> {
+    if let Some(x) = paid_x_backref(amount) {
+        return Some(x);
+    }
     match amount.unhinted() {
         Value::EffectValue(_) | Value::EventValue(EventValueSpec::Amount) => {
             Some("that much".to_string())
@@ -6385,6 +6388,11 @@ pub(super) fn describe_for_players_iterated_action_sequence(
     for_players: &crate::effects::ForPlayersEffect,
 ) -> Option<String> {
     if let Some(compact) = describe_for_players_left_neighbor_type_choices(for_players) {
+        return Some(compact);
+    }
+    // "Each player shuffles the cards from their hand into their library,
+    // then draws that many cards": the counted cards are named as cards.
+    if let Some(compact) = describe_each_player_shuffle_hand_then_draw(for_players) {
         return Some(compact);
     }
     // "Each player may pay any amount of mana. Then each player creates a

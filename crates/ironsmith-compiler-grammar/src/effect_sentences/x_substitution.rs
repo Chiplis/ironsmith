@@ -243,7 +243,7 @@ impl XSubstitution<'_> {
                 self.replace_in_target(source)?;
                 self.replace_in_target(target)?;
             }
-            SubjectVerbActionAst::Stack(StackActionAst::CounterUnlessPays { target, cost }) => {
+            SubjectVerbActionAst::Stack(StackActionAst::CounterUnlessPays { target, cost, .. }) => {
                 self.replace_in_target(target)?;
                 self.replace_values_in_total_cost(cost)?;
             }

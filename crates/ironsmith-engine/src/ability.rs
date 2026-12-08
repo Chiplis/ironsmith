@@ -489,7 +489,7 @@ mod tests {
                 triggered
                     .trigger
                     .display()
-                    .contains("enters the battlefield")
+                    .contains("enters")
             );
         } else {
             panic!("Expected triggered ability");

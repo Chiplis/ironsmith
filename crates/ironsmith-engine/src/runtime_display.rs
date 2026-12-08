@@ -629,10 +629,21 @@ pub fn describe_value(value: &Value) -> String {
             "the number of {}",
             crate::static_abilities::pluralized_subject_text(filter)
         ),
-        Value::CountersOnSource(counter_type) => format!(
-            "the number of {} counters on this source",
-            counter_type.description()
+        // Distinct types, counted among a set of objects: "for each creature
+        // type among non-Borg creatures you control" reads its per-type unit
+        // from this (Jean-Luc, Mon Capitaine).
+        Value::CreatureTypesAmong(filter) => format!(
+            "the number of creature types among {}",
+            crate::static_abilities::pluralized_subject_text(filter)
         ),
+        Value::CardTypesAmong(filter) => format!(
+            "the number of card types among {}",
+            crate::static_abilities::pluralized_subject_text(filter)
+        ),
+        Value::CountersOnSource(counter_type) => format!(
+            "the number of {} counters on {this_src}",
+            counter_type.description()
+        , this_src = ironsmith_core::filter_model::this_src()),
         // The object carrying the ability is the spell that was cast.
         Value::ColorsOfManaSpentToCastThisSpell => {
             "the number of colors of mana spent to cast it".to_string()
@@ -662,25 +673,31 @@ pub fn describe_value(value: &Value) -> String {
         Value::ManaValueOf(spec) if source_object(spec) => "this object's mana value".to_string(),
         // "where X is equipped creature's power" (Glamdring): an object named
         // relative to this source carries its authored noun phrase.
-        Value::PowerOf(spec) if spec.source_reference_surface().is_some() => format!(
-            "{}'s power",
-            spec.source_reference_surface()
-                .map(|surface| surface.display_text())
-                .unwrap_or_default()
-        ),
-        Value::ToughnessOf(spec) if spec.source_reference_surface().is_some() => format!(
-            "{}'s toughness",
-            spec.source_reference_surface()
-                .map(|surface| surface.display_text())
-                .unwrap_or_default()
-        ),
-        Value::ManaValueOf(spec) if spec.source_reference_surface().is_some() => format!(
-            "{}'s mana value",
-            spec.source_reference_surface()
-                .map(|surface| surface.display_text())
-                .unwrap_or_default()
-        ),
+        Value::PowerOf(spec) if spec.source_reference_surface().is_some() => {
+            format!("{} power", source_reference_possessive(spec))
+        }
+        Value::ToughnessOf(spec) if spec.source_reference_surface().is_some() => {
+            format!("{} toughness", source_reference_possessive(spec))
+        }
+        Value::ManaValueOf(spec) if spec.source_reference_surface().is_some() => {
+            format!("{} mana value", source_reference_possessive(spec))
+        }
         _ => format!("{value:?}"),
+    }
+}
+
+/// The possessive of an object's authored reference surface: "equipped
+/// creature's", or "its" for an authored pronoun ("where X is its mana
+/// value", Hedron Matrix).
+fn source_reference_possessive(spec: &crate::target::ChooseSpec) -> String {
+    let text = spec
+        .source_reference_surface()
+        .map(|surface| surface.display_text())
+        .unwrap_or_default();
+    if text == "it" {
+        "its".to_string()
+    } else {
+        format!("{text}'s")
     }
 }
 
@@ -694,7 +711,7 @@ fn possessive_player(player: &PlayerFilter) -> &'static str {
         PlayerFilter::Opponent => "an opponent's",
         PlayerFilter::Any => "a player's",
         PlayerFilter::Active => "the active player's",
-        PlayerFilter::Defending => "the defending player's",
+        PlayerFilter::Defending => "defending player's",
         _ => "that player's",
     }
 }
@@ -715,6 +732,17 @@ pub fn describe_condition(condition: &Condition) -> String {
 }
 
 pub fn pluralize_noun_phrase_for_trigger(phrase: &str) -> String {
+    // Irregular creature-type plurals ("one or more Elves").
+    let (head, last) = phrase.rsplit_once(' ').map_or(("", phrase), |(head, last)| (head, last));
+    let irregular = match last {
+        "Elf" => Some("Elves"),
+        "Samurai" => Some("Samurai"),
+        "Fish" => Some("Fish"),
+        _ => None,
+    };
+    if let Some(plural) = irregular {
+        return if head.is_empty() { plural.to_string() } else { format!("{head} {plural}") };
+    }
     if phrase.ends_with('s') {
         phrase.to_string()
     } else if phrase.ends_with('x') || phrase.ends_with("ch") || phrase.ends_with("sh") {

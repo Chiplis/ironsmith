@@ -48,10 +48,17 @@ struct Ceremony {
     ceremony: Value,
     identities: Vec<Value>,
     shuffle_step_ms: f64,
+    owner_step_ms: f64,
     verify_ms: f64,
 }
 
-fn ceremony(deck_count: usize, seats: usize) -> Ceremony {
+/// Whether seat 0's genesis step seals its deck (private decklists): reveals
+/// then open through the seal table. Second CLI argument `sealed`.
+fn sealed_mode() -> bool {
+    std::env::args().nth(2).is_some_and(|arg| arg == "sealed")
+}
+
+fn ceremony(deck_count: usize, seats: usize, sealed: bool) -> Ceremony {
     let context = format!("consult-batch-benchmark-{deck_count}-{seats}");
     let identities: Vec<Value> = (0..seats)
         .map(|player| {
@@ -72,12 +79,22 @@ fn ceremony(deck_count: usize, seats: usize) -> Ceremony {
         .collect();
     let mut ceremony = json!({"deckCount":deck_count,"context":context,"keys":keys,"steps":[]});
     let mut step_ms = 0.0;
+    let mut owner_step_ms = 0.0;
     for player in 0..seats {
         let mut input = ceremony.clone();
         input["shuffler"] = json!(player);
         input["entropyHex"] = json!(format!("aa{player:02x}"));
+        if sealed && player == 0 {
+            let openings: Vec<Value> = (0..deck_count)
+                .map(|slot| json!({"slot": slot, "card": format!("Card {slot}"), "salt": format!("{slot:064x}")}))
+                .collect();
+            input["seal"] = json!({"openings": openings});
+        }
         let (step, ms) = run(Operation::BuildShuffleStep, deck_count, &input);
         step_ms += ms;
+        if player == 0 {
+            owner_step_ms = ms;
+        }
         ceremony["steps"].as_array_mut().unwrap().push(step);
     }
     let (_, verify_ms) = run(Operation::VerifyShuffle, deck_count, &ceremony);
@@ -85,6 +102,7 @@ fn ceremony(deck_count: usize, seats: usize) -> Ceremony {
         ceremony,
         identities,
         shuffle_step_ms: step_ms / seats as f64,
+        owner_step_ms,
         verify_ms,
     }
 }
@@ -121,16 +139,25 @@ struct Costs {
     reveal_one_ms: f64,
     token_all_ms: f64,
     reveal_all_ms: f64,
+    owner_step_ms: f64,
+    genesis_verify_ms: f64,
 }
 
 fn costs(deck_count: usize, seats: usize) -> Costs {
-    let setup = ceremony(deck_count, seats);
+    let setup = ceremony(deck_count, seats, sealed_mode());
     let (one, token_one_ms) = tokens(&setup, deck_count, &[0]);
     let reveal_one_ms = reveal(&setup, deck_count, &one, &[0]);
     let positions: Vec<usize> = (0..deck_count).collect();
     let (all, token_all_ms) = tokens(&setup, deck_count, &positions);
     let reveal_all_ms = reveal(&setup, deck_count, &all, &positions);
-    Costs { token_one_ms, reveal_one_ms, token_all_ms, reveal_all_ms }
+    Costs {
+        token_one_ms,
+        reveal_one_ms,
+        token_all_ms,
+        reveal_all_ms,
+        owner_step_ms: setup.owner_step_ms,
+        genesis_verify_ms: setup.verify_ms,
+    }
 }
 
 fn main() {
@@ -138,7 +165,10 @@ fn main() {
     let mut cost_cache: HashMap<(usize, usize), Costs> = HashMap::new();
     let mut shuffle_cache: HashMap<(usize, usize), (f64, f64)> = HashMap::new();
 
-    println!("Verified consultation: card by card vs batched peek (RTT {rtt_ms} ms)");
+    println!(
+        "Verified consultation: card by card vs batched peek (RTT {rtt_ms} ms{})",
+        if sealed_mode() { ", sealed owner deck" } else { "" }
+    );
     println!(
         "{:>7} {:>5} {:>9} {:>6} | {:>8} {:>11} | {:>8} {:>11} | {:>7}",
         "library", "seats", "revealed", "left", "actions", "card/card", "actions", "batched", "speedup"
@@ -160,7 +190,7 @@ fn main() {
                 let run_check = c.reveal_all_ms * revealed as f64 / library as f64;
                 let ceremony_ms = if left >= 2 {
                     let (step, verify) = *shuffle_cache.entry((left.max(2), seats)).or_insert_with(|| {
-                        let setup = ceremony(left.max(2), seats);
+                        let setup = ceremony(left.max(2), seats, false);
                         (setup.shuffle_step_ms, setup.verify_ms)
                     });
                     seats as f64 * step + (seats - 1) as f64 * rtt_ms + verify
@@ -184,8 +214,9 @@ fn main() {
     for key in keys {
         let c = &cost_cache[&key];
         println!(
-            "  library {:>3}, {} seats: 1 token {:.2}, reveal 1 {:.2}, all tokens {:.1}, reveal all {:.1}",
-            key.0, key.1, c.token_one_ms, c.reveal_one_ms, c.token_all_ms, c.reveal_all_ms
+            "  library {:>3}, {} seats: 1 token {:.2}, reveal 1 {:.2}, all tokens {:.1}, reveal all {:.1}; genesis owner step {:.1}, verify {:.1}",
+            key.0, key.1, c.token_one_ms, c.reveal_one_ms, c.token_all_ms, c.reveal_all_ms,
+            c.owner_step_ms, c.genesis_verify_ms
         );
     }
     let mut keys: Vec<_> = shuffle_cache.keys().copied().collect();

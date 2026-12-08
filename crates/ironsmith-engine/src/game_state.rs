@@ -9509,15 +9509,11 @@ impl GameState {
         // CR 701.24g: randomize the complement of the cards whose positions
         // belong to this same action. Internal staging of shuffled cards is
         // not a specified placement and never enters this set.
-        let before_order = self.player(player_id).unwrap().library.to_vec();
-        let retained_ids = retained.iter().map(|(_, id)| *id).collect::<HashSet<_>>();
-        self.player_mut(player_id).unwrap().library.retain(|id| !retained_ids.contains(id));
-        self.shuffle_player_library_random_part(player_id);
-        let state = self.player_mut(player_id).unwrap();
-        for (index, card) in retained { state.library.insert(index.min(state.library.len()), card); }
-        let after_order = state.library.to_vec();
-        if before_order.last() != after_order.last() { self.bump_library_top_revision(player_id); }
-        self.record_library_reorder(player_id, before_order, after_order, "simultaneous specified library positions retained during shuffle");
+        self.randomize_library_around_fixed_positions(
+            player_id,
+            &retained,
+            "simultaneous specified library positions retained during shuffle",
+        );
         // Reapply the authored placements in the already chosen order against
         // the completed library, including every newly shuffled arrival.
         for (card, position) in placements {
@@ -9529,6 +9525,65 @@ impl GameState {
             }
         }
         self.reconcile_library_top_identity();
+    }
+
+    /// Randomize every card of `player`'s library except `retained`, given as
+    /// (index from the bottom, card) in ascending index order; each retained
+    /// card ends at its exact index. The random part is one ordinary library
+    /// shuffle of the other cards (a jointly proven ziffle epoch in Verified
+    /// mode, which takes any set of ciphertexts, not only a contiguous run).
+    fn randomize_library_around_fixed_positions(
+        &mut self,
+        player_id: PlayerId,
+        retained: &[(usize, ObjectId)],
+        reason: &str,
+    ) {
+        let Some(before_order) = self.player(player_id).map(|player| player.library.to_vec()) else {
+            return;
+        };
+        let retained_ids = retained.iter().map(|(_, id)| *id).collect::<HashSet<_>>();
+        if let Some(state) = self.player_mut(player_id) {
+            state.library.retain(|id| !retained_ids.contains(id));
+        }
+        self.shuffle_player_library_random_part(player_id);
+        let Some(state) = self.player_mut(player_id) else {
+            return;
+        };
+        // Ascending indices: every lower retained card is already back in
+        // place when a card is inserted, so each lands at its own index.
+        for &(index, card) in retained {
+            state.library.insert(index.min(state.library.len()), card);
+        }
+        let after_order = state.library.to_vec();
+        if before_order.last() != after_order.last() {
+            self.bump_library_top_revision(player_id);
+        }
+        self.record_library_reorder(player_id, before_order, after_order, reason);
+    }
+
+    /// Randomize the cards of `player`'s library that are not in `retained`;
+    /// each retained card keeps its exact position. Retained cards may sit
+    /// anywhere, interleaved with the randomized ones.
+    pub(crate) fn shuffle_library_retaining_positions(
+        &mut self,
+        player: PlayerId,
+        retained: &[ObjectId],
+        reason: &str,
+    ) -> bool {
+        let Some(library) = self.player(player).map(|player| player.library.to_vec()) else {
+            return false;
+        };
+        let retained_at: Vec<(usize, ObjectId)> = library
+            .iter()
+            .copied()
+            .enumerate()
+            .filter(|(_, id)| retained.contains(id))
+            .collect();
+        let opened = self.open_simultaneous_action();
+        self.randomize_library_around_fixed_positions(player, &retained_at, reason);
+        self.close_simultaneous_action(opened);
+        self.reconcile_library_top_identity();
+        true
     }
 
     fn shuffle_player_library_random_part(&mut self, player_id: PlayerId) {

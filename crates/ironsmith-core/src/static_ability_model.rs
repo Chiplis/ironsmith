@@ -7764,7 +7764,7 @@ impl<
     pub fn source_loyalty_abilities_twice_each_turn() -> Self {
         Self::identified(
             StaticAbilityId::SourceLoyaltyAbilitiesTwiceEachTurn,
-            "this permanent's loyalty abilities twice each turn",
+            format!("{this_perm}'s loyalty abilities twice each turn", this_perm = crate::filter_model::this_perm()),
         )
     }
     pub fn power_up_abilities_additional_time() -> Self {
@@ -9262,7 +9262,7 @@ impl<
     pub fn prevent_all_damage_dealt_to_and_by_this_permanent() -> Self {
         Self {
             id: Some(StaticAbilityId::PreventAllDamageDealtToAndByThisPermanent),
-            label: "prevent all damage dealt to and dealt by this permanent".into(),
+            label: format!("prevent all damage dealt to and dealt by {this_perm}", this_perm = crate::filter_model::this_perm()).into(),
             payload: StaticAbilityPayload::None,
         }
     }
@@ -10978,10 +10978,10 @@ impl<
                 };
                 if count.has_surface_hint(ValueSurfaceHint::AdditionalEntryCounter) {
                     format!(
-                        "Enters the battlefield with an additional {counter_text} counter on it"
+                        "Enters with an additional {counter_text} counter on it"
                     )
                 } else {
-                    format!("Enters the battlefield with {article} {counter_text} counter on it")
+                    format!("Enters with {article} {counter_text} counter on it")
                 }
             }
             _ => "enters with counters value".to_string(),

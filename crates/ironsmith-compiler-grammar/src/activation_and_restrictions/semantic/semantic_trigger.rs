@@ -1953,7 +1953,8 @@ pub(super) fn parse_trigger_clause_lexed_unstacked(
                         player: crate::cards::builders::PlayerAst::Defending,
                     },
                 ),
-                surface: "the defending player is the monarch".to_string(),
+                // CR 506.2: rules text names defending player without an article.
+                surface: "defending player is the monarch".to_string(),
             });
         }
         if trigger_pattern_accepts(
@@ -7347,8 +7348,15 @@ pub(super) fn parse_trigger_clause_lexed_unstacked(
             let player = parse_possessive_clause_player_filter(words);
             let definite_surface = player == PlayerFilter::Any
                 && crate::word_primitives::sequence_occurs(words, &["the", "end", "step"]);
+            // "each player's end step": the Any-player end step named by its
+            // player (the antecedent of a later "that player").
+            let each_players_surface = player == PlayerFilter::Any
+                && (crate::word_primitives::sequence_occurs(words, &["each", "players"])
+                    || crate::word_primitives::sequence_occurs(words, &["each", "player"]));
             Ok(if definite_surface {
                 TriggerSpec::BeginningOfTheEndStep
+            } else if each_players_surface {
+                TriggerSpec::BeginningOfEachPlayersEndStep
             } else {
                 TriggerSpec::BeginningOfEndStep(player)
             })

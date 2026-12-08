@@ -492,8 +492,9 @@ pub(crate) fn describe_for_players_choose_then_sacrifice_chosen(
     {
         return None;
     }
-    let selection = describe_choose_selection(choose)
-        .replace(" that player controls", " they control");
+    let selection = ironsmith_core::filter_model::with_iterated_player_pronoun(|| {
+        describe_choose_selection(choose)
+    });
     let player_filter_text = describe_for_each_player_filter(&for_players.filter);
     let each_player = strip_leading_article(&player_filter_text);
     Some(format!(
@@ -554,8 +555,9 @@ pub(crate) fn describe_for_players_counter_on_chosen_sacrifice_rest(
     {
         return None;
     }
-    let selection = describe_choose_selection(choose)
-        .replace(" that player controls", " they control");
+    let selection = ironsmith_core::filter_model::with_iterated_player_pronoun(|| {
+        describe_choose_selection(choose)
+    });
     let counter = describe_counter_type(counters.counter_type);
     let player_filter_text = describe_for_each_player_filter(&for_players.filter);
     let each_player = strip_leading_article(&player_filter_text);
@@ -925,8 +927,9 @@ pub(super) fn describe_for_players_shuffle_reveal_permanents_put_rest_bottom(
 }
 
 pub(crate) fn describe_draw_for_each(draw: &crate::effects::DrawCardsEffect) -> Option<String> {
-    let player = describe_player_filter(&draw.player);
-    let verb = player_verb(&player, "draw", "draws");
+    // An instruction of yours whose subject is implied reads in the
+    // imperative ("If you would gain life, draw that many cards instead").
+    let lead = player_clause_lead(draw, &draw.player, "draw", "draws");
     // Integer division of a nonnegative distinct-type count is exactly one
     // card per complete group of N types. Keep the unit and filter visible.
     if let Value::DividedRoundedDown(inner, divisor) = draw.count.unhinted()
@@ -941,7 +944,7 @@ pub(crate) fn describe_draw_for_each(draw: &crate::effects::DrawCardsEffect) -> 
         };
         if let Some((unit, filter)) = basis {
             let count = number_word(*divisor).unwrap_or_else(|| divisor.to_string());
-            return Some(format!("{player} {verb} a card for every {count} {unit} among {}",
+            return Some(format!("{lead} a card for every {count} {unit} among {}",
                 describe_count_filter_value_subject(filter)));
         }
     }
@@ -954,29 +957,29 @@ pub(crate) fn describe_draw_for_each(draw: &crate::effects::DrawCardsEffect) -> 
             .is_some_and(|owner| player_filters_refer_to_same_player(&draw.player, owner))
     {
         return Some(format!(
-            "{player} {verb} cards equal to the number of cards in their hand"
+            "{lead} cards equal to the number of cards in their hand"
         ));
     }
     if let Some(equal_to) = describe_equal_to_card_action_count(&draw.count) {
-        return Some(format!("{player} {verb} {equal_to}"));
+        return Some(format!("{lead} {equal_to}"));
     }
     if let Some(dynamic_for_each) = describe_draw_count_for_each_phrase(&draw.count) {
-        return Some(format!("{player} {verb} {dynamic_for_each}"));
+        return Some(format!("{lead} {dynamic_for_each}"));
     }
     match &draw.count {
-        Value::SourcePower => Some(format!("{player} {verb} cards equal to its power")),
+        Value::SourcePower => Some(format!("{lead} cards equal to its power")),
         Value::PowerOf(spec) => {
             if let Some(basis) = describe_tagged_creature_power_count_basis(spec) {
-                Some(format!("{player} {verb} X cards, where X is {basis}"))
+                Some(format!("{lead} X cards, where X is {basis}"))
             } else {
                 Some(format!(
-                    "{player} {verb} cards equal to {}",
+                    "{lead} cards equal to {}",
                     describe_power_card_count_basis(spec)
                 ))
             }
         }
         Value::Count(filter) => Some(format!(
-            "{player} {verb} a card for each {}",
+            "{lead} a card for each {}",
             describe_for_each_filter(filter)
         )),
         Value::CreaturesDiedThisTurnControlledBy(controller) => {
@@ -990,15 +993,15 @@ pub(crate) fn describe_draw_for_each(draw: &crate::effects::DrawCardsEffect) -> 
                 ),
             };
             Some(format!(
-                "{player} {verb} a card for each creature that died {suffix}"
+                "{lead} a card for each creature that died {suffix}"
             ))
         }
         Value::SpellsCastThisTurn(spell_caster) => Some(format!(
-            "{player} {verb} a card for each {}",
+            "{lead} a card for each {}",
             describe_spells_cast_this_turn_each(spell_caster)
         )),
         Value::KickCount => Some(format!(
-            "{player} {verb} a card for each time this spell was kicked"
+            "{lead} a card for each time this spell was kicked"
         )),
         Value::SpellsCastThisTurnMatching {
             player: spell_caster,
@@ -1017,50 +1020,50 @@ pub(crate) fn describe_draw_for_each(draw: &crate::effects::DrawCardsEffect) -> 
                 ),
             };
             Some(format!(
-                "{player} {verb} a card for each {prefix}{base} {tail}"
+                "{lead} a card for each {prefix}{base} {tail}"
             ))
         }
         Value::PlayerCounters(counter_player, counter_type) => Some(format!(
-            "{player} {verb} a card for each {} counter {}",
+            "{lead} a card for each {} counter {}",
             describe_counter_type(*counter_type),
             describe_player_counter_holder(counter_player)
         )),
         Value::CountersOnSource(counter_type) => Some(format!(
-            "{player} {verb} a card for each {} counter on this permanent",
+            "{lead} a card for each {} counter on this permanent",
             describe_counter_type(*counter_type)
         )),
         Value::CountersOn(spec, Some(counter_type)) => Some(format!(
-            "{player} {verb} a card for each {} counter on {}",
+            "{lead} a card for each {} counter on {}",
             describe_counter_type(*counter_type),
             describe_choose_spec(spec)
         )),
         Value::CountersOn(spec, None) => Some(format!(
-            "{player} {verb} a card for each counter on {}",
+            "{lead} a card for each counter on {}",
             describe_choose_spec(spec)
         )),
         Value::BasicLandTypesAmong(filter) => Some(format!(
-            "{player} {verb} a card for each {}",
+            "{lead} a card for each {}",
             describe_basic_land_types_among(filter)
         )),
         Value::CreatureTypesAmong(filter) => Some(format!(
-            "{player} {verb} a card for each creature type among {}",
+            "{lead} a card for each creature type among {}",
             describe_count_filter_value_subject(filter)
         )),
         Value::SubtypesAmong { family, filter } => Some(format!(
-            "{player} {verb} a card for each {} among {}",
+            "{lead} a card for each {} among {}",
             ironsmith_core::DistinctCharacteristic::Subtypes(*family).singular_phrase(),
             describe_count_filter_value_subject(filter)
         )),
         Value::CardTypesAmong(filter) => Some(format!(
-            "{player} {verb} a card for each card type among {}",
+            "{lead} a card for each card type among {}",
             describe_count_filter_value_subject(filter)
         )),
         Value::PermanentTypesAmong(filter) => Some(format!(
-            "{player} {verb} a card for each permanent type among {}",
+            "{lead} a card for each permanent type among {}",
             describe_count_filter_value_subject(filter)
         )),
         Value::ColorsAmong(filter) => Some(format!(
-            "{player} {verb} a card for each {}",
+            "{lead} a card for each {}",
             describe_colors_among(filter)
         )),
         _ => None,
@@ -1171,7 +1174,7 @@ pub(super) fn describe_dynamic_counter_basis(spec: &ChooseSpec, attribute: &str)
         return format!("the sacrificed {}'s {attribute}", kind.noun());
     }
     if let Some(surface) = spec.source_reference_surface() {
-        return format!("{}'s {attribute}", surface.display_text());
+        return format!("{} {attribute}", possessive_object_subject(&surface.display_text()));
     }
     // A consult match is a revealed card even when the lowering wraps its
     // helper tag in a target-like ChooseSpec for the follow-up effect. Check
@@ -1425,9 +1428,10 @@ pub(crate) fn describe_create_for_each_count(value: &Value) -> Option<String> {
         {
             Some(describe_prior_effect_metric_basis(query, false))
         }
-        Value::BasicLandTypesAmong(filter) => Some(
-            describe_basic_land_types_among(filter).replace("basic land types", "basic land type"),
-        ),
+        Value::BasicLandTypesAmong(filter) => Some(format!(
+            "basic land type among {}",
+            describe_basic_land_type_scope(filter)
+        )),
         Value::CreatureTypesAmong(filter) => Some(format!(
             "creature type among {}",
             describe_count_filter_value_subject(filter)
@@ -1490,7 +1494,9 @@ pub(crate) fn describe_create_for_each_count(value: &Value) -> Option<String> {
             }
             let bound = ironsmith_core::cardinal_word(offset.unsigned_abs())
                 .unwrap_or_else(|| (-*offset).to_string());
-            let basis = describe_for_each_count_filter(filter).replace("that player's ", "their ");
+            let basis = ironsmith_core::filter_model::with_iterated_player_pronoun(|| {
+                describe_for_each_count_filter(filter)
+            });
             Some(match basis.split_once(" in ") {
                 Some((noun, location)) => format!("{noun} fewer than {bound} in {location}"),
                 None => format!("{basis} fewer than {bound}"),
@@ -1901,6 +1907,11 @@ pub(super) fn split_token_ability_sentence(token_phrase: &str) -> (&str, Option<
     if let Some((head, tail)) = token_phrase.split_once(". They gain ") {
         return (head, Some(format!(". They gain {tail}")));
     }
+    for lead in PLURAL_TOKEN_ABILITY_LEADS {
+        if let Some((head, tail)) = token_phrase.split_once(lead) {
+            return (head, Some(format!("{lead}{tail}")));
+        }
+    }
     (token_phrase, None)
 }
 
@@ -1921,31 +1932,6 @@ pub(super) fn normalize_dynamic_equal_pt_token_phrase(
         return None;
     }
     Some((format!("X/X {rest}"), left.to_string()))
-}
-
-pub(super) fn normalize_dynamic_equal_pt_create_text(text: &str) -> Option<String> {
-    if let Some((subject, token_main)) = text.split_once(" creates ") {
-        let (token_main, where_x) = normalize_dynamic_equal_pt_token_phrase(token_main)?;
-        return Some(format!(
-            "{subject} creates {}, where X is {where_x}",
-            with_indefinite_article(&token_main)
-        ));
-    }
-    if let Some(token_main) = text.strip_prefix("Create ") {
-        let (token_main, where_x) = normalize_dynamic_equal_pt_token_phrase(token_main)?;
-        return Some(format!(
-            "Create {}, where X is {where_x}",
-            with_indefinite_article(&token_main)
-        ));
-    }
-    if let Some(token_main) = text.strip_prefix("create ") {
-        let (token_main, where_x) = normalize_dynamic_equal_pt_token_phrase(token_main)?;
-        return Some(format!(
-            "create {}, where X is {where_x}",
-            with_indefinite_article(&token_main)
-        ));
-    }
-    None
 }
 
 pub(super) fn singular_token_phrase_with_article(token_main: &str) -> String {
@@ -5210,7 +5196,11 @@ pub(super) fn describe_exile_top_clause(
             let word = small_number_word(count_u32).unwrap_or_else(|| n.to_string());
             (format!("{word} "), "cards")
         };
-        format!("Exile the top {count_text}{noun} of {owner} library{face_down}")
+        if super::library_named_by_prior_clause() {
+            format!("Exile the top {count_text}{noun}{face_down}")
+        } else {
+            format!("Exile the top {count_text}{noun} of {owner} library{face_down}")
+        }
     } else if let Value::Add(left, right) = exile_top.count.unhinted()
         && matches!(left.unhinted(), Value::CardsInLibrary(player) if *player == exile_top.player)
         && let Value::Fixed(offset) = right.unhinted()
@@ -5248,8 +5238,13 @@ pub(super) fn describe_exile_top_clause(
             format!("Exile the top X cards of {owner} library{face_down}, where X is {value_text}")
         }
     };
+    // The library owner as actor names a third party ("target player
+    // exiles the top card of their library"); your own action stays an
+    // imperative ("Exile the top card of your library").
     let exile_clause =
-        if exile_top.surface == Some(ironsmith_core::ExileTopLibrarySurface::LibraryOwnerAsActor) {
+        if exile_top.surface == Some(ironsmith_core::ExileTopLibrarySurface::LibraryOwnerAsActor)
+            && exile_top.player != PlayerFilter::You
+        {
             let actor = capitalize_first(&describe_player_filter(&exile_top.player));
             let owner_library = format!("{owner} library");
             let pronoun_library = if exile_top.player == PlayerFilter::You {
@@ -6327,11 +6322,13 @@ pub(crate) fn describe_choose_filter_from_looked_cards(
         }
     }
     card_desc = normalize_looked_card_filter_description(&base_filter, &card_desc);
-    if let Some(rest) = card_desc.strip_prefix("card ") {
-        card_desc = format!("{rest} card");
-    }
-    if !card_desc.contains(" card") {
-        card_desc = format!("{card_desc} card");
+    if !looked_card_clause_follows_noun(&base_filter) {
+        if let Some(rest) = card_desc.strip_prefix("card ") {
+            card_desc = format!("{rest} card");
+        }
+        if !card_desc.contains(" card") {
+            card_desc = format!("{card_desc} card");
+        }
     }
 
     Some(format!(
@@ -6438,11 +6435,13 @@ pub(super) fn describe_counted_choose_filter_from_looked_cards(
             }
         }
         card_desc = normalize_looked_card_filter_description(&base_filter, &card_desc);
-        if let Some(rest) = card_desc.strip_prefix("card ") {
-            card_desc = format!("{rest} card");
-        }
-        if !card_desc.contains(" card") {
-            card_desc = format!("{card_desc} card");
+        if !looked_card_clause_follows_noun(&base_filter) {
+            if let Some(rest) = card_desc.strip_prefix("card ") {
+                card_desc = format!("{rest} card");
+            }
+            if !card_desc.contains(" card") {
+                card_desc = format!("{card_desc} card");
+            }
         }
         strip_leading_article(&card_desc).to_string()
     };
@@ -6530,11 +6529,13 @@ pub(super) fn describe_any_number_filter_from_looked_cards(
         }
     }
     card_desc = normalize_looked_card_filter_description(&base_filter, &card_desc);
-    if let Some(rest) = card_desc.strip_prefix("card ") {
-        card_desc = format!("{rest} card");
-    }
-    if !card_desc.contains(" card") {
-        card_desc = format!("{card_desc} card");
+    if !looked_card_clause_follows_noun(&base_filter) {
+        if let Some(rest) = card_desc.strip_prefix("card ") {
+            card_desc = format!("{rest} card");
+        }
+        if !card_desc.contains(" card") {
+            card_desc = format!("{card_desc} card");
+        }
     }
     Some(format!(
         "{}{}",
@@ -6597,11 +6598,13 @@ pub(super) fn describe_choose_filter_from_looked_cards_with_ignored_tags(
         }
     }
     card_desc = normalize_looked_card_filter_description(&base_filter, &card_desc);
-    if let Some(rest) = card_desc.strip_prefix("card ") {
-        card_desc = format!("{rest} card");
-    }
-    if !card_desc.contains(" card") {
-        card_desc = format!("{card_desc} card");
+    if !looked_card_clause_follows_noun(&base_filter) {
+        if let Some(rest) = card_desc.strip_prefix("card ") {
+            card_desc = format!("{rest} card");
+        }
+        if !card_desc.contains(" card") {
+            card_desc = format!("{card_desc} card");
+        }
     }
 
     Some(format!(
@@ -6682,4 +6685,12 @@ pub(super) fn describe_hand_reveal_and_same_actor_exile(effects: &[Effect]) -> O
         ));
     }
     None
+}
+
+/// The filter's description already places its qualifier after the noun
+/// ("card that's exactly two colors", Guildpact Paragon; "a card with a
+/// kicker ability", Coralhelm Chronicler), so the looked-card noun stays
+/// first.
+fn looked_card_clause_follows_noun(filter: &ObjectFilter) -> bool {
+    filter.exactly_two_colors.is_some() || filter.has_keyword_ability_noun_surface()
 }

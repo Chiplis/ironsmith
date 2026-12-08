@@ -171,8 +171,9 @@ fn choose_one_then_tap_rest(for_players: &crate::effects::ForPlayersEffect) -> O
     {
         return None;
     }
-    let selection = describe_choose_selection(choose)
-        .replace(" that player controls", " they control");
+    let selection = ironsmith_core::filter_model::with_iterated_player_pronoun(|| {
+        describe_choose_selection(choose)
+    });
     Some(format!("chooses {selection}, then taps the rest"))
 }
 

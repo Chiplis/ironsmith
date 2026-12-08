@@ -1962,10 +1962,12 @@ fn pre_rule_permission_payment_followup(
     if !life && mode.is_none() {
         return Ok(None);
     }
+    // "mana of any type can be spent to cast it": the passive voice.
+    let mode = mode.map(|mode| (mode, tail.first() == Some(&"mana")));
     fn annotate(
         effect: &mut EffectAst,
         life: bool,
-        mode: Option<ironsmith_core::value_model::ManaSpendMode>,
+        mode: Option<(ironsmith_core::value_model::ManaSpendMode, bool)>,
         rider: &mut Option<EffectAst>,
     ) -> bool {
         if life {
@@ -2002,11 +2004,11 @@ fn pre_rule_permission_payment_followup(
                 _ => None,
             };
             if let Some((spending, surface)) = parts {
-                if let Some(mode) = mode {
+                if let Some((mode, passive)) = mode {
                     *spending = mode;
-                    surface
-                        .get_or_insert_with(Default::default)
-                        .mana_spend_followup = true;
+                    let surface = surface.get_or_insert_with(Default::default);
+                    surface.mana_spend_followup = true;
+                    surface.mana_spend_passive = passive;
                 }
                 return true;
             }

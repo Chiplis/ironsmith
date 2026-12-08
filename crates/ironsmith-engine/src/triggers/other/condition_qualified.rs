@@ -109,6 +109,26 @@ impl TriggerMatcher for ConditionQualifiedTrigger {
         } else {
             self.surface.trim().to_string()
         };
+        // "Whenever a spell or ability you control counters a spell" (Baral,
+        // Chief of Compliance): the causing controller is the subject of the
+        // active verb.
+        if let Some(countered) = self.trigger.downcast_ref::<crate::triggers::SpellCounteredTrigger>()
+            && countered.filter.is_none()
+            && countered.controller == crate::target::PlayerFilter::Any
+            && let Condition::TriggeringEventCausedBy {
+                controller,
+                effect_like_only: true,
+            } = &self.condition
+        {
+            let agent = match controller {
+                crate::target::PlayerFilter::You => Some("you control"),
+                crate::target::PlayerFilter::Opponent => Some("an opponent controls"),
+                _ => None,
+            };
+            if let Some(agent) = agent {
+                return format!("Whenever a spell or ability {agent} counters a spell");
+            }
+        }
         // "At the beginning of your first upkeep": the qualification is part
         // of the step's own name, so the surface is the whole event clause.
         if let Some(rest) = condition.strip_prefix("at the beginning of ") {

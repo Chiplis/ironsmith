@@ -729,6 +729,7 @@ fn describe_next_turn_upkeep_delayed_instruction(
     {
         let draw_text = delayed_text
             .strip_prefix("you draw ")
+            .or_else(|| delayed_text.strip_prefix("draw "))
             .map(|remainder| format!("Draw {remainder}"))
             .unwrap_or_else(|| capitalize_first(delayed_text));
         return format!("{draw_text} at the beginning of the next turn's upkeep");
@@ -1238,6 +1239,21 @@ fn fold_token_copy_pt_types_keyword(clauses: &[String]) -> Option<String> {
         return None;
     }
     Some(format!("it's a {pt} {descriptor} with {keyword}{ADDITION}"))
+}
+
+/// The mana an `AddManaEffect` adds: its symbols, or a counted symbol for a
+/// long run of one symbol ("six {R}").
+pub(super) fn describe_add_mana_symbols(add_mana: &crate::effects::AddManaEffect) -> String {
+    if add_mana.mana.len() >= 6 && add_mana.mana.iter().all(|symbol| symbol == &add_mana.mana[0]) {
+        let count = add_mana.mana.len() as i32;
+        format!(
+            "{} {}",
+            number_word(count).unwrap_or_else(|| count.to_string()),
+            describe_mana_symbol(add_mana.mana[0])
+        )
+    } else {
+        add_mana.mana.iter().copied().map(describe_mana_symbol).collect::<Vec<_>>().join("")
+    }
 }
 
 pub(crate) fn describe_effect_impl(effect: &Effect) -> String {
@@ -7589,22 +7605,34 @@ pub(crate) fn describe_for_each_player_who_does_player_protection(
 /// "An opponent chooses one — • You put a +1/+1 counter on each creature you
 /// control and gain 4 life." (Misfortune): a two-member coordinated mode whose
 /// trailing action is the controller's own life gain.
-pub(super) fn mode_trails_with_your_life_gain(effects: &[Effect]) -> bool {
+pub(super) fn mode_trailing_your_life_gain(
+    effects: &[Effect],
+) -> Option<(&Effect, &crate::effects::GainLifeEffect)> {
     let [effect] = effects else {
-        return false;
+        return None;
     };
-    let Some(sequence) =
-        structural_unwrap_render_wrappers(effect).downcast_ref::<crate::effects::SequenceEffect>()
-    else {
-        return false;
-    };
+    let sequence = structural_unwrap_render_wrappers(effect)
+        .downcast_ref::<crate::effects::SequenceEffect>()?;
     if sequence.surface != ironsmith_core::SequenceSurface::Coordinated {
-        return false;
+        return None;
     }
-    let [_, last] = sequence.effects.as_slice() else {
-        return false;
+    let [lead, last] = sequence.effects.as_slice() else {
+        return None;
     };
-    structural_unwrap_render_wrappers(last)
+    let gain = structural_unwrap_render_wrappers(last)
         .downcast_ref::<crate::effects::GainLifeEffect>()
-        .is_some_and(|gain| matches!(gain.player.unhinted(), ChooseSpec::Player(PlayerFilter::You)))
+        .filter(|gain| matches!(gain.player.unhinted(), ChooseSpec::Player(PlayerFilter::You)))?;
+    Some((lead, gain))
+}
+
+/// Render `render` with the chosen player as "that player" when `active`.
+pub(super) fn with_chosen_player_as_that_player_if(
+    active: bool,
+    render: impl FnOnce() -> String,
+) -> String {
+    if active {
+        ironsmith_core::filter_model::with_chosen_player_as_that_player(render)
+    } else {
+        render()
+    }
 }

@@ -1921,6 +1921,7 @@ pub(super) fn try_apply_without_clause_tail(
         for constraint in constraints {
             apply_filter_keyword_constraint(filter, constraint, true);
         }
+        filter.set_without_keyword_list_surface(true);
         return Some(consumed);
     }
     if let Some((constraint, consumed)) = parse_filter_keyword_constraint_words(words) {
@@ -2109,7 +2110,7 @@ fn source_reference_prefix_surface(
                         prefix_len,
                     )?;
                     crate::target::SourceReferenceSurface::ThisPermanentType(
-                        crate::lexer::render_token_slice(&segment_tokens[..token_len])
+                        super::render_display_token_slice(&segment_tokens[..token_len])
                             .trim()
                             .to_string(),
                     )

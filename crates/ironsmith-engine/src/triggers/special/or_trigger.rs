@@ -332,6 +332,23 @@ impl OrTrigger {
             && second.downcast_ref::<ThisAttacksTrigger>().is_some()
         {
             "blocks or attacks"
+        } else if let (Some(attacks), Some(_)) = (
+            first.downcast_ref::<AttacksTrigger>(),
+            second.downcast_ref::<ThisBlocksTrigger>(),
+        ) {
+            // "Whenever Ashcoat attacks or blocks": a named source attack
+            // paired with the source's own block shares one subject.
+            if !attacks.filter.is_source_only()
+                || attacks.one_or_more
+                || attacks.min_total_attackers != 1
+                || attacks.max_total_attackers.is_some()
+            {
+                return None;
+            }
+            return Some(format!(
+                "Whenever {} attacks or blocks",
+                combat_pair_subject(&attacks.filter)
+            ));
         } else if let (Some(attacks), Some(blocks)) = (
             first.downcast_ref::<AttacksTrigger>(),
             second.downcast_ref::<BlocksTrigger>(),
@@ -582,7 +599,7 @@ impl OrTrigger {
             let display = explicit_other.display();
             let other_subject = display
                 .strip_prefix("Whenever one or more ")?
-                .strip_suffix(" enter the battlefield")?;
+                .strip_suffix(" enter")?;
             return Some(format!(
                 "Whenever {this_subject} and/or one or more other {other_subject} enter"
             ));
@@ -2329,7 +2346,7 @@ mod tests {
         );
 
         let display = trigger.display();
-        assert!(display.contains("enters the battlefield"));
+        assert!(display.contains("enters"));
         assert!(display.contains("or"));
         assert!(display.contains("deals combat damage"));
     }
@@ -2355,7 +2372,7 @@ mod tests {
         let trigger = OrTrigger::new(vec![Trigger::this_enters_battlefield()]);
         assert_eq!(
             trigger.display(),
-            "When this permanent enters the battlefield"
+            "When this permanent enters"
         );
     }
 }

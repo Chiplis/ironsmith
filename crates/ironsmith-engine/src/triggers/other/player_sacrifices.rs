@@ -132,7 +132,11 @@ impl TriggerMatcher for PlayerSacrificesTrigger {
                 )
             )
         } else {
-            with_indefinite_article(&self.filter.description())
+            if self.filter.source {
+                self.filter.description()
+            } else {
+                with_indefinite_article(&self.filter.description())
+            }
         };
         format!("Whenever {player_text} {subject}")
     }

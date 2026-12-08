@@ -157,10 +157,18 @@ impl TriggerMatcher for DiesDamagedByFilteredSourceThisTurnTrigger {
     }
 
     fn display(&self) -> String {
-        let victim = with_indefinite_article(&self.victim.description());
+        let victim = if self.victim.source {
+            self.victim.description()
+        } else {
+            with_indefinite_article(&self.victim.description())
+        };
         let mut source_filter = self.damager_filter.clone();
         source_filter.zone = None;
-        let damager = with_indefinite_article(&source_filter.description())
+        let damager = (if source_filter.source {
+            source_filter.description()
+        } else {
+            with_indefinite_article(&source_filter.description())
+        })
             .replace(" you control", " you controlled")
             .replace(" an opponent controls", " an opponent controlled");
         format!("Whenever {victim} dealt damage this turn by {damager} dies")

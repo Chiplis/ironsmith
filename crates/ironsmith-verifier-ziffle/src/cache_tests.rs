@@ -39,12 +39,14 @@ fn fixture() -> Fixture {
             steps: input.steps.clone(),
             shuffler,
             entropy_hex: format!("feedface{shuffler:02x}"),
+            seal: None,
         })
         .unwrap();
         input.steps.push(ZiffleShuffleStepInput {
             shuffler,
             deck_hex: step.deck_hex,
             proof_hex: step.proof_hex,
+            seal: step.seal,
         });
     }
     Fixture { input, secrets }
@@ -213,6 +215,7 @@ fn cached_prefixes_still_require_all_final_steps_and_the_expected_shuffler() {
             steps: prefix.steps,
             shuffler: 1,
             entropy_hex: "deadbeef".into(),
+            seal: None,
         })
         .is_err()
     );

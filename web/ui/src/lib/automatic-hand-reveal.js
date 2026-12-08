@@ -55,3 +55,24 @@ export function verifiedConsultPeekCommand(state) {
   const yes = (decision.options || []).find(option => option.index === 1 && option.legal !== false);
   return yes ? { type: 'select_options', option_indices: [1] } : null;
 }
+
+// An optional owner reveal every peer asks only because the owner's cards are
+// private (closed decklists: Miracle, hand-event casts, Splice). When the
+// owner's engine knows no candidate could qualify, the only useful answer is
+// "reveal nothing", so the owner client sends it without asking. Every peer
+// asks the same question either way; only the owner's answer is quicker.
+export function privateGateDeclineCommand(state) {
+  const decision = state?.decision;
+  if (state?.game_over || decision?.kind !== 'select_objects'
+      || decision.reveal_policy !== 'public'
+      || state?.perspective == null || decision.player == null
+      || String(decision.player) !== String(state.perspective)
+      || Number(decision.min ?? 0) !== 0) return null;
+  const candidates = decision.candidates || [];
+  const gated = decision.private_gate != null
+    && Array.isArray(decision.private_gate_qualifying)
+    && decision.private_gate_qualifying.length === 0;
+  // A Splice offer whose owner holds no splice card lists nothing here.
+  const empty = candidates.length === 0;
+  return gated || empty ? { type: 'select_objects', object_ids: [] } : null;
+}

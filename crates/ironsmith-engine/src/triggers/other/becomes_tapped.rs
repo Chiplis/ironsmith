@@ -20,7 +20,7 @@ impl TriggerMatcher for BecomesTappedTrigger {
     }
 
     fn display(&self) -> String {
-        "Whenever this permanent becomes tapped".to_string()
+        format!("Whenever {this_perm} becomes tapped", this_perm = ironsmith_core::filter_model::this_perm()).to_string()
     }
 }
 

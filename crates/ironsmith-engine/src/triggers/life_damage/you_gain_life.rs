@@ -98,7 +98,11 @@ impl TriggerMatcher for YouGainLifeTrigger {
         if let Some(cause_filter) = &self.cause_filter {
             format!(
                 "Whenever {} causes you to gain life",
-                with_indefinite_article(&cause_filter.description())
+                if cause_filter.source {
+                    cause_filter.description()
+                } else {
+                    with_indefinite_article(&cause_filter.description())
+                }
             )
         } else if let Some(during_turn) = &self.during_turn {
             let suffix = match during_turn {

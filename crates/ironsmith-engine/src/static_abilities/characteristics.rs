@@ -124,7 +124,7 @@ impl StaticAbilityKind for CharacteristicDefiningPT {
 
     fn display(&self) -> String {
         let describe_characteristic_value = |value: &Value| {
-            describe_value(value).replace(" counters on this source", " counters on it")
+            describe_value(value).replace(&format!(" counters on {}", ironsmith_core::filter_model::this_src()), " counters on it")
         };
         if self.power.unhinted() == self.toughness.unhinted() {
             format!(

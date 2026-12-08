@@ -103,7 +103,7 @@ pub use references::LeafPlayerReference;
 pub use references::parse_player_reference_complete;
 pub use source_references::{
     LeafSourceAnaphor, parse_leaf_source_anaphor_words, parse_leaf_this_source_reference_words,
-    strip_leaf_source_possessive_suffix,
+    printed_this_source_noun, strip_leaf_source_possessive_suffix,
 };
 pub use source_references::{
     LeafSourceReferenceAlias, parse_leaf_source_reference_alias_words,

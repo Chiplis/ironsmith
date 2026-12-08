@@ -665,10 +665,7 @@
                     };
                     // Inside the for-each the shared-type constraint points at
                     // the iterated object, which the oracle names "it".
-                    let selection = selection.replace(
-                        "shares a card type with that object",
-                        "shares a card type with it",
-                    );
+                    let selection = selection.to_string();
                     text.push_str(&format!(
                         ". For each {noun} exiled this way, its controller reveals cards from the top of their library until they reveal {}, puts that card onto the battlefield, then shuffles",
                         with_indefinite_article(&selection)
@@ -3953,6 +3950,26 @@
                     Condition::TaggedObjectMatchedLastKnown(..) => true,
                     _ => false,
                 });
+            // "Reveal the top card of your library. If it's a land card,
+            // ..." classifies the object the preceding clause introduced;
+            // "If it's your combat phase, ..." reads the current game state.
+            // Neither is a later step.
+            fn classifies_tagged_object(condition: &Condition) -> bool {
+                match condition {
+                    // A keyword test per discarded card ("Then if it has
+                    // flying, ...", Indominus Rex) stays a sequence of steps.
+                    Condition::TaggedObjectMatches(_, filter) => filter.static_abilities.is_empty(),
+                    Condition::FirstEndStepOfTurn
+                    | Condition::SourceControllersCombatPhase => true,
+                    Condition::Or(left, right) => {
+                        classifies_tagged_object(left) && classifies_tagged_object(right)
+                    }
+                    _ => false,
+                }
+            }
+            let is_tagged_classification_followup = filtered[idx]
+                .downcast_ref::<crate::effects::ConditionalEffect>()
+                .is_some_and(|conditional| classifies_tagged_object(&conditional.condition));
             // An immediate cast of each selected card and its same-set
             // replacement are parallel instructions about those spells.
             // "Then if" would imply a later conditional action instead of
@@ -4018,6 +4035,7 @@
                 && rendered.starts_with("If ")
                 && !is_number_choice_result_followup
                 && !is_coin_result_followup
+                && !is_tagged_classification_followup
                 && !is_your_turn_followup
                 && !is_battlefield_move_result_followup
                 && !is_prior_result_followup
@@ -4029,6 +4047,13 @@
                     let tail = lowercase_first(&rendered[comma_idx + 2..]);
                     rendered = format!("{}, {tail}", &rendered[..comma_idx]);
                 }
+            } else if !parts.is_empty()
+                && is_tagged_classification_followup
+                && rendered.starts_with("If ")
+                && let Some(comma_idx) = rendered.find(", ")
+            {
+                let tail = lowercase_first(&rendered[comma_idx + 2..]);
+                rendered = format!("{}, {tail}", &rendered[..comma_idx]);
             }
             parts.push(rendered);
         }

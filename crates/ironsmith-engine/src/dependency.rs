@@ -2427,7 +2427,7 @@ pub(crate) fn condition_could_be_affected_by(
         C::YouControlMoreCreaturesThanTargetSpellController => types_affected,
 
         // Conditions that read power or toughness.
-        C::SourcePowerAtLeast(_)
+        C::SourcePowerAtLeast(..)
         | C::TargetHasGreatestPowerAmongCreatures
         | C::ControlCreaturesTotalPowerAtLeast(_) => pt_affected || types_affected,
         C::TargetManaValueLteColorsSpentToCastThisSpell => {

@@ -171,7 +171,7 @@ fn this_source_parser_preserves_canonical_surface_rules() {
         (&["this"][..], "this"),
         (&["thiss"][..], "this"),
         (&["this", "creatures"][..], "this creature"),
-        (&["this", "goblins"][..], "this goblin"),
+        (&["this", "goblins"][..], "this Goblin"),
         (&["this", "of", "those", "cards"][..], "this of those cards"),
     ] {
         assert_eq!(

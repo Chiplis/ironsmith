@@ -712,7 +712,7 @@ pub(crate) fn rewrite_condition_words(condition: &Condition, change: TextChange)
         | Condition::SourceHasDealtCombatDamageSinceEntered
         | Condition::SourceIsHarnessed | Condition::SourceIsPrepared | Condition::SourceIsRenowned | Condition::SourceIsFaceDown
         | Condition::SourceHasNoCounter(_) | Condition::SourceHasCounterAtLeast { .. }
-        | Condition::SourceHasCountersAtLeast(_) | Condition::SourcePowerAtLeast(_)
+        | Condition::SourceHasCountersAtLeast(_) | Condition::SourcePowerAtLeast(..)
         | Condition::SourceDealtCombatDamageToPlayerThisTurn | Condition::ManaSpentToCastThisSpellAtLeast { .. }
         | Condition::SnowManaOfAnySpellColorSpentToCastThisSpell | Condition::TriggeringSpellSnowManaOfAnySpellColorSpentToCast
         | Condition::SameColorManaSpentToCastThisSpellAtLeast(_) | Condition::ColorsOfManaSpentToCastThisSpellOrMore(_)

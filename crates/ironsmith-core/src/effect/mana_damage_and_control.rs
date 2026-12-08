@@ -188,6 +188,22 @@ impl PayEnergyEffect {
             player,
         }
     }
+
+    /// The energy you pay, as printed: "{E}{E}", or "six {E}" past five.
+    pub fn paid_energy_surface(&self) -> Option<String> {
+        if !matches!(self.player, ChooseSpec::Player(PlayerFilter::You)) {
+            return None;
+        }
+        let Value::Fixed(amount) = self.amount else { return None };
+        if amount > 5 {
+            let amount_text = u32::try_from(amount)
+                .ok()
+                .and_then(crate::cardinal_word)
+                .unwrap_or_else(|| amount.to_string());
+            return Some(format!("{amount_text} {{E}}"));
+        }
+        Some((0..amount.max(0)).map(|_| "{E}").collect())
+    }
 }
 
 /// A fixed life payment made by a player while an effect resolves.

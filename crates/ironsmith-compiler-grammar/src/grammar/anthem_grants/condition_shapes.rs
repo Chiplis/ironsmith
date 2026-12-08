@@ -100,6 +100,8 @@ pub enum ExistentialConditionTail<'a> {
 pub struct ExistentialConditionShape<'a> {
     pub comparison: Comparison,
     pub tail: ExistentialConditionTail<'a>,
+    /// Oracle contracted the head: "there's a Lesson card in your graveyard".
+    pub contracted: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -300,6 +302,9 @@ pub fn parse_existential_condition_shape(
         return Ok(None);
     };
     let quantity = parse_condition_quantity_prefix(quantified, singular, true).ok_or(())?;
+    let contracted = tokens
+        .first()
+        .is_some_and(|token| token.is_any_word(&["there's", "theres"]));
 
     if quantity.consumed > 0
         && let Some(threshold) = comparison_to_at_least_threshold(quantity.comparison, true)
@@ -308,6 +313,7 @@ pub fn parse_existential_condition_shape(
         return Ok(Some(ExistentialConditionShape {
             comparison: quantity.comparison,
             tail: ExistentialConditionTail::CardTypesInYourGraveyard { threshold },
+            contracted,
         }));
     }
 
@@ -344,6 +350,7 @@ pub fn parse_existential_condition_shape(
     Ok(Some(ExistentialConditionShape {
         comparison: quantity.comparison,
         tail,
+        contracted,
     }))
 }
 

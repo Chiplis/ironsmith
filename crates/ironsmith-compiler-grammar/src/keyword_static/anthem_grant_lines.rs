@@ -4035,7 +4035,7 @@ pub fn parse_static_condition_clause(
             return Ok(PredicateAst::Not(Box::new(condition)));
         }
     }
-    let display = clause_words.join(" ");
+    let display = crate::grammar::filters::source_noun_case_display(&clause_words);
     if let Some(condition) = toughness_assignment::attached_axis_condition(&tokens) {
         return Ok(condition);
     }
@@ -4370,6 +4370,7 @@ pub fn parse_static_condition_clause(
                             ))
                         })?;
                     filter.other |= other;
+                    filter.set_contracted_existential_surface(shape.contracted);
                     return Ok(PredicateAst::CountComparison {
                         count: AnthemCountExpression::MatchingFilter(filter),
                         comparison: shape.comparison,

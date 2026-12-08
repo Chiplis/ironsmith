@@ -94,7 +94,7 @@ fn comma_then_source_and_plural_cost_set_exile_stays_one_instruction() {
 
     assert_eq!(
         describe_effect(&Effect::new(sequence)),
-        "You draw a card, then exile this artifact and those creature cards"
+        "Draw a card, then exile this artifact and those creature cards"
     );
 }
 

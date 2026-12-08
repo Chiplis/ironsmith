@@ -17,7 +17,7 @@ fn until_controller_next_turn_delayed_triggers_render_as_duration_scoped_rules()
     .until_controller_next_turn();
     assert_eq!(
         describe_effect(&Effect::new(tamiyo)),
-        "Until your next turn, whenever either of those creatures deals combat damage, you draw a card"
+        "Until your next turn, whenever either of those creatures deals combat damage, draw a card"
     );
 
     let dont_move = crate::effects::ScheduleDelayedTriggerEffect::new(
@@ -69,7 +69,7 @@ fn leading_end_of_turn_surface_stays_before_the_delayed_trigger() {
 
     assert_eq!(
         describe_effect(&Effect::new(schedule)),
-        "Until end of turn, whenever you cast a spell, you draw a card"
+        "Until end of turn, whenever you cast a spell, draw a card"
     );
 }
 
@@ -86,7 +86,7 @@ fn event_scoped_end_of_turn_trigger_keeps_its_this_turn_suffix() {
 
     assert_eq!(
         describe_effect(&Effect::new(schedule)),
-        "Whenever you cast a spell this turn, you draw a card"
+        "Whenever you cast a spell this turn, draw a card"
     );
 }
 
@@ -102,7 +102,7 @@ fn permanent_delayed_trigger_does_not_invent_a_duration() {
 
     assert_eq!(
         describe_effect(&Effect::new(schedule)),
-        "Whenever you cast a spell, you draw a card"
+        "Whenever you cast a spell, draw a card"
     );
 }
 

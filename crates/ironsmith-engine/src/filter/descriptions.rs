@@ -189,7 +189,7 @@ pub fn describe_player_filter(filter: &PlayerFilter) -> String {
         PlayerFilter::Defending => "defending player".to_string(),
         PlayerFilter::Attacking => "attacking player".to_string(),
         PlayerFilter::DamagedPlayer => "that player".to_string(),
-        PlayerFilter::EffectController => "the player who cast this spell".to_string(),
+        PlayerFilter::EffectController => ironsmith_core::filter_model::spell_caster_reference(),
         PlayerFilter::Specific(_) => "player".to_string(),
         PlayerFilter::MostLifeTied => "player with the most life or tied for most life".to_string(),
         PlayerFilter::LowestLifeTied => {

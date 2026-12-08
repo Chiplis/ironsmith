@@ -515,7 +515,7 @@ pub(crate) fn describe_exile_split_pile_opponent_choice_bundle(
     }
 
     let exile_text =
-        describe_effect(exile_effect).replace(" in your graveyard", " from your graveyard");
+        describe_effect(exile_effect);
     Some(format!(
         "{exile_text} and separate them into two piles. An opponent chooses one of those piles. Put that pile into your hand and the other into your graveyard."
     ))
@@ -1762,48 +1762,6 @@ pub(crate) fn describe_mill_return_land_else_counter_bundle(
 }
 
 pub(crate) fn describe_dynamic_pt_token_bundle(filtered: &[&Effect]) -> Option<String> {
-    if let [create_effect, set_pt_effect] = filtered {
-        let create = downcast_create_token(create_effect)?;
-        let set_pt = downcast_set_base_power_toughness(set_pt_effect)?;
-        let created_tag = wrapped_effect_tag(create_effect)?;
-        if create.enters_tapped
-            || create.enters_attacking
-            || create.exile_at_end_of_combat
-            || create.sacrifice_at_end_of_combat
-            || create.sacrifice_at_next_end_step
-            || create.exile_at_next_end_step
-            || set_pt.duration != Until::Forever
-            || !matches!(&set_pt.target, ChooseSpec::Tagged(tag) if tag == created_tag)
-        {
-            return None;
-        }
-
-        let pt_text = format!(
-            "{}/{}",
-            describe_value(&set_pt.power),
-            describe_value(&set_pt.toughness)
-        );
-        let create_text = describe_effect(unwrap_tag_wrappers(create_effect));
-        if set_pt.power.unhinted() == set_pt.toughness.unhinted()
-            && !matches!(set_pt.power.unhinted(), Value::Fixed(_))
-        {
-            let compact = create_text
-                .replacen("a 0/0 ", "an X/X ", 1)
-                .replacen("an 0/0 ", "an X/X ", 1);
-            if compact != create_text {
-                return Some(format!(
-                    "{compact}, where X is {}",
-                    describe_dynamic_token_pt_value(&set_pt.power)
-                ));
-            }
-        }
-        let compact = create_text.replacen("0/0 ", &format!("{pt_text} "), 1);
-        if compact != create_text {
-            return normalize_dynamic_equal_pt_create_text(&compact).or(Some(compact));
-        }
-        return None;
-    }
-
     let [first_effect, create_effect, set_pt_effect] = filtered else {
         return None;
     };
@@ -1844,11 +1802,10 @@ pub(crate) fn describe_dynamic_pt_token_bundle(filtered: &[&Effect]) -> Option<S
         ) {
             return None;
         }
-        let mut token_phrase = describe_create_token_blueprint(create);
-        token_phrase = token_phrase.replace("0/0 ", "");
+        let token_phrase = describe_create_token_blueprint(create);
         return Some(format!(
             "{}. Create {} with base power and toughness equal to that card's power and toughness.",
-            describe_effect(first_effect).replace(" in your graveyard", " from your graveyard"),
+            describe_effect(first_effect),
             with_indefinite_article(&token_phrase)
         ));
     }
@@ -1860,8 +1817,7 @@ pub(crate) fn describe_dynamic_pt_token_bundle(filtered: &[&Effect]) -> Option<S
     ) {
         return None;
     }
-    let mut token_phrase = describe_create_token_blueprint(create);
-    token_phrase = token_phrase.replace("0/0 ", "");
+    let token_phrase = describe_create_token_blueprint(create);
     Some(format!(
         "{}. Create {} with base power and toughness equal to that creature's power and toughness{}.",
         describe_effect(first_effect),
@@ -1959,11 +1915,6 @@ pub(crate) fn describe_prior_effect_count_create_token_bundle(
         subject
     };
     let prior_text = describe_effect(prior_effect)
-        .replace(
-            " in target player's graveyard",
-            " from target player's graveyard",
-        )
-        .replace(" in your graveyard", " from your graveyard")
         .trim_end_matches('.')
         .to_string();
     Some(format!(
@@ -2025,13 +1976,8 @@ pub(crate) fn describe_prior_effect_dynamic_count_token_bundle(
             return None;
         }
     }
-    let dynamic_pt_prefix = if create.enters_tapped {
-        "tapped X/X "
-    } else {
-        "X/X "
-    };
     let token_phrase =
-        describe_create_token_blueprint(create).replacen("0/0 ", dynamic_pt_prefix, 1);
+        describe_create_token_blueprint(create);
     let controller_suffix = if matches!(create.controller, PlayerFilter::You) {
         String::new()
     } else {
@@ -2115,7 +2061,7 @@ pub(crate) fn describe_create_token_then_set_base_pt_bundle(
             Value::SourceToughness | Value::ToughnessOf(_)
         )
     {
-        let token_phrase = token_blueprint.replacen("0/0 ", "", 1);
+        let token_phrase = token_blueprint.to_string();
         let controller_suffix = if matches!(create.controller, PlayerFilter::You) {
             String::new()
         } else {
@@ -3376,7 +3322,7 @@ pub(crate) fn divvy_search_selection(search: &crate::effects::ChooseObjectsEffec
 pub(crate) fn search_origin_for_divvy(
     search: &crate::effects::ChooseObjectsEffect,
 ) -> Option<String> {
-    Some(describe_search_origin_zones(search)?.replace(" and/or ", " and "))
+    Some(describe_search_origin_zones(search)?.to_string())
 }
 
 pub(crate) fn render_search_reveal_opponent_choose_rest_bundle(

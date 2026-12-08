@@ -22,6 +22,7 @@ const SIMPLE_ABILITY_WORDS: &[&[&str]] = &[
     &["menace"],
     &["fear"],
     &["deathtouch"],
+    &["wither"],
     &["horsemanship"],
     &["hexproof"],
     &["shroud"],

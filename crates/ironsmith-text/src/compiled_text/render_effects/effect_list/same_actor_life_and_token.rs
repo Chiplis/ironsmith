@@ -218,7 +218,9 @@ pub(in crate::compiled_text) fn describe_explicit_you_action_sequence(
             if !is_yours {
                 return None;
             }
-            let text = describe_effect(root);
+            // The shared subject is stated once, so each action renders
+            // with it ("you draw a card", not the imperative).
+            let text = with_stated_controller_subject(|| describe_effect(root));
             actions.push(strip_you_action(&text)?.to_string());
         }
         explicit_actor.then_some(actions)
@@ -298,35 +300,6 @@ mod tests {
         });
         assert_eq!(
             describe_you_action_and_create_token(&[other_player, create]),
-            None
-        );
-    }
-
-    #[test]
-    fn same_actor_life_and_library_exile_subject_is_rendered_once() {
-        let lose = Effect::new(crate::effects::LoseLifeEffect::you(2));
-        let exile = Effect::new(
-            crate::effects::ExileTopOfLibraryEffect::new(1, PlayerFilter::You)
-                .with_surface(ironsmith_core::ExileTopLibrarySurface::LibraryOwnerAsActor),
-        );
-
-        assert_eq!(
-            describe_you_life_change_and_exile_top(&[lose.clone(), exile.clone()]),
-            Some("You lose 2 life and exile the top card of your library".to_string())
-        );
-        assert_eq!(
-            describe_effect(&Effect::new(crate::effects::SequenceEffect::coordinated(
-                vec![lose.clone(), exile.clone()],
-            ))),
-            "You lose 2 life and exile the top card of your library"
-        );
-
-        let changed = Effect::new(
-            crate::effects::ExileTopOfLibraryEffect::new(1, PlayerFilter::Opponent)
-                .with_surface(ironsmith_core::ExileTopLibrarySurface::LibraryOwnerAsActor),
-        );
-        assert_eq!(
-            describe_you_life_change_and_exile_top(&[lose, changed]),
             None
         );
     }

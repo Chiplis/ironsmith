@@ -89,22 +89,7 @@ pub(super) fn normalize_spellcast_trigger_mana_value_surface(
         return line;
     }
 
-    line.replace(
-        "where X is a card in that player's hand's mana value",
-        "where X is that spell's mana value",
-    )
-    .replace(
-        "where X is a card in that object's controller's hand's mana value",
-        "where X is that spell's mana value",
-    )
-    .replace(
-        "where X is a card in your hand's mana value",
-        "where X is that spell's mana value",
-    )
-    .replace(
-        "unless that object's controller pays",
-        "unless that player pays",
-    )
+    line.to_string()
 }
 
 pub(super) fn apply_triggered_presentation_label(
@@ -2049,8 +2034,9 @@ fn describe_choose_then_put_on_top_of_library_cost(
     {
         noun.push_str(" card");
     }
+    let possessive = ironsmith_core::filter_model::payer_possessive();
     Some(format!(
-        "Put {} from your hand on top of your library",
+        "Put {} from {possessive} hand on top of {possessive} library",
         with_indefinite_article(&noun)
     ))
 }
@@ -2713,6 +2699,14 @@ pub(super) fn describe_total_cost_with_trailing_x_definition(
     }
 }
 
+/// Whether a noun opens with a vowel sound: a vowel letter, or a silent
+/// "h" ("an hourglass counter", "an honor counter").
+fn noun_takes_an(noun: &str) -> bool {
+    let lower = noun.to_ascii_lowercase();
+    matches!(lower.chars().next(), Some('a' | 'e' | 'i' | 'o' | 'u'))
+        || ["hour", "honor", "honest", "heir"].iter().any(|silent| lower.starts_with(silent))
+}
+
 pub(crate) fn with_indefinite_article(noun: &str) -> String {
     let trimmed = noun.trim();
     if trimmed.is_empty() {
@@ -2737,8 +2731,8 @@ pub(crate) fn with_indefinite_article(noun: &str) -> String {
         } else {
             ("", trimmed)
         };
-        if let Some(first) = rest.chars().next() {
-            let should_be_an = matches!(first.to_ascii_lowercase(), 'a' | 'e' | 'i' | 'o' | 'u');
+        if !rest.is_empty() {
+            let should_be_an = noun_takes_an(rest);
             if should_be_an && article == "a" {
                 return format!("an {rest}");
             }
@@ -2748,7 +2742,12 @@ pub(crate) fn with_indefinite_article(noun: &str) -> String {
         }
         return trimmed.to_string();
     }
+    // "another creature": the indefinite article fuses with "other".
+    if let Some(rest) = trimmed.strip_prefix("other ") {
+        return format!("another {rest}");
+    }
     if trimmed.starts_with("another ")
+        || trimmed.starts_with("this ")
         || trimmed.starts_with("target ")
         || trimmed.starts_with("each ")
         || trimmed.starts_with("all ")
@@ -2757,7 +2756,7 @@ pub(crate) fn with_indefinite_article(noun: &str) -> String {
         return trimmed.to_string();
     }
     let first = trimmed.chars().next().unwrap_or('a').to_ascii_lowercase();
-    let article = if matches!(first, 'a' | 'e' | 'i' | 'o' | 'u' | 'x') {
+    let article = if first == 'x' || noun_takes_an(trimmed) {
         "an"
     } else {
         "a"
@@ -2861,7 +2860,7 @@ pub(crate) fn describe_for_each_put_counters_then_untap(
         return None;
     }
 
-    let description = for_each.filter.description();
+    let description = for_each.filter.quantified_description();
     let filter_text = strip_indefinite_article(&description);
     Some(format!(
         "Put {} on each {}, then untap them",
@@ -2898,7 +2897,7 @@ pub(crate) fn describe_for_each_devotion_damage(
         return None;
     }
 
-    let description = for_each.filter.description();
+    let description = for_each.filter.quantified_description();
     let filter_text = strip_indefinite_article(&description);
     Some(format!(
         "Deal damage to each {filter_text} equal to {}",
@@ -2920,7 +2919,7 @@ pub(super) fn describe_for_each_sacrifice_by_controller(
         return None;
     }
 
-    let description = for_each.filter.description();
+    let description = for_each.filter.quantified_description();
     let filter_text = strip_indefinite_article(&description);
     Some(format!(
         "Each {filter_text} is sacrificed by its controller"
@@ -3101,7 +3100,7 @@ pub(super) fn put_counters_each_filter_view(
             None,
         ));
     }
-    let description = for_each.filter.description();
+    let description = for_each.filter.quantified_description();
     let filter_text = strip_indefinite_article(&description);
     Some((
         format!(
@@ -3654,8 +3653,19 @@ pub(crate) fn pluralize_word(word: &str) -> String {
             "fungi".to_string()
         };
     }
-    if matches!(lower.as_str(), "myr" | "merfolk" | "treefolk" | "equipment" | "starfish" | "fish") {
+    if matches!(lower.as_str(), "myr" | "merfolk" | "treefolk" | "equipment" | "starfish" | "fish" | "eldrazi" | "samurai") {
         return word.to_string();
+    }
+    if lower == "ox" {
+        return if word
+            .chars()
+            .next()
+            .is_some_and(|ch| ch.is_ascii_uppercase())
+        {
+            "Oxen".to_string()
+        } else {
+            "oxen".to_string()
+        };
     }
     if lower == "mouse" {
         return if word
@@ -3941,7 +3951,11 @@ pub(crate) fn pluralize_noun_phrase(phrase: &str) -> String {
             trailing
         );
     }
-    if let Some((head, tail)) = base.split_once(" that ") {
+    // "that" after a preposition is a determiner ("card in that player's
+    // graveyard"), not a relative clause on the head noun.
+    if let Some((head, tail)) = base.split_once(" that ")
+        && ![" in", " from", " on", " of"].iter().any(|preposition| head.ends_with(preposition))
+    {
         return format!(
             "{} that {}{}",
             pluralize_noun_phrase(head),
@@ -4046,6 +4060,19 @@ pub(crate) fn pluralize_noun_phrase(phrase: &str) -> String {
             .filter(|arm| and_or_arm_has_shared_terminal_noun(arm))
             .count();
         if parts.len() > 1 && shared_terminal_noun_arms != 1 {
+            // A serial list ("Bird, Frog, Otter, and Rat") pluralizes each
+            // listed noun and keeps its serial comma.
+            if let [leading, last] = parts.as_slice()
+                && let Some(listed) = leading.strip_suffix(',')
+                && listed.contains(", ")
+            {
+                let mut plural_parts = listed
+                    .split(", ")
+                    .map(|part| pluralize_noun_phrase(part.trim()))
+                    .collect::<Vec<_>>();
+                plural_parts.push(format!("and {}", pluralize_noun_phrase(last)));
+                return format!("{}{}", plural_parts.join(", "), trailing);
+            }
             let plural_parts = parts
                 .iter()
                 .map(|part| pluralize_noun_phrase(part))
@@ -4090,6 +4117,7 @@ pub(crate) fn pluralize_noun_phrase(phrase: &str) -> String {
         " in your graveyard",
         " in target player's graveyard",
         " in that player's graveyard",
+        " in their graveyard",
         " in single graveyard",
         " from a single graveyard",
         " in a graveyard",
@@ -4098,10 +4126,12 @@ pub(crate) fn pluralize_noun_phrase(phrase: &str) -> String {
         " in your hand",
         " in target player's hand",
         " in that player's hand",
+        " in their hand",
         " in a hand",
         " in your library",
         " in target player's library",
         " in that player's library",
+        " in their library",
         " in a library",
         " in exile",
         " on the battlefield",
@@ -4356,6 +4386,7 @@ pub(super) fn describe_for_players_choose_then_destroy_chosen_collection(
         return None;
     }
     let chooser = match choose.chooser {
+        PlayerFilter::You if is_implied_controller_clause(choose) => "choose",
         PlayerFilter::You => "you choose",
         PlayerFilter::IteratedPlayer => "that player chooses",
         _ => return None,
@@ -5145,6 +5176,9 @@ pub(crate) fn describe_for_players_choose_then_sacrifice(
         let chosen = with_indefinite_article(&chosen);
         return Some(format!("{subject} {verb} {chosen}"));
     }
+    if let Some(chosen) = describe_greatest_mana_value_choice_filter(&choose.filter, actor) {
+        return Some(format!("{subject} {verb} {chosen}"));
+    }
     if choose.count.is_dynamic_x()
         && let Some((denominator, rounding)) = choice_count_unit_fraction_of_filter(choose)
         && matches!(
@@ -5763,7 +5797,20 @@ pub(super) fn describe_for_players_choose_then_move_to_battlefield(
         PlayerFilter::Opponent => "Each opponent",
         _ => return None,
     };
-    if move_to_zone.entry_type_changes.is_some() || !move_to_zone.entry_modifications.is_empty()
+    // The arrival's additive rider follows the choice as its own sentence:
+    // "Put those cards onto the battlefield under your control. They're
+    // black Zombies in addition to their other colors and types" (Ghouls'
+    // Night Out).
+    if let Some(changes) = move_to_zone.entry_type_changes.as_ref() {
+        let keywords = super::single_effects_late::entry_keyword_grants(move_to_zone)?;
+        let rider = super::single_effects_late::additive_entry_rider_sentence(changes, true, &keywords)?;
+        let mut plain = move_to_zone.clone();
+        plain.entry_type_changes = None;
+        plain.entry_modifications.clear();
+        let base = describe_for_players_choose_then_move_to_battlefield(for_players, &plain)?;
+        return Some(format!("{base}. {rider}"));
+    }
+    if !move_to_zone.entry_modifications.is_empty()
         || for_players.effects.len() != 1
         || move_to_zone.battlefield_controller != crate::effects::BattlefieldController::You
     {
@@ -5976,6 +6023,22 @@ pub(crate) fn describe_for_players_choose_move_then_combined_characteristics(
     let base = describe_for_players_choose_then_move_to_battlefield(for_players, move_to_zone)?;
     let choose = for_players.effects[0].downcast_ref::<crate::effects::ChooseObjectsEffect>()?;
     let apply = tagged_apply_continuous_effect(apply_effect)?;
+    // The arrival already carries the color and subtype rider; the grant
+    // left over is decayed alone: "... in addition to their other colors and
+    // types and they gain decayed" (Ghouls' Night Out).
+    if move_to_zone.entry_type_changes.is_some() {
+        let moved_tag = move_effect
+            .downcast_ref::<crate::effects::TaggedEffect>()
+            .map(|tagged| tagged.tag.clone());
+        let on_moved = apply_continuous_is_forever_tagged(apply, &choose.tag)
+            || moved_tag
+                .as_ref()
+                .is_some_and(|moved| apply_continuous_is_forever_tagged(apply, moved));
+        return (on_moved
+            && (apply_continuous_grants_decayed(apply)
+                || apply_continuous_grants_typed_decayed(apply)))
+        .then(|| format!("{base} and they gain decayed"));
+    }
     if !apply_continuous_is_forever_tagged(apply, &choose.tag)
         || !apply.runtime_modifications.is_empty()
     {
@@ -6402,7 +6465,7 @@ fn describe_choose_then_sacrifice_selection(
         &choose.chooser
     };
     let player = describe_player_filter(render_player);
-    let verb = player_verb(&player, "sacrifice", "sacrifices");
+    let lead = player_clause_lead(choose, render_player, "sacrifice", "sacrifices");
     let refers_to_triggering_object = choose.filter.tagged_constraints.iter().any(|constraint| {
         constraint.relation == crate::filter::TaggedOpbjectRelation::IsTaggedObject
             && matches!(constraint.tag.as_str(), "triggering" | "damaged")
@@ -6427,7 +6490,6 @@ fn describe_choose_then_sacrifice_selection(
         chosen_filter.description()
     } else if choose.chooser == PlayerFilter::You
         && choose.filter.controller == Some(PlayerFilter::You)
-        && !choose.filter.other
     {
         let mut chosen_filter = choose.filter.clone();
         chosen_filter.controller = None;
@@ -6458,7 +6520,7 @@ fn describe_choose_then_sacrifice_selection(
             let keep_count =
                 number_word(keep_count as i32).unwrap_or_else(|| keep_count.to_string());
             return Some(format!(
-                "{player} {verb} all {kind}{control_suffix} except for {keep_count}"
+                "{lead} all {kind}{control_suffix} except for {keep_count}"
             ));
         }
         let fraction = if choose.count.is_dynamic_x()
@@ -6497,7 +6559,7 @@ fn describe_choose_then_sacrifice_selection(
                 ""
             };
             return Some(format!(
-                "{player} {verb} {fraction} {kind}{control_suffix}{choice_suffix}, rounded {rounded}"
+                "{lead} {fraction} {kind}{control_suffix}{choice_suffix}, rounded {rounded}"
             ));
         }
         let selection = describe_counted_sacrifice_choice_selection(choose)?;
@@ -6506,11 +6568,11 @@ fn describe_choose_then_sacrifice_selection(
         } else {
             ""
         };
-        return Some(format!("{player} {verb} {selection}{choice_suffix}"));
+        return Some(format!("{lead} {selection}{choice_suffix}"));
     }
     if choose_is_any_number && sacrifice_any_number {
         let chosen = pluralize_noun_phrase(strip_leading_article(&chosen));
-        return Some(format!("{player} {verb} any number of {chosen}"));
+        return Some(format!("{lead} any number of {chosen}"));
     }
 
     if choose_is_any_number {
@@ -6524,39 +6586,92 @@ fn describe_choose_then_sacrifice_selection(
 
     if sacrifice_count == 1 {
         if choose.filter.has_one_of_tagged_set_surface() {
-            return Some(format!("{player} {verb} one of them"));
+            return Some(format!("{lead} one of them"));
         }
         if refers_to_triggering_object {
-            return Some(format!("{player} {verb} it"));
+            return Some(format!("{lead} it"));
         }
         if refers_to_created_token {
-            return Some(format!("{player} {verb} that token"));
+            return Some(format!("{lead} that token"));
         }
         if let Some(chosen) = describe_greatest_power_choice_filter(&choose.filter) {
             return Some(format!(
-                "{player} {verb} {}",
+                "{lead} {}",
                 with_indefinite_article(&chosen)
             ));
         }
         if chooser_controls_chosen {
             let chosen_kind = with_indefinite_article(strip_leading_article(&chosen));
             return Some(format!(
-                "{player} {verb} {}",
+                "{lead} {}",
                 with_their_choice_before_relative_clause(&chosen_kind)
             ));
         }
         if let Some(rest) = chosen.strip_prefix(&format!("{player}'s ")) {
             let chosen_kind = with_indefinite_article(rest);
-            return Some(format!("{player} {verb} {chosen_kind} of their choice"));
+            return Some(format!("{lead} {chosen_kind} of their choice"));
         }
         let chosen = with_indefinite_article(&chosen);
-        Some(format!("{player} {verb} {chosen}"))
+        Some(format!("{lead} {chosen}"))
     } else {
         let count_text =
             number_word(sacrifice_count as i32).unwrap_or_else(|| sacrifice_count.to_string());
         let chosen = pluralize_noun_phrase(&chosen);
-        Some(format!("{player} {verb} {count_text} {chosen}"))
+        Some(format!("{lead} {count_text} {chosen}"))
     }
+}
+
+/// "a creature or planeswalker with the greatest mana value among creatures
+/// and planeswalkers they control" (Soul Shatter): the chosen kind narrowed to
+/// the greatest mana value among that same kind the choosing player controls.
+fn describe_greatest_mana_value_choice_filter(
+    filter: &ObjectFilter,
+    actor: &str,
+) -> Option<String> {
+    let Some(crate::filter::Comparison::EqualExpr(value)) = filter.mana_value.as_ref() else {
+        return None;
+    };
+    let Value::GreatestManaValue(among_filter) = value.as_ref() else {
+        return None;
+    };
+    if filter.controller.as_ref() != Some(&PlayerFilter::IteratedPlayer)
+        || among_filter.controller.as_ref() != Some(&PlayerFilter::IteratedPlayer)
+        || filter.card_types.is_empty()
+        || filter.card_types != among_filter.card_types
+    {
+        return None;
+    }
+    let mut kind = filter.clone();
+    kind.mana_value = None;
+    kind.controller = None;
+    kind.zone = None;
+    let mut among = among_filter.clone();
+    among.controller = None;
+    among.zone = None;
+    if kind != among {
+        return None;
+    }
+    let nouns = kind
+        .card_types
+        .iter()
+        .map(|card_type| card_type.name().to_ascii_lowercase())
+        .collect::<Vec<_>>();
+    let mut bare = kind.clone();
+    bare.card_types.clear();
+    bare.union_surface = Default::default();
+    if bare != ObjectFilter::default() {
+        return None;
+    }
+    let singular = nouns.join(" or ");
+    let plural = nouns
+        .iter()
+        .map(|noun| format!("{noun}s"))
+        .collect::<Vec<_>>()
+        .join(" and ");
+    Some(format!(
+        "{} with the greatest mana value among {plural} {actor} control",
+        with_indefinite_article(&singular)
+    ))
 }
 
 pub(super) fn describe_greatest_power_choice_filter(filter: &ObjectFilter) -> Option<String> {
@@ -6721,6 +6836,16 @@ pub(super) fn describe_sacrifice_effect(sacrifice: SacrificeView<'_>) -> String 
         }
         if let Some(rest) = description.strip_prefix("the active player's ") {
             return format!("{player} {verb} {}", with_indefinite_article(rest));
+        }
+        // "sacrifice another creature": you can only sacrifice a permanent
+        // you control, so that controller is implicit.
+        if matches!(sacrifice.player, PlayerFilter::You)
+            && sacrifice.filter.controller == Some(PlayerFilter::You)
+        {
+            return format!(
+                "Sacrifice {}",
+                with_indefinite_article(&implicit_sacrifice_bounds_stripped.description())
+            );
         }
     }
     if let Value::Fixed(value) = sacrifice.count
@@ -6926,7 +7051,7 @@ fn describe_choose_then_for_each_copy_effects(
         Value::Fixed(1) => "create a token that's a copy of it".to_string(),
         _ => format!(
             "create {} tokens that are copies of it",
-            describe_value(&create_copy.count)
+            describe_object_count(&create_copy.count)
         ),
     };
     Some(format!(
@@ -7770,7 +7895,11 @@ pub(crate) fn describe_for_each_filter(filter: &ObjectFilter) -> String {
     if let Some(subject) = describe_shared_tagged_attachment_union_count_subject(filter) {
         return subject;
     }
-    if let Some(relative) = describe_relative_characteristic_list_filter(filter) {
+    // "each other creature you control that's a token or a Rabbit"
+    // (Finneas): the for-each subject is a quantified noun phrase.
+    if let Some(relative) = ironsmith_core::filter_model::with_quantified_description(|| {
+        describe_relative_characteristic_list_filter(filter)
+    }) {
         return relative;
     }
     if let Some(milled) = describe_milled_graveyard_count_filter(filter) {
@@ -7905,6 +8034,11 @@ pub(crate) fn describe_for_each_filter(filter: &ObjectFilter) -> String {
         let controller_suffix = match controller {
             PlayerFilter::You => "you control".to_string(),
             PlayerFilter::Active => "they control".to_string(),
+            PlayerFilter::IteratedPlayer
+                if ironsmith_core::filter_model::iterated_player_reads_as_pronoun() =>
+            {
+                "they control".to_string()
+            }
             player if player.is_your_team() => "your team controls".to_string(),
             // A count/iteration filter ranges over the whole opposing
             // collection, rather than selecting one opponent. Oracle surfaces

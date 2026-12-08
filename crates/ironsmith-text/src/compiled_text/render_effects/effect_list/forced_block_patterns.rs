@@ -78,14 +78,9 @@ fn singular_target_text(target: &ChooseSpec) -> Option<String> {
     if !target.is_target() || count.max != Some(1) || count.dynamic_x || count.random {
         return None;
     }
-    let mut text = describe_choose_spec(target).replace(
-        "target defending player's creature",
-        "target creature defending player controls",
-    );
+    let text = describe_choose_spec(target);
     if count.min == 0 {
-        text = text.replace("target another ", "other target ");
     } else {
-        text = text.replace("target another ", "another target ");
     }
     Some(text)
 }

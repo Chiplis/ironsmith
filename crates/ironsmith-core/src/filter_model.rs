@@ -225,6 +225,67 @@ fn describe_filter_union_list(
     format!("{}, {joiner} {last}", parts.join(", "))
 }
 
+/// A union whose arms are one shared plain noun narrowed by exactly one
+/// combat or tap status each ("attacking, blocking, or tapped creature") reads
+/// as one adjective list over that noun.
+fn describe_status_adjective_union(filter: &ObjectFilter) -> Option<String> {
+    if filter.any_of.len() < 3
+        || filter.has_conjunctive_set_surface()
+        || filter.union_connective() != ObjectFilterUnionConnective::Or
+    {
+        return None;
+    }
+    let mut outer = filter.clone();
+    outer.any_of.clear();
+    outer.union_surface = Default::default();
+    // A battlefield zone adds nothing to a combat or tap status.
+    if matches!(outer.zone, Some(Zone::Battlefield)) {
+        outer.zone = None;
+    }
+    if outer != ObjectFilter::default() {
+        return None;
+    }
+    let mut shared: Option<ObjectFilter> = None;
+    let mut adjectives = Vec::new();
+    for branch in &filter.any_of {
+        let statuses = [
+            (branch.attacking, "attacking"),
+            (branch.blocking, "blocking"),
+            (branch.tapped, "tapped"),
+            (branch.untapped, "untapped"),
+        ];
+        let mut set = statuses.iter().filter(|(on, _)| *on);
+        let (Some((_, adjective)), None) = (set.next(), set.next()) else {
+            return None;
+        };
+        let mut base = branch.clone();
+        base.attacking = false;
+        base.blocking = false;
+        base.tapped = false;
+        base.untapped = false;
+        base.union_surface = Default::default();
+        if matches!(base.zone, Some(Zone::Battlefield)) {
+            base.zone = None;
+        }
+        let mut plain_noun = ObjectFilter::default();
+        plain_noun.card_types = base.card_types.clone();
+        if base != plain_noun || base.card_types.len() != 1 {
+            return None;
+        }
+        match &shared {
+            Some(existing) if *existing != base => return None,
+            Some(_) => {}
+            None => shared = Some(base),
+        }
+        adjectives.push((*adjective).to_string());
+    }
+    let noun = shared?.description();
+    Some(format!(
+        "{} {noun}",
+        describe_filter_union_list(adjectives, ObjectFilterUnionConnective::Or, true)
+    ))
+}
+
 /// Rejoin an exact-mana-cost union that shares every other characteristic.
 /// `{1}` is an executable printed-cost predicate, not a mana-value spelling,
 /// so this compaction is safe only when the typed branch costs are the sole
@@ -402,7 +463,7 @@ impl SameNameAntecedentSurface {
         }
     }
 
-    pub const fn phrase(self) -> &'static str {
+    pub fn phrase(self) -> &'static str {
         match self {
             Self::Card => "that card",
             Self::Spell => "that spell",
@@ -454,14 +515,14 @@ impl ChosenNameSourceSurface {
         }
     }
 
-    pub const fn phrase(self) -> &'static str {
+    pub fn phrase(self) -> &'static str {
         match self {
             Self::Artifact => "this artifact",
             Self::Card => "this card",
             Self::Creature => "this creature",
             Self::Enchantment => "this enchantment",
-            Self::Permanent => "this permanent",
-            Self::Source => "this source",
+            Self::Permanent => source_self_reference("this permanent"),
+            Self::Source => source_self_reference("this source"),
         }
     }
 }
@@ -503,7 +564,7 @@ impl DemonstrativeAntecedentSurface {
         }
     }
 
-    pub const fn phrase(self) -> &'static str {
+    pub fn phrase(self) -> &'static str {
         match self {
             Self::Artifact => "that artifact",
             Self::Card => "that card",
@@ -715,6 +776,28 @@ pub struct ObjectFilterUnionSurface {
     /// "cards you own in exile", rather than using the canonical possessive
     /// zone surface "cards in your exile".
     owner_before_zone: bool,
+    /// Oracle named a keyword marker with the ability noun ("a card with a
+    /// kicker ability") instead of the bare keyword ("cards with cycling").
+    #[cfg_attr(feature = "serde", serde(default))]
+    keyword_ability_noun: bool,
+    /// Oracle stated an absence with the objects as the copular subject ("if
+    /// no creatures are on the battlefield", Pestilence) instead of the
+    /// existential "there are no Zombies on the battlefield" (Sarcomancy).
+    #[cfg_attr(feature = "serde", serde(default))]
+    absence_subject: bool,
+    /// Oracle stated a count threshold as "at least N" ("if you control at
+    /// least five other Forests", Roiling Canopy) instead of "N or more".
+    #[cfg_attr(feature = "serde", serde(default))]
+    count_at_least: bool,
+    /// How Oracle named the spell a convoking creature paid for: 0 = "this
+    /// spell", 1 = "it", 2 = "this creature" (CR 702.51a; the permanent
+    /// spell is "it"/"this creature" once it resolved).
+    #[cfg_attr(feature = "serde", serde(default))]
+    convoked_referent: u8,
+    /// "a land of each basic land type" (Sundering Titan): one choice per
+    /// basic land type, named by the per-type quantifier.
+    #[cfg_attr(feature = "serde", serde(default))]
+    each_basic_land_type: bool,
     /// Oracle placed a counter requirement after the zone clause, as in
     /// "cards in exile with a memory counter on them". Counter matching and
     /// zone matching remain ordinary semantic filter fields.
@@ -829,12 +912,24 @@ pub struct ObjectFilterUnionSurface {
     /// Ninja", Shuriken). `SourceMatches` stays the executable test.
     #[cfg_attr(feature = "serde", serde(default))]
     unattached_from_reference: bool,
+    /// Oracle contracted an existential graveyard check as "there's a
+    /// Lesson card in your graveyard" (Aang, Walltop Sentries) rather than
+    /// "there is ..." (Platypus-Bear). The zone and owner stay the filter.
+    #[cfg_attr(feature = "serde", serde(default))]
+    contracted_existential: bool,
     /// Oracle read a this-turn history count in the simple past ("as long as
     /// you sacrificed a permanent this turn", Goblin Blast-Runner) rather
     /// than the perfect ("you've sacrificed"). The history query stays the
     /// executable condition; this keeps only the authored tense.
     #[cfg_attr(feature = "serde", serde(default))]
     simple_past_history_surface: bool,
+    /// Oracle listed several excluded keywords as a `without` phrase
+    /// ("target creature without first strike, double strike, or
+    /// vigilance", Grand Master of Flowers) rather than the relative clause
+    /// "that doesn't have ..." (Path of Mettle). The excluded static
+    /// abilities stay the executable filter.
+    #[cfg_attr(feature = "serde", serde(default))]
+    without_keyword_list: bool,
 }
 
 impl ObjectFilterUnionSurface {
@@ -868,6 +963,11 @@ impl ObjectFilterUnionSurface {
             counter_requirement_plural_noun: false,
             counter_requirement_plural_subject: false,
             owner_before_zone: false,
+            keyword_ability_noun: false,
+            absence_subject: false,
+            count_at_least: false,
+            convoked_referent: 0,
+            each_basic_land_type: false,
             counter_requirement_after_zone: false,
             for_each_leading_then: false,
             counter_exclusion_plural_noun: false,
@@ -898,7 +998,9 @@ impl ObjectFilterUnionSurface {
             equip_costs_paid: false,
             definite_exiled_reference: false,
             unattached_from_reference: false,
+            contracted_existential: false,
             simple_past_history_surface: false,
+            without_keyword_list: false,
         }
     }
 
@@ -1151,6 +1253,51 @@ impl ObjectFilterUnionSurface {
 
     pub const fn owner_before_zone(self) -> bool {
         self.owner_before_zone
+    }
+
+    pub const fn with_keyword_ability_noun(mut self, noun: bool) -> Self {
+        self.keyword_ability_noun = noun;
+        self
+    }
+
+    pub const fn keyword_ability_noun(self) -> bool {
+        self.keyword_ability_noun
+    }
+
+    pub const fn with_absence_subject(mut self, absence_subject: bool) -> Self {
+        self.absence_subject = absence_subject;
+        self
+    }
+
+    pub const fn absence_subject(self) -> bool {
+        self.absence_subject
+    }
+
+    pub const fn with_count_at_least(mut self, at_least: bool) -> Self {
+        self.count_at_least = at_least;
+        self
+    }
+
+    pub const fn count_at_least(self) -> bool {
+        self.count_at_least
+    }
+
+    pub const fn with_convoked_referent(mut self, referent: u8) -> Self {
+        self.convoked_referent = referent;
+        self
+    }
+
+    pub const fn convoked_referent(self) -> u8 {
+        self.convoked_referent
+    }
+
+    pub const fn with_each_basic_land_type(mut self, each: bool) -> Self {
+        self.each_basic_land_type = each;
+        self
+    }
+
+    pub const fn each_basic_land_type(self) -> bool {
+        self.each_basic_land_type
     }
 
     pub const fn with_counter_requirement_after_zone(mut self, after_zone: bool) -> Self {
@@ -2223,10 +2370,10 @@ impl PlayerFilter {
             Self::Monarch => "the monarch".to_string(),
             Self::PlayerToYourRight => "the player to your right".to_string(),
             Self::Active => "the active player".to_string(),
-            Self::Defending => "the defending player".to_string(),
+            Self::Defending => defending_player_noun().to_string(),
             Self::Attacking => "the attacking player".to_string(),
             Self::DamagedPlayer => "that player".to_string(),
-            Self::EffectController => "the player who cast this spell".to_string(),
+            Self::EffectController => spell_caster_reference(),
             Self::Specific(_) => "that player".to_string(),
             Self::MostLifeTied => "a player with the most life or tied for most life".to_string(),
             Self::LowestLifeTied => {
@@ -3511,7 +3658,143 @@ impl std::fmt::Debug for ClaimOrigin {
 }
 
 thread_local! {
+    /// Set by [`with_plural_object_noun_agreement`].
+    static PLURAL_OBJECT_NOUN_AGREEMENT: std::cell::Cell<bool> =
+        const { std::cell::Cell::new(false) };
+}
+
+/// Run `f` with relative clauses agreeing with a plural object noun the
+/// caller renders ("other creatures you control that share a creature type
+/// with it", Haunted One), even when the filter itself records no plural
+/// noun surface.
+thread_local! {
+    /// Set by [`with_folded_target_declaration`].
+    static FOLDED_TARGET_DECLARATION: std::cell::RefCell<Option<(String, String)>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Run `render` with the objects tagged `tag` named by their target
+/// declaration (`declaration`, e.g. "target creature"): a lone clause whose
+/// target declaration was folded into it names the target in place of its
+/// bare tagged reference (Silver Surfer, Galactus's Herald).
+pub fn with_folded_target_declaration<T>(
+    tag: &str,
+    declaration: &str,
+    render: impl FnOnce() -> T,
+) -> T {
+    struct Restore(Option<(String, String)>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            let previous = self.0.take();
+            FOLDED_TARGET_DECLARATION.with(|cell| *cell.borrow_mut() = previous);
+        }
+    }
+    let _restore = Restore(FOLDED_TARGET_DECLARATION.with(|cell| {
+        cell.borrow_mut()
+            .replace((tag.to_string(), declaration.to_string()))
+    }));
+    render()
+}
+
+/// The declaration folded for the objects tagged `tag`, if any (see
+/// [`with_folded_target_declaration`]).
+pub fn folded_target_declaration(tag: &str) -> Option<String> {
+    FOLDED_TARGET_DECLARATION.with(|cell| {
+        cell.borrow()
+            .as_ref()
+            .filter(|(folded, _)| folded == tag)
+            .map(|(_, declaration)| declaration.clone())
+    })
+}
+
+/// The folded declaration naming `filter`, when it is exactly the bare
+/// reference to the folded tag.
+fn folded_target_declaration_for(filter: &ObjectFilter) -> Option<String> {
+    let [constraint] = filter.tagged_constraints.as_slice() else {
+        return None;
+    };
+    if constraint.relation != TaggedOpbjectRelation::IsTaggedObject {
+        return None;
+    }
+    let declaration = FOLDED_TARGET_DECLARATION.with(|cell| {
+        cell.borrow()
+            .as_ref()
+            .filter(|(tag, _)| tag == constraint.tag.as_str())
+            .map(|(_, declaration)| declaration.clone())
+    })?;
+    let mut rest = filter.clone();
+    rest.tagged_constraints.clear();
+    (rest == ObjectFilter::default()).then_some(declaration)
+}
+
+pub fn with_plural_object_noun_agreement<T>(f: impl FnOnce() -> T) -> T {
+    struct Restore(bool);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            PLURAL_OBJECT_NOUN_AGREEMENT.with(|flag| flag.set(self.0));
+        }
+    }
+    let _restore = Restore(PLURAL_OBJECT_NOUN_AGREEMENT.with(|flag| flag.replace(true)));
+    f()
+}
+
+thread_local! {
+    /// Set by [`with_quantified_description`].
+    static QUANTIFIED_DESCRIPTION: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// Set by [`with_exclusion_split_description`]: top-level descriptions
+    /// leave out their "other"/"another" exclusion word and record it in
+    /// [`EXCLUSION_OMITTED`] instead.
+    static SPLIT_EXCLUSION: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static EXCLUSION_OMITTED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static SHOW_CLAIM_ORIGINS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Run `f` with every top-level `ObjectFilter::description` read as the
+/// phrase a quantifier ("each", "for each", "the number of") governs: the
+/// source or tagged exclusion reads "other", not "another" (see
+/// [`ObjectFilter::quantified_description`]).
+pub fn with_quantified_description<T>(f: impl FnOnce() -> T) -> T {
+    struct Restore(bool);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            QUANTIFIED_DESCRIPTION.with(|flag| flag.set(self.0));
+        }
+    }
+    let _restore = Restore(QUANTIFIED_DESCRIPTION.with(|flag| flag.replace(true)));
+    f()
+}
+
+/// Run `f` with top-level descriptions quantified (see
+/// [`with_quantified_description`]) and without their exclusion word, and
+/// report whether any of them excluded the source or a tagged object. A
+/// caller composes the determiners itself: "up to one other target card",
+/// "another target creature".
+pub fn with_exclusion_split_description<T>(f: impl FnOnce() -> T) -> (bool, T) {
+    struct Restore(bool, bool);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            SPLIT_EXCLUSION.with(|flag| flag.set(self.0));
+            EXCLUSION_OMITTED.with(|flag| flag.set(self.1));
+        }
+    }
+    let _restore = Restore(
+        SPLIT_EXCLUSION.with(|flag| flag.replace(true)),
+        EXCLUSION_OMITTED.with(|flag| flag.replace(false)),
+    );
+    let value = with_quantified_description(f);
+    (EXCLUSION_OMITTED.with(|flag| flag.get()), value)
+}
+
+/// For a renderer outside `ObjectFilter::description` that writes its own
+/// exclusion word: under [`with_exclusion_split_description`] it leaves the
+/// word out and this records the omission (returns true); otherwise it keeps
+/// the word (returns false).
+pub fn omit_split_exclusion() -> bool {
+    if !SPLIT_EXCLUSION.with(|flag| flag.get()) {
+        return false;
+    }
+    EXCLUSION_OMITTED.with(|flag| flag.set(true));
+    true
 }
 
 /// Run `f` with `ObjectFilter`'s `Debug` including each stamped
@@ -4247,6 +4530,23 @@ impl ObjectFilter {
         self.union_surface.conjunctive_set_surface()
     }
 
+    pub fn set_without_keyword_list_surface(&mut self, without: bool) {
+        self.union_surface.without_keyword_list = without;
+    }
+
+    pub fn has_without_keyword_list_surface(&self) -> bool {
+        self.union_surface.without_keyword_list
+    }
+
+    pub fn set_contracted_existential_surface(&mut self, contracted: bool) {
+        self.union_surface.contracted_existential = contracted;
+    }
+
+    /// "there's" or "there is" for an existential check over this filter.
+    pub fn existential_there_is(&self) -> &'static str {
+        if self.union_surface.contracted_existential { "there's" } else { "there is" }
+    }
+
     pub fn set_serial_or_list_surface(&mut self, serial: bool) {
         self.union_surface = self.union_surface.with_serial_or_list(serial);
     }
@@ -4387,6 +4687,47 @@ impl ObjectFilter {
 
     pub fn has_owner_before_zone_surface(&self) -> bool {
         self.union_surface.owner_before_zone()
+    }
+
+    pub fn set_keyword_ability_noun_surface(&mut self, noun: bool) {
+        self.union_surface = self.union_surface.with_keyword_ability_noun(noun);
+    }
+
+    pub fn has_keyword_ability_noun_surface(&self) -> bool {
+        self.union_surface.keyword_ability_noun()
+    }
+
+    pub fn set_absence_subject_surface(&mut self, absence_subject: bool) {
+        self.union_surface = self.union_surface.with_absence_subject(absence_subject);
+    }
+
+    pub fn has_absence_subject_surface(&self) -> bool {
+        self.union_surface.absence_subject()
+    }
+
+    pub fn set_count_at_least_surface(&mut self, at_least: bool) {
+        self.union_surface = self.union_surface.with_count_at_least(at_least);
+    }
+
+    pub fn has_count_at_least_surface(&self) -> bool {
+        self.union_surface.count_at_least()
+    }
+
+    /// 0 = "this spell", 1 = "it", 2 = "this creature".
+    pub fn set_convoked_referent_surface(&mut self, referent: u8) {
+        self.union_surface = self.union_surface.with_convoked_referent(referent);
+    }
+
+    pub fn convoked_referent_surface(&self) -> u8 {
+        self.union_surface.convoked_referent()
+    }
+
+    pub fn set_each_basic_land_type_surface(&mut self, each: bool) {
+        self.union_surface = self.union_surface.with_each_basic_land_type(each);
+    }
+
+    pub fn has_each_basic_land_type_surface(&self) -> bool {
+        self.union_surface.each_basic_land_type()
     }
 
     pub fn set_counter_requirement_after_zone_surface(&mut self, after_zone: bool) {
@@ -5817,10 +6158,51 @@ impl ObjectFilter {
     }
 
     pub fn description(&self) -> String {
+        if let Some(declaration) = folded_target_declaration_for(self) {
+            return declaration;
+        }
         comma_separate_stacked_negations(self.description_text())
     }
 
+    /// The noun phrase a quantifier such as "each" governs: the exclusion of
+    /// the source or of a tagged object reads "other" ("each other creature
+    /// you control"), because "another" is the indefinite article fused with
+    /// "other" and a quantified phrase has no article of its own. Only this
+    /// top-level filter is affected; nested descriptions keep their own
+    /// determiners.
+    pub fn quantified_description(&self) -> String {
+        with_quantified_description(|| self.description())
+    }
+
+    /// The definite possessive this filter reads as when it names only your
+    /// own commander ("your commander"), so callers composing a determiner
+    /// ("you control a ...") leave the possessive bare.
+    pub fn possessive_commander_description(&self) -> Option<String> {
+        describe_possessive_commander_subject(self)
+    }
+
     fn description_text(&self) -> String {
+        // Only the outermost description is quantified: nested descriptions
+        // (qualifiers, exclusions) keep their own determiners. The flag is
+        // restored on return for the next top-level description in scope.
+        let quantified = QUANTIFIED_DESCRIPTION.with(|flag| flag.replace(false));
+        let split_exclusion = SPLIT_EXCLUSION.with(|flag| flag.replace(false));
+        struct RestoreQuantified(bool, bool);
+        impl Drop for RestoreQuantified {
+            fn drop(&mut self) {
+                QUANTIFIED_DESCRIPTION.with(|flag| flag.set(self.0));
+                SPLIT_EXCLUSION.with(|flag| flag.set(self.1));
+            }
+        }
+        let _restore_quantified = RestoreQuantified(quantified, split_exclusion);
+        let exclusion_word = |quantified: bool| -> Option<String> {
+            if split_exclusion {
+                EXCLUSION_OMITTED.with(|flag| flag.set(true));
+                None
+            } else {
+                Some(if quantified { "other" } else { "another" }.to_string())
+            }
+        };
         if let Some(text) = describe_controlled_permanent_or_owned_zone_card_union(self) {
             return text;
         }
@@ -6006,7 +6388,22 @@ impl ObjectFilter {
         if let Some(description) = describe_color_or_card_type_union(self) {
             return description;
         }
-        if let Some(description) = describe_branch_scoped_card_type_union(self) {
+        // The branch-scoped renderer redescribes this filter's own outer
+        // scope, so it keeps this description's determiner modes ("up to one
+        // other target tapped creature or Vehicle", Prowl).
+        let branch_scoped = if split_exclusion {
+            let (omitted, text) =
+                with_exclusion_split_description(|| describe_branch_scoped_card_type_union(self));
+            if omitted {
+                EXCLUSION_OMITTED.with(|flag| flag.set(true));
+            }
+            text
+        } else if quantified {
+            with_quantified_description(|| describe_branch_scoped_card_type_union(self))
+        } else {
+            describe_branch_scoped_card_type_union(self)
+        };
+        if let Some(description) = branch_scoped {
             return description;
         }
         if let Some(description) = describe_owner_scoped_zone_union(self) {
@@ -6083,6 +6480,31 @@ impl ObjectFilter {
         {
             return description;
         }
+        // "Aura and Equipment attached to it" (Wyleth, Soul of Steel): an
+        // attachment every arm shares is one relation on the whole union.
+        if any_of_keyword_clause.is_none()
+            && self.attached_to_object.is_none()
+            && self.any_of.len() >= 2
+            && let Some(host) = self.any_of[0].attached_to_object.clone()
+            && self.any_of.iter().all(|branch| branch.attached_to_object.as_ref() == Some(&host))
+        {
+            let mut hoisted = self.clone();
+            hoisted.attached_to_object = Some(host);
+            for branch in &mut hoisted.any_of {
+                branch.attached_to_object = None;
+            }
+            // The hoisted filter is read in this description's own mode.
+            QUANTIFIED_DESCRIPTION.with(|flag| flag.set(quantified));
+            SPLIT_EXCLUSION.with(|flag| flag.set(split_exclusion));
+            return hoisted.description_text();
+        }
+        // "attacking, blocking, or tapped creature" (Sonar Strike): branches
+        // that differ only in one combat/tap status share one noun.
+        if any_of_keyword_clause.is_none()
+            && let Some(description) = describe_status_adjective_union(self)
+        {
+            return description;
+        }
         if any_of_keyword_clause.is_none() && !self.any_of.is_empty() {
             let explicit_branch_articles = self.has_explicit_union_branch_articles();
             let shared_colors = self.colors.filter(|colors| {
@@ -6093,7 +6515,8 @@ impl ObjectFilter {
             let merged_branches = merge_card_type_only_union_branches(&self.any_of);
             let branch_descriptions = merged_branches
                 .iter()
-                .map(|branch| {
+                .enumerate()
+                .map(|(branch_index, branch)| {
                     // "this creature and those creatures" (Noble Banneret): a
                     // conjunctive set arm that refers back to the objects an
                     // earlier clause named.
@@ -6136,11 +6559,31 @@ impl ObjectFilter {
                     if self.other {
                         described_branch.other = true;
                     }
-                    described_branch.description()
+                    // "for each Cave you control and each Cave card in your
+                    // graveyard" (Gargantuan Leech): every arm of a quantified
+                    // conjunctive set is itself quantified.
+                    if quantified && self.has_conjunctive_set_surface() {
+                        described_branch.quantified_description()
+                    } else if split_exclusion && branch_index == 0 {
+                        // "up to one other target creature or another spell"
+                        // (Aang): the leading arm's exclusion moves ahead of
+                        // the target determiner with the rest of the split.
+                        let (omitted, text) =
+                            with_exclusion_split_description(|| described_branch.description());
+                        if omitted {
+                            EXCLUSION_OMITTED.with(|flag| flag.set(true));
+                        }
+                        text
+                    } else {
+                        described_branch.description()
+                    }
                 })
                 .map(correct_leading_indefinite_article)
                 .map(|description| {
-                    if explicit_branch_articles {
+                    // A quantified arm takes the quantifier, not an article.
+                    if explicit_branch_articles
+                        && !(quantified && self.has_conjunctive_set_surface())
+                    {
                         ensure_indefinite_article(description)
                     } else {
                         description
@@ -6190,7 +6633,15 @@ impl ObjectFilter {
             {
                 return left.replacen(" power ", " power or toughness ", 1);
             }
-            let mut description = if self.has_conjunctive_set_surface() {
+            let mut description = if self.has_conjunctive_set_surface() && quantified {
+                // The quantifier repeats on each later arm.
+                let arms = branch_descriptions
+                    .into_iter()
+                    .enumerate()
+                    .map(|(index, arm)| if index == 0 { arm } else { format!("each {arm}") })
+                    .collect();
+                describe_conjunctive_filter_list(arms)
+            } else if self.has_conjunctive_set_surface() {
                 describe_conjunctive_filter_list(branch_descriptions)
             } else {
                 describe_filter_union_list(
@@ -6211,10 +6662,7 @@ impl ObjectFilter {
                 );
             }
             if let Some(attached_to) = &self.attached_to_object {
-                description.push_str(&format!(
-                    " attached to {}",
-                    ensure_indefinite_article(attached_to.description())
-                ));
+                description.push_str(&format!(" attached to {}", attached_host_description(attached_to)));
             }
             if let Some(attached_to_player) = &self.attached_to_player {
                 description.push_str(&format!(
@@ -6278,7 +6726,7 @@ impl ObjectFilter {
             // surface still matters when `source` itself is described; it
             // should not expand an ordinary trigger subject into the internal
             // phrase "... other than this permanent".
-            parts.push("another".to_string());
+            parts.extend(exclusion_word(quantified));
         }
         if self.is_target_object {
             parts.push("target".to_string());
@@ -6302,11 +6750,12 @@ impl ObjectFilter {
             parts.push("the chosen".to_string());
         }
         if self.source {
-            parts.push(
-                source_surface_text
-                    .clone()
-                    .unwrap_or_else(|| "this".to_string()),
-            );
+            parts.push(source_surface_text.clone().unwrap_or_else(|| {
+                // A watcher bound to a declared object observes that object
+                // as its own source (see [`with_watched_source_object`]).
+                if watched_source_object_noun().is_some() { "that" } else { "this" }
+                    .to_string()
+            }));
         }
         if self.modified {
             parts.push("modified".to_string());
@@ -6333,8 +6782,14 @@ impl ObjectFilter {
             post_noun_qualifiers.push("that is a Ring-bearer".to_string());
         }
 
-        let has_leading_determiner =
-            self.other || self.is_target_object || has_target_tag || has_chosen_tag || self.source;
+        // A quantified phrase ("each", "for each") takes its determiner from
+        // the quantifier, so it gets no indefinite article here.
+        let has_leading_determiner = quantified
+            || self.other
+            || self.is_target_object
+            || has_target_tag
+            || has_chosen_tag
+            || self.source;
 
         if let Some(ref ctrl) = self.controller {
             match ctrl {
@@ -6342,7 +6797,10 @@ impl ObjectFilter {
                     if !has_leading_determiner {
                         parts.insert(0, "a".to_string());
                     }
-                    controller_suffix = Some("you control".to_string());
+                    controller_suffix = Some(
+                        if past_tense_control() { "you controlled" } else { "you control" }
+                            .to_string(),
+                    );
                 }
                 PlayerFilter::NotYou => {
                     if !has_leading_determiner {
@@ -6354,7 +6812,14 @@ impl ObjectFilter {
                     if !has_leading_determiner {
                         parts.insert(0, "a".to_string());
                     }
-                    controller_suffix = Some("an opponent controls".to_string());
+                    controller_suffix = Some(
+                        if past_tense_control() {
+                            "an opponent controlled"
+                        } else {
+                            "an opponent controls"
+                        }
+                        .to_string(),
+                    );
                 }
                 PlayerFilter::Any => {}
                 // "creatures the active player controls" (Siren's Call,
@@ -6364,7 +6829,7 @@ impl ObjectFilter {
                     controller_suffix = Some("the active player controls".to_string());
                 }
                 PlayerFilter::EffectController => {
-                    parts.push("the player who cast this spell's".to_string())
+                    parts.push(format!("{}'s", spell_caster_reference()))
                 }
                 PlayerFilter::Specific(_) => parts.push("a specific player's".to_string()),
                 PlayerFilter::MostLifeTied => {
@@ -6467,7 +6932,13 @@ impl ObjectFilter {
                     if !has_leading_determiner {
                         parts.insert(0, "a".to_string());
                     }
-                    controller_suffix = Some("defending player controls".to_string());
+                    // "defending player chooses an untapped creature they
+                    // control" (Crashing Boars): the clause's own subject.
+                    controller_suffix = Some(if clause_subject_player_is(&PlayerFilter::Defending) {
+                        "they control".to_string()
+                    } else {
+                        format!("{} controls", defending_player_noun())
+                    });
                 }
                 PlayerFilter::Attacking => parts.push("an attacking player's".to_string()),
                 PlayerFilter::DamagedPlayer => {
@@ -6480,7 +6951,11 @@ impl ObjectFilter {
                     if !has_leading_determiner {
                         parts.insert(0, "a".to_string());
                     }
-                    controller_suffix = Some("that player controls".to_string())
+                    controller_suffix = Some(if iterated_player_reads_as_pronoun() {
+                        "they control".to_string()
+                    } else {
+                        "that player controls".to_string()
+                    })
                 }
                 PlayerFilter::TargetPlayerOrControllerOfTarget => {
                     if !has_leading_determiner {
@@ -6658,7 +7133,7 @@ impl ObjectFilter {
                 PlayerFilter::Opponent => "an opponent owns".to_string(),
                 PlayerFilter::Any => "a player owns".to_string(),
                 PlayerFilter::Active => "the active player owns".to_string(),
-                PlayerFilter::EffectController => "the player who cast this spell owns".to_string(),
+                PlayerFilter::EffectController => format!("{} owns", spell_caster_reference()),
                 PlayerFilter::Specific(_) => "that player owns".to_string(),
                 PlayerFilter::MostLifeTied => {
                     "the player with the most life or tied for most life owns".to_string()
@@ -6714,7 +7189,7 @@ impl ObjectFilter {
                 PlayerFilter::PlayerToYourLeft | PlayerFilter::OpponentToYourLeft | PlayerFilter::PlayerToYourRight | PlayerFilter::Monarch => {
                     format!("{} owns", describe_player_filter(owner))
                 }
-                PlayerFilter::Defending => "the defending player owns".to_string(),
+                PlayerFilter::Defending => format!("{} owns", defending_player_noun()),
                 PlayerFilter::Attacking => "an attacking player owns".to_string(),
                 PlayerFilter::DamagedPlayer => "that player owns".to_string(),
                 PlayerFilter::IteratedPlayer => "that player owns".to_string(),
@@ -6987,7 +7462,12 @@ impl ObjectFilter {
                         "equipped" => parts.push("equipped".to_string()),
                         "fortified" => parts.push("fortified".to_string()),
                         "convoked_this_spell" => {
-                            post_noun_qualifiers.push("that convoked this spell".to_string());
+                            let referent = match self.convoked_referent_surface() {
+                                1 => "it",
+                                2 => "this creature",
+                                _ => "this spell",
+                            };
+                            post_noun_qualifiers.push(format!("that convoked {referent}"));
                         }
                         "improvised_this_spell" => {
                             post_noun_qualifiers.push("that improvised this spell".to_string());
@@ -7018,17 +7498,17 @@ impl ObjectFilter {
                             post_noun_qualifiers.push("used to craft it".to_string());
                         }
                         tag if tag == crate::SOURCE_EXILED_TAG => {
-                            post_noun_qualifiers.push("exiled with this permanent".to_string());
+                            post_noun_qualifiers.push(format!("exiled with {}", this_perm()));
                         }
                         tag if tag == crate::tag::EXILED_BY_YOU_TAG => {
                             post_noun_qualifiers.push("you exiled".to_string());
                         }
                         tag if tag == crate::tag::SOURCE_EXILED_BY_YOU_TAG => {
-                            post_noun_qualifiers.push("you exiled with this permanent".to_string());
+                            post_noun_qualifiers.push(format!("you exiled with {}", this_perm()));
                         }
                         tag if tag == crate::tag::SOURCE_EXILED_BY_YOU_THIS_TURN_TAG => {
                             post_noun_qualifiers
-                                .push("you exiled with this permanent this turn".to_string());
+                                .push(format!("you exiled with {} this turn", this_perm()));
                         }
                         _ => {}
                     }
@@ -7074,13 +7554,20 @@ impl ObjectFilter {
                     // tagged form carries the executable identity, so naming
                     // both would read "another other creature".
                     if !self.other && !parts.iter().any(|part| part == "other") {
-                        parts.push("other".to_string());
+                        // A leading indefinite article fuses with the
+                        // exclusion: "another creature card", not "an other".
+                        if parts.last().is_some_and(|part| part == "a" || part == "an") {
+                            parts.pop();
+                            parts.extend(exclusion_word(quantified));
+                        } else {
+                            parts.extend(exclusion_word(true));
+                        }
                     }
                 }
                 TaggedOpbjectRelation::SameNameAsTagged => {
                     if constraint.tag.as_str() == crate::SOURCE_EXILED_TAG {
                         post_noun_qualifiers.push(
-                            "with the same name as a card exiled with this permanent".to_string(),
+                            format!("with the same name as a card exiled with {}", this_perm()),
                         );
                     } else if constraint.tag.as_str() == "__chosen_name__"
                         && self.same_name_antecedent_surface().is_none()
@@ -7104,7 +7591,7 @@ impl ObjectFilter {
                                 // a card. Keeping the lexical kind avoids an ambiguous pronoun
                                 // across a following search through multiple zones.
                                 "__it__" => "that card",
-                                crate::SOURCE_OBJECT_TAG => "this source",
+                                crate::SOURCE_OBJECT_TAG => source_self_reference("this source"),
                                 // A triggering spell is commonly followed by a same-name search or
                                 // graveyard count. Battlefield trigger subjects remain permanents.
                                 "triggering" if self.zone != Some(Zone::Battlefield) => {
@@ -7153,6 +7640,13 @@ impl ObjectFilter {
                         // relation, a triggering spell is "that spell".
                         post_noun_qualifiers
                             .push("with the same mana value as that spell".to_string());
+                    } else if constraint.tag.as_str() == "triggering"
+                        && triggering_object_is_spell()
+                    {
+                        // "destroy all permanents with that spell's mana
+                        // value" (Celestial Kirin): a cast trigger's object
+                        // is the spell.
+                        post_noun_qualifiers.push("with that spell's mana value".to_string());
                     } else {
                         post_noun_qualifiers.push("with the same mana value as it".to_string());
                     }
@@ -7201,8 +7695,18 @@ impl ObjectFilter {
                             surface.description()
                         ));
                     } else {
-                        post_noun_qualifiers
-                            .push("that shares a creature type with it".to_string());
+                        // A plural noun agrees: "creatures you control that
+                        // share a creature type with it" (Mana Echoes).
+                        post_noun_qualifiers.push(
+                            if self.union_surface.plural_object_noun()
+                                || PLURAL_OBJECT_NOUN_AGREEMENT.with(std::cell::Cell::get)
+                            {
+                                "that share a creature type with it"
+                            } else {
+                                "that shares a creature type with it"
+                            }
+                            .to_string(),
+                        );
                     }
                 }
                 TaggedOpbjectRelation::SharesSubtypeWithEachTagged => {
@@ -7218,8 +7722,7 @@ impl ObjectFilter {
                     }
                     if constraint.tag.as_str() == crate::SOURCE_EXILED_TAG {
                         post_noun_qualifiers.push(
-                            "that shares a card type with a card exiled with this permanent"
-                                .to_string(),
+                            format!("that shares a card type with a card exiled with {}", this_perm()),
                         );
                         continue;
                     }
@@ -7361,6 +7864,9 @@ impl ObjectFilter {
                 parts.push(format!("non{}", supertype.name()));
             }
         }
+        // An excluded subtype follows the combat state ("attacking
+        // non-Human creature", Barge In; "attacking non-Faerie creature").
+        let mut excluded_subtype_parts: Vec<String> = Vec::new();
         if !self.excluded_subtypes.is_empty() {
             let mut remaining = self.excluded_subtypes.clone();
             let outlaw_pack = [
@@ -7379,6 +7885,7 @@ impl ObjectFilter {
             }
             for subtype in &remaining {
                 parts.push(format!("non-{subtype}"));
+                excluded_subtype_parts.push(format!("non-{subtype}"));
             }
         }
         if !self.excluded_colors.is_empty() {
@@ -7435,11 +7942,19 @@ impl ObjectFilter {
         if let Some(exactly_two_colors) = self.exactly_two_colors {
             // Oracle order puts the color-count clause after the controller
             // suffix ("permanents you control that are exactly two colors").
-            let clause = if exactly_two_colors {
-                "that are exactly two colors".to_string()
-            } else {
-                "that are not exactly two colors".to_string()
-            };
+            // The relative clause agrees with the noun: "a card that's
+            // exactly two colors" (Guildpact Paragon), "a nonland permanent
+            // ... that isn't exactly two colors" (Invasion of Ravnica);
+            // plural renderings pluralize the clause with their noun.
+            let plural = self.union_surface.plural_object_noun()
+                || PLURAL_OBJECT_NOUN_AGREEMENT.with(std::cell::Cell::get);
+            let clause = match (exactly_two_colors, plural) {
+                (true, true) => "that are exactly two colors",
+                (false, true) => "that aren't exactly two colors",
+                (true, false) => "that's exactly two colors",
+                (false, false) => "that isn't exactly two colors",
+            }
+            .to_string();
             if defer_chosen_qualifiers {
                 chosen_trailing_qualifiers.push(clause);
             } else {
@@ -7569,7 +8084,15 @@ impl ObjectFilter {
                     .attacking_player_or_planeswalker_controlled_by
                     .is_none()
             {
-                parts.push("attacking".to_string());
+                // Oracle orders the combat state before "modified"
+                // ("attacking modified creature", Mirror-Style Master).
+                match parts
+                    .iter()
+                    .position(|part| part == "modified" || excluded_subtype_parts.contains(part))
+                {
+                    Some(index) => parts.insert(index, "attacking".to_string()),
+                    None => parts.push("attacking".to_string()),
+                }
             }
             if self.blocking && !self.in_combat_with_source && self.in_combat_with.is_none() {
                 parts.push("blocking".to_string());
@@ -7803,7 +8326,11 @@ impl ObjectFilter {
                     | Some(Zone::Command)
                     | Some(Zone::Ante)
                     | Some(Zone::OutsideGame) => "card",
-                    _ => "source",
+                    _ => watched_source_object_noun().unwrap_or_else(|| {
+                        source_self_reference("this source")
+                            .strip_prefix("this ")
+                            .unwrap_or("source")
+                    }),
                 }
             } else {
                 match self.zone {
@@ -7849,7 +8376,17 @@ impl ObjectFilter {
                     | Some(Zone::OutsideGame) => "card",
                 }
             };
-            Some((false, default_noun.to_string()))
+            // The object this Aura enchants is of the kind it can enchant.
+            let enchanted_object = default_noun == "permanent"
+                && self.tagged_constraints.iter().any(|constraint| {
+                    constraint.relation == TaggedOpbjectRelation::IsTaggedObject
+                        && constraint.tag.as_str() == "enchanted"
+                });
+            let noun = enchanted_object
+                .then(enchanted_object_noun)
+                .flatten()
+                .unwrap_or_else(|| default_noun.to_string());
+            Some((false, noun))
         } else {
             None
         };
@@ -8147,6 +8684,9 @@ impl ObjectFilter {
             (None, None) => {}
         }
 
+        if self.has_each_basic_land_type_surface() {
+            parts.push("of each basic land type".to_string());
+        }
         if !post_noun_qualifiers.is_empty() {
             // Independent reference-resolution paths can retain aliases for
             // the same tagged producer (for example, both a sacrifice result
@@ -8164,7 +8704,7 @@ impl ObjectFilter {
         if self.distinct_names {
             parts.push("with different names".to_string());
         }
-        if self.distinct_mana_values {
+        if self.distinct_mana_values && self.mana_value.is_none() {
             parts.push("with different mana values".to_string());
         }
         if self.distinct_powers {
@@ -8396,16 +8936,25 @@ impl ObjectFilter {
             parts.push("with {X} in its mana cost".to_string());
         }
         if let Some(ref mana_value) = self.mana_value {
-            parts.push(
-                describe_extremum_filter_comparison(mana_value, "mana value").unwrap_or_else(
-                    || {
-                        format!(
-                            "with mana value {}",
-                            describe_mana_value_comparison(mana_value)
-                        )
-                    },
-                ),
-            );
+            if self.distinct_mana_values {
+                // "target creature cards that each have a different mana
+                // value X or less" (Agadeem's Awakening): the distinct-value
+                // set constraint and the value cap read as one clause.
+                parts.push(format!(
+                    "that each have a different mana value {}",
+                    describe_mana_value_comparison(mana_value)
+                ));
+            } else {
+                parts.push(
+                    describe_extremum_filter_comparison(mana_value, "mana value")
+                        .unwrap_or_else(|| {
+                            format!(
+                                "with mana value {}",
+                                describe_mana_value_comparison(mana_value)
+                            )
+                        }),
+                );
+            }
         }
         if let Some(constraint) = self.target_set_aggregate_constraint.as_deref() {
             let metric = match constraint.metric {
@@ -8492,7 +9041,19 @@ impl ObjectFilter {
             });
         }
         if let Some(mana_value_parity) = self.mana_value_parity {
-            parts.push(mana_value_parity.describe_axis("mana value"));
+            // A plural noun takes plural values with an explicit parity:
+            // "spells with even mana values" (Void Winnower); "of the chosen
+            // quality" keeps the singular ("Creatures with mana value of the
+            // chosen quality", Twins of Discord).
+            parts.push(mana_value_parity.describe_axis(
+                if self.union_surface.plural_object_noun()
+                    && mana_value_parity.explicit_label().is_some()
+                {
+                    "mana values"
+                } else {
+                    "mana value"
+                },
+            ));
         }
         if let Some(counter_type) = self.mana_value_eq_counters_on_source {
             parts.push(format!(
@@ -8536,7 +9097,18 @@ impl ObjectFilter {
                 parts.push(format!("using custom cost \"{}\"", label.to_ascii_lowercase()));
                 continue;
             }
-            parts.push(format!("with {}", marker.to_ascii_lowercase()));
+            let marker = marker.to_ascii_lowercase();
+            if self.has_keyword_ability_noun_surface() {
+                // "a card with a kicker ability" (Coralhelm Chronicler).
+                let article = if marker.starts_with(['a', 'e', 'i', 'o', 'u']) {
+                    "an"
+                } else {
+                    "a"
+                };
+                parts.push(format!("with {article} {marker} ability"));
+            } else {
+                parts.push(format!("with {marker}"));
+            }
         }
         if self.excluded_static_abilities.len() > 1 {
             // Oracle writes a multi-keyword exclusion as one serial clause
@@ -8550,10 +9122,15 @@ impl ObjectFilter {
             if let [leading @ .., last] = labels.as_slice()
                 && !leading.is_empty()
             {
-                parts.push(format!(
-                    "that doesn't have {}, or {last}",
-                    leading.join(", ")
-                ));
+                if self.union_surface.without_keyword_list {
+                    let separator = if leading.len() > 1 { "," } else { "" };
+                    parts.push(format!("without {}{separator} or {last}", leading.join(", ")));
+                } else {
+                    parts.push(format!(
+                        "that doesn't have {}, or {last}",
+                        leading.join(", ")
+                    ));
+                }
             }
         } else {
             for ability in &self.excluded_static_abilities {
@@ -8653,7 +9230,11 @@ impl ObjectFilter {
                 } else if zone == Zone::Graveyard && self.single_graveyard {
                     parts.push("from a single graveyard".to_string());
                 } else if zone == Zone::Graveyard {
-                    parts.push("in a graveyard".to_string());
+                    parts.push(if counts_every_graveyard() {
+                        "in all graveyards".to_string()
+                    } else {
+                        "in a graveyard".to_string()
+                    });
                 } else {
                     parts.push(format!("in {}", zone_name));
                 }
@@ -8838,10 +9419,7 @@ impl ObjectFilter {
         if let Some(owner) = &self.group_member_of { parts.push(format!("in group owned by {}", describe_counter_holder(owner))); }
         if let Some(member) = &self.same_group_as { parts.push(format!("in the same group as {}", describe_counter_holder(member))); }
         if let Some(attached_to) = &self.attached_to_object {
-            parts.push(format!(
-                "attached to {}",
-                ensure_indefinite_article(attached_to.description())
-            ));
+            parts.push(format!("attached to {}", attached_host_description(attached_to)));
         }
         if let Some(host) = &self.could_enchant_object {
             // A tagged host is a back-reference ("it", "that creature").
@@ -9131,6 +9709,25 @@ fn describe_characteristic_or_mana_production_union(filter: &ObjectFilter) -> Op
         supertype.name(),
         describe_mana_symbol_list(mana)
     ))
+}
+
+/// The object an attachment is attached to: "a creature", or the source
+/// itself. A source host Oracle names by the card's name (surfaced as the
+/// bare demonstrative) is the card's own self-reference noun ("each Aura
+/// and Equipment attached to this creature", Kellan, the Fae-Blooded).
+fn attached_host_description(attached_to: &ObjectFilter) -> String {
+    if !attached_to.source {
+        return ensure_indefinite_article(attached_to.description());
+    }
+    let mut host = attached_to.clone();
+    host.zone = None;
+    let surface = host.source_surface.take();
+    if host == ObjectFilter::source()
+        && matches!(&surface, Some(SourceReferenceSurface::ThisPermanentType(noun)) if noun == "this")
+    {
+        return this_perm().to_string();
+    }
+    attached_to.description()
 }
 
 fn source_reference_surface_text(surface: &SourceReferenceSurface) -> String {
@@ -10117,10 +10714,10 @@ fn describe_possessive_player_filter(filter: &PlayerFilter) -> String {
         PlayerFilter::Monarch => "the monarch's".to_string(),
         PlayerFilter::PlayerToYourRight => "the player to your right's".to_string(),
         PlayerFilter::Active => "the active player's".to_string(),
-        PlayerFilter::Defending => "the defending player's".to_string(),
+        PlayerFilter::Defending => format!("{}'s", defending_player_noun()),
         PlayerFilter::Attacking => "an attacking player's".to_string(),
         PlayerFilter::DamagedPlayer => "that player's".to_string(),
-        PlayerFilter::EffectController => "the player who cast this spell's".to_string(),
+        PlayerFilter::EffectController => format!("{}'s", spell_caster_reference()),
         PlayerFilter::Specific(_) => "that player's".to_string(),
         PlayerFilter::MostLifeTied => "the chosen player's".to_string(),
         PlayerFilter::LowestLifeTied => "the chosen player's".to_string(),
@@ -10190,6 +10787,7 @@ fn describe_possessive_player_filter(filter: &PlayerFilter) -> String {
         PlayerFilter::ChosenPlayer if chosen_player_reads_as_that_player() => "that player's".to_string(),
         PlayerFilter::ChosenPlayer => "the chosen player's".to_string(),
         PlayerFilter::TaggedPlayer(_) => "that player's".to_string(),
+        PlayerFilter::IteratedPlayer if iterated_player_reads_as_pronoun() => "their".to_string(),
         PlayerFilter::IteratedPlayer => "that player's".to_string(),
         PlayerFilter::TargetPlayerOrControllerOfTarget => {
             "that player or that object's controller's".to_string()
@@ -10239,10 +10837,10 @@ pub(crate) fn describe_player_filter(filter: &PlayerFilter) -> String {
         PlayerFilter::Monarch => "the monarch".to_string(),
         PlayerFilter::PlayerToYourRight => "the player to your right".to_string(),
         PlayerFilter::Active => "active player".to_string(),
-        PlayerFilter::Defending => "defending player".to_string(),
+        PlayerFilter::Defending => defending_player_noun().to_string(),
         PlayerFilter::Attacking => "attacking player".to_string(),
         PlayerFilter::DamagedPlayer => "that player".to_string(),
-        PlayerFilter::EffectController => "the player who cast this spell".to_string(),
+        PlayerFilter::EffectController => spell_caster_reference(),
         PlayerFilter::Specific(_) => "player".to_string(),
         PlayerFilter::MostLifeTied => "player with the most life or tied for most life".to_string(),
         PlayerFilter::LowestLifeTied => {
@@ -10485,8 +11083,11 @@ fn describe_counter_constraint(constraint: CounterConstraint, plural: bool) -> S
         }
         CounterConstraint::Typed(counter_type) => {
             let name = counter_type.description();
-            // "an everything counter", "an oil counter".
-            let article = if name.starts_with(['a', 'e', 'i', 'o', 'A', 'E', 'I', 'O']) {
+            // "an everything counter", "an oil counter", "an hourglass
+            // counter" (a silent "h").
+            let article = if name.starts_with(['a', 'e', 'i', 'o', 'A', 'E', 'I', 'O'])
+                || name.to_ascii_lowercase().starts_with("hour")
+            {
                 "an"
             } else {
                 "a"
@@ -11069,7 +11670,7 @@ fn describe_comparison(cmp: &Comparison) -> String {
                     return surface.display_text().to_string();
                 }
                 match spec.base() {
-                    ChooseSpec::Source => "this source".into(),
+                    ChooseSpec::Source => source_self_reference("this source").into(),
                     ChooseSpec::Object(filter) => filter.description(),
                     _ => "that object".into(),
                 }
@@ -11134,6 +11735,14 @@ fn describe_comparison(cmp: &Comparison) -> String {
                     "the number of {} counters on it",
                     counter_type.description()
                 )
+            }
+            // CR 306.5b: a planeswalker's loyalty is its number of loyalty
+            // counters ("with mana value less than this planeswalker's
+            // loyalty", Nahiri, the Unforgiving).
+            Value::CountersOn(spec, Some(CounterType::Loyalty))
+                if matches!(spec.base(), ChooseSpec::Source) =>
+            {
+                format!("{}'s loyalty", describe_counter_holder(spec))
             }
             Value::CountersOn(spec, Some(counter_type)) => {
                 format!(
@@ -11560,7 +12169,7 @@ mod tests {
         );
         assert_eq!(
             PlayerFilter::excluding(PlayerFilter::Opponent, PlayerFilter::Defending).description(),
-            "an opponent other than the defending player"
+            "an opponent other than defending player"
         );
         assert_eq!(
             PlayerFilter::CastCardTypeThisTurn(CardType::Artifact).description(),
@@ -12550,6 +13159,28 @@ mod nonbattlefield_union_rendering_tests {
 }
 
 std::thread_local! {
+    /// Control relations read in the past tense; see
+    /// [`with_past_tense_control`].
+    static PAST_TENSE_CONTROL: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+fn past_tense_control() -> bool {
+    PAST_TENSE_CONTROL.with(std::cell::Cell::get)
+}
+
+/// Run `render` with the "you control" and "an opponent controls" relations
+/// of every filter it describes in the past tense ("you controlled", "an
+/// opponent controlled"): the filter matched a remembered object, such as
+/// a creature dealt excess damage this turn (Rith, Liberated Primeval) or an
+/// Aura that was attached to the triggering creature (Dawn Evangel).
+pub fn with_past_tense_control<R>(render: impl FnOnce() -> R) -> R {
+    let previous = PAST_TENSE_CONTROL.with(|cell| cell.replace(true));
+    let rendered = render();
+    PAST_TENSE_CONTROL.with(|cell| cell.set(previous));
+    rendered
+}
+
+std::thread_local! {
     /// Head-noun override for untyped zone-unrestricted filters; see
     /// [`ObjectFilter::description_with_default_noun`].
     static UNTYPED_DEFAULT_NOUN: std::cell::Cell<Option<&'static str>> =
@@ -12564,6 +13195,224 @@ pub fn with_untyped_filter_default_noun<R>(noun: &'static str, render: impl FnOn
     let rendered = render();
     UNTYPED_DEFAULT_NOUN.with(|cell| cell.set(previous));
     rendered
+}
+
+std::thread_local! {
+    /// Set while an ability whose trigger names the attacked player renders
+    /// ("Whenever a creature attacks one of your opponents, that player
+    /// loses 1 life"): the defending player is that named player.
+    static ATTACKED_PLAYER_NAMED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Run `render` with the defending player named by the ability's trigger
+/// when `named` is true (see [`defending_player_noun`]).
+pub fn with_attacked_player_named<R>(named: bool, render: impl FnOnce() -> R) -> R {
+    let previous = ATTACKED_PLAYER_NAMED.with(|cell| cell.replace(named));
+    let rendered = render();
+    ATTACKED_PLAYER_NAMED.with(|cell| cell.set(previous));
+    rendered
+}
+
+std::thread_local! {
+    /// Set while an ability whose trigger fires on a spell being cast or
+    /// copied renders: its triggering object is "that spell".
+    static TRIGGERING_OBJECT_IS_SPELL: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+std::thread_local! {
+    /// Set while a cost paid by a player other than you renders ("unless its
+    /// controller discards their hand", Perplex): the payer's own zones read
+    /// "their".
+    static PAYER_THIRD_PERSON: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Scope rendering a cost paid by another player (see [`payer_possessive`]).
+pub struct PayerPossessiveScope(bool);
+
+impl PayerPossessiveScope {
+    pub fn install(third_person: bool) -> Self {
+        Self(PAYER_THIRD_PERSON.with(|cell| cell.replace(third_person)))
+    }
+}
+
+impl Drop for PayerPossessiveScope {
+    fn drop(&mut self) {
+        PAYER_THIRD_PERSON.with(|cell| cell.set(self.0));
+    }
+}
+
+/// The possessive a cost uses for its payer's own zones: "your", or "their"
+/// while another player's payment renders.
+pub fn payer_possessive() -> &'static str {
+    if PAYER_THIRD_PERSON.with(std::cell::Cell::get) { "their" } else { "your" }
+}
+
+std::thread_local! {
+    /// The noun of the declared object a delayed watcher is bound to, set
+    /// while that watcher's trigger renders: its source self-reference names
+    /// that object ("Whenever that creature is dealt damage ...", Glyph of
+    /// Life).
+    static WATCHED_SOURCE_OBJECT_NOUN: std::cell::Cell<Option<&'static str>> =
+        const { std::cell::Cell::new(None) };
+}
+
+/// Run `render` with source self-references naming the watched declared
+/// object, a `noun` ("creature", "permanent").
+pub fn with_watched_source_object<R>(noun: Option<&'static str>, render: impl FnOnce() -> R) -> R {
+    let previous = WATCHED_SOURCE_OBJECT_NOUN.with(|cell| cell.replace(noun));
+    let rendered = render();
+    WATCHED_SOURCE_OBJECT_NOUN.with(|cell| cell.set(previous));
+    rendered
+}
+
+fn watched_source_object_noun() -> Option<&'static str> {
+    WATCHED_SOURCE_OBJECT_NOUN.with(std::cell::Cell::get)
+}
+
+/// Run `render` with the triggering object known to be a spell when `spell`
+/// is true (see [`triggering_object_is_spell`]).
+pub fn with_triggering_object_spell<R>(spell: bool, render: impl FnOnce() -> R) -> R {
+    let previous = TRIGGERING_OBJECT_IS_SPELL.with(|cell| cell.replace(spell));
+    let rendered = render();
+    TRIGGERING_OBJECT_IS_SPELL.with(|cell| cell.set(previous));
+    rendered
+}
+
+/// Whether the rendering ability's triggering object is a spell.
+pub fn triggering_object_is_spell() -> bool {
+    TRIGGERING_OBJECT_IS_SPELL.with(std::cell::Cell::get)
+}
+
+/// "that player" when the trigger already named the attacked player,
+/// otherwise "defending player".
+pub fn defending_player_noun() -> &'static str {
+    if ATTACKED_PLAYER_NAMED.with(std::cell::Cell::get) { "that player" } else { "defending player" }
+}
+
+std::thread_local! {
+    /// The card's own self-reference ("this creature", "this land") while a
+    /// renderer that knows the card describes its abilities; see
+    /// [`SourceSelfReferenceScope`].
+    static SOURCE_SELF_REFERENCE: std::cell::Cell<Option<&'static str>> =
+        const { std::cell::Cell::new(None) };
+}
+
+/// While alive, a bare self-reference to the source names the card's own
+/// kind ("this creature", "this Aura") instead of the generic "this source"
+/// or "this permanent" a card-agnostic renderer must use.
+pub struct SourceSelfReferenceScope(Option<&'static str>);
+
+impl SourceSelfReferenceScope {
+    pub fn install(subject: &'static str) -> Self {
+        Self(SOURCE_SELF_REFERENCE.with(|cell| cell.replace(Some(subject))))
+    }
+
+    /// Render without the card's self-reference: a granted ability's "this"
+    /// names the object it is granted to, not the granting card.
+    pub fn suspend() -> Self {
+        Self(SOURCE_SELF_REFERENCE.with(|cell| cell.replace(None)))
+    }
+}
+
+impl Drop for SourceSelfReferenceScope {
+    fn drop(&mut self) {
+        SOURCE_SELF_REFERENCE.with(|cell| cell.set(self.0));
+    }
+}
+
+std::thread_local! {
+    /// How the spell being rendered names itself after "the player who cast"
+    /// while a renderer that knows the card describes it; see
+    /// [`SpellCasterSourceNameScope`].
+    static SPELL_CASTER_SOURCE_NAME: std::cell::Cell<Option<&'static str>> =
+        const { std::cell::Cell::new(None) };
+}
+
+/// While alive, "the player who cast this spell" names the instant or sorcery
+/// being rendered ("the player who cast Hellish Rebuke").
+pub struct SpellCasterSourceNameScope(Option<&'static str>);
+
+impl SpellCasterSourceNameScope {
+    pub fn install(name: &'static str) -> Self {
+        Self(SPELL_CASTER_SOURCE_NAME.with(|cell| cell.replace(Some(name))))
+    }
+}
+
+impl Drop for SpellCasterSourceNameScope {
+    fn drop(&mut self) {
+        SPELL_CASTER_SOURCE_NAME.with(|cell| cell.set(self.0));
+    }
+}
+
+/// The player who cast the spell this ability belongs to (CR 608.2: the
+/// effect's controller): "the player who cast this spell", or the spell's
+/// name while [`SpellCasterSourceNameScope`] is installed.
+pub fn spell_caster_reference() -> String {
+    let spell = SPELL_CASTER_SOURCE_NAME.with(std::cell::Cell::get).unwrap_or("this spell");
+    format!("the player who cast {spell}")
+}
+
+/// The installed card self-reference ("this creature"), or `generic` when
+/// the renderer does not know the card.
+pub fn source_self_reference(generic: &'static str) -> &'static str {
+    SOURCE_SELF_REFERENCE.with(std::cell::Cell::get).unwrap_or(generic)
+}
+
+/// [`source_self_reference`] for a renderer's generic "this permanent".
+pub fn this_perm() -> &'static str {
+    source_self_reference("this permanent")
+}
+
+/// [`source_self_reference`] for a renderer's generic "this source".
+pub fn this_src() -> &'static str {
+    source_self_reference("this source")
+}
+
+/// [`this_perm`] opening a sentence.
+pub fn cap_this_perm() -> String {
+    capitalize_self_reference(this_perm())
+}
+
+/// [`this_src`] opening a sentence.
+pub fn cap_this_src() -> String {
+    capitalize_self_reference(this_src())
+}
+
+fn capitalize_self_reference(text: &str) -> String {
+    let mut chars = text.chars();
+    chars
+        .next()
+        .map(|first| first.to_uppercase().chain(chars).collect())
+        .unwrap_or_default()
+}
+
+std::thread_local! {
+    /// The kind of object this Aura can enchant ("creature"), while a
+    /// renderer that knows the card describes its abilities.
+    static ENCHANTED_OBJECT_NOUN: std::cell::RefCell<Option<String>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// While alive, the object this Aura enchants is named by the one kind its
+/// enchant restriction allows ("enchanted creature", CR 303.4a) instead of
+/// the generic "enchanted permanent".
+pub struct EnchantedObjectNounScope(Option<String>);
+
+impl EnchantedObjectNounScope {
+    pub fn install(noun: Option<String>) -> Self {
+        Self(ENCHANTED_OBJECT_NOUN.with(|cell| cell.replace(noun)))
+    }
+}
+
+impl Drop for EnchantedObjectNounScope {
+    fn drop(&mut self) {
+        let previous = self.0.take();
+        ENCHANTED_OBJECT_NOUN.with(|cell| *cell.borrow_mut() = previous);
+    }
+}
+
+pub fn enchanted_object_noun() -> Option<String> {
+    ENCHANTED_OBJECT_NOUN.with(|cell| cell.borrow().clone())
 }
 
 #[cfg(all(test,feature="serde"))]
@@ -12583,6 +13432,59 @@ mod library_boundary_indirection_tests {
     }
 }
 
+
+std::thread_local! {
+    /// Set while the iterated player is the subject of the clause rendering
+    /// ("each opponent chooses a creature they control", "that player mills
+    /// X cards, where X is the number of cards in their hand").
+    static ITERATED_PLAYER_PRONOUN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Whether [`PlayerFilter::IteratedPlayer`] currently reads as the plural
+/// player pronoun (see [`with_iterated_player_pronoun`]).
+pub fn iterated_player_reads_as_pronoun() -> bool {
+    ITERATED_PLAYER_PRONOUN.with(std::cell::Cell::get)
+}
+
+/// Run `render` with the iterated player as the clause's subject, so the
+/// objects they control are "they control" and their zones are "their".
+pub fn with_iterated_player_pronoun<R>(render: impl FnOnce() -> R) -> R {
+    struct Restore(bool);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            ITERATED_PLAYER_PRONOUN.with(|cell| cell.set(self.0));
+        }
+    }
+    let _restore = Restore(ITERATED_PLAYER_PRONOUN.with(|cell| cell.replace(true)));
+    render()
+}
+
+std::thread_local! {
+    /// The player who is the subject of the clause rendering ("defending
+    /// player chooses a creature they control"); see
+    /// [`with_clause_subject_player`].
+    static CLAUSE_SUBJECT_PLAYER: std::cell::RefCell<Option<PlayerFilter>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Whether `player` is the subject of the clause rendering, so objects it
+/// controls read "they control".
+pub fn clause_subject_player_is(player: &PlayerFilter) -> bool {
+    CLAUSE_SUBJECT_PLAYER.with(|cell| cell.borrow().as_ref() == Some(player))
+}
+
+/// Run `render` with `player` as the subject of the clause, so objects that
+/// player controls read "they control".
+pub fn with_clause_subject_player<R>(player: &PlayerFilter, render: impl FnOnce() -> R) -> R {
+    struct Restore(Option<PlayerFilter>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            CLAUSE_SUBJECT_PLAYER.with(|cell| *cell.borrow_mut() = self.0.take());
+        }
+    }
+    let _restore = Restore(CLAUSE_SUBJECT_PLAYER.with(|cell| cell.replace(Some(player.clone()))));
+    render()
+}
 
 std::thread_local! {
     /// Set while rendering the modes of a modal whose modes a player chooses
@@ -12639,4 +13541,28 @@ fn comma_separate_stacked_negations(text: String) -> String {
         }
     }
     out
+}
+
+std::thread_local! {
+    /// Set while a count describes the objects it counts: an ownerless
+    /// graveyard set spans every graveyard ("the number of creature cards in
+    /// all graveyards"), where a selection reads "a card in a graveyard".
+    static COUNTS_EVERY_GRAVEYARD: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+fn counts_every_graveyard() -> bool {
+    COUNTS_EVERY_GRAVEYARD.with(std::cell::Cell::get)
+}
+
+/// Run `render` with ownerless graveyard filters described as "in all
+/// graveyards" (see [`counts_every_graveyard`]).
+pub fn with_counted_graveyards_surface<R>(render: impl FnOnce() -> R) -> R {
+    struct Restore(bool);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            COUNTS_EVERY_GRAVEYARD.with(|cell| cell.set(self.0));
+        }
+    }
+    let _restore = Restore(COUNTS_EVERY_GRAVEYARD.with(|cell| cell.replace(true)));
+    render()
 }

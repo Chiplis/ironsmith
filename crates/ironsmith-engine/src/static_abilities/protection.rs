@@ -51,7 +51,7 @@ fn describe_colors_reference(spec: &crate::target::ChooseSpec) -> String {
             _ => "target permanent".to_string(),
         },
         ChooseSpec::Object(filter) => filter.description(),
-        ChooseSpec::Source => "this permanent".to_string(),
+        ChooseSpec::Source => ironsmith_core::filter_model::this_perm().to_string(),
         _ => "that permanent".to_string(),
     }
 }
@@ -128,6 +128,22 @@ impl StaticAbilityKind for Protection {
             }
             ProtectionFrom::CardType(ct) => format!("Protection from {}", ct.plural_name()),
             ProtectionFrom::Creatures => "Protection from creatures".to_string(),
+            // "protection from spells that are one or more colors" (Emrakul,
+            // the Aeons Torn): every colored spell.
+            ProtectionFrom::Permanents(filter)
+                if filter.zone == Some(crate::zone::Zone::Stack)
+                    && filter.stack_kind == Some(crate::filter::StackObjectKind::Spell)
+                    && filter.colors.is_some_and(|colors| colors.count() == 5)
+                    && {
+                        let mut rest = filter.clone();
+                        rest.zone = None;
+                        rest.stack_kind = None;
+                        rest.colors = None;
+                        rest == ObjectFilter::default()
+                    } =>
+            {
+                "Protection from spells that are one or more colors".to_string()
+            }
             ProtectionFrom::Permanents(filter) => {
                 let description = describe_protection_permanent_filter(filter);
                 let description = if matches!(filter.zone, Some(crate::zone::Zone::Stack))

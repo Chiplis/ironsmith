@@ -6019,14 +6019,14 @@ fn card_definition_has_splice(definition: &CardDefinition) -> bool {
         .contains("splice onto")
 }
 
-fn card_definition_has_hand_event_reveal_cast(definition: &CardDefinition) -> bool {
+pub(crate) fn card_definition_has_hand_event_reveal_cast(definition: &CardDefinition) -> bool {
     definition
         .alternative_casts
         .iter()
         .any(|method| method.battlefield_instructions().hand_reveal_event.is_some())
 }
 
-fn card_definition_may_trigger_when_drawn(definition: &CardDefinition) -> bool {
+pub(crate) fn card_definition_may_trigger_when_drawn(definition: &CardDefinition) -> bool {
     definition
         .alternative_casts
         .iter()

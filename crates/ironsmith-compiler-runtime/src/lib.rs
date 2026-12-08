@@ -1302,7 +1302,7 @@ mod tests {
         for (keyword, expected) in [
             ("Web-slinging {1}{U}", "Web-slinging"),
             ("Mayhem {B}", "Mayhem"),
-            ("More than meets the eye {2}{U}", "More than meets the eye"),
+            ("More than meets the eye {2}{U}", "More Than Meets the Eye"),
             ("Impending 4—{1}{G}", "Impending"),
             ("Emerge from artifact {4}{U}", "Emerge"),
         ] {
@@ -1325,7 +1325,7 @@ mod tests {
                 assert!(!method.exiles_after_resolution());
             } else if expected == "Impending" {
                 assert_eq!(definition.abilities.len(), 3);
-            } else if expected == "More than meets the eye" {
+            } else if expected == "More Than Meets the Eye" {
                 assert!(method.casts_transformed());
             }
         }

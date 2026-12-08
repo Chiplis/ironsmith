@@ -91,9 +91,9 @@ impl TriggerMatcher for ThisDealsDamageToTrigger {
     fn display(&self) -> String {
         let target = damage_target_description(&self.target_filter);
         if self.combat_only {
-            format!("Whenever this permanent deals combat damage to {}", target)
+            format!("Whenever {this_perm} deals combat damage to {}", target, this_perm = ironsmith_core::filter_model::this_perm())
         } else {
-            format!("Whenever this permanent deals damage to {}", target)
+            format!("Whenever {this_perm} deals damage to {}", target, this_perm = ironsmith_core::filter_model::this_perm())
         }
     }
 }

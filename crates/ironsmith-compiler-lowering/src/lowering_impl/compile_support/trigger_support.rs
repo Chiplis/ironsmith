@@ -1301,7 +1301,7 @@ fn compile_trigger_spec_without_intro(trigger: TriggerSpec) -> Trigger {
                 Trigger::new(trigger)
             } else if let Some(origin_condition) = origin_condition {
                 let display = format!(
-                    "Whenever {} enters the battlefield{}{}",
+                    "Whenever {} enters{}{}",
                     indefinite_subject_description(filter.description()),
                     origin_condition.display_suffix(false),
                     during_turn_surface.unwrap_or_default(),
@@ -1324,7 +1324,7 @@ fn compile_trigger_spec_without_intro(trigger: TriggerSpec) -> Trigger {
                     )
                 } else {
                     format!(
-                        "Whenever {} enters the battlefield{}",
+                        "Whenever {} enters{}",
                         indefinite_subject_description(filter.description()),
                         during_turn_surface.unwrap_or_default(),
                     )
@@ -1346,7 +1346,7 @@ fn compile_trigger_spec_without_intro(trigger: TriggerSpec) -> Trigger {
         } => {
             if let Some(origin_condition) = origin_condition {
                 let display = format!(
-                    "Whenever {} enter the battlefield{}",
+                    "Whenever {} enter{}",
                     one_or_more_subject_description(&filter),
                     origin_condition.display_suffix(true),
                 );
@@ -1361,7 +1361,7 @@ fn compile_trigger_spec_without_intro(trigger: TriggerSpec) -> Trigger {
                 .with_display_label(display)
             } else {
                 let display = format!(
-                    "Whenever {} enter the battlefield",
+                    "Whenever {} enter",
                     one_or_more_subject_description(&filter),
                 );
                 Trigger::enters_battlefield_one_or_more(filter, cause_filter)
@@ -1412,6 +1412,7 @@ fn compile_trigger_spec_without_intro(trigger: TriggerSpec) -> Trigger {
         TriggerSpec::EndOfCombat => Trigger::end_of_combat(),
         TriggerSpec::BeginningOfEndStep(player) => Trigger::beginning_of_end_step(player),
         TriggerSpec::BeginningOfTheEndStep => Trigger::beginning_of_the_end_step(),
+        TriggerSpec::BeginningOfEachPlayersEndStep => Trigger::beginning_of_each_players_end_step(),
         TriggerSpec::BeginningOfMonarchEndStep => Trigger::beginning_of_monarch_end_step(),
         TriggerSpec::BeginningOfMainPhase { player, surface } => {
             Trigger::beginning_of_main_phase_with_surface(player, surface)
@@ -1737,6 +1738,7 @@ fn trigger_binds_iterated_player(trigger: &TriggerSpec) -> bool {
         | TriggerSpec::BeginningOfDrawStep(_)
         | TriggerSpec::BeginningOfCombat(_)
         | TriggerSpec::BeginningOfEndStep(_)
+        | TriggerSpec::BeginningOfEachPlayersEndStep
         | TriggerSpec::BeginningOfTheEndStep
         | TriggerSpec::BeginningOfMonarchEndStep
         | TriggerSpec::BeginningOfMainPhase { .. }

@@ -23,9 +23,9 @@ export const PROTOCOL_RESPONSE_TIMEOUT_MS = 120 * 1000;
 // Shared pass intentions require audit32 and typed public digest12.
 // Genesis has no signed engine hash. Numeric protocol admission is a release
 // gate, not exact-build authentication; historical signatures keep their bytes.
-export const CURRENT_AUDIT_PROTOCOL_VERSION = 33;
+export const CURRENT_AUDIT_PROTOCOL_VERSION = 34;
 export const CURRENT_PUBLIC_AUDIT_CHECKPOINT_VERSION = 12;
-const SUPPORTED_AUDIT_PROTOCOL_VERSIONS = new Set([14, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, CURRENT_AUDIT_PROTOCOL_VERSION]);
+const SUPPORTED_AUDIT_PROTOCOL_VERSIONS = new Set([14, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 33, CURRENT_AUDIT_PROTOCOL_VERSION]);
 
 // The current rules engine must never reinterpret a historical signed record.
 // Signature-only verification keeps the original version and canonical payload.
@@ -2831,6 +2831,9 @@ export async function buildPrivateDeckManifest({
   commanders = [],
   saltForSlot = null,
   decklistSalt = null,
+  // Private decklists: assign slots in a random order so an opened slot says
+  // nothing about where its card sat in the list (lists group copies).
+  shuffleSlots = false,
 }, cryptoImpl = globalThis.crypto) {
   const normalizedDeck = sanitizeAuditCardList(deck);
   const normalizedSideboard = sanitizeAuditCardList(sideboard);
@@ -2858,7 +2861,9 @@ export async function buildPrivateDeckManifest({
   const slotSecrets = [];
   // Sideboard slots follow the library slots and retain these commitments
   // when the library receives its independently shuffled Ziffle positions.
-  const committedCards = [...normalizedDeck, ...normalizedSideboard];
+  const committedCards = shuffleSlots
+    ? [...shuffledCopy(normalizedDeck, cryptoImpl), ...shuffledCopy(normalizedSideboard, cryptoImpl)]
+    : [...normalizedDeck, ...normalizedSideboard];
   for (let slot = 0; slot < committedCards.length; slot += 1) {
     const card = committedCards[slot];
     const salt = saltForSlot
@@ -4561,6 +4566,24 @@ export async function verifyLiveAuditTranscript(
 
 export function bytesToHex(bytes) {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+// Fisher-Yates with rejection sampling: unbiased for any list length.
+function shuffledCopy(list, cryptoImpl) {
+  const out = [...list];
+  const word = new Uint32Array(1);
+  for (let index = out.length - 1; index > 0; index -= 1) {
+    const bound = index + 1;
+    const limit = Math.floor(0x100000000 / bound) * bound;
+    let value;
+    do {
+      cryptoImpl.getRandomValues(word);
+      value = word[0];
+    } while (value >= limit);
+    const pick = value % bound;
+    [out[index], out[pick]] = [out[pick], out[index]];
+  }
+  return out;
 }
 
 function randomHex(cryptoImpl, byteLength) {

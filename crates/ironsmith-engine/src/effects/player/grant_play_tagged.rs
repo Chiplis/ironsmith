@@ -217,6 +217,17 @@ impl GrantPlayTaggedEffect {
                     ("colorless mana", "color")
                 }
             };
+            if self.mana_spend_mode == ironsmith_core::value_model::ManaSpendMode::AnyType
+                && self
+                    .surface
+                    .as_ref()
+                    .is_some_and(|surface| surface.mana_spend_passive)
+            {
+                return Some(
+                    ". If you cast a spell this way, mana of any type can be spent to cast it"
+                        .to_string(),
+                );
+            }
             return Some(format!(
                 ". If you cast a spell this way, you may spend {mana} as though it were mana of any {kind} to cast it"
             ));

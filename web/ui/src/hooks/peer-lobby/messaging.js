@@ -159,6 +159,16 @@ function normalizeLobbyDeckOptions(value) {
 // replaced in a public format by the host's card-legality check of the open
 // decklist, whose problems every seat is shown.
 function hostCheckedDeckReadiness(session, message) {
+  // A committed (Verified) list is private: the host relays the seat's own
+  // check, and the end-of-match disclosure proves it.
+  if (publicDeckManifest(message.deckAuditManifest)) {
+    return {
+      ready: Boolean(message.ready),
+      formatErrors: Array.isArray(message.formatErrors)
+        ? message.formatErrors.map(String).slice(0, 8)
+        : [],
+    };
+  }
   const legality = lobbyDeckLegality(session.format, message.deck, message.commanders,
     message.sideboard, { allowUnreleased: session.allowUnreleased, communityFormat: session.communityFormat });
   return {
@@ -1242,7 +1252,6 @@ export function usePeerLobbyMessaging(base, servicesRef) {
       return;
     }
 
-    const sideboards = players.map((player) => sanitizeCardList(player.sideboard));
     const stickerSheets = matchStickerSheets(players);
     const format = normalizeMatchFormat(session.format);
     const commanders =
@@ -1285,9 +1294,11 @@ export function usePeerLobbyMessaging(base, servicesRef) {
       format,
       ...(session.communityFormat ? { communityFormat: session.communityFormat } : {}),
       ...(session.allowUnreleased ? { allowUnreleased: true } : {}),
-      openDecklists: true,
+      // Verified decklists are private: each seat's library is sealed to its
+      // own Ziffle ceremony and its sideboard stays hidden placeholders.
+      openDecklists: false,
       decks: players.map(() => []),
-      sideboards,
+      sideboards: players.map(() => []),
       ...(stickerSheets ? { stickerSheets } : {}),
       commanders: commanders || undefined,
       ziffleKeys: players.map((player) => player.ziffleKey),
@@ -1316,11 +1327,7 @@ export function usePeerLobbyMessaging(base, servicesRef) {
         return {
           ...player,
           deckAuditManifest: publicDeckManifest(manifest),
-          deckSlotOpenings: sanitizeDeckSlotOpenings(
-            player.deckSlotOpenings?.length
-              ? player.deckSlotOpenings
-              : deckSlotOpeningsForManifest(manifest)
-          ),
+          deckSlotOpenings: [],
         };
       })
     );
@@ -1502,7 +1509,6 @@ export function usePeerLobbyMessaging(base, servicesRef) {
       return;
     }
     const format = normalizeMatchFormat(session.format);
-    const sideboards = players.map((player) => sanitizeCardList(player.sideboard));
     const stickerSheets = matchStickerSheets(players);
     const commanders =
       usesCommanders(format)
@@ -1546,9 +1552,11 @@ export function usePeerLobbyMessaging(base, servicesRef) {
       format,
       ...(session.communityFormat ? { communityFormat: session.communityFormat } : {}),
       ...(session.allowUnreleased ? { allowUnreleased: true } : {}),
-      openDecklists: true,
+      // Verified decklists are private: each seat's library is sealed to its
+      // own Ziffle ceremony and its sideboard stays hidden placeholders.
+      openDecklists: false,
       decks: players.map(() => []),
-      sideboards,
+      sideboards: players.map(() => []),
       ...(stickerSheets ? { stickerSheets } : {}),
       commanders: commanders || undefined,
       ziffleKeys: players.map((player) => player.ziffleKey),
@@ -1577,18 +1585,9 @@ export function usePeerLobbyMessaging(base, servicesRef) {
         return {
           ...player,
           deckAuditManifest: publicDeckManifest(manifest),
-          // The local manifest can be rebuilt here with fresh salts: until the
-          // next game starts, the lookup checks cached manifests against the
-          // last game's published commitments, and a deck changed for this
-          // game never matches them. Its openings must come from the manifest
-          // this payload commits to, not the one built when the player readied.
-          deckSlotOpenings: sanitizeDeckSlotOpenings(
-            hasLocalDeck
-              ? deckSlotOpeningsForManifest(manifest)
-              : player.deckSlotOpenings?.length
-                ? player.deckSlotOpenings
-                : deckSlotOpeningsForManifest(manifest)
-          ),
+          // The local manifest can be rebuilt here with fresh salts; the seal
+          // finds it by this payload's commitment root (sealManifestRoot).
+          deckSlotOpenings: [],
         };
       })
     );
@@ -2026,6 +2025,7 @@ export function usePeerLobbyMessaging(base, servicesRef) {
         sideboard: localSideboard,
         commanders: localCommanders,
         deckSlotOpenings,
+        committed: true,
       }),
       deckCount: localDeck.length,
       sideboardCount: localSideboard.length,
@@ -2055,10 +2055,11 @@ export function usePeerLobbyMessaging(base, servicesRef) {
         auditEncryptionPublicKey,
         playerGenesisSignature,
         deckAuditManifest: publicDeckManifest(deckAuditManifest),
-        deck: localDeck,
-        sideboard: localSideboard,
+        // Committed lists stay private (see openDecklistPlayerFields).
+        deck: [],
+        sideboard: [],
         commanders: localCommanders,
-        deckSlotOpenings,
+        deckSlotOpenings: [],
         deckCount: localDeck.length,
         sideboardCount: localSideboard.length,
         commanderCount: localCommanders.length,
@@ -2243,6 +2244,7 @@ export function usePeerLobbyMessaging(base, servicesRef) {
           stickers: deckSubmission.stickers,
           commanders: deckSubmission.commanders,
           deckSlotOpenings,
+          committed: true,
         }),
         ziffleKey: localZiffleKey,
         deckCount: deckSubmission.deckCount,
@@ -2282,6 +2284,9 @@ export function usePeerLobbyMessaging(base, servicesRef) {
 
     const conn = hostConnectionRef.current;
     if (!conn || conn.open === false) return;
+    const ownLegality = lobbyDeckLegality(session.format, deckSubmission.deck,
+      deckSubmission.commanders, deckSubmission.sideboard,
+      { allowUnreleased: session.allowUnreleased, communityFormat: session.communityFormat });
     safeSend(conn, {
       type: "deck_update",
       protocolVersion: PROTOCOL_VERSION,
@@ -2290,16 +2295,18 @@ export function usePeerLobbyMessaging(base, servicesRef) {
 	      auditEncryptionPublicKey,
 	      playerGenesisSignature,
       deckAuditManifest: publicDeckManifest(deckAuditManifest),
-      deck: deckSubmission.deck,
-      sideboard: deckSubmission.sideboard,
+      // Committed lists stay private: the host relays this seat's own check.
+      deck: [],
+      sideboard: [],
       stickers: deckSubmission.stickers,
-      deckSlotOpenings,
+      deckSlotOpenings: [],
       ziffleKey: localZiffleKey,
       deckCount: deckSubmission.deckCount,
 	          sideboardCount: deckSubmission.sideboard.length,
 	          commanders: deckSubmission.commanders,
 	          commanderCount: deckSubmission.commanderCount,
-	          ready: deckSubmission.ready,
+	          ready: deckSubmission.ready && (!ownLegality || ownLegality.ready),
+	          formatErrors: formatErrorsForLobby(ownLegality),
 	        });
   }
 
@@ -4692,6 +4699,7 @@ export function usePeerLobbyMessaging(base, servicesRef) {
                 stickers: currentDeck.stickers,
                 commanders: currentDeck.commanders,
                 deckSlotOpenings,
+                committed: true,
               }),
               deckCount: currentDeck.deckCount,
               sideboardCount: currentDeck.sideboard.length,

@@ -48,7 +48,7 @@ impl TriggerMatcher for EntersBattlefieldUntappedTrigger {
 
     fn display(&self) -> String {
         format!(
-            "Whenever {} enters the battlefield untapped",
+            "Whenever {} enters untapped",
             self.filter.description()
         )
     }

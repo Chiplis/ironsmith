@@ -159,7 +159,7 @@ pub(crate) fn describe_player_filter_subject(filter: &PlayerFilter) -> String {
         PlayerFilter::Monarch => "the monarch".to_string(),
         PlayerFilter::PlayerToYourRight => "the player to your right".to_string(),
         PlayerFilter::Active => "the active player".to_string(),
-        PlayerFilter::Defending => "the defending player".to_string(),
+        PlayerFilter::Defending => "defending player".to_string(),
         PlayerFilter::Attacking => "the attacking player".to_string(),
         PlayerFilter::DamagedPlayer
         | PlayerFilter::EffectController
@@ -217,7 +217,7 @@ pub fn describe_player_filter_possessive(filter: &PlayerFilter) -> String {
         PlayerFilter::Monarch => "the monarch's".to_string(),
         PlayerFilter::PlayerToYourRight => "the player to your right's".to_string(),
         PlayerFilter::Active => "the active player's".to_string(),
-        PlayerFilter::Defending => "the defending player's".to_string(),
+        PlayerFilter::Defending => "defending player's".to_string(),
         PlayerFilter::Attacking => "the attacking player's".to_string(),
         PlayerFilter::DamagedPlayer
         | PlayerFilter::EffectController

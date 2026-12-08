@@ -2,6 +2,7 @@ import { assertCommunityMatch } from "../../lib/community-format.js";
 import { isOwnPassCancellation, isSeatControlCommand } from "../../lib/sync-commands.js";
 import { isOpaqueExilePlayCommand, localOpaqueExilePlayCommand } from "../../lib/sync-object-identity.js";
 import { createOperationRevealBatch } from "../../lib/ziffle-operation-reveal-batch.js";
+import { localDeckManifestForRoot } from "../../lib/sealed-openings.js";
 import { assertMatchNotDisputed, isMatchDisputed } from "./match-lifecycle.js";
 import { acceptedZiffleEpochs, assertZiffleEpochInputs, assertZiffleEpochVerification, buildZiffleInputDeck, isPrivateZiffleEpoch, ziffleEpochMaterial, ziffleInputDeckFields } from "../../lib/ziffle-private-epochs.js";
 import { assertRuntimeVersion } from "../../lib/runtime-version.js";
@@ -1015,13 +1016,41 @@ export function usePeerLobbyValidation(base, servicesRef) {
     }
   }
 
+  // Private decklists: an owner seals its own genesis library ceremony with
+  // the openings of its library slots (crates/ironsmith-verifier-ziffle
+  // seal.rs). Only the owner can: nobody else holds the salts.
+  function localSealOpenings(request) {
+    if (!request?.sealOwnerStep || request.inputDeck
+      || Number(request.shuffler) !== Number(request.owner)) return null;
+    const manifest = localDeckManifestForRoot(request.sealManifestRoot)
+      || privateDeckManifestForOwner(Number(request.owner), String(request.context || ""));
+    if (request.sealManifestRoot
+      && String(manifest?.commitmentRoot || "") !== String(request.sealManifestRoot)) {
+      throw new Error("This seat holds no deck with the committed manifest it was asked to seal");
+    }
+    const deckCount = Number(request.deckCount);
+    const openings = (manifest?.slotSecrets || [])
+      .filter((secret) => Number(secret.slot) < deckCount)
+      .map((secret) => ({
+        slot: Number(secret.slot),
+        card: String(secret.card || "").trim(),
+        salt: String(secret.salt || ""),
+      }));
+    if (manifest?.partial || openings.length !== deckCount) {
+      throw new Error("This seat cannot seal a deck it does not hold");
+    }
+    return openings;
+  }
+
   async function buildLocalZiffleShuffleStep(request) {
     const currentGame = gameRef.current;
     if (!currentGame || typeof currentGame.ziffleBuildShuffleStep !== "function") {
       throw new Error("Ziffle shuffle backend is not available");
     }
+    const sealOpenings = localSealOpenings(request);
     const built = await currentGame.ziffleBuildShuffleStep({
       ...cloneMultiplayerPayload(request),
+      ...(sealOpenings ? { seal: { openings: sealOpenings } } : {}),
       entropyHex: randomAuditHex(32),
     });
     // A step shuffled in place of a forfeited seat names this seat as proxy.
@@ -4630,6 +4659,32 @@ export function usePeerLobbyValidation(base, servicesRef) {
     }
   }
 
+  // Private decklists start every sideboard as hidden placeholders on every
+  // peer (the engine state stays identical); the owner names its own here,
+  // locally, from its manifest. Sideboard slots are never in a Ziffle deck, so
+  // the slot commitment alone binds each card.
+  async function revealLocalSideboardPlaceholders(currentGame, checkpoint, localIndex, manifest) {
+    if (typeof currentGame.revealHiddenSlot !== "function" || manifest?.partial) return;
+    const deckCount = Number(manifest?.deckCount || 0);
+    const secrets = new Map((manifest?.slotSecrets || [])
+      .filter((secret) => Number(secret.slot) >= deckCount)
+      .map((secret) => [Number(secret.slot), secret]));
+    if (secrets.size === 0) return;
+    for (const object of checkpoint?.objects || []) {
+      const hidden = object?.hiddenCard || object?.hidden_card || null;
+      if (String(object?.zone || "") !== "outside_game" || object?.originalCardName != null) continue;
+      if (!hidden || Number(hidden.owner) !== Number(localIndex)) continue;
+      const secret = secrets.get(Number(hidden.slot));
+      if (!secret || String(secret.commitment || "") !== String(hidden.commitment || "")) continue;
+      await currentGame.revealHiddenSlot({
+        owner: Number(localIndex),
+        slot: Number(secret.slot),
+        cardName: String(secret.card),
+        commitment: String(secret.commitment),
+      });
+    }
+  }
+
 	  async function revealLocalZiffleHandInner(payload = matchStartPayloadRef.current, options = {}) {
     if (!payload?.ziffleCeremonies?.length && liveZiffleCeremoniesRef.current.size === 0) return;
     const currentGame = gameRef.current;
@@ -4673,6 +4728,7 @@ export function usePeerLobbyValidation(base, servicesRef) {
 	    }
 
 	    const checkpoint = await currentGame.getHiddenCardState();
+	    await revealLocalSideboardPlaceholders(currentGame, checkpoint, localIndex, manifest);
 	    const localPlayer = (checkpoint.players || []).find(
 	      (player) => Number(player.id) === Number(localIndex)
 	    );
@@ -5171,6 +5227,11 @@ export function usePeerLobbyValidation(base, servicesRef) {
           owner: Number(ownerPlayer.index || 0),
           zone: "library",
           shuffler: Number(shuffler.index || 0),
+          // Private decklists: the owner seals its own step.
+          ...(payload.openDecklists ? {} : {
+            sealOwnerStep: true,
+            sealManifestRoot: String(manifest?.commitmentRoot || ""),
+          }),
         };
         let step;
         if (shuffler.peerId === multiplayerRef.current.localPeerId) {
@@ -5200,6 +5261,7 @@ export function usePeerLobbyValidation(base, servicesRef) {
           shuffler: Number(step.shuffler ?? shuffler.index ?? 0),
           deckHex: String(step.deckHex || ""),
           proofHex: String(step.proofHex || ""),
+          ...(step.seal ? { seal: cloneMultiplayerPayload(step.seal) } : {}),
           signature: String(step.signature || ""),
         });
       }
@@ -5210,6 +5272,7 @@ export function usePeerLobbyValidation(base, servicesRef) {
         keys,
         steps,
       });
+      assertZiffleCeremonySealedAsAgreed(payload, Number(ownerPlayer.index || 0), verified);
       const ceremony = {
         owner: Number(ownerPlayer.index || 0),
         deckCount,
@@ -5228,6 +5291,19 @@ export function usePeerLobbyValidation(base, servicesRef) {
     payload.runtimeHiddenDeckManifests = runtimeHiddenDeckManifests;
     payload.decks = orderedPlayers.map(() => []);
     return payload;
+  }
+
+  // A private-decklist match needs every genesis library sealed by its own
+  // owner; an open-decklist match publishes its lists and seals nothing.
+  function assertZiffleCeremonySealedAsAgreed(payload, owner, verified) {
+    const sealedBy = verified?.sealedBy == null ? null : Number(verified.sealedBy);
+    if (payload?.openDecklists) {
+      if (sealedBy != null) throw new Error("An open-decklist match must not seal a library");
+      return;
+    }
+    if (sealedBy !== Number(owner)) {
+      throw new Error(`Player ${Number(owner) + 1}'s library was not sealed by its owner`);
+    }
   }
 
   async function verifyZiffleCeremoniesForPayload(payload) {
@@ -5258,6 +5334,7 @@ export function usePeerLobbyValidation(base, servicesRef) {
           `Ziffle shuffle proof mismatch for player ${Number(ceremony.owner) + 1}`
         );
       }
+      assertZiffleCeremonySealedAsAgreed(payload, Number(ceremony.owner), verified);
     }
   }
 
@@ -5355,7 +5432,11 @@ export function usePeerLobbyValidation(base, servicesRef) {
       const startDecks = verifiedMode
 	        ? payload.players.map(() => [])
 	        : validationDecksForMatchPayload(payload);
-	      const startSideboards = validationSideboardsForMatchPayload(payload);
+	      // Private decklists: every sideboard starts as committed placeholders on
+      // every peer; each seat then opens its own locally.
+      const startSideboards = verifiedMode && !payload.openDecklists
+        ? payload.players.map(() => [])
+        : validationSideboardsForMatchPayload(payload);
 	      const startCommanders = validationCommandersForMatchPayload(payload);
 	      const startPlanarDecks = validationPlanarDecksForMatchPayload(payload);
 

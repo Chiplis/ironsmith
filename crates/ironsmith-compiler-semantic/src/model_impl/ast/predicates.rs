@@ -391,7 +391,7 @@ impl PredicateAst {
             | PredicateAst::Source(SourcePredicateAst::SourceHasCounterAtLeast { .. })
             | PredicateAst::Source(SourcePredicateAst::SourceHasCountersAtLeast(_))
             | PredicateAst::Source(SourcePredicateAst::SourceHasAttachmentsMatching { .. })
-            | PredicateAst::Source(SourcePredicateAst::SourcePowerAtLeast(_))
+            | PredicateAst::Source(SourcePredicateAst::SourcePowerAtLeast(..))
             | PredicateAst::Source(SourcePredicateAst::SourceAttackedThisTurn)
             | PredicateAst::Source(SourcePredicateAst::SourceSuspected)
             | PredicateAst::Source(SourcePredicateAst::SourceCameUnderYourControlThisTurn)

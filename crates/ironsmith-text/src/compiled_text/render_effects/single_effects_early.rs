@@ -424,6 +424,38 @@ pub(crate) fn describe_same_actor_draw_then_gain(
     ))
 }
 
+/// The number a [`crate::effects::ChooseNumberEffect`] asks for: "a number
+/// between 1 and 5", "a number greater than 0".
+pub(crate) fn describe_choose_number_object(choose: &crate::effects::ChooseNumberEffect) -> String {
+    match choose.max {
+        Some(max) => format!("a number between {} and {max}", choose.min),
+        None if choose.min > 0 => format!("a number greater than {}", choose.min - 1),
+        None => "a number".to_string(),
+    }
+}
+
+/// "Choose a nonland card name and a number greater than 0" (Mindblaze): one
+/// chooser's card-name choice followed by their number choice is one
+/// instruction with two objects.
+pub(crate) fn describe_same_chooser_card_name_and_number(
+    first: &Effect,
+    second: &Effect,
+) -> Option<String> {
+    let name =
+        unwrap_basic_tag_wrappers(first).downcast_ref::<crate::effects::ChooseCardNameEffect>()?;
+    let number =
+        unwrap_basic_tag_wrappers(second).downcast_ref::<crate::effects::ChooseNumberEffect>()?;
+    if name.chooser != number.chooser {
+        return None;
+    }
+    let name_choice = describe_effect(first);
+    Some(format!(
+        "{} and {}",
+        name_choice.trim().trim_end_matches('.'),
+        describe_choose_number_object(number)
+    ))
+}
+
 pub(crate) fn describe_same_actor_gain_then_draw(
     first: &Effect,
     second: &Effect,
@@ -527,10 +559,9 @@ pub(crate) fn describe_draw_for_each_turn_history(
     draw: &crate::effects::DrawCardsEffect,
 ) -> Option<String> {
     let basis = describe_turn_history_for_each_basis(&draw.count)?;
-    let player = describe_player_filter(&draw.player);
     Some(format!(
-        "{player} {} a card for each {basis}",
-        player_verb(&player, "draw", "draws")
+        "{} a card for each {basis}",
+        player_clause_lead(draw, &draw.player, "draw", "draws")
     ))
 }
 
@@ -608,13 +639,13 @@ pub(crate) fn describe_where_x_basis(value: &Value) -> Option<String> {
         Value::Count(filter) => {
             // "the number of Equipment attached to him" (Whiplash): the
             // count subject owns the pronoun host.
-            if filter.attached_to_object.as_deref().is_some_and(|host| host.source) {
-                let subject = describe_count_filter_value_subject(filter);
-                if subject.ends_with(" attached to him")
-                    || subject.ends_with(" attached to her")
-                {
-                    return Some(format!("the number of {subject}"));
-                }
+            if filter.attached_to_object.as_deref().is_some_and(|host| host.source)
+                && filter.attached_to_player.is_none()
+            {
+                return Some(format!(
+                    "the number of {}",
+                    describe_count_filter_value_subject(filter)
+                ));
             }
             let mut subject = describe_domain_union_count_filter_subject(filter)
                 .unwrap_or_else(|| pluralize_noun_phrase(&describe_for_each_count_filter(filter)));
@@ -1269,6 +1300,15 @@ fn describe_may_result_condition(may: &crate::effects::MayEffect, accepted: bool
                 "If they don't".to_string()
             }
         }
+        // "that attacking player may discard a card. If the player does,
+        // they draw a card." (Curse of Chaos)
+        Some(PlayerFilter::Attacking) => {
+            if accepted {
+                "If the player does".to_string()
+            } else {
+                "If they don't".to_string()
+            }
+        }
         // "Defending player may pay {4}. If that player doesn't, ...": the
         // decider was just named by the preceding may clause.
         Some(PlayerFilter::Defending) => {
@@ -1486,6 +1526,55 @@ fn describe_cast_result_zone_replacement(
     text.starts_with("If ").then_some(text)
 }
 
+/// "You may discard a card. If you do, draw two cards." (Abandon
+/// Attachments): an "If you do" branch whose first instruction is your own
+/// draw or discard continues the actor already named by the condition, so
+/// the instruction is imperative. The draw and discard renderers lead with
+/// the player subject; this branch owns the voice and drops it.
+pub(crate) fn if_you_do_branch_text(then: &[Effect], then_text: String) -> String {
+    // The instruction that opens the branch: the first effect of a
+    // coordinated sequence, and for a conditional instruction ("discard a
+    // card unless ...", "draw a card. If ..., draw two cards instead") the
+    // first effect of every branch it can take.
+    fn leads_with_your_card_action(effects: &[Effect]) -> bool {
+        let Some(first) = effects.first().map(unwrap_basic_tag_wrappers) else {
+            return false;
+        };
+        if let Some(sequence) = first.downcast_ref::<crate::effects::SequenceEffect>() {
+            return leads_with_your_card_action(&sequence.effects);
+        }
+        if let Some(conditional) = first.downcast_ref::<crate::effects::ConditionalEffect>() {
+            let branches = [&conditional.if_true, &conditional.if_false];
+            return branches.iter().any(|branch| !branch.is_empty())
+                && branches
+                    .iter()
+                    .filter(|branch| !branch.is_empty())
+                    .all(|branch| leads_with_your_card_action(branch));
+        }
+        first
+            .downcast_ref::<crate::effects::DrawCardsEffect>()
+            .is_some_and(|draw| draw.player == PlayerFilter::You)
+            || first
+                .downcast_ref::<crate::effects::DiscardEffect>()
+                .is_some_and(|discard| discard.player == PlayerFilter::You)
+            || first
+                .downcast_ref::<crate::effects::DiscardHandEffect>()
+                .is_some_and(|discard| discard.player == PlayerFilter::You)
+    }
+    if !leads_with_your_card_action(then) {
+        return then_text;
+    }
+    match then_text
+        .strip_prefix("you ")
+        .or_else(|| then_text.strip_prefix("You "))
+    {
+        Some(rest) if rest.starts_with("draw ") || rest.starts_with("discard ") => {
+            rest.to_string()
+        }
+        _ => then_text,
+    }
+}
+
 pub(crate) fn describe_with_id_if_clause(
     with_id: &crate::effects::WithIdEffect,
     if_effect: &crate::effects::IfEffect,
@@ -1564,7 +1653,26 @@ pub(crate) fn describe_with_id_if_clause(
         if_effect
     };
     let setup_is_coin_flip = result_setup_coin_flip(&with_id.effect).is_some();
-    let then_text = describe_linked_source_subtype_removal_branch(with_id, if_effect)
+    // The result gate continues the controller's instructions: "If you do,
+    // choose a creature".
+    let setup_is_yours = !another_player_acts()
+        && !another_player_acts_in(&with_id.effect)
+        && (implied_controller_clause_leaf(&with_id.effect).is_some()
+            || with_id
+                .effect
+                .downcast_ref::<crate::effects::MayEffect>()
+                .is_some_and(|may| matches!(may.decider, None | Some(PlayerFilter::You))));
+    let then_leaf = setup_is_yours
+        .then(|| leading_controller_consequence_leaf(&if_effect.then))
+        .flatten();
+    // After another player's action or choice the branch's opening draw of
+    // yours keeps its subject: "If they don't, you draw a card".
+    let restated_draw = (!setup_is_yours)
+        .then(|| leading_draw_clause_leaf(&if_effect.then))
+        .flatten()
+        .into_iter()
+        .collect::<Vec<_>>();
+    let then_text = with_restated_controller_clauses(restated_draw, || with_implied_controller_clause(then_leaf, || describe_linked_source_subtype_removal_branch(with_id, if_effect)
         .or_else(|| describe_destroy_then_token_with_destroyed_stats_branch(with_id, if_effect))
         .or_else(|| describe_bounded_x_payment_draw_branch(with_id, if_effect))
         .or_else(|| {
@@ -1573,8 +1681,15 @@ pub(crate) fn describe_with_id_if_clause(
                 .flatten()
         })
         .or_else(|| describe_conditional_branch_effect_list(&if_effect.then))
-        .unwrap_or_else(|| describe_result_branch_effect_list(&if_effect.then));
-    let else_text = describe_effect_list(&if_effect.else_);
+        .unwrap_or_else(|| describe_result_branch_effect_list(&if_effect.then))));
+    let restated_else_draw = (!setup_is_yours)
+        .then(|| leading_draw_clause_leaf(&if_effect.else_))
+        .flatten()
+        .into_iter()
+        .collect::<Vec<_>>();
+    let else_text = with_restated_controller_clauses(restated_else_draw, || {
+        describe_effect_list(&if_effect.else_)
+    });
 
     let condition = if with_id
         .effect
@@ -1693,7 +1808,7 @@ pub(crate) fn describe_with_id_if_clause(
             }
         } else {
             match if_effect.predicate {
-                EffectPredicate::Happened => "If it happened".to_string(),
+                EffectPredicate::Happened => "If you do".to_string(),
                 EffectPredicate::HappenedNotReplaced => {
                     "If it happened and wasn't replaced".to_string()
                 }
@@ -1767,7 +1882,7 @@ pub(crate) fn describe_with_id_if_clause(
         format!("If excess damage was dealt to {target} this way")
     } else {
         match if_effect.predicate {
-            EffectPredicate::Happened => "If it happened".to_string(),
+            EffectPredicate::Happened => "If you do".to_string(),
             EffectPredicate::HappenedNotReplaced => {
                 let destroyed_noun = unwrap_basic_tag_wrappers(&with_id.effect)
                     .downcast_ref::<crate::effects::DestroyEffect>()
@@ -1804,21 +1919,21 @@ pub(crate) fn describe_with_id_if_clause(
         then_text
             .strip_prefix("That player ")
             .or_else(|| then_text.strip_prefix("that player "))
+            .or_else(|| then_text.strip_prefix("The attacking player "))
+            .or_else(|| then_text.strip_prefix("the attacking player "))
             .map(|rest| {
-                let rest = normalize_you_verb_phrase(rest)
-                    .replace(", puts ", ", put ")
-                    .replace(", then puts ", ", then put ")
-                    .replace(", shuffles", ", shuffle")
-                    .replace(", then shuffles", ", then shuffle")
-                    .replace(" and puts ", " and put ")
-                    .replace(" and shuffles", " and shuffle");
+                let rest = normalize_you_verb_phrase(rest);
                 format!("they {rest}")
             })
             .unwrap_or(then_text)
     } else {
         then_text
     };
-
+    let then_text = if condition == "If you do" {
+        if_you_do_branch_text(&if_effect.then, then_text)
+    } else {
+        then_text
+    };
     if else_text.is_empty() {
         Some(format!("{condition}, {}", lowercase_first(&then_text)))
     } else if let Some(alternative_condition) =
@@ -1894,10 +2009,8 @@ fn describe_destroy_then_token_with_destroyed_stats_branch(
         return None;
     }
 
-    let creation = describe_effect(create_effect)
-        .trim()
-        .trim_end_matches('.')
-        .replacen("0/0 ", "", 1);
+    let creation = describe_effect(create_effect);
+    let creation = creation.trim().trim_end_matches('.');
     Some(format!(
         "{creation}. Its power is equal to that {destroyed_noun}'s power and its toughness is equal to that {destroyed_noun}'s toughness"
     ))
@@ -2223,6 +2336,11 @@ pub(super) fn describe_damage_fanout_filter(filter: &ObjectFilter) -> Option<Str
     // Remove the zone only in this tightly scoped damage surface.
     let mut display_filter = filter.clone();
     display_filter.zone = None;
+    // In an exhaustive damage fanout the damage-history qualifier is the
+    // printed participial noun modifier ("each creature dealt damage this
+    // turn"), not the relative clause the generic filter renderer uses.
+    let dealt_damage_participle = display_filter.was_dealt_damage_this_turn;
+    display_filter.was_dealt_damage_this_turn = false;
     let demonstrative = display_filter.set_quantifier_surface()
         == Some(ironsmith_core::SetQuantifierSurface::Those);
     if demonstrative {
@@ -2244,7 +2362,10 @@ pub(super) fn describe_damage_fanout_filter(filter: &ObjectFilter) -> Option<Str
             );
         }
     }
-    let rendered = conjoin_quantified_card_types(rendered, &display_filter.card_types);
+    let mut rendered = conjoin_quantified_card_types(rendered, &display_filter.card_types);
+    if dealt_damage_participle {
+        rendered.push_str(" dealt damage this turn");
+    }
     let rendered = if demonstrative {
         format!("of those {}", pluralize_noun_phrase(&rendered))
     } else {
@@ -5113,8 +5234,24 @@ pub(crate) fn describe_search_choose_for_each(
             describe_search_selection_with_cards(&typed_text)
         };
         let type_cards = strip_leading_article(&type_cards);
+        // "with the same name as target nontoken creature" (Bifurcate): a
+        // target declaration folded into this search names the compared
+        // object itself.
+        let same_name_as = choose
+            .filter
+            .tagged_constraints
+            .iter()
+            .filter(|constraint| {
+                constraint.relation == crate::filter::TaggedOpbjectRelation::SameNameAsTagged
+            })
+            .find_map(|constraint| {
+                ironsmith_core::filter_model::folded_target_declaration(constraint.tag.as_str())
+            })
+            .map_or_else(|| "with that name".to_string(), |declaration| {
+                format!("with the same name as {declaration}")
+            });
         if choose.count.max == Some(1) {
-            format!("{} with that name", with_indefinite_article(type_cards))
+            format!("{} {same_name_as}", with_indefinite_article(type_cards))
         } else {
             let count_prefix = if choose.count.max.is_some() {
                 describe_choice_count(&choose.count)
@@ -5124,7 +5261,7 @@ pub(crate) fn describe_search_choose_for_each(
                 "all".to_string()
             };
             format!(
-                "{count_prefix} {} with that name",
+                "{count_prefix} {} {same_name_as}",
                 pluralize_noun_phrase(type_cards)
             )
         }
@@ -5324,22 +5461,28 @@ pub(crate) fn describe_search_choose_for_each(
             };
         }
         SearchDestination::Graveyard => {
+            // The searched library already introduced a targeted owner
+            // ("search target opponent's library ... put them into their
+            // graveyard"); the destination refers back to that player.
+            let graveyard_owner = if matches!(search_owner_filter, PlayerFilter::Target(_)) {
+                "their".to_string()
+            } else {
+                describe_possessive_player_filter(search_owner_filter)
+            };
             text = if shuffle.is_some() && shuffle_before_move {
                 format!(
-                    "Search {search_origin} for {}{}, {}, then put {} into {} graveyard",
+                    "Search {search_origin} for {}{}, {}, then put {} into {graveyard_owner} graveyard",
                     selection_text,
                     reveal_clause,
                     shuffle_clause,
                     pronoun,
-                    describe_possessive_player_filter(search_owner_filter)
                 )
             } else {
                 format!(
-                    "Search {search_origin} for {}{}, put {} into {} graveyard",
+                    "Search {search_origin} for {}{}, put {} into {graveyard_owner} graveyard",
                     selection_text,
                     reveal_clause,
                     pronoun,
-                    describe_possessive_player_filter(search_owner_filter)
                 )
             };
         }
@@ -5419,7 +5562,9 @@ pub(crate) fn describe_search_choose_for_each(
                 text.push_str(&conditional_shuffle_clause);
             }
         } else if describe_player_filter(search_owner_filter) == "you" {
-            text.push_str(", then shuffle");
+            text.push_str(", ");
+            text.push_str(super::search_shuffle_connective());
+            text.push_str("shuffle");
         } else {
             text.push_str(". Then that player shuffles");
         }
@@ -7902,8 +8047,12 @@ pub(crate) fn describe_put_counter_choice_mode(
         } else {
             shared_structural_target = Some(structural_target.clone());
         }
-        let display_target =
-            put_counter_choice_mode_source_target(&mode.source_text).unwrap_or(structural_target);
+        // The mode's own words only stand in for a target the structural
+        // description words differently; the same words keep the structural
+        // spelling ("target Dinosaur").
+        let display_target = put_counter_choice_mode_source_target(&mode.source_text)
+            .filter(|source| !source.eq_ignore_ascii_case(&structural_target))
+            .unwrap_or(structural_target);
         if let Some(existing) = &shared_display_target {
             if existing != &display_target {
                 return None;
@@ -8525,7 +8674,7 @@ pub(super) fn strip_battlefield_zone_suffix(filter_text: String) -> String {
 }
 
 pub(super) fn describe_for_each_object_filter_subject(filter: &ObjectFilter) -> String {
-    let description = filter.description();
+    let description = filter.quantified_description();
     let subject = strip_indefinite_article(&description).trim();
     // Battlefield is the implicit zone for an iterated permanent noun in
     // oracle text ("For each land, ..."), so the explicit zone suffix only
@@ -8996,7 +9145,7 @@ mod alternative_result_condition_tests {
                 Effect::may_single(Effect::gain_life(1)),
                 EffectPredicate::Chosen,
             ),
-            "If you do, you draw a card. If you don't, you draw two cards"
+            "If you do, draw a card. If you don't, draw two cards"
         );
         assert_eq!(
             render_linked_branches(
@@ -9026,7 +9175,7 @@ mod alternative_result_condition_tests {
 
         assert_eq!(
             rendered,
-            "You may pay one or more {E}. If you do, you draw a card"
+            "You may pay one or more {E}. If you do, draw a card"
         );
     }
 
@@ -9100,8 +9249,8 @@ mod alternative_result_condition_tests {
         assert!(!coin.contains("Otherwise"), "{coin}");
 
         let may = render_sequential_linked_branches(Effect::may_single(Effect::gain_life(1)));
-        assert!(may.contains("If you do, you draw a card"), "{may}");
-        assert!(may.contains("If you don't, you draw two cards"), "{may}");
+        assert!(may.contains("If you do, draw a card"), "{may}");
+        assert!(may.contains("If you don't, draw two cards"), "{may}");
         assert!(!may.contains("Otherwise"), "{may}");
     }
 
@@ -9234,7 +9383,7 @@ pub(crate) fn describe_source_and_other_set_identical_pump(effects: &[Effect]) -
     }
     let source_text = describe_effect(first);
     let (subject, predicate) = source_text.trim().trim_end_matches('.').split_once(" gets ")?;
-    let set = filter.description();
+    let set = filter.quantified_description();
     let set = strip_indefinite_article(&set);
     let set = set
         .strip_suffix(" as this creature")

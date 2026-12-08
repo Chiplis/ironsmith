@@ -6,50 +6,8 @@
 
 pub(super) fn audit_residual_d_line(line: String) -> String {
     let mut line = line
-        // CR 119.5: "your life total becomes equal to your starting life
-        // total" (Oketra's Last Mercy, Long Rest, Resolute Archangel).
-        .replace(
-            "life total becomes your starting life total",
-            "life total becomes equal to your starting life total",
-        )
-        // A bargained spell's own reduction (Ice Out, Hamlet Glutton).
-        .replace(" less to cast if this spell was bargained", " less to cast if it's bargained")
         // Mental Modulation: a reduction gated on your turn.
-        .replace(" less to cast if it's your turn.", " less to cast during your turn.")
-        // A spell giving its controller hexproof (Blossoming Calm).
-        .replace("You have hexproof until your next turn", "You gain hexproof until your next turn")
-        .replace("You have shroud until your next turn", "You gain shroud until your next turn")
-        // Vedalken Squirrel-Whacker.
-        .replace("roll a 6-sided die", "roll a six-sided die")
-        .replace("Roll a 6-sided die", "Roll a six-sided die")
-        // The Immortal Sun.
-        .replace(
-            "Loyalty abilities of planeswalker can't be activated.",
-            "Players can't activate planeswalkers' loyalty abilities.",
-        )
-        // Ekundu Cyclops: the attack requirement on this creature.
-        .replace(" attacks, this creature attack if able.", " attacks, this creature also attacks if able.")
-        // Mana Short: the target is named once by the tap instruction.
-        .replace(
-            "Choose target player, tap all lands target player controls, and ",
-            "Tap all lands target player controls and ",
-        )
-        // Drana and Linvala: every creature an opponent controls.
-        .replace(
-            "Activated abilities of a creature an opponent controls can't be activated.",
-            "Activated abilities of creatures your opponents control can't be activated.",
-        )
-        .replace(" of all creatures an opponent controls.", " of all creatures your opponents control.")
-        // Choice of Damnations: the chosen number of permanents kept.
-        .replace(" sacrifices all but the chosen number permanents ", " sacrifices all but that many permanents ")
-        // Void Winnower: every spell with an even mana value.
-        .replace("can't cast spells with even mana value.", "can't cast spells with even mana values.")
-        .replace("can't cast spells with odd mana value.", "can't cast spells with odd mana values.")
-        // Grand Master of Flowers: a creature lacking each listed keyword.
-        .replace(
-            "Target creature that doesn't have first strike, double strike, or vigilance ",
-            "Target creature without first strike, double strike, or vigilance ",
-        );
+        .replace(" less to cast if it's your turn.", " less to cast during your turn.");
     // "Look at the top seven cards of your library. Put two of them into
     // your hand and the rest ..." (Drawn from Dreams, Dig Through Time).
     for count in ["one", "two", "three"] {
@@ -79,10 +37,6 @@ pub(super) fn audit_residual_d_line(line: String) -> String {
             &format!("If this {noun} would be put into a graveyard from the battlefield, "),
         );
     }
-    // Unbreathing Horde, Oathsworn Knight: a single counter reads "a".
-    line = line
-        .replace("remove one +1/+1 counter from", "remove a +1/+1 counter from")
-        .replace("remove one -1/-1 counter from", "remove a -1/-1 counter from");
     // Draugr Necromancer, Rayami: "exile it with an ice counter on it
     // instead".
     if let Some((head, rest)) = line.split_once(" exile it instead with one ")
@@ -91,13 +45,6 @@ pub(super) fn audit_residual_d_line(line: String) -> String {
     {
         let article = if kind.starts_with(['a', 'e', 'i', 'o', 'u']) { "an" } else { "a" };
         line = format!("{head} exile it with {article} {kind} counter on it instead.");
-    }
-    // Deadly Wanderings, Homicidal Seclusion: under "exactly one creature"
-    // the creatures you control are that creature.
-    if line.starts_with("As long as you control exactly one creature, that creature gets ")
-        && !line.contains(". ")
-    {
-        line = line.replacen(" and creatures you control have ", " and has ", 1);
     }
     // Keen-Eyed Curator: "there are four or more card types among cards
     // exiled with this creature".

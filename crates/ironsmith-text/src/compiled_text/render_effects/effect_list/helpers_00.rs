@@ -744,9 +744,7 @@ pub(crate) fn describe_return_all_face_down_then_become(effects: &[&Effect]) -> 
         return None;
     }
 
-    let return_text = describe_return_all_to_battlefield_effect(return_all)
-        .replacen("Return all", "Put all", 1)
-        .replace(" to the battlefield", " onto the battlefield");
+    let return_text = describe_return_all_to_battlefield_effect(return_all);
     let subtype_text = subtypes
         .iter()
         .map(|subtype| subtype.display_name())

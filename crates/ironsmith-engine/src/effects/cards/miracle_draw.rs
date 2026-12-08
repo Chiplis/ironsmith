@@ -29,6 +29,17 @@ fn grants_miracle(grant: &Grantable) -> bool {
     )
 }
 
+/// Whether some active grant could give `player`'s hand cards miracle.
+pub(crate) fn miracle_grant_may_apply(game: &GameState, player: PlayerId) -> bool {
+    game.effect_store
+        .grant_registry
+        .active_grants(game)
+        .iter()
+        .any(|grant| {
+            grant.player == player && grant.zone == Zone::Hand && grants_miracle(&grant.grantable)
+        })
+}
+
 /// Freeze each available spell's cost while the revealed card is still in hand.
 fn reduced_miracle_price(
     game: &GameState,
@@ -132,26 +143,17 @@ pub(crate) fn choose_deferred_miracle_as_drawn(
     if game.hidden_identity_is_private(card) {
         // This eligibility question consults public grant/deck information
         // only. The owner and peers holding placeholders open the same window.
-        let potential_grant = game
-            .effect_store
-            .grant_registry
-            .active_grants(game)
-            .iter()
-            .any(|grant| {
-                grant.player == player
-                    && grant.zone == Zone::Hand
-                    && grants_miracle(&grant.grantable)
-            });
+        let potential_grant = miracle_grant_may_apply(game, player);
         if !potential_grant && !game.hidden_draw_reveal_players().contains(&player) {
             return Ok(Some(MiracleDrawDecision::Declined));
         }
-        let Some(opened) = game.reveal_private_hidden_cards_publicly(
+        let Some(opened) = game.reveal_private_hidden_cards_publicly_for_gate(
             decision_maker,
             player,
             card,
             &[card],
             "You may reveal the first card you drew this turn to use Miracle",
-            true,
+            crate::decisions::context::PrivateRevealGate::Miracle,
         ) else {
             return Ok(None);
         };

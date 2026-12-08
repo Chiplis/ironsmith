@@ -54,7 +54,7 @@ impl TriggerMatcher for PhasingChangedTrigger {
         format!(
             "Whenever {}{} {} {}",
             if self.one_or_more { "one or more " } else { "" },
-            filter.description(),
+            if self.one_or_more { filter.quantified_description() } else { filter.description() },
             if self.one_or_more { "phase" } else { "phases" },
             if self.phased_in { "in" } else { "out" }
         )

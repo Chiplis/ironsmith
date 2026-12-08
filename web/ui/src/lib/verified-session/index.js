@@ -13,6 +13,7 @@
 //   session.subscribe(({ state, multiplayer }) => ...);
 import { createHeadlessHook } from "./hook-runtime.js";
 import { WORKER_METHODS } from "./engine-methods.js";
+import { isZiffleRevealMethod, notifyZiffleReveal } from "../sealed-openings.js";
 import { resolveSyncedCommand } from "../sync-command-resolve.js";
 import { isDecisionCommandCompatible } from "../sync-commands.js";
 import { usePeerLobby } from "../../hooks/usePeerLobby.js";
@@ -61,7 +62,10 @@ export function createVerifiedSession({ engine, createPeer, ensureCards, onStatu
         const names = cardNamesInArguments(args);
         if (names.size) await ensureCards([...names]);
       }
-      return engine.call(method, ...args);
+      const result = engine.call(method, ...args);
+      return isZiffleRevealMethod(method)
+        ? Promise.resolve(result).then((value) => notifyZiffleReveal(args[0], value))
+        : result;
     };
   }
   game.supportsRuntimeSavepoints = true;

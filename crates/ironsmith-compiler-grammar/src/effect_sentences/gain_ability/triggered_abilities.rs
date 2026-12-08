@@ -323,6 +323,7 @@ fn parse_granted_composable_event_trigger(
             | TriggerSpec::ThisIsDealtDamage
             | TriggerSpec::BeginningOfUpkeep(_)
             | TriggerSpec::BeginningOfEndStep(_)
+            | TriggerSpec::BeginningOfEachPlayersEndStep
             | TriggerSpec::BeginningOfTheEndStep
             | TriggerSpec::BeginningOfMonarchEndStep
             | TriggerSpec::EndOfCombat

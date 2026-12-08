@@ -40,6 +40,10 @@ pub enum EndStepSurface {
     /// The current monarch's end step. Unlike `Each`, this surface also
     /// carries the event-time monarch qualification used by the matcher.
     Monarch,
+    /// "each player's end step": the Any-player end step named by its
+    /// player, the antecedent of a later "that player". Same runtime
+    /// semantics as `Each`.
+    EachPlayers,
 }
 
 /// Authored wording for a trigger that subscribes to both main phases.
@@ -2596,6 +2600,15 @@ impl Trigger {
             TriggerKind::BeginningOfEndStep {
                 player: PlayerFilter::Any,
                 surface: EndStepSurface::Definite,
+            },
+        )
+    }
+    pub fn beginning_of_each_players_end_step() -> Self {
+        Self::typed(
+            "beginning_of_end_step",
+            TriggerKind::BeginningOfEndStep {
+                player: PlayerFilter::Any,
+                surface: EndStepSurface::EachPlayers,
             },
         )
     }

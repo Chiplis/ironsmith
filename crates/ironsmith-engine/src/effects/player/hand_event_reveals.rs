@@ -179,7 +179,7 @@ pub(crate) fn answer_hand_reveal_windows(game:&mut GameState,ctx:&mut ExecutionC
             if !game.hand_event_reveal_may_apply(*player) {continue;}
             let private=cards.iter().filter(|card|game.object(card.object_id).is_some_and(|object|object.zone==Zone::Hand && object.stable_id==card.stable_id) && game.hidden_identity_is_private(card.object_id)).map(|card|card.object_id).collect::<Vec<_>>();
             if !private.is_empty() {
-                let Some(revealed)=game.reveal_private_hidden_cards_publicly(ctx.decision_maker,*player,ctx.source,&private,"You may reveal cards with a casting permission for this event",true) else{return Ok(())};
+                let Some(revealed)=game.reveal_private_hidden_cards_publicly_for_gate(ctx.decision_maker,*player,ctx.source,&private,"You may reveal cards with a casting permission for this event",crate::decisions::context::PrivateRevealGate::HandEventCast) else{return Ok(())};
                 opened.extend(revealed);
             }
         }

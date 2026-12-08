@@ -1,5 +1,6 @@
 import { describeColorNoteIssues, submissionColorNoteIssues } from "../lib/deck-color-notes.js";
 import { isOwnPassCancellation, isSeatControlCommand } from "../lib/sync-commands.js";
+import { addZiffleRevealObserver, createSealedOpeningStore } from "../lib/sealed-openings.js";
 import { isOpaqueExilePlayCommand } from "../lib/sync-object-identity.js";
 import { assertMatchNotDisputed, isMatchDisputed } from "./peer-lobby/match-lifecycle.js";
 import { createValueStore } from "../lib/value-store.js";
@@ -58,6 +59,8 @@ import {
   missingShuffleRequirements,
   normalizePlayerIndex,
   openDecklistPlayerFields,
+  lobbyDeckLegality,
+  formatErrorsForLobby,
   parseDeckSubmission,
   payloadSizeBytes,
   playerNameForIndex,
@@ -162,6 +165,8 @@ export function usePeerLobby({
   const auditVerifyKeyCacheRef = useRef(new Map());
   const liveAuditTranscriptRef = useRef(null);
   const privateDeckManifestsRef = useRef(new Map());
+  // Openings of other seats' cards this seat was shown (private decklists).
+  const sealedOpeningsRef = useRef(createSealedOpeningStore());
   const localRevealedOpeningsRef = useRef(new Map());
   const ziffleKeyPairsRef = useRef(new Map());
   const ziffleShuffleWaitersRef = useRef(new Map());
@@ -282,7 +287,7 @@ export function usePeerLobby({
     resyncWaitersRef, submissionIdleWaitersRef, actionSubmissionStartedAtMsRef, awaitingStateResyncRef,
     auditKeyPairRef, auditEncryptionKeyPairRef, auditPublicKeyRef, auditEncryptionPublicKeyRef,
     auditStateHashRef, initialPublicCheckpointHashRef, auditVerifyKeyCacheRef, liveAuditTranscriptRef,
-    privateDeckManifestsRef, localRevealedOpeningsRef, ziffleKeyPairsRef, ziffleShuffleWaitersRef,
+    privateDeckManifestsRef, sealedOpeningsRef, localRevealedOpeningsRef, ziffleKeyPairsRef, ziffleShuffleWaitersRef,
     ziffleRevealWaitersRef, ziffleRevealTokenCacheRef, ziffleActionRevealLocksRef, verifiedAuditOpeningsRef, rngCommitWaitersRef,
     rngRevealWaitersRef, rngCommitNoncesRef, signedRngCommitmentsRef, rngRevealCommitSetLocksRef,
     timeoutVoteWaitersRef, actionQuorumVoteWaitersRef, signedActionQuorumVotesRef,
@@ -336,6 +341,11 @@ export function usePeerLobby({
   const tournamentWitness = usePeerLobbyTournamentWitness(peerLobbyBase, servicesRef);
   const { openWitnessChallenge } = tournamentWitness;
   Object.assign(servicesRef.current, tournamentWitness);
+
+  // Sealed reveals of this lobby's match teach it the opened cards.
+  useEffect(() => addZiffleRevealObserver(
+    (input, reveals) => servicesRef.current.learnSealedRevealOpenings?.(input, reveals)
+  ), []);
 
   const updateLobbyDeck = useCallback(
     async (updates) => {
@@ -526,6 +536,7 @@ export function usePeerLobby({
           stickers: deckSubmission.stickers,
           commanders: deckSubmission.commanders,
           deckSlotOpenings,
+          committed: true,
         }),
         deckCount: deckSubmission.deckCount,
         sideboardCount: deckSubmission.sideboard.length,
@@ -578,6 +589,12 @@ export function usePeerLobby({
 
       const conn = hostConnectionRef.current;
       if (nextSession.role === "client" && conn && conn.open !== false) {
+        // The list stays private: the host gets its commitments, its counts and
+        // this seat's own format check, which the end-of-match disclosure
+        // holds it to.
+        const ownLegality = lobbyDeckLegality(nextSession.format, deckSubmission.deck,
+          deckSubmission.commanders, deckSubmission.sideboard,
+          { allowUnreleased: nextSession.allowUnreleased, communityFormat: nextSession.communityFormat });
         safeSend(conn, {
           type: "deck_update",
 	          protocolVersion: PROTOCOL_VERSION,
@@ -586,16 +603,17 @@ export function usePeerLobby({
 	          auditEncryptionPublicKey,
 		          playerGenesisSignature,
           deckAuditManifest: publicDeckManifest(deckAuditManifest),
-          deck: deckSubmission.deck,
-          sideboard: deckSubmission.sideboard,
+          deck: [],
+          sideboard: [],
           stickers: deckSubmission.stickers,
-          deckSlotOpenings,
+          deckSlotOpenings: [],
           ziffleKey: localZiffleKey,
           deckCount: deckSubmission.deckCount,
           sideboardCount: deckSubmission.sideboard.length,
           commanders: deckSubmission.commanders,
           commanderCount: deckSubmission.commanderCount,
-	          ready: deckSubmission.ready,
+	          ready: deckSubmission.ready && (!ownLegality || ownLegality.ready),
+          formatErrors: formatErrorsForLobby(ownLegality),
         });
       }
     },

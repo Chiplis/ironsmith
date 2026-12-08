@@ -538,7 +538,9 @@ where
             Self::SacrificeSelf => "sacrifice this permanent".to_string(),
             Self::Sacrifice(_) => "sacrifice a permanent".to_string(),
             Self::Discard { count, .. } => format!("discard {count}"),
-            Self::DiscardHand => "discard your hand".to_string(),
+            Self::DiscardHand => {
+                format!("discard {} hand", crate::filter_model::payer_possessive())
+            }
             Self::RemoveCounters {
                 counter_type,
                 count,
@@ -648,6 +650,13 @@ pub trait CostComponent: Clone + std::fmt::Debug + PartialEq {
     fn mana(mana_cost: ManaCost) -> Self;
 
     fn display(&self) -> String;
+
+    /// The price as the object of "by paying ..." ("{E}", "{2}{G}"). A
+    /// cost whose display is a payment instruction ("Pay {E}") names only
+    /// what is paid.
+    fn price_display(&self) -> String {
+        self.display()
+    }
 
     fn sacrifice_filter(&self) -> Option<&ObjectFilter> {
         None

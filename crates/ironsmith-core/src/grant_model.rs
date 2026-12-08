@@ -1041,7 +1041,7 @@ where
             && surface.generic_card_pool
         {
             let source = surface.source.display_text();
-            let source = if source == "this" { "this permanent".to_string() } else { source };
+            let source = if source == "this" { crate::filter_model::this_perm().to_string() } else { source };
             return format!(
                 "During your turn, you may cast cards exiled with {source} and you may cast them as though they had flash. Mana of any type can be spent to cast those spells"
             );
@@ -1069,7 +1069,7 @@ where
             }
             let price = costs
                 .iter()
-                .map(|cost| cost.display().trim().trim_end_matches('.').to_string())
+                .map(|cost| cost.price_display().trim().trim_end_matches('.').to_string())
                 .collect::<Vec<_>>()
                 .join(" and ");
             return format!("{who} may cast {subject}{origin} by paying {price} rather than their mana costs");
@@ -1279,14 +1279,25 @@ where
                     CardType::Planeswalker,
                     CardType::Battle,
                 ];
-                if filter.card_types == permanent_types {
+                // A land is never a spell, so every permanent type with or
+                // without land is "permanent spells" (Nissa, Worldsoul
+                // Speaker; CR 110.4b).
+                let spell_types = filter
+                    .card_types
+                    .iter()
+                    .copied()
+                    .filter(|card_type| *card_type != CardType::Land)
+                    .collect::<Vec<_>>();
+                if spell_types.len() == permanent_types.len()
+                    && permanent_types.iter().all(|card_type| spell_types.contains(card_type))
+                {
                     return "a permanent spell".to_string();
                 }
                 let type_text = list_card_types(&filter.card_types);
                 return format!("{} {type_text} spell", article_for(type_text.as_str()));
             }
             let description = filter.description();
-            if description.contains("card exiled with this permanent")
+            if description.contains(&format!("card exiled with {}", crate::filter_model::this_perm()))
                 && description.contains(" card")
             {
                 description.replacen(" card", " spell", 1)
@@ -1578,7 +1589,7 @@ where
                     "A player this creature attacked this turn may".to_string()
                 }
                 PlayerFilter::WasDealtDamageBySourceThisGame { .. } => {
-                    "A player this source has dealt damage to this game may".to_string()
+                    format!("A player {this_src} has dealt damage to this game may", this_src = crate::filter_model::this_src()).to_string()
                 }
                 PlayerFilter::WasDealtCombatDamageBySourcesThisGame { .. } => {
                     "A player dealt combat damage this game by a matching source may".to_string()
@@ -1692,7 +1703,7 @@ where
             };
             let source = surface
                 .map(|surface| surface.source.display_text())
-                .unwrap_or_else(|| "this permanent".to_string());
+                .unwrap_or_else(|| crate::filter_model::this_perm().to_string());
             Some(format!(
                 "{spell_subject} from among {article}{card_subject} {owner_words}exiled with {source}"
             ))
@@ -1881,9 +1892,9 @@ where
                     .any(|constraint| constraint.tag.as_str() == crate::tag::EXILED_BY_YOU_TAG)
             });
             let card_pool = if exiled_by_you || matches!(beneficiary, PlayerFilter::You) {
-                "cards you exiled"
+                "cards you exiled".to_string()
             } else {
-                "cards exiled with this permanent"
+                format!("cards exiled with {this_perm}", this_perm = crate::filter_model::this_perm())
             };
             Some(format!(
                 "{may_prefix} play lands and cast {} from among {card_pool} that have {}",
@@ -2021,7 +2032,7 @@ where
             }
             if grants.len() == 1
                 && let Some(rest) = grants[0]
-                    .strip_prefix("Enters the battlefield with ")
+                    .strip_prefix("Enters with ")
                     .or_else(|| grants[0].strip_prefix("enters the battlefield with "))
             {
                 let spell_text = cast_spell_text();
@@ -2086,6 +2097,13 @@ where
             };
             suffix.push_str(&match surface {
                 SourceExiledManaRiderSurface::ConditionalCast => format!(". If you cast a spell this way, you may spend {mana} as though it were mana of any {noun} to cast it"),
+                // The inline rider reads "any type" only in the passive voice
+                // ("and mana of any type can be spent to cast those spells").
+                SourceExiledManaRiderSurface::InlineCastSpells
+                    if self.cast_mana_spend_mode == crate::value_model::ManaSpendMode::AnyType =>
+                {
+                    ", and mana of any type can be spent to cast those spells".to_string()
+                }
                 SourceExiledManaRiderSurface::InlineCastSpells => format!(", and you may spend {mana} as though it were mana of any {noun} to cast those spells"),
             });
             suffix
@@ -2323,6 +2341,9 @@ where
                 .flatten();
             let spell_subject = if let Some(names) = bare_type_union {
                 format!("{} spells", names.join(" and "))
+            } else if subject_filter.source {
+                // A card's permission to cast itself (CR 601.3): "this card".
+                "this card".to_string()
             } else if self.max_plays == Some(1) && self.usage_limit.is_none() {
                 // One spell in all: "You may cast a creature spell from your
                 // graveyard this turn" (Chainer, Nightmare Adept).
@@ -2381,9 +2402,9 @@ where
             })
         {
             return format!(
-                "{may_prefix} cast a spell from the top of your library if it shares a card type with a card exiled with this permanent{}",
+                "{may_prefix} cast a spell from the top of your library if it shares a card type with a card exiled with {this_perm}{}",
                 cast_this_way_suffix()
-            );
+            , this_perm = crate::filter_model::this_perm());
         }
         if matches!(self.grantable, Grantable::PlayFrom)
             && self.zone == Zone::Library
@@ -2420,12 +2441,19 @@ where
                     filter_desc
                 ) + &cast_this_way_suffix();
             }
+            // Every card in your library is one you own, so the ownership
+            // the filter records goes unsaid: "cast spells from the top of
+            // your library" (Falco Spara, Into the Pit).
+            let mut castable = self.filter.clone();
+            if castable.owner == Some(PlayerFilter::You) {
+                castable.owner = None;
+            }
             return format!(
                 "{may_prefix} cast {} from the top of your library",
                 if self.usage_limit.is_none() {
-                    unlimited_zone_castable_filter_description(&self.filter)
+                    unlimited_zone_castable_filter_description(&castable)
                 } else {
-                    castable_filter_description(&self.filter)
+                    castable_filter_description(&castable)
                 }
             ) + &cast_this_way_suffix();
         }
@@ -2623,9 +2651,9 @@ where
         {
             let filter_desc = flashback_filter_description(&filter);
             let exclusion = if *excludes_grant_source {
-                ". This permanent can't be beamed up to cast a spell this way"
+                format!(". {cap_this_perm} can't be beamed up to cast a spell this way", cap_this_perm = crate::filter_model::cap_this_perm())
             } else {
-                ""
+                String::new()
             };
             return format!(
                 "Each {filter_desc} has beam me up. The beam me up cost is equal to its mana cost{exclusion}"

@@ -223,8 +223,7 @@ fn cohort_vote_result_ids_preserve_compact_shared_actions() {
         .unwrap();
     assert_eq!(
         crate::compiled_text::compiled_text_lines(&card).join("\n"),
-        text.replace("and draw a card", "and you draw a card")
-            .replace("this way, discard a card", "this way, you discard a card")
+        text.replace("this way, discard a card", "this way, you discard a card")
     );
 }
 

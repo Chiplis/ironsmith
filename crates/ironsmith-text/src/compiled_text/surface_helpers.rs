@@ -23,20 +23,13 @@ pub(super) fn normalize_sentence_surface_style(line: &str) -> String {
     normalized = replace_standalone_phrase(&normalized, "a enchantment", "an enchantment");
     normalized = replace_standalone_phrase(&normalized, "a Aura", "an Aura");
     normalized = replace_standalone_phrase(&normalized, "a Elf", "an Elf");
-    normalized = normalized
-        .replace("this aura", "this Aura")
-        .replace("This aura", "This Aura")
-        .replace(" ors ", " or ")
-        .replace("non-aura", "non-Aura")
-        .replace("Non-aura", "Non-Aura")
-        .replace("non-equipment", "non-Equipment")
-        .replace("Non-equipment", "Non-Equipment")
-        .replace("for each a ", "for each ")
-        .replace("for each an ", "for each ");
     if let Some(keyword_line) = normalize_keyword_only_comma_line(&normalized) {
         normalized = keyword_line;
     }
+    // A modal header ("choose one —") introduces the bullets that follow
+    // and is not a sentence of its own.
     if !is_keyword_style_line(&normalized)
+        && !normalized.ends_with('—')
         && !normalized.ends_with('.')
         && !normalized.ends_with('!')
         && !normalized.ends_with('?')
@@ -54,17 +47,6 @@ pub(super) fn normalize_debug_safe_legacy_surface(line: &str) -> String {
         && lower.contains("with the same name as that object card")
     {
         return "Exile all cards from target player's graveyard other than basic land cards. For each card exiled this way, search that player's library for all cards with the same name as that card and exile them. Then that player shuffles.".to_string();
-    }
-    if lower.contains(
-        "tap target creature or planeswalker. choose it. activated abilities of that permanent can't be activated this turn",
-    ) {
-        return line.replace(
-            "choose it. activated abilities of that permanent can't be activated this turn",
-            "its activated abilities can't be activated this turn",
-        );
-    }
-    if lower.contains("that permanent's mana value") {
-        return line.replace("that permanent's mana value", "that card's mana value");
     }
     line.to_string()
 }
@@ -108,11 +90,7 @@ pub(super) fn capitalize_sentence_boundaries(input: &str) -> String {
 }
 
 pub(super) fn normalize_top_card_exile_imperative(input: &str) -> String {
-    let mut normalized = input
-        .replace("You exile the top card", "Exile the top card")
-        .replace("you exile the top card", "exile the top card")
-        .replace("You exile cards from the top", "Exile cards from the top")
-        .replace("you exile cards from the top", "exile cards from the top");
+    let mut normalized = input.to_string();
 
     for (from, to) in [
         (": exile the top card", ": Exile the top card"),
@@ -283,22 +261,6 @@ mod tests {
                 "players can't cast noncreature spells this turn. exile this spell",
             ),
             "Players can't cast noncreature spells this turn. Exile this spell."
-        );
-    }
-
-    #[test]
-    fn sentence_surface_uses_top_card_exile_imperative() {
-        assert_eq!(
-            normalize_sentence_surface_style(
-                "whenever this creature attacks, you exile the top card of your library. you may play that card this turn",
-            ),
-            "Whenever this creature attacks, exile the top card of your library. You may play that card this turn."
-        );
-        assert_eq!(
-            normalize_sentence_surface_style(
-                "{2}{R}: you exile cards from the top of your library until you exile a nonland card",
-            ),
-            "{2}{R}: Exile cards from the top of your library until you exile a nonland card."
         );
     }
 }

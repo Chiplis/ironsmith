@@ -80,6 +80,7 @@ pub fn phase_step_trigger_has_no_object_reference(trigger: &TriggerSpec) -> bool
             | TriggerSpec::BeginningOfAddedCombat
             | TriggerSpec::EndOfCombat
             | TriggerSpec::BeginningOfEndStep(_)
+            | TriggerSpec::BeginningOfEachPlayersEndStep
             | TriggerSpec::BeginningOfTheEndStep
             | TriggerSpec::BeginningOfMonarchEndStep
             | TriggerSpec::BeginningOfPrecombatMain(_)

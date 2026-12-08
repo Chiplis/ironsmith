@@ -2566,10 +2566,15 @@ impl std::fmt::Debug for SubjectVerbActionAst {
                 .field("target", target)
                 .field("exile_permission", permission)
                 .finish(),
-            Self::Stack(StackActionAst::CounterUnlessPays { target, cost }) => f
+            Self::Stack(StackActionAst::CounterUnlessPays {
+                target,
+                cost,
+                payer_that_player_surface,
+            }) => f
                 .debug_struct("CounterUnlessPays")
                 .field("target", target)
                 .field("cost", cost)
+                .field("payer_that_player_surface", payer_that_player_surface)
                 .finish(),
             Self::Counters(CounterActionAst::NextAdaptIgnoresCounters { target }) => f
                 .debug_struct("NextAdaptIgnoresCounters")

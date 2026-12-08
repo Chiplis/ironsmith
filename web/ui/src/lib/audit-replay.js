@@ -696,6 +696,7 @@ async function replayVerdictForDisclosure(game, match, entry, cryptoImpl, transc
     matchId: String(disclosure.matchId || ""),
     player,
     openings: clonePayload(Array.isArray(disclosure.openings) ? disclosure.openings : []),
+    ...(Array.isArray(disclosure.decklist) ? { decklist: clonePayload(disclosure.decklist) } : {}),
   };
   const expectedMatchId = String(transcriptMatchId || match?.auditMatchId || "");
   if (String(disclosure.domain || "") !== END_OF_MATCH_DISCLOSURE_DOMAIN) {
@@ -736,6 +737,25 @@ async function replayVerdictForDisclosure(game, match, entry, cryptoImpl, transc
           status: "cheat_detected",
           reason: `Card opening for player ${player + 1}, slot ${Number(opening.slot)} `
             + "does not match its deck commitment",
+        };
+      }
+    }
+  }
+  // Closed decklists: the disclosed list must open every committed slot.
+  if (manifest && match?.openDecklists === false) {
+    const total = Number(manifest.deckCount || 0) + Number(manifest.sideboardCount || 0);
+    const decklist = Array.isArray(payload.decklist) ? payload.decklist : [];
+    const slots = new Set(decklist.map(entry => Number(entry?.slot)));
+    if (decklist.length !== total || slots.size !== total) {
+      return { status: "cheat_detected", reason: "End-of-match disclosure omits its private decklist" };
+    }
+    for (const entry of decklist) {
+      if (!await verifyCardOpeningAgainstManifest({
+        manifest, slot: entry.slot, card: entry.card, salt: entry.salt,
+      }, cryptoImpl)) {
+        return {
+          status: "cheat_detected",
+          reason: `Disclosed slot ${Number(entry.slot)} of player ${player + 1} does not match its deck commitment`,
         };
       }
     }

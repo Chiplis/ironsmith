@@ -463,7 +463,7 @@ fn read_more_than_meets_the_eye(
         })?;
     Ok(ast(LineAst::AlternativeCastingMethod(
         crate::model::CompilerAlternativeCastingMethod::alternative_cost(
-            "More than meets the eye",
+            "More Than Meets the Eye",
             Some(cost),
             vec![],
         ),

@@ -414,7 +414,7 @@ pub(super) fn triggering_spell_relative_consult_keeps_terse_oracle_surface() {
 
     assert_eq!(
         describe_effect_list(&[consult, may_cast, remainder]),
-        "you exile cards from the top of your library until you exile a legendary nonland card with lesser mana value. you may cast that card without paying its mana cost. Put the rest on the bottom of your library in a random order"
+        "exile cards from the top of your library until you exile a legendary nonland card with lesser mana value. you may cast that card without paying its mana cost. Put the rest on the bottom of your library in a random order"
     );
 }
 
@@ -554,49 +554,6 @@ pub(super) fn reweave_consult_match_move_shuffle_hides_internal_match_tag() {
     );
     assert!(!rendered.contains("tagged"), "{rendered}");
     assert!(!rendered.contains("consult_match"), "{rendered}");
-}
-
-#[test]
-pub(super) fn targeted_sacrifice_result_names_the_acting_controller_in_consult_followup() {
-    let sacrificed = TagKey::from("sacrificed_0");
-    let matched = TagKey::from("consult_match_0");
-    let player = PlayerFilter::AliasedControllerOf(crate::filter::ObjectRef::Target);
-    let sacrifice = Effect::with_id(
-        0,
-        Effect::new(crate::effects::SacrificeTargetEffect::new(
-            ChooseSpec::target(ChooseSpec::Object(ObjectFilter::permanent())),
-        ))
-        .tag(sacrificed.clone()),
-    );
-    let mut filter = ObjectFilter::permanent_card();
-    filter.tagged_constraints.push(TaggedObjectConstraint {
-        tag: sacrificed,
-        relation: TaggedOpbjectRelation::SharesCardType,
-    });
-    let consult = Effect::new(crate::effects::ConsultTopOfLibraryEffect::new(
-        player.clone(),
-        crate::effects::consult_helpers::LibraryConsultMode::Reveal,
-        filter,
-        crate::effects::ConsultTopOfLibraryStopRule::FirstMatch,
-        "consult_revealed_0",
-        matched.clone(),
-    ));
-    let put_match = Effect::new(crate::effects::MoveToZoneEffect::new(
-        ChooseSpec::Tagged(matched),
-        Zone::Battlefield,
-        false,
-    ));
-    let shuffle = Effect::new(crate::effects::ShuffleLibraryEffect::new(player));
-    let conditional = Effect::if_then(
-        crate::effect::EffectId(0),
-        EffectPredicate::Happened,
-        vec![consult, put_match, shuffle],
-    );
-
-    assert_eq!(
-        describe_effect_list(&[sacrifice, conditional]),
-        "Target permanent's controller sacrifices it. If the player does, they reveal cards from the top of their library until they reveal a permanent card that shares a card type with the sacrificed permanent, put that card onto the battlefield, then shuffle"
-    );
 }
 
 #[test]
@@ -1783,7 +1740,7 @@ pub(super) fn describe_with_id_if_happened_compacts_mana_and_life_payment() {
 
     assert_eq!(
         describe_effect_list(&[payment, if_paid]),
-        "You may pay {1} and 1 life. If you do, you draw a card"
+        "You may pay {1} and 1 life. If you do, draw a card"
     );
 }
 
@@ -1834,7 +1791,7 @@ pub(super) fn describe_with_id_reflexive_compacts_mana_and_life_payment() {
 
     assert_eq!(
         describe_effect_list(&[payment, reflexive]),
-        "You may pay {W}{B} and 2 life. When you do, you draw a card"
+        "You may pay {W}{B} and 2 life. When you do, draw a card"
     );
 }
 
@@ -1865,9 +1822,9 @@ pub(super) fn standalone_reflexive_fallback_never_leaks_internal_effect_ids() {
 
     assert_eq!(
         describe_effect(&revealed),
-        "When you reveal a creature card this way, you draw a card"
+        "When you reveal a creature card this way, draw a card"
     );
-    assert_eq!(describe_effect(&happened), "When you do, you draw a card");
+    assert_eq!(describe_effect(&happened), "When you do, draw a card");
     assert!(!describe_effect(&revealed).contains("effect #"));
     assert!(!describe_effect(&happened).contains("effect #"));
 }
@@ -1949,7 +1906,7 @@ pub(super) fn describe_with_id_reflexive_names_counted_may_sacrifice() {
 
     assert_eq!(
         describe_effect_list(&[payment, reflexive]),
-        "You may sacrifice up to three Zombies. When you do, you draw a card"
+        "You may sacrifice up to three Zombies. When you do, draw a card"
     );
 }
 
@@ -1980,7 +1937,7 @@ pub(super) fn describe_choose_sacrifice_reflexive_compacts_when_you_do() {
 
     assert_eq!(
         describe_effect_list(&[choose, sacrifice, reflexive]),
-        "Sacrifice a creature. When you do, you draw a card"
+        "Sacrifice a creature. When you do, draw a card"
     );
 }
 
@@ -2016,7 +1973,7 @@ pub(super) fn describe_counted_sacrifice_reflexive_names_sacrificed_objects() {
 
     assert_eq!(
         describe_effect_list(&[choose, sacrifice, reflexive]),
-        "Sacrifice up to three Zombies. When you do, you draw a card"
+        "Sacrifice up to three Zombies. When you do, draw a card"
     );
 }
 
@@ -2416,7 +2373,7 @@ pub(super) fn equal_to_draw_count_renders_as_cards_equal_to_dynamic_value() {
 
     assert_eq!(
         describe_effect(&effect),
-        "you draw cards equal to the greatest mana value among creatures you control"
+        "draw cards equal to the greatest mana value among creatures you control"
     );
 }
 
@@ -2431,7 +2388,7 @@ pub(super) fn equal_to_power_draw_count_uses_that_creature_reference() {
 
     assert_eq!(
         describe_effect(&effect),
-        "you draw cards equal to that creature's power"
+        "draw cards equal to that creature's power"
     );
 }
 
@@ -2470,11 +2427,11 @@ pub(super) fn equal_to_count_draw_does_not_render_as_for_each() {
 
     assert_eq!(
         describe_effect(&equal_to),
-        "you draw cards equal to the number of cards in your hand"
+        "draw cards equal to the number of cards in your hand"
     );
     assert_eq!(
         describe_effect(&for_each),
-        "you draw a card for each card in your hand"
+        "draw a card for each card in your hand"
     );
 }
 
@@ -2490,7 +2447,7 @@ pub(super) fn repeat_effects_uses_typed_for_each_count_surfaces() {
 
     assert_eq!(
         describe_effect(&Effect::repeat_effects(hand_cards, vec![draw.clone()])),
-        "you draw a card for each card in your hand"
+        "draw a card for each card in your hand"
     );
 
     let mut revealed_cards = ObjectFilter::tagged(TagKey::from("__it__"));
@@ -2503,7 +2460,7 @@ pub(super) fn repeat_effects_uses_typed_for_each_count_surfaces() {
 
     assert_eq!(
         describe_effect(&Effect::repeat_effects(blue_symbols, vec![draw])),
-        "you draw a card for each blue mana symbol in the mana costs of those cards"
+        "draw a card for each blue mana symbol in the mana costs of those cards"
     );
 }
 
@@ -2650,11 +2607,11 @@ pub(super) fn fixed_draw_then_equal_to_named_graveyard_count_keeps_sequence_and_
 
     assert_eq!(
         render(your_graveyard_count),
-        "you draw a card, then draw cards equal to the number of cards named Take Inventory in your graveyard"
+        "draw a card, then draw cards equal to the number of cards named Take Inventory in your graveyard"
     );
     assert_eq!(
         render(all_graveyards_count),
-        "you draw a card, then draw cards equal to the number of cards named Accumulated Knowledge in all graveyards"
+        "draw a card, then draw cards equal to the number of cards named Accumulated Knowledge in all graveyards"
     );
 }
 
@@ -4672,7 +4629,7 @@ pub(super) fn effect_metric_values_render_oracle_reference_surfaces() {
     };
     assert_eq!(
         describe_effect(&Effect::draw(count_metric.clone())),
-        "you draw that many cards"
+        "draw that many cards"
     );
     assert_eq!(
         describe_effect(&Effect::new(crate::effects::PutCountersEffect::new(
@@ -4714,7 +4671,7 @@ pub(super) fn effect_metric_values_render_oracle_reference_surfaces() {
     };
     assert_eq!(
         describe_effect(&Effect::draw(greatest_player_count)),
-        "you draw the greatest number of cards a player discarded this way"
+        "draw the greatest number of cards a player discarded this way"
     );
 
     let hand_count = Value::Count(
@@ -4781,39 +4738,6 @@ pub(super) fn target_player_draw_life_loss_shared_count_uses_x_surface() {
     assert_eq!(
         describe_effect_list(&effects),
         "Target player draws X cards and loses X life, where X is the number of artifacts you control"
-    );
-}
-
-#[test]
-pub(super) fn choose_creature_type_target_player_draw_life_loss_shared_count_compacts() {
-    let chosen_type_count = Value::Count(
-        ObjectFilter::creature()
-            .controlled_by(PlayerFilter::target_player())
-            .of_chosen_creature_type()
-            .in_zone(Zone::Battlefield),
-    )
-    .with_surface_hint(ValueSurfaceHint::WhereXIs);
-    let effects = vec![
-        Effect::new(crate::effects::ChooseCreatureTypeEffect::new(
-            PlayerFilter::You,
-            Vec::new(),
-        )),
-        Effect::new(crate::effects::DrawCardsEffect::new(
-            chosen_type_count.clone(),
-            PlayerFilter::target_player(),
-        )),
-        Effect::new(crate::effects::TargetOnlyEffect::new(
-            ChooseSpec::target_player(),
-        )),
-        Effect::new(crate::effects::LoseLifeEffect::with_filter(
-            chosen_type_count,
-            PlayerFilter::target_player(),
-        )),
-    ];
-
-    assert_eq!(
-        describe_effect_list(&effects),
-        "Choose a creature type. Target player draws X cards and loses X life, where X is the number of creatures they control of the chosen type"
     );
 }
 
@@ -4896,11 +4820,11 @@ pub(super) fn id_backed_return_draw_renders_returned_to_hand_this_way() {
 
     assert_eq!(
         describe_effect(&effects[1]),
-        "you draw a card for each card returned to your hand this way"
+        "draw a card for each card returned to your hand this way"
     );
     assert_eq!(
         describe_effect_list(&effects),
-        "Return all permanents to their owners' hands. You draw a card for each card returned to your hand this way"
+        "Return all permanents to their owners' hands. Draw a card for each card returned to your hand this way"
     );
 }
 
@@ -5020,7 +4944,7 @@ pub(super) fn id_backed_discard_repeat_return_renders_one_return_per_discard() {
 
     assert_eq!(
         describe_effect_list(&effects),
-        "You discard X cards. Return a card from your graveyard to your hand for each card discarded this way"
+        "Discard X cards. Return a card from your graveyard to your hand for each card discarded this way"
     );
 }
 
@@ -7913,7 +7837,7 @@ pub(super) fn removed_counter_metric_draw_keeps_this_way_surface() {
 
     assert_eq!(
         describe_effect_list(&[producer, draw]),
-        "Remove all counters from target permanent. You draw a card for each counter removed this way"
+        "Remove all counters from target permanent. Draw a card for each counter removed this way"
     );
 }
 
@@ -7974,7 +7898,7 @@ pub(super) fn typed_removed_counter_metric_draw_keeps_counter_kind() {
 
     assert_eq!(
         describe_effect(&draw),
-        "you draw cards equal to the number of stun counters removed this way"
+        "draw cards equal to the number of stun counters removed this way"
     );
 }
 

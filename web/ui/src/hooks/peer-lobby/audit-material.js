@@ -1,5 +1,6 @@
 import { isPrivateZiffleEpoch, ziffleInputDeckFields } from "../../lib/ziffle-private-epochs.js";
 import { hiddenCardMetadataAtPositionFromCheckpoint } from "../../lib/hidden-card-metadata.js";
+import { rememberLocalDeckManifest } from "../../lib/sealed-openings.js";
 import { findZiffleDisclosureOrigin, ziffleDisclosureDueForPlayer } from '../../lib/ziffle-disclosure-origin.js';
 import {
   INITIAL_AUDIT_STATE_HASH,
@@ -65,7 +66,7 @@ import {
 const INSPECTOR_PREVIEW_INTERVAL_MS = 250;
 
 export function usePeerLobbyAuditMaterial(base, servicesRef) {
-  const { auditStateHashRef, gameRef, initialPublicCheckpointHashRef, localRevealedOpeningsRef, matchStartPayloadRef, multiplayerRef, setState, stateRef, verifiedAuditOpeningsRef } = base;
+  const { auditStateHashRef, gameRef, initialPublicCheckpointHashRef, localRevealedOpeningsRef, matchStartPayloadRef, multiplayerRef, sealedOpeningsRef, setState, stateRef, verifiedAuditOpeningsRef } = base;
   const actionHistoryEntryForSequence = useCallback((...args) => servicesRef.current.actionHistoryEntryForSequence(...args), [servicesRef]);
   const auditEncryptionPublicKeyForPlayer = useCallback((...args) => servicesRef.current.auditEncryptionPublicKeyForPlayer(...args), [servicesRef]);
   const collectZiffleRevealTokens = useCallback((...args) => servicesRef.current.collectZiffleRevealTokens(...args), [servicesRef]);
@@ -143,6 +144,16 @@ export function usePeerLobbyAuditMaterial(base, servicesRef) {
       }
       await verifyZiffleOpeningCryptographicProof(opening, options);
       verifiedAuditOpeningsRef.current.add(verificationKey);
+      // Closed decklists: every verified opening is a card this peer now
+      // knows, so private views of that owner's deck can name it.
+      const matchId = String(matchStartPayloadRef.current?.auditMatchId || "");
+      if (matchId && sealedOpeningsRef?.current) {
+        const commitment = (manifest.slotCommitments || [])
+          .find((entry) => Number(entry.slot) === Number(opening.slot))?.commitment || "";
+        sealedOpeningsRef.current.learn(matchId, Number(opening.owner), {
+          slot: Number(opening.slot), card: String(opening.card), salt: String(opening.salt || ""), commitment,
+        });
+      }
     }
   }
 
@@ -3124,6 +3135,7 @@ export function usePeerLobbyAuditMaterial(base, servicesRef) {
         && existing.slotSecrets.length === normalizedDeck.length + normalizedSideboard.length
       ) {
         if (persist) rememberPrivateDeckManifest(existing);
+        rememberLocalDeckManifest(existing);
         return existing;
       }
       const manifest = await buildPrivateDeckManifest({
@@ -3132,8 +3144,10 @@ export function usePeerLobbyAuditMaterial(base, servicesRef) {
         deck: normalizedDeck,
         sideboard: normalizedSideboard,
         commanders: normalizedCommanders,
+        shuffleSlots: true,
       });
       if (persist) rememberPrivateDeckManifest(manifest);
+      rememberLocalDeckManifest(manifest);
       return manifest;
     },
     [privateDeckManifestForOwner, rememberPrivateDeckManifest]

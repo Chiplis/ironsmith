@@ -772,13 +772,27 @@ fn collect_candidates_in_zone(
         }
         Zone::OutsideGame => {
             let owner_ids = library_candidate_players(effect, game, ctx, &filter_ctx, chooser_id)?;
-            owner_ids
+            let sideboard_ids: Vec<ObjectId> = owner_ids
                 .iter()
                 .filter_map(|owner_id| game.player(*owner_id))
-                .flat_map(|player| player.sideboard.iter())
-                .filter_map(|&id| game.object(id).map(|obj| (id, obj)))
-                .filter(|(_, obj)| hidden_zone_filter.matches(obj, &filter_ctx, game))
-                .map(|(id, _)| id)
+                .flat_map(|player| player.sideboard.iter().copied())
+                .collect();
+            // Private decklists leave other seats' sideboards as placeholders:
+            // keep them choosable like hidden hand cards; the chosen card is
+            // validated once its owner opens it.
+            let placeholders = game.hidden_outside_game_placeholder_candidates(
+                &hidden_zone_filter,
+                &filter_ctx,
+                sideboard_ids.iter().copied(),
+            );
+            sideboard_ids
+                .into_iter()
+                .filter(|id| {
+                    placeholders.contains(id)
+                        || game
+                            .object(*id)
+                            .is_some_and(|obj| hidden_zone_filter.matches(obj, &filter_ctx, game))
+                })
                 .collect()
         }
         _ => game

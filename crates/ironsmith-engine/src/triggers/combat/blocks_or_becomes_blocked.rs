@@ -208,19 +208,19 @@ impl TriggerMatcher for BlocksOrBecomesBlockedTrigger {
             let plural = super::attacks::pluralize_one_or_more_attack_subject(other);
             return format!(
                 "Whenever {} blocks or becomes blocked by one or more {plural}",
-                combat_creature_description(&self.filter),
+                super::attacks::with_trigger_subject_article(combat_creature_description(&self.filter)),
             );
         }
         if let Some(other_filter) = &self.other_filter {
             return format!(
                 "Whenever {} blocks or becomes blocked by {}",
-                combat_creature_description(&self.filter),
+                super::attacks::with_trigger_subject_article(combat_creature_description(&self.filter)),
                 with_indefinite_article(other_filter.description())
             );
         }
         format!(
             "Whenever {} blocks or becomes blocked",
-            self.filter.description()
+            super::attacks::with_trigger_subject_article(self.filter.description())
         )
     }
 

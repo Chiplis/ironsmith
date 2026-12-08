@@ -2558,6 +2558,16 @@ impl EffectAst {
         }
     }
 
+    pub fn with_move_to_zone_target_reference_surface_if(
+        self,
+        surface: Option<ironsmith_core::SearchResultReferenceSurface>,
+    ) -> Self {
+        match surface {
+            Some(surface) => self.with_move_to_zone_target_reference_surface(surface),
+            None => self,
+        }
+    }
+
     pub fn with_move_to_zone_target_reference_surface(
         mut self,
         surface: ironsmith_core::SearchResultReferenceSurface,
@@ -6454,7 +6464,26 @@ impl EffectAst {
         Self::subject_verb(
             SubjectVerbRoleAst::Actor,
             PlayerAst::Implicit,
-            SubjectVerbActionAst::Stack(StackActionAst::CounterUnlessPays { target, cost }),
+            SubjectVerbActionAst::Stack(StackActionAst::CounterUnlessPays {
+                target,
+                cost,
+                payer_that_player_surface: false,
+            }),
+        )
+    }
+
+    pub fn subject_verb_counter_unless_that_player_pays(
+        target: TargetAst,
+        cost: ironsmith_core::TotalCost<crate::model::CompilerCost>,
+    ) -> Self {
+        Self::subject_verb(
+            SubjectVerbRoleAst::Actor,
+            PlayerAst::Implicit,
+            SubjectVerbActionAst::Stack(StackActionAst::CounterUnlessPays {
+                target,
+                cost,
+                payer_that_player_surface: true,
+            }),
         )
     }
 

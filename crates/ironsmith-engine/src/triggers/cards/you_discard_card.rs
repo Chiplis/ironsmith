@@ -232,7 +232,10 @@ impl TriggerMatcher for YouDiscardCardTrigger {
             } else if !filter_text.ends_with("card") && !filter_text.ends_with("cards") {
                 filter_text = format!("{filter_text} card");
             }
-            if self.one_or_more {
+            // "this card" and "another card" carry their own determiner.
+            if filter.source || (filter.other && !self.one_or_more) {
+                format!("Whenever {player_text} {verb} {filter_text}")
+            } else if self.one_or_more {
                 format!("Whenever {player_text} {verb} one or more {filter_text}s")
             } else {
                 format!("Whenever {player_text} {verb} a {filter_text}")

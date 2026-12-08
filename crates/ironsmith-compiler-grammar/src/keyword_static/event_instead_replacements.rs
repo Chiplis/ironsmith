@@ -705,7 +705,7 @@ pub fn parse_if_event_would_happen_instead_line(
         }
         None => effects,
     };
-    let display = crate::lexer::render_token_slice(tokens);
+    let display = crate::grammar::filters::render_display_token_slice(tokens);
     Ok(Some(if optional {
         StaticAbility::optional_event_replacement_with_effects(event, effects, display)
     } else {

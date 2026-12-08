@@ -26,7 +26,415 @@ pub(crate) use value_rendering::*;
 mod tests;
 
 thread_local! {
+    /// Whether your own draws read in the imperative (see
+    /// [`player_clause_lead`]); on by default, as Oracle words them.
+    static IMPERATIVE_OWN_DRAWS: Cell<bool> = const { Cell::new(true) };
     static EFFECT_RENDER_DEPTH: Cell<usize> = const { Cell::new(0) };
+    /// Set while a per-object loop body renders: the iterand is the loop's
+    /// own antecedent, so a bare iterated reference reads "it".
+    static ITERAND_PRONOUN: Cell<bool> = const { Cell::new(false) };
+    /// The player who is the clause's own subject while it renders ("each
+    /// opponent who does ...", "that player puts ..."): that player's
+    /// possessive reads "their".
+    static SUBJECT_PLAYER: std::cell::RefCell<Option<PlayerFilter>> =
+        const { std::cell::RefCell::new(None) };
+    /// The noun naming the stack object that triggered the rendering
+    /// ability, when its trigger fixes the kind: "that spell or ability"
+    /// (becomes the target of a spell or ability), "that ability" (an
+    /// ability triggering).
+    pub(crate) static TRIGGERING_STACK_OBJECT_NOUN: Cell<Option<&'static str>> =
+        const { Cell::new(None) };
+    /// The single card type of the object an as-enters choice remembers
+    /// ("As this creature enters, choose another creature you control"):
+    /// later references to the chosen object name it, "the chosen
+    /// creature" (Dauntless Bodyguard, CR 614.12).
+    pub(crate) static AS_ENTERS_CHOSEN_OBJECT_NOUN: Cell<Option<&'static str>> =
+        const { Cell::new(None) };
+    /// What the number recorded by the source's linked as-enters payment
+    /// is, while an ability proven to read it renders: "where X is the life
+    /// paid as this artifact entered" (Phyrexian Processor).
+    static SOURCE_CHOSEN_NUMBER_BASIS: std::cell::RefCell<Option<String>> =
+        const { std::cell::RefCell::new(None) };
+    /// Set while the opening clause of an optional instruction whose
+    /// decider is you renders: "you may" already names you, so your own
+    /// choice reads as the bare verb ("you may choose ...").
+    static MAY_DECIDER_IS_YOU: Cell<bool> = const { Cell::new(false) };
+    /// The effect whose clause opens (or continues) an instruction sequence
+    /// of the ability's controller: its subject "you" is implied, so it
+    /// reads in the imperative ("{T}: Choose a color", "Then discard a
+    /// card"). Identified by the address of the effect's own struct, so
+    /// only that very effect renders without its subject.
+    static IMPLIED_CONTROLLER_CLAUSE: std::cell::RefCell<Vec<usize>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+    /// Set while an ability body renders in which another player acts
+    /// ("target opponent draws a card", "that player discards ..."): a
+    /// later consequence of yours restates its subject ("If they can't, you
+    /// draw a card").
+    static ANOTHER_PLAYER_ACTS: Cell<bool> = const { Cell::new(false) };
+    /// Clauses of yours that follow another player's action in the ability
+    /// body ("Target opponent reveals their hand. You choose a card from
+    /// it"): their subject stays stated even where an instruction of yours
+    /// would otherwise continue.
+    static RESTATED_CONTROLLER_CLAUSES: std::cell::RefCell<Vec<usize>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+    /// Set while a clause list renders that does not open an instruction of
+    /// yours, so its subject stays stated ("instead you draw a card, then it
+    /// connives").
+    static CONTROLLER_SUBJECT_STATED: Cell<bool> = const { Cell::new(false) };
+    /// The tag of a moved object authored as a plural reference ("put them
+    /// into your hand"): a pronoun naming it reads "them".
+    static PLURAL_REFERENCE_TAG: std::cell::RefCell<Option<crate::tag::TagKey>> =
+        const { std::cell::RefCell::new(None) };
+    /// The name of the card whose semantic audit is rendering: a condition
+    /// on where the card itself is names it ("if Edgar Markov is in the
+    /// command zone or on the battlefield").
+    static AUDIT_CARD_NAME: std::cell::RefCell<Option<String>> =
+        const { std::cell::RefCell::new(None) };
+    /// A target declaration folded into the instruction that casts the
+    /// declared object ("You may cast target instant or sorcery card in an
+    /// opponent's graveyard ..."): the cast names the declaration itself.
+    /// Set while the action of an observation conditional renders ("If it's
+    /// a creature card, put it onto the battlefield"): the observed card is
+    /// the sentence's antecedent, so a reference to it reads "it".
+    static OBSERVED_CARD_PRONOUN: Cell<bool> = const { Cell::new(false) };
+    static FOLDED_CAST_TARGET: std::cell::RefCell<Option<(crate::tag::TagKey, String)>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Render `render` as an observation conditional's action (see
+/// [`OBSERVED_CARD_PRONOUN`]).
+pub(super) fn with_observed_card_pronoun<T>(render: impl FnOnce() -> T) -> T {
+    let previous = OBSERVED_CARD_PRONOUN.with(|flag| flag.replace(true));
+    let rendered = render();
+    OBSERVED_CARD_PRONOUN.with(|flag| flag.set(previous));
+    rendered
+}
+
+/// Whether an observed card reads "it" (see [`with_observed_card_pronoun`]).
+pub(super) fn observed_card_reads_as_pronoun() -> bool {
+    OBSERVED_CARD_PRONOUN.with(Cell::get)
+}
+
+/// Render `render` with the cast of the objects tagged `tag` naming
+/// `declaration` (see [`FOLDED_CAST_TARGET`]).
+pub(super) fn with_folded_cast_target<T>(
+    tag: &crate::tag::TagKey,
+    declaration: String,
+    render: impl FnOnce() -> T,
+) -> T {
+    let previous = FOLDED_CAST_TARGET.with(|cell| cell.replace(Some((tag.clone(), declaration))));
+    let rendered = render();
+    FOLDED_CAST_TARGET.with(|cell| *cell.borrow_mut() = previous);
+    rendered
+}
+
+/// The declaration a cast of the objects tagged `tag` names, if one is folded
+/// into it (see [`with_folded_cast_target`]).
+pub(super) fn folded_cast_target(tag: &crate::tag::TagKey) -> Option<String> {
+    FOLDED_CAST_TARGET.with(|cell| {
+        cell.borrow()
+            .as_ref()
+            .filter(|(folded, _)| folded == tag)
+            .map(|(_, declaration)| declaration.clone())
+    })
+}
+
+/// Render `render` with `name` as the audited card's own name (see
+/// [`AUDIT_CARD_NAME`]).
+pub(crate) fn with_audit_card_name<T>(name: &str, render: impl FnOnce() -> T) -> T {
+    let previous = AUDIT_CARD_NAME.with(|cell| cell.replace(Some(name.to_string())));
+    let rendered = render();
+    AUDIT_CARD_NAME.with(|cell| *cell.borrow_mut() = previous);
+    rendered
+}
+
+/// The audited card's own name, while its semantic audit renders.
+pub(crate) fn audit_card_name() -> Option<String> {
+    AUDIT_CARD_NAME.with(|cell| cell.borrow().clone())
+}
+
+/// Render one resolution program: its effect ids are its own, so only its
+/// own `{X}` payments are recorded.
+pub(super) fn with_program_render_scope<T>(
+    program: &crate::resolution::ResolutionProgram,
+    render: impl FnOnce() -> T,
+) -> T {
+    let previous_paid_x = replace_paid_x_effect_ids(Vec::new());
+    for segment in &program.segments {
+        for effect in &segment.default_effects {
+            note_paid_x_payment(effect);
+        }
+    }
+    let rendered = render();
+    replace_paid_x_effect_ids(previous_paid_x);
+    rendered
+}
+
+/// Render `render` with the objects tagged `tag` as a plural reference (see
+/// [`PLURAL_REFERENCE_TAG`]).
+pub(super) fn with_plural_reference_tag<T>(
+    tag: &crate::tag::TagKey,
+    render: impl FnOnce() -> T,
+) -> T {
+    let previous = PLURAL_REFERENCE_TAG.with(|cell| cell.replace(Some(tag.clone())));
+    let rendered = render();
+    PLURAL_REFERENCE_TAG.with(|cell| cell.replace(previous));
+    rendered
+}
+
+/// Whether a pronoun for the objects tagged `tag` reads "them".
+pub(super) fn is_plural_reference_tag(tag: &crate::tag::TagKey) -> bool {
+    PLURAL_REFERENCE_TAG.with(|cell| cell.borrow().as_ref() == Some(tag))
+}
+
+/// Render `render` as a clause list whose controller subject stays stated
+/// (see [`CONTROLLER_SUBJECT_STATED`]).
+pub(super) fn with_stated_controller_subject<T>(render: impl FnOnce() -> T) -> T {
+    let previous = CONTROLLER_SUBJECT_STATED.with(|flag| flag.replace(true));
+    let rendered = render();
+    CONTROLLER_SUBJECT_STATED.with(|flag| flag.set(previous));
+    rendered
+}
+
+/// Whether the controller subject of the rendering clause list stays stated
+/// (see [`with_stated_controller_subject`]).
+pub(super) fn controller_subject_stated() -> bool {
+    CONTROLLER_SUBJECT_STATED.with(Cell::get)
+}
+
+/// Render `render` as an ability body in which another player acts or not
+/// (see [`ANOTHER_PLAYER_ACTS`]).
+pub(super) fn with_another_player_acting<T>(acts: bool, render: impl FnOnce() -> T) -> T {
+    let previous = ANOTHER_PLAYER_ACTS.with(|flag| flag.replace(acts));
+    let rendered = render();
+    ANOTHER_PLAYER_ACTS.with(|flag| flag.set(previous));
+    rendered
+}
+
+/// Whether another player acts in the ability body rendering (see
+/// [`with_another_player_acting`]).
+pub(super) fn another_player_acts() -> bool {
+    ANOTHER_PLAYER_ACTS.with(Cell::get)
+}
+
+/// Render `render` with the effect struct at `leaf` as a clause whose
+/// controller subject is implied (see [`IMPLIED_CONTROLLER_CLAUSE`]).
+pub(super) fn with_implied_controller_clause<T>(leaf: Option<usize>, render: impl FnOnce() -> T) -> T {
+    let Some(leaf) = leaf else {
+        return render();
+    };
+    let depth = IMPLIED_CONTROLLER_CLAUSE.with(|cell| {
+        let mut stack = cell.borrow_mut();
+        let depth = stack.len();
+        stack.push(leaf);
+        depth
+    });
+    let rendered = render();
+    IMPLIED_CONTROLLER_CLAUSE.with(|cell| cell.borrow_mut().truncate(depth));
+    rendered
+}
+
+/// Render `render` as an ability body whose own draws read in the
+/// imperative (see [`player_clause_lead`]), restating `kept` draws.
+pub(super) fn with_imperative_own_draws<T>(kept: Vec<usize>, render: impl FnOnce() -> T) -> T {
+    let previous = IMPERATIVE_OWN_DRAWS.with(|flag| flag.replace(true));
+    let rendered = with_restated_controller_clauses(kept, render);
+    IMPERATIVE_OWN_DRAWS.with(|flag| flag.set(previous));
+    rendered
+}
+
+/// Whether `effect` is the clause whose controller subject is implied (see
+/// [`with_implied_controller_clause`]).
+pub(super) fn is_implied_controller_clause<E>(effect: &E) -> bool {
+    let address = effect as *const E as usize;
+    IMPLIED_CONTROLLER_CLAUSE.with(|cell| cell.borrow().contains(&address))
+        && !RESTATED_CONTROLLER_CLAUSES.with(|cell| cell.borrow().contains(&address))
+}
+
+/// Render `render` with `clauses` restating their controller subject (see
+/// [`RESTATED_CONTROLLER_CLAUSES`]).
+pub(super) fn with_restated_controller_clauses<T>(clauses: Vec<usize>, render: impl FnOnce() -> T) -> T {
+    if clauses.is_empty() {
+        return render();
+    }
+    let depth = RESTATED_CONTROLLER_CLAUSES.with(|cell| {
+        let mut stack = cell.borrow_mut();
+        let depth = stack.len();
+        stack.extend(clauses);
+        depth
+    });
+    let rendered = render();
+    RESTATED_CONTROLLER_CLAUSES.with(|cell| cell.borrow_mut().truncate(depth));
+    rendered
+}
+
+/// The subject and verb that open a player's clause: the bare imperative
+/// when `effect` is the controller's implied-subject clause, otherwise
+/// "<player> <verb>".
+pub(super) fn player_clause_lead<E>(
+    effect: &E,
+    player: &PlayerFilter,
+    you_form: &'static str,
+    other_form: &'static str,
+) -> String {
+    if *player == PlayerFilter::You && is_implied_controller_clause(effect) {
+        return you_form.to_string();
+    }
+    // Inside an ability body your own draw reads in the imperative ("Then
+    // draw a card", "When this creature enters, draw a card if ...") unless
+    // this clause restates its subject ("If they don't, you draw two cards",
+    // "you draw a card and you lose 1 life").
+    if you_form == "draw"
+        && *player == PlayerFilter::You
+        && IMPERATIVE_OWN_DRAWS.with(Cell::get)
+        && !controller_subject_stated()
+        && describe_player_filter(player) == "you"
+        && !RESTATED_CONTROLLER_CLAUSES
+            .with(|cell| cell.borrow().contains(&(effect as *const E as usize)))
+    {
+        return you_form.to_string();
+    }
+    let subject = describe_player_filter(player);
+    format!("{subject} {}", player_verb(&subject, you_form, other_form))
+}
+/// Render `render` as the body of "you may ..." (see [`MAY_DECIDER_IS_YOU`]).
+pub(super) fn with_may_decider_you<T>(render: impl FnOnce() -> T) -> T {
+    let previous = MAY_DECIDER_IS_YOU.with(|flag| flag.replace(true));
+    let rendered = render();
+    MAY_DECIDER_IS_YOU.with(|flag| flag.set(previous));
+    rendered
+}
+
+/// Consume the "you may" subject (see [`with_may_decider_you`]): true once,
+/// for the first clause of yours that renders inside it.
+pub(super) fn take_may_decider_you() -> bool {
+    MAY_DECIDER_IS_YOU.with(|flag| flag.replace(false))
+}
+
+/// Render `render` with the card's as-enters chosen object named by `noun`
+/// (see [`AS_ENTERS_CHOSEN_OBJECT_NOUN`]); `None` keeps an outer naming.
+pub(crate) fn with_as_enters_chosen_object_noun<T>(
+    noun: Option<&'static str>,
+    render: impl FnOnce() -> T,
+) -> T {
+    let Some(noun) = noun else { return render() };
+    let previous = AS_ENTERS_CHOSEN_OBJECT_NOUN.with(|cell| cell.replace(Some(noun)));
+    let rendered = render();
+    AS_ENTERS_CHOSEN_OBJECT_NOUN.with(|cell| cell.set(previous));
+    rendered
+}
+
+/// Render `render` with the source's recorded number described as `basis`
+/// (see [`SOURCE_CHOSEN_NUMBER_BASIS`]); `None` keeps an outer basis.
+pub(crate) fn with_source_chosen_number_basis<T>(
+    basis: Option<String>,
+    render: impl FnOnce() -> T,
+) -> T {
+    let Some(basis) = basis else { return render() };
+    let previous = SOURCE_CHOSEN_NUMBER_BASIS.with(|cell| cell.replace(Some(basis)));
+    let rendered = render();
+    SOURCE_CHOSEN_NUMBER_BASIS.with(|cell| *cell.borrow_mut() = previous);
+    rendered
+}
+
+pub(crate) fn source_chosen_number_basis() -> Option<String> {
+    SOURCE_CHOSEN_NUMBER_BASIS.with(|cell| cell.borrow().clone())
+}
+
+/// See [`TRIGGERING_STACK_OBJECT_NOUN`].
+pub(crate) fn triggering_stack_object_noun() -> Option<&'static str> {
+    TRIGGERING_STACK_OBJECT_NOUN.with(Cell::get)
+}
+
+/// Render `render` with `player` as the subject of the clause, so its
+/// possessive reads "their": "each opponent who does can't attack you during
+/// their next turn", "that player puts a card from their hand on top of
+/// their library".
+/// Whether `player` is the subject of the clause rendering (see
+/// [`with_subject_player`]).
+pub(super) fn is_subject_player(player: &PlayerFilter) -> bool {
+    SUBJECT_PLAYER.with(|cell| cell.borrow().as_ref() == Some(player))
+}
+
+pub(super) fn with_subject_player<T>(player: &PlayerFilter, render: impl FnOnce() -> T) -> T {
+    let previous = SUBJECT_PLAYER.with(|cell| cell.replace(Some(player.clone())));
+    let rendered = render();
+    SUBJECT_PLAYER.with(|cell| *cell.borrow_mut() = previous);
+    rendered
+}
+
+thread_local! {
+    /// How the iterated player reads in a per-controller loop: its object
+    /// name and its subject pronoun ("deals 1 damage to that permanent's
+    /// controller unless they pay {2}", Stench of Evil).
+    static ITERATED_PLAYER_NAMES: std::cell::RefCell<Option<(String, String)>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+pub(super) fn with_iterated_player_names<T>(
+    object: &str,
+    subject: &str,
+    render: impl FnOnce() -> T,
+) -> T {
+    let previous = ITERATED_PLAYER_NAMES
+        .with(|cell| cell.replace(Some((object.to_string(), subject.to_string()))));
+    let rendered = render();
+    ITERATED_PLAYER_NAMES.with(|cell| *cell.borrow_mut() = previous);
+    rendered
+}
+
+/// The iterated player's subject name under [`with_iterated_player_names`].
+pub(super) fn iterated_player_subject_name() -> Option<String> {
+    ITERATED_PLAYER_NAMES.with(|cell| cell.borrow().as_ref().map(|(_, subject)| subject.clone()))
+}
+
+thread_local! {
+    /// The subject a created token's separate ability sentence opens with
+    /// (". It has", or ". Those tokens have" after "for each ...").
+    static TOKEN_ABILITY_PLURAL_SUBJECT: Cell<bool> = const { Cell::new(false) };
+}
+
+/// The plural ability-sentence openings [`with_plural_token_ability_subject`]
+/// produces, for readers that split a token phrase at its ability sentence.
+pub(super) const PLURAL_TOKEN_ABILITY_LEADS: [&str; 2] = [". Those tokens have ", ". Those tokens gain "];
+
+/// The opening of a created token's separate ability sentence.
+pub(super) fn token_ability_lead(gains: bool) -> &'static str {
+    match (TOKEN_ABILITY_PLURAL_SUBJECT.with(Cell::get), gains) {
+        (false, false) => ". It has ",
+        (false, true) => ". It gains ",
+        (true, false) => PLURAL_TOKEN_ABILITY_LEADS[0],
+        (true, true) => PLURAL_TOKEN_ABILITY_LEADS[1],
+    }
+}
+
+/// Render a token blueprint whose ability sentence refers to every token
+/// created ("... for each card put into a graveyard this way. Those tokens
+/// have \"Sacrifice this token: Add {C}.\"", Glimpse the Impossible).
+pub(super) fn with_plural_token_ability_subject<T>(render: impl FnOnce() -> T) -> T {
+    let previous = TOKEN_ABILITY_PLURAL_SUBJECT.with(|flag| flag.replace(true));
+    let rendered = render();
+    TOKEN_ABILITY_PLURAL_SUBJECT.with(|flag| flag.set(previous));
+    rendered
+}
+
+/// Render `render` as the body of an explicit per-object loop ("For each
+/// land, destroy it ..."): iterated-object references read "it".
+pub(super) fn with_iterand_pronoun<T>(render: impl FnOnce() -> T) -> T {
+    let previous = ITERAND_PRONOUN.with(|flag| flag.replace(true));
+    let rendered = render();
+    ITERAND_PRONOUN.with(|flag| flag.set(previous));
+    rendered
+}
+
+/// Whether a per-object loop body is rendering (see [`with_iterand_pronoun`]).
+pub(super) fn iterand_reads_as_pronoun() -> bool {
+    ITERAND_PRONOUN.with(Cell::get)
+}
+
+/// How many effect renders enclose the current one (0 at an ability body).
+pub(super) fn effect_render_depth() -> usize {
+    EFFECT_RENDER_DEPTH.with(Cell::get)
 }
 
 pub(super) fn with_effect_render_depth<F: FnOnce() -> String>(render: F) -> String {
@@ -217,16 +625,18 @@ pub(super) fn describe_player_filter(filter: &PlayerFilter) -> String {
         }
         PlayerFilter::TaggedPlayer(_) => "that player".to_string(),
         PlayerFilter::Active => "that player".to_string(),
-        PlayerFilter::Defending => "the defending player".to_string(),
+        PlayerFilter::Defending => ironsmith_core::filter_model::defending_player_noun().to_string(),
         PlayerFilter::Attacking => "the attacking player".to_string(),
         PlayerFilter::DamagedPlayer => "that player".to_string(),
-        PlayerFilter::EffectController => "the player who cast this spell".to_string(),
+        PlayerFilter::EffectController => ironsmith_core::filter_model::spell_caster_reference(),
         PlayerFilter::Teammate => "a teammate".to_string(),
         PlayerFilter::PlayerToYourLeft => "the player to your left".to_string(),
         PlayerFilter::OpponentToYourLeft => "the opponent to your left".to_string(),
         PlayerFilter::Monarch => "the monarch".to_string(),
         PlayerFilter::PlayerToYourRight => "the player to your right".to_string(),
-        PlayerFilter::IteratedPlayer => "that player".to_string(),
+        PlayerFilter::IteratedPlayer => ITERATED_PLAYER_NAMES
+            .with(|cell| cell.borrow().as_ref().map(|(object, _)| object.clone()))
+            .unwrap_or_else(|| "that player".to_string()),
         PlayerFilter::TargetPlayerOrControllerOfTarget => {
             "that player or that planeswalker's controller".to_string()
         }
@@ -306,7 +716,10 @@ pub(super) fn describe_player_filter(filter: &PlayerFilter) -> String {
         PlayerFilter::ControllerOf(crate::target::ObjectRef::Tagged(tag))
             if tag.as_str() == "triggering_source" =>
         {
-            "that source's controller".to_string()
+            match triggering_stack_object_noun() {
+                Some(noun) => format!("that {noun}'s controller"),
+                None => "that source's controller".to_string(),
+            }
         }
         PlayerFilter::ControllerOf(crate::target::ObjectRef::Tagged(tag))
             if tag.as_str() == "__it__" =>
@@ -733,6 +1146,13 @@ pub(super) fn describe_cast_ban_spell_filter(filter: &ObjectFilter) -> String {
             );
         }
     }
+    // "noncreature spells with {X} in their mana costs" (Gaddock Teeg): the
+    // plural set owns the plural costs.
+    if filter.has_x_in_cost && filter.mana_value.is_none() {
+        let mut base = filter.clone();
+        base.has_x_in_cost = false;
+        return format!("{} with {{X}} in their mana costs", describe_cast_ban_spell_filter(&base));
+    }
     if filter == &ObjectFilter::default().with_type(CardType::Creature) {
         return "creature spells".to_string();
     }
@@ -745,6 +1165,14 @@ pub(super) fn describe_cast_ban_spell_filter(filter: &ObjectFilter) -> String {
         let mut rest = filter.clone();
         rest.card_types.clear();
         if rest == ObjectFilter::default() {
+            // Every permanent type (a land is never a spell) is "permanent
+            // spells" (Codie, Vociferous Codex).
+            let mut spell_types = filter.clone();
+            spell_types.zone = Some(Zone::Stack);
+            spell_types.stack_kind = Some(crate::filter::StackObjectKind::Spell);
+            if filter.has_all_permanent_card_types() || spell_types.has_all_permanent_spell_card_types() {
+                return "permanent spells".to_string();
+            }
             let words = filter
                 .card_types
                 .iter()
@@ -755,7 +1183,11 @@ pub(super) fn describe_cast_ban_spell_filter(filter: &ObjectFilter) -> String {
         }
     }
 
-    pluralize_cast_spell_description(&describe_cast_limit_spell_filter(filter))
+    // The banned set is plural, so its qualifiers agree ("spells with even
+    // mana values", Void Winnower).
+    let mut plural = filter.clone();
+    plural.set_plural_object_noun_surface(true);
+    pluralize_cast_spell_description(&describe_cast_limit_spell_filter(&plural))
 }
 
 pub(super) fn strip_leading_article(text: &str) -> &str {
@@ -985,7 +1417,8 @@ pub(super) fn describe_possessive_player_filter(filter: &PlayerFilter) -> String
             | PlayerFilter::AliasedTarget(_)
             | PlayerFilter::AliasedOwnerOf(_)
             | PlayerFilter::AliasedControllerOf(_)
-    ) {
+    ) || is_subject_player(filter)
+    {
         return "their".to_string();
     }
     let player = describe_player_filter(filter);
@@ -1525,7 +1958,7 @@ fn describe_token_blueprint_with_name_role(
             text.push_str(" named ");
             text.push_str(name);
         }
-        text.push_str(". It has ");
+        text.push_str(token_ability_lead(false));
         text.push_str(&payload);
         if let Some(name) = creature_name_prefix {
             text = format!("{name}, {}", with_indefinite_article(&text));
@@ -1800,13 +2233,13 @@ fn describe_token_blueprint_with_name_role(
                 ironsmith_core::TokenAbilityPresentation::SeparateSentence
                 | ironsmith_core::TokenAbilityPresentation::SeparateSentenceCombined,
             ) => {
-                text.push_str(". It has ");
+                text.push_str(token_ability_lead(false));
             }
             Some(
                 ironsmith_core::TokenAbilityPresentation::SeparateSentenceGain
                 | ironsmith_core::TokenAbilityPresentation::SeparateSentenceGainCombined,
             ) => {
-                text.push_str(". It gains ");
+                text.push_str(token_ability_lead(true));
             }
             _ => {
                 text.push_str(" with ");
@@ -1824,13 +2257,13 @@ fn describe_token_blueprint_with_name_role(
                     ironsmith_core::TokenAbilityPresentation::SeparateSentence
                     | ironsmith_core::TokenAbilityPresentation::SeparateSentenceCombined,
                 ) => {
-                    text.push_str(". It has ");
+                    text.push_str(token_ability_lead(false));
                 }
                 Some(
                     ironsmith_core::TokenAbilityPresentation::SeparateSentenceGain
                     | ironsmith_core::TokenAbilityPresentation::SeparateSentenceGainCombined,
                 ) => {
-                    text.push_str(". It gains ");
+                    text.push_str(token_ability_lead(true));
                 }
                 Some(_) => {
                     debug_assert!(
@@ -1843,16 +2276,16 @@ fn describe_token_blueprint_with_name_role(
                     text.push_str(" with ");
                 }
                 None => {
-                    text.push_str(". It has ");
+                    text.push_str(token_ability_lead(false));
                 }
             }
         } else {
             match grouped_ability_presentation {
                 Some(ironsmith_core::TokenAbilityPresentation::SeparateSentence) => {
-                    text.push_str(". It has ");
+                    text.push_str(token_ability_lead(false));
                 }
                 Some(ironsmith_core::TokenAbilityPresentation::SeparateSentenceGain) => {
-                    text.push_str(". It gains ");
+                    text.push_str(token_ability_lead(true));
                 }
                 Some(
                     ironsmith_core::TokenAbilityPresentation::SeparateSentenceCombined
@@ -3926,9 +4359,12 @@ fn compact_named_library_graveyard_search_to_hand_surface(line: &str) -> Option<
     let (prefix, rest) = needles.iter().find_map(|needle| line.split_once(needle))?;
     let rest = rest.trim_end_matches('.');
     let name = rest
-        .strip_suffix(
-            ", reveal it, put it into your hand. If you search your library this way, shuffle your library",
-        )
+        .strip_suffix(", reveal it, put it into your hand, then shuffle")
+        .or_else(|| {
+            rest.strip_suffix(
+                ", reveal it, put it into your hand. If you search your library this way, shuffle your library",
+            )
+        })
         .or_else(|| {
             rest.strip_suffix(
                 ", reveal it, put it into your hand. If you search your library this way, shuffle",

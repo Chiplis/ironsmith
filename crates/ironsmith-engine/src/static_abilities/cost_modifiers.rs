@@ -340,8 +340,10 @@ fn is_source_exiled_count_filter(filter: &ObjectFilter) -> bool {
     })
 }
 
+/// The counted object after "for each": a bare noun phrase ("for each
+/// creature you control").
 fn describe_cost_count_filter(filter: &ObjectFilter) -> String {
-    let description = filter.description();
+    let description = filter.quantified_description();
     if filter.card_types.as_slice() == [CardType::Instant, CardType::Sorcery] {
         return description.replace("instant or sorcery card", "instant and sorcery card");
     }
@@ -577,6 +579,16 @@ fn describe_spell_cast_count_tail(
     filter: &ObjectFilter,
     exclude_source: bool,
 ) -> String {
+    format!("for each {}", describe_spell_cast_count_item(player, filter, exclude_source))
+}
+
+/// "spell your opponents have cast this turn" (Delightful Discovery): one
+/// spell of a this-turn cast history, as the item a cost counts.
+fn describe_spell_cast_count_item(
+    player: &PlayerFilter,
+    filter: &ObjectFilter,
+    exclude_source: bool,
+) -> String {
     let spell_text = match filter.card_types.as_slice() {
         [] => "spell".to_string(),
         [one] => format!("{} spell", one.to_string().to_ascii_lowercase()),
@@ -603,7 +615,24 @@ fn describe_spell_cast_count_tail(
             describe_player_filter_for_spell_target(player)
         ),
     };
-    format!("for each {other}{spell_text} {cast_text}")
+    format!("{other}{spell_text} {cast_text}")
+}
+
+/// The cast-history count a filter alone expresses ("spells an opponent cast
+/// this turn"), read as one counted spell.
+fn describe_spell_cast_history_cost_basis(filter: &ObjectFilter) -> Option<String> {
+    if !filter.cast_this_turn || filter.zone != Some(Zone::Stack) {
+        return None;
+    }
+    let caster = filter.cast_by.clone()?;
+    let mut rest = filter.clone();
+    rest.cast_this_turn = false;
+    rest.cast_by = None;
+    rest.zone = None;
+    rest.stack_kind = None;
+    rest.card_types.clear();
+    (rest == ObjectFilter::default())
+        .then(|| describe_spell_cast_count_item(&caster, filter, false))
 }
 
 fn repeated_for_each_cost_value(value: &Value) -> Option<(i32, &Value)> {
@@ -729,10 +758,42 @@ fn describe_for_each_cost_modifier_amount(amount: &Value) -> Option<(String, Opt
     let (multiplier, repeated_value) = repeated_for_each_cost_value(amount)?;
     let item = match repeated_value {
         Value::Count(filter) => describe_attacking_player_cost_basis(filter)
+            .or_else(|| describe_spell_cast_history_cost_basis(filter))
             .or_else(|| describe_shared_multi_zone_characteristic_union_cost_basis(filter))
             .or_else(|| describe_owned_multi_zone_characteristic_union_cost_basis(filter))
             .or_else(|| Some(describe_cost_count_filter(filter))),
         Value::PlayersBeingAttacked => Some("opponent you're attacking".to_string()),
+        Value::SpellsCastThisTurnMatching { player, filter, exclude_source } => {
+            Some(describe_spell_cast_count_item(player, filter, *exclude_source))
+        }
+        // "for each spell your opponents have cast this turn" (Delightful
+        // Discovery): one spell of the cast history, typed by card type only.
+        Value::TurnHistoryCount(ironsmith_core::TurnHistoryCount::SpellsCast {
+            player,
+            filter,
+            from_zone: None,
+            from_outside_hand: false,
+            exclude_source,
+            before_triggering_spell: false,
+        }) if matches!(player, PlayerFilter::You | PlayerFilter::Opponent) && {
+            let mut rest = filter.clone();
+            rest.card_types.clear();
+            rest.zone = None;
+            rest.stack_kind = None;
+            rest == ObjectFilter::default()
+        } =>
+        {
+            Some(describe_spell_cast_count_item(player, filter, *exclude_source))
+        }
+        // "for each opponent who was dealt damage this turn" (Gnoll War
+        // Band): one player of the dealt-damage history.
+        Value::TurnHistoryCount(ironsmith_core::TurnHistoryCount::PlayersDealtDamage(player)) => {
+            match player {
+                PlayerFilter::Opponent => Some("opponent who was dealt damage this turn".to_string()),
+                PlayerFilter::Any => Some("player who was dealt damage this turn".to_string()),
+                _ => None,
+            }
+        }
         _ => None,
     }
     .or_else(|| {
@@ -1037,11 +1098,16 @@ fn describe_cost_modifier_amount(amount: &Value) -> (String, Option<String>) {
             )),
         ),
         Value::DistinctNames(filter) => {
-            let subject = filter.without_distinct_names().description();
+            let named = filter.without_distinct_names();
             let basis = if filter.distinct_names {
-                format!("differently named {subject}")
+                // A count names its objects in the plural: "the number of
+                // differently named lands you control" (Astute Terraformer).
+                format!(
+                    "differently named {}",
+                    crate::static_abilities::pluralized_subject_text(&named)
+                )
             } else {
-                format!("different names among {subject}")
+                format!("different names among {}", named.description())
             };
             ("{X}".to_owned(), Some(format!("where X is the number of {basis}")))
         }
@@ -1194,9 +1260,9 @@ fn describe_cost_modifier_amount(amount: &Value) -> (String, Option<String>) {
         Value::CountersOnSource(counter_type) => (
             "{1}".to_string(),
             Some(format!(
-                "for each {} counter on this permanent",
+                "for each {} counter on {this_perm}",
                 counter_type.description()
-            )),
+            , this_perm = ironsmith_core::filter_model::this_perm())),
         ),
         Value::CardTypesInGraveyard(player) => {
             let owner = match player {
@@ -1284,18 +1350,18 @@ fn describe_cost_modifier_condition_prefix(condition: &crate::ConditionExpr) -> 
         {
             "During turns other than yours".to_string()
         }
-        crate::ConditionExpr::SourceIsTapped => "As long as this permanent is tapped".to_string(),
+        crate::ConditionExpr::SourceIsTapped => format!("As long as {this_perm} is tapped", this_perm = ironsmith_core::filter_model::this_perm()).to_string(),
         crate::ConditionExpr::SourceIsUntapped => {
-            "As long as this permanent is untapped".to_string()
+            format!("As long as {this_perm} is untapped", this_perm = ironsmith_core::filter_model::this_perm()).to_string()
         }
         crate::ConditionExpr::SourceIsEquipped => {
-            "As long as this permanent is equipped".to_string()
+            format!("As long as {this_perm} is equipped", this_perm = ironsmith_core::filter_model::this_perm()).to_string()
         }
         crate::ConditionExpr::SourceIsEnchanted => {
-            "As long as this permanent is enchanted".to_string()
+            format!("As long as {this_perm} is enchanted", this_perm = ironsmith_core::filter_model::this_perm()).to_string()
         }
         crate::ConditionExpr::SourceIsMonstrous => {
-            "As long as this permanent is monstrous".to_string()
+            format!("As long as {this_perm} is monstrous", this_perm = ironsmith_core::filter_model::this_perm()).to_string()
         }
         crate::ConditionExpr::PlayerCardsInHandOrMore { player, count } => {
             let subject = match player {
@@ -1350,7 +1416,7 @@ fn describe_cost_modifier_condition_prefix(condition: &crate::ConditionExpr) -> 
                 )
             ) =>
         {
-            "As long as this source is in the command zone or on the battlefield".to_string()
+            format!("As long as {this_src} is in the command zone or on the battlefield", this_src = ironsmith_core::filter_model::this_src()).to_string()
         }
         // "As long as Kaervek's Torch is on the stack, spells that target it
         // cost {2} more to cast."
@@ -2793,13 +2859,9 @@ impl StaticAbilityKind for ActivatedAbilityCostReduction {
             line
         };
         if let Some(filter) = &self.per_matching_objects {
-            // "for each creature ...", not "for each a creature ...".
-            let description = filter.description();
-            let description = description
-                .strip_prefix("a ")
-                .or_else(|| description.strip_prefix("an "))
-                .unwrap_or(&description);
-            line.push_str(&format!(" for each {description}"));
+            // "for each other artifact you control": the counted set is a
+            // quantified noun phrase, with no article of its own.
+            line.push_str(&format!(" for each {}", filter.quantified_description()));
         } else if let Some(filter) = &self.per_basic_land_types_among {
             line.push_str(&format!(
                 " for each basic land type among {}",
@@ -2851,10 +2913,7 @@ impl StaticAbilityKind for ActivatedAbilityCostReduction {
             && self.per_matching_objects.is_none()
             && self.per_basic_land_types_among.is_none()
             && self.multiplier.is_none()
-            && matches!(
-                &self.condition,
-                Some(ActivatedAbilityCostCondition::EquipAbility { targeting: None })
-            )
+            && let Some(ActivatedAbilityCostCondition::EquipAbility { targeting }) = &self.condition
             && self.filter.controller == Some(PlayerFilter::You)
             && {
                 let mut rest = self.filter.clone();
@@ -2862,7 +2921,15 @@ impl StaticAbilityKind for ActivatedAbilityCostReduction {
                 rest == ObjectFilter::default()
             }
         {
-            line = if self.filter.has_equip_costs_paid_surface() {
+            line = if let Some(target) = targeting {
+                // "Equip abilities you activate that target this creature
+                // cost {2} less to activate" (Cloud, Planet's Champion).
+                format!(
+                    "Equip abilities you activate that target {} cost {{{}}} less to activate",
+                    target.description(),
+                    self.reduction
+                )
+            } else if self.filter.has_equip_costs_paid_surface() {
                 format!("Equip costs you pay cost {{{}}} less", self.reduction)
             } else {
                 format!(

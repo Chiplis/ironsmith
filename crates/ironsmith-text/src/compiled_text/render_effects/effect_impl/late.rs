@@ -398,31 +398,6 @@
         if let Some(compact) = describe_ordered_type_sacrifices(choose_mode) {
             return compact;
         }
-        // "Search your library for a creature card, reveal it, put it into
-        // your hand or graveyard, then shuffle." (Dina's Guidance): a
-        // resolution-time choice between two otherwise identical searches.
-        if choose_mode.chooser.is_some()
-            && let [first, second] = choose_mode.modes.as_slice()
-            && let ([first_effect], [second_effect]) =
-                (first.effects.as_slice(), second.effects.as_slice())
-            && let Some(first_search) = unwrap_tag_wrapped_effect(first_effect)
-                .downcast_ref::<crate::effects::SearchLibraryEffect>()
-            && let Some(second_search) = unwrap_tag_wrapped_effect(second_effect)
-                .downcast_ref::<crate::effects::SearchLibraryEffect>()
-            && first_search.destination == Zone::Hand
-            && second_search.destination == Zone::Graveyard
-            && {
-                let mut same = second_search.clone();
-                same.destination = Zone::Hand;
-                &same == first_search
-            }
-        {
-            let rendered = describe_effect(first_effect);
-            if rendered.contains("into your hand") {
-                return rendered.replacen("into your hand", "into your hand or graveyard", 1);
-            }
-
-        }
         // "pay {R}{R} or 2 life" (Emberwilde Djinn): a choice between
         // complete payments reads as one payment of either amount.
         if choose_mode.chooser.is_some()
@@ -678,8 +653,7 @@
                 // A quoted grant followed by the shared P/T conjunct closes
                 // its quote without the sentence period.
                 let first = first
-                    .replace(".\" and has ", "\" and has ")
-                    .replace(".\" And has ", "\" and has ");
+                    .replace(".\" and has ", "\" and has ");
                 header = format!("{header}\n{}.", capitalize_first(&first));
             }
         }
@@ -872,13 +846,21 @@
                     && !mode_effects.trim_start().starts_with("you ")
                 {
                 {
-                    let prefixed = format!("You {}", lowercase_first(mode_effects.trim_start()));
                     // "• You put ... and gain 4 life" (Misfortune): the named
                     // actor is also the subject of the trailing life gain.
-                    if mode_trails_with_your_life_gain(&mode.effects) {
-                        prefixed.replacen(" and you gain ", " and gain ", 1)
-                    } else {
-                        prefixed
+                    match mode_trailing_your_life_gain(&mode.effects) {
+                        Some((lead, gain)) => {
+                            let lead = with_chosen_player_as_that_player_if(
+                                choose_mode.cast_chooser.is_some(),
+                                || describe_effect(lead),
+                            );
+                            format!(
+                                "You {} and gain {} life",
+                                lowercase_first(lead.trim().trim_end_matches('.')),
+                                describe_value(&gain.amount)
+                            )
+                        }
+                        None => format!("You {}", lowercase_first(mode_effects.trim_start())),
                     }
                 }
                 } else {
@@ -975,12 +957,11 @@
                     )
                 }
             })
-            .collect::<Vec<_>>()
-            .join(" • ");
+            .collect::<Vec<_>>();
         let bullet_modes = if choose_mode.spree && !choose_mode.tiered {
-            format!("{header}\n{}", modes.replace(" • ", "\n"))
+            format!("{header}\n{}", modes.join("\n"))
         } else {
-            format!("{header}\n• {}", modes.replace(" • ", "\n• "))
+            format!("{header}\n• {}", modes.join("\n• "))
         };
         if choose_mode.disallow_previously_chosen_modes {
             return bullet_modes;
@@ -995,9 +976,9 @@
             let repeated_header =
                 format!("{normalized_header}. You may choose the same mode more than once.");
             return if choose_mode.spree && !choose_mode.tiered {
-                format!("{repeated_header}\n{}", modes.replace(" • ", "\n"))
+                format!("{repeated_header}\n{}", modes.join(" • "))
             } else {
-                format!("{repeated_header}\n• {}", modes.replace(" • ", "\n• "))
+                format!("{repeated_header}\n• {}", modes.join("\n• "))
             };
         }
         return bullet_modes;
@@ -1011,7 +992,7 @@
             let cards=if matches!(create.count,ironsmith_core::Value::Fixed(1)){format!("a {name} card")}else{format!("{} {name} cards",describe_value(&create.count))};
             let destination=if create.zone==Zone::Library {format!("on {} of their library",if create.library_position==ironsmith_core::CardCreationLibraryPosition::Top{"top"}else{"the bottom"})}else if create.zone==Zone::Battlefield{"onto the battlefield".to_string()}else if create.zone==Zone::Exile{"into exile".to_string()}else{format!("into their {}",create.zone)};
             if matches!(create.player,ironsmith_core::PlayerFilter::You) {
-                return format!("Conjure {cards} {}",destination.replace("their","your"));
+                return format!("Conjure {cards} {}",destination.to_string());
             }
             return format!("{} conjures {cards} {destination}",capitalize_first(&describe_player_filter(&create.player)));
         }
@@ -1158,15 +1139,8 @@
             }
         }
         if let Some(for_each_count) = describe_create_for_each_count(&create_token.count) {
-            let token_blueprint = describe_created_token_blueprint();
+            let token_blueprint = with_plural_token_ability_subject(describe_created_token_blueprint);
             let (token_main, token_ability) = split_token_ability_sentence(&token_blueprint);
-            let token_ability = token_ability.map(|sentence| {
-                sentence
-                    .replacen(". It has ", ". Those tokens have ", 1)
-                    .replacen(". They have ", ". Those tokens have ", 1)
-                    .replacen(". It gains ", ". Those tokens gain ", 1)
-                    .replacen(". They gain ", ". Those tokens gain ", 1)
-            });
             let mut text = if create_token.enters_tapped && create_token.enters_attacking {
                 let action = describe_create_token_action(
                     &format!("a {token_main}"),
@@ -1187,15 +1161,6 @@
             };
             text = append_token_ability_sentence(text, token_ability);
             text = append_token_cleanup_sentences(text, false);
-            if matches!(
-                create_token.count.unhinted(),
-                Value::SourceRegeneratedThisTurnCount
-            ) {
-                return format!(
-                    "if this creature regenerated this turn, {}",
-                    lowercase_first(&text)
-                );
-            }
             return text;
         }
         // "creates X minus one 2/2 ... tokens": an X offset reads inline;
@@ -1352,98 +1317,6 @@
             && !separate_entry;
         let inline_attacking =
             create_copy.enters_attacking && create_copy.attack_target_mode.is_none() && !separate_entry;
-        let token_state = match (inline_tapped, inline_attacking) {
-            (true, true) => "tapped and attacking ",
-            (true, false) => "tapped ",
-            (false, true) => "attacking ",
-            (false, false) => "",
-        };
-        let use_where_x = value_prefers_where_x(&create_copy.count);
-        // "For each flip you won, create a token that's a copy of ..."
-        let coin_basis = describe_coin_result_for_each_basis(&create_copy.count);
-        let token_object = match create_copy.count {
-            _ if coin_basis.is_some() => {
-                format!("a {token_state}token that's a copy of {target}")
-            }
-            _ if use_where_x => format!("X {token_state}tokens that are copies of {target}"),
-            Value::Fixed(1) => format!("a {token_state}token that's a copy of {target}"),
-            Value::Fixed(n) => {
-                format!("{n} {token_state}tokens that are copies of {target}")
-            }
-            _ => format!(
-                "{} {token_state}tokens that are copies of {target}",
-                describe_value(&create_copy.count)
-            ),
-        };
-        let copied_object_controller_is_actor = match (
-            &create_copy.controller,
-            create_copy.target.unhinted(),
-        ) {
-            (
-                PlayerFilter::ControllerOf(crate::target::ObjectRef::Tagged(controller_tag)),
-                target,
-            ) if choose_spec_references_exact_tag(target, controller_tag) => true,
-            (
-                PlayerFilter::ControllerOf(crate::target::ObjectRef::Target),
-                ChooseSpec::Target(_),
-            ) => true,
-            (
-                PlayerFilter::ControllerOf(crate::target::ObjectRef::Tagged(controller_tag)),
-                ChooseSpec::Iterated,
-            ) => controller_tag.as_str() == "__it__",
-            _ => false,
-        };
-        // "target opponent creates a token that's a copy of it" (Wedding
-        // Ring, Echocasting Symposium): a targeted recipient is the actor.
-        let target_player_actor = !copied_object_controller_is_actor
-            && matches!(create_copy.controller, PlayerFilter::Target(_))
-            && coin_basis.is_none();
-        let mut text = if copied_object_controller_is_actor {
-            let actor = if target == "it" || target.starts_with("that ") {
-                "Its controller".to_string()
-            } else {
-                format!("{}'s controller", capitalize_first(&target))
-            };
-            format!("{actor} creates {token_object}")
-        } else if target_player_actor {
-            format!(
-                "{} creates {token_object}",
-                capitalize_first(&describe_player_filter(&create_copy.controller))
-            )
-        } else {
-            format!("Create {token_object}")
-        };
-        if let Some(basis) = coin_basis {
-            text = format!("For each {basis}, {}", lowercase_first(&text));
-        }
-        if !copied_object_controller_is_actor
-            && !target_player_actor
-            && !matches!(create_copy.controller, PlayerFilter::You)
-        {
-            text.push_str(&format!(
-                " under {} control",
-                describe_possessive_player_filter(&create_copy.controller)
-            ));
-        }
-        if create_copy.enters_tapped && !inline_tapped && !player_only_attack && !separate_entry {
-            text.push_str(", tapped");
-        }
-        if create_copy.enters_attacking && !inline_attacking && !separate_entry {
-            match &create_copy.attack_target_mode {
-                Some(crate::effects::CopyAttackTargetMode::Player(_)) => {}
-                Some(
-                    crate::effects::CopyAttackTargetMode::PlayerOrPlaneswalkerControlledBy(
-                        player_filter,
-                    ),
-                ) => {
-                    let player = describe_player_filter(player_filter);
-                    text.push_str(&format!(
-                        ", attacking {player} or a planeswalker they control"
-                    ));
-                }
-                None => text.push_str(", attacking"),
-            }
-        }
         let singular_copy = matches!(create_copy.count, Value::Fixed(1));
         // "except it enters with an additional +1/+1 counter on it"
         // (Littjara Mirrorlake): an entry counter authored as a copy
@@ -1456,66 +1329,6 @@
                     && counter.amount.has_surface_hint(ValueSurfaceHint::AdditionalCards)
                     && matches!(counter.amount.unhinted(), Value::Fixed(n) if *n > 0)
             });
-        let append_copy_cleanup = |mut text: String| {
-            if separate_entry {
-                text.push_str(if singular_copy { ". The token enters tapped and attacking" } else { ". The tokens enter tapped and attacking" });
-            }
-            // "The token enters with half that many +1/+1 counters on it,
-            // rounded down" (CR 122.6 entry counters).
-            let counters = if copy_exception_entry_counters {
-                String::new()
-            } else {
-                super::super::describe_entry_counters_suffix(&create_copy.entry_counters)
-            };
-            if !counters.is_empty() {
-                let subject = if singular_copy { "The token enters" } else { "The tokens enter" };
-                text.push_str(&format!(". {subject}{counters}"));
-            }
-            let default_created_object = || {
-                if singular_copy && player_only_attack {
-                    "it"
-                } else if singular_copy {
-                    "that token"
-                } else {
-                    "those tokens"
-                }
-                .to_string()
-            };
-            if create_copy.exile_at_end_of_combat {
-                let created_object = create_copy
-                    .exile_at_end_of_combat_reference_surface
-                    .map(|surface| token_copy_reference_text(surface, false).to_string())
-                    .unwrap_or_else(&default_created_object);
-                text.push_str(&format!(". Exile {created_object} at end of combat"));
-            }
-            if create_copy.sacrifice_at_next_end_step
-                && create_copy
-                    .sacrifice_at_next_end_step_ability_text
-                    .is_none()
-            {
-                let created_object = create_copy
-                    .sacrifice_at_next_end_step_reference_surface
-                    .map(|surface| token_copy_reference_text(surface, false).to_string())
-                    .unwrap_or_else(&default_created_object);
-                let timing =
-                    describe_next_end_step_cleanup_timing(&create_copy.next_end_step_player);
-                text.push_str(&format!(
-                    ". Sacrifice {created_object} at the beginning of {timing}"
-                ));
-            }
-            if create_copy.exile_at_next_end_step {
-                let created_object = create_copy
-                    .exile_at_next_end_step_reference_surface
-                    .map(|surface| token_copy_reference_text(surface, false).to_string())
-                    .unwrap_or_else(default_created_object);
-                let timing =
-                    describe_next_end_step_cleanup_timing(&create_copy.next_end_step_player);
-                text.push_str(&format!(
-                    ". Exile {created_object} at the beginning of {timing}"
-                ));
-            }
-            text
-        };
         let mut exception_clauses = Vec::new();
         if let Some((power, toughness)) = &create_copy.set_base_power_toughness_value {
             let possessive = if singular_copy { "its" } else { "their" };
@@ -1624,12 +1437,10 @@
                 };
                 let subject = if singular_copy { "it's" } else { "they're" };
                 let possessive = if singular_copy { "its" } else { "their" };
+                // A token copy keeps its other types: "except it's a Spirit in
+                // addition to its other types" (Séance).
                 let retained_types = if has_added_colors {
                     "colors and types"
-                } else if create_copy.added_card_types.is_empty()
-                    && !create_copy.added_subtypes.is_empty()
-                {
-                    "creature types"
                 } else {
                     "types"
                 };
@@ -1821,22 +1632,179 @@
             }
         }
         // "create a token that's a copy of Shredder tapped and attacking that
-        // player, except it isn't legendary": the entry state precedes the
-        // copy exception.
+        // player, except it isn't legendary": the entry state follows the
+        // copied object, before the copy exception.
         let attack_before_except = player_inline_attack
             && !exception_clauses.is_empty()
             && singular_copy
             && create_copy.enters_tapped
-            && text.contains("a tapped token that's a copy of ");
+            && inline_tapped
+            && !inline_attacking;
+        let inline_tapped = inline_tapped && !attack_before_except;
+        let token_state = match (inline_tapped, inline_attacking) {
+            (true, true) => "tapped and attacking ",
+            (true, false) => "tapped ",
+            (false, true) => "attacking ",
+            (false, false) => "",
+        };
+        let use_where_x = value_prefers_where_x(&create_copy.count);
+        // "For each flip you won, create a token that's a copy of ..."
+        let coin_basis = describe_coin_result_for_each_basis(&create_copy.count);
+        let token_object = match create_copy.count {
+            _ if coin_basis.is_some() => {
+                format!("a {token_state}token that's a copy of {target}")
+            }
+            _ if use_where_x => format!("X {token_state}tokens that are copies of {target}"),
+            Value::Fixed(1) => format!("a {token_state}token that's a copy of {target}"),
+            Value::Fixed(_) => format!(
+                "{} {token_state}tokens that are copies of {target}",
+                describe_object_count(&create_copy.count)
+            ),
+            _ => format!(
+                "{} {token_state}tokens that are copies of {target}",
+                describe_value(&create_copy.count)
+            ),
+        };
+        let copied_object_controller_is_actor = match (
+            &create_copy.controller,
+            create_copy.target.unhinted(),
+        ) {
+            (
+                PlayerFilter::ControllerOf(crate::target::ObjectRef::Tagged(controller_tag)),
+                target,
+            ) if choose_spec_references_exact_tag(target, controller_tag) => true,
+            (
+                PlayerFilter::ControllerOf(crate::target::ObjectRef::Target),
+                ChooseSpec::Target(_),
+            ) => true,
+            (
+                PlayerFilter::ControllerOf(crate::target::ObjectRef::Tagged(controller_tag)),
+                ChooseSpec::Iterated,
+            ) => controller_tag.as_str() == "__it__",
+            _ => false,
+        };
+        // "target opponent creates a token that's a copy of it" (Wedding
+        // Ring, Echocasting Symposium): a targeted recipient is the actor.
+        let target_player_actor = !copied_object_controller_is_actor
+            && matches!(create_copy.controller, PlayerFilter::Target(_))
+            && coin_basis.is_none();
+        let mut text = if copied_object_controller_is_actor {
+            let actor = if target == "it" || target.starts_with("that ") {
+                "Its controller".to_string()
+            } else {
+                format!("{}'s controller", capitalize_first(&target))
+            };
+            format!("{actor} creates {token_object}")
+        } else if target_player_actor {
+            format!(
+                "{} creates {token_object}",
+                capitalize_first(&describe_player_filter(&create_copy.controller))
+            )
+        } else {
+            format!("Create {token_object}")
+        };
+        if let Some(basis) = coin_basis {
+            text = format!("For each {basis}, {}", lowercase_first(&text));
+        }
+        if !copied_object_controller_is_actor
+            && !target_player_actor
+            && !matches!(create_copy.controller, PlayerFilter::You)
+        {
+            text.push_str(&format!(
+                " under {} control",
+                describe_possessive_player_filter(&create_copy.controller)
+            ));
+        }
+        if create_copy.enters_tapped && !inline_tapped && !player_only_attack && !separate_entry {
+            text.push_str(", tapped");
+        }
+        if create_copy.enters_attacking && !inline_attacking && !separate_entry {
+            match &create_copy.attack_target_mode {
+                Some(crate::effects::CopyAttackTargetMode::Player(_)) => {}
+                Some(
+                    crate::effects::CopyAttackTargetMode::PlayerOrPlaneswalkerControlledBy(
+                        player_filter,
+                    ),
+                ) => {
+                    let player = describe_player_filter(player_filter);
+                    text.push_str(&format!(
+                        ", attacking {player} or a planeswalker they control"
+                    ));
+                }
+                None => text.push_str(", attacking"),
+            }
+        }
+        let append_copy_cleanup = |mut text: String| {
+            if separate_entry {
+                text.push_str(if singular_copy { ". The token enters tapped and attacking" } else { ". The tokens enter tapped and attacking" });
+            }
+            // "The token enters with half that many +1/+1 counters on it,
+            // rounded down" (CR 122.6 entry counters).
+            let counters = if copy_exception_entry_counters {
+                String::new()
+            } else {
+                super::super::describe_entry_counters_suffix(&create_copy.entry_counters)
+            };
+            if !counters.is_empty() {
+                let subject = if singular_copy { "The token enters" } else { "The tokens enter" };
+                text.push_str(&format!(". {subject}{counters}"));
+            }
+            let default_created_object = || {
+                if singular_copy && player_only_attack {
+                    "it"
+                } else if singular_copy {
+                    "that token"
+                } else {
+                    "those tokens"
+                }
+                .to_string()
+            };
+            if create_copy.exile_at_end_of_combat {
+                let created_object = create_copy
+                    .exile_at_end_of_combat_reference_surface
+                    .map(|surface| token_copy_reference_text(surface, false).to_string())
+                    .unwrap_or_else(&default_created_object);
+                text.push_str(&format!(". Exile {created_object} at end of combat"));
+            }
+            if create_copy.sacrifice_at_next_end_step
+                && create_copy
+                    .sacrifice_at_next_end_step_ability_text
+                    .is_none()
+            {
+                let created_object = create_copy
+                    .sacrifice_at_next_end_step_reference_surface
+                    .map(|surface| token_copy_reference_text(surface, false).to_string())
+                    .unwrap_or_else(&default_created_object);
+                let timing =
+                    describe_next_end_step_cleanup_timing(&create_copy.next_end_step_player);
+                text.push_str(&format!(
+                    ". Sacrifice {created_object} at the beginning of {timing}"
+                ));
+            }
+            if create_copy.exile_at_next_end_step {
+                let created_object = create_copy
+                    .exile_at_next_end_step_reference_surface
+                    .map(|surface| token_copy_reference_text(surface, false).to_string())
+                    .unwrap_or_else(default_created_object);
+                let timing =
+                    describe_next_end_step_cleanup_timing(&create_copy.next_end_step_player);
+                text.push_str(&format!(
+                    ". Exile {created_object} at the beginning of {timing}"
+                ));
+            }
+            text
+        };
         if attack_before_except {
-            text = text.replacen("a tapped token that's a copy of ", "a token that's a copy of ", 1);
             text.push_str(" tapped and attacking that player");
         }
         // "except it's a 0/2 Thopter artifact creature with flying in addition
         // to its other types" (Leonardo da Vinci, Kaya, Will of the Temur): a
         // base P/T, the added types, and one granted keyword are one
-        // retyping noun phrase.
+        // retyping noun phrase. Added subtypes alone stay their own clause
+        // ("except it's 1/1, it's a Spirit in addition to its other types,
+        // and it has flying", Soul Separator).
         if singular_copy
+            && !create_copy.added_card_types.is_empty()
             && let Some(folded) = fold_token_copy_pt_types_keyword(&exception_clauses)
         {
             exception_clauses = vec![folded];
@@ -2313,12 +2281,20 @@
                 format!("{} during that combat phase", describe_restriction(&cant.restriction))
             });
         }
-        if cant.duration == Until::EndOfTurn && cant.start == crate::effect::RestrictionStart::Immediate
+        // A one-shot player hexproof grant reads "gain" for its duration
+        // ("You gain hexproof until your next turn", Blossoming Calm).
+        if matches!(cant.duration, Until::EndOfTurn | Until::YourNextTurn | Until::YourNextTurnEnd)
+            && cant.start == crate::effect::RestrictionStart::Immediate
             && let crate::effect::Restriction::PlayerHexproofFrom(player, sources) = &cant.restriction
             && sources == &ObjectFilter::default()
         {
             let subject = describe_player_filter(player);
-            return format!("{} {} hexproof until end of turn", capitalize_first(&subject), player_verb(&subject, "gain", "gains"));
+            return format!(
+                "{} {} hexproof {}",
+                capitalize_first(&subject),
+                player_verb(&subject, "gain", "gains"),
+                describe_until(&cant.duration)
+            );
         }
         if let crate::effect::RestrictionStart::NextTurn(player) = &cant.start {
             // "During target player's next turn, creatures that player
@@ -2963,16 +2939,29 @@
                 describe_until(&become_basic.duration),
             );
         }
-        let subject_text = describe_each_object_subject(&become_basic.target)
-            .unwrap_or_else(|| describe_choose_spec(&become_basic.target));
-        let subject_text = subject_text.replacen("Each a ", "Each ", 1);
-        let verb = if subject_text.starts_with("Each ") {
+        let each_subject = describe_each_object_subject(&become_basic.target);
+        let is_each_subject = each_subject.is_some();
+        let subject_text =
+            each_subject.unwrap_or_else(|| describe_choose_spec(&become_basic.target));
+        let verb = if is_each_subject {
             "becomes"
         } else if plural_subject {
             "become"
         } else {
             "becomes"
         };
+        // "Target land becomes the basic land type of your choice until end
+        // of turn" (Dream Thrush): a single target takes the choice inline.
+        if !is_each_subject
+            && !plural_subject
+            && matches!(become_basic.target.unhinted(), ChooseSpec::Target(_))
+            && become_basic.duration == Until::EndOfTurn
+        {
+            return format!(
+                "{} {verb} the basic land type of your choice until end of turn",
+                capitalize_first(&subject_text)
+            );
+        }
         if become_basic.duration == Until::EndOfTurn {
             return format!(
                 "Choose a basic land type. {subject_text} {verb} that type until end of turn"
@@ -3715,7 +3704,7 @@
             other => format!("{} additional {step} steps", describe_value(other)),
         };
         return match &additional_steps.player {
-            None => format!("There is {amount} {anchor}").replacen("There is that many", "There are that many", 1),
+            None => format!("There is {amount} {anchor}"),
             Some(player) => {
                 let subject = describe_player_filter(player);
                 let verb = if subject == "you" { "get" } else { "gets" };
@@ -3789,10 +3778,9 @@
             };
             let addition = if copy.set_base_power_toughness.is_some()
                 || !copy.added_card_types.is_empty()
+                || !copy.added_subtypes.is_empty()
             {
                 " in addition to its other types"
-            } else if !copy.added_subtypes.is_empty() {
-                " in addition to its other creature types"
             } else {
                 ""
             };
@@ -3851,6 +3839,22 @@
         {
             return finish_copy_spell_text("Copy the exiled card".to_string(), copy_spell);
         }
+        // "copy it for each other instant and sorcery spell you've cast
+        // before it this turn" (Thousand-Year Storm, Show of Confidence): a
+        // cast-history count copies the spell once per counted spell.
+        if let Value::TurnHistoryCount(ironsmith_core::TurnHistoryCount::SpellsCast { .. }) =
+            copy_spell.count.unhinted()
+            && (matches!(copy_spell.target, ChooseSpec::Source)
+                || matches!(&copy_spell.target, ChooseSpec::Tagged(tag)
+                    if matches!(tag.as_str(), "triggering" | "__it__")))
+            && copy_spell.removed_supertypes.is_empty()
+            && !copy_spell.has_characteristic_modifiers()
+            && let Some(basis) = describe_turn_history_for_each_basis(
+                &copy_spell.count.clone().with_surface_hint(ValueSurfaceHint::ForEach),
+            )
+        {
+            return format!("Copy it for each {basis}");
+        }
         if matches!(copy_spell.target, ChooseSpec::Source) {
             if matches!(
                 copy_spell.count,
@@ -3888,13 +3892,6 @@
             }
         }
         let mut target_text = describe_stack_object_copy_target(&copy_spell.target);
-        target_text = target_text.replace(
-            "target instant and sorcery",
-            "target instant or sorcery spell",
-        );
-        if target_text.contains("instant or sorcery") && !target_text.contains(" spell") {
-            target_text = target_text.replacen("instant or sorcery", "instant or sorcery spell", 1);
-        }
         if target_text == "it"
             && copy_spell.target_reference_kind == Some(StackObjectKind::Spell)
         {
@@ -5892,23 +5889,20 @@
                     effect.downcast_ref::<crate::effects::TagTriggeringObjectEffect>().is_none()
                 })
                 .map(|effect| {
+                    // The prevented damage's source is the triggering object.
+                    let previous_noun = crate::compiled_text::normalize_common::TRIGGERING_STACK_OBJECT_NOUN
+                        .with(|noun| noun.replace(Some("source")));
                     let text = describe_effect(effect).trim().trim_end_matches('.').to_string();
-                    let unwrapped = unwrap_basic_tag_wrappers(effect);
-                    let damage = unwrapped
-                        .downcast_ref::<crate::effects::WithIdEffect>()
-                        .map_or(unwrapped, |with_id| &*with_id.effect)
-                        .downcast_ref::<crate::effects::DealDamageEffect>();
-                    let text = match damage.map(|damage| damage.target.base()) {
-                        Some(ChooseSpec::Player(PlayerFilter::ControllerOf(
-                            crate::target::ObjectRef::Tagged(tag),
-                        ))) if tag.as_str() == "triggering_source" => {
-                            text.replace("that object's controller", "that source's controller")
-                        }
-                        _ => text,
-                    };
+                    crate::compiled_text::normalize_common::TRIGGERING_STACK_OBJECT_NOUN
+                        .with(|noun| noun.set(previous_noun));
+                    // The draw joins the damage clause with its own subject
+                    // ("... and you draw that many cards").
                     match effect.downcast_ref::<crate::effects::DrawCardsEffect>() {
-                        Some(draw) if draw.player == PlayerFilter::You => {
-                            format!("you {}", lowercase_first(&text))
+                        Some(draw)
+                            if draw.player == PlayerFilter::You
+                                && !value_prefers_where_x(&draw.count) =>
+                        {
+                            format!("you draw {}", describe_card_count(&draw.count))
                         }
                         _ => text,
                     }
@@ -5918,33 +5912,55 @@
                 return format!("When damage is prevented this way, {}", body.join(" and "));
             }
         }
-        let trigger_display = schedule.trigger.display();
+        // "When you lose control of that Equipment, unattach it" (Ogre
+        // Geargrabber): a control watcher bound to the tagged object watches
+        // that object, not this ability's source.
+        let trigger_display = if let Some(tag) = &schedule.target_tag
+            && let Some(control) =
+                schedule.trigger.downcast_ref::<crate::triggers::ControlChangedTrigger>()
+            && control.filter.source
+        {
+            let mut watched = control.clone();
+            watched.filter.source = false;
+            watched.filter.tagged_constraints.push(crate::filter::TaggedObjectConstraint {
+                tag: tag.clone(),
+                relation: crate::filter::TaggedOpbjectRelation::IsTaggedObject,
+            });
+            crate::triggers::Trigger::new(watched).display()
+        } else {
+            // "Whenever that creature is dealt damage by an attacking
+            // creature this turn" (Glyph of Life): a watcher bound to a
+            // declared target observes that object as its own source. A plain
+            // "whenever this source deals damage" watcher keeps its dedicated
+            // subject rendering below (Spiritualize, Niko Aris).
+            let plain_source_damage_watcher = schedule
+                .trigger
+                .downcast_ref::<crate::triggers::DealsDamageTrigger>()
+                .is_some_and(|damage| {
+                    !damage.combat_only
+                        && !damage.noncombat_only
+                        && damage.damaged_player.is_none()
+                        && damage.during_turn.is_none()
+                });
+            let watched_noun = (schedule.target_tag.is_some() && !plain_source_damage_watcher)
+                .then(|| {
+                    if schedule.target_filter.as_ref().is_some_and(|filter| {
+                        filter.card_types.contains(&crate::types::CardType::Creature)
+                    }) {
+                        "creature"
+                    } else {
+                        "permanent"
+                    }
+                });
+            ironsmith_core::filter_model::with_watched_source_object(watched_noun, || {
+                schedule.trigger.display()
+            })
+        };
         let mut trigger_text = trigger_display.trim().trim_end_matches('.').to_string();
         // "Whenever that creature deals combat damage to a player or
         // planeswalker this turn" (Hunter's Insight): a delayed watcher bound
         // to an earlier target declaration never announces a target of its
         // own, so its event subject is the declared object.
-        // "Whenever that creature is dealt damage by an attacking creature
-        // this turn" (Glyph of Life): a watcher bound to a declared target
-        // observes that object as its own "source".
-        if schedule.target_tag.is_some()
-            && trigger_text.contains("this source")
-            // A plain "whenever this source deals damage" watcher keeps its
-            // dedicated subject rendering below (Spiritualize, Niko Aris).
-            && !trigger_text
-                .to_ascii_lowercase()
-                .trim_end_matches(" this turn")
-                .ends_with("this source deals damage")
-        {
-            let noun = if schedule.target_filter.as_ref().is_some_and(|filter| {
-                filter.card_types.contains(&crate::types::CardType::Creature)
-            }) {
-                "that creature"
-            } else {
-                "that permanent"
-            };
-            trigger_text = trigger_text.replace("this source", noun);
-        }
         // Only a compound watcher names the declared object twice; a single
         // mention stays "target ..." so the declaration folds into it
         // (Spiritualize: "whenever target creature deals damage").
@@ -5983,18 +5999,6 @@
             // turn is exactly "the next combat phase this turn".
             trigger_text = "At the beginning of the next combat phase this turn".to_string();
         }
-        // "When you lose control of that Equipment, unattach it" (Ogre
-        // Geargrabber): the watcher is bound to the tagged object, so its
-        // "source" is that object rather than this ability's source.
-        if schedule.target_tag.is_some()
-            && schedule
-                .trigger
-                .downcast_ref::<crate::triggers::ControlChangedTrigger>()
-                .is_some()
-            && trigger_text.contains(" control of this ")
-        {
-            trigger_text = trigger_text.replacen(" control of this ", " control of that ", 1);
-        }
         // "At the beginning of the next combat, return those cards"
         // (Legion's Initiative): a one-shot any-player beginning-of-combat
         // watcher without an end-of-turn expiry fires at the next combat only.
@@ -6005,42 +6009,53 @@
                 .trigger
                 .downcast_ref::<crate::triggers::BeginningOfCombatTrigger>()
                 .is_some_and(|combat| combat.player == crate::target::PlayerFilter::Any)
-            && trigger_text.contains("each combat")
         {
-            trigger_text = trigger_text.replacen("each combat", "the next combat", 1);
+            trigger_text = "At the beginning of the next combat".to_string();
         }
         // "At the beginning of the next main phase this turn" (Vivien's
         // Stampede): a one-shot main-phase watcher that expires at end of
         // turn fires at the next main phase only.
+        // A one-shot main-phase watcher fires at the next main phase only:
+        // its timing names that occurrence from the watching player.
+        let next_main_phase_timing =
+            |trigger: &crate::triggers::BeginningOfMainPhaseTrigger| match &trigger.player {
+                crate::target::PlayerFilter::Any => {
+                    "At the beginning of the next main phase".to_string()
+                }
+                player => format!(
+                    "At the beginning of {} next main phase",
+                    describe_possessive_player_filter(player)
+                ),
+            };
         if schedule.one_shot
             && schedule.until_end_of_turn
             && !schedule.start_next_turn
-            && schedule
+            && let Some(trigger) = schedule
                 .trigger
                 .downcast_ref::<crate::triggers::BeginningOfMainPhaseTrigger>()
-                .is_some_and(|trigger| {
+                .filter(|trigger| {
                     trigger.player == crate::target::PlayerFilter::Any
                         && trigger.phase_type == crate::triggers::phase_step::MainPhaseType::Either
                 })
-            && trigger_text.contains("each main phase")
         {
-            trigger_text = trigger_text.replacen("each main phase", "the next main phase", 1);
+            trigger_text = next_main_phase_timing(trigger);
         }
         // "at the beginning of your next main phase this turn" (Pygmy
         // Hippo): the same one-shot watcher scoped to your own main phases.
         if schedule.one_shot
             && schedule.until_end_of_turn
             && !schedule.start_next_turn
-            && schedule
+            && let Some(trigger) = schedule
                 .trigger
                 .downcast_ref::<crate::triggers::BeginningOfMainPhaseTrigger>()
-                .is_some_and(|trigger| {
+                .filter(|trigger| {
                     trigger.player == crate::target::PlayerFilter::You
                         && trigger.phase_type == crate::triggers::phase_step::MainPhaseType::Either
+                        && trigger.main_phase_surface
+                            != ironsmith_core::trigger_model::MainPhaseSurface::EachOfMainPhases
                 })
-            && trigger_text.contains("your main phase")
         {
-            trigger_text = trigger_text.replacen("your main phase", "your next main phase", 1);
+            trigger_text = next_main_phase_timing(trigger);
         }
         if schedule.until_end_of_turn
             && !schedule.until_end_of_combat
@@ -6062,7 +6077,19 @@
                 "At the beginning of your next upkeep, pay {payment}. If you don't, you lose the game"
             );
         }
-        let mut delayed_text = lowercase_first(&describe_effect_list(&schedule.effects));
+        // A delayed trigger's body opens the controller's instructions: "At
+        // the beginning of your next end step, sacrifice a land".
+        let delayed_leaf = leading_controller_clause_leaf(&schedule.effects);
+        let mut watched_draws = Vec::new();
+        // A duration-led watcher keeps the imperative ("Until your next
+        // turn, whenever any of those creatures deals combat damage to a
+        // player, draw a card", Kang Dynasty).
+        if schedule.target_tag.is_some() && !schedule.one_shot && !schedule.leading_duration_surface {
+            your_draw_clauses(schedule.effects.flattened_default_effects(), &mut watched_draws);
+        }
+        let mut delayed_text = lowercase_first(&with_restated_controller_clauses(watched_draws, || {
+            with_implied_controller_clause(delayed_leaf, || describe_effect_list(&schedule.effects))
+        }));
         delayed_text = delayed_text
             .trim_start_matches(|character: char| character.is_whitespace() || character == '.')
             .to_string();
@@ -6101,15 +6128,6 @@
             {
                 delayed_text = lowercase_first(&joint);
             }
-        }
-        if delayed_text.contains("if it matches card in exile, put it into its owner's graveyard") {
-            delayed_text = delayed_text.replace(
-                "if it matches card in exile, put it into its owner's graveyard",
-                "if any of those cards remain exiled, return them to their owners' graveyards",
-            );
-        }
-        if delayed_text.starts_with("draw ") {
-            delayed_text = format!("you {delayed_text}");
         }
         if schedule.target_tag.is_some()
             && schedule.target_filter.is_none()
@@ -6162,10 +6180,8 @@
             .trigger
             .downcast_ref::<crate::triggers::TapForManaTrigger>()
             .is_some()
-            && matches!(
-                schedule.effects.flattened_default_effects(),
-                [add] if add.downcast_ref::<crate::effects::AddManaEffect>().is_some()
-            )
+            && let [add] = schedule.effects.flattened_default_effects()
+            && let Some(add) = add.downcast_ref::<crate::effects::AddManaEffect>()
             && !delayed_text.contains(" adds an additional ")
             && !delayed_text.starts_with("add an additional ")
         {
@@ -6173,8 +6189,15 @@
             // same additive meaning as the third-person "adds".
             delayed_text = if let Some(rest) = delayed_text.strip_prefix("add ") {
                 format!("add an additional {rest}")
+            } else if !matches!(add.player, PlayerFilter::You | PlayerFilter::ChosenPlayer) {
+                let player = describe_player_filter(&add.player);
+                format!(
+                    "{player} {} an additional {}",
+                    player_verb(&player, "add", "adds"),
+                    if add.mana.is_empty() { "{0}".to_string() } else { describe_add_mana_symbols(add) }
+                )
             } else {
-                delayed_text.replacen(" adds ", " adds an additional ", 1)
+                delayed_text
             };
         }
         // "For as long as that Attraction is on the battlefield, whenever you
@@ -6268,30 +6291,34 @@
         if schedule.one_shot
             && !schedule.start_next_turn
             && !schedule.until_end_of_turn
-            && schedule
+            && let Some(trigger) = schedule
                 .trigger
                 .downcast_ref::<crate::triggers::BeginningOfMainPhaseTrigger>()
-                .is_some_and(|trigger| {
+                .filter(|trigger| {
                     trigger.phase_type == crate::triggers::phase_step::MainPhaseType::Either
                 })
         {
-            let next_trigger = trigger_text.replacen("main phase", "next main phase", 1);
-            return format!("{next_trigger}, {delayed_text}");
+            return format!("{}, {delayed_text}", next_main_phase_timing(trigger));
         }
+        // A one-shot first-main-phase watcher fires at the watching
+        // player's next first main phase only (Plasm Capture).
         if schedule.one_shot
             && !schedule.start_next_turn
             && !schedule.until_end_of_turn
-            && schedule
+            && let Some(trigger) = schedule
                 .trigger
                 .downcast_ref::<crate::triggers::BeginningOfMainPhaseTrigger>()
-                .is_some_and(|trigger| {
+                .filter(|trigger| {
                     trigger.phase_type
                         == crate::triggers::phase_step::MainPhaseType::Precombat
                 })
         {
-            let next_trigger =
-                trigger_text.replacen("first main phase", "next first main phase", 1);
-            return format!("{next_trigger}, {delayed_text}");
+            let player = match &trigger.player {
+                crate::target::PlayerFilter::Any => "each player's".to_string(),
+                crate::target::PlayerFilter::Opponent => "each opponent's".to_string(),
+                player => describe_possessive_player_filter(player),
+            };
+            return format!("At the beginning of {player} next first main phase, {delayed_text}");
         }
         if schedule.one_shot
             && !schedule.start_next_turn
@@ -6545,7 +6572,13 @@
             return format!("At the beginning of the next end step, {delayed_text}");
         }
         if schedule.one_shot
-            && (trigger_lower.contains("beginning of each player's end step")
+            && (schedule
+                .trigger
+                .downcast_ref::<crate::triggers::BeginningOfEndStepTrigger>()
+                .is_some_and(|end_step| {
+                    end_step.player == crate::target::PlayerFilter::Any
+                        && end_step.surface == ironsmith_core::trigger_model::EndStepSurface::Each
+                })
                 || trigger_lower.contains("beginning of end step"))
         {
             // A short delayed cleanup that refers back to an object, or a
@@ -6740,13 +6773,14 @@
                                 || constraint.tag.as_str() == "__it__"
                         }))
                 });
+                // "When another target creature dies this turn" (Adarkar
+                // Valkyrie): "other" leads the target phrase.
+                let another = std::mem::take(&mut base.other);
                 let subject = format!(
-                    "target {}",
+                    "{}target {}",
+                    if another { "another " } else { "" },
                     strip_leading_article(&describe_for_each_filter(&base))
                 );
-                let delayed_text = delayed_text
-                    .replacen("return it from graveyard to ", "return that card to ", 1)
-                    .replacen("return it to ", "return that card to ", 1);
                 let event = if trigger_lower.contains("put into your graveyard")
                     || filter.owner == Some(crate::target::PlayerFilter::You)
                 {
@@ -6776,7 +6810,12 @@
                 );
             }
             if let Some(filter) = &schedule.target_filter {
-                let subject = with_indefinite_article(&describe_for_each_filter(filter));
+                // Only a permanent dies, so its battlefield zone is implicit.
+                let mut base = filter.clone();
+                if base.zone == Some(Zone::Battlefield) {
+                    base.zone = None;
+                }
+                let subject = with_indefinite_article(&describe_for_each_filter(&base));
                 return format!(
                     "When {subject} dealt damage this way dies this turn, {delayed_text}"
                 );
@@ -7302,12 +7341,11 @@
         } else {
             // An unzoned, untyped filter ("a red source you control") also
             // matches spells; the generic description says "permanent".
-            let mut desc = register.source_filter.description();
+            let desc = register.source_filter.description();
             if register.source_filter.zone.is_none()
                 && register.source_filter.card_types.is_empty()
                 && register.source_filter.subtypes.is_empty()
             {
-                desc = desc.replacen("permanent", "source", 1);
             }
             with_indefinite_article(strip_leading_article(&desc))
         };
@@ -7390,13 +7428,9 @@
                 Some(player) => format!("a source controlled by {}", describe_player_filter(player)),
             }
         } else {
-            let mut desc = register.source_filter.description();
-            if register.source_filter.zone.is_none()
-                && register.source_filter.card_types.is_empty()
-                && register.source_filter.subtypes.is_empty()
-            {
-                desc = desc.replacen("permanent", "source", 1);
-            }
+            // An untyped damage source is any source ("a red source you
+            // control"), not only a permanent.
+            let desc = register.source_filter.description_with_default_noun("source");
             with_indefinite_article(strip_leading_article(&desc))
         };
         let recipient = match (&register.target_player_filter, &register.target_object_filter) {
@@ -7508,7 +7542,10 @@
                 "Each token that would be created{control}{duration} is created under your control instead"
             );
         }
-        return format!("{prefix} {subject} would enter the battlefield{control}{duration}, it enters under your control instead");
+        // A control-redirecting replacement keeps the zone in Oracle wording
+        // ("would enter the battlefield under an opponent's control").
+        let zone = if control.is_empty() { "" } else { " the battlefield" };
+        return format!("{prefix} {subject} would enter{zone}{control}{duration}, it enters under your control instead");
     }
     if let Some(register) =
         effect.downcast_ref::<crate::effects::RegisterEnterTappedReplacementEffect>()
@@ -7529,7 +7566,7 @@
                     &subject_filter.description(),
                 ));
                 format!(
-                    "The next time {singular} would enter the battlefield, it enters tapped instead"
+                    "The next time {singular} would enter, it enters tapped instead"
                 )
             }
             crate::effects::ReplacementApplyMode::UntilYourNextTurn => {
@@ -7955,11 +7992,10 @@
                 .next()
                 .filter(|verb| verb.ends_with("ed"))
                 .unwrap_or("affected");
-            let body = describe_effect_list(&repeat.effects);
-            let body = lowercase_first(body.trim().trim_end_matches('.'))
-                .replace("unless that player pays ", "unless they pay ")
-                .replacen("that player", "that permanent's controller", 1)
-                .replace("that player", "they");
+            let body = with_iterated_player_names("that permanent's controller", "they", || {
+                describe_effect_list(&repeat.effects)
+            });
+            let body = lowercase_first(body.trim().trim_end_matches('.'));
             return format!("For each permanent {verb} this way, {body}");
         }
         return format!(
@@ -8098,7 +8134,7 @@
             let excluded = become_type
                 .excluded_subtypes
                 .iter()
-                .map(|subtype| subtype.to_string().to_ascii_lowercase())
+                .map(|subtype| subtype.to_string())
                 .collect::<Vec<_>>();
             format!(
                 "Choose a creature type other than {}",
@@ -8127,6 +8163,20 @@
             let addition=if become_type.in_addition_to_other_types { " in addition to its other types" } else { "" };
             let domain = if become_type.use_source_chosen_card_type { "card" } else { "creature" };
             return format!("{subject_text} becomes the chosen {domain} type{addition} {}",describe_until(&become_type.duration));
+        }
+        // "Choose a creature type. Each creature you control becomes that
+        // type until end of turn" (Mistform Wakecaster): a quantified group
+        // shares one announced choice.
+        if become_type.excluded_subtypes.is_empty()
+            && !attached_host
+            && !become_type.in_addition_to_other_types
+            && become_type.chooser == PlayerFilter::You
+            && describe_each_object_subject(&become_type.target).is_some()
+        {
+            return format!(
+                "{choice_text}. {subject_text} becomes that type {}",
+                describe_until(&become_type.duration)
+            );
         }
         if become_type.excluded_subtypes.is_empty() {
             let in_addition = if become_type.in_addition_to_other_types {
@@ -9265,7 +9315,7 @@
             }
             crate::effects::GrantPlayTaggedDuration::ForAsLongAsSourceOnBattlefield => {
                 let source = grant_play_tagged.surface.as_ref().and_then(|surface| surface.battlefield_source.as_ref())
-                    .map(ironsmith_core::SourceReferenceSurface::display_text).unwrap_or_else(|| "this source".into());
+                    .map(ironsmith_core::SourceReferenceSurface::display_text).unwrap_or_else(|| ironsmith_core::filter_model::this_src().into());
                 format!("for as long as {source} remains on the battlefield")
             }
             crate::effects::GrantPlayTaggedDuration::ForAsLongAsYouControlSource => {
@@ -10004,7 +10054,16 @@
             let play = grant_next_spell_ability.mode == ironsmith_core::NextSpellGrantMode::PlayTiming;
             let verb = if play { "play" } else { "cast" };
             let participle = if play { "played" } else { "cast" };
-            let subject = if play { spell_text.replace("spell", "card") } else { spell_text.to_string() };
+            // "The next creature card you play this turn" (Scout's Warning):
+            // a played object is a card, not a spell.
+            let subject = if play {
+                let mut card = grant_next_spell_ability.filter.clone();
+                card.cast_by = None;
+                card.set_explicit_card_noun(true);
+                strip_leading_article(&card.description()).to_string()
+            } else {
+                spell_text.to_string()
+            };
             return format!("The next {subject} {player_text} {verb} this turn can be {participle} as though it had flash");
         }
         let granted_text = describe_inline_ability(&grant_next_spell_ability.ability);
@@ -10013,7 +10072,7 @@
             // ability placed on the future creature itself.
             let printed = granted_text.trim_matches('"');
             let body = printed.split_once(',').map(|(_, body)| body.trim()).unwrap_or(printed);
-            return format!("When the next {} {} cast this turn enters the battlefield, {}", spell_text.replace(" spell", ""), player_text, body);
+            return format!("When the next {} {} cast this turn enters, {}", spell_text.to_string(), player_text, body);
         }
         if grant_next_spell_ability.repeat_for_turn {return format!("Whenever {player_text} cast {spell_text} this turn, it gains {granted_text} as it is cast");}
         if spell_text.contains("from your hand") && player_text == "you" {
@@ -10022,6 +10081,14 @@
                 spell_text,
                 lowercase_first(&granted_text),
             );
+        }
+        // "The next creature spell you cast this turn can't be countered"
+        // (Insist): the granted rule reads as the spell's own predicate.
+        if let crate::ability::AbilityKind::Static(static_ability) =
+            &grant_next_spell_ability.ability.kind
+            && static_ability.id() == crate::static_abilities::StaticAbilityId::CantBeCountered
+        {
+            return format!("The next {spell_text} {player_text} cast this turn can't be countered");
         }
         return format!(
             "The next {} {} cast this turn has {}",

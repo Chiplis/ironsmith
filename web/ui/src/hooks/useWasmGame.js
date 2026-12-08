@@ -11,6 +11,7 @@ import { installEmbeddedCardCatalog } from '../lib/embedded-card-catalog.js';
 import { attachRuntimeBranches } from '../lib/runtime-branches.js';
 import { shouldShareAnalysisRuntime, preferredVerifierWorkerCount } from '../lib/analysis-memory-policy.js';
 import { withFreshDeckLoadSeed } from "../lib/deck-load-seed.js";
+import { isZiffleRevealMethod, notifyZiffleReveal } from "../lib/sealed-openings.js";
 
 
 const MATCH_STARTS = new Set(['reset', 'resetEmpty', 'startMatch', 'loadDecks']);
@@ -47,10 +48,14 @@ function createGameProxy(callWorker, callZiffleWorker) {
       if (method === "loadDecks") {
         args[0] = withFreshDeckLoadSeed(args[0]);
       }
-      if (ZIFFLE_WORKER_METHODS.has(method) && typeof callZiffleWorker === "function") {
-        return callZiffleWorker(method, args);
-      }
-      return callWorker(method, args);
+      const pending = ZIFFLE_WORKER_METHODS.has(method) && typeof callZiffleWorker === "function"
+        ? callZiffleWorker(method, args)
+        : callWorker(method, args);
+      // Sealed decks: whoever owns the match learns (and checks) the
+      // openings a reveal returns before any caller sees them.
+      return isZiffleRevealMethod(method)
+        ? Promise.resolve(pending).then((result) => notifyZiffleReveal(args[0], result))
+        : pending;
     };
   }
   return proxy;

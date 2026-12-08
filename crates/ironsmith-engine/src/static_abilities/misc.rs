@@ -380,7 +380,7 @@ fn describe_enters_with_counters_for_each_value(count: &Value, counter: &str) ->
         format!("{amount} {counter} counters")
     };
     Some(format!(
-        "Enters the battlefield with {counter_phrase} on it for each {basis}"
+        "Enters with {counter_phrase} on it for each {basis}"
     ))
 }
 
@@ -402,7 +402,7 @@ fn describe_fixed_plus_for_each_entry_counters(count: &Value, counter: &str) -> 
     }
 
     let per_basis = describe_enters_with_counters_for_each_value(per_basis, counter)?;
-    let per_basis = per_basis.strip_prefix("Enters the battlefield with ")?;
+    let per_basis = per_basis.strip_prefix("Enters with ")?;
     let (per_counter, basis) = per_basis.split_once(" on it for each ")?;
     let additional = if let Some(counter) = per_counter
         .strip_prefix("a ")
@@ -423,7 +423,7 @@ fn describe_fixed_plus_for_each_entry_counters(count: &Value, counter: &str) -> 
         format!("{amount} {counter} counters")
     };
     Some(format!(
-        "Enters the battlefield with {fixed} on it plus {additional} on it for each {basis}"
+        "Enters with {fixed} on it plus {additional} on it for each {basis}"
     ))
 }
 
@@ -1553,7 +1553,7 @@ impl StaticAbilityKind for ChooseCreatureCardNameAndTypeAsBecomesAttached {
 
     fn display(&self) -> String {
         if ironsmith_core::semantic_audit::semantic_audit_active() {
-            return "As this becomes attached to a creature, choose a creature card name and a creature type".to_string();
+            return "As this Equipment becomes attached to a creature, choose a creature card name and a creature type".to_string();
         }
         self.display.clone()
     }
@@ -1579,7 +1579,7 @@ impl StaticAbilityKind for ChooseCraftMaterialAsBecomesAttached {
 
     fn display(&self) -> String {
         if ironsmith_core::semantic_audit::semantic_audit_active() {
-            return "As this becomes attached to a creature, choose an exiled card used to craft this".to_string();
+            return "As this Equipment becomes attached to a creature, choose an exiled card used to craft this".to_string();
         }
         self.display.clone()
     }
@@ -1669,7 +1669,7 @@ impl StaticAbilityKind for SourceLoyaltyAbilitiesTwiceEachTurn {
     }
 
     fn display(&self) -> String {
-        "You may activate the loyalty abilities of this permanent twice each turn rather than only once"
+        format!("You may activate the loyalty abilities of {this_perm} twice each turn rather than only once", this_perm = ironsmith_core::filter_model::this_perm())
             .to_string()
     }
 }
@@ -2061,7 +2061,7 @@ impl StaticAbilityKind for EntersTapped {
     }
 }
 
-/// "This enters the battlefield tapped unless you control two or more other lands."
+/// "This enters tapped unless you control two or more other lands."
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct EntersTappedUnlessControlTwoOrMoreOtherLands;
 
@@ -2075,7 +2075,7 @@ impl StaticAbilityKind for EntersTappedUnlessControlTwoOrMoreOtherLands {
     }
 
     fn display(&self) -> String {
-        "This enters the battlefield tapped unless you control two or more other lands".to_string()
+        "This enters tapped unless you control two or more other lands".to_string()
     }
 
     fn generate_replacement_effect(
@@ -2092,7 +2092,7 @@ impl StaticAbilityKind for EntersTappedUnlessControlTwoOrMoreOtherLands {
     }
 }
 
-/// "This enters the battlefield tapped unless you control two or fewer other lands."
+/// "This enters tapped unless you control two or fewer other lands."
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct EntersTappedUnlessControlTwoOrFewerOtherLands;
 
@@ -2106,7 +2106,7 @@ impl StaticAbilityKind for EntersTappedUnlessControlTwoOrFewerOtherLands {
     }
 
     fn display(&self) -> String {
-        "This enters the battlefield tapped unless you control two or fewer other lands".to_string()
+        "This enters tapped unless you control two or fewer other lands".to_string()
     }
 
     fn generate_replacement_effect(
@@ -2123,7 +2123,7 @@ impl StaticAbilityKind for EntersTappedUnlessControlTwoOrFewerOtherLands {
     }
 }
 
-/// "This enters the battlefield tapped unless you control two or more basic lands."
+/// "This enters tapped unless you control two or more basic lands."
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct EntersTappedUnlessControlTwoOrMoreBasicLands;
 
@@ -2133,7 +2133,7 @@ impl StaticAbilityKind for EntersTappedUnlessControlTwoOrMoreBasicLands {
     }
 
     fn display(&self) -> String {
-        "This enters the battlefield tapped unless you control two or more basic lands".to_string()
+        "This enters tapped unless you control two or more basic lands".to_string()
     }
 
     fn generate_replacement_effect(
@@ -2150,7 +2150,7 @@ impl StaticAbilityKind for EntersTappedUnlessControlTwoOrMoreBasicLands {
     }
 }
 
-/// "This enters the battlefield tapped unless a player has 13 or less life."
+/// "This enters tapped unless a player has 13 or less life."
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct EntersTappedUnlessAPlayerHas13OrLessLife;
 
@@ -2160,7 +2160,7 @@ impl StaticAbilityKind for EntersTappedUnlessAPlayerHas13OrLessLife {
     }
 
     fn display(&self) -> String {
-        "This enters the battlefield tapped unless a player has 13 or less life".to_string()
+        "This enters tapped unless a player has 13 or less life".to_string()
     }
 
     fn generate_replacement_effect(
@@ -2187,7 +2187,7 @@ impl StaticAbilityKind for EntersTappedUnlessTwoOrMoreOpponents {
     }
 
     fn display(&self) -> String {
-        "This enters the battlefield tapped unless you have two or more opponents".to_string()
+        "This enters tapped unless you have two or more opponents".to_string()
     }
 
     fn generate_replacement_effect(
@@ -2407,7 +2407,7 @@ impl ReplacementMatcher for ThisWouldEnterTappedUnlessTwoOrMoreOpponentsMatcher 
     }
 }
 
-/// "This enters the battlefield tapped unless <condition>."
+/// "This enters tapped unless <condition>."
 ///
 /// This is a generic ETB replacement that evaluates a `Condition` at the moment
 /// the object would enter the battlefield.
@@ -2438,21 +2438,21 @@ impl StaticAbilityKind for EntersTappedUnlessCondition {
     fn display(&self) -> String {
         if ironsmith_core::semantic_audit::semantic_audit_active() && self.if_not_surface {
             return format!(
-                "This permanent enters tapped if {}",
+                "{cap_this_perm} enters tapped if {}",
                 ironsmith_core::semantic_audit::audited_condition(
                     "EntersTappedUnlessCondition",
                     &Condition::Not(Box::new(self.condition.clone()))
                 )
-            );
+            , cap_this_perm = ironsmith_core::filter_model::cap_this_perm());
         }
         if ironsmith_core::semantic_audit::semantic_audit_active() {
             return format!(
-                "This permanent enters tapped unless {}",
+                "{cap_this_perm} enters tapped unless {}",
                 ironsmith_core::semantic_audit::audited_condition(
                     "EntersTappedUnlessCondition",
                     &self.condition
                 )
-            );
+            , cap_this_perm = ironsmith_core::filter_model::cap_this_perm());
         }
         self.display.clone()
     }
@@ -2816,7 +2816,7 @@ impl StaticAbilityKind for EntersWithCounters {
             if let Value::Fixed(value) = count {
                 if value == 1 {
                     return format!(
-                        "Enters the battlefield with an additional {counter} counter on it"
+                        "Enters with an additional {counter} counter on it"
                     );
                 }
                 let rendered = u32::try_from(value)
@@ -2824,7 +2824,7 @@ impl StaticAbilityKind for EntersWithCounters {
                     .and_then(number_word_u32)
                     .unwrap_or_else(|| value.to_string());
                 return format!(
-                    "Enters the battlefield with {rendered} additional {counter} counters on it"
+                    "Enters with {rendered} additional {counter} counters on it"
                 );
             }
         }
@@ -2835,12 +2835,12 @@ impl StaticAbilityKind for EntersWithCounters {
         }
         if let Some(where_x_value) = enters_with_counters_where_x_value(&self.count) {
             return format!(
-                "Enters the battlefield with X {counter} counters on it, where X is {where_x_value}"
+                "Enters with X {counter} counters on it, where X is {where_x_value}"
             );
         }
         if self.count.has_surface_hint(ValueSurfaceHint::EqualTo) {
             return format!(
-                "Enters the battlefield with a number of {counter} counters on it equal to {}",
+                "Enters with a number of {counter} counters on it equal to {}",
                 describe_enters_with_counters_equal_to_value(&self.count)
             );
         }
@@ -2857,38 +2857,38 @@ impl StaticAbilityKind for EntersWithCounters {
                         Some('a' | 'e' | 'i' | 'o' | 'u') => "an",
                         _ => "a",
                     };
-                    format!("Enters the battlefield with {article} {counter} counter on it")
+                    format!("Enters with {article} {counter} counter on it")
                 } else {
                     let rendered = u32::try_from(*v)
                         .ok()
                         .and_then(number_word_u32)
                         .unwrap_or_else(|| v.to_string());
-                    format!("Enters the battlefield with {rendered} {counter} counters on it")
+                    format!("Enters with {rendered} {counter} counters on it")
                 }
             }
             Value::X => {
-                format!("Enters the battlefield with X {counter} counters on it")
+                format!("Enters with X {counter} counters on it")
             }
             Value::ColorsOfManaSpentToCastThisSpell => {
                 format!(
-                    "Enters the battlefield with a {counter} counter on it for each color of mana spent to cast it"
+                    "Enters with a {counter} counter on it for each color of mana spent to cast it"
                 )
             }
             Value::ManaSpentToCastThisSpell => {
                 format!(
-                    "Enters the battlefield with a number of {counter} counters on it equal to the amount of mana spent to cast it"
+                    "Enters with a number of {counter} counters on it equal to the amount of mana spent to cast it"
                 )
             }
             Value::Count(filter) => {
                 if is_revealed_this_way_count_filter(filter) {
                     let article = counter_indefinite_article(&counter);
                     return format!(
-                        "Enters the battlefield with {article} {counter} counter on it for each card revealed this way"
+                        "Enters with {article} {counter} counter on it for each card revealed this way"
                     );
                 }
                 let count_filter = describe_enters_with_counters_count_filter(filter);
                 format!(
-                    "Enters the battlefield with X {counter} counters on it, where X is the number of {}",
+                    "Enters with X {counter} counters on it, where X is the number of {}",
                     count_filter
                 )
             }
@@ -2896,24 +2896,24 @@ impl StaticAbilityKind for EntersWithCounters {
                 if *scale == 1 && is_revealed_this_way_count_filter(filter) {
                     let article = counter_indefinite_article(&counter);
                     return format!(
-                        "Enters the battlefield with {article} {counter} counter on it for each card revealed this way"
+                        "Enters with {article} {counter} counter on it for each card revealed this way"
                     );
                 }
                 let count_filter = describe_enters_with_counters_count_filter(filter);
                 if *scale == 1 {
                     format!(
-                        "Enters the battlefield with X {counter} counters on it, where X is the number of {}",
+                        "Enters with X {counter} counters on it, where X is the number of {}",
                         count_filter
                     )
                 } else {
                     format!(
-                        "Enters the battlefield with X {counter} counters on it, where X is {} times the number of {}",
+                        "Enters with X {counter} counters on it, where X is {} times the number of {}",
                         scale, count_filter
                     )
                 }
             }
             _ => format!(
-                "Enters the battlefield with {} {counter} counters on it",
+                "Enters with {} {counter} counters on it",
                 describe_value(&self.count)
             ),
         }
@@ -3035,7 +3035,7 @@ impl StaticAbilityKind for EntersWithCounterChoice {
                 [head @ .., last] => format!("{}, and {last}", head.join(", ")),
             };
             return format!(
-                "Enters the battlefield with your choice of {kinds} different counters on it from among {among}"
+                "Enters with your choice of {kinds} different counters on it from among {among}"
             );
         }
         match &self.condition {
@@ -3043,9 +3043,9 @@ impl StaticAbilityKind for EntersWithCounterChoice {
                 format!("Escapes with your choice of {count_prefix}{choices} on it")
             }
             Some((_, display)) if !display.is_empty() => format!(
-                "Enters the battlefield with your choice of {count_prefix}{choices} on it if {display}"
+                "Enters with your choice of {count_prefix}{choices} on it if {display}"
             ),
-            _ => format!("Enters the battlefield with your choice of {count_prefix}{choices} on it"),
+            _ => format!("Enters with your choice of {count_prefix}{choices} on it"),
         }
     }
 
@@ -3131,7 +3131,7 @@ impl StaticAbilityKind for EntersWithCountersIfCondition {
         let mut base = EntersWithCounters::new(self.counter_type, self.count.clone()).display();
         if self.condition == Condition::ThisSpellEscaped
             && self.added_abilities.is_empty()
-            && let Some(rest) = base.strip_prefix("Enters the battlefield with ")
+            && let Some(rest) = base.strip_prefix("Enters with ")
         {
             return format!("Escapes with {rest}");
         }
@@ -3339,7 +3339,7 @@ impl StaticAbilityKind for AllPermanentsEnterTapped {
     }
 
     fn display(&self) -> String {
-        "Permanents enter the battlefield tapped".to_string()
+        "Permanents enter tapped".to_string()
     }
 
     fn generate_replacement_effect(
@@ -3477,7 +3477,7 @@ impl StaticAbilityKind for ChooseColorAsBecomesAttached {
 
     fn display(&self) -> String {
         if ironsmith_core::semantic_audit::semantic_audit_active() {
-            return "As this becomes attached to a creature, choose a color".to_string();
+            return "As this Equipment becomes attached to a creature, choose a color".to_string();
         }
         self.display.clone()
     }
@@ -3542,7 +3542,7 @@ impl StaticAbilityKind for NoteLifeTotalAsEnters {
 
     fn display(&self) -> String {
         if ironsmith_core::semantic_audit::semantic_audit_active() {
-            return "As this permanent enters, note your life total".to_string();
+            return format!("As {this_perm} enters, note your life total", this_perm = ironsmith_core::filter_model::this_perm()).to_string();
         }
         self.display.clone()
     }
@@ -3571,7 +3571,7 @@ impl StaticAbilityKind for DiscardHandAsEnters {
 
     fn display(&self) -> String {
         if ironsmith_core::semantic_audit::semantic_audit_active() {
-            return "As this permanent enters, discard your hand".to_string();
+            return format!("As {this_perm} enters, discard your hand", this_perm = ironsmith_core::filter_model::this_perm()).to_string();
         }
         self.display.clone()
     }
@@ -3684,7 +3684,7 @@ impl StaticAbilityKind for ChooseBasicLandTypeAsEnters {
 
     fn display(&self) -> String {
         if ironsmith_core::semantic_audit::semantic_audit_active() {
-            return "As this permanent enters, choose a basic land type".to_string();
+            return format!("As {this_perm} enters, choose a basic land type", this_perm = ironsmith_core::filter_model::this_perm()).to_string();
         }
         self.display.clone()
     }
@@ -3713,7 +3713,7 @@ impl StaticAbilityKind for ChooseLandTypeAsEnters {
 
     fn display(&self) -> String {
         if ironsmith_core::semantic_audit::semantic_audit_active() {
-            return "As this permanent enters, choose a land type".to_string();
+            return format!("As {this_perm} enters, choose a land type", this_perm = ironsmith_core::filter_model::this_perm()).to_string();
         }
         self.display.clone()
     }
@@ -3742,7 +3742,7 @@ impl StaticAbilityKind for ChooseCreatureTypeAsEnters {
 
     fn display(&self) -> String {
         if ironsmith_core::semantic_audit::semantic_audit_active() {
-            return "As this permanent enters, choose a creature type".to_string();
+            return format!("As {this_perm} enters, choose a creature type", this_perm = ironsmith_core::filter_model::this_perm()).to_string();
         }
         self.display.clone()
     }
@@ -3895,7 +3895,7 @@ impl StaticAbilityKind for RedirectDamageToSource {
 
     fn display(&self) -> String {
         if ironsmith_core::semantic_audit::semantic_audit_active() {
-            return format!("All damage that would be dealt to {} and {} is dealt to this permanent instead", ironsmith_core::semantic_audit::humanize_variant(&self.player_filter), self.object_filter.description());
+            return format!("All damage that would be dealt to {} and {} is dealt to {this_perm} instead", ironsmith_core::semantic_audit::humanize_variant(&self.player_filter), self.object_filter.description(), this_perm = ironsmith_core::filter_model::this_perm());
         }
         self.display.clone()
     }
@@ -3933,7 +3933,7 @@ impl StaticAbilityKind for PreventAllDamageDealtToAndByThisPermanent {
     }
 
     fn display(&self) -> String {
-        "Prevent all damage that would be dealt to and dealt by this permanent.".to_string()
+        format!("Prevent all damage that would be dealt to and dealt by {this_perm}.", this_perm = ironsmith_core::filter_model::this_perm()).to_string()
     }
 
     fn generate_replacement_effect(
@@ -3960,7 +3960,7 @@ impl StaticAbilityKind for PreventAllDamageDealtByThisPermanent {
     }
 
     fn display(&self) -> String {
-        "Prevent all damage that would be dealt by this permanent.".to_string()
+        format!("Prevent all damage that would be dealt by {this_perm}.", this_perm = ironsmith_core::filter_model::this_perm()).to_string()
     }
 
     fn generate_replacement_effect(
@@ -3987,7 +3987,7 @@ impl StaticAbilityKind for PreventAllCombatDamageDealtByThisPermanent {
     }
 
     fn display(&self) -> String {
-        "Prevent all combat damage that would be dealt by this permanent.".to_string()
+        format!("Prevent all combat damage that would be dealt by {this_perm}.", this_perm = ironsmith_core::filter_model::this_perm()).to_string()
     }
 
     fn generate_replacement_effect(
@@ -4193,10 +4193,19 @@ impl StaticAbilityKind for PreventAllNoncombatDamageToPermanentsMatching {
     }
 
     fn display(&self) -> String {
-        format!(
-            "Prevent all noncombat damage that would be dealt to {}.",
+        // The permanent this source is attached to is one object
+        // ("equipped creature"), not a class to pluralize.
+        let attached_host = self
+            .filter
+            .with_attached_object
+            .as_deref()
+            .is_some_and(|attached| attached.source);
+        let recipient = if attached_host {
+            self.filter.description()
+        } else {
             pluralize_filter_description(&self.filter.description())
-        )
+        };
+        format!("Prevent all noncombat damage that would be dealt to {recipient}.")
     }
 
     fn generate_replacement_effect(
@@ -4505,8 +4514,11 @@ impl StaticAbilityKind for PreventDamageToSelfRemoveCounter {
             );
         }
         let mut display = match self.surface {
+            // A single counter reads with the article: "remove a +1/+1
+            // counter from it" (Unbreathing Horde, Oathsworn Knight).
             ironsmith_core::CounterRemovalPreventionSurface::Conjoined => format!(
-                "If damage would be dealt to this creature, prevent that damage and remove {amount_word} {counter} counter{suffix} from it."
+                "If damage would be dealt to this creature, prevent that damage and remove {} {counter} counter{suffix} from it.",
+                if matches!(&self.amount, Value::Fixed(1)) { "a" } else { amount_word.as_str() }
             ),
             ironsmith_core::CounterRemovalPreventionSurface::SeparateSentences => {
                 let amount_word = if matches!(&self.amount, Value::Fixed(1)) {
@@ -5084,7 +5096,7 @@ impl StaticAbilityKind for EnterTappedForFilter {
         // controls enter tapped"), so the plural verb takes a plural subject.
         render_conditioned_entry_rule(
             format!(
-                "{} enter the battlefield tapped",
+                "{} enter tapped",
                 pluralize_filter_description(&self.filter.description())
             ),
             self.condition.as_ref(),
@@ -5535,7 +5547,7 @@ impl StaticAbilityKind for EnterWithCountersForFilter {
                     | crate::target::SourceReferenceSurface::ShortName(name)
                     | crate::target::SourceReferenceSurface::ThisPermanentType(name)) => name.clone(),
                 None => match source.base() {
-                    ChooseSpec::Source => "this permanent".to_string(),
+                    ChooseSpec::Source => ironsmith_core::filter_model::this_perm().to_string(),
                     ChooseSpec::All(filter) => pluralize_filter_description(&filter.description()),
                     ChooseSpec::Object(filter) => filter.description(),
                     _ => "that object".to_string(),

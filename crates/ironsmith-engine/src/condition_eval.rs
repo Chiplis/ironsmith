@@ -5634,7 +5634,7 @@ fn evaluate_condition_in_context(
                 &filter_ctx,
             ))
         }
-        Condition::SourcePowerAtLeast(min_power) => Ok(match projected_source_condition_snapshot(game, ctx) {
+        Condition::SourcePowerAtLeast(min_power, _) => Ok(match projected_source_condition_snapshot(game, ctx) {
             Some(snapshot) => snapshot.power.is_some_and(|power| power >= *min_power as i32),
             None => game.calculated_power(shared.source).or_else(|| game.object(shared.source).and_then(|obj| obj.power()))
                 .is_some_and(|power| power >= *min_power as i32),

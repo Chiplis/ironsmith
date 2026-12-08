@@ -27,10 +27,11 @@ fn parse_as_enters_effect_program_facts(
             && rest.get(enter_idx + 2).is_none_or(|word| *word != "as")
         {
             return Some(AsEntersEffectProgramFacts {
-                subject: std::iter::once("this")
-                    .chain(rest[..enter_idx].iter().copied())
-                    .collect::<Vec<_>>()
-                    .join(" "),
+                subject: crate::grammar::filters::source_noun_case_display(
+                    &std::iter::once("this")
+                        .chain(rest[..enter_idx].iter().copied())
+                        .collect::<Vec<_>>(),
+                ),
                 also_turns_face_up: false,
                 turns_face_up_only: false,
                 uses_enters_with_counter_surface: false,
@@ -98,7 +99,11 @@ fn parse_as_enters_effect_program_facts(
             || body_word_refs.windows(explicit_source_entry.len())
                 .any(|words| words == explicit_source_entry.as_slice());
     Some(AsEntersEffectProgramFacts {
-        subject: super::super::lexer::render_token_slice(&tokens[1..subject_end_idx]),
+        // "this Aura": the self-reference noun keeps its printed subtype
+        // capitalization.
+        subject: crate::grammar::filters::source_noun_case_display(
+            &super::super::lexer::token_word_refs(&tokens[1..subject_end_idx]),
+        ),
         also_turns_face_up,
         turns_face_up_only,
         uses_enters_with_counter_surface,

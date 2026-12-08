@@ -323,6 +323,7 @@ fn trigger_subject(trigger: &TriggerSpec) -> TriggerSubjectAst {
         TriggerSpec::YouGainLife | TriggerSpec::YouDrawCard | TriggerSpec::YouCastThisSpell => {
             TriggerSubjectAst::Player(PlayerFilter::You)
         }
+        TriggerSpec::BeginningOfEachPlayersEndStep => TriggerSubjectAst::Player(PlayerFilter::Any),
         _ => TriggerSubjectAst::Source,
     }
 }
@@ -417,6 +418,7 @@ fn triggering_object_cardinality(trigger: &TriggerSpec) -> Option<Cardinality> {
         | TriggerSpec::BeginningOfAddedCombat
         | TriggerSpec::EndOfCombat
         | TriggerSpec::BeginningOfEndStep(_)
+        | TriggerSpec::BeginningOfEachPlayersEndStep
         | TriggerSpec::BeginningOfTheEndStep
         | TriggerSpec::BeginningOfMonarchEndStep
         | TriggerSpec::BeginningOfMainPhase { .. }

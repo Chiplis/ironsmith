@@ -465,10 +465,9 @@ pub(crate) fn describe_destroy_for_each_destroyed_consult_exile_put_shuffle(
         return None;
     }
 
-    let mut destroy_text = describe_effect(destroy_effect)
+    let destroy_text = describe_effect(destroy_effect)
         .trim_end_matches('.')
         .to_string();
-    destroy_text = destroy_text.replace("artifacts or creatures", "artifacts and/or creatures");
     let selection = describe_library_consult_selection_with_cards(&consult.filter);
     Some(format!(
         "{destroy_text}. For each {} destroyed this way, its controller reveals cards from the top of their library until {selection} is revealed and exiles that card. Those players put the exiled cards onto the battlefield, then shuffle",
@@ -2330,7 +2329,7 @@ pub(crate) fn render_shuffle_exile_top_then_cast_any_number_with_mana_value_cap(
     // top N cards". This compactor is gated to that exact same-player
     // shuffle/exile/permission triple, so the shorter surface remains backed
     // by structural library provenance.
-    let tail = tail.replacen(" of your library.", ".", 1);
+    let tail = tail.to_string();
     Some(format!(
         "Shuffle your library, then {}",
         lowercase_first(&tail)
@@ -2371,9 +2370,7 @@ fn exiled_collection_filter_text(
             .join(", ");
         text = text.replacen(&flat, &punctuated, 1);
     }
-    if text.contains("permanent") {
-        text = text.replacen("permanent", "card", 1);
-    } else if !text.contains("card") {
+    if !text.contains("permanent") && !text.contains("card") {
         text.push_str(" card");
     }
     Some(text)
@@ -2963,7 +2960,6 @@ pub(crate) fn describe_single_search_selection_with_cards(
         }
     }
     card_desc = strip_leading_article(&card_desc).to_string();
-    card_desc = card_desc.replace("permanent named ", "card named ");
     if let Some(name) = card_desc.strip_prefix("named ") {
         card_desc = format!("card named {name}");
     } else if let Some(rest) = card_desc.strip_prefix("card ") {
@@ -3633,6 +3629,19 @@ pub(crate) fn describe_look_may_exile_from_among_rest_bottom_cast(
     {
         return None;
     }
+    let mut filter = choose.filter.clone();
+    filter.zone = None;
+    filter.tagged_constraints.retain(|constraint| {
+        !(constraint.relation == crate::filter::TaggedOpbjectRelation::IsTaggedObject
+            && constraint.tag == look.tag)
+    });
+    // An unqualified chosen card is the one just exiled: "that card"
+    // (Nahiri's Warcrafting); a qualified choice names "the exiled card".
+    let card_ref = if filter == ObjectFilter::default() {
+        "that card"
+    } else {
+        "the exiled card"
+    };
     let permission_text =
         if let Some(grant) = permission.downcast_ref::<crate::effects::GrantPlayTaggedEffect>().filter(|permission| permission.alternative_cost.is_none()) {
             if grant.tag != choose.tag
@@ -3645,9 +3654,9 @@ pub(crate) fn describe_look_may_exile_from_among_rest_bottom_cast(
                 return None;
             }
             if grant.allow_land {
-                "You may play the exiled card this turn"
+                format!("You may play {card_ref} this turn")
             } else {
-                "You may cast the exiled card this turn"
+                format!("You may cast {card_ref} this turn")
             }
         } else if let Some(cast) = permission.downcast_ref::<crate::effects::CastTaggedEffect>().filter(|permission| permission.alternative_cost.is_none()) {
             if cast.tag != choose.tag
@@ -3659,24 +3668,13 @@ pub(crate) fn describe_look_may_exile_from_among_rest_bottom_cast(
                 return None;
             }
             if cast.without_paying_mana_cost {
-                "You may cast the exiled card without paying its mana cost"
+                format!("You may cast {card_ref} without paying its mana cost")
             } else {
-                "You may cast the exiled card"
+                format!("You may cast {card_ref}")
             }
         } else {
             return None;
         };
-    let mut filter = choose.filter.clone();
-    filter.zone = None;
-    filter.tagged_constraints.retain(|constraint| {
-        !(constraint.relation == crate::filter::TaggedOpbjectRelation::IsTaggedObject
-            && constraint.tag == look.tag)
-    });
-    let permission_text = if filter == ObjectFilter::default() {
-        permission_text.replace("the exiled card", "that card")
-    } else {
-        permission_text.to_string()
-    };
     // "Until end of turn, you may cast the exiled card without paying its
     // mana cost" (Djeru and Hazoret): a free-cast rider over the same
     // temporary permission folds into it.

@@ -284,7 +284,7 @@ fn split_subject_suffix(subject: &str) -> (&str, &str) {
         " the player who cast this spell owns",
         " that player owns",
         " a teammate owns",
-        " the defending player owns",
+        " defending player owns",
         " an attacking player owns",
         " the damaged player owns",
         " target player owns",
@@ -318,6 +318,16 @@ fn split_subject_suffix(subject: &str) -> (&str, &str) {
 }
 
 pub(crate) fn pluralized_subject_text(filter: &ObjectFilter) -> String {
+    pluralized_filter_text(filter, true)
+}
+
+/// The plural noun a number counts ("two or more Equipment"): the numeral
+/// already quantifies the set, so an unscoped noun never takes "All".
+pub(crate) fn pluralized_counted_noun_text(filter: &ObjectFilter) -> String {
+    pluralized_filter_text(filter, false)
+}
+
+fn pluralized_filter_text(filter: &ObjectFilter, quantify_unscoped: bool) -> String {
     if let Some(subject) = shared_head_characteristic_anthem_subject(filter) {
         return subject;
     }
@@ -506,7 +516,8 @@ pub(crate) fn pluralized_subject_text(filter: &ObjectFilter) -> String {
     if !base.is_empty() {
         // Oracle quantifies unscoped grants: "All creatures have protection
         // from black", never bare "Creatures have ...".
-        let prefix_all = suffix.is_empty()
+        let prefix_all = quantify_unscoped
+            && suffix.is_empty()
             && !base.contains(" or ")
             && !base.contains(" and ")
             && !base.contains(' ')
@@ -632,6 +643,12 @@ fn pluralize_subject_clause(subject: &str) -> String {
     if base.is_empty() {
         subject.to_string()
     } else {
+        // The relative clause's verb agrees with the plural head
+        // ("creatures that share a color with equipped creature").
+        let suffix = match suffix.strip_prefix(" that shares ") {
+            Some(rest) => std::borrow::Cow::Owned(format!(" that share {rest}")),
+            None => std::borrow::Cow::Borrowed(suffix),
+        };
         format!("{}{}", pluralize_noun_phrase(base), suffix)
     }
 }
@@ -685,8 +702,22 @@ fn simple_pluralize(word: &str) -> String {
             "werewolves".to_string()
         };
     }
-    if lower == "myr" || lower == "merfolk" || lower == "equipment" {
+    if matches!(
+        lower.as_str(),
+        "myr" | "merfolk" | "equipment" | "fish" | "samurai"
+    ) {
         return word.to_string();
+    }
+    if lower == "ox" {
+        return if word
+            .chars()
+            .next()
+            .is_some_and(|ch| ch.is_ascii_uppercase())
+        {
+            "Oxen".to_string()
+        } else {
+            "oxen".to_string()
+        };
     }
     if lower == "mouse" {
         return if word
@@ -1350,6 +1381,9 @@ fn strip_article(text: String) -> String {
 /// make the battlefield provenance clear.
 fn anthem_count_filter_needs_battlefield_surface(filter: &ObjectFilter, subject: &str) -> bool {
     filter.zone == Some(Zone::Battlefield)
+        // An attachment is on the battlefield by definition ("each Aura
+        // attached to this creature").
+        && filter.attached_to_object.is_none()
         && filter.controller.is_none()
         && filter.owner.is_none()
         && !subject.contains(" in ")
@@ -1402,7 +1436,7 @@ fn describe_sticker_count_subject(
 ) -> String {
     let source_text = surface
         .map(describe_source_reference_surface)
-        .unwrap_or_else(|| "this permanent".to_string());
+        .unwrap_or_else(|| ironsmith_core::filter_model::this_perm().to_string());
     let mut text = format!("{} on {source_text}", sticker_action_count_noun(action));
     if let Some(min_letters) = min_name_letters {
         let min_letters_text =
@@ -1420,14 +1454,14 @@ fn describe_sticker_count_subject(
 fn counter_source_location(expr: &AnthemCountExpression) -> Option<(CounterType, String)> {
     match expr {
         AnthemCountExpression::CountersOnSource(counter_type) => {
-            Some((*counter_type, "this permanent".to_string()))
+            Some((*counter_type, ironsmith_core::filter_model::this_perm().to_string()))
         }
         AnthemCountExpression::CountersOnSourceWithSurface {
             counter_type,
             surface,
         } => Some((*counter_type, describe_source_reference_surface(surface))),
         AnthemCountExpression::CountersOnSourceWithPronoun { counter_type, .. } => {
-            Some((*counter_type, "this permanent".to_string()))
+            Some((*counter_type, ironsmith_core::filter_model::this_perm().to_string()))
         }
         AnthemCountExpression::CountersOnAffected(counter_type) => {
             Some((*counter_type, "it".to_string()))
@@ -1511,7 +1545,7 @@ fn describe_anthem_count_expression(expr: &AnthemCountExpression) -> String {
             "time it has attacked this turn".to_string()
         }
         AnthemCountExpression::CountersOnSource(counter_type) => {
-            format!("{} counter on this permanent", counter_type.description())
+            format!("{} counter on {this_perm}", counter_type.description(), this_perm = ironsmith_core::filter_model::this_perm())
         }
         AnthemCountExpression::CountersOnSourceWithSurface {
             counter_type,
@@ -1524,7 +1558,7 @@ fn describe_anthem_count_expression(expr: &AnthemCountExpression) -> String {
             )
         }
         AnthemCountExpression::CountersOnSourceWithPronoun { counter_type, .. } => {
-            format!("{} counter on this permanent", counter_type.description())
+            format!("{} counter on {this_perm}", counter_type.description(), this_perm = ironsmith_core::filter_model::this_perm())
         }
         AnthemCountExpression::StickersOnSource {
             action,
@@ -1658,7 +1692,9 @@ fn describe_anthem_for_each_count_expression(expr: &AnthemCountExpression) -> Op
                     if described.owner.is_none() {
                         described.owner = filter.owner.clone();
                     }
-                    strip_article(described.description())
+                    // Each arm is quantified ("for each other Assassin you
+                    // control and each Assassin card ...").
+                    strip_article(described.quantified_description())
                 })
                 .collect::<Vec<_>>();
             let mut iter = parts.into_iter();
@@ -1906,13 +1942,13 @@ pub(crate) fn describe_attachment_count_structurally(
         };
         if let Some((quantity, plural)) = quantity {
             return format!(
-                "this permanent is enchanted by {quantity} {}",
+                "{this_perm} is enchanted by {quantity} {}",
                 if plural { "Auras" } else { "Aura" }
-            );
+            , this_perm = ironsmith_core::filter_model::this_perm());
         }
     }
     let host = match host {
-        ironsmith_core::AttachmentConditionHost::Source => "this permanent".to_string(),
+        ironsmith_core::AttachmentConditionHost::Source => ironsmith_core::filter_model::this_perm().to_string(),
         ironsmith_core::AttachmentConditionHost::SourceAttachedObject => {
             "the object this is attached to".to_string()
         }
@@ -1927,7 +1963,7 @@ pub(crate) fn describe_attachment_count_structurally(
     {
         return format!(
             "{word} or more {} are attached to {host}",
-            pluralized_subject_text(attachment)
+            pluralized_counted_noun_text(attachment)
         );
     }
     // "as long as an Equipment named Bride's Gown is attached to a creature
@@ -2046,7 +2082,7 @@ fn describe_static_value_threshold_condition(
             if *count >= 1 && matches!(spec.base(), ChooseSpec::Source) =>
         {
             let count_text = number_word_u32(*count as u32).unwrap_or_else(|| count.to_string());
-            Some(format!("this permanent has {count_text} or more counters on it"))
+            Some(format!("{this_perm} has {count_text} or more counters on it", this_perm = ironsmith_core::filter_model::this_perm()))
         }
         (Value::TurnHistoryCount(ironsmith_core::TurnHistoryCount::CreaturesAttackedWith {
             player, filter, this_combat: false, attacked: None,
@@ -2355,8 +2391,19 @@ fn describe_attached_subject_static_condition(
     // not the anthem's affected set ("as long as enchanted land is a basic
     // Mountain, Goblin creatures get +0/+2").
     let attached_noun;
+    // An Aura names its object by the kind it can enchant.
+    let enchantable_noun = ironsmith_core::filter_model::enchanted_object_noun();
+    // An Equipment's object is the equipped creature, a Fortification's the
+    // fortified land (CR 301.5, 301.6).
+    let attacher_subject = match ironsmith_core::filter_model::source_self_reference("") {
+        "this Equipment" => Some("equipped creature"),
+        "this Fortification" => Some("fortified land"),
+        _ => None,
+    };
     let subject = if use_pronoun {
         "it"
+    } else if !attached_subject && let Some(attacher_subject) = attacher_subject {
+        attacher_subject
     } else if !attached_subject {
         let noun = if filter.card_types.contains(&crate::types::CardType::Creature) {
             "creature"
@@ -2367,7 +2414,7 @@ fn describe_attached_subject_static_condition(
         } else if filter.card_types.contains(&crate::types::CardType::Artifact) {
             "artifact"
         } else {
-            "permanent"
+            enchantable_noun.as_deref().unwrap_or("permanent")
         };
         attached_noun = format!("enchanted {noun}");
         attached_noun.as_str()
@@ -2422,6 +2469,16 @@ fn describe_attached_subject_static_condition(
                 "as long as {subject}{separator}{verb} {}",
                 supertype.name().to_ascii_lowercase()
             ));
+        }
+    }
+    // "as long as it's attacking" (Tahngarth's Rage): the combat state alone
+    // is a participle predicate, not a classified noun.
+    if filter.attacking {
+        let mut bare = filter.clone();
+        bare.attacking = false;
+        if bare == ObjectFilter::default() {
+            let separator = if use_pronoun && !negative { "" } else { " " };
+            return Some(format!("as long as {subject}{separator}{verb} attacking"));
         }
     }
     let descriptor = strip_article(filter.description());
@@ -2624,7 +2681,7 @@ pub(super) fn describe_static_condition(condition: &crate::ConditionExpr) -> Str
     }
     if let Some(described) = describe_attached_subject_static_condition(
         condition,
-        "the permanent this source is attached to",
+        &format!("the permanent {this_src} is attached to", this_src = ironsmith_core::filter_model::this_src()),
     ) {
         return described;
     }
@@ -2797,7 +2854,7 @@ pub(super) fn describe_static_condition(condition: &crate::ConditionExpr) -> Str
         crate::ConditionExpr::SourceIsEnchanted => {
             "as long as this creature is enchanted".to_string()
         }
-        crate::ConditionExpr::SourceIsHarnessed => "as long as this permanent is harnessed".to_string(),
+        crate::ConditionExpr::SourceIsHarnessed => format!("as long as {this_perm} is harnessed", this_perm = ironsmith_core::filter_model::this_perm()).to_string(),
         crate::ConditionExpr::SourceIsMonstrous => {
             "as long as this creature is monstrous".to_string()
         }
@@ -2937,7 +2994,7 @@ pub(super) fn describe_static_condition(condition: &crate::ConditionExpr) -> Str
                         "unless another player is the monarch".to_string()
                     }
                     crate::target::PlayerFilter::Defending => {
-                        "unless the defending player is the monarch".to_string()
+                        "unless defending player is the monarch".to_string()
                     }
                     crate::target::PlayerFilter::Attacking => {
                         "unless the attacking player is the monarch".to_string()
@@ -3091,7 +3148,7 @@ pub(super) fn describe_static_condition(condition: &crate::ConditionExpr) -> Str
                 crate::target::PlayerFilter::NotYou => "another player",
                 crate::target::PlayerFilter::Teammate => "a teammate",
                 crate::target::PlayerFilter::Active => "the active player",
-                crate::target::PlayerFilter::Defending => "the defending player",
+                crate::target::PlayerFilter::Defending => "defending player",
                 crate::target::PlayerFilter::Attacking => "the attacking player",
                 crate::target::PlayerFilter::DamagedPlayer => "the damaged player",
                 _ => "that player",
@@ -3239,9 +3296,17 @@ pub(super) fn describe_static_condition(condition: &crate::ConditionExpr) -> Str
             // "as long as its controller controls another creature"
             // (Favorable Destiny): objects other than the attached object,
             // controlled by that object's controller.
+            // "as long as its controller controls no other creatures"
+            // (Predator's Gambit): none of them.
             if ironsmith_core::semantic_audit::semantic_audit_active()
                 && let AnthemCountExpression::MatchingFilter(filter) = count
-                && matches!(comparison, Comparison::GreaterThanOrEqual(1))
+                && matches!(
+                    comparison,
+                    Comparison::GreaterThanOrEqual(1)
+                        | Comparison::LessThanOrEqual(0)
+                        | Comparison::Equal(0)
+                        | Comparison::LessThan(1)
+                )
                 && let Some(PlayerFilter::ControllerOf(ObjectRef::Tagged(attached))) =
                     &filter.controller
                 && let [constraint] = filter.tagged_constraints.as_slice()
@@ -3252,6 +3317,12 @@ pub(super) fn describe_static_condition(condition: &crate::ConditionExpr) -> Str
                 rest.controller = None;
                 rest.zone = None;
                 rest.tagged_constraints.clear();
+                if !matches!(comparison, Comparison::GreaterThanOrEqual(1)) {
+                    return format!(
+                        "as long as its controller controls no other {}",
+                        pluralized_counted_noun_text(&rest)
+                    );
+                }
                 let noun = rest.description();
                 let noun = noun
                     .strip_prefix("a ")
@@ -3304,7 +3375,7 @@ pub(super) fn describe_static_condition(condition: &crate::ConditionExpr) -> Str
                         } else {
                             format!("a {singular}")
                         };
-                        return format!("as long as there is {singular}");
+                        return format!("as long as {} {singular}", filter.existential_there_is());
                     }
                 } else if let Some(word) = number_word_u32(*n as u32) {
                     // "as long as two or more nonland permanents entered the
@@ -3323,6 +3394,17 @@ pub(super) fn describe_static_condition(condition: &crate::ConditionExpr) -> Str
                 "as long as there are {} {}",
                 comparison_display(comparison),
                 describe_anthem_count_expression(count)
+            )
+        }
+        // "as long as it's attacking or blocking" (Tromokratis): two combat
+        // roles of the source share one subject.
+        crate::ConditionExpr::Or(left, right)
+            if source_combat_role(left).zip(source_combat_role(right)).is_some_and(|(l, r)| l != r) =>
+        {
+            format!(
+                "as long as it's {} or {}",
+                source_combat_role(left).unwrap_or_default(),
+                source_combat_role(right).unwrap_or_default()
             )
         }
         crate::ConditionExpr::Or(left, right) => {
@@ -3593,7 +3675,7 @@ pub(super) fn describe_static_condition(condition: &crate::ConditionExpr) -> Str
                 "as long as that player is the monarch".to_string()
             }
             crate::target::PlayerFilter::Defending => {
-                "as long as the defending player is the monarch".to_string()
+                "as long as defending player is the monarch".to_string()
             }
             crate::target::PlayerFilter::Attacking => {
                 "as long as the attacking player is the monarch".to_string()
@@ -3638,7 +3720,7 @@ pub(super) fn describe_static_condition(condition: &crate::ConditionExpr) -> Str
                 "as long as a player this creature attacked this turn is the monarch".to_string()
             }
             crate::target::PlayerFilter::WasDealtDamageBySourceThisGame { .. } => {
-                "as long as a player this source has dealt damage to this game is the monarch"
+                format!("as long as a player {this_src} has dealt damage to this game is the monarch", this_src = ironsmith_core::filter_model::this_src())
                     .to_string()
             }
             crate::target::PlayerFilter::WasDealtCombatDamageBySourcesThisGame { .. } => {
@@ -3877,7 +3959,7 @@ fn describe_static_possessive_player(player: &crate::target::PlayerFilter) -> &'
         crate::target::PlayerFilter::NotYou => "another player's",
         crate::target::PlayerFilter::Teammate => "a teammate's",
         crate::target::PlayerFilter::Active => "the active player's",
-        crate::target::PlayerFilter::Defending => "the defending player's",
+        crate::target::PlayerFilter::Defending => "defending player's",
         crate::target::PlayerFilter::Attacking => "the attacking player's",
         crate::target::PlayerFilter::DamagedPlayer => "the damaged player's",
         _ => "that player's",
@@ -3892,7 +3974,7 @@ fn describe_static_player(player: &crate::target::PlayerFilter) -> &'static str 
         crate::target::PlayerFilter::NotYou => "another player",
         crate::target::PlayerFilter::Teammate => "a teammate",
         crate::target::PlayerFilter::Active => "the active player",
-        crate::target::PlayerFilter::Defending => "the defending player",
+        crate::target::PlayerFilter::Defending => "defending player",
         crate::target::PlayerFilter::Attacking => "the attacking player",
         crate::target::PlayerFilter::DamagedPlayer => "the damaged player",
         crate::target::PlayerFilter::EffectController => "that effect's controller",
@@ -5706,9 +5788,15 @@ impl StaticAbilityKind for SoulbondSharedBonus {
                     signed(*toughness)
                 )
             }
+            // A granted keyword is a common noun in running text ("both
+            // creatures have protection from Zombies").
             SoulbondSharedMode::Ability(ability) => format!(
                 "As long as this creature is paired with another creature, both creatures have {}",
-                ability.display()
+                if ability.is_keyword() {
+                    lowercase_first_ascii(&ability.display())
+                } else {
+                    ability.display()
+                }
             ),
             // The paired creatures' granted ability, read from its model.
             SoulbondSharedMode::ObjectAbility(ability)
@@ -6995,11 +7083,9 @@ impl StaticAbilityKind for AddCardTypesForFilter {
                 }
             })
             .collect::<Vec<_>>();
-        let types = if self.filter.set_quantifier_surface()
-            == Some(ironsmith_core::SetQuantifierSurface::Each)
-            && verb == "is"
-            && types.len() == 1
-        {
+        // "is a creature in addition to its other types": one object takes
+        // the article (Aerial Modification, Gideon Blackblade).
+        let types = if verb == "is" && types.len() == 1 {
             format!("{} {}", indefinite_article_for(&types[0]), types[0])
         } else if verb == "is" && types.len() > 1 {
             // "is an artifact creature": stacked card types on one object.
@@ -7328,7 +7414,7 @@ impl StaticAbilityKind for AddSubtypesForFilter {
             // "This land is every nonbasic land type." (Planar Nexus). The
             // card renderer maps a neutral self-reference to its type noun.
             if self.filter == ObjectFilter::source() {
-                return "this source is every nonbasic land type".to_string();
+                return format!("{this_src} is every nonbasic land type", this_src = ironsmith_core::filter_model::this_src()).to_string();
             }
             return format!("{subject} {verb} every nonbasic land type");
         }
@@ -7387,7 +7473,10 @@ impl StaticAbilityKind for AddSubtypesForFilter {
                 .next()
                 .is_some_and(|ch| ch.is_ascii_uppercase());
         let adding_creature_types = self.subtypes.iter().all(Subtype::is_creature_type);
-        let other_types = if filter_is_single_creature_type && adding_creature_types {
+        // A single object keeps "its other types"; a creature-type group
+        // keeps "their other creature types" (Sliver and tribal lords).
+        let other_types = if filter_is_single_creature_type && adding_creature_types && verb == "are"
+        {
             "other creature types"
         } else {
             "other types"
@@ -8519,9 +8608,12 @@ pub(crate) fn quote_granted_static_sentence_r5f(
         && !granted.is_keyword()
         && !body.contains('"')
         && !body.contains(ironsmith_core::semantic_audit::UNVERIFIED_MARKER_PREFIX)
+        // The granting card's own self-reference ("this Equipment") names
+        // the same source.
         && let Some(rest) = ["this permanent ", "this source ", "this object ", "this creature "]
             .iter()
             .find_map(|head| body.strip_prefix(head))
+            .or_else(|| body.strip_prefix(ironsmith_core::filter_model::this_src()).and_then(|rest| rest.strip_prefix(' ')))
         // Only a conditional self-grant is quoted; an anthem ("gets +1/+1")
         // reads as the recipient's own bonus.
         && rest.starts_with("has ")
@@ -8534,15 +8626,15 @@ pub(crate) fn quote_granted_static_sentence_r5f(
         || body.starts_with('"')
         || body.contains('"')
         || body.contains(ironsmith_core::semantic_audit::UNVERIFIED_MARKER_PREFIX)
-        || !["If ", "Enters the battlefield with ", "Other ", "Enchanted ", "Equipped "]
+        || !["If ", "Enters with ", "Other ", "Enchanted ", "Equipped "]
             .iter()
             .any(|prefix| body.starts_with(prefix))
     {
         return text;
     }
-    let body = match body.strip_prefix("Enters the battlefield with ") {
+    let body = match body.strip_prefix("Enters with ") {
         Some(rest) if creature_subject => format!("This creature enters with {rest}"),
-        Some(rest) => format!("This permanent enters with {rest}"),
+        Some(rest) => format!("{cap_this_perm} enters with {rest}", cap_this_perm = ironsmith_core::filter_model::cap_this_perm()),
         None => body.to_string(),
     };
     format!("\"{body}.\"")
@@ -8927,4 +9019,23 @@ fn affected_object_state_disjunction(
         _ => None,
     };
     Some((state(&**left)?, state(&**right)?))
+}
+
+/// The combat role a condition checks on the source, when that is all it
+/// checks: "attacking" or "blocking".
+fn source_combat_role(condition: &crate::ConditionExpr) -> Option<&'static str> {
+    match condition {
+        crate::ConditionExpr::SourceIsAttacking => Some("attacking"),
+        crate::ConditionExpr::SourceMatches(filter) if filter.attacking != filter.blocking => {
+            let mut state = filter.clone();
+            state.attacking = false;
+            state.blocking = false;
+            if state.zone == Some(crate::zone::Zone::Battlefield) {
+                state.zone = None;
+            }
+            (state == crate::target::ObjectFilter::default())
+                .then_some(if filter.blocking { "blocking" } else { "attacking" })
+        }
+        _ => None,
+    }
 }

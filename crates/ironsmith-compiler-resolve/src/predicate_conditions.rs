@@ -768,8 +768,8 @@ pub fn resolve_condition_from_predicate(
             comparison: *comparison,
             display: Some(display.clone()),
         },
-        PredicateAst::Source(SourcePredicateAst::SourcePowerAtLeast(count)) => {
-            Condition::SourcePowerAtLeast(*count)
+        PredicateAst::Source(SourcePredicateAst::SourcePowerAtLeast(count, surface)) => {
+            Condition::SourcePowerAtLeast(*count, *surface)
         }
         PredicateAst::Source(SourcePredicateAst::SourceDealtCombatDamageToPlayerThisTurn) => {
             Condition::SourceDealtCombatDamageToPlayerThisTurn

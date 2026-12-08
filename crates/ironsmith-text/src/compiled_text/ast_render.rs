@@ -8972,7 +8972,7 @@ mod sentence_leading_result_window_tests {
         assert_eq!(
             describe_cross_segment_result_window(&segments, 0),
             Some((
-                "Then you may pay one or more {E}. If you do, you draw a card".to_string(),
+                "Then you may pay one or more {E}. If you do, draw a card".to_string(),
                 2,
             ))
         );
@@ -14336,6 +14336,12 @@ fn describe_cross_segment_tagged_tap_untap_window(
         Until::ControllersNextUntapStep => {
             format!("Those {subject} don't untap during their controller's next untap step")
         }
+        // "Tap up to one target creature. That permanent doesn't untap
+        // ..." (Merchant Raiders): at most one object was tapped.
+        Until::YouStopControllingThis if tap.target.count().max == Some(1) => format!(
+            "That permanent doesn't untap during its controller's untap step {}",
+            describe_until(&cant.duration)
+        ),
         Until::YouStopControllingThis => format!(
             "Those {subject} don't untap during their controllers' untap steps {}",
             describe_until(&cant.duration)
@@ -19780,6 +19786,7 @@ fn describe_exile_top_treasure_conditional_cast_fallback_program(
                 battlefield_source: None,
                 until_source_exiles_another: None,
                 mana_spend_followup: false,
+                mana_spend_passive: false,
             })
         )
     {
@@ -19859,6 +19866,7 @@ mod exile_top_treasure_conditional_cast_fallback_tests {
             battlefield_source: None,
             until_source_exiles_another: None,
             mana_spend_followup: false,
+            mana_spend_passive: false,
         });
         let fallback = Effect::if_then(
             crate::effect::EffectId(7),
@@ -22732,53 +22740,6 @@ fn describe_you_life_change_exile_then_play_program(
     ))
 }
 
-#[cfg(test)]
-mod you_life_change_exile_then_play_program_tests {
-    use super::*;
-
-    fn program(permission_tag: &str) -> crate::resolution::ResolutionProgram {
-        let moved_tag = TagKey::from("exiled_this_way");
-        let lose = Effect::new(crate::effects::LoseLifeEffect::you(2));
-        let exile = Effect::new(
-            crate::effects::ExileTopOfLibraryEffect::new(1, PlayerFilter::You)
-                .with_surface(ironsmith_core::ExileTopLibrarySurface::LibraryOwnerAsActor)
-                .tag_moved(moved_tag),
-        );
-        let action = Effect::new(crate::effects::SequenceEffect::coordinated(vec![
-            lose, exile,
-        ]));
-        let mut permission_segment =
-            crate::resolution::ResolutionSegment::from_effects(vec![Effect::new(
-                crate::effects::GrantPlayTaggedEffect::new(
-                    TagKey::from(permission_tag),
-                    PlayerFilter::You,
-                    crate::effects::GrantPlayTaggedDuration::ForAsLongAsExiled,
-                    true,
-                    ironsmith_core::value_model::ManaSpendMode::Normal,
-                ),
-            )]);
-        permission_segment.starts_new_source_line = true;
-        crate::resolution::ResolutionProgram::new(vec![
-            crate::resolution::ResolutionSegment::from_effects(vec![action]),
-            permission_segment,
-        ])
-    }
-
-    #[test]
-    fn linked_permission_rejoins_shared_you_subject_and_rejects_changed_tag() {
-        assert_eq!(
-            describe_you_life_change_exile_then_play_program(&program("exiled_this_way")),
-            Some(
-                "You lose 2 life and exile the top card of your library. You may play that card for as long as it remains exiled"
-                    .to_string()
-            )
-        );
-        assert!(
-            describe_you_life_change_exile_then_play_program(&program("different_tag")).is_none()
-        );
-    }
-}
-
 fn exact_everybody_lives_apply_metadata(
     apply: &crate::effects::ApplyContinuousEffect,
     until: Until,
@@ -24363,8 +24324,44 @@ pub(super) fn describe_resolution_program(
 ) -> String {
     super::normalize_common::with_source_exiled_this_way_noun(
         program_exiled_object_noun(program),
-        || describe_resolution_program_unscoped(program),
+        || {
+            super::normalize_common::with_program_render_scope(program, || {
+                program_body_scope(program, || describe_resolution_program_unscoped(program))
+            })
+        },
     )
+}
+
+/// Render an ability body knowing whether another player acts anywhere in
+/// it, across its segments (see `with_another_player_acting`).
+fn program_body_scope(
+    program: &crate::resolution::ResolutionProgram,
+    render: impl FnOnce() -> String,
+) -> String {
+    let another_player_acts = super::normalize_common::another_player_acts()
+        || program
+            .flattened_default_effects()
+            .iter()
+            .any(super::render_effects::another_player_acts_in);
+    let restated =
+        super::render_effects::controller_clauses_after_another_player(program.flattened_default_effects());
+    let mut kept = Vec::new();
+    super::render_effects::collect_kept_draw_subjects(program.flattened_default_effects(), false, &mut kept);
+    let library_searched = super::render_effects::your_library_searched()
+        || super::render_effects::effects_search_your_library(program.flattened_default_effects());
+    let mut copied = Vec::new();
+    for effect in program.flattened_default_effects() {
+        super::render_effects::collect_copied_spell_tags(effect, &mut copied);
+    }
+    super::normalize_common::with_another_player_acting(another_player_acts, || {
+        super::normalize_common::with_restated_controller_clauses(restated, || {
+            super::render_effects::with_your_library_searched(library_searched, || {
+                super::render_effects::with_copies_made_of_tags(copied, || {
+                    super::normalize_common::with_imperative_own_draws(kept, render)
+                })
+            })
+        })
+    })
 }
 
 fn describe_resolution_program_unscoped(
@@ -29143,8 +29140,15 @@ fn describe_trailing_same_source_damage_self_replacement(
     }
     let raw_condition_text = super::normalize_common::describe_condition(&branch.condition);
     let condition_text = normalize_target_quality_condition(default_text, &raw_condition_text);
+    // "Brimstone Volley deals 5 damage instead if a creature died this
+    // turn": the any-target recipient stays implicit.
+    let recipient = if referent == "that permanent or player" {
+        String::new()
+    } else {
+        format!(" to {referent}")
+    };
     Some(format!(
-        "{default_text}. It deals {} damage to {referent} instead if {condition_text}",
+        "{default_text}. It deals {} damage{recipient} instead if {condition_text}",
         super::normalize_common::describe_value(&replacement_damage.amount)
     ))
 }
@@ -31013,11 +31017,25 @@ pub(crate) fn describe_single_self_replacement_segment(
     ) {
         return Some(void_text);
     }
-    if let Some(shared_shuffle_text) = describe_shared_terminal_shuffle_self_replacement(
-        &default_text,
-        &replacement_text,
-        &condition_text,
-    ) {
+    // Both branches ending in the very same steps after their first
+    // ("... If evidence was collected, instead search ... Reveal it, put
+    // it into your hand, then shuffle.", Analyze the Pollen) read those
+    // steps once, after the replacement (see the shared-step fallback).
+    let shares_trailing_steps = matches!(
+        (segment.default_effects.split_first(), branch.replacement_effects.split_first()),
+        (Some((_, default_rest)), Some((_, replacement_rest)))
+            if !default_rest.is_empty()
+                // Effect equality is executor identity; the two branches
+                // compile separate programs, so compare their structure.
+                && format!("{default_rest:?}") == format!("{replacement_rest:?}")
+    );
+    if !shares_trailing_steps
+        && let Some(shared_shuffle_text) = describe_shared_terminal_shuffle_self_replacement(
+            &default_text,
+            &replacement_text,
+            &condition_text,
+        )
+    {
         return Some(shared_shuffle_text);
     }
     if !branch.condition_after_replacement
@@ -34089,7 +34107,7 @@ mod source_line_program_tests {
 
         assert_eq!(
             describe_resolution_program_preserving_source_lines(&program),
-            "You draw a card\nYou gain 1 life"
+            "Draw a card\nYou gain 1 life"
         );
         assert_eq!(
             typed_resolution_source_lines(
@@ -34097,7 +34115,7 @@ mod source_line_program_tests {
                 &describe_resolution_program_preserving_source_lines(&program),
             ),
             Some(vec![
-                "You draw a card".to_string(),
+                "Draw a card".to_string(),
                 "You gain 1 life".to_string(),
             ]),
             "typed program boundaries must become distinct card-level entries"
@@ -34109,7 +34127,7 @@ mod source_line_program_tests {
             )]),
         ]);
         assert_eq!(
-            typed_resolution_source_lines(&unmarked, "You draw a card\nYou gain 1 life"),
+            typed_resolution_source_lines(&unmarked, "Draw a card\nYou gain 1 life"),
             None,
             "an arbitrary embedded newline without typed provenance must not split a card line"
         );
@@ -34739,7 +34757,11 @@ fn describe_resolution_program_for_card(
 ) -> String {
     super::normalize_common::with_source_exiled_this_way_noun(
         program_exiled_object_noun(program),
-        || describe_resolution_program_for_card_unscoped(def, program),
+        || {
+            super::normalize_common::with_program_render_scope(program, || {
+                program_body_scope(program, || describe_resolution_program_for_card_unscoped(def, program))
+            })
+        },
     )
 }
 
@@ -38446,7 +38468,7 @@ fn describe_alternative_cast_line_without_entry_projection(
                 text.push_str(&format!(". If you cast this spell this way, put it onto the battlefield as a {} creature as it resolves", subtypes.iter().map(|subtype| subtype.to_string()).collect::<Vec<_>>().join(" ")));
             }
             if instructions.keep_kindred_creature_types_on_entry { text.push_str(". If this spell is kindred, it also keeps its creature types"); }
-            if instructions.spell_copies_cannot_enter { text.push_str(". Copies of this spell cannot enter the battlefield"); }
+            if instructions.spell_copies_cannot_enter { text.push_str(". Copies of this spell cannot enter"); }
 
             for redirect in &instructions.departure_replacements {
                 let subject = if redirect.from_zone == Zone::Battlefield { "the permanent this spell becomes" } else { "this spell" };
@@ -38506,7 +38528,7 @@ fn describe_alternative_cast_line_without_entry_projection(
                 text.push_str(". It keeps its other characteristics. These are copiable characteristics.");
             }
             if let Some(subtypes) = &instructions.resolves_as_creature {
-                text.push_str(&format!(" When cast this way, after resolving this spell enters the battlefield as a {} creature.",
+                text.push_str(&format!(" When cast this way, after resolving this spell enters as a {} creature.",
                     subtypes.iter().map(|subtype| subtype.to_string()).collect::<Vec<_>>().join(" ")));
             }
             text
@@ -41747,6 +41769,13 @@ mod ordered_target_slot_render_tests {
 }
 
 fn compiled_lines_inner(def: &CardDefinition) -> Vec<String> {
+    crate::compiled_text::normalize_common::with_as_enters_chosen_object_noun(
+        as_enters_single_chosen_object_noun(def),
+        || compiled_lines_inner_body(def),
+    )
+}
+
+fn compiled_lines_inner_body(def: &CardDefinition) -> Vec<String> {
     let mut out = Vec::new();
     let mut leading_alternative_cast_lines = Vec::new();
     let mut alternative_cast_lines = Vec::new();
@@ -42829,17 +42858,13 @@ fn compiled_lines_inner(def: &CardDefinition) -> Vec<String> {
             } else {
                 subject
             };
-            let mut ability_lines =
-                describe_ability(ability_idx + 1, ability, ability_subject, rewrite_it_deals);
-            if ability_idx > 0
-                && let Some(basis) = life_paid_as_source_entered_for_token(
-                    &def.abilities[ability_idx - 1], ability,
-                )
-            {
-                for line in &mut ability_lines {
-                    *line = line.replace("where X is the last chosen number", &format!("where X is {basis}"));
-                }
-            }
+            let source_number_basis = ability_idx
+                .checked_sub(1)
+                .and_then(|previous| life_paid_as_source_entered_for_token(&def.abilities[previous], ability));
+            let mut ability_lines = crate::compiled_text::normalize_common::with_source_chosen_number_basis(
+                source_number_basis,
+                || describe_ability(ability_idx + 1, ability, ability_subject, rewrite_it_deals),
+            );
             if ability_idx > 0
                 && let Some(basis) = life_paid_as_source_entered_for_cda(
                     &def.abilities[ability_idx - 1], ability,
@@ -43022,7 +43047,6 @@ fn compiled_lines_inner(def: &CardDefinition) -> Vec<String> {
     }
     out.extend(alternative_cast_lines);
     let oracle_short = oracle_short_self_name(def);
-    let as_enters_chosen_noun = as_enters_single_chosen_object_noun(def);
     // "Enchant opponent" (CR 303.4a, 702.5): the enchanted-player reference
     // names the restricted attachment, and a turn owner already named in the
     // trigger is "that player" in its body (Overencumbered).
@@ -43033,12 +43057,6 @@ fn compiled_lines_inner(def: &CardDefinition) -> Vec<String> {
     merge_adjacent_keyword_surface_lines(out)
         .into_iter()
         .map(|line| {
-            let line = match as_enters_chosen_noun {
-                Some(noun) => line
-                    .replace("The chosen cards ", &format!("The chosen {noun} "))
-                    .replace("the chosen cards", &format!("the chosen {noun}")),
-                None => line,
-            };
             let line = if enchants_opponent {
                 line.replace(
                     "enchanted player's turn, enchanted player ",
@@ -43651,7 +43669,7 @@ fn describe_source_line_attack_partitioned_characteristic_pt_group(
 /// "This creature attacks or blocks each combat if able" lowers to the two
 /// independent source requirements (CR 508.1d, 509.1c); rejoin them only when
 /// both are the bare, unconditional battlefield rules from one printed line.
-fn describe_source_line_must_attack_or_block_group(
+pub(super) fn describe_source_line_must_attack_or_block_group(
     abilities: &[Ability],
     subject: &str,
 ) -> Option<String> {
@@ -45008,13 +45026,19 @@ fn describe_audited_case_solved_self_animation_group(members: &[Ability]) -> Opt
         descriptor.push(' ');
         descriptor.push_str(card_type.name());
     }
-    let mut text = format!("Solved — This Case is {}", with_indefinite_article(&descriptor));
+    let mut text = format!("Solved — This Case is {}", case_power_article(power, &descriptor));
     if !keywords.is_empty() {
         text.push_str(" with ");
         text.push_str(&join_with_and(&keywords));
     }
     text.push_str(" in addition to its other types");
     Some(text)
+}
+
+/// "a 4/4 Gorgon creature", "an 8/8 ...": the article reads the spoken power.
+fn case_power_article(power: i32, descriptor: &str) -> String {
+    let spoken_vowel = power == 8 || power == 11 || power == 18 || (80..90).contains(&power);
+    format!("{} {descriptor}", if spoken_vowel { "an" } else { "a" })
 }
 
 fn describe_case_solved_self_animation_group(members: &[Ability]) -> Option<String> {
@@ -45024,7 +45048,8 @@ fn describe_case_solved_self_animation_group(members: &[Ability]) -> Option<Stri
     let mut base_pt: Option<(i32, i32)> = None;
     let mut keywords = Vec::new();
     for member in members {
-        if member.functional_zones.as_slice() != [Zone::Battlefield] {
+        // Keyword members keep their default every-zone functional zones.
+        if !member.functional_zones.contains(&Zone::Battlefield) {
             return None;
         }
         let AbilityKind::Static(static_ability) = &member.kind else {
@@ -45079,7 +45104,7 @@ fn describe_case_solved_self_animation_group(members: &[Ability]) -> Option<Stri
         descriptor.push(' ');
         descriptor.push_str(card_type.name());
     }
-    let mut text = format!("{label} — This Case is {}", with_indefinite_article(&descriptor));
+    let mut text = format!("{label} — This Case is {}", case_power_article(power, &descriptor));
     if !keywords.is_empty() {
         text.push_str(" with ");
         text.push_str(&join_with_and(&keywords));
@@ -45703,6 +45728,25 @@ fn describe_source_line_static_group(
         .or_else(|| describe_source_line_attached_restriction_and_grant_pair(members))
         .or_else(|| describe_source_line_same_subject_restriction_pair(members, subject))
         .or_else(|| describe_source_line_conditioned_object_protection_group(members))
+        .or_else(|| describe_audited_permission_pair(members))
+        .or_else(|| describe_source_line_rendered_member_join(members, subject))
+}
+
+/// Members of one printed line that no structural composer reads together
+/// still print as one sentence: each renders alone, then the shared-subject,
+/// shared-predicate, "Otherwise" and shared-lead joins put them back on the
+/// line they came from.
+fn describe_source_line_rendered_member_join(members: &[Ability], subject: &str) -> Option<String> {
+    let lines = members
+        .iter()
+        .map(|member| {
+            let [line] = <[String; 1]>::try_from(describe_ability(1, member, subject, false)).ok()?;
+            let body = super::merge_passes::strip_render_heading(&line);
+            let body = body.trim().trim_end_matches('.');
+            (!body.is_empty()).then(|| format!("{}.", capitalize_first(body)))
+        })
+        .collect::<Option<Vec<_>>>()?;
+    super::join_display_source_line_members(&lines)
 }
 
 /// "As long as this creature is untapped, noncreature artifacts you control

@@ -3707,6 +3707,14 @@ impl StaticAbilityKind for ConditionalAttackRequirement {
                 required = "all creatures that opponent controls".to_string();
             }
         }
+        // The source itself joins the attack it watches: "this creature
+        // also attacks if able" (Ekundu Cyclops).
+        if self.required.source {
+            return format!(
+                "If {} attacks, {required} also attacks if able",
+                self.trigger.description()
+            );
+        }
         format!(
             "If {} attacks, {} attack if able",
             self.trigger.description(),

@@ -234,6 +234,146 @@ pub(in crate::compiled_text) fn structural_unwrap_render_wrappers(effect: &Effec
     effect
 }
 
+/// [`implied_controller_clause_leaf`] of the first clause of `effects` that
+/// renders, past the silent bookkeeping that tags the trigger's objects.
+pub(in crate::compiled_text) fn leading_controller_clause_leaf(effects: &[Effect]) -> Option<usize> {
+    leading_clause_leaf(effects, !opening_draw_coordinates_with_your_clause(effects))
+}
+
+/// "You draw two cards and you lose 1 life" (Blood Scrivener): a draw
+/// coordinated with a following life loss of yours keeps its stated subject.
+fn opening_draw_coordinates_with_your_clause(effects: &[Effect]) -> bool {
+    let visible = effects
+        .iter()
+        .map(structural_unwrap_render_wrappers)
+        .collect::<Vec<_>>();
+    let [first, second, ..] = visible.as_slice() else {
+        return false;
+    };
+    first
+        .downcast_ref::<crate::effects::DrawCardsEffect>()
+        .is_some_and(|draw| draw.player == PlayerFilter::You)
+        && second
+            .downcast_ref::<crate::effects::LoseLifeEffect>()
+            .is_some_and(|lose| lose.player == ChooseSpec::Player(PlayerFilter::You))
+}
+
+/// [`leading_controller_clause_leaf`] of a consequence of your own action
+/// ("If it's a creature card, draw a card", "Then draw X cards"): there a
+/// draw of yours continues the instruction too, while an ability body's
+/// opening draw keeps the subject its other readers expect.
+pub(in crate::compiled_text) fn leading_controller_consequence_leaf(effects: &[Effect]) -> Option<usize> {
+    leading_clause_leaf(effects, true)
+}
+
+/// The opening draw of yours in `effects` that only a consequence reading
+/// makes imperative ("Then draw a card"): after another player's choice the
+/// draw keeps its stated subject ("If they don't, you draw a card" — Rakdos,
+/// Patron of Chaos).
+pub(in crate::compiled_text) fn leading_draw_clause_leaf(effects: &[Effect]) -> Option<usize> {
+    let leaf = leading_clause_leaf(effects, true)?;
+    (leading_clause_leaf(effects, false) != Some(leaf)).then_some(leaf)
+}
+
+fn leading_clause_leaf(effects: &[Effect], draws: bool) -> Option<usize> {
+    let first = effects.iter().find(|effect| {
+        let effect = structural_unwrap_render_wrappers(effect);
+        effect.downcast_ref::<crate::effects::TagTriggeringSourceEffect>().is_none()
+            && effect.downcast_ref::<crate::effects::TagTriggeringObjectEffect>().is_none()
+            && effect.downcast_ref::<crate::effects::TagTriggeringDamageTargetEffect>().is_none()
+            && effect.downcast_ref::<crate::effects::TagTriggeringAttackerEffect>().is_none()
+            && effect.downcast_ref::<crate::effects::TagTriggeringBlockersEffect>().is_none()
+            && effect.downcast_ref::<crate::effects::TagAttachedToSourceEffect>().is_none()
+            && effect.downcast_ref::<crate::effects::TagLastDamageSourceEffect>().is_none()
+    })?;
+    clause_leaf(first, draws)
+}
+
+/// The effect struct whose clause, opening an instruction of the ability's
+/// controller, reads in the imperative: your own choice, discard or
+/// sacrifice ("Choose a color", "discard a card unless ..."). Its address
+/// keys [`with_implied_controller_clause`].
+pub(in crate::compiled_text) fn implied_controller_clause_leaf(effect: &Effect) -> Option<usize> {
+    clause_leaf(effect, false)
+}
+
+fn clause_leaf(effect: &Effect, draws: bool) -> Option<usize> {
+    let effect = structural_unwrap_render_wrappers(effect);
+    if let Some(conditional) = effect.downcast_ref::<crate::effects::ConditionalEffect>() {
+        if conditional.surface != ironsmith_core::ConditionalSurface::TrailingUnless {
+            return None;
+        }
+        return leading_clause_leaf(&conditional.if_true, draws);
+    }
+    if let Some(unless) = effect.downcast_ref::<crate::effects::UnlessActionEffect>() {
+        // "Target opponent may sacrifice two nonland permanents. If they
+        // don't, you draw two cards" (Rakdos, Patron of Chaos): your clause
+        // follows another player's choice, so its subject stays stated.
+        if unless.player != PlayerFilter::You {
+            return None;
+        }
+        return leading_clause_leaf(&unless.effects, draws);
+    }
+    if let Some(unless) = effect.downcast_ref::<crate::effects::UnlessPaysEffect>() {
+        return leading_clause_leaf(&unless.effects, draws);
+    }
+    // A sequence opens with its first clause; a coordinated list of three or
+    // more of your actions shares one stated subject instead ("you draw
+    // three cards, gain 6 life, and create ...").
+    if let Some(sequence) = effect.downcast_ref::<crate::effects::SequenceEffect>() {
+        if sequence.effects.len() > 2
+            && matches!(
+                sequence.surface,
+                ironsmith_core::SequenceSurface::Coordinated
+                    | ironsmith_core::SequenceSurface::CoordinatedLeadingDuration
+                    | ironsmith_core::SequenceSurface::ResultConjunction { .. }
+            )
+        {
+            return None;
+        }
+        return leading_clause_leaf(&sequence.effects, draws);
+    }
+    // "For each opponent, choose an artifact or land that player controls".
+    if let Some(for_players) = effect.downcast_ref::<crate::effects::ForPlayersEffect>() {
+        return leading_clause_leaf(&for_players.effects, draws);
+    }
+    if let Some(repeat) = effect.downcast_ref::<crate::effects::RepeatEffectsEffect>() {
+        return leading_clause_leaf(&repeat.effects, draws);
+    }
+    let yours = |player: &PlayerFilter| *player == PlayerFilter::You;
+    let opens_your_clause = effect
+        .downcast_ref::<crate::effects::DrawCardsEffect>()
+        .is_some_and(|draw| draws && yours(&draw.player))
+        || effect
+            .downcast_ref::<crate::effects::DiscardEffect>()
+        .is_some_and(|discard| yours(&discard.player))
+        || effect
+            .downcast_ref::<crate::effects::DiscardHandEffect>()
+            .is_some_and(|discard| yours(&discard.player))
+        || effect
+            .downcast_ref::<crate::effects::ChooseObjectsEffect>()
+            .is_some_and(|choose| yours(&choose.chooser) && !choose.is_search)
+        || effect
+            .downcast_ref::<crate::effects::ChooseColorEffect>()
+            .is_some_and(|choose| yours(&choose.chooser))
+        || effect
+            .downcast_ref::<crate::effects::ChooseLandTypeEffect>()
+            .is_some_and(|choose| yours(&choose.chooser))
+        || effect
+            .downcast_ref::<crate::effects::ChooseCardTypeEffect>()
+            .is_some_and(|choose| yours(&choose.chooser))
+        || effect
+            .downcast_ref::<crate::effects::ChooseCreatureTypeEffect>()
+            .is_some_and(|choose| yours(&choose.chooser))
+        || effect
+            .downcast_ref::<crate::effects::ChooseNumberEffect>()
+            .is_some_and(|choose| yours(&choose.chooser))
+        || effect
+            .downcast_ref::<crate::effects::ChooseNamedOptionEffect>()
+            .is_some_and(|choose| yours(&choose.chooser));
+    opens_your_clause.then(|| std::sync::Arc::as_ptr(&effect.0) as *const () as usize)
+}
+
 fn target_player_zone_filter_view(filter: &ObjectFilter) -> Option<(Zone, PlayerFilter)> {
     let mut stripped = filter.clone();
     let zone = stripped.zone.take()?;
@@ -875,7 +1015,17 @@ pub(super) fn describe_choose_kept_then_sacrifice_all_but(effects: &[Effect]) ->
     objects.controller = None;
     objects.zone = None;
     let noun = pluralize_noun_phrase(strip_indefinite_article(&objects.description()));
-    let count = describe_value(count_value).replace("that much", "that many");
+    // The kept count reads as a back-reference to the number the player
+    // chose ("all but that many permanents").
+    let count = if matches!(
+        count_value.unhinted(),
+        Value::PriorEffectMetric { query, .. } | Value::PendingPriorEffectMetric(query)
+            if query.action == Some(crate::effect::PriorEffectAction::ChosenNumber)
+    ) {
+        "that many".to_string()
+    } else {
+        describe_value(count_value).replace("that much", "that many")
+    };
     let subject = describe_player_filter(&choose.chooser);
     let (sacrifices, possessive) = if subject == "you" {
         ("sacrifice", "your")
@@ -4153,6 +4303,7 @@ pub(crate) fn describe_target_opponent_repeat_draw_exchange(effects: &[Effect]) 
         || self_draw.result_label.is_some()
     { return None; }
     let self_draw = describe_choose_number_then_draw_that_many(&self_draw.effects)?;
+    let self_draw = if self_draw.starts_with("draw up to ") { format!("you {self_draw}") } else { self_draw };
     if !self_draw.starts_with("you draw up to ") { return None; }
     let amount = small_number_word(u32::try_from(opponent_count).ok()?).unwrap_or_else(|| opponent_count.to_string());
     let noun = if opponent_count == 1 { "card" } else { "cards" };
@@ -4200,11 +4351,10 @@ pub(crate) fn describe_choose_number_then_draw_that_many(effects: &[Effect]) -> 
     {
         return None;
     }
-    let player = describe_player_filter(&draw.player);
-    let verb = player_verb(&player, "draw", "draws");
+    let lead = player_clause_lead(draw, &draw.player, "draw", "draws");
     let count = small_number_word(max).unwrap_or_else(|| max.to_string());
     let noun = if max == 1 { "card" } else { "cards" };
-    Some(format!("{player} {verb} up to {count} {noun}"))
+    Some(format!("{lead} up to {count} {noun}"))
 }
 
 /// "deals 3 damage to each creature and each player": one source's same
@@ -6223,8 +6373,11 @@ fn describe_look_hand_optional_exile_persistent_play_tax(effects: &[Effect]) -> 
         }
     }
 
-    let [look_effect, may_effect, permission_effect, tax_effect] = effects else {
-        return None;
+    // The tax is its own grant, or the permission's own spell cost increase.
+    let (look_effect, may_effect, permission_effect, tax_effect) = match effects {
+        [look, may, permission, tax] => (look, may, permission, Some(tax)),
+        [look, may, permission] => (look, may, permission, None),
+        _ => return None,
     };
     let look = look_effect.downcast_ref::<crate::effects::LookAtHandEffect>()?;
     if look.reveal || !is_target_opponent_spec(&look.target) {
@@ -6286,25 +6439,31 @@ fn describe_look_hand_optional_exile_persistent_play_tax(effects: &[Effect]) -> 
         return None;
     }
 
-    let tax = tax_effect.downcast_ref::<crate::effects::GrantEffect>()?;
-    if tax.duration != crate::grant::GrantDuration::Forever
-        || !matches!(&tax.target, ChooseSpec::Tagged(tag) if tag == &exile_tag)
-    {
-        return None;
-    }
-    let crate::grant::Grantable::Ability(ability) = &tax.grantable else {
-        return None;
+    let increase = match tax_effect {
+        Some(tax_effect) => {
+            let tax = tax_effect.downcast_ref::<crate::effects::GrantEffect>()?;
+            if tax.duration != crate::grant::GrantDuration::Forever
+                || !matches!(&tax.target, ChooseSpec::Tagged(tag) if tag == &exile_tag)
+                || permission.spell_cost_increase.is_some()
+            {
+                return None;
+            }
+            let crate::grant::Grantable::Ability(ability) = &tax.grantable else {
+                return None;
+            };
+            let cost_increase = ability.cost_increase_mana_cost()?;
+            if cost_increase.filter.stack_kind != Some(crate::filter::StackObjectKind::Spell)
+                || cost_increase.filter.cast_by.is_some()
+            {
+                return None;
+            }
+            cost_increase.increase.to_oracle()
+        }
+        None => permission.spell_cost_increase.as_ref()?.to_oracle(),
     };
-    let cost_increase = ability.cost_increase_mana_cost()?;
-    if cost_increase.filter.stack_kind != Some(crate::filter::StackObjectKind::Spell)
-        || cost_increase.filter.cast_by.is_some()
-    {
-        return None;
-    }
 
     Some(format!(
-        "Look at target opponent's hand. You may exile a nonland card from it. For as long as that card remains exiled, its owner may play it. A spell cast this way costs {} more to cast",
-        cost_increase.increase.to_oracle()
+        "Look at target opponent's hand. You may exile a nonland card from it. For as long as that card remains exiled, its owner may play it. A spell cast this way costs {increase} more to cast"
     ))
 }
 
@@ -11862,7 +12021,8 @@ mod structural_return_as_aura_tests {
 
         let mut changed_return = effects.clone();
         let mut returned = structural_unwrap_render_wrappers(&changed_return[1])
-            .downcast_ref::<crate::effects::MoveToZoneEffect>().and_then(crate::effect_text_shared::GraveyardReturn::from_move)
+            .downcast_ref::<crate::effects::MoveToZoneEffect>()
+            .filter(|returned| returned.is_graveyard_return())
             .expect("the second effect should return the triggering object")
             .clone();
         returned.target = ChooseSpec::Tagged(TagKey::from("different_object"));
@@ -11893,7 +12053,8 @@ mod structural_return_as_aura_tests {
             .clone();
         let mut returned = tagged
             .effect
-            .downcast_ref::<crate::effects::MoveToZoneEffect>().and_then(crate::effect_text_shared::GraveyardReturn::from_move)
+            .downcast_ref::<crate::effects::MoveToZoneEffect>()
+            .filter(|returned| returned.is_graveyard_return())
             .unwrap()
             .clone();
         returned.as_aura.as_mut().unwrap().attachment_filter.zone = Some(Zone::Graveyard);
@@ -16530,6 +16691,80 @@ fn describe_draw_for_each_player_who_drew(effects: &[Effect]) -> Option<String> 
     })
 }
 
+/// "You may mill that many cards. Put any number of land cards from among
+/// them onto the battlefield tapped." (Rampant Frogantua): a choice from the
+/// cards a prior mill tagged, each put onto the battlefield, reads as one
+/// "from among them" put.
+fn describe_milled_choice_put_onto_battlefield(effects: &[Effect]) -> Option<String> {
+    let [prefix @ .., choose_effect, iteration] = effects else {
+        return None;
+    };
+    let choose = structural_unwrap_render_wrappers(choose_effect)
+        .downcast_ref::<crate::effects::ChooseObjectsEffect>()?;
+    if !choose.count.is_any_number() || choose.count_value.is_some() || choose.aggregate_constraint.is_some() {
+        return None;
+    }
+    let [constraint] = choose.filter.tagged_constraints.as_slice() else {
+        return None;
+    };
+    if constraint.relation != crate::target::TaggedOpbjectRelation::IsTaggedObject
+        || this_way_action_from_tag(&constraint.tag) != Some("milled")
+    {
+        return None;
+    }
+    // The milled set is tagged by an earlier effect of this same list.
+    let milled_here = prefix.iter().any(|effect| {
+        let effect = structural_unwrap_render_wrappers(effect);
+        let tagged_in = |effect: &Effect| {
+            effect
+                .downcast_ref::<crate::effects::TaggedEffect>()
+                .is_some_and(|tagged| {
+                    tagged.tag == constraint.tag
+                        && tagged.effect.downcast_ref::<crate::effects::MillEffect>().is_some()
+                })
+        };
+        tagged_in(effect)
+            || effect
+                .downcast_ref::<crate::effects::MayEffect>()
+                .is_some_and(|may| may.effects.iter().any(|inner| tagged_in(inner)))
+    });
+    if !milled_here {
+        return None;
+    }
+    let for_each = structural_unwrap_render_wrappers(iteration)
+        .downcast_ref::<crate::effects::ForEachTaggedEffect>()?;
+    if for_each.tag != choose.tag {
+        return None;
+    }
+    let [move_effect] = for_each.effects.as_slice() else {
+        return None;
+    };
+    let moved = structural_unwrap_render_wrappers(move_effect)
+        .downcast_ref::<crate::effects::MoveToZoneEffect>()
+        .filter(crate::effect_text_shared::is_plain_move)?;
+    if moved.zone != Zone::Battlefield
+        || !matches!(moved.target.base(), ChooseSpec::Iterated)
+        || moved.enters_attacking
+        || !moved.enters_with_counters.is_empty()
+        || !matches!(moved.battlefield_controller, crate::effects::BattlefieldController::Preserve)
+    {
+        return None;
+    }
+    let mut cards = choose.filter.clone();
+    cards.zone = None;
+    cards.tagged_constraints.clear();
+    let cards = pluralize_noun_phrase(strip_indefinite_article(&cards.description()));
+    let head = describe_effect_list(prefix);
+    let head = head.trim().trim_end_matches('.');
+    if head.is_empty() {
+        return None;
+    }
+    let tapped = if moved.enters_tapped { " tapped" } else { "" };
+    Some(format!(
+        "{head}. Put any number of {cards} from among them onto the battlefield{tapped}"
+    ))
+}
+
 /// "For each of X target permanents, create X tokens that are copies of that
 /// permanent": a target declaration whose tagged result is immediately
 /// iterated reads as one per-target instruction, not a separate "Choose"
@@ -20279,8 +20514,404 @@ pub(crate) fn describe_you_and_assisting_player_each_draw(effects: &[Effect]) ->
 }
 
 pub(crate) fn describe_effect_list(effects: &[Effect]) -> String {
+    // An ability body opens the controller's instructions: its first
+    // clause of yours reads in the imperative.
+    if effect_render_depth() != 0 || controller_subject_stated() {
+        return describe_effect_list_body(effects);
+    }
+    let leaf = leading_controller_clause_leaf(effects);
+    let another_player_acts = another_player_acts() || effects.iter().any(another_player_acts_in);
+    let mut kept = Vec::new();
+    collect_kept_draw_subjects(effects, true, &mut kept);
+    let library_searched = your_library_searched() || effects_search_your_library(effects);
+    with_another_player_acting(another_player_acts, || {
+        with_imperative_own_draws(kept, || {
+            with_your_library_searched(library_searched, || {
+                with_implied_controller_clause(leaf, || describe_effect_list_body(effects))
+            })
+        })
+    })
+}
+
+/// The draws of yours that keep their stated subject in an ability body (see
+/// [`with_imperative_own_draws`]):
+/// - a draw coordinated with a following life loss, token or life-and-token
+///   series of yours ("you draw a card and you lose 1 life", "you draw three
+///   cards, gain 6 life, and create three Bat tokens");
+/// - a draw coordinated in one sentence after another player or object acts
+///   ("this creature deals 1 damage to you and you draw a card"), or in a
+///   following "Then" sentence ("Each player discards a card. Then you draw
+///   ..."). A separate sentence reads in the imperative ("Target player mills
+///   two cards. Draw a card.");
+/// - a draw another player decides on ("defending player may have you draw a
+///   card", "unless any opponent has you draw a card").
+///
+/// `one_clause` says the top-level list renders as one clause (a
+/// replacement's "instead you draw two cards and you lose 1 life"), not as a
+/// program's separate sentences.
+pub(in crate::compiled_text) fn collect_kept_draw_subjects(
+    effects: &[Effect],
+    one_clause: bool,
+    kept: &mut Vec<usize>,
+) {
+    // A conditional draw keeps its subject where another player acts in the
+    // ability ("Target opponent draws a card. ... If this is the second time
+    // ..., you draw two cards"); elsewhere it reads "If ..., draw a card".
+    let others_act = another_player_acts() || effects.iter().any(another_player_acts_in);
+    collect_kept_draws(effects, false, one_clause, false, false, others_act, &mut Vec::new(), kept);
+}
+
+/// [`collect_kept_draw_subjects`] of one effect list: `coordinated` says its
+/// members share one sentence, `acted` whether another player or object acted
+/// earlier in that sentence, `decided` whether another player decides it.
+/// Returns whether another player or object acts in the list.
+///
+/// `others` collects the ids of results another player produced: a draw
+/// counted from one keeps its subject ("Each other player discards a card.
+/// You draw a card for each card discarded this way").
+fn collect_kept_draws(
+    effects: &[Effect],
+    coordinated: bool,
+    one_clause: bool,
+    acted: bool,
+    decided: bool,
+    others_act: bool,
+    others: &mut Vec<crate::effect::EffectId>,
+    kept: &mut Vec<usize>,
+) -> bool {
+    let mut acted = acted;
+    let mut any_acted = false;
+    let mut players_acted = false;
+    for (index, effect) in effects.iter().enumerate() {
+        let unwrapped = structural_unwrap_render_wrappers(effect);
+        let sequence = unwrapped.downcast_ref::<crate::effects::SequenceEffect>();
+        // A new sentence starts afresh, except one led by "Then", which
+        // continues after any earlier action of another player ("Each player
+        // chooses ... Return ... Then you draw a card for each opponent
+        // who ...", Consuming Tide), but not after an object's action ("...
+        // to each opponent. Then draw cards", Wick, the Whorled Mind). A
+        // list's first member continues the
+        // sentence its parent opened.
+        if !coordinated && index > 0 {
+            if sequence.is_some_and(|sequence| {
+                sequence.surface == ironsmith_core::SequenceSurface::SentenceLeadingThen
+            }) {
+                acted = players_acted;
+            } else {
+                acted = false;
+            }
+        }
+        if let Some(draw) = unwrapped.downcast_ref::<crate::effects::DrawCardsEffect>() {
+            let next = effects.get(index + 1).map(structural_unwrap_render_wrappers);
+            let after_next = effects.get(index + 2).map(structural_unwrap_render_wrappers);
+            let creates = |effect: Option<&Effect>| {
+                effect.is_some_and(|effect| {
+                    effect.downcast_ref::<crate::effects::CreateTokenEffect>().is_some()
+                })
+            };
+            let series = (coordinated || one_clause) && next.is_some_and(|next| {
+                next.downcast_ref::<crate::effects::LoseLifeEffect>()
+                    .is_some_and(|lose| lose.player == ChooseSpec::Player(PlayerFilter::You))
+            }) || coordinated && creates(next)
+                || coordinated
+                    && next.is_some_and(|next| {
+                        next.downcast_ref::<crate::effects::GainLifeEffect>().is_some()
+                    })
+                    && creates(after_next);
+            let counts_others = match draw.count.unhinted() {
+                Value::EffectMetric { effect_id, .. } | Value::EffectValue(effect_id) => {
+                    others.contains(effect_id)
+                }
+                _ => false,
+            };
+            if draw.player == PlayerFilter::You && (series || acted || decided || counts_others) {
+                kept.push(std::sync::Arc::as_ptr(&unwrapped.0) as *const () as usize);
+            }
+            if draw.player != PlayerFilter::You {
+                acted = true;
+                any_acted = true;
+            }
+            continue;
+        }
+        let decided_here = decided
+            || unwrapped
+                .downcast_ref::<crate::effects::MayEffect>()
+                .is_some_and(|may| !matches!(may.decider, None | Some(PlayerFilter::You)))
+            || unwrapped
+                .downcast_ref::<crate::effects::UnlessActionEffect>()
+                .is_some_and(|unless| unless.player != PlayerFilter::You);
+        let child_coordinated = match sequence {
+            Some(sequence) => !matches!(
+                sequence.surface,
+                ironsmith_core::SequenceSurface::Sequential
+                    | ironsmith_core::SequenceSurface::SentenceLeadingThen
+            ),
+            // Branches and modes are separate clauses.
+            None => false,
+        };
+        // "If it was a creature card, you gain 3 life. Otherwise, you draw a
+        // card" (Cling to Dust): the alternative mirrors the stated branch.
+        if let Some(conditional) = unwrapped.downcast_ref::<crate::effects::ConditionalEffect>()
+            && !conditional.if_true.is_empty()
+            && let Some(first) = conditional.if_false.first()
+            && let first = structural_unwrap_render_wrappers(first)
+            && first
+                .downcast_ref::<crate::effects::DrawCardsEffect>()
+                .is_some_and(|draw| draw.player == PlayerFilter::You)
+        {
+            kept.push(std::sync::Arc::as_ptr(&first.0) as *const () as usize);
+        }
+        if others_act {
+            let branches: Vec<&[Effect]> =
+                if let Some(conditional) = unwrapped.downcast_ref::<crate::effects::ConditionalEffect>() {
+                    vec![&conditional.if_true, &conditional.if_false]
+                } else if let Some(gate) = unwrapped.downcast_ref::<crate::effects::IfEffect>() {
+                    vec![&gate.then, &gate.else_]
+                } else {
+                    Vec::new()
+                };
+            for branch in branches {
+                if let Some(first) = branch.first()
+                    && let first = structural_unwrap_render_wrappers(first)
+                    && first
+                        .downcast_ref::<crate::effects::DrawCardsEffect>()
+                        .is_some_and(|draw| draw.player == PlayerFilter::You)
+                {
+                    kept.push(std::sync::Arc::as_ptr(&first.0) as *const () as usize);
+                }
+            }
+        }
+        // A per-player loop restates its own subject ("for each opponent
+        // who ..., draw a card").
+        // A loop led by its draw ("Then you draw a card for each opponent
+        // who ...", Consuming Tide) is the sentence's own clause instead.
+        let loop_body = unwrapped
+            .downcast_ref::<crate::effects::ForPlayersEffect>()
+            .is_some_and(|for_players| !draw_led_player_loop(for_players));
+        let mut children = Vec::new();
+        unwrapped.visit_child_effects(&mut |child| children.push(child.clone()));
+        let child_acted = collect_kept_draws(
+            &children,
+            child_coordinated,
+            false,
+            acted && !loop_body,
+            decided_here,
+            // Inside the loop the other player's action folds into "who
+            // didn't discard ...", so a conditional draw stays imperative
+            // (Hollow Marauder, Voice of Many).
+            others_act && !loop_body,
+            others,
+            kept,
+        );
+        if another_player_acts_in(effect) || other_players_choose(unwrapped) {
+            players_acted = true;
+        }
+        if child_acted || another_player_acts_in(effect) || another_actor_acts(unwrapped) {
+            acted = true;
+            any_acted = true;
+            if let Some(with_id) = effect.downcast_ref::<crate::effects::WithIdEffect>() {
+                others.push(with_id.id);
+            }
+        }
+    }
+    any_acted
+}
+
+/// "draw a card for each opponent who ...": a per-player loop whose only
+/// effect is a conditional single draw of yours renders led by that draw.
+fn draw_led_player_loop(for_players: &crate::effects::ForPlayersEffect) -> bool {
+    let [only] = for_players.effects.as_slice() else {
+        return false;
+    };
+    let Some(conditional) = only.downcast_ref::<crate::effects::ConditionalEffect>() else {
+        return false;
+    };
+    if !conditional.if_false.is_empty() {
+        return false;
+    }
+    let body = match conditional.if_true.as_slice() {
+        [effect] => match effect.downcast_ref::<crate::effects::SequenceEffect>() {
+            Some(sequence) => sequence.effects.as_slice(),
+            None => conditional.if_true.as_slice(),
+        },
+        other => other,
+    };
+    matches!(body, [draw] if structural_unwrap_render_wrappers(draw)
+        .downcast_ref::<crate::effects::DrawCardsEffect>()
+        .is_some_and(|draw| draw.player == PlayerFilter::You && draw.count == Value::Fixed(1)))
+}
+
+/// Every draw of yours in `effects`: a delayed trigger about another object
+/// keeps them stated ("Whenever that creature deals combat damage to a player
+/// this turn, you draw a card").
+pub(in crate::compiled_text) fn your_draw_clauses(effects: &[Effect], draws: &mut Vec<usize>) {
+    for effect in effects {
+        let unwrapped = structural_unwrap_render_wrappers(effect);
+        if let Some(draw) = unwrapped.downcast_ref::<crate::effects::DrawCardsEffect>() {
+            if draw.player == PlayerFilter::You {
+                draws.push(std::sync::Arc::as_ptr(&unwrapped.0) as *const () as usize);
+            }
+            continue;
+        }
+        let mut children = Vec::new();
+        unwrapped.visit_child_effects(&mut |child| children.push(child.clone()));
+        your_draw_clauses(&children, draws);
+    }
+}
+
+/// "this creature deals 1 damage to you", "that player loses 2 life", "that
+/// player exiles the top two cards", "target opponent creates a token": an
+/// object or player other than you acts.
+fn another_actor_acts(effect: &Effect) -> bool {
+    let other = |player: &PlayerFilter| *player != PlayerFilter::You;
+    effect.downcast_ref::<crate::effects::DealDamageEffect>().is_some()
+        || effect
+            .downcast_ref::<crate::effects::LoseLifeEffect>()
+            .is_some_and(|lose| lose.player != ChooseSpec::Player(PlayerFilter::You))
+        || effect
+            .downcast_ref::<crate::effects::CreateTokenEffect>()
+            .is_some_and(|create| other(&create.controller))
+        || effect
+            .downcast_ref::<crate::effects::ExileTopOfLibraryEffect>()
+            .is_some_and(|exile| other(&exile.player))
+        || other_players_choose(effect)
+}
+
+/// "Each player chooses a nonland permanent they control" (Consuming Tide):
+/// the iterated players choose.
+fn other_players_choose(effect: &Effect) -> bool {
+    let other = |player: &PlayerFilter| *player != PlayerFilter::You;
+    effect
+        .downcast_ref::<crate::effects::ForPlayersEffect>()
+        .is_some_and(|for_players| {
+            other(&for_players.filter)
+                && for_players.effects.iter().any(|effect| {
+                    structural_unwrap_render_wrappers(effect)
+                        .downcast_ref::<crate::effects::ChooseObjectsEffect>()
+                        .is_some_and(|choose| other(&choose.chooser))
+                })
+        })
+}
+
+/// Whether `effect` is an action another player performs ("target opponent
+/// draws a card", "that player discards a card").
+pub(in crate::compiled_text) fn another_player_acts_in(effect: &Effect) -> bool {
+    let effect = structural_unwrap_render_wrappers(effect);
+    let other = |player: &PlayerFilter| *player != PlayerFilter::You;
+    // "Each player discards a card. Then you draw ..." (Kefka, Court Mage):
+    // the iterated players act.
+    if let Some(for_players) = effect.downcast_ref::<crate::effects::ForPlayersEffect>() {
+        return for_players.filter != PlayerFilter::You
+            && for_players.effects.iter().any(another_player_acts_in);
+    }
+    effect
+        .downcast_ref::<crate::effects::DrawCardsEffect>()
+        .is_some_and(|draw| other(&draw.player))
+        || effect
+            .downcast_ref::<crate::effects::DiscardEffect>()
+            .is_some_and(|discard| other(&discard.player))
+        || effect
+            .downcast_ref::<crate::effects::DiscardHandEffect>()
+            .is_some_and(|discard| other(&discard.player))
+        || effect
+            .downcast_ref::<crate::effects::MillEffect>()
+            .is_some_and(|mill| other(&mill.player))
+        // "Target opponent reveals their hand".
+        || effect
+            .downcast_ref::<crate::effects::LookAtHandEffect>()
+            .is_some_and(|look| {
+                look.reveal
+                    && !matches!(
+                        look.target.base(),
+                        ChooseSpec::Player(PlayerFilter::You) | ChooseSpec::SourceController
+                    )
+            })
+}
+
+/// The clauses of yours that come after another player's action in
+/// `effects`, in resolution order (nested branches included): Oracle states
+/// their subject again ("Target opponent reveals their hand. You choose a
+/// noncreature, nonland card from it").
+pub(in crate::compiled_text) fn controller_clauses_after_another_player(effects: &[Effect]) -> Vec<usize> {
+    fn walk(effects: &[Effect], seen: &mut bool, clauses: &mut Vec<usize>) {
+        for effect in effects {
+            if *seen && let Some(leaf) = clause_leaf(effect, false) {
+                clauses.push(leaf);
+            }
+            let inner = structural_unwrap_render_wrappers(effect);
+            let nested: Vec<&[Effect]> = if let Some(may) = inner.downcast_ref::<crate::effects::MayEffect>() {
+                vec![&may.effects]
+            } else if let Some(gate) = inner.downcast_ref::<crate::effects::IfEffect>() {
+                vec![&gate.then, &gate.else_]
+            } else if let Some(conditional) = inner.downcast_ref::<crate::effects::ConditionalEffect>() {
+                vec![&conditional.if_true, &conditional.if_false]
+            } else if let Some(sequence) = inner.downcast_ref::<crate::effects::SequenceEffect>() {
+                vec![&sequence.effects]
+            } else if let Some(unless) = inner.downcast_ref::<crate::effects::UnlessActionEffect>() {
+                vec![&unless.effects, &unless.alternative]
+            } else if let Some(unless) = inner.downcast_ref::<crate::effects::UnlessPaysEffect>() {
+                vec![&unless.effects]
+            } else {
+                Vec::new()
+            };
+            for list in nested {
+                walk(list, seen, clauses);
+            }
+            if another_player_acts_in(effect) {
+                *seen = true;
+            }
+        }
+    }
+    let mut seen = false;
+    let mut clauses = Vec::new();
+    walk(effects, &mut seen, &mut clauses);
+    clauses
+}
+
+/// "Choose a land type and a basic land type. Each land of the first chosen
+/// type becomes the second chosen type until end of turn." (Vision Charm):
+/// a land-type choice whose lands then take a basic land type you choose.
+fn describe_land_type_becomes_chosen_basic_land_type(effects: &[Effect]) -> Option<String> {
+    let [choose, become_basic] = effects else {
+        return None;
+    };
+    let choose = structural_unwrap_render_wrappers(choose)
+        .downcast_ref::<crate::effects::ChooseLandTypeEffect>()?;
+    let become_basic = structural_unwrap_render_wrappers(become_basic)
+        .downcast_ref::<crate::effects::BecomeBasicLandTypeChoiceEffect>()?;
+    if choose.chooser != PlayerFilter::You
+        || choose.exclude_basic
+        || choose.basic_only
+        || become_basic.chooser != PlayerFilter::You
+        || become_basic.fixed_subtype.is_some()
+        || become_basic.preserve_other_types
+        || !become_basic.allowed_subtypes.is_empty()
+    {
+        return None;
+    }
+    let (ChooseSpec::Object(filter) | ChooseSpec::All(filter)) = become_basic.target.unhinted()
+    else {
+        return None;
+    };
+    if !filter.chosen_land_type {
+        return None;
+    }
+    let mut lands = filter.clone();
+    lands.chosen_land_type = false;
+    lands.zone = None;
+    let lands = strip_indefinite_article(&lands.description()).to_string();
+    Some(format!(
+        "Choose a land type and a basic land type. Each {lands} of the first chosen type becomes the second chosen type {}",
+        describe_until(&become_basic.duration)
+    ))
+}
+
+fn describe_effect_list_body(effects: &[Effect]) -> String {
     if let Some(text) = describe_you_and_assisting_player_each_draw(effects) {
         return capitalize_first(&text);
+    }
+    if let Some(text) = describe_land_type_becomes_chosen_basic_land_type(effects) {
+        return text;
     }
     if let Some(text) =
         targeted_source_damage::describe_triggering_tagged_and_related_others_pump_grant(effects)
@@ -22720,10 +23351,7 @@ pub(crate) fn describe_moved_creature_two_characteristic_settings(
         }
         settings.push(rest.to_string());
     }
-    let second = settings[1].replace(
-        "in addition to its other types",
-        "in addition to its other creature types",
-    );
+    let second = &settings[1];
     let move_text = describe_effect(move_effect);
     let move_text = move_text.trim().trim_end_matches('.');
     if move_text.contains(". ") {
@@ -24947,6 +25575,9 @@ fn describe_effect_list_inner(effects: &[Effect]) -> String {
     }
     if let Some(compact) = describe_historical_block_reanimation(effects) {
         return compact;
+    }
+    if let Some(text) = describe_milled_choice_put_onto_battlefield(effects) {
+        return text;
     }
     if let Some(text) = describe_for_each_of_declared_targets(effects) {
         return text;
@@ -27362,6 +27993,14 @@ fn describe_looked_hand_rest_bottom_clause(
         _ => return None,
     };
 
+    // "Put one of them into your hand and the rest on the bottom of your
+    // library in any order" (Dragonlord Ojutai): one unqualified card of
+    // the looked-at cards.
+    if mandatory && choose.count.min == 1 && selection == "a card" {
+        return Some(format!(
+            "{opener} the top {count_text} {noun} of {owner} library{where_clause}. {actor} one of them into {hand} hand{remainder_clause}"
+        ));
+    }
     Some(format!(
         "{opener} the top {count_text} {noun} of {owner} library{where_clause}. {actor} {selection} from among them into {hand} hand{remainder_clause}"
     ))
@@ -30163,6 +30802,14 @@ pub(crate) fn describe_effect_clause_list(effects: &[Effect]) -> Option<String> 
         }
         if effect_idx + 1 < effects.len()
             && let Some(joint) =
+                describe_same_chooser_card_name_and_number(effect, &effects[effect_idx + 1])
+        {
+            parts.push(lowercase_first(&joint));
+            effect_idx += 2;
+            continue;
+        }
+        if effect_idx + 1 < effects.len()
+            && let Some(joint) =
                 describe_same_actor_gain_then_draw(effect, &effects[effect_idx + 1])
         {
             parts.push(lowercase_first(&joint));
@@ -30258,7 +30905,66 @@ pub(crate) fn describe_effect_clause_list(effects: &[Effect]) -> Option<String> 
             effect_idx += consumed;
             continue;
         }
-        let rendered = describe_effect(effect);
+        // "..., put it into your hand, then shuffle." (CR 701.24): the closing
+        // shuffle of your own library after earlier steps is the bare verb.
+        if !parts.is_empty()
+            && structural_unwrap_render_wrappers(effect)
+                .downcast_ref::<crate::effects::ShuffleLibraryEffect>()
+                .is_some_and(|shuffle| {
+                    shuffle.player == PlayerFilter::You && shuffle.target_spec.is_none()
+                })
+        {
+            parts.push("shuffle".to_string());
+            effect_idx += 1;
+            continue;
+        }
+        // "That player chooses ... for each fade counter, then that player
+        // taps them" is one instruction: the chooser taps the chosen objects
+        // (Tangle Wire).
+        if let Some(choose) = structural_unwrap_render_wrappers(effect)
+            .downcast_ref::<crate::effects::ChooseObjectsEffect>()
+            && let Some(tap) = effects.get(effect_idx + 1).and_then(|next| {
+                structural_unwrap_render_wrappers(next).downcast_ref::<crate::effects::TapEffect>()
+            })
+            && tap.actor.as_ref() == Some(&choose.chooser)
+            && tap.named_payment.is_none()
+            && match tap.target.base() {
+                ChooseSpec::Tagged(tag) => tag.as_str() == choose.tag.as_str(),
+                ChooseSpec::All(filter) => helpers_01::filter_is_tagged_as(filter, choose.tag.as_str()),
+                _ => false,
+            }
+            && !choose.is_search
+            && !choose.reveal
+            && let (rendered, true) =
+                with_choice_action_verb(("tap", "taps"), || describe_effect(effect))
+        {
+            parts.push(lowercase_first(rendered.trim().trim_end_matches('.')));
+            effect_idx += 2;
+            continue;
+        }
+        // A search's shuffle step is a bare item of this list when a discard
+        // closes the list ("..., shuffle, then discard a card"); before any
+        // other step the search keeps its own "then shuffle".
+        let rendered = if effects.get(effect_idx + 1).is_some_and(|next| {
+            structural_unwrap_render_wrappers(next)
+                .downcast_ref::<crate::effects::DiscardEffect>()
+                .is_some()
+        }) && is_library_search_program(structural_unwrap_render_wrappers(effect))
+        {
+            with_search_shuffle_continuing_list(|| describe_effect(effect))
+        } else if effect_idx > 0
+            && let Some(shuffle) = structural_unwrap_render_wrappers(&effects[effect_idx - 1])
+                .downcast_ref::<crate::effects::ShuffleLibraryEffect>()
+            && shuffle.target_spec.is_none()
+            && structural_unwrap_render_wrappers(effect)
+                .downcast_ref::<crate::effects::ExileTopOfLibraryEffect>()
+                .is_some_and(|exile| exile.player == shuffle.player)
+        {
+            // "Shuffle your library, then exile the top four cards".
+            with_library_named_by_prior_clause(|| describe_effect(effect))
+        } else {
+            describe_effect(effect)
+        };
         let trimmed = rendered.trim();
         // "Put the rest on the bottom ..." after a pick from the looked-at
         // cards closes a multi-sentence look program (look, reveal/cast/put
@@ -30272,8 +30978,14 @@ pub(crate) fn describe_effect_clause_list(effects: &[Effect]) -> Option<String> 
                     remainder.keep_tagged.is_some()
                         && crate::cards::is_sentence_helper_tag(remainder.tag.as_str(), "looked")
                 });
+        // "The Ring tempts you" is its own sentence after the instruction it
+        // follows (CR 701.54), never a comma-joined "then" step.
+        let ring_tempts = structural_unwrap_render_wrappers(effect)
+            .downcast_ref::<crate::effects::RingTemptsYouEffect>()
+            .is_some();
         if trimmed.is_empty()
             || closes_looked_selection
+            || ring_tempts
             || trimmed.contains(". ")
             || trimmed.contains(": ")
             || trimmed.starts_with("If ")
@@ -30299,6 +31011,75 @@ pub(crate) fn describe_effect_clause_list(effects: &[Effect]) -> Option<String> 
         format!("{}, then {last}", parts.join(", "))
     };
     Some(cleanup_decompiled_text(&body))
+}
+
+/// A library search instruction that owns its terminal shuffle: a search
+/// effect, or a search choice whose found cards a following step moves,
+/// closed by the shuffle ("search ..., put them into your hand, shuffle").
+fn is_library_search_program(effect: &Effect) -> bool {
+    if effect
+        .downcast_ref::<crate::effects::SearchLibraryEffect>()
+        .is_some()
+    {
+        return true;
+    }
+    let Some(sequence) = effect.downcast_ref::<crate::effects::SequenceEffect>() else {
+        return false;
+    };
+    matches!(
+        sequence.effects.as_slice(),
+        [choose, .., shuffle]
+            if structural_unwrap_render_wrappers(choose)
+                .downcast_ref::<crate::effects::ChooseObjectsEffect>()
+                .is_some_and(|choose| choose.is_search)
+                && structural_unwrap_render_wrappers(shuffle)
+                    .downcast_ref::<crate::effects::ShuffleLibraryEffect>()
+                    .is_some()
+    )
+}
+
+/// Whether `effects` search your library for cards that stay known (not
+/// exiled as a face-down pile): a later separate shuffle of your library then
+/// needs no zone ("... Then shuffle.", Sunforger). After a face-down pile the
+/// library shuffle names its zone (Parallel Thoughts, Mangara's Tome).
+pub(in crate::compiled_text) fn effects_search_your_library(effects: &[Effect]) -> bool {
+    fn visit(
+        effect: &Effect,
+        searches: &mut Vec<crate::TagKey>,
+        piled: &mut Vec<crate::TagKey>,
+        any_search: &mut bool,
+    ) {
+        let unwrapped = structural_unwrap_render_wrappers(effect);
+        let yours = |player: &PlayerFilter| *player == PlayerFilter::You;
+        if let Some(choose) = unwrapped.downcast_ref::<crate::effects::ChooseObjectsEffect>()
+            && choose.is_search
+            && choose.zone == Some(Zone::Library)
+            && yours(&choose.chooser)
+            && choose.filter.owner.as_ref().is_none_or(yours)
+        {
+            *any_search = true;
+            searches.push(choose.tag.clone());
+        }
+        if let Some(search) = unwrapped.downcast_ref::<crate::effects::SearchLibraryEffect>()
+            && yours(&search.player)
+        {
+            *any_search = true;
+        }
+        if let Some(exile) = unwrapped.downcast_ref::<crate::effects::ExileEffect>()
+            && exile.face_down
+            && let ChooseSpec::Tagged(tag) = &exile.spec
+        {
+            piled.push(tag.clone());
+        }
+        effect.visit_child_effects(&mut |child| visit(child, searches, piled, any_search));
+    }
+    let mut searches = Vec::new();
+    let mut piled = Vec::new();
+    let mut any_search = false;
+    for effect in effects {
+        visit(effect, &mut searches, &mut piled, &mut any_search);
+    }
+    any_search && !searches.iter().any(|tag| piled.contains(tag))
 }
 
 fn describe_exile_two_creatures_then_controller_consults(effects: &[Effect]) -> Option<String> {

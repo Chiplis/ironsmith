@@ -1215,8 +1215,12 @@ pub(super) fn parse_empty_battlefield_predicate(tokens: &[OwnedLexToken]) -> Opt
     if !is_battlefield_zone_clause(zone) {
         return None;
     }
+    // "if no creatures are on the battlefield" (Pestilence): the objects
+    // are the copula's subject.
+    let mut creatures = ObjectFilter::creature().in_zone(crate::zone::Zone::Battlefield);
+    creatures.set_absence_subject_surface(true);
     Some(PredicateAst::ValueComparison {
-        left: Value::Count(ObjectFilter::creature().in_zone(crate::zone::Zone::Battlefield)),
+        left: Value::Count(creatures),
         operator: crate::effect::ValueComparisonOperator::Equal,
         right: Value::Fixed(0),
     })
@@ -6219,6 +6223,10 @@ pub(super) fn parse_card_in_your_graveyard_predicate(
             .or_else(|| parse_subtype_card_descriptor_clause(descriptor))?;
     filter.zone = Some(Zone::Graveyard);
     filter.owner = Some(PlayerFilter::You);
+    // "there's a Lesson card in your graveyard" keeps its contraction.
+    filter.set_contracted_existential_surface(
+        tokens.first().is_some_and(|token| token.is_any_word(&["there's", "theres"])),
+    );
     claim_preposition();
 
     Some(PredicateAst::Player(PlayerPredicateAst::PlayerControls {
@@ -6806,9 +6814,9 @@ fn parse_player_controls_shared_creature_type_count_predicate(
         return None;
     }
     let body = &words[prefix_len..words.len() - suffix.len()];
-    let (count, filter_start) = match body {
-        ["at", "least", amount, ..] => (crate::util::parse_number_word_u32(amount)?, 3),
-        [amount, "or", "more", ..] => (crate::util::parse_number_word_u32(amount)?, 3),
+    let (count, filter_start, prefix_comparison) = match body {
+        ["at", "least", amount, ..] => (crate::util::parse_number_word_u32(amount)?, 3, true),
+        [amount, "or", "more", ..] => (crate::util::parse_number_word_u32(amount)?, 3, false),
         _ => return None,
     };
     let filter_word_start = prefix_len + filter_start;
@@ -6829,10 +6837,17 @@ fn parse_player_controls_shared_creature_type_count_predicate(
     // The player's control, the count and the shared-type relation.
     crate::word_claims::claim_words(&words[..filter_word_start]);
     crate::word_claims::claim_words(&words[filter_word_end..]);
+    // "at least two creatures" (Synchronized Eviction) keeps its prefix
+    // comparison; "three or more creatures" (Littjara Kinseekers) is the
+    // canonical postfix surface.
+    let mut right = Value::Fixed(count as i32);
+    if prefix_comparison {
+        right = right.with_surface_hint(ironsmith_core::ValueSurfaceHint::ExplicitComparison);
+    }
     Some(PredicateAst::ValueComparison {
         left: Value::GreatestSharedCreatureTypeCount(filter),
         operator: ValueComparisonOperator::GreaterThanOrEqual,
-        right: Value::Fixed(count as i32),
+        right,
     })
 }
 

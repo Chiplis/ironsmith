@@ -153,7 +153,7 @@ impl EffectExecutor for DiscardHandEffect {
     }
 
     fn cost_description(&self) -> Option<String> {
-        Some("Discard your hand".to_string())
+        Some(format!("Discard {} hand", ironsmith_core::filter_model::payer_possessive()))
     }
 }
 

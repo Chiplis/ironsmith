@@ -6097,7 +6097,12 @@ pub fn parse_doesnt_untap_during_untap_step_line(
             // it", "unless that player is the monarch") stays part of the
             // rule's own sentence; the typed condition below gates it.
             if !tail_tokens.is_empty() {
-                text = format!("{text} {}", render_token_slice(&trim_edge_punctuation(tail_tokens)));
+                text = format!(
+                    "{text} {}",
+                    crate::grammar::filters::render_display_token_slice(&trim_edge_punctuation(
+                        tail_tokens
+                    ))
+                );
             }
             let condition = if tail_tokens.is_empty() {
                 None
@@ -8752,9 +8757,17 @@ pub fn parse_conditional_draw_replacement_line(
         _ => draw_count.to_string(),
     };
     let draw_card_text = if draw_count == 1 { "card" } else { "cards" };
-    let mut display = format!(
-        "If you would draw a card while you have no cards in hand, instead you draw {draw_amount_text} {draw_card_text}"
-    );
+    // A lone draw is imperative ("instead draw two cards", Phial of
+    // Galadriel); a compound substitute restates its subject ("instead you
+    // draw two cards and you lose 1 life", Blood Scrivener).
+    let mut display = match fact.life_loss {
+        Some(_) => format!(
+            "If you would draw a card while you have no cards in hand, instead you draw {draw_amount_text} {draw_card_text}"
+        ),
+        None => format!(
+            "If you would draw a card while you have no cards in hand, instead draw {draw_amount_text} {draw_card_text}"
+        ),
+    };
     if let Some(amount) = fact.life_loss {
         display.push_str(&format!(" and you lose {amount} life"));
     }

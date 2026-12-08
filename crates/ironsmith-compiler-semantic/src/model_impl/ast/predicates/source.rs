@@ -34,7 +34,7 @@ pub enum SourcePredicateAst {
         comparison: crate::effect::Comparison,
         display: String,
     },
-    SourcePowerAtLeast(u32),
+    SourcePowerAtLeast(u32, crate::SourcePowerThresholdSurface),
     SourceDealtCombatDamageToPlayerThisTurn,
     SourceAttackedThisTurn,
     SourceSuspected,

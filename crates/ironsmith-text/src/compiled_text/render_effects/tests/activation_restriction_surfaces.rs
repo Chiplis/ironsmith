@@ -51,7 +51,7 @@ fn scaled_unless_payment_renders_the_multiplier_as_mana_per_prior_result() {
     let text = "Discard any number of cards. Counter target spell unless its controller pays {3} for each card discarded this way.";
     assert_eq!(
         render_with_types(text, vec![CardType::Instant], vec![]),
-        "You discard any number of cards. Counter target spell unless its controller pays {3} for each card discarded this way."
+        text
     );
 }
 

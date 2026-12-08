@@ -1018,10 +1018,10 @@ fn describe_spell_filter(filter: &ObjectFilter) -> String {
                 PlayerFilter::Monarch => "the monarch".to_string(),
                 PlayerFilter::PlayerToYourRight => "the player to your right".to_string(),
                 PlayerFilter::Active => "the active player".to_string(),
-                PlayerFilter::Defending => "the defending player".to_string(),
+                PlayerFilter::Defending => "defending player".to_string(),
                 PlayerFilter::Attacking => "an attacking player".to_string(),
                 PlayerFilter::DamagedPlayer => "the damaged player".to_string(),
-                PlayerFilter::EffectController => "the player who cast this spell".to_string(),
+                PlayerFilter::EffectController => ironsmith_core::filter_model::spell_caster_reference(),
                 PlayerFilter::IteratedPlayer => "that player".to_string(),
                 PlayerFilter::TargetPlayerOrControllerOfTarget => {
                     "that player or that object's controller".to_string()
@@ -1170,10 +1170,26 @@ fn describe_spell_filter(filter: &ObjectFilter) -> String {
     subtype_only_spell_filter.subtypes = filter.subtypes.clone();
     subtype_only_spell_filter.has_mana_cost = filter.has_mana_cost;
     if !filter.subtypes.is_empty() && *filter == subtype_only_spell_filter {
-        let subtypes = filter
-            .subtypes
-            .iter()
-            .map(ToString::to_string)
+        // The five outlaw creature types are named together as "outlaw"
+        // (Discreet Retreat: "your first outlaw spell each turn").
+        let outlaw_pack = [
+            crate::types::Subtype::Assassin,
+            crate::types::Subtype::Mercenary,
+            crate::types::Subtype::Pirate,
+            crate::types::Subtype::Rogue,
+            crate::types::Subtype::Warlock,
+        ];
+        let outlaw = outlaw_pack.iter().all(|subtype| filter.subtypes.contains(subtype));
+        let subtypes = outlaw
+            .then(|| "outlaw".to_string())
+            .into_iter()
+            .chain(
+                filter
+                    .subtypes
+                    .iter()
+                    .filter(|subtype| !(outlaw && outlaw_pack.contains(subtype)))
+                    .map(ToString::to_string),
+            )
             .collect::<Vec<_>>();
         let subtype_text = join_with_or(&subtypes);
         return format!(

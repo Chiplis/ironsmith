@@ -1116,7 +1116,10 @@ pub(super) fn describe_single_consumer_synthetic_target_fold(effects: &[Effect])
         && draw.player == PlayerFilter::You
     {
         if let Some(for_each) = describe_draw_for_each(draw) {
-            let imperative = for_each.strip_prefix("you draw ").unwrap_or(&for_each);
+            let imperative = for_each
+                .strip_prefix("you draw ")
+                .or_else(|| for_each.strip_prefix("draw "))
+                .unwrap_or(&for_each);
             return Some(format!("Draw {imperative}"));
         }
         return Some(format!(
@@ -1188,19 +1191,19 @@ pub(super) fn describe_single_consumer_synthetic_target_fold(effects: &[Effect])
 
     if let Some(tag) = identity.tag
         && effect_tree_has_same_name_reference(consumer, tag)
-        && rendered.contains("with that name")
     {
-        return Some(rendered.replacen(
-            "with that name",
-            &format!("with the same name as {target_text}"),
-            1,
+        return Some(ironsmith_core::filter_model::with_folded_target_declaration(
+            tag.as_str(),
+            &target_text,
+            || capitalize_first(&describe_effect_list(&without_target)),
         ));
     }
     if let Some(tag) = identity.tag
         && effect_tree_casts_tag(consumer, tag)
-        && rendered.contains("cast it")
     {
-        return Some(rendered.replacen("cast it", &format!("cast {target_text}"), 1));
+        return Some(with_folded_cast_target(tag, target_text, || {
+            capitalize_first(&describe_effect_list(&without_target))
+        }));
     }
     if let Some(tag) = identity.tag
         && effect_tree_executes_with_tagged_source(consumer, tag)
@@ -1232,6 +1235,7 @@ pub(super) fn describe_single_consumer_synthetic_target_fold(effects: &[Effect])
     if (target_text.starts_with("target ") || target_text.starts_with("up to one target "))
         && !target_text.eq_ignore_ascii_case("target permanent")
         && matches!(identity.target.base(), ChooseSpec::Object(_))
+        && let Some(tag) = identity.tag
         && rendered_consumer
             .to_ascii_lowercase()
             .contains("target permanent")
@@ -1244,13 +1248,10 @@ pub(super) fn describe_single_consumer_synthetic_target_fold(effects: &[Effect])
             .to_ascii_lowercase()
             .contains(&target_text.to_ascii_lowercase())
     {
-        if rendered.contains("target permanent") {
-            return Some(rendered.replacen("target permanent", &target_text, 1));
-        }
-        return Some(rendered.replacen(
-            "Target permanent",
-            &capitalize_first(&target_text),
-            1,
+        return Some(ironsmith_core::filter_model::with_folded_target_declaration(
+            tag.as_str(),
+            &target_text,
+            || capitalize_first(&describe_effect_list(&without_target)),
         ));
     }
     // The sole consumer leads with the anaphor for the declared creature
