@@ -26,7 +26,7 @@ use crate::zone::Zone;
 
 use super::Trigger;
 use super::TriggerEvent;
-use super::matcher_trait::TriggerContext;
+use super::matcher_trait::{TriggerContext, TriggerMatcher};
 
 const SPEED_RULE_SOURCE_NAME: &str = "Start your engines";
 const SIEGE_DEFEAT_TRIGGER_ID: &str = "intrinsic_siege_defeat";
@@ -2863,6 +2863,12 @@ fn trigger_instance_events(
     trigger_event: &TriggerEvent,
     ctx: &TriggerContext<'_>,
 ) -> Vec<TriggerEvent> {
+    if let Some(mana) = trigger_event.downcast::<crate::events::ManaAddedEvent>()
+        && mana.controller != mana.player
+        && let Some(player) = trigger.mana_trigger_player(trigger_event, ctx)
+    {
+        return vec![trigger_event.clone().with_trigger_player(player)];
+    }
     if is_named_participant_trigger(trigger) && trigger.simultaneous_trigger_key(trigger_event).is_none()
         && let Some(action) = trigger_event.downcast::<crate::events::NamedActionEvent>() {
         return action.objects.iter().filter_map(|participant| {
@@ -3402,6 +3408,14 @@ fn check_triggers_with_view_and_registry(
     }
     if trigger_event.triggers_captured() {
         return Vec::new();
+    }
+    if let Some(entries) = trigger_event.downcast::<crate::events::PlayerLosesGameEvent>()
+        .and_then(|loss| loss.pre_loss_triggers.as_deref())
+    {
+        return entries.iter().cloned().map(|mut entry| {
+            entry.triggering_event = trigger_event.clone();
+            entry
+        }).collect();
     }
     if suppresses_creature_etb_triggers_with_effects(game, trigger_event, Some(view.effects()))
     {
@@ -4980,45 +4994,12 @@ pub fn player_filter_matches_with_context(
         }
         PlayerFilter::Target(_) | PlayerFilter::AliasedTarget(_) => true,
         PlayerFilter::Specific(id) => player == *id,
-        PlayerFilter::MostLifeTied => game
-            .players
-            .iter()
-            .filter(|candidate| candidate.is_in_game())
-            .map(|candidate| candidate.life_for_rules())
-            .max()
-            .is_some_and(|max_life| {
-                game.player(player)
-                    .is_some_and(|candidate| candidate.is_in_game() && candidate.life_for_rules() == max_life)
-            }),
-        PlayerFilter::LowestLifeTied => game
-            .players
-            .iter()
-            .filter(|candidate| candidate.is_in_game())
-            .map(|candidate| candidate.life_for_rules())
-            .min()
-            .is_some_and(|min_life| {
-                game.player(player)
-                    .is_some_and(|candidate| candidate.is_in_game() && candidate.life_for_rules() == min_life)
-            }),
-        PlayerFilter::MostCardsInHand => game
-            .players
-            .iter()
-            .filter(|candidate| candidate.is_in_game())
-            .map(|candidate| candidate.hand.len())
-            .max()
-            .and_then(|max_hand| {
-                let leaders = game
-                    .players
-                    .iter()
-                    .filter(|candidate| candidate.is_in_game() && candidate.hand.len() == max_hand)
-                    .map(|candidate| candidate.id)
-                    .collect::<Vec<_>>();
-                match leaders.as_slice() {
-                    [leader] => Some(*leader == player),
-                    _ => None,
-                }
-            })
-            .unwrap_or(false),
+        PlayerFilter::MostLifeTied
+        | PlayerFilter::LowestLifeTied
+        | PlayerFilter::MostCardsInHand
+        | PlayerFilter::CastCardTypeThisTurn(_) => {
+            player_filter_matches_game(spec, player, game, &game.filter_context_for(controller, None))
+        }
         PlayerFilter::CardsInHandAtLeastMoreThanYou { base, count } => {
             player_filter_matches_with_context(base, player, controller, game, defending_player)
                 && game.player(player).is_some_and(|candidate| {
@@ -5070,14 +5051,6 @@ pub fn player_filter_matches_with_context(
                 && game.closest_in_game_player_to_left_matching(other.id, |_| true)
                     == Some(player)
         }),
-        PlayerFilter::CastCardTypeThisTurn(card_type) => game
-            .turn_store
-            .turn_history
-            .spell_cast_snapshot_history()
-            .iter()
-            .any(|snapshot| {
-                snapshot.controller == player && snapshot.card_types.contains(card_type)
-            }),
         PlayerFilter::TurnHistory(history) => {
             crate::filter::player_turn_history_matches(game, player, *history)
         }

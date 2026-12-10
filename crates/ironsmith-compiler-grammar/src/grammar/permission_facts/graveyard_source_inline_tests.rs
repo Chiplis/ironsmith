@@ -48,6 +48,7 @@ fn parses_typed_graveyard_additional_costs() {
         count,
         card_types,
         other,
+        ..
     }) = parse_graveyard_additional_cost_tokens(&tokens)
     else {
         panic!("expected exile cost");
@@ -156,7 +157,8 @@ fn graveyard_additional_costs_parse_counts_life_and_other_identity() {
             Some(GraveyardAdditionalCostFact::ExileCards {
                 count,
                 card_types: types,
-                other: true
+                other: true,
+                and_or: false,
             })
         );
     }

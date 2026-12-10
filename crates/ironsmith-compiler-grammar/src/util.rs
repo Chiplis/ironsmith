@@ -90,6 +90,64 @@ fn canonical_source_reference_surface(
         .unwrap_or(surface)
 }
 
+/// The short name the printed rules text uses for the card itself ("Ajani"
+/// for Ajani Unrelenting, "Sarkhan" for Sarkhan the Mad): every by-name
+/// self-reference is that one short-name alias. Text that also uses the full
+/// name, or a longer part of it ("Vial Smasher"), records nothing. Recorded
+/// at compile time so rendering can name the source as printed.
+pub fn record_oracle_short_self_name(card_name: &str, text: &str) -> Option<String> {
+    let aliases = leaf::parse_leaf_source_reference_aliases_for_name(card_name);
+    if !aliases
+        .iter()
+        .any(|alias| matches!(alias.surface, SourceReferenceSurface::ShortName(_)))
+    {
+        return None;
+    }
+    let name_words = card_name
+        .split(|ch: char| !(ch.is_alphanumeric() || ch == '\''))
+        .filter(|word| !word.is_empty())
+        .map(str::to_ascii_lowercase)
+        .collect::<Vec<_>>();
+    let longest = aliases.iter().map(|alias| alias.words.len()).max()?;
+    let mut short = None;
+    for line in text.lines() {
+        let Ok(tokens) = super::lexer::lex_line(line, 0) else {
+            continue;
+        };
+        let words = super::lexer::parser_token_word_refs(&tokens);
+        let mut index = 0;
+        while index < words.len() {
+            let matched = (1..=longest.min(words.len() - index)).rev().find_map(|len| {
+                let window = &words[index..index + len];
+                leaf::parse_leaf_source_reference_alias_words(&aliases, window)
+                    .or_else(|| {
+                        leaf::parse_leaf_source_reference_possessive_alias_words(&aliases, window)
+                    })
+                    .map(|surface| (len, surface))
+            });
+            match matched {
+                Some((len, SourceReferenceSurface::ShortName(name))) => {
+                    // "Vial Smasher" for Vial Smasher the Fierce: the name
+                    // continues past the short alias.
+                    let continues = words.get(index + len).is_some_and(|next| {
+                        name_words
+                            .get(len)
+                            .is_some_and(|expected| next.eq_ignore_ascii_case(expected))
+                    });
+                    if continues || short.as_ref().is_some_and(|known| known != &name) {
+                        return None;
+                    }
+                    short = Some(name);
+                    index += len;
+                }
+                Some(_) => return None,
+                None => index += 1,
+            }
+        }
+    }
+    short
+}
+
 pub fn source_reference_surface_for_words(words: &[&str]) -> Option<SourceReferenceSurface> {
     leaf::parse_leaf_this_source_reference_words(words)
 }

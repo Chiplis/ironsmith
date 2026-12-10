@@ -1419,6 +1419,9 @@ pub struct TurnStore {
     pub triggers_fired_per_object: im::HashMap<(ObjectId, crate::triggers::TriggerIdentity), u32>,
     /// Explicit combat damage assignments keyed by attacker then damage recipient.
     pub combat_damage_assignments: HashMap<ObjectId, HashMap<ObjectId, u32>>,
+    /// The explicit player share of a chosen division. Manual per-permanent
+    /// assignments without this entry still use the implicit excess recipient.
+    pub(crate) combat_damage_player_assignments: HashMap<ObjectId, (PlayerId, u32)>,
     /// Objects that assign no combat damage for the rest of the current turn.
     pub no_combat_damage_this_turn: im::HashSet<ObjectId>,
     /// Objects that assign no combat damage for the rest of the current combat.
@@ -6991,6 +6994,21 @@ impl GameState {
         self.bump_mutation_revision();
     }
 
+    /// Whether all players see this hand through a resolving or continuous effect.
+    pub fn hand_is_public(&self, player: PlayerId) -> bool {
+        use crate::static_abilities::StaticAbilityId as Id;
+        // A resolved "play with their hand revealed for as long as ..." effect
+        // (Stromgald Spy) opens the same public hand view as the statics.
+        self.hand_revealed_by_effect(player) || self.object_store.battlefield.iter().any(|id| {
+            !self.is_phased_out(*id) && self.object(*id).is_some_and(|object| {
+                let controller = self.current_controller(*id).unwrap_or(object.owner);
+                self.object_has_static_ability_id(*id, Id::PlayersPlayWithHandsRevealed)
+                    || (controller == player && self.object_has_static_ability_id(*id, Id::ControllerPlaysWithHandRevealed))
+                    || (self.are_opponents(controller, player) && self.object_has_static_ability_id(*id, Id::OpponentsPlayWithHandsRevealed))
+            })
+        })
+    }
+
     /// Whether a resolved effect currently has `player` playing with their
     /// hand revealed (its source is still on the battlefield, or the reveal
     /// was for this turn).
@@ -11345,34 +11363,36 @@ impl GameState {
             losing.retain(|player| self.player(*player).is_some_and(|p| p.is_in_game()));
             losing.sort();
             losing.dedup();
-            self.prepare_grand_melee_simultaneous_departures(&losing);
-            let lookback = self.trigger_source_lookback_snapshots();
+            // CR 603.10f. Match all losses in the same pre-departure state.
+            // Leaving can change the monarch, life rankings, and characteristics
+            // of the surviving sources before their triggers reach the stack.
+            let lookback = self.try_trigger_source_lookback_snapshots()?;
+            let mut losses = Vec::with_capacity(losing.len());
             for &player in &losing {
-                self.player_mut(player).expect("validated player").has_lost = true;
-                // CR 800.4a: the loser's permanents leave the game with them;
-                // their last known information travels with the loss event.
-                let controlled = self
-                    .battlefield
-                    .iter()
+                let controlled = self.battlefield.iter()
                     .filter_map(|id| self.object(*id))
                     .filter(|object| self.controller_of(object) == player)
-                    .filter_map(|object| {
+                    .map(|object| {
                         crate::snapshot::ObjectSnapshot::try_from_object_with_calculated_characteristics(
                             object, self,
                         )
-                        .ok()
                     })
-                    .collect::<Vec<_>>();
-                self.queue_trigger_event(
-                    crate::provenance::ProvNodeId::default(),
-                    crate::events::Event::new_with_provenance(
-                        crate::events::PlayerLosesGameEvent::new(player)
-                            .with_controlled_permanents(controlled),
-                        crate::provenance::ProvNodeId::default(),
-                    )
-                    .into_raw()
-                    .with_lookback_source_snapshots(lookback.clone()),
-                );
+                    .collect::<Result<Vec<_>, _>>()?;
+                let mut loss = crate::events::PlayerLosesGameEvent::new(player)
+                    .with_controlled_permanents(controlled);
+                let event = crate::triggers::TriggerEvent::new_with_provenance(
+                    loss.clone(), crate::provenance::ProvNodeId::default(),
+                ).with_lookback_source_snapshots(lookback.clone());
+                loss.pre_loss_triggers = Some(crate::triggers::check_triggers(self, &event).into());
+                losses.push(event.with_inner_event(loss));
+            }
+            if let Some(error) = self.token_resource_failure() {
+                return Err(error);
+            }
+            self.prepare_grand_melee_simultaneous_departures(&losing);
+            for (&player, event) in losing.iter().zip(losses) {
+                self.player_mut(player).expect("validated player").has_lost = true;
+                self.queue_trigger_event(crate::provenance::ProvNodeId::default(), event);
             }
             self.leave_game_group(&losing)?;
             Ok(losing)

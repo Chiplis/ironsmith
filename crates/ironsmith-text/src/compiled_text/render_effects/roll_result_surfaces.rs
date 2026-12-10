@@ -839,7 +839,9 @@ pub(super) fn describe_roll_result_damage_then_random_source_attachment(
         ));
     }
     Some(format!(
-        "{roll}. Deal damage to {damage_target} equal to the result. Then attach this source to {attachment_target} chosen at random"
+        "{roll}. {} damage to {damage_target} equal to the result. Then attach {} to {attachment_target} chosen at random",
+        crate::compiled_text::render_effects::deal_lead(),
+        crate::compiled_text::source_bound_reference("this source")
     ))
 }
 

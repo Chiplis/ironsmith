@@ -1781,9 +1781,12 @@ pub(super) fn parse_player_life_tie_predicate(tokens: &[OwnedLexToken]) -> Optio
     })
 }
 
-pub(super) fn parse_player_life_relation_predicate(
+pub(crate) fn parse_player_life_relation_predicate(
     tokens: &[OwnedLexToken],
 ) -> Option<PredicateAst> {
+    use crate::effect::{Value, ValueComparisonOperator};
+    use crate::grammar::conditions::PlayerLifeRelationAst;
+
     let relation = crate::grammar::conditions::parse_player_life_relation_condition(tokens)?;
     if let Some(predicate) =
         crate::grammar::conditions::target_or_controller_life_relation_predicate(&relation)
@@ -1792,23 +1795,40 @@ pub(super) fn parse_player_life_relation_predicate(
     }
     let player = player_ast_from_status_player_filter(relation.player)?;
     match relation.relation {
-        crate::grammar::conditions::PlayerLifeRelationAst::HasMoreLifeThanYou => Some(
+        PlayerLifeRelationAst::HasMostLifeOrTied => Some(PredicateAst::ValueComparison {
+            left: Value::LifeTotal(PlayerFilter::You),
+            operator: ValueComparisonOperator::Equal,
+            right: Value::MaximumLifeTotal(PlayerFilter::Any),
+        }),
+        PlayerLifeRelationAst::HasMoreLifeThanEachOpponent => Some(PredicateAst::Or(
+            Box::new(PredicateAst::ValueComparison {
+                left: Value::CountPlayers(PlayerFilter::Opponent),
+                operator: ValueComparisonOperator::Equal,
+                right: Value::Fixed(0),
+            }),
+            Box::new(PredicateAst::ValueComparison {
+                left: Value::LifeTotal(PlayerFilter::You),
+                operator: ValueComparisonOperator::GreaterThan,
+                right: Value::MaximumLifeTotal(PlayerFilter::Opponent),
+            }),
+        )),
+        PlayerLifeRelationAst::HasMoreLifeThanYou => Some(
             PredicateAst::Player(PlayerPredicateAst::PlayerHasMoreLifeThanYou { player }),
         ),
-        crate::grammar::conditions::PlayerLifeRelationAst::HasLessLifeThanYou => Some(
+        PlayerLifeRelationAst::HasLessLifeThanYou => Some(
             PredicateAst::Player(PlayerPredicateAst::PlayerHasLessLifeThanYou { player }),
         ),
-        crate::grammar::conditions::PlayerLifeRelationAst::HasNoOpponentWithMoreLifeThan => {
+        PlayerLifeRelationAst::HasNoOpponentWithMoreLifeThan => {
             Some(PredicateAst::Player(
                 PlayerPredicateAst::PlayerHasNoOpponentWithMoreLifeThan { player },
             ))
         }
-        crate::grammar::conditions::PlayerLifeRelationAst::HasMoreLifeThanEachOtherPlayer => {
+        PlayerLifeRelationAst::HasMoreLifeThanEachOtherPlayer => {
             Some(PredicateAst::Player(
                 PlayerPredicateAst::PlayerHasMoreLifeThanEachOtherPlayer { player },
             ))
         }
-        crate::grammar::conditions::PlayerLifeRelationAst::HasMoreLifeThanAnotherOpponent => {
+        PlayerLifeRelationAst::HasMoreLifeThanAnotherOpponent => {
             Some(PredicateAst::Player(
                 PlayerPredicateAst::PlayerHasMoreLifeThanAnotherOpponent { player },
             ))
@@ -2516,6 +2536,18 @@ pub(super) fn parse_paid_cost_label_predicate(tokens: &[OwnedLexToken]) -> Optio
     if label_words.first().copied() == Some("the") {
         label_words.remove(0);
     }
+    // "this creature's sneak cost" (and a creature's "his"/"her") names the
+    // permanent; "this spell's" (and the bare or "its" forms) keep the
+    // default spell owner. Word projection drops the apostrophe.
+    let owner_surface = match label_words.as_slice() {
+        ["this", "creature's" | "creatures" | "creature", ..] | ["his" | "her", ..] => {
+            ironsmith_core::PaidCostOwnerSurface::ThisCreature
+        }
+        ["this", "permanent's" | "permanents" | "permanent", ..] => {
+            ironsmith_core::PaidCostOwnerSurface::ThisPermanent
+        }
+        _ => ironsmith_core::PaidCostOwnerSurface::ThisSpell,
+    };
     let label_words = strip_source_possessive_label_prefix(&label_words);
     // The capture locates the marker by words, but completeness must include
     // every original token through the actual end (including trailing symbols).
@@ -2544,7 +2576,7 @@ pub(super) fn parse_paid_cost_label_predicate(tokens: &[OwnedLexToken]) -> Optio
     } else {
         mana_cost_label_from_words(label_words)?
     };
-    let mut reference = crate::cost::OptionalCostRef::from(label);
+    let mut reference = crate::cost::OptionalCostRef::from(label).with_owner_surface(owner_surface);
     if this_turn { reference = reference.this_turn(); }
     // The label ("this spell's additional", "its {1}{U}") and the paid tail
     // ("cost was [not] paid [this turn]") are each read whole above.

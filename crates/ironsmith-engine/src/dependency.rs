@@ -847,6 +847,7 @@ fn evaluate_value(
         ),
         Value::CreaturesDiedThisTurnControlledBy(player_filter) => {
             let filter_ctx = crate::filter::FilterContext {
+                resolution_chosen_objects: false,
                 you: Some(effect_controller),
                 source: Some(source),
                 source_snapshot: None,
@@ -895,6 +896,7 @@ fn evaluate_value(
         }
         Value::LandsEnteredBattlefieldThisTurn(player_filter) => {
             let filter_ctx = crate::filter::FilterContext {
+                resolution_chosen_objects: false,
                 you: Some(effect_controller),
                 source: Some(source),
                 source_snapshot: None,

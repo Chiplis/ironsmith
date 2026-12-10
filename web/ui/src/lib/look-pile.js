@@ -72,10 +72,10 @@ export function lookedZoneCards(state, player, zone) {
   const view = temporaryLookView(state);
   // A library view only stands in for the deck while its prompt is open; an
   // acknowledged search must not leave the whole library on display.
-  const liveView = view && String(view.subject) === owner
-    && !(zone === "library" && view.acknowledged);
+  const liveView = view && !(zone === "library" && view.acknowledged);
   const fromView = liveView
-    ? (view.cards || []).filter((card) => lookedCardZone(card, view.zone) === zone)
+    ? (view.cards || []).filter((card) => String(card.owner ?? view.subject) === owner
+      && lookedCardZone(card, view.zone) === zone)
     : [];
   if (zone === "library" && Array.isArray(player?.library_memory) && fromView.length === 0) {
     return libraryMemoryCards(player);
@@ -142,8 +142,8 @@ export function libraryMemoryCards(player) {
 export function freshLookInZone(state, player, zone) {
   const view = temporaryLookView(state);
   if (!view || view.acknowledged) return false;
-  return String(view.subject) === playerKey(player)
-    && (view.cards || []).some((card) => lookedCardZone(card, view.zone) === zone);
+  return (view.cards || []).some((card) => String(card.owner ?? view.subject) === playerKey(player)
+    && lookedCardZone(card, view.zone) === zone);
 }
 
 // Known identities of face-down permanents, keyed by object id.

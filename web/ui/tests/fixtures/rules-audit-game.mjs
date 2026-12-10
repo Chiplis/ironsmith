@@ -14,6 +14,15 @@ async function register(game, names) {
   assert.deepEqual(JSON.parse(game.registerExternalCardSourcesJson(JSON.stringify(packages))).failed, []);
 }
 
+function registerCatalogCards(game, names) {
+  const packages = names.map(name => {
+    const source = game.getEmbeddedCardSourceJson(cardRouteKey(name));
+    assert.ok(source, `Missing from the packaged catalog: ${name}`);
+    return JSON.parse(source);
+  });
+  assert.deepEqual(JSON.parse(game.registerExternalCardSourcesJson(JSON.stringify(packages))).failed, []);
+}
+
 function castWithOmniscience(game, state, id) {
   const action = state.decision.actions.find(({action_ref: ref}) =>
     ref.kind === 'cast_spell' && Number(ref.spell_id) === Number(id) && ref.casting_method.kind === 'play_from');
@@ -25,4 +34,4 @@ function passPriority(game) {
   return game.dispatch({type:'priority_action', action_ref:{kind:'pass_priority'}});
 }
 
-export {WasmGame, readPackage, register, castWithOmniscience, passPriority};
+export {WasmGame, readPackage, register, registerCatalogCards, castWithOmniscience, passPriority};

@@ -722,7 +722,7 @@
           "id": "Erduk, Settled Nomad_OTH",
           "name": "Erduk, Settled Nomad",
           "original_text": "Mana cost: {W}{B}{G}\nType: Legendary Creature — Human Soldier\nPower/Toughness: 3/3\nVigilance, spirited *(When this enters, you may activate one of its activated abilities without paying its costs.)*\n{T}: Choose artifact or enchantment. Target nonland permanent becomes the chosen type in addition to its other types until end of turn.\nCivilized — At the beginning of your end step, if you control an artifact, a creature, and an enchantment, put a +1/+1 counter on target creature you control.",
-          "executable_text": "Mana cost: {W}{B}{G}\nType: Legendary Creature — Human Soldier\nPower/Toughness: 3/3\nVigilance\nWhen this permanent enters, you may activate one of its activated abilities without paying that ability's cost\n{T}: Choose artifact or enchantment. Target nonland permanent becomes the chosen type in addition to its other types until end of turn.\nCivilized — At the beginning of your end step, if you control an artifact, a creature, and an enchantment, put a +1/+1 counter on target creature you control.",
+          "executable_text": "Mana cost: {W}{B}{G}\nType: Legendary Creature — Human Soldier\nPower/Toughness: 3/3\nVigilance\nWhen this permanent enters, you may activate one of its activated abilities without paying that ability's cost\n{T}: Choose artifact or enchantment. Target nonland permanent becomes the chosen card type in addition to its other types until end of turn.\nCivilized — At the beginning of your end step, if you control an artifact, a creature, and an enchantment, put a +1/+1 counter on target creature you control.",
           "mana_cost": "{W}{B}{G}",
           "type_line": "Legendary Creature — Human Soldier",
           "power": "3",
@@ -742,7 +742,7 @@
           "executable_faces": [
             {
               "name": "Erduk, Settled Nomad",
-              "executable_text": "Mana cost: {W}{B}{G}\nType: Legendary Creature — Human Soldier\nPower/Toughness: 3/3\nVigilance\nWhen this permanent enters, you may activate one of its activated abilities without paying that ability's cost\n{T}: Choose artifact or enchantment. Target nonland permanent becomes the chosen type in addition to its other types until end of turn.\nCivilized — At the beginning of your end step, if you control an artifact, a creature, and an enchantment, put a +1/+1 counter on target creature you control.",
+              "executable_text": "Mana cost: {W}{B}{G}\nType: Legendary Creature — Human Soldier\nPower/Toughness: 3/3\nVigilance\nWhen this permanent enters, you may activate one of its activated abilities without paying that ability's cost\n{T}: Choose artifact or enchantment. Target nonland permanent becomes the chosen card type in addition to its other types until end of turn.\nCivilized — At the beginning of your end step, if you control an artifact, a creature, and an enchantment, put a +1/+1 counter on target creature you control.",
               "custom_keyword_identities": [
                 "spirited"
               ],

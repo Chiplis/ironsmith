@@ -297,6 +297,92 @@ pub(super) fn player_clause_lead<E>(
     let subject = describe_player_filter(player);
     format!("{subject} {}", player_verb(&subject, you_form, other_form))
 }
+thread_local! {
+    /// Set while an instead branch restates a reveal after the whole default
+    /// procedure: "put up to two creature cards from among the revealed cards
+    /// into your hand instead of one" (Gather the Pack).
+    static REVEALED_CARDS_RESTATED: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Render `render` with a looked-at selection naming "the revealed cards".
+pub(super) fn with_revealed_cards_restated<T>(render: impl FnOnce() -> T) -> T {
+    let previous = REVEALED_CARDS_RESTATED.with(|flag| flag.replace(true));
+    let rendered = render();
+    REVEALED_CARDS_RESTATED.with(|flag| flag.set(previous));
+    rendered
+}
+
+/// How a selection from looked-at cards names them: "them", or "the revealed
+/// cards" (see [`with_revealed_cards_restated`]).
+pub(super) fn looked_cards_reference() -> &'static str {
+    if REVEALED_CARDS_RESTATED.with(Cell::get) { "the revealed cards" } else { "them" }
+}
+
+thread_local! {
+    /// Set while a self-replacement's instead branch renders after its
+    /// default already named the target player: "Target player discards two
+    /// cards. If this spell was kicked, that player discards three cards
+    /// instead" (Bog Down).
+    static TARGET_PLAYER_DECLARED: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Whether "target player" reads back as "that player" (see
+/// [`with_target_player_declared`]).
+pub(super) fn target_player_declared() -> bool {
+    TARGET_PLAYER_DECLARED.with(Cell::get)
+}
+
+/// Render `render` with "target player" read back as "that player".
+pub(super) fn with_target_player_declared<T>(render: impl FnOnce() -> T) -> T {
+    let previous = TARGET_PLAYER_DECLARED.with(|flag| flag.replace(true));
+    let rendered = render();
+    TARGET_PLAYER_DECLARED.with(|flag| flag.set(previous));
+    rendered
+}
+
+thread_local! {
+    /// Set while an ability body in which other players act renders: your
+    /// mana production keeps its explicit subject ("Any number of target
+    /// players each lose 2 life and sacrifice a creature of their choice. You
+    /// add {B}{B} and draw a card.", Priest of Forgotten Gods).
+    static MANA_PRODUCER_SUBJECT_STATED: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Render `render` with your mana production stating its subject or not
+/// (see [`MANA_PRODUCER_SUBJECT_STATED`]).
+pub(super) fn with_mana_producer_subject_stated<T>(stated: bool, render: impl FnOnce() -> T) -> T {
+    let previous = MANA_PRODUCER_SUBJECT_STATED.with(|flag| flag.replace(stated));
+    let rendered = render();
+    MANA_PRODUCER_SUBJECT_STATED.with(|flag| flag.set(previous));
+    rendered
+}
+
+/// The lead of your mana production: "Add", or "You add" once other players
+/// have acted in the same body (see [`with_mana_producer_subject_stated`]).
+pub(super) fn your_mana_lead() -> &'static str {
+    if MANA_PRODUCER_SUBJECT_STATED.with(Cell::get) { "You add" } else { "Add" }
+}
+
+thread_local! {
+    /// Set while a trigger that introduces one attacking player renders its
+    /// body ("Whenever a player attacks one of your opponents, that attacking
+    /// player creates a Treasure token", Jolene, the Plunder Queen).
+    static ATTACKING_PLAYER_INTRODUCED: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Render `render` with the attacking player introduced by its trigger (see
+/// [`ATTACKING_PLAYER_INTRODUCED`]).
+pub(super) fn with_attacking_player_introduced<T>(introduced: bool, render: impl FnOnce() -> T) -> T {
+    let previous = ATTACKING_PLAYER_INTRODUCED.with(|flag| flag.replace(introduced));
+    let rendered = render();
+    ATTACKING_PLAYER_INTRODUCED.with(|flag| flag.set(previous));
+    rendered
+}
+
+fn attacking_player_introduced() -> bool {
+    ATTACKING_PLAYER_INTRODUCED.with(Cell::get)
+}
+
 /// Render `render` as the body of "you may ..." (see [`MAY_DECIDER_IS_YOU`]).
 pub(super) fn with_may_decider_you<T>(render: impl FnOnce() -> T) -> T {
     let previous = MAY_DECIDER_IS_YOU.with(|flag| flag.replace(true));
@@ -356,6 +442,16 @@ pub(super) fn is_subject_player(player: &PlayerFilter) -> bool {
     SUBJECT_PLAYER.with(|cell| cell.borrow().as_ref() == Some(player))
 }
 
+/// Render `render` with the iterated player as the subject of its clauses:
+/// its zones read "their" and the objects it controls or owns read "they
+/// control" / "they own" ("each player exiles all creature cards from their
+/// graveyard, then sacrifices all creatures they control").
+pub(super) fn with_iterated_player_as_subject<T>(render: impl FnOnce() -> T) -> T {
+    ironsmith_core::filter_model::with_iterated_player_pronoun(|| {
+        with_subject_player(&PlayerFilter::IteratedPlayer, render)
+    })
+}
+
 pub(super) fn with_subject_player<T>(player: &PlayerFilter, render: impl FnOnce() -> T) -> T {
     let previous = SUBJECT_PLAYER.with(|cell| cell.replace(Some(player.clone())));
     let rendered = render();
@@ -383,6 +479,44 @@ pub(super) fn with_iterated_player_names<T>(
     rendered
 }
 
+thread_local! {
+    /// How the iterated player reads as the recipient of a per-player action
+    /// whose loop subject names it ("deals 2 damage to each opponent").
+    static ITERATED_PLAYER_RECIPIENT: std::cell::RefCell<Option<String>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+pub(super) use ironsmith_core::filter_model::{
+    player_target_already_named, with_named_player_target_scope,
+};
+
+/// Record the player target `effect` names, inside a
+/// [`with_named_player_target_scope`].
+pub(super) fn note_named_player_target(effect: &Effect) {
+    let Some(spec) = effect.0.get_target_spec() else {
+        return;
+    };
+    if !spec.is_target() {
+        return;
+    }
+    let ChooseSpec::Player(player) = spec.base() else {
+        return;
+    };
+    ironsmith_core::filter_model::note_named_player_target(player);
+}
+
+pub(super) fn with_iterated_player_recipient<T>(name: &str, render: impl FnOnce() -> T) -> T {
+    let previous = ITERATED_PLAYER_RECIPIENT.with(|cell| cell.replace(Some(name.to_string())));
+    let rendered = render();
+    ITERATED_PLAYER_RECIPIENT.with(|cell| *cell.borrow_mut() = previous);
+    rendered
+}
+
+/// The iterated player's recipient name under [`with_iterated_player_recipient`].
+pub(super) fn iterated_player_recipient() -> Option<String> {
+    ITERATED_PLAYER_RECIPIENT.with(|cell| cell.borrow().clone())
+}
+
 /// The iterated player's subject name under [`with_iterated_player_names`].
 pub(super) fn iterated_player_subject_name() -> Option<String> {
     ITERATED_PLAYER_NAMES.with(|cell| cell.borrow().as_ref().map(|(_, subject)| subject.clone()))
@@ -392,6 +526,12 @@ thread_local! {
     /// The subject a created token's separate ability sentence opens with
     /// (". It has", or ". Those tokens have" after "for each ...").
     static TOKEN_ABILITY_PLURAL_SUBJECT: Cell<bool> = const { Cell::new(false) };
+    /// The plural ability sentence follows "create that many ... tokens",
+    /// so it opens with the pronoun (". They gain haste", Desert Warfare).
+    static TOKEN_ABILITY_THEY_SUBJECT: Cell<bool> = const { Cell::new(false) };
+    /// The created token's color is named after its blueprint ("of the
+    /// chosen color"), so the blueprint states no color of its own.
+    static TOKEN_COLOR_NAMED_ELSEWHERE: Cell<bool> = const { Cell::new(false) };
 }
 
 /// The plural ability-sentence openings [`with_plural_token_ability_subject`]
@@ -400,9 +540,12 @@ pub(super) const PLURAL_TOKEN_ABILITY_LEADS: [&str; 2] = [". Those tokens have "
 
 /// The opening of a created token's separate ability sentence.
 pub(super) fn token_ability_lead(gains: bool) -> &'static str {
+    let they = TOKEN_ABILITY_THEY_SUBJECT.with(Cell::get);
     match (TOKEN_ABILITY_PLURAL_SUBJECT.with(Cell::get), gains) {
         (false, false) => ". It has ",
         (false, true) => ". It gains ",
+        (true, false) if they => ". They have ",
+        (true, true) if they => ". They gain ",
         (true, false) => PLURAL_TOKEN_ABILITY_LEADS[0],
         (true, true) => PLURAL_TOKEN_ABILITY_LEADS[1],
     }
@@ -415,6 +558,15 @@ pub(super) fn with_plural_token_ability_subject<T>(render: impl FnOnce() -> T) -
     let previous = TOKEN_ABILITY_PLURAL_SUBJECT.with(|flag| flag.replace(true));
     let rendered = render();
     TOKEN_ABILITY_PLURAL_SUBJECT.with(|flag| flag.set(previous));
+    rendered
+}
+
+/// Render with a plural token ability sentence opening "They" (see
+/// [`TOKEN_ABILITY_THEY_SUBJECT`]).
+pub(crate) fn with_they_token_ability_subject<T>(render: impl FnOnce() -> T) -> T {
+    let previous = TOKEN_ABILITY_THEY_SUBJECT.with(|flag| flag.replace(true));
+    let rendered = render();
+    TOKEN_ABILITY_THEY_SUBJECT.with(|flag| flag.set(previous));
     rendered
 }
 
@@ -540,6 +692,11 @@ pub(super) fn describe_player_filter(filter: &PlayerFilter) -> String {
         PlayerFilter::NotYou => "a player other than you".to_string(),
         PlayerFilter::Opponent => "an opponent".to_string(),
         PlayerFilter::Any => "a player".to_string(),
+        PlayerFilter::Target(inner)
+            if **inner == PlayerFilter::Any && TARGET_PLAYER_DECLARED.with(Cell::get) =>
+        {
+            "that player".to_string()
+        }
         PlayerFilter::Target(inner) => {
             let inner_text = describe_player_filter(inner);
             if inner_text == "you" {
@@ -621,11 +778,14 @@ pub(super) fn describe_player_filter(filter: &PlayerFilter) -> String {
         }
         PlayerFilter::ChosenPlayer => "the chosen player".to_string(),
         PlayerFilter::TaggedPlayer(tag) if tag.as_str() == "enchanted" => {
-            "enchanted player".to_string()
+            ironsmith_core::filter_model::enchanted_player_phrase()
         }
         PlayerFilter::TaggedPlayer(_) => "that player".to_string(),
         PlayerFilter::Active => "that player".to_string(),
         PlayerFilter::Defending => ironsmith_core::filter_model::defending_player_noun().to_string(),
+        PlayerFilter::Attacking if attacking_player_introduced() => {
+            "that attacking player".to_string()
+        }
         PlayerFilter::Attacking => "the attacking player".to_string(),
         PlayerFilter::DamagedPlayer => "that player".to_string(),
         PlayerFilter::EffectController => ironsmith_core::filter_model::spell_caster_reference(),
@@ -634,6 +794,11 @@ pub(super) fn describe_player_filter(filter: &PlayerFilter) -> String {
         PlayerFilter::OpponentToYourLeft => "the opponent to your left".to_string(),
         PlayerFilter::Monarch => "the monarch".to_string(),
         PlayerFilter::PlayerToYourRight => "the player to your right".to_string(),
+        PlayerFilter::IteratedPlayer
+            if ironsmith_core::filter_model::iterated_player_reads_as_subject_pronoun() =>
+        {
+            "they".to_string()
+        }
         PlayerFilter::IteratedPlayer => ITERATED_PLAYER_NAMES
             .with(|cell| cell.borrow().as_ref().map(|(object, _)| object.clone()))
             .unwrap_or_else(|| "that player".to_string()),
@@ -1212,20 +1377,20 @@ pub(super) fn lowercase_first(text: &str) -> String {
     if text.starts_with('{') {
         return text.to_string();
     }
+    // The resolving spell's name in its self-name scope, and a card name an
+    // ability's damage-subject scope installed, are proper nouns.
+    if ironsmith_core::filter_model::spell_self_name()
+        .into_iter()
+        .chain(ironsmith_core::filter_model::source_damage_subject())
+        .any(|name| text.starts_with(name))
+    {
+        return text.to_string();
+    }
     let mut chars = text.chars();
     match chars.next() {
         Some(first) => format!("{}{}", first.to_ascii_lowercase(), chars.as_str()),
         None => String::new(),
     }
-}
-
-fn replace_this_spell_self_reference(text: String, subject: &str) -> String {
-    const CAST_THIS_SPELL: &str = "__ironsmith_cast_this_spell__";
-    let protected = text.replace_lit("cast this spell", CAST_THIS_SPELL);
-    let replaced = protected
-        .replace_lit("This spell", &capitalize_first(subject))
-        .replace_lit("this spell", &lowercase_first(subject));
-    replaced.replace(CAST_THIS_SPELL, "cast this spell")
 }
 
 fn normalize_granted_triggered_ability_surface(surface: String) -> String {
@@ -1410,6 +1575,20 @@ pub(super) fn describe_mana_pool_owner(filter: &PlayerFilter) -> String {
     }
 }
 
+thread_local! {
+    /// Set while a value carrying the `ThatPlayerPossessive` surface hint
+    /// renders: a pronoun-collapsed possessive reads "that player's" ("the
+    /// number of cards in that player's hand", Gaze of Adamaro).
+    static THAT_PLAYER_POSSESSIVE: Cell<bool> = const { Cell::new(false) };
+}
+
+pub(super) fn with_that_player_possessive<T>(render: impl FnOnce() -> T) -> T {
+    let previous = THAT_PLAYER_POSSESSIVE.with(|cell| cell.replace(true));
+    let rendered = render();
+    THAT_PLAYER_POSSESSIVE.with(|cell| cell.set(previous));
+    rendered
+}
+
 pub(super) fn describe_possessive_player_filter(filter: &PlayerFilter) -> String {
     if matches!(
         filter,
@@ -1419,7 +1598,12 @@ pub(super) fn describe_possessive_player_filter(filter: &PlayerFilter) -> String
             | PlayerFilter::AliasedControllerOf(_)
     ) || is_subject_player(filter)
     {
-        return "their".to_string();
+        return if THAT_PLAYER_POSSESSIVE.with(Cell::get) {
+            "that player's"
+        } else {
+            "their"
+        }
+        .to_string();
     }
     let player = describe_player_filter(filter);
     if player == "you" || player == "target you" {
@@ -1610,6 +1794,10 @@ pub(super) fn describe_create_token_blueprint_with_presentation(
     create: &crate::effects::CreateTokenEffect,
     ability_presentation: Option<ironsmith_core::TokenAbilityPresentation>,
 ) -> String {
+    // The chosen-characteristic surface names the token's color, including
+    // for a dynamic-size one (Riptide Replicator).
+    let previous_color_named_elsewhere =
+        TOKEN_COLOR_NAMED_ELSEWHERE.with(|flag| flag.replace(create.use_source_chosen_color));
     let mut blueprint =
         describe_token_blueprint_with_name_role(&create.token, ability_presentation,
             create.text_roles.as_ref());
@@ -1629,11 +1817,7 @@ pub(super) fn describe_create_token_blueprint_with_presentation(
             blueprint.push_str(&format!(" with power equal to {} and toughness equal to {}", describe_value(power), describe_value(toughness)));
         }
     }
-    // The chosen-characteristic surface applies to the final blueprint,
-    // including a dynamic-size one (Riptide Replicator).
-    if create.use_source_chosen_color {
-        blueprint = blueprint.replacen("colorless ", "", 1);
-    }
+    TOKEN_COLOR_NAMED_ELSEWHERE.with(|flag| flag.set(previous_color_named_elsewhere));
     let characteristic = match (
         create.use_source_chosen_color,
         create.use_source_chosen_creature_type,
@@ -1732,6 +1916,8 @@ fn describe_token_blueprint_with_name_role(
     ability_presentation: Option<ironsmith_core::TokenAbilityPresentation>,
     text_roles: Option<&ironsmith_core::TokenTextRoles>,
 ) -> String {
+    // A token's own abilities name the token, never the card creating it.
+    let _token_self = ironsmith_core::filter_model::SourceSelfReferenceScope::suspend_card_name();
     let name_role = text_roles.map(|roles| roles.name);
     let color_role = text_roles.map(|roles| roles.colors);
     let standalone_tail_count = ability_presentation
@@ -1835,7 +2021,9 @@ fn describe_token_blueprint_with_name_role(
         && color_role != Some(ironsmith_core::TokenWordRole::Authored);
     let colors = describe_token_color_words(
         card.colors(),
-        (card.is_creature() || explicit_colorless) && !all_colors,
+        (card.is_creature() || explicit_colorless)
+            && !all_colors
+            && !TOKEN_COLOR_NAMED_ELSEWHERE.with(Cell::get),
     );
     if !colors.is_empty() && !all_colors && !colors_from_mana_cost {
         parts.push(colors);
@@ -1992,6 +2180,10 @@ fn describe_token_blueprint_with_name_role(
     let has_decayed_marker = token_has_decayed_marker(token);
     let standalone_tail_start = token.abilities.len() - standalone_tail_count;
     let mut structural_bundle_end = 0usize;
+    // The token's own abilities name the token (CR 111.4), never the card
+    // that creates it ("When this token leaves the battlefield", Weapons
+    // Manufacturing's Munitions).
+    let _token_self = ironsmith_core::filter_model::SourceSelfReferenceScope::install("this token");
     for (ability_idx, ability) in token.abilities.iter().enumerate() {
         if ability_idx >= standalone_tail_start {
             standalone_ability_texts.push(describe_standalone_token_ability_text(ability));
@@ -2025,12 +2217,17 @@ fn describe_token_blueprint_with_name_role(
                 if static_ability.id() == crate::static_abilities::StaticAbilityId::KeywordMarker
                     && !is_keyword_style_line(static_ability.display().as_str())
                 {
-                    extra_ability_texts.push(quote_token_granted_ability_text(
-                        normalize_token_granted_static_ability_text(
-                            static_ability.display().as_str(),
+                    // A marker's rule text is a fragment of its keyword line.
+                    extra_ability_texts.push(
+                        quote_token_granted_ability(
+                            normalize_token_granted_static_ability_text(
+                                static_ability.display().as_str(),
+                            )
+                            .as_str(),
+                            TokenQuoteClosing::Open,
                         )
-                        .as_str(),
-                    ));
+                        .0,
+                    );
                     continue;
                 }
                 if has_decayed_marker
@@ -2048,25 +2245,23 @@ fn describe_token_blueprint_with_name_role(
                     extra_ability_texts.push(static_ability.display().to_ascii_lowercase());
                     continue;
                 }
-                let mut static_text =
-                    describe_static_ability_with_subject(static_ability, "this token");
                 // An Aura or Equipment token's attachment grant names its host
                 // by the token's own enchant filter / subtype (CR 303.4,
                 // 301.5): "Enchanted land has ...". The card-level reading
                 // does the same through `audit_attached_subject`.
-                if static_ability.id()
-                    == crate::static_abilities::StaticAbilityId::AttachedAbilityGrant
-                    && let Some(attached) = super::audit_attached_subject(token)
-                {
-                    static_text = static_text.replacen(
-                        "The object this is attached to ",
-                        &format!("{} ", capitalize_first(&attached)),
-                        1,
-                    );
-                }
-                extra_ability_texts.push(quote_token_granted_ability_text(
-                    normalize_token_granted_static_ability_text(static_text.as_str()).as_str(),
-                ));
+                let _attached_host = ironsmith_core::filter_model::AttachedObjectSubjectScope::install(
+                    super::audit_attached_subject(token),
+                );
+                let static_text =
+                    describe_static_ability_with_subject(static_ability, "this token");
+                // A whole static rule closes its quoted sentence.
+                extra_ability_texts.push(
+                    quote_token_granted_ability(
+                        normalize_token_granted_static_ability_text(static_text.as_str()).as_str(),
+                        TokenQuoteClosing::for_static(static_ability),
+                    )
+                    .0,
+                );
             }
             AbilityKind::Triggered(triggered) => {
                 if let Some(keyword) = describe_structural_prowess_keyword(triggered) {
@@ -2089,27 +2284,33 @@ fn describe_token_blueprint_with_name_role(
                     keyword_texts.push(keyword.to_ascii_lowercase());
                     continue;
                 }
-                let mut text =
-                    quote_token_granted_ability_text(describe_inline_ability(ability).as_str());
-                if matches!(
-                    grouped_ability_presentation,
-                    Some(
-                        ironsmith_core::TokenAbilityPresentation::SeparateSentence
-                            | ironsmith_core::TokenAbilityPresentation::SeparateSentenceGain
-                            | ironsmith_core::TokenAbilityPresentation::SeparateSentenceCombined
-                            | ironsmith_core::TokenAbilityPresentation::SeparateSentenceGainCombined
+                // A token's own ability names the token itself (CR 111.4):
+                // "When this token dies", "Sacrifice this token: Add {C}".
+                // A creature token whose rule follows as its own "It has"
+                // sentence keeps the creature templating for its damage
+                // trigger ("It has "Whenever this creature deals damage to a
+                // player, ..."", Serpent Generator).
+                let creature_damage_self = card.is_creature()
+                    && matches!(
+                        grouped_ability_presentation,
+                        Some(
+                            ironsmith_core::TokenAbilityPresentation::SeparateSentence
+                                | ironsmith_core::TokenAbilityPresentation::SeparateSentenceCombined
+                        )
                     )
-                ) && triggered
-                    .trigger
-                    .downcast_ref::<crate::triggers::ThisDealsDamageTrigger>()
-                    .is_some()
-                {
-                    // Damage triggers on separately described creature tokens
-                    // use the creature source noun; inline token rules use the
-                    // token noun. The executable matcher is identical.
-                    text = text.replacen("this token deals", "this creature deals", 1);
-                }
-                extra_ability_texts.push(text);
+                    && is_source_damage_trigger(&triggered.trigger);
+                let self_subject = if creature_damage_self { "this creature" } else { "this token" };
+                let _damage_self = ironsmith_core::filter_model::SourceSelfReferenceScope::install(
+                    self_subject,
+                );
+                let rendered = describe_inline_ability_with_self_subject(ability, self_subject);
+                // "Landfall — Whenever a land you control enters, ..." (Zabu):
+                // a labeled trigger is still a triggered ability, which ends
+                // its quoted sentence; the label hides the "Whenever" lead.
+                // A triggered ability ends its quoted sentence, labeled or
+                // not ("Landfall — Whenever a land you control enters, ...",
+                // Zabu).
+                extra_ability_texts.push(quote_token_granted_ability(rendered.as_str(), TokenQuoteClosing::Period).0);
             }
             AbilityKind::Activated(activated) => {
                 let rendered = describe_inline_ability(ability);
@@ -2128,9 +2329,13 @@ fn describe_token_blueprint_with_name_role(
                     keyword_texts.push(saddle.to_ascii_lowercase());
                     continue;
                 }
-                extra_ability_texts.push(quote_token_granted_ability_text(
-                    describe_inline_ability(ability).as_str(),
-                ));
+                extra_ability_texts.push(
+                    quote_token_granted_ability(
+                        describe_inline_ability_with_self_subject(ability, "this token").as_str(),
+                        TokenQuoteClosing::Period,
+                    )
+                    .0,
+                );
             }
         }
     }
@@ -2669,37 +2874,121 @@ fn token_has_non_toxic_poison_trigger(token: &CardDefinition) -> bool {
     })
 }
 
+/// A trigger on its source dealing damage ("Whenever this creature deals
+/// damage to a player").
+fn is_source_damage_trigger(trigger: &crate::triggers::Trigger) -> bool {
+    trigger
+        .downcast_ref::<crate::triggers::combat::ThisDealsDamageTrigger>()
+        .is_some()
+        || trigger
+            .downcast_ref::<crate::triggers::combat::ThisDealsDamageToTrigger>()
+            .is_some()
+        || trigger
+            .downcast_ref::<crate::triggers::combat::ThisDealsCombatDamageToPlayerTrigger>()
+            .is_some()
+}
+
+/// [`quote_token_granted_ability`] closed by the surface alone (the
+/// assertions that pin the token quote normalization).
+#[cfg(test)]
 pub(super) fn quote_token_granted_ability_text(text: &str) -> String {
+    let closing = if token_quoted_ability_needs_terminal_period(&normalize_quoted_token_ability_surface(text.trim())) {
+        TokenQuoteClosing::Period
+    } else {
+        TokenQuoteClosing::Open
+    };
+    quote_token_granted_ability(text, closing).0
+}
+
+/// How a created token's quoted ability closes, decided by its kind.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum TokenQuoteClosing {
+    /// A keyword or rule fragment: no period of its own.
+    Open,
+    /// A triggered or activated ability or a whole static rule sentence:
+    /// its period goes inside the closing quotation mark.
+    Period,
+    /// A rule that itself ends with a granted ability's quoted rule, whose
+    /// own period already closes it ("Equipped creature has '{1}, {T}: ...
+    /// target.'", Toggo, Goblin Weaponsmith).
+    NestedQuote,
+}
+
+impl TokenQuoteClosing {
+    /// The closing of a static rule granted to a token: a grant of an
+    /// activated or triggered ability ends with that ability's quote.
+    pub(super) fn for_static(static_ability: &crate::static_abilities::StaticAbility) -> Self {
+        if static_reading_ends_with_granted_quote(static_ability) {
+            Self::NestedQuote
+        } else {
+            Self::Period
+        }
+    }
+}
+
+/// Whether a static rule's reading ends with the quoted activated or
+/// triggered ability it grants, closed by that ability's own period
+/// ("Equipped creature has "{1}, {T}: ... target."", "Creatures you control
+/// have "{T}: Add {R}, {G}, or {W}.""). An attachment grant leads with any
+/// gate ("As long as ..., enchanted creature has "...""); another grant puts
+/// its quote last only when ungated.
+pub(super) fn static_reading_ends_with_granted_quote(
+    static_ability: &crate::static_abilities::StaticAbility,
+) -> bool {
+    use crate::static_abilities::StaticAbilityId;
+    let quoted_rule = |kind: &ironsmith_core::AbilityKind<_, _, _, _, _>| {
+        matches!(kind, ironsmith_core::AbilityKind::Activated(_) | ironsmith_core::AbilityKind::Triggered(_))
+    };
+    // A compiled grant names its abilities in its model: the last one ends
+    // the reading.
+    if let Some(ironsmith_core::StaticAbilityPayload::GrantObjectAbilityForFilter(grant)) =
+        static_ability.compiled_model().map(|model| &model.payload)
+    {
+        return grant.condition.is_none()
+            && quoted_rule(&grant.additional_abilities.last().unwrap_or(&grant.ability).kind);
+    }
+    let quote_last = match static_ability.id() {
+        StaticAbilityId::AttachedAbilityGrant => true,
+        StaticAbilityId::GrantAbility | StaticAbilityId::GrantObjectAbilityForFilter => {
+            static_ability.granted_inline_condition().is_none()
+        }
+        _ => false,
+    };
+    quote_last
+        && static_ability.granted_inline_ability().is_some_and(|granted| {
+            matches!(granted.kind, AbilityKind::Activated(_) | AbilityKind::Triggered(_))
+        })
+}
+
+/// A created token's granted ability as a quoted rule, and how the quote
+/// ends. `closing` comes from the ability's kind ([`TokenQuoteClosing`]).
+pub(super) fn quote_token_granted_ability(
+    text: &str,
+    closing: TokenQuoteClosing,
+) -> (String, ironsmith_core::sentence_punctuation::SentenceEnding) {
+    use ironsmith_core::sentence_punctuation::SentenceEnding;
     let trimmed = text.trim();
     let unquoted = if trimmed.starts_with('"') && trimmed.ends_with('"') && trimmed.len() >= 2 {
         trimmed[1..trimmed.len() - 1].trim()
     } else {
         trimmed
     };
-    let mut normalized = normalize_quoted_token_ability_surface(unquoted);
+    let normalized = normalize_quoted_token_ability_surface(unquoted);
     // Oracle uses single quotes for a rules quotation nested inside the
     // double-quoted ability of a created token.
-    normalized = normalized.replace('"', "'");
-    if token_quoted_ability_needs_terminal_period(&normalized) {
-        normalized.push('.');
+    let normalized = normalized.replace('"', "'");
+    match closing {
+        TokenQuoteClosing::Period => (
+            format!("\"{}\"", ironsmith_core::sentence_punctuation::close_sentence(&normalized)),
+            SentenceEnding::ClosedQuote,
+        ),
+        TokenQuoteClosing::NestedQuote => (format!("\"{normalized}\""), SentenceEnding::ClosedQuote),
+        TokenQuoteClosing::Open => (format!("\"{normalized}\""), SentenceEnding::Open),
     }
-    format!("\"{normalized}\"")
 }
 
 fn normalize_quoted_token_ability_surface(text: &str) -> String {
-    let mut normalized = text
-        .trim()
-        .replace_lit("{t}", "{T}")
-        .replace_lit("{q}", "{Q}")
-        .replace_lit("{w}", "{W}")
-        .replace_lit("{u}", "{U}")
-        .replace_lit("{b}", "{B}")
-        .replace_lit("{r}", "{R}")
-        .replace_lit("{g}", "{G}")
-        .replace_lit("{c}", "{C}")
-        .replace_lit("{e}", "{E}")
-        .replace_lit("{s}", "{S}")
-        .replace_lit("{x}", "{X}");
+    let mut normalized = text.trim().to_string();
     if normalized.is_empty() {
         return normalized;
     }
@@ -2744,21 +3033,7 @@ fn normalize_quoted_token_ability_surface(text: &str) -> String {
 }
 
 fn normalize_token_self_reference_in_quoted_ability(text: &str) -> String {
-    let mut normalized = text.to_string();
-    for source_type in [
-        "creature",
-        "artifact",
-        "enchantment",
-        "land",
-        "permanent",
-        "source",
-    ] {
-        normalized = normalized.replace(&format!("This {source_type}"), "This token");
-        normalized = normalized.replace(&format!("this {source_type}"), "this token");
-    }
-    normalized = normalized
-        .replace_lit("This token creature's", "This token's")
-        .replace_lit("this token creature's", "this token's");
+    let normalized = text.to_string();
     let had_period = normalized.ends_with('.');
     let bare = normalized.trim_end_matches('.');
     if bare.eq_ignore_ascii_case("attacks each combat if able") {
@@ -2768,9 +3043,7 @@ fn normalize_token_self_reference_in_quoted_ability(text: &str) -> String {
         );
     }
     normalized
-        .replace_lit("Sacrifice this token, Add ", "Sacrifice this token: Add ")
-        .replace_lit("Sacrifice this token, add ", "Sacrifice this token: Add ")
-        .replace_lit(": add ", ": Add ")
+        .to_string()
 }
 
 fn normalize_quoted_token_trigger_surface(text: &str) -> String {
@@ -2832,17 +3105,10 @@ pub(super) fn normalize_token_quoted_ability_surfaces(line: &str) -> String {
     let mut out = String::new();
     let mut in_quote = false;
     let mut token_quote_list_active = false;
-    let mut separate_creature_token_quote = false;
     for part in line.split('"') {
         if in_quote {
             if token_quote_list_active {
                 let mut ability = normalize_quoted_token_ability_surface(part);
-                if separate_creature_token_quote
-                    && (ability.starts_with("Whenever this token deals ")
-                        || ability.starts_with("When this token deals "))
-                {
-                    ability = ability.replacen("this token deals", "this creature deals", 1);
-                }
                 if token_quoted_ability_needs_terminal_period(&ability) {
                     ability.push('.');
                 }
@@ -2863,13 +3129,9 @@ pub(super) fn normalize_token_quoted_ability_surfaces(line: &str) -> String {
                 || (lower.contains_lit(" token") && (lower.ends_with(" and") || lower.ends_with(',')));
             if begins_token_quote_list {
                 token_quote_list_active = true;
-                separate_creature_token_quote = lower.ends_with("creature token. it has");
             } else if token_quote_list_active {
                 let connector = part.trim().trim_end_matches('.');
                 token_quote_list_active = connector.eq_ignore_ascii_case("and") || connector == ",";
-                if !token_quote_list_active {
-                    separate_creature_token_quote = false;
-                }
             }
             out.push_str(part);
         }
@@ -2880,13 +3142,6 @@ pub(super) fn normalize_token_quoted_ability_surfaces(line: &str) -> String {
 
 pub(super) fn normalize_token_granted_static_ability_text(text: &str) -> String {
     let mut normalized = normalize_sentence_surface_style(text);
-    if normalized
-        .starts_with("This token saddles mounts and crews vehicles as though its power were ")
-    {
-        normalized = normalized
-            .replace_lit("saddles mounts", "saddles Mounts")
-            .replace_lit("crews vehicles", "crews Vehicles");
-    }
     if let Some(rest) = normalized.strip_prefix("This creature ") {
         normalized = format!("This token {rest}");
     } else if normalized == "This creature gets +1/+1." {
@@ -2968,6 +3223,7 @@ pub(super) fn normalize_third_person_verb_phrase(text: &str) -> String {
         ("reveal ", "reveals "),
         ("search ", "searches "),
         ("shuffle ", "shuffles "),
+        ("create ", "creates "),
     ];
     for (from, to) in replacements {
         if let Some(stripped) = text.strip_prefix(from) {
@@ -3614,10 +3870,7 @@ pub(super) fn normalize_same_name_search_bundle_clause(line: &str) -> Option<Str
     let rest_after_shuffle =
         strip_prefix_ascii_ci(rest_after_shuffle, "Shuffle its controller's library.")?;
 
-    let normalized_search_clause = search_clause.trim().replace_lit(
-        "permanent with the same name as that object cards",
-        "cards with the same name as that object",
-    );
+    let normalized_search_clause = search_clause.trim();
     let normalized_search_clause = strip_suffix_ascii_ci(&normalized_search_clause, ", exile them")
         .or_else(|| strip_suffix_ascii_ci(&normalized_search_clause, " and exile them"))
         .unwrap_or(&normalized_search_clause)
@@ -3913,38 +4166,7 @@ fn normalize_temporary_animation_oracle_surface(line: &str) -> Option<String> {
 }
 
 fn normalize_token_death_trigger_quote_surface(line: &str) -> String {
-    line.replace_lit(
-        "\"When this token dies: You gain 1 life.\"",
-        "\"When this token dies, you gain 1 life.\"",
-    )
-    .replace_lit(
-        "\"When this token dies: You gain 1 life\"",
-        "\"When this token dies, you gain 1 life\"",
-    )
-    .replace_lit(
-        "When this token dies: You gain 1 life",
-        "When this token dies, you gain 1 life",
-    )
-    .replace_lit(
-        "\"When this token dies: It deals 1 damage to any target.\"",
-        "\"When this token dies, it deals 1 damage to any target.\"",
-    )
-    .replace_lit(
-        "When this token dies: It deals 1 damage to any target",
-        "When this token dies, it deals 1 damage to any target",
-    )
-    .replace_lit(
-        "\"When this token dies, this token deals 1 damage to any target.\"",
-        "\"When this token dies, it deals 1 damage to any target.\"",
-    )
-    .replace_lit(
-        "\"When this token dies, this token deals 1 damage to any target\"",
-        "\"When this token dies, it deals 1 damage to any target\"",
-    )
-    .replace_lit(
-        "When this token dies, this token deals 1 damage to any target",
-        "When this token dies, it deals 1 damage to any target",
-    )
+    line.to_string()
 }
 
 fn split_choose_sacrifice_tail(rest: &str) -> Option<(&str, &str)> {
@@ -4106,136 +4328,11 @@ fn normalize_searched_tagged_hand_followup(line: &str) -> String {
     if let Some(compact) = compact_multi_zone_named_search_to_battlefield_surface(&normalized) {
         normalized = compact;
     }
-    normalized = normalized
-        .replace_lit(
-            "Search your library and/or graveyard for a permanent you own named",
-            "Search your library and/or graveyard for a card you own named",
-        )
-        .replace_lit(
-            "Search your library and/or graveyard for a card you own named",
-            "Search your library and/or graveyard for a card named",
-        )
-        .replace_lit(
-            "Search your library and/or graveyard for a permanent named",
-            "Search your library and/or graveyard for a card named",
-        )
-        .replace_lit(
-            "search your library and/or graveyard for a permanent you own named",
-            "search your library and/or graveyard for a card you own named",
-        )
-        .replace_lit(
-            "search your library and/or graveyard for a card you own named",
-            "search your library and/or graveyard for a card named",
-        )
-        .replace_lit(
-            "search your library and/or graveyard for a permanent named",
-            "search your library and/or graveyard for a card named",
-        );
-    normalized = normalized
-        .replace_lit("If you completed a dungeon,", "If you completed dungeon,")
-        .replace_lit("if you completed a dungeon,", "if you completed dungeon,");
-    normalized = normalized
-        .replace_lit("you've completed dungeon", "you've completed a dungeon")
-        .replace_lit("you completed dungeon", "you completed a dungeon");
-    normalized = normalized.replace_lit(
-        "Whenever this creature deals combat damage to a player, you search their library for a card. That player chooses a card name. Then if the tagged object 'searched' matches creature and not, you may put them onto the battlefield under your control. Target player shuffles.",
-        "Whenever this creature deals combat damage to a player, search that player's library for a card, then that player chooses a card name. If you searched for a creature card that doesn't have that name, you may put it onto the battlefield under your control. Then that player shuffles.",
-    );
-    if normalized
-        .to_ascii_lowercase()
-        .contains_lit("search your library and/or graveyard")
-    {
-        normalized = normalized
-            // A singular result collected from your own library or
-            // graveyard necessarily has you as its owner. Collapse the
-            // executable per-result loop back to Oracle's singular
-            // searched-card continuation before compacting the full
-            // search/reveal/put procedure below.
-            .replace_lit(
-                "For each card searched for this way, put it into its owner's hand",
-                "Put it into your hand",
-            )
-            .replace_lit(
-                "for each card searched for this way, put it into its owner's hand",
-                "put it into your hand",
-            )
-            .replace_lit(
-                "For each card searched for this way, you put it into its owner's hand",
-                "Put it into your hand",
-            )
-            .replace_lit(
-                "for each card searched for this way, you put it into its owner's hand",
-                "put it into your hand",
-            )
-            .replace_lit(
-                "put it into your hand, then shuffle your library",
-                "put it into your hand. If you search your library this way, shuffle your library",
-            )
-            .replace_lit(
-                "Put it into your hand, then shuffle your library",
-                "Put it into your hand. If you search your library this way, shuffle your library",
-            );
-    }
     if let Some(compact) = compact_named_library_graveyard_search_to_hand_surface(&normalized) {
         normalized = compact;
     }
     if let Some(compact) = compact_multi_zone_search_to_hand_surface(&normalized) {
         normalized = compact;
-    }
-    let lower = normalized.to_ascii_lowercase();
-    if (lower.contains_lit("search your library and/or graveyard")
-        || lower.contains_lit("search your library, hand")
-        || lower.contains_lit("search your graveyard, hand"))
-        && lower.contains_lit("if you do, shuffle")
-    {
-        normalized = normalized
-            .replace_lit(
-                ". If you do, shuffle your library",
-                ". If you search your library this way, shuffle",
-            )
-            .replace_lit(
-                ". If you do, shuffle",
-                ". If you search your library this way, shuffle",
-            )
-            .replace_lit(
-                ". if you do, shuffle your library",
-                ". if you search your library this way, shuffle",
-            )
-            .replace_lit(
-                ". if you do, shuffle",
-                ". if you search your library this way, shuffle",
-            );
-    }
-    normalized = normalized
-        .replace_lit(
-            "and exile them, then shuffle target player's library",
-            "and exile them. Then that player shuffles",
-        )
-        .replace_lit(
-            "and exile them, then shuffle its controller's library",
-            "and exile them. Then that player shuffles",
-        );
-    if normalized
-        .to_ascii_lowercase()
-        .contains_lit("card named brambleweft behemoth")
-        && normalized
-            .to_ascii_lowercase()
-            .contains_lit("card named nissa, genesis mage")
-    {
-        normalized = normalized
-            .replace_lit(
-                "you search your library and/or graveyard for a card named forest, you search your library and/or graveyard for a card named brambleweft behemoth, you search your library and/or graveyard for a card named nissa, genesis mage",
-                "you search your library and graveyard for a card named forest, a card named brambleweft behemoth, and a card named nissa, genesis mage",
-            )
-            .replace_lit(
-                "You search your library and/or graveyard for a card named forest, you search your library and/or graveyard for a card named brambleweft behemoth, you search your library and/or graveyard for a card named nissa, genesis mage",
-                "You search your library and graveyard for a card named forest, a card named brambleweft behemoth, and a card named nissa, genesis mage",
-            )
-            .replace_lit("reveal it, put it into your hand", "reveal those cards, put them into your hand");
-        normalized = normalized.replace_lit(
-            ". If you search your library this way, shuffle",
-            ", then shuffle",
-        );
     }
     normalized
 }
@@ -4302,9 +4399,6 @@ fn compact_and_or_named_search_surface(line: &str) -> Option<String> {
     } else {
         tail.to_string()
     };
-    let tail = tail
-        .replace_lit(", then shuffle your library.", ", then shuffle.")
-        .replace_lit(", then shuffle your library", ", then shuffle");
     Some(format!(
         "{}search {zones} for {selection}{tail}",
         &line[..search_start]
@@ -4451,8 +4545,7 @@ fn compact_multi_zone_search_to_hand_surface(line: &str) -> Option<String> {
         };
         return Some(format!(
             "{prefix}search {origin} for {selection}, reveal it, and put it into your hand. If you search your library this way, shuffle."
-        )
-        .replace_lit("When this siege enters", "When this Siege enters"));
+        ));
     }
     None
 }
@@ -4870,7 +4963,8 @@ fn normalize_spell_damage_replacement_surfaces(line: &str) -> Option<String> {
     };
     let remainder = &replacement_tail[replacement_damage.consumed..];
     Some(format!(
-        "{default_text}. It deals {} damage to {target}{suffix} if this spell's additional cost was paid{terminal_period}{remainder}",
+        "{default_text}. {} deals {} damage to {target}{suffix} if this spell's additional cost was paid{terminal_period}{remainder}",
+        crate::compiled_text::render_effects::self_deals_subject("It"),
         replacement_damage.amount
     ))
 }
@@ -4983,7 +5077,8 @@ fn normalize_delayed_player_planeswalker_damage_surface(line: &str) -> Option<St
         return None;
     }
     Some(format!(
-        "{default_text}. It deals an additional {} damage to that player or planeswalker at the beginning of your next upkeep step unless that player or that planeswalker's controller pays {{U}} before that step.",
+        "{default_text}. {} deals an additional {} damage to that player or planeswalker at the beginning of your next upkeep step unless that player or that planeswalker's controller pays {{U}} before that step.",
+        crate::compiled_text::render_effects::self_deals_subject("It"),
         damage.amount
     ))
 }
@@ -5053,10 +5148,7 @@ fn compact_count_based_power_boost(line: &str) -> Option<String> {
         return None;
     }
     let rest = rest
-        .trim_end_matches('.')
-        .replacen(" cards ", " card ", 1)
-        .replacen(" creatures ", " creature ", 1)
-        .replacen(" artifacts ", " artifact ", 1);
+        .trim_end_matches('.');
     if rest.is_empty() {
         return None;
     }
@@ -5155,8 +5247,7 @@ fn normalize_single_returned_animation_surface(line: &str) -> Option<String> {
         return None;
     }
     let singular = animation
-        .replacen(" creatures", " creature", 1)
-        .replace_lit("their other types", "its other types");
+        .to_string();
     let remainder = &animation_tail[sentence_end..];
     Some(format!("{return_text}. It's {singular}{remainder}"))
 }
@@ -5219,22 +5310,6 @@ fn compact_dynamic_ally_reanimate_surface(line: &str) -> Option<String> {
         "{T}: Put target creature card from an opponent's graveyard onto the battlefield under your control if its mana value is less than or equal to the number of Allies you control."
             .to_string(),
     )
-}
-
-fn compact_equipment_blocker_damage_surface(line: &str) -> Option<String> {
-    let mut normalized = line.replace_lit(
-        "Equipped creature has {2}: This creature gets +1/+0 until end of turn.",
-        "Equipped creature has \"{2}: This creature gets +1/+0 until end of turn.\"",
-    );
-    normalized = normalized.replace_lit(
-        "Whenever equipped creature deals damage to blocking creature, this Equipment deals that much damage to each other defending player's creature.",
-        "Whenever equipped creature deals damage to a blocking creature, this Equipment deals that much damage to each other creature defending player controls.",
-    );
-    normalized = normalized.replace_lit(
-        "Whenever equipped creature deals damage to blocking creature, this Equipment deals that much damage to each other creature defending player controls.",
-        "Whenever equipped creature deals damage to a blocking creature, this Equipment deals that much damage to each other creature defending player controls.",
-    );
-    (normalized != line).then_some(normalized)
 }
 
 fn compact_valiant_looked_card_battlefield_or_hand_surface(line: &str) -> Option<String> {
@@ -5388,17 +5463,6 @@ fn compact_colored_creature_destroy_surface(line: &str) -> Option<String> {
         return None;
     }
     Some("Destroy target creature that's one or more colors.".to_string())
-}
-
-fn normalize_one_or_more_colors_surface(line: &str) -> String {
-    line.replace_lit(
-        "a colored permanent",
-        "a permanent that's one or more colors",
-    )
-    .replace_lit(
-        "A colored permanent",
-        "A permanent that's one or more colors",
-    )
 }
 
 fn compact_dragon_reveal_additional_cost_surface(line: &str) -> Option<String> {
@@ -5757,8 +5821,7 @@ fn compact_target_opponent_count_prelude(line: &str) -> Option<String> {
     }
     Some(
         normalized
-            .replace_lit(" that player controls", " target opponent controls")
-            .replace_lit(" that player owns", " target opponent owns"),
+            .to_string(),
     )
 }
 
@@ -5787,10 +5850,6 @@ fn compact_target_cant_block_carry_surface(line: &str) -> Option<String> {
         } else {
             "That creature"
         };
-        let mut head = head.to_string();
-        if lower_head.contains_lit(" damage to up to ") && !lower_head.contains_lit(" damage to each of ") {
-            head = head.replace_lit(" damage to up to ", " damage to each of up to ");
-        }
         return Some(format!(
             "{head}. {pronoun} can't block this turn{remainder}."
         ));

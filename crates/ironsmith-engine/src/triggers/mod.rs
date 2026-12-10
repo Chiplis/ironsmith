@@ -92,6 +92,7 @@ pub use zone_changes::*;
 
 use crate::events::EventKind;
 use crate::events::cause::CauseFilter;
+use crate::ids::PlayerId;
 use crate::object::CounterType;
 use crate::tag::TagKey;
 use crate::target::{ChooseSpec, ObjectFilter, PlayerFilter};
@@ -188,7 +189,7 @@ pub(crate) fn describe_player_filter_subject(filter: &PlayerFilter) -> String {
         | PlayerFilter::Excluding { .. } => "that player".to_string(),
         PlayerFilter::ChosenPlayer => "the chosen player".to_string(),
         PlayerFilter::TaggedPlayer(tag) if tag.as_str() == "enchanted" => {
-            "enchanted player".to_string()
+            ironsmith_core::filter_model::enchanted_player_name()
         }
         PlayerFilter::TaggedPlayer(_) => "that player".to_string(),
         PlayerFilter::TargetPlayerOrControllerOfTarget => {
@@ -246,7 +247,7 @@ pub fn describe_player_filter_possessive(filter: &PlayerFilter) -> String {
         | PlayerFilter::AliasedTarget(_)
         | PlayerFilter::Excluding { .. } => "that player's".to_string(),
         PlayerFilter::TaggedPlayer(tag) if tag.as_str() == "enchanted" => {
-            "enchanted player's".to_string()
+            format!("{}'s", ironsmith_core::filter_model::enchanted_player_name())
         }
         PlayerFilter::TaggedPlayer(_) => "that player's".to_string(),
         PlayerFilter::TargetPlayerOrControllerOfTarget => {
@@ -2235,6 +2236,10 @@ impl TriggerMatcher for Trigger {
 
     fn event_value_amount(&self, event: &TriggerEvent, ctx: &TriggerContext) -> Option<i32> {
         self.matcher.event_value_amount(event, ctx)
+    }
+
+    fn mana_trigger_player(&self, event: &TriggerEvent, ctx: &TriggerContext) -> Option<PlayerId> {
+        self.matcher.mana_trigger_player(event, ctx)
     }
 }
 

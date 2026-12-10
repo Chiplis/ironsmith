@@ -193,6 +193,10 @@ pub enum KeywordAction {
     ProtectionFromEverything,
     ProtectionFromChosenPlayer,
     ProtectionFromChosenColor,
+    /// "protection from the last chosen color" (Sanctuary Blade): the same
+    /// chosen-color protection, authored for a color chosen anew each time
+    /// the source becomes attached.
+    ProtectionFromLastChosenColor,
     ProtectionFromColorsOutsideCommanderIdentity,
     /// "protection from each mana value other than the chosen number"
     /// (Haktos the Unscarred).
@@ -373,6 +377,7 @@ impl KeywordAction {
                 | Self::ProtectionFromEverything
                 | Self::ProtectionFromChosenPlayer
                 | Self::ProtectionFromChosenColor
+                | Self::ProtectionFromLastChosenColor
                 | Self::ProtectionFromColorsOutsideCommanderIdentity
                 | Self::ProtectionFromManaValuesOtherThanChosenNumber
                 | Self::ProtectionFromFilter(_)
@@ -623,6 +628,9 @@ impl KeywordAction {
             Self::ProtectionFromEverything => "Protection from everything".to_string(),
             Self::ProtectionFromChosenPlayer => "Protection from the chosen player".to_string(),
             Self::ProtectionFromChosenColor => "Protection from the chosen color".to_string(),
+            Self::ProtectionFromLastChosenColor => {
+                "Protection from the last chosen color".to_string()
+            }
             Self::ProtectionFromColorsOutsideCommanderIdentity => {
                 "Protection from each color that's not in your commander's color identity"
                     .to_string()

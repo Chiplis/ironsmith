@@ -750,6 +750,14 @@ fn cr_802_4b_blocking_legality_ignores_other_defenders_blockers() {
     let charlie_blocker = p16_creature(&mut game, p[2], "Charlie Blocker");
     let flunkies = game.create_object_from_definition(&flunkies, p[1], Zone::Battlefield);
     game.refresh_continuous_state().expect("refresh");
+    assert!(
+        ironsmith::combat_state::declare_blockers(
+            &game,
+            &mut combat.clone(),
+            vec![(flunkies, at_bob), (charlie_blocker, at_charlie)],
+        ).is_err(),
+        "the combined combat API must also judge each defender’s blocks independently",
+    );
     ironsmith::game_loop::apply_blocker_declarations(
         &mut game,
         &mut combat,

@@ -3583,7 +3583,7 @@
               "original_text": "Mana cost: {2}\nType: Artifact — Equipment\nWhen this artifact enters, target creature you control seeks secrets. *(Give it that Oath Aura. Fulfill it by attacking with it and two or more other creatures to draw a card.)*\nEquipped creature gets +2/+1. As long as it has an Oath attached to it, it has menace.\nEquip {3}"
             }
           ],
-          "executable_text": "Mana cost: {2}\nType: Artifact — Equipment\nWhen this artifact enters, Choose target creature you control. Its controller creates a colorless artifact token named Oath of Secrets attached to that creature.\nEquipped creature gets +2/+1. As long as it has an Oath attached to it, it has menace.\nEquip {3}",
+          "executable_text": "Mana cost: {2}\nType: Artifact — Equipment\nWhen this artifact enters, Choose target creature you control. Its controller creates a colorless artifact token named Oath of Secrets attached to that creature.\nEquipped creature gets +2/+1.\nEquipped creature has menace as long as an Oath is attached to it.\nEquip {3}",
           "custom_subtypes": [
             {
               "singular": "oath",
@@ -3637,7 +3637,7 @@
           "executable_faces": [
             {
               "name": "Rose Order Pactblade",
-              "executable_text": "Mana cost: {2}\nType: Artifact — Equipment\nWhen this artifact enters, Choose target creature you control. Its controller creates a colorless artifact token named Oath of Secrets attached to that creature.\nEquipped creature gets +2/+1. As long as it has an Oath attached to it, it has menace.\nEquip {3}",
+              "executable_text": "Mana cost: {2}\nType: Artifact — Equipment\nWhen this artifact enters, Choose target creature you control. Its controller creates a colorless artifact token named Oath of Secrets attached to that creature.\nEquipped creature gets +2/+1.\nEquipped creature has menace as long as an Oath is attached to it.\nEquip {3}",
               "custom_keyword_identities": [
                 "seek secrets"
               ],

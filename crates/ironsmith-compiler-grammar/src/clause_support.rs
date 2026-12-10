@@ -618,6 +618,9 @@ pub fn parse_protection_chain(tokens: &[OwnedLexToken]) -> Option<Vec<KeywordAct
                 ObjectFilter::default().controlled_by(PlayerFilter::IteratedPlayer),
             )),
             ProtectionTargetKind::ChosenColor => Some(KeywordAction::ProtectionFromChosenColor),
+            ProtectionTargetKind::LastChosenColor => {
+                Some(KeywordAction::ProtectionFromLastChosenColor)
+            }
             ProtectionTargetKind::ExiledCardTypes => {
                 let mut filter = ObjectFilter::default();
                 filter

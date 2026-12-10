@@ -46,6 +46,8 @@ impl TriggerMatcher for SpellCopiedTrigger {
     }
 
     fn display(&self) -> String {
+        let enchanted_copies =
+            format!("{} copies", ironsmith_core::filter_model::enchanted_player_name());
         let copier_text = match &self.copier {
             PlayerFilter::You => "you copy",
             PlayerFilter::Any => "a player copies",
@@ -54,7 +56,7 @@ impl TriggerMatcher for SpellCopiedTrigger {
             PlayerFilter::Active => "the active player copies",
             PlayerFilter::ChosenPlayer => "the chosen player copies",
             PlayerFilter::TaggedPlayer(tag) if tag.as_str() == "enchanted" => {
-                "enchanted player copies"
+                enchanted_copies.as_str()
             }
             PlayerFilter::TaggedPlayer(_) | PlayerFilter::Specific(_) => "that player copies",
             _ => "someone copies",

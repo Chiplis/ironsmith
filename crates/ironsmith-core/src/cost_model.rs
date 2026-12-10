@@ -1316,8 +1316,34 @@ impl OptionalCostKind {
     }
 }
 
+/// Which object a "<owner>'s <label> cost was paid" condition was authored
+/// as naming: "this spell's kicker cost" or "this creature's sneak cost"
+/// (Turncoat Kunoichi). Presentation only; never part of payment identity.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, Eq, Hash, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, TagKeyWalk)]
+pub enum PaidCostOwnerSurface {
+    #[default]
+    ThisSpell,
+    ThisCreature,
+    ThisPermanent,
+}
+
+impl PaidCostOwnerSurface {
+    pub fn is_this_spell(&self) -> bool {
+        *self == Self::ThisSpell
+    }
+
+    pub fn phrase(&self) -> &'static str {
+        match self {
+            Self::ThisSpell => "this spell",
+            Self::ThisCreature => "this creature",
+            Self::ThisPermanent => "this permanent",
+        }
+    }
+}
+
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[derive(Debug, Clone, TagKeyWalk)]
 pub struct OptionalCostRef {
     pub kind: OptionalCostKind,
     pub discriminator: Option<String>,
@@ -1333,6 +1359,32 @@ pub struct OptionalCostRef {
     /// attributed without treating its opaque instance discriminator as a name.
     #[cfg_attr(feature = "serde", serde(default, skip_serializing_if = "optional_cost_ref_false"))]
     pub custom_keyword_attributable: bool,
+    /// The authored owner of the paid cost; excluded from equality and
+    /// hashing, so it never distinguishes two payments.
+    #[cfg_attr(feature = "serde", serde(default, skip_serializing_if = "PaidCostOwnerSurface::is_this_spell"))]
+    pub owner_surface: PaidCostOwnerSurface,
+}
+
+impl PartialEq for OptionalCostRef {
+    fn eq(&self, other: &Self) -> bool {
+        self.kind == other.kind
+            && self.discriminator == other.discriminator
+            && self.payment_window == other.payment_window
+            && self.custom_keyword == other.custom_keyword
+            && self.custom_keyword_attributable == other.custom_keyword_attributable
+    }
+}
+
+impl Eq for OptionalCostRef {}
+
+impl std::hash::Hash for OptionalCostRef {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.kind.hash(state);
+        self.discriminator.hash(state);
+        self.payment_window.hash(state);
+        self.custom_keyword.hash(state);
+        self.custom_keyword_attributable.hash(state);
+    }
 }
 
 #[cfg(feature = "serde")]
@@ -1359,6 +1411,7 @@ impl OptionalCostRef {
             payment_window: CostPaymentWindow::AnyTurn,
             custom_keyword: None,
             custom_keyword_attributable: false,
+            owner_surface: PaidCostOwnerSurface::ThisSpell,
         }
     }
 
@@ -1370,6 +1423,7 @@ impl OptionalCostRef {
             payment_window: CostPaymentWindow::AnyTurn,
             custom_keyword: None,
             custom_keyword_attributable: false,
+            owner_surface: PaidCostOwnerSurface::ThisSpell,
         }
     }
 
@@ -1412,7 +1466,13 @@ impl OptionalCostRef {
             payment_window: CostPaymentWindow::AnyTurn,
             custom_keyword: None,
             custom_keyword_attributable: false,
+            owner_surface: PaidCostOwnerSurface::ThisSpell,
         }
+    }
+
+    pub fn with_owner_surface(mut self, owner_surface: PaidCostOwnerSurface) -> Self {
+        self.owner_surface = owner_surface;
+        self
     }
 
     pub fn this_turn(mut self) -> Self {

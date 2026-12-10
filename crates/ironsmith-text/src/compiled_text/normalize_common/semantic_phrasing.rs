@@ -461,26 +461,6 @@ fn remove_single_token_rule_terminal_period(line: &str) -> Option<String> {
     Some(format!("{}\"", &line[..line.len() - 2]))
 }
 
-fn restore_named_landfall_token_rule(line: &str) -> Option<String> {
-    let create_index = line.to_ascii_lowercase().find_lit("create ")?;
-    let after_create = &line[create_index + "create ".len()..];
-    let (token_name, _) = after_create.split_once_lit(", a legendary ")?;
-    if token_name.is_empty()
-        || token_name.contains('"')
-        || !line.contains_lit("with \"Whenever a land you control enters, ")
-        || !line.contains_lit("on this token.\"")
-    {
-        return None;
-    }
-    Some(
-        line.replace_lit(
-            "with \"Whenever a land you control enters, ",
-            "with \"Landfall — Whenever a land you control enters, ",
-        )
-        .replace_lit("on this token.\"", &format!("on {token_name}.\"")),
-    )
-}
-
 fn restore_sacrifice_mana_value_damage_pair(line: &str) -> Option<String> {
     let (cost, body) = line.split_once_lit(": ")?;
     let cost_lower = cost.to_ascii_lowercase();
@@ -542,14 +522,6 @@ fn restore_split_card_front_surface(line: &str) -> Option<String> {
         == "Choose target creature card in a graveyard, return target creature card from a graveyard to its owner's hand, and return target creature to its owner's hand"
     {
         return Some("Return target creature card from a graveyard and target creature on the battlefield to their owners' hands.".to_string());
-    }
-    if trimmed.contains_lit(
-        ". Choose target player, target player gains 2 life, and that player draws a card",
-    ) {
-        return Some(line.replace_lit(
-            "Choose target player, target player gains 2 life, and that player draws a card",
-            "Target player gains 2 life and draws a card",
-        ));
     }
     None
 }
@@ -1045,11 +1017,6 @@ fn restore_tap_x_untapped_surface(line: &str) -> Option<String> {
     if tapped.contains(". ") || !followup.contains("+X/") {
         return None;
     }
-    let followup = followup.replacen(
-        " and this creature deals that much damage ",
-        " and deals X damage ",
-        1,
-    );
     Some(format!(
         "{head}you may tap X untapped {tapped}. If you do, {followup}"
     ))
@@ -1145,18 +1112,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     if normalized == "Flash, cascade, reach." {
         return "Flash\nCascade\nReach".to_string();
     }
-    if normalized.starts_with("Ferocious — Whenever you attack") {
-        normalized =
-            normalized.replace_lit("you draw a card and you lose ", "you draw a card and lose ");
-    }
-    if normalized
-        .starts_with("When you cast this spell while you control your commander, copy this spell.")
-    {
-        normalized = normalized.replace_lit(
-            "choose new targets for the copy",
-            "choose a new target for the copy",
-        );
-    }
     if normalized
         == "Reveal cards from the top of your library until you reveal a nonland permanent card. You may put it onto the battlefield. Then put those cards on the bottom of your library in a random order."
     {
@@ -1231,9 +1186,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     if let Some(compact) = restore_tapped_source_exile_untap(&normalized) {
         normalized = compact;
     }
-    if let Some(compact) = restore_named_landfall_token_rule(&normalized) {
-        normalized = compact;
-    }
     if let Some(compact) = restore_sacrifice_mana_value_damage_pair(&normalized) {
         normalized = compact;
     }
@@ -1286,59 +1238,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     if let Some(compact) = normalize_leaked_negative_result_id(&normalized) {
         normalized = compact;
     }
-    normalized = normalized
-        .replace_lit(
-            "another creature you control enters and whenever you activate a power up ability",
-            "another creature you control enters or you activate a power up ability",
-        )
-        .replace_lit(
-            "Target creature gets -1/-0 until end of turn. That creature gets -4/-0 instead if you control an outlaw",
-            "Target creature gets -1/-0 until end of turn. If you control an outlaw, that creature gets -4/-0 until end of turn instead",
-        )
-        .replace_lit(
-            "an Adventure card in that player's exile",
-            "a card that has an Adventure that player owns from exile",
-        )
-        .replace_lit(
-            "If this has power 1 or greater, it gets -1/-0",
-            "If this has power 1 or greater, It gets -1/-0",
-        )
-        .replace_lit(
-            "for each Zombie target player controls",
-            "for each Zombie that player controls",
-        )
-        .replace_lit(
-            "Choose a creature you control and this turn, when target creature you control attacks",
-            "This turn, when target creature you control attacks",
-        )
-        .replace_lit(
-            ", and each land you control of the chosen land type gains haste",
-            " and each land you control of the chosen land type gains haste",
-        )
-        .replace_lit(
-            "for each mana from a Treasure spent to cast this spell",
-            "for each mana from Treasure that was spent to cast this spell",
-        )
-        .replace_lit(
-            "if you gained life this turn, choose up to one target creature card in your graveyard, each opponent sacrifices",
-            "if you gained life this turn, each opponent sacrifices",
-        )
-        .replace_lit("an instant or a sorcery card", "an instant or sorcery card")
-        .replace_lit(
-            "and for each card searched for this way, put it into its owner's hand",
-            "and put it into your hand",
-        )
-        .replace_lit(
-            "Other creatures you control get +2/+2 and gains trample",
-            "Other creatures you control get +2/+2 and gain trample",
-        )
-        // A spell's own X value does not need a tautological renderer tail.
-        .replace_lit("all nonartifact, nonland permanents", "all nonartifact nonland permanents");
-    normalized = normalized
-        .replace_lit(
-            "Look at the top four cards of your library. Reveal them. You may put a creature card from among them into your hand. Put the rest into your graveyard",
-            "Reveal the top four cards of your library. Put a creature card from among them into your hand. Put the rest into your graveyard",
-        );
     if normalized.starts_with("Cone of Cold — When this creature enters, choose target creature an opponent controls. If effect #")
         && normalized.contains_lit(" its count is between 1 and 9 inclusive, tap that creature. Then if effect #")
         && normalized.ends_with(" its count is between 10 and 20 inclusive, tap that creature. That creature doesn't untap during its controller's next untap step.")
@@ -1363,12 +1262,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
             )
         );
     }
-    if normalized.contains_lit("Each opponent loses 3 life and you create a Treasure token") {
-        normalized = normalized.replace_lit(
-            "Each opponent loses 3 life and you create a Treasure token",
-            "Each opponent loses 3 life. Create a Treasure token",
-        );
-    }
     // Delayed-copy rendering owns the typed spell/ability reference and its
     // authored pronoun. A prose-only rewrite here would erase that decision.
     if let Some(compact) = compact_same_subject_pt_then_gain_surface(&normalized) {
@@ -1386,8 +1279,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     if normalized.eq_ignore_ascii_case("Destroy all nonbasic lands. For each land destroyed this way, its controller may search its controller's library for a basic land card. For each tagged 'searched' object, put them onto the battlefield. If you do, shuffle that player's library") {
         return "Destroy all nonbasic lands. For each land destroyed this way, its controller may search their library for a basic land card and put it onto the battlefield. Then each player who searched their library this way shuffles".to_string();
     }
-    normalized = normalized
-        .replace_lit(", sacrifice this token:", ", Sacrifice this token:");
     // Coordinated player actions must retain the subject on both verbs when
     // the second action is conditional or introduces a second effect.
     normalized = normalized
@@ -1443,9 +1334,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
         normalized = compact;
     }
     if let Some(compact) = compact_dynamic_ally_reanimate_surface(&normalized) {
-        normalized = compact;
-    }
-    if let Some(compact) = compact_equipment_blocker_damage_surface(&normalized) {
         normalized = compact;
     }
     if let Some(compact) = compact_valiant_looked_card_battlefield_or_hand_surface(&normalized) {
@@ -1584,23 +1472,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     if let Some(compact) = compact_vivid_elemental_spectacle_surface(&normalized) {
         normalized = compact;
     }
-    normalized = normalized
-        .replace_lit(
-            "Whenever this creature enters or attacks, you get an amount of {E} equal to the number of creatures you control",
-            "Whenever this creature enters or attacks, you get {E} for each creature you control",
-        )
-        .replace_lit(
-            "copy of another target legendary attacking creature you control",
-            "copy of target attacking legendary creature you control other than this creature",
-        );
-    normalized = normalized
-        // Optional branches already carry the acting player from `may`.
-        .replace_lit("may reveal it and you put it", "may reveal it and put it");
-    normalized = normalized
-        .replace_lit(
-            "If Gemstone Caverns has a luck counter on it, add one mana of any color instead",
-            "If Gemstone Caverns has a luck counter on it, instead add one mana of any color",
-        );
     if let Some(defender_attack) =
         normalize_this_creature_gets_gains_can_attack_surface(&normalized)
     {
@@ -2073,7 +1944,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     if let Some(rewritten) = normalize_sacrifice_implied_choice(&normalized) {
         normalized = rewritten;
     }
-    normalized = normalize_one_or_more_colors_surface(&normalized);
     if let Some(compact) = compact_colored_permanent_sacrifice_surface(&normalized) {
         normalized = compact;
     }
@@ -2230,45 +2100,7 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     }
     // The unblocked-attacker rider is one coordinated clause in oracle:
     // "... assigns no combat damage this turn and defending player loses N".
-    // A multi-target tap-lock ("Tap up to two target creatures. / Tap all
-    // attacking creatures.") back-references the whole set as "Those
-    // creatures"; the singular "That permanent doesn't untap ..." surface
-    // under-renders it.
-    if let Some(idx) =
-        normalized.find_lit(". That permanent doesn't untap during its controller's next untap step")
-    {
-        let before_lower = normalized[..idx].to_ascii_lowercase();
-        let taps_multiple = before_lower.contains_lit("tap up to")
-            || before_lower.contains_lit("tap all ")
-            || (before_lower.contains_lit("tap ") && before_lower.contains_lit(" target creatures"));
-        if taps_multiple {
-            // "Tap up to two target nonland permanents. They don't untap
-            // ..." (Tamiyo, Field Researcher): the back-reference keeps the
-            // tapped set's own noun rather than narrowing it to creatures.
-            let tap_sentence = before_lower.rsplit_once(". ").map_or(
-                before_lower.as_str(),
-                |(_, last)| last,
-            );
-            let replacement = if !tap_sentence.contains_lit("creature")
-                && tap_sentence.contains_lit("permanents")
-            {
-                "They don't untap during their controller's next untap step"
-            } else {
-                "Those creatures don't untap during their controller's next untap step"
-            };
-            normalized = normalized.replacen(
-                "That permanent doesn't untap during its controller's next untap step",
-                replacement,
-                1,
-            );
-        }
-    }
 
-    normalized = normalized
-        .replace_lit(
-            ", put it onto the battlefield under your control",
-            ", put that card onto the battlefield under your control",
-        );
     if let Some(rest) = normalized.strip_prefix("Target player discards ")
         && let Some((discard_count, loss_tail)) = rest.split_once_lit(" cards. target player loses ")
         && let Some(loss_amount) = loss_tail.strip_suffix(" life.")
@@ -2676,7 +2508,7 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
         let each_filter = per_player_filter
             .trim_end_matches(" that player controls")
             .trim();
-        return format!("Deal {amount} damage to each {each_filter} and each player");
+        return format!("{} {amount} damage to each {each_filter} and each player", crate::compiled_text::render_effects::deal_lead());
     }
     if let Some((cost, effect)) = normalized.split_once_lit(": ")
         && let Some(rest) = effect.strip_prefix("For each player, Deal ")
@@ -2772,7 +2604,7 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
             .strip_suffix(" damage to that player")
             .or_else(|| rest.strip_suffix(" damage to that player."))
     {
-        return format!("Deal {amount} damage to each opponent");
+        return format!("{} {amount} damage to each opponent", crate::compiled_text::render_effects::deal_lead());
     }
     if let Some(rest) = normalized.strip_prefix("Investigate. ")
         && rest.starts_with("target creature gets +")
@@ -2784,7 +2616,7 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
         && (tail.eq_ignore_ascii_case("you gain 1 life")
             || tail.eq_ignore_ascii_case("you gain 1 life."))
     {
-        return format!("Deal {amount} damage to each opponent and you gain 1 life");
+        return format!("{} {amount} damage to each opponent and you gain 1 life", crate::compiled_text::render_effects::deal_lead());
     }
     if let Some((cost, effect)) = normalized.split_once_lit(": ")
         && let Some(rest) = effect.strip_prefix("For each opponent, Deal ")
@@ -2817,7 +2649,7 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
             .strip_suffix(" damage to that object")
             .or_else(|| rest.strip_suffix(" damage to that object."))
     {
-        return format!("Deal {amount} damage to each creature");
+        return format!("{} {amount} damage to each creature", crate::compiled_text::render_effects::deal_lead());
     }
     if let Some(rest) = normalized.strip_prefix("For each ")
         && let Some((filter, tail)) = rest.split_once_lit(", Deal ")
@@ -2828,7 +2660,7 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
         && !filter.starts_with("opponent")
         && !filter.starts_with("tagged ")
     {
-        return format!("Deal {amount} damage to each {filter}");
+        return format!("{} {amount} damage to each {filter}", crate::compiled_text::render_effects::deal_lead());
     }
     if let Some((cost, effect)) = normalized.split_once_lit(": ")
         && let Some(rest) = effect.strip_prefix("For each ")
@@ -2901,7 +2733,7 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
             .strip_suffix(" damage to that object")
             .or_else(|| rest.strip_suffix(" damage to that object."))
     {
-        return format!("Deal {amount} damage to each white and/or blue creature");
+        return format!("{} {amount} damage to each white and/or blue creature", crate::compiled_text::render_effects::deal_lead());
     }
     if let Some(rest) = normalized.strip_prefix("For each opponent's creature, Deal ")
         && let Some((amount, tail)) = rest.split_once_lit(" damage to that object. ")
@@ -2911,25 +2743,25 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
             || tail.eq_ignore_ascii_case("an opponent's creature cant block this turn"))
     {
         return format!(
-            "Deal {amount} damage to each creature your opponents control. Creatures your opponents control can't block this turn"
+            "{} {amount} damage to each creature your opponents control. Creatures your opponents control can't block this turn", crate::compiled_text::render_effects::deal_lead()
         );
     }
     if let Some(rest) = normalized.strip_prefix("For each opponent's creature, Deal ")
         && let Some(amount) = rest.strip_suffix(" damage to that object")
     {
-        return format!("Deal {amount} damage to each creature your opponents control");
+        return format!("{} {amount} damage to each creature your opponents control", crate::compiled_text::render_effects::deal_lead());
     }
     if let Some(rest) = normalized.strip_prefix("For each opponent's creature, Deal ")
         && let Some(amount) = rest
             .strip_suffix(" damage to each opponent.")
             .or_else(|| rest.strip_suffix(" damage to each opponent"))
     {
-        return format!("Deal {amount} damage to each creature your opponents control");
+        return format!("{} {amount} damage to each creature your opponents control", crate::compiled_text::render_effects::deal_lead());
     }
     if let Some(rest) = normalized.strip_prefix("For each creature or planeswalker, Deal ")
         && let Some(amount) = rest.strip_suffix(" damage to that object")
     {
-        return format!("Deal {amount} damage to each creature and each planeswalker");
+        return format!("{} {amount} damage to each creature and each planeswalker", crate::compiled_text::render_effects::deal_lead());
     }
     if lower_normalized == "an opponent's creature can't block until end of turn"
         || lower_normalized == "an opponent's creature cant block until end of turn"
@@ -2953,7 +2785,7 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
         && let Some((amount, targets)) = rest.split_once_lit(" damage to ")
     {
         return format!(
-            "Deal {amount} damage to each of {targets}. Those creatures can't block this turn"
+            "{} {amount} damage to each of {targets}. Those creatures can't block this turn", crate::compiled_text::render_effects::deal_lead()
         );
     }
     if lower_normalized == "opponent's creatures get -1/-0"
@@ -4329,8 +4161,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     // and delayed-player surfaces already choose `they` at their typed
     // rendering source; rewriting the explicit form here erases distinct
     // controller-of-triggering-object relationships in counter-unless effects.
-    normalized = normalized
-        .replace_lit("this permanent gets +", "this creature gets +");
     if normalized
         == "At the beginning of your upkeep, if you have the city's blessing, you draw a card. Otherwise, each player draws a card."
     {
@@ -4388,12 +4218,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     }
     if let Some(compact) = restore_sacrificed_power_each_opponent_draw_surface(&normalized) {
         normalized = compact;
-    }
-    if (normalized.starts_with("Each opponent who lost ")
-        || normalized.contains_lit("each opponent who lost "))
-        && normalized.contains_lit(" faces a villainous choice — ")
-    {
-        normalized = normalized.replace_lit(", or they discard ", ", or that player discards ");
     }
     // "Target creature you control assigns combat damage equal to its
     // toughness rather than its power this turn" (Plagon): a temporary grant

@@ -31,27 +31,12 @@ pub(super) fn evaluate(
             let Some(AttackTarget::Player(player)) = game.active_attack_target_for_reference(reference)? else {
                 return Ok(false);
             };
-            let Some(defender) = game.player(*player).filter(|player| player.is_in_game()) else {
-                return Ok(false);
-            };
-            Ok(game.players.iter().filter(|player| player.is_in_game())
-                .all(|player| defender.life >= player.life))
+            Ok(crate::filter::player_filter_matches_game(
+                &PlayerFilter::MostLifeTied, *player, game, &ctx.filter_context(game),
+            ))
         }
-        Combat::AttackingPlayerHasUnattackedOtherOpponent => {
-            let attack = event.downcast::<PlayerAttackDeclarationEvent>().ok_or_else(missing)?;
-            let declaration = attack.declaration.as_deref().ok_or_else(missing)?;
-            Ok(game.players.iter().any(|player| {
-                player.is_in_game()
-                    && player.id != attack.defender
-                    && player.id != attack.attacker
-                    && game.are_opponents(attack.attacker, player.id)
-                    && !declaration.iter().any(|participant| {
-                        participant.controller == attack.attacker
-                            && participant.defending_player == player.id
-                    })
-            }))
-        }
-        Combat::AttackingPlayerAttackedYouOrYourPlaneswalker
+        Combat::AttackingPlayerHasUnattackedOtherOpponent
+        | Combat::AttackingPlayerAttackedYouOrYourPlaneswalker
         | Combat::AttackingPlayerIsNotAttackingYou
         | Combat::AnyAttackedPlayerIsPoisoned => {
             let attack = event.downcast::<PlayerAttackDeclarationEvent>().ok_or_else(missing)?;
@@ -63,6 +48,14 @@ pub(super) fn evaluate(
                 && matches!(participant.target, AttackEventTarget::Player(_)) == attack.directly_attacked_player)
             { return Err(missing()); }
             match condition {
+                Combat::AttackingPlayerHasUnattackedOtherOpponent => Ok(game
+                    .players_in_source_range(shared.controller, Some(shared.source))
+                    .any(|player| {
+                        player.id != attack.defender
+                            && game.are_opponents(attack.attacker, player.id)
+                            && !game.combat_lanes().any(|combat|
+                                crate::combat_state::is_defending_player(combat, player.id))
+                    })),
                 Combat::AttackingPlayerAttackedYouOrYourPlaneswalker => Ok(declaration.iter().any(|participant|
                     participant.controller == attack.attacker && participant.defending_player == shared.controller
                         && matches!(participant.target, AttackEventTarget::Player(_) | AttackEventTarget::Planeswalker(_)))),
@@ -72,11 +65,13 @@ pub(super) fn evaluate(
                             && attacker.target == AttackTarget::Player(shared.controller)))),
                 Combat::AnyAttackedPlayerIsPoisoned => Ok(game.combat.as_ref().is_some_and(|combat|
                     combat.attackers.iter().any(|attacker| match attacker.target {
-                        AttackTarget::Player(player) => game.player(player)
+                        AttackTarget::Player(player) => game.player_is_within_source_range(
+                            shared.controller, player, Some(shared.source),
+                        ) && game.player(player)
                             .is_some_and(|player| player.is_in_game() && player.poison_counters > 0),
                         _ => false,
                     }))),
-                _ => unreachable!("three declaration predicates"),
+                _ => unreachable!("attack declaration predicates"),
             }
         }
     }

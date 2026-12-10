@@ -1233,7 +1233,7 @@ fn granted_protection_source_filter(ability: &StaticAbilityAst) -> Option<Object
                 card_types: vec![*card_type],
                 ..ironsmith_core::filter_model::ObjectFilterFields::from(ObjectFilter::default())
             })),
-            KeywordAction::ProtectionFromChosenColor => Some(ObjectFilter::from(ironsmith_core::filter_model::ObjectFilterFields {
+            KeywordAction::ProtectionFromChosenColor | KeywordAction::ProtectionFromLastChosenColor => Some(ObjectFilter::from(ironsmith_core::filter_model::ObjectFilterFields {
                 chosen_color: true,
                 ..ironsmith_core::filter_model::ObjectFilterFields::from(ObjectFilter::default())
             })),

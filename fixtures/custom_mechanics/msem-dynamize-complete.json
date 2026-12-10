@@ -94,7 +94,7 @@
           "id": "Clutch of the Tyrant_G5L",
           "name": "Clutch of the Tyrant",
           "original_text": "Mana cost: {1}\nType: Artifact\n{R}, {T}: Create a tapped Treasure token.\n{1}{G}, {T}: Untap target land you control. Until end of turn, it becomes an artifact creature in addition to its other types with power and toughness each equal to the number of artifacts you control.\n{1}{R}{G}, {T}: Dynamize Clutch of the Tyrant until end of turn. Activate only as a sorcery. *(A dynamized permanent may activate each of its nonloyalty abilities for free once each turn.)*",
-          "executable_text": "Mana cost: {1}\nType: Artifact\n{R}, {T}: Create a tapped Treasure token.\n{1}{G}, {T}: Untap target land you control. Until end of turn, it becomes an artifact creature in addition to its other types with power and toughness each equal to the number of artifacts you control.\n{1}{R}{G}, {T}: Give Clutch of the Tyrant the dynamized status until end of turn. While Clutch of the Tyrant has the dynamized status, you may pay {0} rather than pay the activation cost of each of its nonloyalty activated abilities once each turn. Activate only as a sorcery.",
+          "executable_text": "Mana cost: {1}\nType: Artifact\n{R}, {T}: Create a tapped Treasure token.\n{1}{G}, {T}: Untap target land you control. Until end of turn, it becomes an X/X artifact creature in addition to its other types, where X is the number of artifacts you control.\n{1}{R}{G}, {T}: Give Clutch of the Tyrant the dynamized status until end of turn. While Clutch of the Tyrant has the dynamized status, you may pay {0} rather than pay the activation cost of each of its nonloyalty activated abilities once each turn. Activate only as a sorcery.",
           "source_card_key": "Clutch of the Tyrant_G5L",
           "source_face": "front",
           "source_shape": "normal",
@@ -112,7 +112,7 @@
           "executable_faces": [
             {
               "name": "Clutch of the Tyrant",
-              "executable_text": "Mana cost: {1}\nType: Artifact\n{R}, {T}: Create a tapped Treasure token.\n{1}{G}, {T}: Untap target land you control. Until end of turn, it becomes an artifact creature in addition to its other types with power and toughness each equal to the number of artifacts you control.\n{1}{R}{G}, {T}: Give Clutch of the Tyrant the dynamized status until end of turn. While Clutch of the Tyrant has the dynamized status, you may pay {0} rather than pay the activation cost of each of its nonloyalty activated abilities once each turn. Activate only as a sorcery.",
+              "executable_text": "Mana cost: {1}\nType: Artifact\n{R}, {T}: Create a tapped Treasure token.\n{1}{G}, {T}: Untap target land you control. Until end of turn, it becomes an X/X artifact creature in addition to its other types, where X is the number of artifacts you control.\n{1}{R}{G}, {T}: Give Clutch of the Tyrant the dynamized status until end of turn. While Clutch of the Tyrant has the dynamized status, you may pay {0} rather than pay the activation cost of each of its nonloyalty activated abilities once each turn. Activate only as a sorcery.",
               "custom_keyword_identities": [
                 "dynamize"
               ],

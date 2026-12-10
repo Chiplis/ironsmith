@@ -1143,6 +1143,7 @@ pub(super) fn recognize_saga_chapter_line(
     parse_tokens: &[OwnedLexToken],
 ) -> Result<RecognizedSagaChapterLine, CardTextError> {
     let mut effects_ast = parse_effect_sentences_lexed(parse_tokens)?;
+    preserve_saga_chapter_source_boundaries(parse_tokens, &mut effects_ast);
     crate::util::recognize_unique_named_source_exile_surface(
         &mut effects_ast,
         &line.info.source_tokens,
@@ -1154,6 +1155,56 @@ pub(super) fn recognize_saga_chapter_line(
         text: display_text.to_string(),
         effects_ast,
     })
+}
+
+/// A chapter's multi-sentence body keeps its authored sentence boundaries,
+/// as a triggered ability printed on a card does
+/// (`preserve_triggered_line_source_boundaries`): "II — Each opponent loses
+/// 3 life. Create a Treasure token." (Oath of the Grey Host) is two source
+/// sentences, not one coordinated instruction. The regrouping is accepted
+/// only when every effect lands in a proven source sentence.
+fn preserve_saga_chapter_source_boundaries(
+    tokens: &[OwnedLexToken],
+    effects: &mut Vec<crate::model::ast::EffectAst>,
+) {
+    use crate::model::ast::EffectAst;
+    let sentences = split_lexed_sentences(tokens)
+        .into_iter()
+        .filter(|sentence| !sentence.is_empty())
+        .collect::<Vec<_>>();
+    // A later sentence that refers back to an earlier one ("For each of
+    // them", "If they control", "If guilty gets more votes") continues that
+    // instruction; its sentences stay one program.
+    let continues_prior_sentence = |sentence: &&[OwnedLexToken]| {
+        let words = crate::lexer::token_word_refs(sentence);
+        words.first().is_some_and(|word| word.eq_ignore_ascii_case("if"))
+            || words.iter().any(|word| {
+                matches!(
+                    word.to_ascii_lowercase().as_str(),
+                    "it" | "its" | "them" | "their" | "they" | "those" | "that"
+                )
+            })
+    };
+    if effects
+        .iter()
+        .any(|effect| matches!(effect, EffectAst::SourceSentence { .. }))
+        || sentences.len() < 2
+        || sentences.iter().skip(1).any(continues_prior_sentence)
+    {
+        return;
+    }
+    let Ok(grouped) = crate::word_claims::probe_only(|| {
+        crate::semantic_line_parsing::parse_effect_sentences_preserving_source_boundaries(tokens)
+    }) else {
+        return;
+    };
+    if grouped.len() >= 2
+        && grouped
+            .iter()
+            .all(|effect| matches!(effect, EffectAst::SourceSentence { .. }))
+    {
+        *effects = grouped;
+    }
 }
 
 /// When an intervening-if condition is about the source card's own zone, the

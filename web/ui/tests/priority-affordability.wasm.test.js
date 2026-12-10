@@ -59,8 +59,9 @@ test('real WASM retains previous mana availability while timing masks sorceries 
     assert.ok(hasSpell(state), 'combat timing checks do not erase the last mana result');
     const fresh = Number(game.addCardToZone(0, 'Lava Spike', 'hand', true));
     state = game.uiState();
-    assert.equal(state.decision.actions.some(action => Number(action.object_id) === fresh), false, 'a new source has no cached positive');
+    const freshCast = decision => decision.actions.find(action => action.kind === 'cast_spell' && Number(action.object_id) === fresh);
+    assert.equal(freshCast(state.decision)?.payment_proven, false, 'the second copy is timing-legal and has no cached payment proof');
     const complete = finishAnalysis('fresh');
-    assert.ok(complete.actions.some(action => Number(action.object_id) === fresh));
+    assert.equal(freshCast(complete)?.payment_proven, true, 'analysis proves the second copy can be paid for');
   } finally { game.free(); }
 });

@@ -2755,9 +2755,18 @@ fn parse_predicate_life_relations_use_shared_capture_parser() -> Result<(), Card
         ),
         (
             "if you have more life than each opponent",
-            PredicateAst::Player(PlayerPredicateAst::PlayerHasMoreLifeThanEachOtherPlayer {
-                player: PlayerAst::You,
-            }),
+            PredicateAst::Or(
+                Box::new(PredicateAst::ValueComparison {
+                    left: Value::CountPlayers(PlayerFilter::Opponent),
+                    operator: ValueComparisonOperator::Equal,
+                    right: Value::Fixed(0),
+                }),
+                Box::new(PredicateAst::ValueComparison {
+                    left: Value::LifeTotal(PlayerFilter::You),
+                    operator: ValueComparisonOperator::GreaterThan,
+                    right: Value::MaximumLifeTotal(PlayerFilter::Opponent),
+                }),
+            ),
         ),
         (
             "if no opponent has more life than that player",
@@ -2789,9 +2798,11 @@ fn parse_predicate_supports_having_most_life_or_being_tied() -> Result<(), CardT
 
     assert_eq!(
         parse_predicate(&predicate_tokens)?,
-        PredicateAst::Player(PlayerPredicateAst::PlayerHasNoOpponentWithMoreLifeThan {
-            player: PlayerAst::You,
-        })
+        PredicateAst::ValueComparison {
+            left: Value::LifeTotal(PlayerFilter::You),
+            operator: ValueComparisonOperator::Equal,
+            right: Value::MaximumLifeTotal(PlayerFilter::Any),
+        }
     );
 
     let near_miss = lex_line("if you have the lowest life or are tied for lowest life", 0)?;

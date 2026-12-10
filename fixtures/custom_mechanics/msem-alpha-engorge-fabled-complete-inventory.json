@@ -1741,7 +1741,7 @@
               ]
             }
           ],
-          "executable_text": "Mana cost: {2}{B}\nType: Creature — Zombie Warrior\nPower/Toughness: 3/2\nColor indicator: Black\nKeyword ability \"engorge\" — As this creature enters, mill three cards, then exile exactly one card in your graveyard milled this way\nAt the beginning of your upkeep, if a creature card was exiled as this creature entered by its ability with designation \"engorge\", you may pay {3}{B}. If you do, create a black Zombie creature token with power equal to the power of the card exiled as this creature entered by its ability with designation \"engorge\" and toughness equal to the toughness of the card exiled as this creature entered by its ability with designation \"engorge\".",
+          "executable_text": "Mana cost: {2}{B}\nType: Creature — Zombie Warrior\nPower/Toughness: 3/2\nColor indicator: Black\nKeyword ability \"engorge\" — As this creature enters, mill three cards, then exile exactly one card in your graveyard milled this way\nAt the beginning of your upkeep, if a creature card was exiled as this creature entered by its ability with designation \"engorge\", you may pay {3}{B}. If you do, create a black Zombie creature token with power equal to the exiled card's power and toughness equal to the exiled card's toughness.",
           "rewrite_status": "frontend_materialized_unverified",
           "source_reconciliation_role": "printed_keyword",
           "source_reconciliation_original_reminder_owner": "msem-404",
@@ -1752,7 +1752,7 @@
               "color_indicator": [
                 "Black"
               ],
-              "executable_text": "Mana cost: {2}{B}\nType: Creature — Zombie Warrior\nPower/Toughness: 3/2\nColor indicator: Black\nKeyword ability \"engorge\" — As this creature enters, mill three cards, then exile exactly one card in your graveyard milled this way\nAt the beginning of your upkeep, if a creature card was exiled as this creature entered by its ability with designation \"engorge\", you may pay {3}{B}. If you do, create a black Zombie creature token with power equal to the power of the card exiled as this creature entered by its ability with designation \"engorge\" and toughness equal to the toughness of the card exiled as this creature entered by its ability with designation \"engorge\".",
+              "executable_text": "Mana cost: {2}{B}\nType: Creature — Zombie Warrior\nPower/Toughness: 3/2\nColor indicator: Black\nKeyword ability \"engorge\" — As this creature enters, mill three cards, then exile exactly one card in your graveyard milled this way\nAt the beginning of your upkeep, if a creature card was exiled as this creature entered by its ability with designation \"engorge\", you may pay {3}{B}. If you do, create a black Zombie creature token with power equal to the exiled card's power and toughness equal to the exiled card's toughness.",
               "custom_keyword_identities": [
                 "engorge"
               ],

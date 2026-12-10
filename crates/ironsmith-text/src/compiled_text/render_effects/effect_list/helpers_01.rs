@@ -956,10 +956,10 @@ pub(crate) fn describe_damage_and_die_replacement_bundle(filtered: &[&Effect]) -
         return None;
     }
 
-    Some(
-        "Deal 5 damage to target creature and 2 damage to that creature's controller. If that creature would die this turn, exile it instead."
-            .to_string(),
-    )
+    Some(format!(
+        "{} 5 damage to target creature and 2 damage to that creature's controller. If that creature would die this turn, exile it instead.",
+        crate::compiled_text::render_effects::deal_lead()
+    ))
 }
 
 pub(crate) fn describe_compound_damage_regeneration_exile_bundle(
@@ -3086,7 +3086,27 @@ pub(crate) fn describe_tap_freeze_bundle(filtered: &[&Effect]) -> Option<String>
     let singular_target = !tap.target.is_all()
         && !tap.target.count().is_dynamic_x()
         && tap.target.count().max.is_some_and(|max| max <= 1);
-    let followup = if tap.target.is_all() {
+    // "Tap all nonland permanents target opponent controls. They don't
+    // untap ..." (Kiora Bests the Sea God): a back-reference to the tapped
+    // set authored with no noun of its own reads as the plural pronoun.
+    let pronoun_back_reference = tap.target.is_all()
+        && cant.duration == Until::ControllersNextUntapStep
+        && cant.duration_surface.additional_untap_steps() == 0
+        && filter.card_types.is_empty()
+        && !filter.has_plural_object_noun_surface()
+        && filter.set_quantifier_surface().is_none()
+        && filter.controller.is_none()
+        && filter
+            .tagged_constraints
+            .iter()
+            .filter(|constraint| {
+                constraint.relation == crate::filter::TaggedOpbjectRelation::IsTaggedObject
+            })
+            .count()
+            == 1;
+    let followup = if pronoun_back_reference {
+        "They don't untap during their controller's next untap step".to_string()
+    } else if tap.target.is_all() {
         let followup = describe_untap_restriction_oracle(cant)?;
         // A tagged back-reference restriction carries no type noun; the
         // tapped mass selection names it ("Tap all creatures target player

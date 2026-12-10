@@ -44,8 +44,13 @@ test('matching Mystics automatically order on successive casts without merging t
       assert.equal(state.stack_size, 3, 'both triggers and the spell remain on the stack');
       const mystics = state.stack_objects.filter(entry => entry.name === 'Murmuring Mystic');
       assert.equal(mystics.length, 2);
-      assert.notEqual(mystics[0].automation_identity, mystics[1].automation_identity,
-        'source-specific runtime identities remain distinct');
+      assert.ok(mystics[0].automation_identity);
+      assert.equal(mystics[0].automation_identity, mystics[1].automation_identity,
+        'both Mystics have the same printed ability for automation');
+      assert.ok(mystics.every(entry => entry.source_stable_id != null && entry.target_object_id != null));
+      assert.notEqual(mystics[0].source_stable_id, mystics[1].source_stable_id);
+      assert.notEqual(mystics[0].target_object_id, mystics[1].target_object_id,
+        'the triggers are separately targetable stack objects');
       for (let i = 0; i < 12 && (state.stack_size || state.decision.player !== 0); i++) {
         assert.equal(state.decision.kind, 'priority');
         state = game.dispatch({ type: 'priority_action', action_ref: { kind: 'pass_priority' } });

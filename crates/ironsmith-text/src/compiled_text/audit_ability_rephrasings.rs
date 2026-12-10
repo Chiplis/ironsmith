@@ -43,16 +43,10 @@ pub(super) fn audit_ability_line_rephrasings(line: String, def: &CardDefinition)
             &format!("on {attached} creature if it's "),
         );
     }
-    line = line
-        .replace(", for each card searched for this way, put it", ", put it")
-        .replace(" and for each card searched for this way, you put it", " and put it");
     if let Some(rest) = line.strip_prefix("• You draw ") {
         line = format!("• Draw {rest}");
     }
     line = shared_keyword_condition(&line);
-    if line.starts_with("Whenever a player attacks") {
-        line = line.replacen(", the attacking player ", ", that attacking player ", 1);
-    }
     line = event_amount_where_x(&line);
     line = you_may_have(&line);
     line = each_creature_without_battlefield(&line);
@@ -517,8 +511,6 @@ fn reanimation_aura_surface(line: &str) -> String {
         LOSES,
         "it loses \"enchant creature card in a graveyard\" and gains \"enchant creature put onto the battlefield with this Aura.\"",
     )
-    .replace(" Return enchanted creature to the battlefield ", " Return enchanted creature card to the battlefield ")
-    .replace(" Put enchanted creature onto the battlefield ", " Put enchanted creature card onto the battlefield ")
 }
 
 /// The card's own self reference ("this land", "this Spacecraft", a spell's
@@ -1026,17 +1018,6 @@ fn audit_ability_line_rephrasings_r5t(line: String) -> String {
         );
     }
     line = shared_gain_keyword_list_r5t(&line);
-    // CR 702.22c: losing "bands with other" for an unrestricted quality is
-    // losing every such ability (Shelkin Brownie, Tolaria).
-    line = line
-        .replace(
-            "loses bands with other permanent ",
-            "loses all \"bands with other\" abilities ",
-        )
-        .replace(
-            "loses banding and bands with other permanent ",
-            "loses banding and all \"bands with other\" abilities ",
-        );
     // Subtypes keep their capital: "a snow Mountain", "that non-Wall
     // creature".
     for basic in ["Plains", "Island", "Swamp", "Mountain", "Forest"] {
@@ -1045,7 +1026,6 @@ fn audit_ability_line_rephrasings_r5t(line: String) -> String {
             &format!(" snow {basic}"),
         );
     }
-    line = line.replace("that non-wall creature", "that non-Wall creature");
     line = absent_counter_condition_r5t(&line);
     line = aura_entry_attached_condition_r5t(&line);
     line = looked_at_hand_choice_from_it_r5t(&line);

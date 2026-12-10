@@ -16,6 +16,16 @@ impl ReferenceMapper<'_> {
             if let Some(id) = node.downcast_mut::<EffectId>() { (self.ids)(id); return true; }
             false
         });
+        PLAYER_MAPPER.with(|mapper| {
+            if let Some(map) = *mapper.borrow() {
+                value.map_player_refs(&mut |node| {
+                    if let Some(player) = node.downcast_mut::<crate::target::PlayerFilter>() {
+                        map(player);
+                    }
+                    false
+                });
+            }
+        });
     }
     pub fn effects(&mut self, effects: &[Effect]) -> Result<Vec<Effect>, String> {
         effects.iter().map(|effect| self.effect(effect)).collect()
@@ -300,6 +310,18 @@ impl ReferenceMapper<'_> {
             for mode in &mut mapped.modes { mode.effects=self.effects(&mode.effects)?; }
             return Ok(Effect::new(mapped));
         }
+        // A player rewrite also reaches a token creation's acting and
+        // controlling players; the token blueprint itself names no player.
+        if PLAYER_MAPPER.with(|mapper| mapper.borrow().is_some())
+            && let Some(model) = effect.downcast_ref::<CreateTokenEffect>()
+        {
+            let mut mapped = model.clone();
+            self.pure(&mut mapped.controller);
+            self.pure(&mut mapped.controller_target);
+            self.pure(&mut mapped.count);
+            self.pure(&mut mapped.next_end_step_player);
+            return Ok(Effect::new(mapped));
+        }
         Err(format!("native effect has no typed execution-reference rewrite: {:?}", effect.0))
     }
 }
@@ -403,4 +425,27 @@ impl ReferenceInventory {
         }
         Ok(())
     }
+}
+
+std::thread_local! {
+    /// The player rewrite [`map_effect_player_filters`] applies while it walks.
+    static PLAYER_MAPPER: std::cell::RefCell<Option<fn(&mut crate::target::PlayerFilter)>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// `effects` with every typed player reference passed through `map`, or
+/// `None` when an effect has no checked typed traversal. Renderers compare
+/// two instruction blocks that differ only in their acting player this way.
+pub fn map_effect_player_filters(
+    effects: &[Effect],
+    map: fn(&mut crate::target::PlayerFilter),
+) -> Option<Vec<Effect>> {
+    struct Restore(Option<fn(&mut crate::target::PlayerFilter)>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            PLAYER_MAPPER.with(|mapper| *mapper.borrow_mut() = self.0);
+        }
+    }
+    let _restore = Restore(PLAYER_MAPPER.with(|mapper| mapper.replace(Some(map))));
+    ReferenceMapper { tags: &mut |_| {}, ids: &mut |_| {} }.effects(effects).ok()
 }

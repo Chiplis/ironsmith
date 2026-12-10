@@ -2807,6 +2807,8 @@ fn apply_embedded_token_rules(
             token_grammar::TokenEmbeddedRuleShape::LandEntersPutCountersOnSelf {
                 counter_type,
                 count,
+                label,
+                self_name,
             } => builder.with_ability(Ability {
                 kind: AbilityKind::Triggered(TriggeredAbility {
                     trigger: Trigger::enters_battlefield(
@@ -2814,11 +2816,28 @@ fn apply_embedded_token_rules(
                         None,
                     ),
                     effects: crate::resolution::ResolutionProgram::from_effects(vec![
-                        Effect::put_counters_on_source(*counter_type, *count as i32),
+                        match self_name {
+                            // "put a +1/+1 counter on Zabu": the token's
+                            // rule names itself.
+                            Some(name) => Effect::put_counters(
+                                *counter_type,
+                                *count as i32,
+                                crate::target::ChooseSpec::Source.with_surface_hint(
+                                    crate::target::ChooseSpecSurfaceHint::SourceReference(
+                                        crate::target::SourceReferenceSurface::FullName(
+                                            name.clone(),
+                                        ),
+                                    ),
+                                ),
+                            ),
+                            None => Effect::put_counters_on_source(*counter_type, *count as i32),
+                        },
                     ]),
                     choices: Vec::new(),
                     intervening_if: None,
-                    presentation_label: None,
+                    presentation_label: label
+                        .clone()
+                        .map(crate::ability::PresentationLabel::AbilityWord),
                 }),
                 designations: Default::default(),
                 functional_zones: vec![Zone::Battlefield],

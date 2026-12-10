@@ -36,27 +36,7 @@ pub fn get_declare_attackers_decision(
     )
 }
 
-pub(super) fn static_abilities_for_object_with_effects(
-    game: &GameState,
-    object_id: ObjectId,
-    effects: &[crate::continuous::ContinuousEffect],
-) -> Vec<crate::static_abilities::StaticAbility> {
-    if let Some(calc) = game.calculated_characteristics_for_capture(object_id, effects) {
-        return calc.static_abilities.to_vec();
-    }
-    game.object(object_id)
-        .map(|object| {
-            object
-                .abilities
-                .iter()
-                .filter_map(|ability| match &ability.kind {
-                    AbilityKind::Static(static_ability) => Some(static_ability.clone()),
-                    _ => None,
-                })
-                .collect()
-        })
-        .unwrap_or_default()
-}
+pub(super) use crate::combat_state::static_abilities_for_object as static_abilities_for_object_with_effects;
 
 /// A conditional attack requirement ("If <trigger> attacks, <required>
 /// attack if able") whose condition the proposed declaration meets.
@@ -124,72 +104,77 @@ pub(crate) fn active_conditional_attack_requirements(
     active
 }
 
-/// "Each opponent must attack you or a planeswalker you control with at least
-/// one creature each combat if able" (Trove of Temptation): one requirement
-/// per such permanent an opponent of the active player controls, naming that
-/// permanent's controller. Each is obeyed by the declaration as a whole
-/// (CR 508.1d), not by any one attacker.
-///
-/// "Each opponent must attack with at least one creature each combat if
-/// able" (Seeker of Slaanesh) names no defender: it is listed as `None`, and
-/// any attacking creature obeys it.
-pub(crate) fn active_group_attack_requirements(game: &GameState) -> Vec<Option<PlayerId>> {
+/// Each opponent has a separate "attack with at least one creature" requirement,
+/// including when opponents share one attack declaration (CR 805.10b).
+#[derive(Clone, Copy)]
+pub(crate) struct GroupAttackRequirement {
+    attacking_player: PlayerId,
+    required_defender: Option<PlayerId>,
+}
+
+pub(crate) fn active_group_attack_requirements(game: &GameState) -> Vec<GroupAttackRequirement> {
     use crate::static_abilities::StaticAbilityId;
-    let active_player = game.turn.active_player;
+    let attacking_players = game.turn_players();
     let mut requirements = Vec::new();
     for &source in &game.battlefield {
         if game.is_phased_out(source) {
             continue;
         }
-        let Some(controller) = game.object(source).map(|object| game.controller_of(object)) else {
+        let Some(controller) = game.controller_of_id(source) else {
             continue;
         };
-        if controller == active_player {
-            continue;
-        }
-        if game.current_has_static_ability_id(
-            source,
-            StaticAbilityId::OpponentsAttackYouWithAtLeastOneCreature,
-        ) {
-            requirements.push(Some(controller));
-        }
-        if game.current_has_static_ability_id(
-            source,
-            StaticAbilityId::OpponentsAttackWithAtLeastOneCreature,
-        ) {
-            requirements.push(None);
+        let defenders = [
+            (
+                StaticAbilityId::OpponentsAttackYouWithAtLeastOneCreature,
+                Some(controller),
+            ),
+            (StaticAbilityId::OpponentsAttackWithAtLeastOneCreature, None),
+        ];
+        for (ability, required_defender) in defenders {
+            if game.current_has_static_ability_id(source, ability) {
+                for &attacking_player in &attacking_players {
+                    if game.are_opponents(controller, attacking_player)
+                        && game.player_is_within_source_range(
+                            controller,
+                            attacking_player,
+                            Some(source),
+                        )
+                    {
+                        requirements.push(GroupAttackRequirement {
+                            attacking_player,
+                            required_defender,
+                        });
+                    }
+                }
+            }
         }
     }
     requirements
 }
 
-/// Whether a group requirement accepts this attack target: a named player
-/// requires that player or a planeswalker they control; `None` accepts any.
 pub(crate) fn group_attack_requirement_accepts(
     game: &GameState,
-    required: Option<PlayerId>,
+    required: GroupAttackRequirement,
+    attacker: ObjectId,
     target: &AttackTarget,
 ) -> bool {
-    match required {
-        Some(player) => attack_target_is_player_or_their_planeswalker(game, target, player),
-        None => true,
-    }
+    game.controller_of_id(attacker) == Some(required.attacking_player)
+        && required.required_defender.is_none_or(|defender| {
+            attack_target_is_player_or_their_planeswalker(game, target, defender)
+        })
 }
 
-/// Group requirements obeyed by `declarations`: at least one attacker attacks
-/// the named player or a planeswalker that player controls (or, for an
-/// unnamed requirement, any attacker attacks).
-pub(crate) fn group_attack_requirement_score(
+fn group_attack_requirement_score(
     game: &GameState,
-    required: &[Option<PlayerId>],
+    requirements: &[GroupAttackRequirement],
     declarations: &[AttackerDeclaration],
 ) -> usize {
-    required
+    requirements
         .iter()
-        .filter(|&&player| {
-            declarations
-                .iter()
-                .any(|declaration| group_attack_requirement_accepts(game, player, &declaration.target))
+        .filter(|&&requirement| {
+            declarations.iter().any(|decl| {
+                group_attack_requirement_accepts(game, requirement, decl.creature, &decl.target)
+            })
         })
         .count()
 }
@@ -224,12 +209,14 @@ pub(crate) fn conditional_attack_requirement_score(
         .count()
 }
 
-fn attack_requirement_score_for_target(
+/// CR 506.7 checks for a requirement on this creature independently of how
+/// many requirements its chosen target obeys (CR 508.1d).
+fn creature_attack_requirements(
     game: &GameState,
     attacker: &crate::object::Object,
     abilities: &[crate::static_abilities::StaticAbility],
     target: &AttackTarget,
-) -> usize {
+) -> (usize, bool) {
     let controller = game.controller_of(attacker);
     let attacks_player_other_than = |goading_player| matches!(target, AttackTarget::Player(defender) if *defender != goading_player);
     let mut score = abilities
@@ -247,82 +234,48 @@ fn attack_requirement_score_for_target(
 
     score += usize::from(game.has_next_combat_attack_requirement(attacker.id));
 
-    score += game
-        .required_attack_players_this_turn(attacker.id)
-        .filter(|player| matches!(target, AttackTarget::Player(defender) if defender == player))
-        .count();
+    let mut required_to_attack = score > 0;
+    for player in game.required_attack_players_this_turn(attacker.id) {
+        required_to_attack = true;
+        score +=
+            usize::from(matches!(target, AttackTarget::Player(defender) if *defender == player));
+    }
 
-    // "... attack Gideon Jura if able": counted only when the creature
-    // attacks that planeswalker or battle (CR 508.1d).
-    score += game
+    // A requirement to attack Gideon applies to the creature, and is obeyed
+    // if it chose the specified permanent.
+    for required in game
         .effect_store
         .cant_effects
         .must_attack_permanents
         .get(&attacker.id)
         .into_iter()
         .flatten()
-        .filter(|&&required| {
-            matches!(
-                target,
-                AttackTarget::Planeswalker(id) | AttackTarget::Battle(id) if *id == required
-            )
-        })
-        .count();
+    {
+        required_to_attack = true;
+        score += usize::from(
+            matches!(target, AttackTarget::Planeswalker(id) | AttackTarget::Battle(id) if id == required),
+        );
+    }
 
     // Use the same authoritative designation set as legal-attack previews.
     // Static matching predicates (including attached and same-name subjects)
     // impose both goad requirements without granting an ability to the victim.
     for goading_player in game.active_goaders_for(attacker.id) {
+        required_to_attack = true;
         score += 1;
         score += usize::from(attacks_player_other_than(goading_player));
     }
     for ability in abilities {
         if let Some(required_player) = ability.required_attack_player(game, attacker.id, controller)
         {
+            required_to_attack = true;
             score += usize::from(
                 matches!(target, AttackTarget::Player(defender) if *defender == required_player),
             );
         }
     }
 
-    score
-}
-
-pub(super) fn player_assigns_combat_damage_of_creatures_attacking_them(
-    game: &GameState,
-    player: PlayerId,
-) -> bool {
-    let all_effects = game.all_continuous_effects_arc();
-    for &source_id in &game.battlefield {
-        let Some(source) = game.object(source_id) else {
-            continue;
-        };
-        if game.controller_of(source) != player {
-            continue;
-        }
-        for ability in static_abilities_for_object_with_effects(game, source_id, &all_effects) {
-            if ability.id()
-                == crate::static_abilities::StaticAbilityId::YouAssignCombatDamageOfCreaturesAttackingYou
-            {
-                return true;
-            }
-        }
-    }
-    false
-}
-
-pub(super) fn defender_assigns_combat_damage_for_attacker(
-    game: &GameState,
-    combat: &CombatState,
-    attacker: ObjectId,
-) -> bool {
-    if let Some(crate::combat_state::AttackTarget::Player(defender)) =
-        crate::combat_state::get_attack_target(combat, attacker)
-    {
-        return player_assigns_combat_damage_of_creatures_attacking_them(game, *defender);
-    }
-
-    false
+    (score, required_to_attack)
 }
 
 pub fn combat_damage_assignment_player_for_attacker(
@@ -330,20 +283,15 @@ pub fn combat_damage_assignment_player_for_attacker(
     combat: &CombatState,
     attacker: ObjectId,
 ) -> Option<PlayerId> {
-    let attacker_obj = game.object(attacker)?;
-    let attacking_player = game.controller_of(attacker_obj);
-    if defender_assigns_combat_damage_for_attacker(game, combat, attacker)
-        && let crate::combat_state::AttackTarget::Player(defender) =
-            crate::combat_state::get_attack_target(combat, attacker)?
-    {
-        return Some(*defender);
+    if !crate::combat_state::is_attacking(combat, attacker) {
+        return None;
     }
-
-    Some(attacking_player)
+    crate::combat_state::combat_damage_assignment_player(game, combat, attacker)
 }
 
 fn generic_attack_tax_per_attacker_against_target(
     game: &GameState,
+    attacker: ObjectId,
     target: &AttackTarget,
     effects: &[crate::continuous::ContinuousEffect],
 ) -> u32 {
@@ -354,6 +302,7 @@ fn generic_attack_tax_per_attacker_against_target(
     };
     crate::static_abilities::generic_attack_tax_against_defender(
         game,
+        attacker,
         defending_player,
         crate::static_abilities::AttackTaxTargetKind::from(target),
         |object| static_abilities_for_object_with_effects(game, object.id, effects),
@@ -389,7 +338,7 @@ fn required_attack_cost_message_for_unpreviewed_attack(
     }
 
     let total_generic_attack_mana_cost = abilities.iter().fold(
-        generic_attack_tax_per_attacker_against_target(game, target, all_effects),
+        generic_attack_tax_per_attacker_against_target(game, creature.id, target, all_effects),
         |acc, ability| {
             acc.saturating_add(
                 ability
@@ -489,7 +438,6 @@ fn prepare_attacker_declarations_internal(
         .into());
     }
 
-    let mut attackers_per_defending_player: HashMap<PlayerId, u32> = HashMap::new();
     let mut generic_attack_mana_costs: HashMap<PlayerId, u32> = HashMap::new();
     let mut has_post_tap_attack_costs = false;
     let mut imposed_attack_costs = Vec::new();
@@ -589,9 +537,10 @@ fn prepare_attacker_declarations_internal(
                 optional_attack_cost_prompts.push((ability_index, prompt));
             }
         }
-        requirements_obeyed +=
-            attack_requirement_score_for_target(game, creature, &abilities, &decl.target)
-                + conditional_attack_requirement_score(game, creature, &conditional_requirements);
+        let (obeyed, required_to_attack) =
+            creature_attack_requirements(game, creature, &abilities, &decl.target);
+        let conditional = conditional_attack_requirement_score(game, creature, &conditional_requirements);
+        requirements_obeyed += obeyed + conditional;
 
         prepared.push(PreparedAttackerDeclaration {
             declaration: decl.clone(),
@@ -604,58 +553,21 @@ fn prepare_attacker_declarations_internal(
                 .iter()
                 .any(|ability| ability.id() == crate::static_abilities::StaticAbilityId::Vigilance),
             abilities,
-            had_to_attack_this_combat: legal_option.must_attack,
+            had_to_attack_this_combat: required_to_attack || conditional > 0,
         });
 
-        if let Some(defending_player) =
-            crate::combat_state::defending_player_for_attack_target(game, &decl.target)
-        {
-            imposed_attack_costs.extend(crate::static_abilities::imposed_attack_costs_for_target(
-                game,
-                decl.creature,
-                &decl.target,
-                &declaration_view,
-            ));
-            *attackers_per_defending_player
-                .entry(defending_player)
-                .or_default() += 1;
-            let per_attacker_tax =
-                generic_attack_tax_per_attacker_against_target(game, &decl.target, all_effects);
-            let entry = generic_attack_mana_costs
-                .entry(creature_controller)
-                .or_default();
-            *entry = entry.saturating_add(per_attacker_tax);
-        }
+        imposed_attack_costs.extend(crate::static_abilities::imposed_attack_costs_for_target(
+            game, decl.creature, &decl.target, &declaration_view,
+        ));
+        let per_attacker_tax = generic_attack_tax_per_attacker_against_target(
+            game, decl.creature, &decl.target, all_effects,
+        );
+        let entry = generic_attack_mana_costs.entry(creature_controller).or_default();
+        *entry = entry.saturating_add(per_attacker_tax);
     }
 
-    if let Some(maximum) = crate::combat_state::max_creatures_can_attack_each_combat(game)
-        && declarations.len() > maximum
-    {
-        return Err(CombatError::TooManyAttackers {
-            maximum,
-            provided: declarations.len(),
-        }
-        .into());
-    }
-
-    for (&defending_player, &provided) in &attackers_per_defending_player {
-        if let Some(maximum) =
-            crate::combat_state::max_creatures_can_attack_defending_player_each_combat(
-                game,
-                defending_player,
-            )
-            && provided as usize > maximum
-        {
-            return Err(CombatError::TooManyAttackers {
-                maximum,
-                provided: provided as usize,
-            }
-            .into());
-        }
-    }
-    crate::combat_state::planeswalker_attack_caps_hold(
-        game,
-        declarations.iter().map(|declaration| &declaration.target),
+    crate::combat_state::CombatLimits::from_battlefield(game).check_attacks(
+        game, declarations.iter().map(|decl| (decl.creature, &decl.target)),
     )?;
 
     let group_requirements = if enforce_requirements {
@@ -712,7 +624,7 @@ fn attack_declaration_obeying_more_requirements_exists(
     current_declarations: &[AttackerDeclaration],
     baseline: usize,
     conditional_requirements: &[ActiveConditionalAttackRequirement],
-    group_requirements: &[Option<PlayerId>],
+    group_requirements: &[GroupAttackRequirement],
 ) -> bool {
     struct ScoredAttackOption<'a> {
         option: &'a crate::decision::AttackerOption,
@@ -734,7 +646,7 @@ fn attack_declaration_obeying_more_requirements_exists(
                 .valid_targets
                 .iter()
                 .map(|target| {
-                    attack_requirement_score_for_target(game, attacker, &abilities, target)
+                    creature_attack_requirements(game, attacker, &abilities, target).0
                         + conditional_score
                 })
                 .collect::<Vec<_>>();
@@ -756,6 +668,7 @@ fn attack_declaration_obeying_more_requirements_exists(
                     });
                     let has_defender_tax = generic_attack_tax_per_attacker_against_target(
                         game,
+                        attacker.id,
                         target,
                         view.effects(),
                     ) > 0;
@@ -784,23 +697,14 @@ fn attack_declaration_obeying_more_requirements_exists(
             })
         })
         .collect::<Vec<_>>();
-    let global_cap =
-        crate::combat_state::max_creatures_can_attack_each_combat(game).unwrap_or(usize::MAX);
-    let mut unconstrained_scores = options
-        .iter()
-        .map(|option| option.maximum_score)
-        .collect::<Vec<_>>();
-    unconstrained_scores.sort_unstable_by(|left, right| right.cmp(left));
-    let unconstrained_maximum = unconstrained_scores
-        .into_iter()
-        .take(global_cap)
-        .sum::<usize>()
-        + group_requirements.len();
+    let limits = crate::combat_state::CombatLimits::from_battlefield(game);
+    options.sort_by_key(|option| std::cmp::Reverse(option.maximum_score));
+    let unconstrained_maximum = options.iter().take(limits.maximum_attackers(game))
+        .map(|option| option.maximum_score).sum::<usize>() + group_requirements.len();
     if baseline >= unconstrained_maximum {
         return false;
     }
 
-    options.sort_by_key(|option| std::cmp::Reverse(option.maximum_score));
     // Group requirements can still be obeyed by any later attacker, so they
     // count toward every suffix's upper bound.
     let remaining_requirements = (0..=options.len())
@@ -823,8 +727,8 @@ fn attack_declaration_obeying_more_requirements_exists(
         declarations: &mut Vec<AttackerDeclaration>,
         requirements_obeyed: usize,
         baseline: usize,
-        global_cap: usize,
-        group_requirements: &[Option<PlayerId>],
+        limits: &crate::combat_state::CombatLimits,
+        group_requirements: &[GroupAttackRequirement],
     ) -> bool {
         let obeyed = requirements_obeyed
             + group_attack_requirement_score(game, group_requirements, declarations);
@@ -843,60 +747,41 @@ fn attack_declaration_obeying_more_requirements_exists(
         }
 
         let option = &options[index];
-        if declarations.len() < global_cap {
-            for (target_index, target) in option.option.valid_targets.iter().enumerate() {
-                if option.target_requires_cost[target_index]
-                    && !current_declarations.contains(&AttackerDeclaration {
-                        creature: option.option.creature,
-                        target: target.clone(),
-                    })
-                {
-                    continue;
-                }
-                let target_is_within_cap = crate::combat_state::defending_player_for_attack_target(
-                    game, target,
-                )
-                .is_none_or(|defending_player| {
-                    let already_attacking = declarations
-                        .iter()
-                        .filter(|declaration| {
-                            crate::combat_state::defending_player_for_attack_target(
-                                game,
-                                &declaration.target,
-                            ) == Some(defending_player)
-                        })
-                        .count();
-                    crate::combat_state::max_creatures_can_attack_defending_player_each_combat(
-                        game,
-                        defending_player,
-                    )
-                    .is_none_or(|maximum| already_attacking < maximum)
-                });
-                if !target_is_within_cap {
-                    continue;
-                }
-
-                declarations.push(AttackerDeclaration {
+        for (target_index, target) in option.option.valid_targets.iter().enumerate() {
+            if option.target_requires_cost[target_index]
+                && !current_declarations.contains(&AttackerDeclaration {
                     creature: option.option.creature,
                     target: target.clone(),
-                });
-                if search(
-                    game,
-                    combat,
-                    options,
-                    current_declarations,
-                    remaining_requirements,
-                    index + 1,
-                    declarations,
-                    requirements_obeyed + option.target_scores[target_index],
-                    baseline,
-                    global_cap,
-                    group_requirements,
-                ) {
-                    return true;
-                }
-                declarations.pop();
+                })
+            {
+                continue;
             }
+            let proposed = declarations.iter().map(|decl| (decl.creature, &decl.target))
+                .chain(std::iter::once((option.option.creature, target)));
+            if limits.check_attacks(game, proposed).is_err() {
+                continue;
+            }
+
+            declarations.push(AttackerDeclaration {
+                creature: option.option.creature,
+                target: target.clone(),
+            });
+            if search(
+                game,
+                combat,
+                options,
+                current_declarations,
+                remaining_requirements,
+                index + 1,
+                declarations,
+                requirements_obeyed + option.target_scores[target_index],
+                baseline,
+                limits,
+                group_requirements,
+            ) {
+                return true;
+            }
+            declarations.pop();
         }
 
         search(
@@ -909,7 +794,7 @@ fn attack_declaration_obeying_more_requirements_exists(
             declarations,
             requirements_obeyed,
             baseline,
-            global_cap,
+            limits,
             group_requirements,
         )
     }
@@ -924,7 +809,7 @@ fn attack_declaration_obeying_more_requirements_exists(
         &mut Vec::new(),
         0,
         baseline,
-        global_cap,
+        &limits,
         group_requirements,
     )
 }
@@ -3819,7 +3704,7 @@ mod declaration_batch_tests {
         game.move_object_by_effect(source, Zone::Graveyard)
             .expect("the source can leave after its trigger resolves");
         assert_eq!(
-            generic_attack_tax_per_attacker_against_target(&game, &AttackTarget::Player(bob), &[]),
+            generic_attack_tax_per_attacker_against_target(&game, source, &AttackTarget::Player(bob), &[]),
             2,
             "the resolving restriction is independent of its source remaining on the battlefield"
         );
@@ -3827,7 +3712,7 @@ mod declaration_batch_tests {
         game.turn.turn_number = game.turn.turn_number.saturating_add(1);
         game.turn.active_player = bob;
         assert_eq!(
-            generic_attack_tax_per_attacker_against_target(&game, &AttackTarget::Player(bob), &[]),
+            generic_attack_tax_per_attacker_against_target(&game, source, &AttackTarget::Player(bob), &[]),
             0,
             "the tax expires as the protected player's next turn begins"
         );

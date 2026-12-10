@@ -109,7 +109,7 @@ where
         KeywordAction::ProtectionFromChosenPlayer => {
             StaticAbility::protection(ProtectionFrom::ChosenPlayer)
         }
-        KeywordAction::ProtectionFromChosenColor => {
+        KeywordAction::ProtectionFromChosenColor | KeywordAction::ProtectionFromLastChosenColor => {
             StaticAbility::protection(ProtectionFrom::ChosenColor)
         }
         KeywordAction::ProtectionFromColorsOutsideCommanderIdentity => {

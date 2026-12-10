@@ -97,6 +97,7 @@ impl<'a, 'event> ConditionContext<'a, 'event> {
             ContextMode::CastTime => Ok(resolve_condition_player_simple(
                 game,
                 self.controller,
+                Some(self.source),
                 player,
             )),
             ContextMode::External(ctx) => Ok(resolve_condition_player_external(game, ctx, player)),
@@ -115,7 +116,9 @@ impl<'a, 'event> ConditionContext<'a, 'event> {
             PlayerFilter::Opponent | PlayerFilter::NotYou | PlayerFilter::Any => Ok(
                 matching_condition_players_simple(game, self.controller, self.source, player),
             ),
-            _ => Ok(self.resolve_player(game, player)?.into_iter().collect()),
+            _ => Ok(self.resolve_player(game, player)?.into_iter().filter(|candidate| {
+                game.player_is_within_source_range(self.controller, *candidate, Some(self.source))
+            }).collect()),
         }
     }
 
@@ -129,7 +132,7 @@ impl<'a, 'event> ConditionContext<'a, 'event> {
                 None,
             ),
             ContextMode::External(ctx) => {
-                game.filter_context_for(ctx.controller, ctx.filter_source)
+                game.filter_context_with_range_source(ctx.controller, ctx.filter_source, Some(ctx.source))
             }
             ContextMode::Resolution(ctx) => ctx.filter_context(game),
         }

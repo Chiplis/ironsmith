@@ -3146,6 +3146,7 @@ fn try_compile_plain_all_move_to_nonbattlefield_zone(
         entry_type_changes: None,
         entry_counters,
         all,
+        actor_carried,
     }) = &subject_verb.action
     else {
         return Ok(None);
@@ -3174,7 +3175,7 @@ fn try_compile_plain_all_move_to_nonbattlefield_zone(
     };
     let mut move_effect = crate::effects::MoveToZoneEffect::new(spec.clone(), *zone, *to_top)
         .with_verb_surface(*verb_surface);
-    if !matches!(subject_verb.subject.player, PlayerAst::Implicit) {
+    if !*actor_carried && !matches!(subject_verb.subject.player, PlayerAst::Implicit) {
         move_effect = move_effect.with_actor_surface(resolve_non_target_player_filter(
             subject_verb.subject.player,
             &current_reference_env(ctx),

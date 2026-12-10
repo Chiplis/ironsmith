@@ -91,6 +91,8 @@ pub enum StackActionAst {
         /// Preserve authored "the copies" independently of the copied
         /// stack-object tag and the per-event copy count.
         copy_reference_plural: bool,
+        /// "choose a new target for ...": singular authored noun.
+        singular_new_target: bool,
         /// "The new target must be a player." (Rebound, Silver Wyvern).
         new_target_restriction: Option<ironsmith_core::NewTargetRestriction>,
     },
@@ -107,6 +109,9 @@ pub enum StackActionAst {
         /// controller"; the payer is the countered spell's controller either
         /// way.
         payer_that_player_surface: bool,
+        /// The countered object was authored as "that spell" rather than
+        /// "it". Presentation only.
+        countered_that_spell_surface: bool,
     },
     ReduceNextSpellCostThisTurn {
         filter: ObjectFilter,

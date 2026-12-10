@@ -2766,6 +2766,7 @@ impl CardDefinitionBuilder {
             refers_to_ante,
             ability_counter_definitions: std::collections::BTreeMap::new(),
             comma_surfaces: Vec::new(),
+            oracle_short_name: None,
         }
     }
 }

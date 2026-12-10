@@ -855,6 +855,7 @@ pub(crate) fn parse_simple_that_creature_owner_library_placement(
                 entry_type_changes: None,
             entry_counters: Vec::new(),
             all: false,
+            actor_carried: false,
         }),
     }))
 }
@@ -2295,7 +2296,7 @@ fn parse_effect_chain_inner_lexed_unstacked(
         }
         // "destroy that creature and it can't be regenerated" (Consuming
         // Ferocity): the rider sets the destroy's no-regeneration flag.
-        if bind_no_regeneration_rider(&mut effects, &segment) {
+        if bind_no_regeneration_rider(&mut effects, &segment, true) {
             previous_segment = Some(segment);
             continue;
         }
@@ -3284,6 +3285,7 @@ use chain_carry_ability_programs::effect_duration_for_gain_followup_carry;
 pub fn bind_no_regeneration_rider(
     effects: &mut [EffectAst],
     sentence: &[crate::lexer::OwnedLexToken],
+    coordinated: bool,
 ) -> bool {
     let words = crate::lexer::token_word_refs(sentence);
     if !crate::word_primitives::last_is(&words, "regenerated")
@@ -3308,10 +3310,14 @@ pub fn bind_no_regeneration_rider(
         SubjectVerbActionAst::ZoneMoves(ZoneMoveActionAst::Destroy {
             no_regeneration,
             definite_noun_rider_surface,
+            coordinated_rider_surface,
             ..
         }) => {
             *no_regeneration = true;
             *definite_noun_rider_surface |= definite_noun;
+            // "destroy that creature and it can't be regenerated" (Consuming
+            // Ferocity): the rider is a clause of the destroy's sentence.
+            *coordinated_rider_surface |= coordinated && words.first() == Some(&"it");
             true
         }
         SubjectVerbActionAst::ZoneMoves(ZoneMoveActionAst::DestroyAll {

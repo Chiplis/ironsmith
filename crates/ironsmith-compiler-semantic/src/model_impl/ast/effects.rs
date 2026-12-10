@@ -2308,6 +2308,7 @@ impl EffectAst {
                 battlefield_transformed: false,
                 attached_to,
                 all: false,
+                actor_carried: false,
             }),
         )
     }
@@ -2351,6 +2352,7 @@ impl EffectAst {
                 battlefield_transformed: false,
                 attached_to,
                 all: true,
+                actor_carried: false,
             }),
         )
     }
@@ -3506,6 +3508,7 @@ impl EffectAst {
                 condition: None,
                 set_quantifier_surface: None,
                 only_if_absent: false,
+                leading_duration: Default::default(),
             }),
         )
     }
@@ -3526,6 +3529,7 @@ impl EffectAst {
                 condition: Some(condition),
                 set_quantifier_surface: None,
                 only_if_absent: false,
+                leading_duration: Default::default(),
             }),
         )
     }
@@ -4023,6 +4027,7 @@ impl EffectAst {
                 mode,
                 require_change,
                 copy_reference_plural: false,
+                singular_new_target: false,
                 new_target_restriction: None,
             }),
         )
@@ -4052,6 +4057,22 @@ impl EffectAst {
     /// Restrict retargeting to matching objects through the shared restriction.
     pub fn with_retarget_new_target_restriction(mut self, filter: ObjectFilter) -> Self {
         self.set_retarget_new_target_restriction(ironsmith_core::NewTargetRestriction::Object(filter));
+        self
+    }
+
+    /// Preserve an authored singular "a new target".
+    pub fn with_retarget_singular_new_target(mut self, singular: bool) -> Self {
+        if let Self::SubjectVerb(SubjectVerbEffectAst {
+            action:
+                SubjectVerbActionAst::Stack(StackActionAst::RetargetStackObject {
+                    singular_new_target,
+                    ..
+                }),
+            ..
+        }) = &mut self
+        {
+            *singular_new_target = singular;
+        }
         self
     }
 
@@ -6339,6 +6360,7 @@ impl EffectAst {
                 no_regeneration: false,
                 creature_destroyed_this_way_surface: false,
                 definite_noun_rider_surface: false,
+                coordinated_rider_surface: false,
             }),
         )
     }
@@ -6352,6 +6374,7 @@ impl EffectAst {
                 no_regeneration: true,
                 creature_destroyed_this_way_surface: false,
                 definite_noun_rider_surface: false,
+                coordinated_rider_surface: false,
             }),
         )
     }
@@ -6468,6 +6491,7 @@ impl EffectAst {
                 target,
                 cost,
                 payer_that_player_surface: false,
+                countered_that_spell_surface: false,
             }),
         )
     }
@@ -6475,6 +6499,7 @@ impl EffectAst {
     pub fn subject_verb_counter_unless_that_player_pays(
         target: TargetAst,
         cost: ironsmith_core::TotalCost<crate::model::CompilerCost>,
+        countered_that_spell_surface: bool,
     ) -> Self {
         Self::subject_verb(
             SubjectVerbRoleAst::Actor,
@@ -6483,6 +6508,7 @@ impl EffectAst {
                 target,
                 cost,
                 payer_that_player_surface: true,
+                countered_that_spell_surface,
             }),
         )
     }

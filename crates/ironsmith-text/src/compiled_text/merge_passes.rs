@@ -851,10 +851,6 @@ fn conditioned_conditions_equivalent(left: &str, right: &str, subject: &str) -> 
                 key = key.replace(source_phrase, attached_subject);
             }
         }
-        // "as long as it's equipped" and "as long as this creature is
-        // equipped" name the same condition when the merged lines share
-        // their subject; different producers pick different anaphora.
-        key = key.replace("as long as it's ", &format!("as long as {subject} is "));
         // Different producers also disagree on the source reference noun
         // ("this" vs "this creature"); the key is only compared, never shown.
         for source_form in ["as long as this is ", "as long as this source is "] {
@@ -1179,6 +1175,11 @@ fn format_conditioned_subject_predicate_merge(
     right_verb: &str,
     right_predicate: &str,
 ) -> String {
+    // A gate that leads the sentence leaves the last granted quote at its
+    // end, so that quote closes with the ability's period; the engine
+    // reading left it open because its own gate followed it.
+    let closed_right = close_sentence_final_granted_quote(right_predicate);
+    let right_last = closed_right.as_str();
     if left
         .condition
         .eq_ignore_ascii_case("As long as it's your turn")
@@ -1187,7 +1188,7 @@ fn format_conditioned_subject_predicate_merge(
         let (_, right_verb) = during_your_turn_subject_and_verb(&left.subject, right_verb);
         return format!(
             "During your turn, {} {} {} and {} {}",
-            subject, left_verb, left_predicate, right_verb, right_predicate
+            subject, left_verb, left_predicate, right_verb, right_last
         );
     }
 
@@ -1223,7 +1224,7 @@ fn format_conditioned_subject_predicate_merge(
     if is_get(&left.verb) && is_trait(right_verb) {
         if let Some((pump, granted_keywords)) = left_predicate.rsplit_once(" and has ") {
             return format!(
-                "{ability_word}As long as {condition}, {} {} {pump} and has {granted_keywords} and {right_predicate}",
+                "{ability_word}As long as {condition}, {} {} {pump} and has {granted_keywords} and {right_last}",
                 lowercase_first(&left.subject),
                 left.verb,
             );
@@ -1234,7 +1235,7 @@ fn format_conditioned_subject_predicate_merge(
             left.verb,
             left_predicate,
             have_verb_for_subject(&left.subject),
-            right_predicate
+            right_last
         );
     }
     if is_trait(&left.verb) && is_trait(right_verb) {
@@ -1253,7 +1254,7 @@ fn format_conditioned_subject_predicate_merge(
             lowercase_first(&left.subject),
             have_verb_for_subject(&left.subject),
             left_predicate,
-            right_predicate
+            right_last
         );
     }
     // "As long as The Aetherspark is attached to a creature, The Aetherspark
@@ -1265,7 +1266,7 @@ fn format_conditioned_subject_predicate_merge(
             lowercase_first(&left.subject),
             left_predicate,
             have_verb_for_subject(&left.subject),
-            right_predicate
+            right_last
         );
     }
     let is_state = |verb: &str| matches!(verb, "is" | "are");
@@ -1278,13 +1279,30 @@ fn format_conditioned_subject_predicate_merge(
             left.verb,
             left_predicate,
             right_verb,
-            right_predicate
+            right_last
         );
     }
     format!(
         "{} {} {} and {} {} as long as {}",
         left.subject, left.verb, left_predicate, right_verb, right_predicate, condition
     )
+}
+
+/// The sentence-final granted quote of a predicate, re-rendered through the
+/// engine's granted-ability quoting as terminal: `has "X"` -> `has "X."`.
+fn close_sentence_final_granted_quote(predicate: &str) -> String {
+    let Some(open) = predicate.strip_suffix('"') else {
+        return predicate.to_string();
+    };
+    let Some(at) = open.rfind('"') else {
+        return predicate.to_string();
+    };
+    let quoted =
+        crate::static_abilities::quote_granted_ability_reading_within(open[at + 1..].to_string(), true, false);
+    if !quoted.starts_with('"') {
+        return predicate.to_string();
+    }
+    format!("{}{quoted}", &open[..at])
 }
 
 pub(super) fn during_your_turn_subject_and_verb(subject: &str, verb: &str) -> (String, String) {
@@ -2051,11 +2069,13 @@ fn quoted_ability_text(text: &str) -> Option<String> {
 
 fn quote_granted_triggered_ability(text: &str) -> String {
     let trimmed = text.trim();
-    if quoted_ability_text(trimmed).is_some() {
-        return trimmed.to_string();
+    // An ability already quoted keeps its own quotation; a sentence period
+    // after it is the line's, not the ability's (Gleam of Authority).
+    let body = trimmed.trim_end_matches('.');
+    if quoted_ability_text(body).is_some() {
+        return body.to_string();
     }
     if trimmed.contains(':') {
-        let body = trimmed.trim_end_matches('.');
         let terminal = if body.ends_with('?') || body.ends_with('!') {
             ""
         } else {
@@ -3516,52 +3536,21 @@ fn parse_plural_animation_payload(payload: &str) -> Option<String> {
     let (pt, rest) = rest.split_once(" and are ")?;
     let (subtypes, rest) = rest.split_once(" in addition to their other types")?;
 
-    let mut canonical = format!(
+    let canonical = format!(
         "a {} {} creature in addition to its other types",
         pt.trim(),
         singularize_terminal_subject_word(subtypes.trim())
     );
-    let rest = rest.trim();
-    if let Some(rest) = rest.strip_prefix("and ") {
-        canonical.push_str(" and has ");
-        canonical.push_str(&normalize_animation_grants(rest));
+    // Granted abilities joined to the animation read from the typed source
+    // line group, not from these sentences.
+    if !rest.trim().is_empty() {
+        return None;
     }
     Some(canonical)
 }
 
 fn normalize_animation_payload(payload: String) -> String {
     payload.to_string()
-}
-
-fn normalize_animation_grants(grants: &str) -> String {
-    let normalized = grants
-        .trim()
-        .replace("have ", "")
-        .replace(" and ", ", ");
-    let normalized = capitalize_quoted_ability_starts(&normalized);
-    if let Some(idx) = normalized.rfind(", \"") {
-        let (head, tail) = normalized.split_at(idx);
-        return format!("{head}, and {}", tail.trim_start_matches(", "));
-    }
-    normalized
-}
-
-fn capitalize_quoted_ability_starts(text: &str) -> String {
-    let mut normalized = String::with_capacity(text.len());
-    let mut chars = text.chars();
-    while let Some(ch) = chars.next() {
-        normalized.push(ch);
-        if ch == '"'
-            && let Some(next) = chars.next()
-        {
-            if next.is_ascii_lowercase() {
-                normalized.push(next.to_ascii_uppercase());
-            } else {
-                normalized.push(next);
-            }
-        }
-    }
-    normalized
 }
 
 fn animation_subjects_equivalent(animated_subject: &str, granted_subject: &str) -> bool {

@@ -15883,7 +15883,7 @@
           "executable_faces": [
             {
               "name": "Scavenger's Skill",
-              "executable_text": "Mana cost: {1}{R}\nType: Instant\nAs an additional cost to cast Scavenger's Skill, you may Exile exactly two cards from your hand and/or graveyard.\nScavenger's Skill deals 3 damage to target creature or planeswalker. When that permanent dies this turn, if Scavenger's Skill's additional cost was paid, draw a card.",
+              "executable_text": "Mana cost: {1}{R}\nType: Instant\nAs an additional cost to cast Scavenger's Skill, you may Exile exactly two cards from your hand and/or graveyard.\nScavenger's Skill deals 3 damage to target creature or planeswalker. When that permanent dies this turn, if this spell's additional cost was paid, draw a card.",
               "custom_keyword_identities": [
                 "reappropriate"
               ],
@@ -15896,7 +15896,7 @@
               "original_printed_rules_text": "As an additional cost to cast Scavenger's Skill, you may reappropriate. (To reappropriate, exile exactly two cards from your hand and/or graveyard.)\nScavenger's Skill deals 3 damage to target creature or planeswalker. When that permanent dies this turn, if Scavenger's Skill's additional cost was paid, draw a card."
             }
           ],
-          "executable_text": "Mana cost: {1}{R}\nType: Instant\nAs an additional cost to cast Scavenger's Skill, you may Exile exactly two cards from your hand and/or graveyard.\nScavenger's Skill deals 3 damage to target creature or planeswalker. When that permanent dies this turn, if Scavenger's Skill's additional cost was paid, draw a card.",
+          "executable_text": "Mana cost: {1}{R}\nType: Instant\nAs an additional cost to cast Scavenger's Skill, you may Exile exactly two cards from your hand and/or graveyard.\nScavenger's Skill deals 3 damage to target creature or planeswalker. When that permanent dies this turn, if this spell's additional cost was paid, draw a card.",
           "custom_keyword_identities": [
             "reappropriate"
           ],

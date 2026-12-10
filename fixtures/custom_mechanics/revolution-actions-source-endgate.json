@@ -246,15 +246,21 @@
           "id": "rev:Capricious Cat_CCR",
           "name": "Capricious Cat",
           "original_text": "Type: Creature — Cat\nMana cost: {3}{W}\nPower/Toughness: 2/2\nWhen Capricious Cat enters, it acclimates twice. *(You may put a Weather card from your graveyard or outside the game into your hand, or put a +1/+1 counter on this.)*",
-          "executable_text": "Type: Creature — Cat\nMana cost: {3}{W}\nPower/Toughness: 2/2\nWhen Capricious Cat enters, it acclimates twice. (You may put a Weather card from your graveyard or outside the game into your hand, or put a +1/+1 counter on this.)",
+          "executable_text": "Type: Creature — Cat\nMana cost: {3}{W}\nPower/Toughness: 2/2\nWhen Capricious Cat enters, Perform the acclimate action as follows: [You may choose a Weather card you own from your graveyard or from outside the game. If you do, put it into your hand. If you don't, put a +1/+1 counter on Capricious Cat.]. Perform the acclimate action as follows: [You may choose a Weather card you own from your graveyard or from outside the game. If you do, put it into your hand. If you don't, put a +1/+1 counter on Capricious Cat.].",
           "executable_faces": [
             {
               "name": "Capricious Cat",
-              "executable_text": "Type: Creature — Cat\nMana cost: {3}{W}\nPower/Toughness: 2/2\nWhen Capricious Cat enters, it acclimates twice. (You may put a Weather card from your graveyard or outside the game into your hand, or put a +1/+1 counter on this.)",
+              "executable_text": "Type: Creature — Cat\nMana cost: {3}{W}\nPower/Toughness: 2/2\nWhen Capricious Cat enters, Perform the acclimate action as follows: [You may choose a Weather card you own from your graveyard or from outside the game. If you do, put it into your hand. If you don't, put a +1/+1 counter on Capricious Cat.]. Perform the acclimate action as follows: [You may choose a Weather card you own from your graveyard or from outside the game. If you do, put it into your hand. If you don't, put a +1/+1 counter on Capricious Cat.].",
               "custom_keyword_identities": [],
               "custom_keyword_payments": [],
               "supplied_card_definitions": [],
-              "custom_subtypes": [],
+              "custom_subtypes": [
+                {
+                  "singular": "weather",
+                  "plural": "weathers",
+                  "family": "Enchantment"
+                }
+              ],
               "custom_token_definitions": [],
               "custom_keyword_counter_definitions": [],
               "original_display_text": "When Capricious Cat enters, it acclimates twice.",
@@ -323,7 +329,13 @@
             }
           ],
           "source_scope_family": "Acclimate",
-          "custom_subtypes": [],
+          "custom_subtypes": [
+            {
+              "singular": "weather",
+              "plural": "weathers",
+              "family": "Enchantment"
+            }
+          ],
           "supplied_card_definitions": [],
           "custom_token_definitions": [],
           "custom_keyword_counter_definitions": [],
@@ -521,15 +533,21 @@
           "id": "rev:Herald of Drizzles_CCR",
           "name": "Herald of Drizzles",
           "original_text": "Type: Creature — Bird\nMana cost: {2}{U}\nPower/Toughness: 1/2\nFlying\nWhen Herald of Drizzles enters, it acclimates. *(You may put a Weather card from your graveyard or outside the game into your hand, or put a +1/+1 counter on this.)*",
-          "executable_text": "Type: Creature — Bird\nMana cost: {2}{U}\nPower/Toughness: 1/2\nFlying\nWhen Herald of Drizzles enters, it acclimates. (You may put a Weather card from your graveyard or outside the game into your hand, or put a +1/+1 counter on this.)",
+          "executable_text": "Type: Creature — Bird\nMana cost: {2}{U}\nPower/Toughness: 1/2\nFlying\nWhen Herald of Drizzles enters, Perform the acclimate action as follows: [You may choose a Weather card you own from your graveyard or from outside the game. If you do, put it into your hand. If you don't, put a +1/+1 counter on Herald of Drizzles.].",
           "executable_faces": [
             {
               "name": "Herald of Drizzles",
-              "executable_text": "Type: Creature — Bird\nMana cost: {2}{U}\nPower/Toughness: 1/2\nFlying\nWhen Herald of Drizzles enters, it acclimates. (You may put a Weather card from your graveyard or outside the game into your hand, or put a +1/+1 counter on this.)",
+              "executable_text": "Type: Creature — Bird\nMana cost: {2}{U}\nPower/Toughness: 1/2\nFlying\nWhen Herald of Drizzles enters, Perform the acclimate action as follows: [You may choose a Weather card you own from your graveyard or from outside the game. If you do, put it into your hand. If you don't, put a +1/+1 counter on Herald of Drizzles.].",
               "custom_keyword_identities": [],
               "custom_keyword_payments": [],
               "supplied_card_definitions": [],
-              "custom_subtypes": [],
+              "custom_subtypes": [
+                {
+                  "singular": "weather",
+                  "plural": "weathers",
+                  "family": "Enchantment"
+                }
+              ],
               "custom_token_definitions": [],
               "custom_keyword_counter_definitions": [],
               "original_display_text": "Flying\nWhen Herald of Drizzles enters, it acclimates.",
@@ -594,7 +612,13 @@
             }
           ],
           "source_scope_family": "Acclimate",
-          "custom_subtypes": [],
+          "custom_subtypes": [
+            {
+              "singular": "weather",
+              "plural": "weathers",
+              "family": "Enchantment"
+            }
+          ],
           "supplied_card_definitions": [],
           "custom_token_definitions": [],
           "custom_keyword_counter_definitions": [],
@@ -605,11 +629,11 @@
           "id": "rev:Lady of the Mists_CCR",
           "name": "Lady of the Mists",
           "original_text": "Type: Creature — Elemental Spirit\nMana cost: {4}{B}\nPower/Toughness: 4/3\nWhen Lady of the Mists enters, you may pay 2 life. If you do, it acclimates. *(You may put a Weather card from your graveyard or outside the game into your hand, or put a +1/+1 counter on this.)*\nAs long as you control a Weather, Lady of the Mists gets +0/+2.",
-          "executable_text": "Type: Creature — Elemental Spirit\nMana cost: {4}{B}\nPower/Toughness: 4/3\nWhen Lady of the Mists enters, you may pay 2 life. If you do, it acclimates. (You may put a Weather card from your graveyard or outside the game into your hand, or put a +1/+1 counter on this.)\nAs long as you control a Weather, Lady of the Mists gets +0/+2.",
+          "executable_text": "Type: Creature — Elemental Spirit\nMana cost: {4}{B}\nPower/Toughness: 4/3\nWhen Lady of the Mists enters, you may pay 2 life. If you do, Perform the acclimate action as follows: [You may choose a Weather card you own from your graveyard or from outside the game. If you do, put it into your hand. If you don't, put a +1/+1 counter on Lady of the Mists.].\nAs long as you control a Weather, Lady of the Mists gets +0/+2.",
           "executable_faces": [
             {
               "name": "Lady of the Mists",
-              "executable_text": "Type: Creature — Elemental Spirit\nMana cost: {4}{B}\nPower/Toughness: 4/3\nWhen Lady of the Mists enters, you may pay 2 life. If you do, it acclimates. (You may put a Weather card from your graveyard or outside the game into your hand, or put a +1/+1 counter on this.)\nAs long as you control a Weather, Lady of the Mists gets +0/+2.",
+              "executable_text": "Type: Creature — Elemental Spirit\nMana cost: {4}{B}\nPower/Toughness: 4/3\nWhen Lady of the Mists enters, you may pay 2 life. If you do, Perform the acclimate action as follows: [You may choose a Weather card you own from your graveyard or from outside the game. If you do, put it into your hand. If you don't, put a +1/+1 counter on Lady of the Mists.].\nAs long as you control a Weather, Lady of the Mists gets +0/+2.",
               "custom_keyword_identities": [],
               "custom_keyword_payments": [],
               "supplied_card_definitions": [],
@@ -701,15 +725,21 @@
           "id": "rev:Sandstorm Dancer_CCR",
           "name": "Sandstorm Dancer",
           "original_text": "Type: Creature — Plant\nMana cost: {2}{B}\nPower/Toughness: 2/1\nDeathtouch\nLandfall — Whenever a land you control enters, Sandstorm Dancer acclimates. *(You may put a Weather card from your graveyard or outside the game into your hand, or put a +1/+1 counter on this.)*",
-          "executable_text": "Type: Creature — Plant\nMana cost: {2}{B}\nPower/Toughness: 2/1\nDeathtouch\nLandfall — Whenever a land you control enters, Sandstorm Dancer acclimates. (You may put a Weather card from your graveyard or outside the game into your hand, or put a +1/+1 counter on this.)",
+          "executable_text": "Type: Creature — Plant\nMana cost: {2}{B}\nPower/Toughness: 2/1\nDeathtouch\nLandfall — Whenever a land you control enters, Perform the acclimate action as follows: [You may choose a Weather card you own from your graveyard or from outside the game. If you do, put it into your hand. If you don't, put a +1/+1 counter on Sandstorm Dancer.].",
           "executable_faces": [
             {
               "name": "Sandstorm Dancer",
-              "executable_text": "Type: Creature — Plant\nMana cost: {2}{B}\nPower/Toughness: 2/1\nDeathtouch\nLandfall — Whenever a land you control enters, Sandstorm Dancer acclimates. (You may put a Weather card from your graveyard or outside the game into your hand, or put a +1/+1 counter on this.)",
+              "executable_text": "Type: Creature — Plant\nMana cost: {2}{B}\nPower/Toughness: 2/1\nDeathtouch\nLandfall — Whenever a land you control enters, Perform the acclimate action as follows: [You may choose a Weather card you own from your graveyard or from outside the game. If you do, put it into your hand. If you don't, put a +1/+1 counter on Sandstorm Dancer.].",
               "custom_keyword_identities": [],
               "custom_keyword_payments": [],
               "supplied_card_definitions": [],
-              "custom_subtypes": [],
+              "custom_subtypes": [
+                {
+                  "singular": "weather",
+                  "plural": "weathers",
+                  "family": "Enchantment"
+                }
+              ],
               "custom_token_definitions": [],
               "custom_keyword_counter_definitions": [],
               "original_display_text": "Deathtouch\nLandfall — Whenever a land you control enters, Sandstorm Dancer acclimates.",
@@ -778,7 +808,13 @@
             }
           ],
           "source_scope_family": "Acclimate",
-          "custom_subtypes": [],
+          "custom_subtypes": [
+            {
+              "singular": "weather",
+              "plural": "weathers",
+              "family": "Enchantment"
+            }
+          ],
           "supplied_card_definitions": [],
           "custom_token_definitions": [],
           "custom_keyword_counter_definitions": [],
@@ -789,11 +825,11 @@
           "id": "rev:Sandstorm Devil_CCR",
           "name": "Sandstorm Devil",
           "original_text": "Type: Creature — Insect Dragon\nMana cost: {2}{R}\nPower/Toughness: 2/2\nReach\nWhen Sandstorm Devil enters, it acclimates. *(You may put a Weather card from your graveyard or outside the game into your hand, or put a +1/+1 counter on this.)*\nAs long as you control a Weather or another Dragon, Sandstorm Devil has menace.",
-          "executable_text": "Type: Creature — Insect Dragon\nMana cost: {2}{R}\nPower/Toughness: 2/2\nReach\nWhen Sandstorm Devil enters, it acclimates. (You may put a Weather card from your graveyard or outside the game into your hand, or put a +1/+1 counter on this.)\nAs long as you control a Weather or another Dragon, Sandstorm Devil has menace.",
+          "executable_text": "Type: Creature — Insect Dragon\nMana cost: {2}{R}\nPower/Toughness: 2/2\nReach\nWhen Sandstorm Devil enters, Perform the acclimate action as follows: [You may choose a Weather card you own from your graveyard or from outside the game. If you do, put it into your hand. If you don't, put a +1/+1 counter on Sandstorm Devil.].\nAs long as you control a Weather or another Dragon, Sandstorm Devil has menace.",
           "executable_faces": [
             {
               "name": "Sandstorm Devil",
-              "executable_text": "Type: Creature — Insect Dragon\nMana cost: {2}{R}\nPower/Toughness: 2/2\nReach\nWhen Sandstorm Devil enters, it acclimates. (You may put a Weather card from your graveyard or outside the game into your hand, or put a +1/+1 counter on this.)\nAs long as you control a Weather or another Dragon, Sandstorm Devil has menace.",
+              "executable_text": "Type: Creature — Insect Dragon\nMana cost: {2}{R}\nPower/Toughness: 2/2\nReach\nWhen Sandstorm Devil enters, Perform the acclimate action as follows: [You may choose a Weather card you own from your graveyard or from outside the game. If you do, put it into your hand. If you don't, put a +1/+1 counter on Sandstorm Devil.].\nAs long as you control a Weather or another Dragon, Sandstorm Devil has menace.",
               "custom_keyword_identities": [],
               "custom_keyword_payments": [],
               "supplied_card_definitions": [],
@@ -889,11 +925,11 @@
           "id": "rev:Stratus Fledgling_CCR",
           "name": "Stratus Fledgling",
           "original_text": "Type: Creature — Dragon\nMana cost: {2}{W}\nPower/Toughness: 1/2\nFlying\nWhen Stratus Fledgling enters, it acclimates. *(You may put a Weather card from your graveyard or outside the game into your hand, or put a +1/+1 counter on this.)*\nWeather spells you cast cost {1} less to cast.",
-          "executable_text": "Type: Creature — Dragon\nMana cost: {2}{W}\nPower/Toughness: 1/2\nFlying\nWhen Stratus Fledgling enters, it acclimates. (You may put a Weather card from your graveyard or outside the game into your hand, or put a +1/+1 counter on this.)\nWeather spells you cast cost {1} less to cast.",
+          "executable_text": "Type: Creature — Dragon\nMana cost: {2}{W}\nPower/Toughness: 1/2\nFlying\nWhen Stratus Fledgling enters, Perform the acclimate action as follows: [You may choose a Weather card you own from your graveyard or from outside the game. If you do, put it into your hand. If you don't, put a +1/+1 counter on Stratus Fledgling.].\nWeather spells you cast cost {1} less to cast.",
           "executable_faces": [
             {
               "name": "Stratus Fledgling",
-              "executable_text": "Type: Creature — Dragon\nMana cost: {2}{W}\nPower/Toughness: 1/2\nFlying\nWhen Stratus Fledgling enters, it acclimates. (You may put a Weather card from your graveyard or outside the game into your hand, or put a +1/+1 counter on this.)\nWeather spells you cast cost {1} less to cast.",
+              "executable_text": "Type: Creature — Dragon\nMana cost: {2}{W}\nPower/Toughness: 1/2\nFlying\nWhen Stratus Fledgling enters, Perform the acclimate action as follows: [You may choose a Weather card you own from your graveyard or from outside the game. If you do, put it into your hand. If you don't, put a +1/+1 counter on Stratus Fledgling.].\nWeather spells you cast cost {1} less to cast.",
               "custom_keyword_identities": [],
               "custom_keyword_payments": [],
               "supplied_card_definitions": [],
@@ -1910,11 +1946,11 @@
           "id": "rev:Gato Vigilante_DOV",
           "name": "Gato Vigilante",
           "original_text": "Type: Creature — Cat Warrior \nMana cost: {2}{W}\nPower/Toughness: 2/3\nVigilance\n{1}{W}: Gato Vigilante dares 4. *(It becomes a legendary Rebel with base power and toughness 4/4 in addition to its other types until end of turn.)*",
-          "executable_text": "Type: Creature — Cat Warrior \nMana cost: {2}{W}\nPower/Toughness: 2/3\nVigilance\n{1}{W}: Gato Vigilante dares 4. (It becomes a legendary Rebel with base power and toughness 4/4 in addition to its other types until end of turn.)",
+          "executable_text": "Type: Creature — Cat Warrior \nMana cost: {2}{W}\nPower/Toughness: 2/3\nVigilance\n{1}{W}: Perform the dare action as follows: [Until end of turn, Gato Vigilante becomes a legendary Rebel with base power and toughness 4/4 in addition to its other types].",
           "executable_faces": [
             {
               "name": "Gato Vigilante",
-              "executable_text": "Type: Creature — Cat Warrior \nMana cost: {2}{W}\nPower/Toughness: 2/3\nVigilance\n{1}{W}: Gato Vigilante dares 4. (It becomes a legendary Rebel with base power and toughness 4/4 in addition to its other types until end of turn.)",
+              "executable_text": "Type: Creature — Cat Warrior \nMana cost: {2}{W}\nPower/Toughness: 2/3\nVigilance\n{1}{W}: Perform the dare action as follows: [Until end of turn, Gato Vigilante becomes a legendary Rebel with base power and toughness 4/4 in addition to its other types].",
               "custom_keyword_identities": [],
               "custom_keyword_payments": [],
               "supplied_card_definitions": [],
@@ -2158,11 +2194,11 @@
           "id": "rev:Meowsician_DOV",
           "name": "Meowsician",
           "original_text": "Type: Creature — Cat Bard \nMana cost: {2}{W}\nPower/Toughness: 3/3\n{3}{W}: Meowsician dares 4. *(It becomes a legendary Rebel with base power and toughness 4/4 in addition to its other types until end of turn.)*\nWhenever a creature you control becomes a Rebel, create a 1/1 white Warrior creature token.",
-          "executable_text": "Type: Creature — Cat Bard \nMana cost: {2}{W}\nPower/Toughness: 3/3\n{3}{W}: Meowsician dares 4. (It becomes a legendary Rebel with base power and toughness 4/4 in addition to its other types until end of turn.)\nWhenever a creature you control becomes a Rebel, create a 1/1 white Warrior creature token.",
+          "executable_text": "Type: Creature — Cat Bard \nMana cost: {2}{W}\nPower/Toughness: 3/3\n{3}{W}: Perform the dare action as follows: [Until end of turn, Meowsician becomes a legendary Rebel with base power and toughness 4/4 in addition to its other types].\nWhenever a creature you control becomes a Rebel, create a 1/1 white Warrior creature token.",
           "executable_faces": [
             {
               "name": "Meowsician",
-              "executable_text": "Type: Creature — Cat Bard \nMana cost: {2}{W}\nPower/Toughness: 3/3\n{3}{W}: Meowsician dares 4. (It becomes a legendary Rebel with base power and toughness 4/4 in addition to its other types until end of turn.)\nWhenever a creature you control becomes a Rebel, create a 1/1 white Warrior creature token.",
+              "executable_text": "Type: Creature — Cat Bard \nMana cost: {2}{W}\nPower/Toughness: 3/3\n{3}{W}: Perform the dare action as follows: [Until end of turn, Meowsician becomes a legendary Rebel with base power and toughness 4/4 in addition to its other types].\nWhenever a creature you control becomes a Rebel, create a 1/1 white Warrior creature token.",
               "custom_keyword_identities": [],
               "custom_keyword_payments": [],
               "supplied_card_definitions": [],
@@ -2331,11 +2367,11 @@
           "id": "rev:Mob Instigator_DOV",
           "name": "Mob Instigator",
           "original_text": "Type: Creature — Human Peasant \nMana cost: {1}{R}\nPower/Toughness: 2/2\nWhenever a creature you control becomes a Rebel, creatures you control get +1/+0 until end of turn.\n{2}{R}: Mob Instigator dares 4. *(It becomes a legendary Rebel with base power and toughness 4/4 in addition to its other types until end of turn.)*",
-          "executable_text": "Type: Creature — Human Peasant \nMana cost: {1}{R}\nPower/Toughness: 2/2\nWhenever a creature you control becomes a Rebel, creatures you control get +1/+0 until end of turn.\n{2}{R}: Mob Instigator dares 4. (It becomes a legendary Rebel with base power and toughness 4/4 in addition to its other types until end of turn.)",
+          "executable_text": "Type: Creature — Human Peasant \nMana cost: {1}{R}\nPower/Toughness: 2/2\nWhenever a creature you control becomes a Rebel, creatures you control get +1/+0 until end of turn.\n{2}{R}: Perform the dare action as follows: [Until end of turn, Mob Instigator becomes a legendary Rebel with base power and toughness 4/4 in addition to its other types].",
           "executable_faces": [
             {
               "name": "Mob Instigator",
-              "executable_text": "Type: Creature — Human Peasant \nMana cost: {1}{R}\nPower/Toughness: 2/2\nWhenever a creature you control becomes a Rebel, creatures you control get +1/+0 until end of turn.\n{2}{R}: Mob Instigator dares 4. (It becomes a legendary Rebel with base power and toughness 4/4 in addition to its other types until end of turn.)",
+              "executable_text": "Type: Creature — Human Peasant \nMana cost: {1}{R}\nPower/Toughness: 2/2\nWhenever a creature you control becomes a Rebel, creatures you control get +1/+0 until end of turn.\n{2}{R}: Perform the dare action as follows: [Until end of turn, Mob Instigator becomes a legendary Rebel with base power and toughness 4/4 in addition to its other types].",
               "custom_keyword_identities": [],
               "custom_keyword_payments": [],
               "supplied_card_definitions": [],
@@ -2860,11 +2896,11 @@
           "id": "rev:Telhedo Hoofbruisers_DOV",
           "name": "Telhedo Hoofbruisers",
           "original_text": "Type: Creature — Minotaur Rogue \nMana cost: {3}{R}\nPower/Toughness: 3/3\nRebels you control have double strike.\n{2}{R}: Telhedo Hoofbruisers dares 4. *(It becomes a legendary Rebel with base power and toughness 4/4 in addition to its other types until end of turn.)*",
-          "executable_text": "Type: Creature — Minotaur Rogue \nMana cost: {3}{R}\nPower/Toughness: 3/3\nRebels you control have double strike.\n{2}{R}: Telhedo Hoofbruisers dares 4. (It becomes a legendary Rebel with base power and toughness 4/4 in addition to its other types until end of turn.)",
+          "executable_text": "Type: Creature — Minotaur Rogue \nMana cost: {3}{R}\nPower/Toughness: 3/3\nRebels you control have double strike.\n{2}{R}: Perform the dare action as follows: [Until end of turn, Telhedo Hoofbruisers becomes a legendary Rebel with base power and toughness 4/4 in addition to its other types].",
           "executable_faces": [
             {
               "name": "Telhedo Hoofbruisers",
-              "executable_text": "Type: Creature — Minotaur Rogue \nMana cost: {3}{R}\nPower/Toughness: 3/3\nRebels you control have double strike.\n{2}{R}: Telhedo Hoofbruisers dares 4. (It becomes a legendary Rebel with base power and toughness 4/4 in addition to its other types until end of turn.)",
+              "executable_text": "Type: Creature — Minotaur Rogue \nMana cost: {3}{R}\nPower/Toughness: 3/3\nRebels you control have double strike.\n{2}{R}: Perform the dare action as follows: [Until end of turn, Telhedo Hoofbruisers becomes a legendary Rebel with base power and toughness 4/4 in addition to its other types].",
               "custom_keyword_identities": [],
               "custom_keyword_payments": [],
               "supplied_card_definitions": [],
@@ -2946,11 +2982,11 @@
           "id": "rev:Thieving Catspaw_DOV",
           "name": "Thieving Catspaw",
           "original_text": "Type: Creature — Cat Rogue \nMana cost: {1}{R}\nPower/Toughness: 2/1\n{1}{R}: Thieving Catspaw dares 3. *(It becomes a legendary Rebel with base power and toughness 3/3 in addition to its other types until end of turn.)*\nWhenever Thieving Catspaw becomes a Rebel, you may discard a card. If you do, draw a card.",
-          "executable_text": "Type: Creature — Cat Rogue \nMana cost: {1}{R}\nPower/Toughness: 2/1\n{1}{R}: Thieving Catspaw dares 3. (It becomes a legendary Rebel with base power and toughness 3/3 in addition to its other types until end of turn.)\nWhenever Thieving Catspaw becomes a Rebel, you may discard a card. If you do, draw a card.",
+          "executable_text": "Type: Creature — Cat Rogue \nMana cost: {1}{R}\nPower/Toughness: 2/1\n{1}{R}: Perform the dare action as follows: [Until end of turn, Thieving Catspaw becomes a legendary Rebel with base power and toughness 3/3 in addition to its other types].\nWhenever Thieving Catspaw becomes a Rebel, you may discard a card. If you do, draw a card.",
           "executable_faces": [
             {
               "name": "Thieving Catspaw",
-              "executable_text": "Type: Creature — Cat Rogue \nMana cost: {1}{R}\nPower/Toughness: 2/1\n{1}{R}: Thieving Catspaw dares 3. (It becomes a legendary Rebel with base power and toughness 3/3 in addition to its other types until end of turn.)\nWhenever Thieving Catspaw becomes a Rebel, you may discard a card. If you do, draw a card.",
+              "executable_text": "Type: Creature — Cat Rogue \nMana cost: {1}{R}\nPower/Toughness: 2/1\n{1}{R}: Perform the dare action as follows: [Until end of turn, Thieving Catspaw becomes a legendary Rebel with base power and toughness 3/3 in addition to its other types].\nWhenever Thieving Catspaw becomes a Rebel, you may discard a card. If you do, draw a card.",
               "custom_keyword_identities": [],
               "custom_keyword_payments": [],
               "supplied_card_definitions": [],
@@ -3470,11 +3506,11 @@
           "id": "rev:Unruly Villagers_DOV",
           "name": "Unruly Villagers",
           "original_text": "Type: Creature — Human Peasant \nMana cost: {G}\nPower/Toughness: 1/1\nTrample\n{1}{G}: Unruly Villagers dares 3. *(It becomes a legendary Rebel with base power and toughness 3/3 in addition to its other types until end of turn.)*",
-          "executable_text": "Type: Creature — Human Peasant \nMana cost: {G}\nPower/Toughness: 1/1\nTrample\n{1}{G}: Unruly Villagers dares 3. (It becomes a legendary Rebel with base power and toughness 3/3 in addition to its other types until end of turn.)",
+          "executable_text": "Type: Creature — Human Peasant \nMana cost: {G}\nPower/Toughness: 1/1\nTrample\n{1}{G}: Perform the dare action as follows: [Until end of turn, Unruly Villagers becomes a legendary Rebel with base power and toughness 3/3 in addition to its other types].",
           "executable_faces": [
             {
               "name": "Unruly Villagers",
-              "executable_text": "Type: Creature — Human Peasant \nMana cost: {G}\nPower/Toughness: 1/1\nTrample\n{1}{G}: Unruly Villagers dares 3. (It becomes a legendary Rebel with base power and toughness 3/3 in addition to its other types until end of turn.)",
+              "executable_text": "Type: Creature — Human Peasant \nMana cost: {G}\nPower/Toughness: 1/1\nTrample\n{1}{G}: Perform the dare action as follows: [Until end of turn, Unruly Villagers becomes a legendary Rebel with base power and toughness 3/3 in addition to its other types].",
               "custom_keyword_identities": [],
               "custom_keyword_payments": [],
               "supplied_card_definitions": [],
@@ -3645,11 +3681,11 @@
           "id": "rev:Zolo's Right Horn_DOV",
           "name": "Zolo's Right Horn",
           "original_text": "Type: Creature — Minotaur Berserker \nMana cost: {2}{R}{R}\nPower/Toughness: 4/3\nWhenever a creature you control becomes a Rebel, Zolo's Right Horn deals 2 damage to each opponent.\n{3}{R}: Zolo's Right Horn dares 5. *(It becomes a legendary Rebel with base power and toughness 5/5 in addition to its other types until end of turn.)*",
-          "executable_text": "Type: Creature — Minotaur Berserker \nMana cost: {2}{R}{R}\nPower/Toughness: 4/3\nWhenever a creature you control becomes a Rebel, Zolo's Right Horn deals 2 damage to each opponent.\n{3}{R}: Zolo's Right Horn dares 5. (It becomes a legendary Rebel with base power and toughness 5/5 in addition to its other types until end of turn.)",
+          "executable_text": "Type: Creature — Minotaur Berserker \nMana cost: {2}{R}{R}\nPower/Toughness: 4/3\nWhenever a creature you control becomes a Rebel, Zolo's Right Horn deals 2 damage to each opponent.\n{3}{R}: Perform the dare action as follows: [Until end of turn, Zolo's Right Horn becomes a legendary Rebel with base power and toughness 5/5 in addition to its other types].",
           "executable_faces": [
             {
               "name": "Zolo's Right Horn",
-              "executable_text": "Type: Creature — Minotaur Berserker \nMana cost: {2}{R}{R}\nPower/Toughness: 4/3\nWhenever a creature you control becomes a Rebel, Zolo's Right Horn deals 2 damage to each opponent.\n{3}{R}: Zolo's Right Horn dares 5. (It becomes a legendary Rebel with base power and toughness 5/5 in addition to its other types until end of turn.)",
+              "executable_text": "Type: Creature — Minotaur Berserker \nMana cost: {2}{R}{R}\nPower/Toughness: 4/3\nWhenever a creature you control becomes a Rebel, Zolo's Right Horn deals 2 damage to each opponent.\n{3}{R}: Perform the dare action as follows: [Until end of turn, Zolo's Right Horn becomes a legendary Rebel with base power and toughness 5/5 in addition to its other types].",
               "custom_keyword_identities": [],
               "custom_keyword_payments": [],
               "supplied_card_definitions": [],
@@ -13162,11 +13198,11 @@
               "original_text": "Type: Creature — Elemental \nMana cost: {3}{B}\nPower/Toughness: 5/2\n{3}{B}, Exile Voidform Stonekin from your graveyard: Crystallize twice, then mill two cards. Activate only as a sorcery. *(To crystallize, put a +1/+1 counter on a creature you control or create a Treasure token.)*"
             }
           ],
-          "executable_text": "Type: Creature — Elemental \nMana cost: {3}{B}\nPower/Toughness: 5/2\n{3}{B}, Exile Voidform Stonekin from your graveyard: Do the following: [You may put a +1/+1 counter on a creature you control. If you don't, create a Treasure token.]. Do the following: [You may put a +1/+1 counter on a creature you control. If you don't, create a Treasure token.], then mill two cards. Activate only as a sorcery.",
+          "executable_text": "Type: Creature — Elemental \nMana cost: {3}{B}\nPower/Toughness: 5/2\n{3}{B}, Exile Voidform Stonekin from your graveyard: Do the following: [You may put a +1/+1 counter on a creature you control. If you don't, create a Treasure token.]. Do the following: [You may put a +1/+1 counter on a creature you control. If you don't, create a Treasure token.]. Then mill two cards. Activate only as a sorcery.",
           "executable_faces": [
             {
               "name": "Voidform Stonekin",
-              "executable_text": "Type: Creature — Elemental \nMana cost: {3}{B}\nPower/Toughness: 5/2\n{3}{B}, Exile Voidform Stonekin from your graveyard: Do the following: [You may put a +1/+1 counter on a creature you control. If you don't, create a Treasure token.]. Do the following: [You may put a +1/+1 counter on a creature you control. If you don't, create a Treasure token.], then mill two cards. Activate only as a sorcery.",
+              "executable_text": "Type: Creature — Elemental \nMana cost: {3}{B}\nPower/Toughness: 5/2\n{3}{B}, Exile Voidform Stonekin from your graveyard: Do the following: [You may put a +1/+1 counter on a creature you control. If you don't, create a Treasure token.]. Do the following: [You may put a +1/+1 counter on a creature you control. If you don't, create a Treasure token.]. Then mill two cards. Activate only as a sorcery.",
               "custom_keyword_identities": [
                 "crystallize"
               ],

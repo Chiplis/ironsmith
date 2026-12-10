@@ -1,7 +1,7 @@
 use crate::events::{CoinFlippedEvent, EventKind};
 use crate::target::PlayerFilter;
 use crate::triggers::matcher_trait::{TriggerContext, TriggerMatcher};
-use crate::triggers::{TriggerEvent, player_filter_matches_with_context};
+use crate::triggers::TriggerEvent;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct PlayerCoinFlipResultTrigger {
@@ -34,13 +34,7 @@ impl TriggerMatcher for PlayerCoinFlipResultTrigger {
             event.flipper_lost()
         };
         matches_result
-            && player_filter_matches_with_context(
-                &self.player,
-                event.player,
-                ctx.controller,
-                ctx.game,
-                None,
-            )
+            && ctx.matches_player(&self.player, event.player)
     }
 
     fn subscribed_kinds(&self) -> Option<Vec<EventKind>> {

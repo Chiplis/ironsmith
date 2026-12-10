@@ -2024,7 +2024,7 @@
               "color_indicator": [
                 "Blue"
               ],
-              "executable_text": "Type: Creature — Spirit Rogue\nPower/Toughness: 2/3\nColor indicator: Blue\nUnbound Spirit can't be blocked.\nWhen you attain Unbound Spirit, tap target creature. That creature doesn't untap during its controller's next untap step.",
+              "executable_text": "Type: Creature — Spirit Rogue\nPower/Toughness: 2/3\nColor indicator: Blue\nUnbound Spirit can't be blocked.\nWhen this permanent transforms caused by its attain activated ability you activated, tap target creature. That creature doesn't untap during its controller's next untap step.",
               "custom_keyword_identities": [],
               "custom_keyword_payments": [],
               "supplied_card_definitions": [],
@@ -2247,7 +2247,7 @@
               "color_indicator": [
                 "White"
               ],
-              "executable_text": "Type: Creature — Spirit Cleric\nPower/Toughness: 3/3\nColor indicator: White\nLifelink\nWhen you attain Sojourner of the Beyond, create two 1/1 white Spirit creature tokens with flying. They gain haste until end of turn.",
+              "executable_text": "Type: Creature — Spirit Cleric\nPower/Toughness: 3/3\nColor indicator: White\nLifelink\nWhen this permanent transforms caused by its attain activated ability you activated, create two 1/1 white Spirit creature tokens with flying. They gain haste until end of turn.",
               "custom_keyword_identities": [],
               "custom_keyword_payments": [],
               "supplied_card_definitions": [],
@@ -2359,7 +2359,7 @@
             },
             {
               "name": "Hopeless Lanonshee",
-              "executable_text": "Type: Creature — Faerie Artificer\nPower/Toughness: 1/1\nWhen you attain Hopeless Lanonshee, create two 1/1 black Construct artifact creature tokens.\nWhenever a creature dies, each opponent loses 1 life and you gain 1 life.",
+              "executable_text": "Type: Creature — Faerie Artificer\nPower/Toughness: 1/1\nWhen this permanent transforms caused by its attain activated ability you activated, create two 1/1 black Construct artifact creature tokens.\nWhenever a creature dies, each opponent loses 1 life and you gain 1 life.",
               "custom_keyword_identities": [],
               "custom_keyword_payments": [],
               "supplied_card_definitions": [],
@@ -2679,7 +2679,7 @@
             },
             {
               "name": "Unfallen Angel",
-              "executable_text": "Type: Creature — Angel Demon\nPower/Toughness: 4/4\nFlying, vigilance\nWhen you attain Unfallen Angel, target opponent discards a card.",
+              "executable_text": "Type: Creature — Angel Demon\nPower/Toughness: 4/4\nFlying, vigilance\nWhen this permanent transforms caused by its attain activated ability you activated, target opponent discards a card.",
               "custom_keyword_identities": [],
               "custom_keyword_payments": [],
               "supplied_card_definitions": [],

@@ -380,6 +380,8 @@ fn leading_named_token_shape_binds_quoted_rule_self_reference() {
             crate::model::token_definition::TokenEmbeddedRuleShape::LandEntersPutCountersOnSelf {
                 counter_type: crate::object::CounterType::PlusOnePlusOne,
                 count: 1,
+                label: Some("Landfall".to_string()),
+                self_name: Some("Zabu".to_string()),
             }
         ]
     );

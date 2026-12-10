@@ -299,6 +299,8 @@ pub enum PlayerLifeRelationAst {
     HasMoreLifeThanYou,
     HasLessLifeThanYou,
     HasNoOpponentWithMoreLifeThan,
+    HasMostLifeOrTied,
+    HasMoreLifeThanEachOpponent,
     HasMoreLifeThanEachOtherPlayer,
     /// "that opponent has more life than another of your opponents"
     /// (Breena, the Demagogue): some other opponent of yours has less life.
@@ -1434,7 +1436,7 @@ fn parse_player_life_relation_shape(
     ) {
         return Some(PlayerLifeRelationConditionAst {
             player: PlayerFilter::You,
-            relation: PlayerLifeRelationAst::HasNoOpponentWithMoreLifeThan,
+            relation: PlayerLifeRelationAst::HasMostLifeOrTied,
         });
     }
     if let Some(condition) = parse_no_opponent_more_life_than_shape(tokens) {
@@ -1471,7 +1473,7 @@ fn parse_player_life_relation_shape(
         LifeRelationShape::MoreThanEachOpponent if subject == PlayerFilter::You => {
             Some(PlayerLifeRelationConditionAst {
                 player: subject,
-                relation: PlayerLifeRelationAst::HasMoreLifeThanEachOtherPlayer,
+                relation: PlayerLifeRelationAst::HasMoreLifeThanEachOpponent,
             })
         }
         LifeRelationShape::MoreThanPlayer(player) if subject == PlayerFilter::You => {

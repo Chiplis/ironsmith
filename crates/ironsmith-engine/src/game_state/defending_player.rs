@@ -47,6 +47,17 @@ impl GameState {
         DefendingPlayerReference::Attacker { attacker, role }
     }
 
+    /// CR 506.2a, 802.2 and 805.10a. The active player's attack range limits
+    /// which opponents may be attacked, not who is a defending player.
+    pub(crate) fn combat_defenders_for(&self, active: PlayerId) -> Vec<PlayerId> {
+        let all_opponents = self.attack_multiple_players_enabled() && self.attack_direction().is_none();
+        self.players.iter()
+            .filter(|player| player.is_in_game() && self.are_opponents(active, player.id))
+            .filter(|player| all_opponents || self.attack_direction_allows_defender(active, player.id))
+            .map(|player| player.id)
+            .collect()
+    }
+
     pub(crate) fn retain_combat_damage_role(&mut self, combat: &CombatState, source: ObjectId)
         -> DefendingPlayerReference
     {
@@ -54,11 +65,7 @@ impl GameState {
             self.retain_attacking_role(source, target)
         } else if crate::combat_state::is_blocking(combat, source) {
             let attacking_player = self.turn.active_player;
-            let players = self.players.iter().filter(|player| player.is_in_game())
-                .filter(|player| self.are_opponents(attacking_player, player.id)
-                    && self.player_is_within_range(attacking_player, player.id)
-                    && self.attack_direction_allows_defender(attacking_player, player.id))
-                .map(|player| player.id).collect();
+            let players = self.combat_defenders_for(attacking_player);
             let state = self.combat_transients_mut();
             let defenders = DefendingPlayersId(state.combat_defending_players.len());
             state.combat_defending_players.push((attacking_player, players));

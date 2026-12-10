@@ -582,7 +582,7 @@
           "id": "Gui, the Brinebearer_NJB",
           "name": "Gui, the Brinebearer",
           "original_text": "Mana cost: {1}{G}{U}\nType: Legendary Creature — Turtle Beast\nPower/Toughness: 5/6\nGolden age *(If you cast an instant or sorcery spell, activated a nonmana ability, and attacked this turn, enter a renaissance for this game.)*\nGui can't attack or block unless you're in a renaissance.\n{T}: Reveal the top card of your library. If it's a land card, put it onto the battlefield. Otherwise, put it back on top or into your graveyard and you gain 3 life.",
-          "executable_text": "Mana cost: {1}{G}{U}\nType: Legendary Creature — Turtle Beast\nPower/Toughness: 5/6\nIf you cast an instant or sorcery spell this turn, activated a nonmana ability this turn, and attacked this turn, you are in your renaissance for the rest of the game\nGui can't attack or block unless you're in a renaissance.\n{T}: Reveal the top card of your library. If it's a land card, put it onto the battlefield. Otherwise, put it back on top or into your graveyard and you gain 3 life.",
+          "executable_text": "Mana cost: {1}{G}{U}\nType: Legendary Creature — Turtle Beast\nPower/Toughness: 5/6\nIf you cast an instant or sorcery spell this turn, activated a nonmana ability this turn, and attacked this turn, you are in your renaissance for the rest of the game\nGui can't attack or block unless you're in a renaissance.\n{T}: Reveal the top card of your library. If it's a land card, put it onto the battlefield. Otherwise, you may put it into your graveyard and you gain 3 life.",
           "mana_cost": "{1}{G}{U}",
           "type_line": "Legendary Creature — Turtle Beast",
           "power": "5",
@@ -600,7 +600,7 @@
           "executable_faces": [
             {
               "name": "Gui, the Brinebearer",
-              "executable_text": "Mana cost: {1}{G}{U}\nType: Legendary Creature — Turtle Beast\nPower/Toughness: 5/6\nIf you cast an instant or sorcery spell this turn, activated a nonmana ability this turn, and attacked this turn, you are in your renaissance for the rest of the game\nGui can't attack or block unless you're in a renaissance.\n{T}: Reveal the top card of your library. If it's a land card, put it onto the battlefield. Otherwise, put it back on top or into your graveyard and you gain 3 life.",
+              "executable_text": "Mana cost: {1}{G}{U}\nType: Legendary Creature — Turtle Beast\nPower/Toughness: 5/6\nIf you cast an instant or sorcery spell this turn, activated a nonmana ability this turn, and attacked this turn, you are in your renaissance for the rest of the game\nGui can't attack or block unless you're in a renaissance.\n{T}: Reveal the top card of your library. If it's a land card, put it onto the battlefield. Otherwise, you may put it into your graveyard and you gain 3 life.",
               "custom_keyword_identities": [
                 "golden age"
               ],
@@ -950,7 +950,7 @@
           "id": "Lady of the Nymphaeas_NJB",
           "name": "Lady of the Nymphaeas",
           "original_text": "Mana cost: {1}{G}{U}\nType: Creature — Human Wizard\nPower/Toughness: 2/4\nGolden age *(If you cast an instant or sorcery spell, activated a nonmana ability, and attacked this turn, enter a renaissance for this game.)*\n{1}{G}{U}: Reveal the top card of your library. If it's a land card, you may put it onto the battlefield. If you didn't put that card onto the battlefield and you're in a renaissance, put it into your hand.",
-          "executable_text": "Mana cost: {1}{G}{U}\nType: Creature — Human Wizard\nPower/Toughness: 2/4\nIf you cast an instant or sorcery spell this turn, activated a nonmana ability this turn, and attacked this turn, you are in your renaissance for the rest of the game\n{1}{G}{U}: Reveal the top card of your library. If it's a land card, you may put it onto the battlefield. If you didn't put that card onto the battlefield and you're in a renaissance, put it into your hand.",
+          "executable_text": "Mana cost: {1}{G}{U}\nType: Creature — Human Wizard\nPower/Toughness: 2/4\nIf you cast an instant or sorcery spell this turn, activated a nonmana ability this turn, and attacked this turn, you are in your renaissance for the rest of the game\n{1}{G}{U}: Reveal the top card of your library. If it's a land card, you may put it onto the battlefield. If you're in a renaissance and you didn't put that card onto the battlefield, put it into your hand.",
           "mana_cost": "{1}{G}{U}",
           "type_line": "Creature — Human Wizard",
           "power": "2",
@@ -968,7 +968,7 @@
           "executable_faces": [
             {
               "name": "Lady of the Nymphaeas",
-              "executable_text": "Mana cost: {1}{G}{U}\nType: Creature — Human Wizard\nPower/Toughness: 2/4\nIf you cast an instant or sorcery spell this turn, activated a nonmana ability this turn, and attacked this turn, you are in your renaissance for the rest of the game\n{1}{G}{U}: Reveal the top card of your library. If it's a land card, you may put it onto the battlefield. If you didn't put that card onto the battlefield and you're in a renaissance, put it into your hand.",
+              "executable_text": "Mana cost: {1}{G}{U}\nType: Creature — Human Wizard\nPower/Toughness: 2/4\nIf you cast an instant or sorcery spell this turn, activated a nonmana ability this turn, and attacked this turn, you are in your renaissance for the rest of the game\n{1}{G}{U}: Reveal the top card of your library. If it's a land card, you may put it onto the battlefield. If you're in a renaissance and you didn't put that card onto the battlefield, put it into your hand.",
               "custom_keyword_identities": [
                 "golden age"
               ],
@@ -1396,7 +1396,7 @@
           "id": "Savage Convergence_NJB",
           "name": "Savage Convergence",
           "original_text": "Mana cost: {3}{G}{G}\nType: Sorcery\nGolden age *(If you cast an instant or sorcery spell, activated a nonmana ability, and attacked this turn, enter a renaissance for this game.)*\nSearch your library for up to three creature cards with different mana values 4 or less, reveal them, put them into your hand, then shuffle. If you're in a renaissance, you may put one of those cards onto the battlefield instead of into your hand.",
-          "executable_text": "Mana cost: {3}{G}{G}\nType: Sorcery\nIf you cast an instant or sorcery spell this turn, activated a nonmana ability this turn, and attacked this turn, you are in your renaissance for the rest of the game\nSearch your library for up to three creature cards with different mana values 4 or less, reveal them, put them into your hand, then shuffle. If you're in a renaissance, you may put one of those cards onto the battlefield instead of into your hand.",
+          "executable_text": "Mana cost: {3}{G}{G}\nType: Sorcery\nIf you cast an instant or sorcery spell this turn, activated a nonmana ability this turn, and attacked this turn, you are in your renaissance for the rest of the game\nSearch your library for up to three creature cards with mana value 4 or less with different mana values, reveal them, then shuffle. If you're in a renaissance, you may put one of them onto the battlefield. Put the rest into your hand.",
           "mana_cost": "{3}{G}{G}",
           "type_line": "Sorcery",
           "power": "",
@@ -1414,7 +1414,7 @@
           "executable_faces": [
             {
               "name": "Savage Convergence",
-              "executable_text": "Mana cost: {3}{G}{G}\nType: Sorcery\nIf you cast an instant or sorcery spell this turn, activated a nonmana ability this turn, and attacked this turn, you are in your renaissance for the rest of the game\nSearch your library for up to three creature cards with different mana values 4 or less, reveal them, put them into your hand, then shuffle. If you're in a renaissance, you may put one of those cards onto the battlefield instead of into your hand.",
+              "executable_text": "Mana cost: {3}{G}{G}\nType: Sorcery\nIf you cast an instant or sorcery spell this turn, activated a nonmana ability this turn, and attacked this turn, you are in your renaissance for the rest of the game\nSearch your library for up to three creature cards with mana value 4 or less with different mana values, reveal them, then shuffle. If you're in a renaissance, you may put one of them onto the battlefield. Put the rest into your hand.",
               "custom_keyword_identities": [
                 "golden age"
               ],

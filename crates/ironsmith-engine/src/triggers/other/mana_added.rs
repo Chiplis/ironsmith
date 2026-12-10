@@ -29,13 +29,10 @@ impl TriggerMatcher for ManaAddedTrigger {
         }
 
         match &self.player {
-            PlayerFilter::You => e.player == ctx.controller,
-            PlayerFilter::Opponent => ctx.game.are_opponents(ctx.controller, e.player),
-            PlayerFilter::Any => true,
-            PlayerFilter::Active => ctx.game.is_active_player(e.player),
-            PlayerFilter::Specific(id) => e.player == *id,
-            PlayerFilter::IteratedPlayer => event.trigger_player() == Some(e.player),
-            _ => true,
+            PlayerFilter::IteratedPlayer if ctx.filter_ctx.iterated_player.is_none() => {
+                event.trigger_player() == Some(e.player)
+            }
+            filter => ctx.matches_player(filter, e.player),
         }
     }
 

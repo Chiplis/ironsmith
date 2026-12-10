@@ -1393,7 +1393,10 @@ pub(crate) fn describe_look_at_top_then_put_into_hand_rest_graveyard(
     } else if base_filter == crate::filter::ObjectFilter::default() && exact_choice {
         format!("{actor_prefix}put {chosen} into {hand} hand")
     } else {
-        format!("{actor_prefix}put {chosen} from among them into {hand} hand")
+        format!(
+            "{actor_prefix}put {chosen} from among {} into {hand} hand",
+            crate::compiled_text::normalize_common::looked_cards_reference()
+        )
     };
 
     if (choice_says_up_to || dynamic_exact_choice) && reveal.is_none() {
@@ -2697,19 +2700,27 @@ pub(crate) fn describe_draw_then_lose_life(
     {
         return None;
     }
+    let lose_subject = if lose
+        .amount
+        .has_surface_hint(ironsmith_core::ValueSurfaceHint::SharedCoordinatedSubject)
+    {
+        ""
+    } else {
+        "you "
+    };
     if draw.count.unhinted() == &Value::X {
-        return Some("You draw X cards and you lose X life".to_string());
+        return Some(format!("You draw X cards and {lose_subject}lose X life"));
     }
     if let Value::Fixed(amount) = draw.count.unhinted() {
         return Some(format!(
-            "You draw {} and you lose {amount} life",
+            "You draw {} and {lose_subject}lose {amount} life",
             describe_card_count(&draw.count)
         ));
     }
     let where_x = describe_where_x_basis(&draw.count)?
         .to_string();
     Some(format!(
-        "You draw X cards and you lose X life, where X is {where_x}"
+        "You draw X cards and {lose_subject}lose X life, where X is {where_x}"
     ))
 }
 
@@ -2950,7 +2961,7 @@ pub(super) fn describe_draw_lose_life_get_energy(
     {
         return None;
     }
-    let energy_text = match &energy.count {
+    let energy_text = match energy.count.unhinted() {
         Value::Fixed(amount) if *amount > 0 => repeated_energy_symbols(*amount as usize),
         _ => return None,
     };

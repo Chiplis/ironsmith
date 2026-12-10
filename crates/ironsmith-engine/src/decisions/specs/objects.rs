@@ -105,6 +105,8 @@ impl DecisionSpec for SacrificeSpec {
 /// Specification for choosing one or more objects from a list of candidates.
 #[derive(Debug, Clone)]
 pub struct ChooseObjectsSpec {
+    /// The hidden cards inspected in a search, including cards the filter rejects.
+    pub search_pool: Option<Vec<ObjectId>>,
     pub alternatives: Vec<crate::decisions::context::ObjectSelectionAlternative>,
     /// The source of the effect.
     pub source: ObjectId,
@@ -151,6 +153,7 @@ impl ChooseObjectsSpec {
             source,
             cost_payment: None,
             alternatives: Vec::new(),
+            search_pool: None,
             description: description.into(),
             candidates,
             min,
@@ -277,12 +280,13 @@ impl DecisionSpec for ChooseObjectsSpec {
                 .unwrap_or_else(|| SelectionRevealPolicy::from(self.hidden_card_visibility)),
         );
         let ctx = ctx.with_hidden_card_view(
-            self.candidates.clone(),
+            self.search_pool.as_ref().unwrap_or(&self.candidates).clone(),
             self.hidden_card_visibility,
             self.description.clone(),
         );
 
         let mut ctx = ctx;
+        ctx.private_search = self.search_pool.is_some();
         ctx.automatic_public_reveal = self.automatic_public_reveal;
         ctx.private_gate = self.private_gate;
         DecisionContext::SelectObjects(ctx)
@@ -595,7 +599,7 @@ impl DecisionSpec for SearchSpec {
 
         let description = self.description();
 
-        let ctx = SelectObjectsContext::new(
+        let mut ctx = SelectObjectsContext::new(
             player,
             Some(self.source),
             description,
@@ -603,6 +607,7 @@ impl DecisionSpec for SearchSpec {
             if self.may_fail_to_find { 0 } else { 1 },
             Some(1),
         );
+        ctx.private_search = self.viewed_cards.is_some();
         let ctx = if self.may_fail_to_find {
             ctx.allow_partial_completion()
         } else {

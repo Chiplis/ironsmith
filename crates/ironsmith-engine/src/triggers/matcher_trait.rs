@@ -5,7 +5,6 @@
 //! with its own matching logic.
 
 use crate::events::{DamageTarget, EventKind};
-use crate::filter::PlayerFilterExt as _;
 use crate::game_state::GameState;
 use crate::ids::{ObjectId, PlayerId};
 use crate::snapshot::ObjectSnapshot;
@@ -154,6 +153,10 @@ impl<'a> TriggerContext<'a> {
         }
     }
 
+    pub(crate) fn matches_player(&self, filter: &PlayerFilter, player: PlayerId) -> bool {
+        crate::filter::player_filter_matches_game(filter, player, self.game, &self.filter_ctx)
+    }
+
     pub fn with_ability_index(mut self, ability_index: usize) -> Self {
         self.ability_index = Some(ability_index);
         self.filter_ctx.source_number_owner = if let Some(snapshot)=self.filter_ctx.source_snapshot.as_ref() {
@@ -240,10 +243,7 @@ pub(crate) fn current_turn_matches_player_filter(
         PlayerFilter::IteratedPlayer => {
             iterated_player.is_some_and(|player| ctx.game.is_active_player(player))
         }
-        _ => ctx.game.active_players().into_iter().any(|active_player| {
-            let filter_ctx = ctx.filter_ctx.clone().with_active_player(active_player);
-            filter.matches_player(active_player, &filter_ctx)
-        }),
+        _ => ctx.game.active_players().into_iter().any(|player| ctx.matches_player(filter, player)),
     }
 }
 
@@ -375,6 +375,12 @@ pub trait TriggerMatcher:
     /// grouped event such as "one or more creatures attack" while resolving
     /// "that many" using the number of matching objects in the group.
     fn event_value_amount(&self, _event: &TriggerEvent, _ctx: &TriggerContext) -> Option<i32> {
+        None
+    }
+
+    /// Override “that player” on the trigger instance when its condition names
+    /// a different actor from the player who received the mana (CR 106.12).
+    fn mana_trigger_player(&self, _event: &TriggerEvent, _ctx: &TriggerContext) -> Option<PlayerId> {
         None
     }
 

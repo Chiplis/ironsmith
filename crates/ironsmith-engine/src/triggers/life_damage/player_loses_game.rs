@@ -3,7 +3,6 @@
 use crate::events::EventKind;
 use crate::events::other::PlayerLosesGameEvent;
 use crate::target::PlayerFilter;
-use crate::triggers::check::player_filter_matches_with_context;
 use crate::triggers::matcher_trait::{TriggerContext, TriggerMatcher};
 use crate::triggers::{TriggerEvent, describe_player_filter_subject};
 
@@ -26,7 +25,7 @@ impl TriggerMatcher for PlayerLosesGameTrigger {
         let Some(e) = event.downcast::<PlayerLosesGameEvent>() else {
             return false;
         };
-        player_filter_matches_with_context(&self.player, e.player, ctx.controller, ctx.game, None)
+        ctx.matches_player(&self.player, e.player)
     }
 
     fn display(&self) -> String {

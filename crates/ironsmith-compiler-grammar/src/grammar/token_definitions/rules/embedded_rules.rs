@@ -300,11 +300,16 @@ pub fn parse_embedded_token_rule_tokens(
 ) -> Option<TokenEmbeddedRuleShape> {
     let label = effects::labeled_dispatch::parse_leading_effect_label_tokens(tokens);
     let body_tokens = label.as_ref().map(|shape| shape.body_tokens).unwrap_or(tokens);
-    let rule = parse_embedded_token_rule_body(body_tokens, named_token)?;
+    let mut rule = parse_embedded_token_rule_body(body_tokens, named_token)?;
     // "Landfall — ...": an ability word has no rules meaning (CR 207.2c);
     // the token's rules text keeps it as the rule's label.
     if let Some(label) = &label {
         crate::word_claims::claim_tokens(label.label_tokens);
+        if let TokenEmbeddedRuleShape::LandEntersPutCountersOnSelf { label: rule_label, .. } =
+            &mut rule
+        {
+            *rule_label = Some(trimmed_render(label.label_tokens));
+        }
     }
     Some(rule)
 }
@@ -337,10 +342,26 @@ fn parse_embedded_token_rule_body(
         (parse_land_enters_counter_rule, primitives::sentence_end()).map(|(shape, ())| shape),
         "embedded land-entry counter rule",
     )?;
+    // "put a +1/+1 counter on Zabu": keep the name as authored; a
+    // lowercased definition name must not lose the proper noun's case.
+    let target_text = trimmed_render(shape.target_tokens);
+    let self_name = named_token
+        .filter(|name| target_text.eq_ignore_ascii_case(name))
+        .map(|name| {
+            if name.chars().next().is_some_and(char::is_uppercase) {
+                name.to_string()
+            } else if target_text.chars().next().is_some_and(char::is_uppercase) {
+                target_text.clone()
+            } else {
+                name.to_string()
+            }
+        });
     token_rule_target_is_self(shape.target_tokens, named_token).then_some(
         TokenEmbeddedRuleShape::LandEntersPutCountersOnSelf {
             counter_type: shape.counter_type,
             count: shape.count,
+            label: None,
+            self_name,
         },
     )
 }

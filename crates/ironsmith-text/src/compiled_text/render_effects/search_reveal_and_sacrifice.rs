@@ -979,18 +979,20 @@ pub(super) fn describe_iterated_player_search_effects(effects: &[Effect]) -> Opt
         return None;
     }
 
-    let mut search_text =
-        describe_search_choose_for_each(&render_choose, for_each, shuffle, false)?;
-    search_text = search_text
-        .replace("that player's library", "their library")
-        .replace("that player's hand", "their hand")
-        .replace(", then that player shuffles", ", then shuffle")
-        .replace(". Then that player shuffles", ", then shuffle")
-        .replace(", then they shuffle", ", then shuffle")
-        .replace(". Then they shuffle", ", then shuffle")
-        .replace(", then they shuffles", ", then shuffle")
-        .replace(". Then they shuffles", ", then shuffle");
-    Some(search_text)
+    // Each player searches their own library and is the actor of every
+    // step; a caller that names the player as the subject asks for the
+    // third-person voice, otherwise the steps read as one imperative.
+    let voice = match super::single_effects_early::searcher_voice() {
+        super::single_effects_early::SearcherVoice::Default => {
+            super::single_effects_early::SearcherVoice::Imperative
+        }
+        voice => voice,
+    };
+    super::single_effects_early::with_searcher_voice(voice, || {
+        with_iterated_player_as_subject(|| {
+            describe_search_choose_for_each(&render_choose, for_each, shuffle, false)
+        })
+    })
 }
 
 pub(super) fn describe_iterated_player_search_sequence(
@@ -1237,8 +1239,7 @@ pub(super) fn describe_for_players_may_search_library_then_shuffle(
         let rendered = format!("{subject} may search {}", lowercase_first(rest));
         return Some(
             rendered
-                .replace(". Then they shuffle", ", then shuffle")
-                .replace(". Then they shuffles", ", then shuffle"),
+                .to_string(),
         );
     }
 
@@ -1279,19 +1280,7 @@ pub(super) fn describe_for_players_may_search_library_then_shuffle(
         return None;
     }
 
-    let mut search_text = describe_search_sequence(sequence)?;
-    search_text = search_text
-        .replacen("Search ", "search ", 1)
-        .replace("that player's library", "their library")
-        .replace("that player's hand", "their hand")
-        .replace(
-            ", put it into their hand",
-            " and put that card into their hand",
-        )
-        .replace(
-            ", put them into their hand",
-            " and put those cards into their hand",
-        );
+    let search_text = describe_search_sequence(sequence)?;
     Some(format!(
         "{subject} may {search_text}. Then {} who searched their library this way shuffles",
         lowercase_first(subject)
@@ -1502,25 +1491,25 @@ pub(super) fn describe_for_players_search_library_then_shuffle(
     for_players: &crate::effects::ForPlayersEffect,
 ) -> Option<String> {
     let subject = describe_for_players_subject(&for_players.filter)?;
-    let search_text = if let [sequence_effect] = for_players.effects.as_slice() {
-        let sequence = structural_unwrap_render_wrappers(sequence_effect)
-            .downcast_ref::<crate::effects::SequenceEffect>()?;
-        describe_iterated_player_search_sequence(sequence)?
+    // "Each player searches their library ..., puts them ..., then
+    // shuffles": the quantified players are the subject of every step.
+    let voice = if subject == "You" {
+        super::single_effects_early::SearcherVoice::Imperative
     } else {
-        describe_iterated_player_search_effects(&for_players.effects)?
+        super::single_effects_early::SearcherVoice::ThirdPerson
     };
+    let search_text = super::single_effects_early::with_searcher_voice(voice, || {
+        if let [sequence_effect] = for_players.effects.as_slice() {
+            let sequence = structural_unwrap_render_wrappers(sequence_effect)
+                .downcast_ref::<crate::effects::SequenceEffect>()?;
+            describe_iterated_player_search_sequence(sequence)
+        } else {
+            describe_iterated_player_search_effects(&for_players.effects)
+        }
+    })?;
 
     let rest = search_text.strip_prefix("Search ")?;
-    let mut rest = lowercase_first(rest);
-    if subject != "You" {
-        rest = rest
-            .replace(", reveal ", ", reveals ")
-            .replace(". Reveal ", ". Reveals ")
-            .replace(", put ", ", puts ")
-            .replace(". Put ", ". Puts ")
-            .replace(", then shuffle", ", then shuffles")
-            .replace(". Then shuffle", ", then shuffles");
-    }
+    let rest = lowercase_first(rest);
     let verb = if subject == "You" {
         "search"
     } else {
@@ -1600,8 +1589,7 @@ pub(super) fn describe_each_player_choose_type_return_from_graveyard_to_hand(
     if !matches!(&return_from_gy.target, ChooseSpec::WithCount(_, count) if count.is_any_number()) {
         return None;
     }
-    let target_text = describe_choose_spec_without_graveyard_zone(&return_from_gy.target)
-        .replace("the chosen type", "that type");
+    let target_text = describe_choose_spec_without_graveyard_zone(&return_from_gy.target);
     Some(format!(
         "Each player chooses a creature type and returns {target_text} from their graveyard to their hand"
     ))
@@ -2184,7 +2172,8 @@ fn describe_choose_same_controller_damage_one_other_cant_block(
         };
     let singular_noun = plural_noun.strip_suffix('s').unwrap_or(&plural_noun);
     Some(format!(
-        "Choose two target {plural_noun} controlled by the same {same_controller_noun}. That player chooses one of those {plural_noun}. This spell deals {amount} damage to that {singular_noun}, and the other can't block this turn"
+        "Choose two target {plural_noun} controlled by the same {same_controller_noun}. That player chooses one of those {plural_noun}. {} deals {amount} damage to that {singular_noun}, and the other can't block this turn",
+        crate::compiled_text::render_effects::self_deals_subject("This spell")
     ))
 }
 
@@ -2461,7 +2450,8 @@ pub(super) fn describe_choose_sacrifice_power_damage_each(effects: &[Effect]) ->
     }
 
     Some(format!(
-        "Sacrifice a {sacrificed_noun}. This deals damage equal to that {sacrificed_noun}'s power to {object_text} and each player"
+        "Sacrifice a {sacrificed_noun}. {} deals damage equal to that {sacrificed_noun}'s power to {object_text} and each player",
+        crate::compiled_text::render_effects::self_deals_subject("This")
     ))
 }
 
@@ -2556,9 +2546,6 @@ pub(super) fn describe_sacrifice_choice_selection(
     }
     if let Some(rest) = selection.strip_suffix(" you control") {
         selection = rest.to_string();
-    }
-    if choose.filter.card_types.len() > 1 {
-        selection = selection.replace(", or ", ", and/or ");
     }
     // "sacrifice any number of creatures with total power 12 or greater"
     // (Phyrexian Dreadnought): the aggregate bound is part of the choice.
@@ -5698,10 +5685,10 @@ pub(super) fn describe_divided_evenly_x_damage_to_target_opponent_creatures(
         return None;
     }
 
-    Some(
-        "Deal X damage divided evenly, rounded down, among all creatures target opponent controls"
-            .to_string(),
-    )
+    Some(format!(
+        "{} X damage divided evenly, rounded down, among all creatures target opponent controls",
+        crate::compiled_text::render_effects::deal_lead()
+    ))
 }
 
 pub(super) fn describe_each_player_gain_life_and_draw_pair(effects: &[&Effect]) -> Option<String> {
@@ -5981,31 +5968,28 @@ fn describe_iterated_player_for_each_life_amount(amount: &Value, subject: &str) 
         return None;
     }
 
-    let (multiplier, mut counted) = match amount.unhinted() {
-        Value::Count(filter) => (1, describe_for_each_count_filter(filter)),
-        Value::CountScaled(filter, multiplier) => {
-            (*multiplier, describe_for_each_count_filter(filter))
-        }
-        Value::Scaled(basis, multiplier) if *multiplier > 0 => {
-            (*multiplier, describe_create_for_each_count(basis.as_ref())?)
-        }
-        Value::Add(left, right) if left == right => {
-            (2, describe_create_for_each_count(left.as_ref())?)
-        }
-        basis => (1, describe_create_for_each_count(basis)?),
+    let describe_counted = || -> Option<(i32, String)> {
+        Some(match amount.unhinted() {
+            Value::Count(filter) => (1, describe_for_each_count_filter(filter)),
+            Value::CountScaled(filter, multiplier) => {
+                (*multiplier, describe_for_each_count_filter(filter))
+            }
+            Value::Scaled(basis, multiplier) if *multiplier > 0 => {
+                (*multiplier, describe_create_for_each_count(basis.as_ref())?)
+            }
+            Value::Add(left, right) if left == right => {
+                (2, describe_create_for_each_count(left.as_ref())?)
+            }
+            basis => (1, describe_create_for_each_count(basis)?),
+        })
     };
-
-    let (possessive, personal) = if subject == "You" {
-        ("your", "you")
+    // The counted objects belong to the loop's subject: "loses 1 life for
+    // each creature card in their graveyard".
+    let (multiplier, counted) = if subject == "You" {
+        describe_counted()?
     } else {
-        ("their", "they")
+        with_iterated_player_clause_subject(describe_counted)?
     };
-    counted = counted
-        .replace("that player's", possessive)
-        .replace("that player", personal);
-    if subject != "You" {
-        counted = rewrite_iterated_player_references(&counted);
-    }
     Some(format!("{multiplier} life for each {counted}"))
 }
 
@@ -6165,9 +6149,10 @@ pub(super) fn describe_for_players_simple_iterated_action(
             ChooseSpec::Player(PlayerFilter::IteratedPlayer)
         )
     {
-        let text = describe_effect(effect)
-            .replace(" to that player", &format!(" to {}", subject_lower))
-            .replace(" to That player", &format!(" to {subject_lower}"));
+        // The damage recipient is the iterated player, named by the loop's
+        // own subject ("deals 2 damage to each opponent"); its other
+        // references keep their "that player" surface.
+        let text = with_iterated_player_recipient(&subject_lower, || describe_effect(effect));
         return Some(text);
     }
     if let Some(exile_top) = effect.downcast_ref::<crate::effects::ExileTopOfLibraryEffect>()
@@ -6248,7 +6233,11 @@ pub(super) fn describe_for_players_simple_iterated_action(
         if move_to_zone.actor_surface == Some(PlayerFilter::IteratedPlayer)
             || targets_iterated_player
         {
-            let mut inner = lowercase_first(&describe_effect(effect));
+            let mut inner = lowercase_first(&if subject == "You" {
+                describe_effect(effect)
+            } else {
+                with_iterated_player_clause_subject(|| describe_effect(effect))
+            });
             if let Some(rest) = inner.strip_prefix("that player ") {
                 inner = rest.to_string();
             }
@@ -6256,12 +6245,7 @@ pub(super) fn describe_for_players_simple_iterated_action(
                 normalize_you_verb_phrase(&inner)
             } else {
                 normalize_third_person_verb_phrase(&inner)
-                    .replace("that player's", "their")
-                    .replace("that player", &subject_lower)
             };
-            inner = inner
-                .replace(" in your graveyard", " from your graveyard")
-                .replace(" in their graveyard", " from their graveyard");
             return Some(format!("{subject} {inner}"));
         }
     }
@@ -6300,22 +6284,43 @@ pub(super) fn describe_for_players_simple_iterated_action(
             .count
             .has_surface_hint(ValueSurfaceHint::CardsRevealedThisWay)
     {
-        let inner = describe_effect_list(&for_players.effects);
+        let inner = if subject == "You" {
+            describe_effect_list(&for_players.effects)
+        } else {
+            with_iterated_player_clause_subject(|| describe_effect_list(&for_players.effects))
+        };
         let rest = inner
             .strip_prefix("that player ")
             .or_else(|| inner.strip_prefix("That player "))?;
         let action = if subject == "You" {
             normalize_you_verb_phrase(rest)
         } else {
-            rewrite_iterated_player_references(&normalize_third_person_verb_phrase(rest)).replace(
-                "for each card revealed this way",
-                "for each card they revealed this way",
-            )
+            normalize_third_person_verb_phrase(rest)
         };
         return Some(format!("{subject} {action}"));
     }
 
-    let inner = describe_effect_list(&for_players.effects);
+    // "each opponent who lost 3 or more life this turn faces a villainous
+    // choice — You draw a card, or that player discards a card" (Davros,
+    // Dalek Creator): the iterated player is only the chooser; the mode texts
+    // are authored surfaces and keep their own player references.
+    if let Some(villainous) = unwrap_basic_tag_wrappers(effect)
+        .downcast_ref::<crate::effects::VillainousChoiceEffect>()
+        && villainous.player == PlayerFilter::IteratedPlayer
+    {
+        let mut elided = villainous.clone();
+        elided.player_surface = Some(String::new());
+        return Some(format!(
+            "{subject} {}",
+            super::single_effects_late::describe_villainous_choice(&elided)
+        ));
+    }
+
+    let inner = if subject == "You" {
+        describe_effect_list(&for_players.effects)
+    } else {
+        with_iterated_player_clause_subject(|| describe_effect_list(&for_players.effects))
+    };
     let rest = inner
         .strip_prefix("that player ")
         .or_else(|| inner.strip_prefix("That player "))?;
@@ -6324,7 +6329,7 @@ pub(super) fn describe_for_players_simple_iterated_action(
         if subject == "You" {
             normalize_you_verb_phrase(rest)
         } else {
-            rewrite_iterated_player_references(&normalize_third_person_verb_phrase(rest))
+            normalize_third_person_verb_phrase(rest)
         }
     ))
 }
@@ -6456,6 +6461,7 @@ pub(super) fn describe_for_players_iterated_action_sequence(
     }
     let subject = describe_for_players_subject(&for_players.filter)?;
     let subject_lower = lowercase_first(subject);
+    let build_phrases = || -> Option<Vec<String>> {
     let mut phrases = Vec::with_capacity(effects.len());
     let mut effect_idx = 0usize;
 
@@ -6520,6 +6526,13 @@ pub(super) fn describe_for_players_iterated_action_sequence(
         )?);
         effect_idx += 1;
     }
+    Some(phrases)
+    };
+    let mut phrases = if subject == "You" {
+        build_phrases()?
+    } else {
+        with_iterated_player_clause_subject(build_phrases)?
+    };
 
     // "..., then ..., then .... Round up each time.": every step halves and
     // rounds up, so oracle states the rounding once after the sequence.
@@ -6698,38 +6711,16 @@ pub(super) fn iterated_player_action_phrase(
     if subject == "You" {
         Some(normalize_you_verb_phrase(rest))
     } else {
-        Some(rewrite_iterated_player_references(
-            &normalize_third_person_verb_phrase(rest),
-        ))
+        Some(normalize_third_person_verb_phrase(rest))
     }
 }
 
-pub(super) fn rewrite_iterated_player_references(text: &str) -> String {
-    text.replace("that player's", "their")
-        .replace("to that player", "to them")
-        .replace("for that player", "for them")
-        .replace("from that player", "from them")
-        .replace("by that player", "by them")
-        .replace("that player", "they")
-        .replace("they controls", "they control")
-        .replace("they owns", "they own")
-        .replace("they has", "they have")
-        .replace("they is", "they are")
-        .replace("they draws", "they draw")
-        .replace("they discards", "they discard")
-        .replace("they sacrifices", "they sacrifice")
-        .replace("they shuffles", "they shuffle")
-        .replace("they searches", "they search")
-        .replace("they reveals", "they reveal")
-        .replace("they puts", "they put")
-        .replace("they returns", "they return")
-        .replace("they exiles", "they exile")
-        .replace("they pays", "they pay")
-        .replace("they loses", "they lose")
-        .replace("they gains", "they gain")
-        .replace("they chooses", "they choose")
-        .replace("they mills", "they mill")
-        .replace("they scries", "they scry")
+/// Render the actions of a per-player loop whose subject the caller names
+/// ("Each opponent ..."): the iterated player's later references are
+/// pronouns ("sacrifices a creature they control", "discards their hand",
+/// "unless they pay {2}").
+pub(super) fn with_iterated_player_clause_subject<T>(render: impl FnOnce() -> T) -> T {
+    with_iterated_player_as_subject(|| with_iterated_player_names("that player", "they", render))
 }
 
 pub(super) fn iterated_player_structural_action_phrase(

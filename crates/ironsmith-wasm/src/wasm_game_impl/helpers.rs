@@ -2075,15 +2075,8 @@ pub(super) fn validate_attacker_declarations(
         });
     }
 
-    for option in &attackers.attacker_options {
-        if option.must_attack && !declared_creatures.contains(&option.creature.0) {
-            return Err(JsValue::from_str(&format!(
-                "{} must attack if able",
-                option.creature_name
-            )));
-        }
-    }
-
+    // CR 508.1d judges the complete declaration. Several choices may obey the
+    // same requirement, and a restriction can make some requirements impossible.
     Ok(converted)
 }
 

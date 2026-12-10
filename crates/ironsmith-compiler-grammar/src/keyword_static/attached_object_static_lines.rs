@@ -808,9 +808,6 @@ pub fn display_text_for_tokens_in_mode(
 
     for (token_idx, token) in tokens.iter().enumerate() {
         if let Some(word) = token.as_word() {
-            if needs_space && !text.is_empty() {
-                text.push(' ');
-            }
             let numeric_like = word
                 .chars()
                 .all(|ch| ch.is_ascii_digit() || matches!(ch, 'x' | 'X' | '+' | '-' | '/'));
@@ -844,6 +841,13 @@ pub fn display_text_for_tokens_in_mode(
                     first.make_ascii_uppercase();
                 }
                 capitalize_next_effect_word = false;
+            }
+            // Adjacent mana symbols form one cost or amount ("{G}{G}").
+            if needs_space
+                && !text.is_empty()
+                && !(rendered_as_mana_symbol && last_rendered_as_mana_symbol)
+            {
+                text.push(' ');
             }
             text.push_str(&rendered);
             needs_space = true;

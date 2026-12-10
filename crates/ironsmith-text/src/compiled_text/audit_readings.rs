@@ -252,7 +252,36 @@ type AbilityModel = ironsmith_core::Ability<
     crate::costs::Cost,
 >;
 
+/// A granted triggered ability that is a whole keyword reads as that keyword
+/// ("have exploit", Henry Wu): exploit (CR 702.110a), evolve (CR 702.100a).
+fn granted_trigger_keyword(ability: &Ability) -> Option<String> {
+    let AbilityKind::Triggered(triggered) = &ability.kind else {
+        return None;
+    };
+    super::render_effects::describe_structural_exploit_keyword(triggered)
+        .or_else(|| super::ast_render::describe_structural_evolve_keyword(ability))
+        .map(|keyword| keyword.to_ascii_lowercase())
+}
+
 fn ability_model(ability: &AbilityModel) -> String {
+    ability_model_within(ability, true)
+}
+
+/// A granted ability's reading. A quoted ability carries its closing period
+/// only when `terminal`: the quote ends its sentence (`has "A" and "B."`).
+fn ability_model_within(ability: &AbilityModel, terminal: bool) -> String {
+    ability_model_within_ending(ability, terminal).0
+}
+
+/// [`ability_model_within`] and how it ends: a terminal quote closes its
+/// sentence.
+fn ability_model_within_ending(
+    ability: &AbilityModel,
+    terminal: bool,
+) -> (String, ironsmith_core::sentence_punctuation::SentenceEnding) {
+    use ironsmith_core::sentence_punctuation::SentenceEnding;
+    let period = if terminal { "." } else { "" };
+    let quote_ending = if terminal { SentenceEnding::ClosedQuote } else { SentenceEnding::Open };
     match &ability.kind {
         ironsmith_core::AbilityKind::Static(model) => {
             let text = audit_payload_reading(model).unwrap_or_else(|| {
@@ -260,9 +289,9 @@ fn ability_model(ability: &AbilityModel) -> String {
             });
             let text = text.trim().trim_end_matches('.');
             if merge_passes::is_keyword_phrase(text) {
-                text.to_ascii_lowercase()
+                (text.to_ascii_lowercase(), SentenceEnding::Open)
             } else {
-                lowercase_first(text)
+                (lowercase_first(text), SentenceEnding::Open)
             }
         }
         _ => {
@@ -280,12 +309,15 @@ fn ability_model(ability: &AbilityModel) -> String {
                 );
                 activated.mana_output = None;
             }
+            if let Some(keyword) = granted_trigger_keyword(&ability) {
+                return (keyword, SentenceEnding::Open);
+            }
             let text = ability_surface_text(&ability);
             let text = text.trim().trim_end_matches('.');
             if merge_passes::is_keyword_phrase(text) {
-                text.to_ascii_lowercase()
+                (text.to_ascii_lowercase(), SentenceEnding::Open)
             } else {
-                format!("\"{text}.\"")
+                (format!("\"{text}{period}\""), quote_ending)
             }
         }
     }
@@ -294,7 +326,30 @@ fn ability_model(ability: &AbilityModel) -> String {
 /// Render a granted ability with its receiving object's proven type. This
 /// context ends at the ability boundary; the granting source keeps its type.
 fn ability_model_for_recipient(ability: &AbilityModel, recipient: &ObjectFilter) -> String {
+    ability_model_for_recipient_within(ability, recipient, true)
+}
+
+fn ability_model_for_recipient_within(
+    ability: &AbilityModel,
+    recipient: &ObjectFilter,
+    terminal: bool,
+) -> String {
+    ability_model_for_recipient_within_ending(ability, recipient, terminal).0
+}
+
+/// [`ability_model_for_recipient_within`] and how it ends: a terminal quote
+/// closes its sentence.
+fn ability_model_for_recipient_within_ending(
+    ability: &AbilityModel,
+    recipient: &ObjectFilter,
+    terminal: bool,
+) -> (String, ironsmith_core::sentence_punctuation::SentenceEnding) {
+    use ironsmith_core::sentence_punctuation::SentenceEnding;
+    let period = if terminal { "." } else { "" };
     let runtime = crate::static_abilities::StaticAbilityModelInterpreter::ability_from_model(ability);
+    if let Some(keyword) = granted_trigger_keyword(&runtime) {
+        return (keyword, SentenceEnding::Open);
+    }
     let subject = super::render_effects::granted_ability_self_subject_for_filter(recipient);
     // The granted ability's self-references name its recipient, not the
     // granting card.
@@ -303,11 +358,12 @@ fn ability_model_for_recipient(ability: &AbilityModel, recipient: &ObjectFilter)
     let text = super::render_effects::normalize_ability_self_reference_surface(&text, subject);
     let text = text.trim().trim_end_matches('.');
     if merge_passes::is_keyword_phrase(text) {
-        text.to_ascii_lowercase()
+        (text.to_ascii_lowercase(), SentenceEnding::Open)
     } else if matches!(&ability.kind, ironsmith_core::AbilityKind::Static(_)) {
-        lowercase_first(text)
+        (lowercase_first(text), SentenceEnding::Open)
     } else {
-        format!("\"{text}.\"")
+        let ending = if terminal { SentenceEnding::ClosedQuote } else { SentenceEnding::Open };
+        (format!("\"{text}{period}\""), ending)
     }
 }
 
@@ -443,7 +499,38 @@ fn enter_as_copy(spec: &ironsmith_core::EnterAsCopyAsEntersSpec<
             && spec.additional_x_counters.is_empty()
     });
     let mut gated_abilities: Option<String> = None;
-    if !spec.added_abilities.is_empty() {
+    let mut granted_exception: Option<(usize, String, String)> = None;
+    // Added abilities that together are one keyword ability read as that
+    // keyword ("it has vanishing 3", Flesh Duplicate, CR 702.63a); a copy
+    // gate excluding that same keyword reads "if that creature doesn't have
+    // vanishing".
+    let added_keyword = {
+        let runtime = spec
+            .added_abilities
+            .iter()
+            .map(crate::static_abilities::StaticAbilityModelInterpreter::ability_from_model)
+            .collect::<Vec<_>>();
+        super::ast_render::describe_structural_counter_keyword_bundle(&runtime)
+            .filter(|(_, consumed)| *consumed == runtime.len())
+            .map(|(keyword, _)| keyword.to_ascii_lowercase())
+    };
+    let added_keyword_gate = added_keyword.as_ref().and_then(|keyword| {
+        let filter = spec.added_abilities_source_filter.as_ref()?;
+        let name = keyword.split_whitespace().next()?;
+        let mut base = filter.clone();
+        let markers = std::mem::take(&mut base.excluded_ability_markers);
+        (base == ObjectFilter::creature()
+            && matches!(markers.as_slice(), [marker] if marker.eq_ignore_ascii_case(name)))
+        .then(|| format!(" if that creature doesn't have {name}"))
+    });
+    if let Some(keyword) = &added_keyword
+        && shared_copy_gate.is_none()
+    {
+        let gate = added_keyword_gate.clone().unwrap_or_default();
+        let joined = format!("{keyword}{gate}");
+        granted_exception = Some((exceptions.len(), joined.clone(), joined));
+        exceptions.push(String::new());
+    } else if !spec.added_abilities.is_empty() {
         // The entering object becomes a copy of something matching the
         // filter, so an added rule's self-reference is that object's type
         // ("you may exile this enchantment", Estrid's Invocation).
@@ -455,21 +542,32 @@ fn enter_as_copy(spec: &ironsmith_core::EnterAsCopyAsEntersSpec<
                 "this creature" | "this permanent"
             ))
         .then_some(&spec.filter);
-        let abilities = spec
-            .added_abilities
-            .iter()
-            .map(|ability| match recipient {
-                Some(filter) if !matches!(&ability.kind, ironsmith_core::AbilityKind::Static(_)) => {
-                    ability_model_for_recipient(ability, filter)
-                }
-                _ => ability_model(ability),
-            })
-            .collect::<Vec<_>>();
-        let joined = abilities.join(" and ");
+        // Only a quote that ends the exception list closes with a period;
+        // `it has "A" and it doesn't copy ...` continues the sentence.
+        let joined_with = |closing: bool| {
+            let last = spec.added_abilities.len() - 1;
+            spec.added_abilities
+                .iter()
+                .enumerate()
+                .map(|(index, ability)| {
+                    let terminal = closing && index == last;
+                    match recipient {
+                        Some(filter)
+                            if !matches!(&ability.kind, ironsmith_core::AbilityKind::Static(_)) =>
+                        {
+                            ability_model_for_recipient_within(ability, filter, terminal)
+                        }
+                        _ => ability_model_within(ability, terminal),
+                    }
+                })
+                .collect::<Vec<_>>()
+                .join(" and ")
+        };
         if shared_copy_gate.is_some() {
-            gated_abilities = Some(joined);
+            gated_abilities = Some(joined_with(true));
         } else {
-            exceptions.push(format!("it has {joined}"));
+            granted_exception = Some((exceptions.len(), joined_with(false), joined_with(true)));
+            exceptions.push(String::new());
         }
     }
     // "except it enters with a shield counter on it if you control that
@@ -540,6 +638,10 @@ fn enter_as_copy(spec: &ironsmith_core::EnterAsCopyAsEntersSpec<
     if spec.keep_other_source_abilities {
         exceptions.push("it has this creature's other abilities".to_string());
     }
+    if let Some((index, open, closed)) = granted_exception {
+        let joined = if index + 1 == exceptions.len() { closed } else { open };
+        exceptions[index] = format!("it has {joined}");
+    }
     if !exceptions.is_empty() {
         text.push_str(&format!(", except {}", exceptions.join(" and ")));
     }
@@ -560,7 +662,12 @@ fn enter_as_copy(spec: &ironsmith_core::EnterAsCopyAsEntersSpec<
     {
         rest.push(format!("counters only if it copies {}", objects(filter)));
     }
-    if shared_copy_gate.is_none() && let Some(filter) = &spec.added_abilities_source_filter { rest.push(format!("abilities only if it copies {}", objects(filter))); }
+    if shared_copy_gate.is_none()
+        && added_keyword_gate.is_none()
+        && let Some(filter) = &spec.added_abilities_source_filter
+    {
+        rest.push(format!("abilities only if it copies {}", objects(filter)));
+    }
     let mut sentences = Vec::new();
     for followup in &spec.copy_followups {
         sentences.push(match followup {
@@ -1856,6 +1963,23 @@ fn prevent_all_damage_to_self_counter_follow_up(
 pub(crate) fn audit_payload_reading(
     model: &crate::static_abilities::CompiledStaticAbility,
 ) -> Option<String> {
+    audit_payload_reading_ending(model).map(|(text, _)| text)
+}
+
+/// [`audit_payload_reading`] and how the reading ends: a granted ability's
+/// closed quote that ends the sentence.
+pub(crate) fn audit_payload_reading_ending(
+    model: &crate::static_abilities::CompiledStaticAbility,
+) -> Option<(String, ironsmith_core::sentence_punctuation::SentenceEnding)> {
+    let mut ending = ironsmith_core::sentence_punctuation::SentenceEnding::Open;
+    let text = audit_payload_reading_into(model, &mut ending)?;
+    Some((text, ending))
+}
+
+fn audit_payload_reading_into(
+    model: &crate::static_abilities::CompiledStaticAbility,
+    ending: &mut ironsmith_core::sentence_punctuation::SentenceEnding,
+) -> Option<String> {
     Some(match &model.payload {
         P::OptionalTextFragments(spec) => if spec.casting_payment.is_some() {
             "For each time you pay this spell's optional additional cost, remove one bracketed text fragment from it".to_string()
@@ -2016,7 +2140,9 @@ pub(crate) fn audit_payload_reading(
             cards.zone = None;
             let description = objects(&cards);
             let noun = strip_indefinite_article(&description).trim().to_string();
-            let granted = ability_model_for_recipient(&grant.ability, &grant.filter);
+            let (granted, granted_ending) =
+                ability_model_for_recipient_within_ending(&grant.ability, &grant.filter, true);
+            *ending = granted_ending;
             format!("Each {noun} in each player's hand has {granted}")
         }
         // "Artifacts you control have "{2}, Sacrifice this artifact: ..."" (Food
@@ -2038,8 +2164,10 @@ pub(crate) fn audit_payload_reading(
             } else {
                 subject
             };
-            format!("{subject} {} {}", if verb == "is" { "has" } else { "have" },
-                ability_model_for_recipient(&grant.ability, &grant.filter))
+            let (granted, granted_ending) =
+                ability_model_for_recipient_within_ending(&grant.ability, &grant.filter, true);
+            *ending = granted_ending;
+            format!("{subject} {} {granted}", if verb == "is" { "has" } else { "have" })
         }
         P::GrantObjectAbilityForFilter(grant)
             if grant.condition.is_none() && grant.additional_abilities.is_empty()
@@ -2049,7 +2177,9 @@ pub(crate) fn audit_payload_reading(
                             && activated.mana_usage_restrictions.is_empty()) =>
         {
             let (subject, verb, _) = set_subject(&grant.filter);
-            format!("{subject} {} {}", if verb == "is" { "has" } else { "have" }, ability_model(&grant.ability))
+            let (granted, granted_ending) = ability_model_within_ending(&grant.ability, true);
+            *ending = granted_ending;
+            format!("{subject} {} {granted}", if verb == "is" { "has" } else { "have" })
         }
         P::GrantObjectAbilityForFilter(grant)
             if grant.condition.is_none() && grant.additional_abilities.is_empty()
@@ -2144,7 +2274,9 @@ pub(crate) fn audit_payload_reading(
             ),
             abilities
                 .iter()
-                .map(|ability| ability_model_for_recipient(ability, filter))
+                .enumerate()
+                .map(|(index, ability)| ability_model_for_recipient_within(
+                    ability, filter, index + 1 == abilities.len()))
                 .collect::<Vec<_>>()
                 .join(" and ")
         ),
@@ -2246,9 +2378,10 @@ pub(crate) fn audit_payload_reading(
             if let Some(where_x) = where_x
                 && !matches!(condition, crate::ConditionExpr::ThisSpellEscaped)
             {
+                // The counters and the where-clause follow every quote.
                 let mut withs = added_abilities
                     .iter()
-                    .map(|ability| ability_model(ability))
+                    .map(|ability| ability_model_within(ability, false))
                     .collect::<Vec<_>>();
                 withs.push(counters);
                 return Some(format!(
@@ -2263,8 +2396,11 @@ pub(crate) fn audit_payload_reading(
             } else {
                 format!("If {}, {this_src} enters with {counters}", describe_condition(condition), this_src = this_src())
             };
-            for ability in added_abilities {
-                text.push_str(&format!(" and with {}", ability_model(ability)));
+            for (index, ability) in added_abilities.iter().enumerate() {
+                text.push_str(&format!(
+                    " and with {}",
+                    ability_model_within(ability, index + 1 == added_abilities.len())
+                ));
             }
             text
         }
@@ -2662,6 +2798,11 @@ pub(crate) fn audit_payload_reading(
             other => format!("X can't be less than {}", describe_value(other)),
         },
         P::DieRollResultAdjustment(adjustment) => die_roll_adjustment(adjustment),
+        // CR 702.22c: an unrestricted quality is every "bands with other"
+        // ability (losing them: Shelkin Brownie, Tolaria).
+        P::BandsWithOther(filter) if *filter == ObjectFilter::default() => {
+            "All \"bands with other\" abilities".to_string()
+        }
         P::BandsWithOther(filter) => format!("Bands with other {}", objects(filter)),
         P::CounterLimit { counter_type, maximum, .. } => format!(
             "This can't have more than {maximum} {} counters on it",

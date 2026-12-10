@@ -251,7 +251,8 @@ pub(in crate::compiled_text) fn describe_for_players_unless_pays(
 
     let player_filter_text = describe_for_each_player_filter(&for_players.filter);
     let each_player = strip_leading_article(&player_filter_text);
-    let consequence = describe_effect_list(&unless_pays.effects);
+    // The consequence continues the leading "For each ..." clause.
+    let consequence = lowercase_first(describe_effect_list(&unless_pays.effects).trim_start());
     let payment = describe_total_cost_payment(&unless_pays.cost);
     let payment_action = if let Some([cost]) = unless_pays.cost.as_all()
         && let Some(effect) = cost.effect_ref()
@@ -593,11 +594,11 @@ pub(crate) fn describe_for_players_damage_and_controlled_damage(
         // A shared dynamic amount keeps its "where X is" tail (Impending Flux).
         if let (amount, Some(where_x)) = describe_damage_amount_clause(&deal_player.amount) {
             return Some(format!(
-                "Deal {amount} to each {each_player} and {objects}, where X is {where_x}"
+                "{} {amount} to each {each_player} and {objects}, where X is {where_x}", crate::compiled_text::render_effects::deal_lead()
             ));
         }
         return Some(format!(
-            "Deal {} damage to each {} and {}",
+            "{} {} damage to each {} and {}", crate::compiled_text::render_effects::deal_lead(),
             describe_value(&deal_player.amount),
             each_player,
             objects
@@ -635,14 +636,14 @@ pub(crate) fn describe_for_players_damage_and_controlled_damage(
         && for_each.filter.card_types == vec![CardType::Creature]
     {
         return Some(format!(
-            "Deal {} damage to each player and each other creature",
+            "{} {} damage to each player and each other creature", crate::compiled_text::render_effects::deal_lead(),
             describe_value(&deal_player.amount)
         ));
     }
     let player_filter_text = describe_for_each_player_filter(&for_players.filter);
     let each_player = strip_leading_article(&player_filter_text);
     Some(format!(
-        "Deal {} damage to each {} and {}",
+        "{} {} damage to each {} and {}", crate::compiled_text::render_effects::deal_lead(),
         describe_value(&deal_player.amount),
         each_player,
         objects
@@ -926,6 +927,16 @@ pub(super) fn describe_for_players_shuffle_reveal_permanents_put_rest_bottom(
     Some(result)
 }
 
+/// The kicked source a kick count names: the card's own name where Oracle
+/// printed it ("each time Spell Contortion was kicked"), else "this spell".
+pub(crate) fn describe_kick_count_source(count: &Value) -> String {
+    if count.has_surface_hint(ironsmith_core::ValueSurfaceHint::NamedSourceReference) {
+        crate::compiled_text::source_card_name_surface()
+    } else {
+        "this spell".to_string()
+    }
+}
+
 pub(crate) fn describe_draw_for_each(draw: &crate::effects::DrawCardsEffect) -> Option<String> {
     // An instruction of yours whose subject is implied reads in the
     // imperative ("If you would gain life, draw that many cards instead").
@@ -965,6 +976,12 @@ pub(crate) fn describe_draw_for_each(draw: &crate::effects::DrawCardsEffect) -> 
     }
     if let Some(dynamic_for_each) = describe_draw_count_for_each_phrase(&draw.count) {
         return Some(format!("{lead} {dynamic_for_each}"));
+    }
+    if matches!(draw.count.unhinted(), Value::KickCount) {
+        return Some(format!(
+            "{lead} a card for each time {} was kicked",
+            describe_kick_count_source(&draw.count)
+        ));
     }
     match &draw.count {
         Value::SourcePower => Some(format!("{lead} cards equal to its power")),
@@ -1551,8 +1568,15 @@ pub(crate) fn describe_create_for_each_count(value: &Value) -> Option<String> {
             if *include_source_noun {
                 source.push_str(" source");
             }
+            // "for each mana from a Treasure that was spent to cast this
+            // spell" (Spoils of the Hunt): the authored relative clause.
+            let relative = if value.has_surface_hint(ValueSurfaceHint::ThatWasSpent) {
+                "that was "
+            } else {
+                ""
+            };
             Some(format!(
-                "mana from {} spent to cast {}",
+                "mana from {} {relative}spent to cast {}",
                 with_indefinite_article(&source),
                 reference.text()
             ))
@@ -2388,13 +2412,42 @@ pub(super) fn describe_runtime_choice_where_clause(
     Some(format!(", where X is {}", describe_value(count_value)))
 }
 
-fn contextualize_choice_count_basis(basis: String, chooser: &PlayerFilter) -> String {
-    if matches!(chooser, PlayerFilter::IteratedPlayer | PlayerFilter::Active) {
-        basis
-            .replace("that player's", "their")
-            .replace("that player", "they")
-    } else {
-        basis
+/// The exact count of a bare choice from an earlier revealed or looked-at
+/// set, as the words that quantify it ("two" in "two of those cards").
+fn bare_prior_set_choice_count(choose: &crate::effects::ChooseObjectsEffect) -> Option<String> {
+    let exact = choose_exact_count(choose).filter(|exact| *exact >= 1)?;
+    let [constraint] = choose.filter.tagged_constraints.as_slice() else {
+        return None;
+    };
+    if constraint.relation != crate::filter::TaggedOpbjectRelation::IsTaggedObject
+        || !(crate::cards::is_sentence_helper_tag(constraint.tag.as_str(), "revealed")
+            || crate::cards::is_sentence_helper_tag(constraint.tag.as_str(), "looked"))
+    {
+        return None;
+    }
+    let mut bare = choose.filter.clone();
+    bare.tagged_constraints.clear();
+    bare.zone = None;
+    bare.owner = None;
+    bare.controller = None;
+    bare.union_surface = Default::default();
+    bare.set_explicit_card_noun(false);
+    (bare == crate::target::ObjectFilter::default())
+        .then(|| number_word(exact as i32).unwrap_or_else(|| exact.to_string()))
+}
+
+/// The for-each basis of a choice count, read from the chooser's side: "that
+/// player chooses a permanent for each card in their graveyard" (Mist of
+/// Stagnation).
+fn describe_choice_count_basis(count_value: &Value, chooser: &PlayerFilter) -> Option<String> {
+    match chooser {
+        PlayerFilter::IteratedPlayer => {
+            with_iterated_player_as_subject(|| describe_create_for_each_count(count_value))
+        }
+        PlayerFilter::Active => {
+            with_subject_player(chooser, || describe_create_for_each_count(count_value))
+        }
+        _ => describe_create_for_each_count(count_value),
     }
 }
 
@@ -2441,6 +2494,25 @@ pub(super) fn describe_revealed_keyword_choice_selection(
 }
 
 pub(crate) fn describe_choose_selection(choose: &crate::effects::ChooseObjectsEffect) -> String {
+    let selection = describe_choose_selection_inner(choose);
+    // "search your library, graveyard, and/or outside the game for an
+    // instant or sorcery card you own" (Invasion of Arcavios): a card from
+    // outside the game is not implicitly yours, so the owner stays authored.
+    if choose.is_search
+        && choose.filter.owner == Some(PlayerFilter::You)
+        && (choose.zone == Some(Zone::OutsideGame)
+            || choose.additional_zones.contains(&Zone::OutsideGame))
+        && !selection.contains(" you own")
+    {
+        return match selection.split_once(" with ") {
+            Some((noun, qualifier)) => format!("{noun} you own with {qualifier}"),
+            None => format!("{selection} you own"),
+        };
+    }
+    selection
+}
+
+fn describe_choose_selection_inner(choose: &crate::effects::ChooseObjectsEffect) -> String {
     if choose
         .count_value
         .as_ref()
@@ -2492,24 +2564,7 @@ pub(crate) fn describe_choose_selection(choose: &crate::effects::ChooseObjectsEf
     // A bare choice from an earlier revealed/looked set back-references it
     // ("You choose two of those cards" — Bamboozle), not the tag surface
     // ("two permanents revealed this way").
-    if let Some(exact) = choose_exact_count(choose)
-        && exact >= 1
-        && let [constraint] = choose.filter.tagged_constraints.as_slice()
-        && constraint.relation == crate::filter::TaggedOpbjectRelation::IsTaggedObject
-        && (crate::cards::is_sentence_helper_tag(constraint.tag.as_str(), "revealed")
-            || crate::cards::is_sentence_helper_tag(constraint.tag.as_str(), "looked"))
-        && {
-            let mut bare = choose.filter.clone();
-            bare.tagged_constraints.clear();
-            bare.zone = None;
-            bare.owner = None;
-            bare.controller = None;
-            bare.union_surface = Default::default();
-            bare.set_explicit_card_noun(false);
-            bare == crate::target::ObjectFilter::default()
-        }
-    {
-        let count_text = number_word(exact as i32).unwrap_or_else(|| exact.to_string());
+    if let Some(count_text) = bare_prior_set_choice_count(choose) {
         return format!("{count_text} of those cards");
     }
     // "you choose a card of that color from it" (Addle): one card of the
@@ -2574,23 +2629,35 @@ pub(crate) fn describe_choose_selection(choose: &crate::effects::ChooseObjectsEf
                 | Value::LeastManaValue(_)
         )
     });
-    let filter_text = described_filter
-        .zone
-        .or(choose.zone)
-        .filter(|zone| is_nonbattlefield_card_zone(*zone))
-        .map_or_else(
-            || described_filter.description(),
-            |zone| describe_nonbattlefield_card_filter_without_zone(&described_filter, zone),
-        );
+    let render_filter = || {
+        described_filter
+            .zone
+            .or(choose.zone)
+            .filter(|zone| is_nonbattlefield_card_zone(*zone))
+            .map_or_else(
+                || described_filter.description(),
+                |zone| describe_nonbattlefield_card_filter_without_zone(&described_filter, zone),
+            )
+    };
+    // "exiles a creature or planeswalker they control with the greatest mana
+    // value among creatures and planeswalkers they control" (Blot Out): the
+    // chooser is the subject of the extremum clause. Under a per-player loop
+    // ("for each opponent, choose a creature they control with the greatest
+    // power among creatures they control", Highcliff Felidar) the iterated
+    // player is referred to by pronoun.
+    let filter_text = if has_extremum {
+        ironsmith_core::filter_model::with_iterated_player_pronoun(|| {
+            ironsmith_core::filter_model::with_clause_subject_player(&choose.chooser, render_filter)
+        })
+    } else {
+        render_filter()
+    };
     let mut card_desc = filter_text
         .split(" in ")
         .next()
         .unwrap_or(filter_text.as_str())
         .trim()
         .to_string();
-    if has_extremum {
-        card_desc = card_desc.replace("that player controls", "they control");
-    }
     let explicit_owner_needed = !choose.additional_zones.is_empty()
         && choose.filter.owner == Some(PlayerFilter::You)
         && card_desc.starts_with("your ");
@@ -2691,9 +2758,8 @@ pub(crate) fn describe_choose_selection(choose: &crate::effects::ChooseObjectsEf
         && !choose.count.is_random()
         && let Some(count_value) = choose.count_value.as_ref()
         && count_value.has_surface_hint(ValueSurfaceHint::ForEach)
-        && let Some(basis) = describe_create_for_each_count(count_value)
+        && let Some(basis) = describe_choice_count_basis(count_value, &choose.chooser)
     {
-        let basis = contextualize_choice_count_basis(basis, &choose.chooser);
         let mut selection = with_indefinite_article(&card_desc);
         if distinct_names_suffix {
             selection.push_str(" with a different name");
@@ -3119,7 +3185,12 @@ pub(crate) fn describe_choose_then_exile(
                 && crate::cards::is_sentence_helper_tag(constraint.tag.as_str(), "looked")
         })
     {
-        let chosen = describe_choose_selection(choose).replace(" of those cards", " of them");
+        // The pronoun refers back to the set just looked at: "look at the top
+        // two cards ..., then exile one of them" (Thoughtpicker Witch).
+        let chosen = bare_prior_set_choice_count(choose).map_or_else(
+            || describe_choose_selection(choose),
+            |count_text| format!("{count_text} of them"),
+        );
         if chosen.ends_with(" of them") {
             return Some(format!("exile {chosen}{face_state_suffix}"));
         }
@@ -3129,6 +3200,11 @@ pub(crate) fn describe_choose_then_exile(
     // card at random from their hand", not "from that player's hand".
     let owner_text = if *owner == choose.chooser && choose.chooser != PlayerFilter::You {
         "their".to_string()
+    } else if *owner == PlayerFilter::You && choose.chooser == PlayerFilter::You {
+        // A cost paid by another player names that payer's own zones
+        // ("Its controller may exile three cards from their graveyard",
+        // Lost in Thought).
+        ironsmith_core::filter_model::payer_possessive().to_string()
     } else {
         describe_possessive_player_filter(owner)
     };
@@ -4213,6 +4289,34 @@ fn moves_all_objects(rendered: &str) -> bool {
         .any(|prefix| head.starts_with(prefix))
 }
 
+/// Whether conditional entry counters make the return distributive ("return
+/// each of them to the battlefield under its owner's control. Each of them
+/// enters with ...", Semester's End): two or more object-conditioned
+/// "each of them enters" arms.
+pub(super) fn entry_counters_return_each_of_them(
+    counters: &[ironsmith_core::BattlefieldEntryCounterSpec],
+) -> bool {
+    let mut index = 0usize;
+    while index < counters.len() {
+        let counter = &counters[index];
+        if counter.surface != ironsmith_core::BattlefieldEntryCounterSurface::EachOfThemEnters
+            || counter.object_filter.is_none()
+        {
+            index += 1;
+            continue;
+        }
+        let run = counters[index..]
+            .iter()
+            .take_while(|other| other.surface == counter.surface && other.object_filter.is_some())
+            .count();
+        if run >= 2 {
+            return true;
+        }
+        index += run;
+    }
+    false
+}
+
 pub(super) fn append_battlefield_entry_counter_surface(
     base: String,
     counters: &[ironsmith_core::BattlefieldEntryCounterSpec],
@@ -4250,11 +4354,6 @@ pub(super) fn append_battlefield_entry_counter_surface(
                     None
                 };
                 if let Some((verb, destination, suffix)) = each_return_surface {
-                    let suffix = suffix.replacen(
-                        "under their owners' control",
-                        "under its owner's control",
-                        1,
-                    );
                     rendered = format!("{verb} each of them {destination} the battlefield{suffix}");
                 }
                 rendered.push_str(if plural { ". Each of them enters with " } else { ". It enters with " });

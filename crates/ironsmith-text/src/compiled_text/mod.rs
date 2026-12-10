@@ -12,6 +12,275 @@ use crate::types::{Subtype, Supertype};
 use crate::{CardDefinition, CardType, Effect, ManaSymbol, TagKey, Zone};
 
 mod ast_render;
+
+pub(crate) use ironsmith_core::filter_model::with_source_bound_subject;
+
+thread_local! {
+    static SHARED_TURN_DURATION: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static SHARED_HALF_ROUNDING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static TURN_START_STATED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static LIST_CLOSING_THEN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static PLURAL_RETURNED_SET: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static FREE_CAST_ZONE_IMPLIED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static LOOKED_PARTITION_JOINED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Whether a look-then-partition reads as one comma-then sentence ("look at
+/// the top three cards of your library, then put one of those cards into
+/// your hand and the rest ...", Court Hussar).
+pub(crate) fn looked_partition_is_joined() -> bool {
+    LOOKED_PARTITION_JOINED.with(std::cell::Cell::get)
+}
+
+/// Run `render` with a look-then-partition joined by ", then".
+pub(crate) fn with_looked_partition_joined<R>(render: impl FnOnce() -> R) -> R {
+    with_flag(&LOOKED_PARTITION_JOINED, render)
+}
+
+/// Whether a hand-size condition sits after one that already said "at the
+/// beginning of this turn" (Mindstorm Crown's "If you had a card in hand").
+pub(crate) fn turn_start_is_stated() -> bool {
+    TURN_START_STATED.with(std::cell::Cell::get)
+}
+
+/// Run `render` with the turn-start frame already stated.
+pub(crate) fn with_turn_start_stated<R>(render: impl FnOnce() -> R) -> R {
+    with_flag(&TURN_START_STATED, render)
+}
+
+/// Whether the list being rendered is closed by a later ", then" ("look at
+/// the top two cards of your library, put them back in any order, then
+/// choose land or nonland"), so its own steps don't open with "then".
+pub(crate) fn list_closes_with_then() -> bool {
+    LIST_CLOSING_THEN.with(std::cell::Cell::get)
+}
+
+/// Run `render` as the head of a list a later ", then" closes.
+pub(crate) fn with_list_closing_then<R>(render: impl FnOnce() -> R) -> R {
+    with_flag(&LIST_CLOSING_THEN, render)
+}
+
+/// Whether a returned "those cards" set reads its owner in the plural
+/// ("under their owner's control", Lae'zel's Acrobatics).
+pub(crate) fn returned_set_is_plural() -> bool {
+    PLURAL_RETURNED_SET.with(std::cell::Cell::get)
+}
+
+/// Run `render` with returned sets read in the plural.
+pub(crate) fn with_plural_returned_set<R>(render: impl FnOnce() -> R) -> R {
+    with_flag(&PLURAL_RETURNED_SET, render)
+}
+
+/// Whether a free cast's zone is implied by the permission it follows ("may
+/// cast those exiled cards ... without paying their mana costs").
+pub(crate) fn free_cast_zone_is_implied() -> bool {
+    FREE_CAST_ZONE_IMPLIED.with(std::cell::Cell::get)
+}
+
+/// Run `render` with the free cast's zone implied.
+pub(crate) fn with_free_cast_zone_implied<R>(render: impl FnOnce() -> R) -> R {
+    with_flag(&FREE_CAST_ZONE_IMPLIED, render)
+}
+
+fn with_flag<R>(
+    flag: &'static std::thread::LocalKey<std::cell::Cell<bool>>,
+    render: impl FnOnce() -> R,
+) -> R {
+    struct Restore(&'static std::thread::LocalKey<std::cell::Cell<bool>>, bool);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            self.0.with(|cell| cell.set(self.1));
+        }
+    }
+    let _restore = Restore(flag, flag.with(|cell| cell.replace(true)));
+    render()
+}
+
+/// Whether the clause being rendered sits under a duration its sequence
+/// already stated ("Until end of turn, target creature ... and can attack as
+/// though it didn't have defender"), so it doesn't repeat "this turn".
+pub(crate) fn turn_duration_is_shared() -> bool {
+    SHARED_TURN_DURATION.with(std::cell::Cell::get)
+}
+
+/// Run `render` under a sequence-level "until end of turn".
+pub(crate) fn with_shared_turn_duration<R>(render: impl FnOnce() -> R) -> R {
+    with_flag(&SHARED_TURN_DURATION, render)
+}
+
+/// Whether halved amounts share one trailing rounding sentence ("you gain
+/// half X life and draw half X cards. Round down each time"), so each half
+/// omits its own ", rounded down".
+pub(crate) fn half_rounding_is_shared() -> bool {
+    SHARED_HALF_ROUNDING.with(std::cell::Cell::get)
+}
+
+/// Run `render` with halved amounts deferring to a shared rounding sentence.
+pub(crate) fn with_shared_half_rounding<R>(render: impl FnOnce() -> R) -> R {
+    with_flag(&SHARED_HALF_ROUNDING, render)
+}
+
+thread_local! {
+    static LINKED_EXILE_SOURCE_AS_IT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// The rendered card's own kind ("this creature", "this Vehicle").
+    static CARD_SELF_SUBJECT: std::cell::Cell<Option<&'static str>> = const { std::cell::Cell::new(None) };
+}
+
+/// Restores the previous card self-subject (see [`install_card_self_subject`]).
+pub(crate) struct CardSelfSubjectScope(Option<&'static str>);
+
+impl Drop for CardSelfSubjectScope {
+    fn drop(&mut self) {
+        CARD_SELF_SUBJECT.with(|cell| cell.set(self.0));
+    }
+}
+
+/// While the returned scope lives, the card being rendered names itself by
+/// its kind; an ability it grants itself quotes that self-reference.
+pub(crate) fn install_card_self_subject(def: &CardDefinition) -> CardSelfSubjectScope {
+    let subject = render_effects::subject_for_card(&def.card);
+    CardSelfSubjectScope(CARD_SELF_SUBJECT.with(|cell| cell.replace(Some(subject))))
+}
+
+/// The rendered card's own kind ("this Vehicle"), when known.
+pub(crate) fn card_self_subject() -> Option<&'static str> {
+    CARD_SELF_SUBJECT.with(std::cell::Cell::get)
+}
+
+/// Whether cards exiled with the source name it as "it" ("As this creature
+/// transforms into Olag, ... the number of creature cards exiled with it").
+pub(crate) fn linked_exile_source_reads_as_it() -> bool {
+    LINKED_EXILE_SOURCE_AS_IT.with(std::cell::Cell::get)
+}
+
+/// Run `render` with the linked-exile source named "it".
+pub(crate) fn with_linked_exile_source_as_it<R>(render: impl FnOnce() -> R) -> R {
+    with_flag(&LINKED_EXILE_SOURCE_AS_IT, render)
+}
+
+thread_local! {
+    static NAMED_REFERENCES: std::cell::RefCell<Vec<(ChooseSpec, String)>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+thread_local! {
+    static EFFECT_NAMED_REFERENCE: std::cell::RefCell<Option<(Effect, ChooseSpec, String)>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Run `render` with `spec` described as `phrase` only while an effect equal
+/// to `effect` renders (see [`named_reference_phrase`]); `None` adds nothing.
+pub(crate) fn with_effect_named_reference<R>(
+    reference: Option<(&Effect, ChooseSpec, String)>,
+    render: impl FnOnce() -> R,
+) -> R {
+    let Some((effect, spec, phrase)) = reference else {
+        return render();
+    };
+    let previous =
+        EFFECT_NAMED_REFERENCE.with(|cell| cell.replace(Some((effect.clone(), spec, phrase))));
+    let rendered = render();
+    EFFECT_NAMED_REFERENCE.with(|cell| *cell.borrow_mut() = previous);
+    rendered
+}
+
+/// The reference [`with_effect_named_reference`] installed for `effect`.
+pub(crate) fn effect_named_reference(effect: &Effect) -> Option<(ChooseSpec, String)> {
+    EFFECT_NAMED_REFERENCE.with(|cell| {
+        cell.borrow()
+            .as_ref()
+            .filter(|(installed, _, _)| installed == effect)
+            .map(|(_, spec, phrase)| (spec.clone(), phrase.clone()))
+    })
+}
+
+/// The phrase an enclosing render gave for exactly `spec`: a trigger's own
+/// name for its tagged participant ("each creature blocking it", "the
+/// attacking creature"), or a declared choice read back ("one of those
+/// creatures", "target creature card ... of an opponent's choice").
+pub(crate) fn named_reference_phrase(spec: &ChooseSpec) -> Option<String> {
+    NAMED_REFERENCES.with(|cell| {
+        cell.borrow()
+            .iter()
+            .rev()
+            .find(|(key, _)| key.base() == spec.base())
+            .map(|(_, phrase)| phrase.clone())
+    })
+}
+
+/// Run `render` with `spec` described as `phrase` (see
+/// [`named_reference_phrase`]); `None` adds nothing.
+pub(crate) fn with_named_reference<R>(
+    reference: Option<(ChooseSpec, String)>,
+    render: impl FnOnce() -> R,
+) -> R {
+    let Some(reference) = reference else {
+        return render();
+    };
+    struct Pop;
+    impl Drop for Pop {
+        fn drop(&mut self) {
+            NAMED_REFERENCES.with(|cell| {
+                cell.borrow_mut().pop();
+            });
+        }
+    }
+    NAMED_REFERENCES.with(|cell| cell.borrow_mut().push(reference));
+    let _pop = Pop;
+    render()
+}
+
+/// Run `render` with no enclosing named references: a declaration renders
+/// the choice it makes, not the read-back of it ("Choose any target", not
+/// "Choose that permanent or player").
+pub(crate) fn without_named_references<R>(render: impl FnOnce() -> R) -> R {
+    struct Restore(Vec<(ChooseSpec, String)>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            let saved = std::mem::take(&mut self.0);
+            NAMED_REFERENCES.with(|cell| *cell.borrow_mut() = saved);
+        }
+    }
+    let _restore = Restore(NAMED_REFERENCES.with(|cell| std::mem::take(&mut *cell.borrow_mut())));
+    render()
+}
+
+thread_local! {
+    static CAST_POOL_SPELLS: std::cell::RefCell<Option<String>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// The spells a cast pool's "spells from among those cards" names, when the
+/// free-cast rider restricts them ("noncreature spells", Narset).
+pub(crate) fn cast_pool_spells() -> Option<String> {
+    CAST_POOL_SPELLS.with(|cell| cell.borrow().clone())
+}
+
+/// Run `render` with the cast pool's spells named `spells`.
+pub(crate) fn with_cast_pool_spells<R>(spells: &str, render: impl FnOnce() -> R) -> R {
+    let previous = CAST_POOL_SPELLS.with(|cell| cell.replace(Some(spells.to_string())));
+    let result = render();
+    CAST_POOL_SPELLS.with(|cell| *cell.borrow_mut() = previous);
+    result
+}
+
+/// A source-bound reference written with the literal `generic` placeholder:
+/// the bound trigger subject when one is in scope.
+pub(crate) fn source_bound_reference(generic: &str) -> String {
+    ironsmith_core::filter_model::source_bound_subject().unwrap_or_else(|| generic.to_string())
+}
+
+/// A source-bound reference written with [`this_src`]: an installed card
+/// self-reference wins, else the bound trigger subject.
+///
+/// [`this_src`]: ironsmith_core::filter_model::this_src
+pub(crate) fn source_bound_this_src() -> String {
+    if ironsmith_core::filter_model::source_self_reference_installed() {
+        ironsmith_core::filter_model::this_src().to_string()
+    } else {
+        source_bound_reference("this source")
+    }
+}
 mod debug_safe;
 mod literal_search;
 mod merge_passes;
@@ -114,12 +383,14 @@ pub(super) const SOURCE_CARD_NAME_SURFACE: &str = "__compiled_source_card_name__
 /// The source's own name as a structural renderer emits it: the audited
 /// card's name while its semantic audit renders, else the marker the
 /// card-level renderer resolves.
+
 pub(super) fn source_card_name_surface() -> String {
     normalize_common::audit_card_name().unwrap_or_else(|| SOURCE_CARD_NAME_SURFACE.to_string())
 }
 
 fn debug_compiled_surface_lines(def: &CardDefinition) -> Vec<String> {
     let _linked_exile = render_effects::install_source_linked_exile_scope(def);
+    let _card_self = install_card_self_subject(def);
     // An instant or sorcery names itself after "the player who cast"
     // ("the player who cast Hellish Rebuke"); the name placeholder is
     // substituted below.
@@ -151,11 +422,14 @@ pub fn debug_compiled_lines(def: &CardDefinition) -> Vec<String> {
 /// explicit `⟦unverified …⟧` marker. Use this, not `compiled_text_lines`, to
 /// check what a compiled model means.
 pub fn semantic_audit_lines(def: &CardDefinition) -> Vec<String> {
-    normalize_common::with_audit_card_name(&def.card.name, || semantic_audit_lines_inner(def))
+    normalize_common::with_audit_card_name(&def.card.name, || {
+        ast_render::with_card_reference_scopes(def, || semantic_audit_lines_inner(def))
+    })
 }
 
 fn semantic_audit_lines_inner(def: &CardDefinition) -> Vec<String> {
     let _linked_exile = render_effects::install_source_linked_exile_scope(def);
+    let _card_self = install_card_self_subject(def);
     ironsmith_core::semantic_audit::with_semantic_audit_describing(
         |condition| describe_condition(condition),
         |value| {
@@ -289,11 +563,17 @@ fn semantic_audit_lines_inner(def: &CardDefinition) -> Vec<String> {
                         .or_else(|| audit_each_toughness_damage_and_defender_attack_pair(members))
                         .or_else(|| describe_source_line_attached_attacking_split_count_anthem_group(members))
                         .or_else(|| audit_attached_subtype_base_pt_restriction_loss_group(def, members))
+                        .or_else(|| audit_attached_anthem_grants_and_subtypes_group(members))
                         .or_else(|| audit_must_be_blocked_by_exactly_one_pair(members, subject_for_card(&def.card)))
                         .or_else(|| audit_graveyard_cast_with_cost_increase_pair(def, members))
                         .or_else(|| audit_source_conditional_protection_pair(def, members))
                         .or_else(|| audit_conditional_self_subtype_base_pt_restriction_group(def, members))
+                        .or_else(|| audit_conditional_source_animation_with_grants(members, subject_for_card(&def.card)))
                         .or_else(|| audit_opponent_choice_x_definition_pair(members))
+                        .or_else(|| audit_single_entry_counter_kinds_group(
+                            members, subject_for_card(&def.card)))
+                        .or_else(|| ast_render::describe_source_line_source_state_anthem_grant_group(
+                            members, subject_for_card(&def.card)))
                         .or_else(|| audit_removed_draft_keyword_ladder_group(def, members))
                         .or_else(|| audit_conditional_attach_keyword_control_guard_group(def, members))
                         .or_else(|| describe_source_line_conditioned_object_protection_group(members))
@@ -349,6 +629,7 @@ fn semantic_audit_lines_inner(def: &CardDefinition) -> Vec<String> {
                     let mut row = single.clone();
                     row.ability_labels = vec![String::new(); row_abilities.len()];
                     row.abilities = row_abilities;
+                    sticker_row_self_noun_card(&mut row, static_ability.ticket_ability_sticker_self_noun());
                     let body = semantic_audit_lines(&row)
                         .into_iter()
                         .map(|line| line.trim().to_string())
@@ -666,7 +947,6 @@ fn semantic_audit_lines_inner(def: &CardDefinition) -> Vec<String> {
             .map(audit_for_each_revealed_quality)
             .map(audit_follow_up_mana_spent)
             .map(audit_keyword_dash_cost_sentence)
-            .map(audit_quoted_keyword_grants)
             .map(|line| audit_residual_d_rephrasings::audit_residual_d_line(line))
             // A granted ability names the permanent that grants it by that
             // permanent's name ("Return Trusty Boomerang to its owner's hand").
@@ -786,12 +1066,22 @@ fn audit_cast_and_play_lands_ban_pair(
 }
 
 fn audit_single_static_reading(def: &CardDefinition, ability: &Ability) -> Option<String> {
+    audit_single_static_reading_ending(def, ability).map(|(line, _)| line)
+}
+
+/// [`audit_single_static_reading`] and how the reading ends: a granted
+/// ability's closed quote that ends the sentence needs no period of its own.
+fn audit_single_static_reading_ending(
+    def: &CardDefinition,
+    ability: &Ability,
+) -> Option<(String, ironsmith_core::sentence_punctuation::SentenceEnding)> {
+    use ironsmith_core::sentence_punctuation::SentenceEnding;
     let AbilityKind::Static(static_ability) = &ability.kind else {
         return None;
     };
     let model = static_ability.compiled_model()?;
-    if let Some(line) = audit_readings::audit_payload_reading(model) {
-        return Some(line);
+    if let Some(reading) = audit_readings::audit_payload_reading_ending(model) {
+        return Some(reading);
     }
     if let ironsmith_core::StaticAbilityPayload::RuleRestriction {
         restriction,
@@ -800,9 +1090,9 @@ fn audit_single_static_reading(def: &CardDefinition, ability: &Ability) -> Optio
     } = &model.payload
     {
         if let Some(pair) = audit_cast_and_play_lands_ban_pair(restriction, additional_restrictions) {
-            return Some(pair);
+            return Some((pair, SentenceEnding::Open));
         }
-        return Some(
+        return Some((
             std::iter::once(restriction)
                 .chain(additional_restrictions)
                 .map(|restriction| {
@@ -811,11 +1101,12 @@ fn audit_single_static_reading(def: &CardDefinition, ability: &Ability) -> Optio
                 })
                 .collect::<Vec<_>>()
                 .join(" and "),
-        );
+            SentenceEnding::Open,
+        ));
     }
-    let line = static_ability.display();
+    let (line, ending) = static_ability.display_with_ending();
     let line = line.trim().trim_end_matches('.');
-    (!line.is_empty()).then(|| line.to_string())
+    (!line.is_empty()).then(|| (line.to_string(), ending))
 }
 
 /// A printed line lowered into several statics with one shared subject
@@ -853,12 +1144,13 @@ fn audit_join_source_line_static_members(def: &CardDefinition, members: &[Abilit
     let readings = members
         .iter()
         .map(|member| {
-            let line = audit_single_static_reading(def, member)?;
-            let line = format!("{}.", capitalize_first(line.trim().trim_end_matches('.')));
+            let (line, ending) = audit_single_static_reading_ending(def, member)?;
+            let line = ironsmith_core::sentence_punctuation::close_sentence_ending(&capitalize_first(line.trim()), ending);
             Some(audit_static_subject_surface(&line, subject, attached.as_deref()))
         })
         .collect::<Option<Vec<_>>>()?;
     if let Some(text) = audit_attached_type_with_granted_ability_and_loss(members, &readings)
+        .or_else(|| audit_loss_retype_base_pt_grant_and_name(members, &readings))
         .or_else(|| audit_source_and_set_shared_grant(members, &readings))
         .or_else(|| audit_otherwise_conditional_pair(members, &readings))
         .or_else(|| audit_restriction_then_loss_and_grant(members, &readings))
@@ -1221,8 +1513,10 @@ fn audit_also_follow_up_r5a(line: String) -> String {
             }
             let earlier = format!(" {}", sentences[..index].join(". "));
             let verb = words[verb_at];
+            // A trigger condition ("Whenever Oros deals combat damage to a
+            // player") is not an earlier damage instruction.
             let repeats = if verb.starts_with("deal") {
-                earlier.contains(" deals ")
+                earlier.matches(" deals ").count() > earlier.matches(" deals combat damage ").count()
             } else {
                 [" gets ", " gains ", " get ", " gain "].iter().any(|form| earlier.contains(form))
             };
@@ -1409,32 +1703,6 @@ fn audit_for_each_revealed_quality(line: String) -> String {
         "{}For each {quality} card revealed this way, {rest}",
         &line[..start]
     )
-}
-
-/// A granted keyword trigger whose whole typed expansion is quoted reads as
-/// the keyword: evolve (CR 702.100a), exploit (CR 702.110a).
-fn audit_quoted_keyword_grants(line: String) -> String {
-    const EVOLVE: &str = "\"Whenever a creature you control enters, if that creature's power is greater than this creature's power and/or that creature's toughness is greater than this creature's toughness, evolve.\"";
-    const EXPLOIT: [&str; 2] = [
-        "\"When this creature enters, you may sacrifice a creature. If you do,.\"",
-        "\"When this creature enters, you may sacrifice a creature.\"",
-    ];
-    let mut line = line;
-    for verb in [" has ", " have "] {
-        for (quoted, keyword) in std::iter::once((EVOLVE, "evolve")).chain(EXPLOIT.map(|text| (text, "exploit"))) {
-            let from = format!("{verb}{quoted}");
-            if line.contains(&from) {
-                line = line.replace(&from, &format!("{verb}{keyword}"));
-                if line.ends_with("..") {
-                    line.pop();
-                }
-                if !line.ends_with('.') {
-                    line.push('.');
-                }
-            }
-        }
-    }
-    line
 }
 
 /// A quoted grant gated on a condition reads with the condition first, as
@@ -1691,17 +1959,6 @@ fn audit_residual_e_line_surfaces(line: String, def: &CardDefinition) -> String 
             Some(rest) => format!("As long as this Vehicle {rest}, it's an artifact creature."),
             None => format!("As long as {condition}, this Vehicle is an artifact creature."),
         };
-    }
-    // Flesh Duplicate: the vanishing expansion granted by a copy exception
-    // is the keyword itself (CR 702.63a).
-    if let Some((head, rest)) = line.split_once(", except it has enters with ")
-        && let Some((count, rest)) = rest.split_once(
-            " time counters on it and \"At the beginning of your upkeep, if this creature has a time counter on it, remove a time counter from each this creature\" and \"When the last time counter is removed from this creature, sacrifice this creature.\"",
-        )
-        && rest == "; abilities only if it copies creature without vanishing."
-        && let Some(count) = audit_count_word(count)
-    {
-        line = format!("{head}, except it has vanishing {count} if that creature doesn't have vanishing.");
     }
     // "except it enters with a shield counter on it if you control that
     // creature" (Undercover Operative): the copied creature is the one you
@@ -3239,9 +3496,7 @@ fn collapse_audit_keyword_expansions(lines: Vec<String>) -> Vec<String> {
 /// Pure re-phrasings of static and spell rule readings into the wording
 /// Oracle prints for the same rule.
 fn audit_static_rule_rephrasings(line: &str) -> String {
-    let mut line = line
-        // The creature an Aura is attached to is "enchanted creature".
-        .replace(" target creature with this Aura attached to it ", " target enchanted creature ");
+    let mut line = line.to_string();
     // A granted keyword reads in lowercase mid-sentence: "has hexproof",
     // "has hexproof and can't be blocked" (Tromokratis, Cloak of Mists).
     for keyword in [
@@ -3778,11 +4033,6 @@ fn audit_static_rule_rephrasings_late(mut line: String) -> String {
         let holder = if holder == "you control" { "you control" } else { "your opponents control" };
         line = format!("Creatures {holder} can't have {kind} counters put on them.");
     }
-    // Two grants to the attached object joined on a split subject: "The
-    // object this is attached to has flying and hexproof." (Cloudform,
-    // Lightform)
-    if line.starts_with("The object this is attached to has ") && !line.contains('"') {
-    }
     // "Activated abilities of sources with the chosen name can't be
     // activated" (Phyrexian Revoker, Pithing Needle): the name chosen as
     // the permanent entered.
@@ -4143,24 +4393,6 @@ fn audit_cast_and_activate_restrictions(lines: Vec<String>) -> Vec<String> {
                 continue;
             }
         }
-        // "Nonartifact creatures get +2/+2 as long as they all share a color"
-        // (Common Cause): no subject object lacks some one color.
-        let share_a_color = line.split_once(" as long as there are 0 ").and_then(|(head, condition)| {
-            let subject = head.split(" get").next().unwrap_or("").to_ascii_lowercase();
-            let (qualifier, noun) = subject.rsplit_once(' ').unwrap_or(("", subject.as_str()));
-            let lead = if qualifier.is_empty() { String::new() } else { format!("{qualifier} ") };
-            let expected = ["white", "blue", "black", "red", "green"]
-                .iter()
-                .map(|color| format!("{lead}non{color} {noun} on the battlefield"))
-                .collect::<Vec<_>>()
-                .join(" or there are 0 ");
-            // Stacked negations may read comma-separated ("nonartifact,
-            // nonwhite creatures"); the comparison is over the words.
-            let condition = condition.replace(", non", " non");
-            (!noun.is_empty() && condition == format!("{expected}."))
-                .then(|| format!("{head} as long as they all share a color."))
-        });
-        let line = share_a_color.unwrap_or(line);
         // A granted ninjutsu expansion (CR 702.49a) reads as the keyword:
         // "Each creature card in your hand has ninjutsu {2}{U}{B}."
         const NINJUTSU: &str = ", Return an unblocked attacker you control to its owner's hand: Put this card onto the battlefield tapped and attacking. Activate only during combat.\"";
@@ -4184,39 +4416,6 @@ fn audit_cast_and_activate_restrictions(lines: Vec<String>) -> Vec<String> {
                 .then(|| format!("{head} has {keyword}, \"{first},\" and \"{last}"))
         });
         let line = keyword_lead.unwrap_or(line);
-        // "This artifact enters with a +1/+1 counter, a flying counter, and a
-        // shield counter on it." (Agent's Toolkit): one counter per kind.
-        fn single_entry_counter(line: &str) -> Option<(&str, &str)> {
-            let (subject, rest) = line.split_once(" enters with ")?;
-            let counter = rest.strip_suffix(" counter on it.")?;
-            (counter.starts_with("a ") || counter.starts_with("an "))
-                .then_some((subject, counter))
-                .filter(|(_, counter)| counter.split(' ').count() == 2)
-        }
-        if let Some((subject, counter)) = single_entry_counter(&line)
-            && let Some(previous) = out.last_mut()
-            && let Some((before, rest)) = previous.split_once(" enters with ")
-            && before == subject
-            && let Some(listed) = rest.strip_suffix(" counter on it.")
-            && !listed.contains('.')
-        {
-            let listed = listed.replace(" counter and ", " counter, ");
-            let mut counters = listed
-                .split(", ")
-                .map(|part| part.strip_prefix("and ").unwrap_or(part).trim_end_matches(" counter"))
-                .map(str::to_string)
-                .collect::<Vec<_>>();
-            if counters.iter().all(|part| part.starts_with("a ") || part.starts_with("an ")) {
-                counters.push(counter.to_string());
-                let list = match counters.as_slice() {
-                    [first, second] => format!("{first} counter and {second}"),
-                    [init @ .., last] => format!("{} counter, and {last}", init.join(" counter, ")),
-                    [] => String::new(),
-                };
-                *previous = format!("{subject} enters with {list} counter on it.");
-                continue;
-            }
-        }
         if line == "A player other than the active player can't activate abilities."
             && out.last().is_some_and(|previous| previous == "Players can cast spells only during their own turns.")
         {
@@ -4555,11 +4754,6 @@ fn audit_activated_line_rephrasings(line: &str) -> String {
     if line.ends_with(".\".") {
         line.pop();
     }
-    // Only the last quoted ability of a list closes with a period:
-    // `has "A" and "B."`; a quote followed by more of the sentence drops
-    // its own period (`has "..." and is a Cleric`, `has "..." as long as`).
-    line = line.to_string();
-    line = line.replace(".\" and ", "\" and ").replace(".\" as long as ", "\" as long as ");
     // A mana restriction's ability source is the object kind itself:
     // "activate an ability of an Elemental", "activate abilities of
     // artifacts".
@@ -4955,7 +5149,7 @@ fn audit_attached_subject(def: &CardDefinition) -> Option<String> {
 
 /// "This creature has "<ability>" as long as <condition>." leads with its
 /// condition, as every conditional quoted grant prints: "As long as
-/// <condition>, this creature has "<ability>"." A condition about the
+/// <condition>, this creature has "<ability>."" A condition about the
 /// subject itself refers back with "it" (Lavamancer's Skill, Orochi
 /// Merge-Keeper).
 fn audit_quoted_grant_condition_lead(line: &str) -> Option<String> {
@@ -4976,7 +5170,12 @@ fn audit_quoted_grant_condition_lead(line: &str) -> Option<String> {
     } else {
         lower_subject
     };
-    Some(format!("As long as {condition}, {subject_text}{verb}\"{quoted}\"."))
+    // The quote now ends the sentence, so it takes the closing period inside
+    // its closing quotation mark (Lavamancer's Skill).
+    Some(format!(
+        "As long as {condition}, {subject_text}{verb}\"{}\"",
+        ironsmith_core::sentence_punctuation::close_sentence(quoted)
+    ))
 }
 
 /// "Each Wolf and Werewolf you control has haste." -> "Wolves and Werewolves
@@ -5473,10 +5672,8 @@ fn audit_static_subject_surface(line: &str, subject: &str, attached: Option<&str
                     if rest.contains(" and ") || rest.contains(" or ") || rest.contains(" on it") {
                         // "A Wolf and Werewolf you control has haste": a
                         // conjunctive two-kind set reads in the plural
-                        // ("Wolves and Werewolves you control have haste");
-                        // a grant to "a Goblin or Elemental" reaches every
-                        // object of either kind (Caterwauling Boggart).
-                        let kinds = if rest.contains(" and ") { rest.to_string() } else { rest.replacen(" or ", " and ", 1) };
+                        // ("Wolves and Werewolves you control have haste").
+                        let kinds = rest.to_string();
                         match audit_each_conjunctive_grant(&format!("Each {other}{kinds} has x"))
                             .filter(|_| !predicate.starts_with('"'))
                             .and_then(|plural| plural.strip_suffix(" have x").map(str::to_string))
@@ -5667,14 +5864,13 @@ pub fn compiled_text_lines(def: &CardDefinition) -> Vec<String> {
         return sticker_sheet_compiled_text_lines(def);
     }
     let oracle_short = oracle_short_self_name(def);
-    let lines = normalize_ast_surface_lines(debug_compiled_surface_lines(def))
+    let lines = normalize_ast_surface_lines(ast_render::with_card_reference_scopes(def, || {
+        debug_compiled_surface_lines(def)
+    }))
         .into_iter()
-        .map(|line| ast_render::rewrite_eminence_source_zone_surface(def, &line))
-        .map(|line| ast_render::rewrite_commander_tax_life_surface(def, &line))
         .map(|line| {
             substitute_legendary_source_reference(&line, &def.card, "", oracle_short.as_deref())
         })
-        .map(|line| substitute_kicked_draw_source_reference(&line, def))
         .collect();
     let lines = compact_post_substitution_surface_lines(lines)
         .into_iter()
@@ -5816,6 +6012,22 @@ fn collapse_display_keyword_loss_modes(lines: Vec<String>) -> Vec<String> {
         .collect()
 }
 
+/// "this creature gets +4/+0" on an ability-sticker row: the row's abilities
+/// name the permanent the sticker goes on by its authored self-noun, which
+/// the type-less sheet cannot supply; the row renders as that kind of card.
+fn sticker_row_self_noun_card(row: &mut CardDefinition, self_noun: Option<&str>) {
+    let card_type = match self_noun {
+        Some("creature") => CardType::Creature,
+        Some("artifact") => CardType::Artifact,
+        Some("enchantment") => CardType::Enchantment,
+        Some("land") => CardType::Land,
+        _ => return,
+    };
+    if !row.card.card_types.contains(&card_type) {
+        row.card.card_types.push(card_type);
+    }
+}
+
 /// A sticker sheet (CR 123.2) prints one row per sticker: an ability-sticker
 /// row (CR 123.7) is its ticket cost, then the abilities it grants rendered
 /// as their own printed line; every other ability renders alone.
@@ -5835,6 +6047,9 @@ fn sticker_sheet_compiled_text_lines(def: &CardDefinition) -> Vec<String> {
             Some((tickets, abilities)) => {
                 row.ability_labels = vec![String::new(); abilities.len()];
                 row.abilities = abilities;
+                if let AbilityKind::Static(static_ability) = &ability.kind {
+                    sticker_row_self_noun_card(&mut row, static_ability.ticket_ability_sticker_self_noun());
+                }
                 let body = compiled_text_lines(&row)
                     .into_iter()
                     .map(|line| line.trim().to_string())
@@ -7138,40 +7353,6 @@ fn normalize_mass_opponent_controller_surface(line: String) -> String {
     rewritten
 }
 
-fn substitute_kicked_draw_source_reference(line: &str, def: &CardDefinition) -> String {
-    let has_repeatable_kicker = def.optional_costs.iter().any(|cost| {
-        cost.repeatable
-            && matches!(
-                cost.kind,
-                crate::cost::OptionalCostKind::Kicker | crate::cost::OptionalCostKind::Multikicker
-            )
-    });
-    if !has_repeatable_kicker
-        || def.card.name.contains(" // ")
-        || !line
-            .to_ascii_lowercase()
-            .contains("draw a card for each time this spell was kicked")
-    {
-        return line.to_string();
-    }
-
-    let source_name = def
-        .card
-        .name
-        .split(',')
-        .next()
-        .unwrap_or(&def.card.name)
-        .trim();
-    if source_name.is_empty() {
-        return line.to_string();
-    }
-
-    line.replace(
-        "this spell was kicked",
-        &format!("{source_name} was kicked"),
-    )
-}
-
 fn normalize_unprocessed_compiled_line(line: String) -> String {
     let line = normalize_duplicate_optional_subject(&capitalize_first(
         &capitalize_sentence_boundaries(&line),
@@ -7435,12 +7616,42 @@ fn fold_keyword_variant_sentence_run(line: String) -> String {
             })
         })
     }
-    fn template(sentence: &str, keyword: &str) -> String {
+    // The sentence's words with the keyword as one slot; the slot's own
+    // article ("a haste counter", "an indestructible counter") is part of
+    // the slot, so sentences differing only in the keyword compare equal.
+    fn template(sentence: &str, keyword: &str) -> Vec<String> {
+        const SLOT: &str = "\u{1}";
         let lower = sentence.trim().trim_end_matches('.').to_ascii_lowercase();
-        let lower = lower.strip_prefix("then ").unwrap_or(&lower).to_string();
-        lower
-            .replace(keyword, "\u{1}")
-            .replace("an \u{1}", "a \u{1}")
+        // Punctuation is its own token so a keyword before a comma still
+        // fills the slot ("doesn't have haste, put").
+        let words = lower
+            .split_whitespace()
+            .flat_map(|word| match word.strip_suffix([',', ';']) {
+                Some(stem) => vec![stem, &word[stem.len()..]],
+                None => vec![word],
+            })
+            .collect::<Vec<_>>();
+        let words = match words.first() {
+            Some(&"then") => &words[1..],
+            _ => &words[..],
+        };
+        let keyword_words = keyword.split_whitespace().collect::<Vec<_>>();
+        let mut out: Vec<String> = Vec::with_capacity(words.len());
+        let mut index = 0;
+        while index < words.len() {
+            if words[index..].starts_with(&keyword_words) {
+                if matches!(out.last().map(String::as_str), Some("a" | "an")) {
+                    out.pop();
+                    out.push("a".to_string());
+                }
+                out.push(SLOT.to_string());
+                index += keyword_words.len();
+            } else {
+                out.push(words[index].to_string());
+                index += 1;
+            }
+        }
+        out
     }
     let sentences = line.split_inclusive(". ").collect::<Vec<_>>();
     if sentences.len() < 3 {
@@ -7472,7 +7683,7 @@ fn fold_keyword_variant_sentence_run(line: String) -> String {
             keywords.push(*keyword);
             end += 1;
         }
-        if keywords.len() < 3 || !first_template.contains('\u{1}') {
+        if keywords.len() < 3 || !first_template.iter().any(|word| word == "\u{1}") {
             out.push_str(sentences[idx]);
             idx += 1;
             continue;
@@ -7504,18 +7715,6 @@ fn finalize_ast_surface_line(line: String) -> String {
     let mut line = abbreviate_repeated_resolution_count_conditions(label_adamant_condition_line(
         fold_repeated_rounding_into_trailing_sentence(fold_keyword_variant_sentence_run(line)),
     ));
-    // A merge pass can append a rider after a line that already ends with a
-    // sentence-final period, doubling it ("can't be regenerated.. You lose").
-    if !line.contains("...") {
-        while line.contains("..") {
-            line = line.replace("..", ".");
-        }
-    }
-    // The same doubling after a closing quote that already ends with the
-    // quoted rule's period: `has "At end of combat, exile this token.".`
-    while line.contains(".\".") {
-        line = line.replace(".\".", ".\"");
-    }
     // An intervening-if trigger whose effect repeats the same condition as a
     // conditional wrapper prints it twice ("if you control three or more
     // Wolves or Werewolves, if you control three or more Wolves or
@@ -7915,10 +8114,18 @@ fn lowercase_conditional_comma_followup(line: &str, verb: &str, lowered: &str) -
 }
 
 fn comma_follows_conditional_marker(prefix: &str) -> bool {
-    let sentence_start = prefix
+    let mut sentence_start = prefix
         .rfind(['.', '\n', ';'])
         .map(|idx| idx + 1)
         .unwrap_or(0);
+    // Inside a quoted granted ability the quote opens a new text: its cost
+    // list ("{2}, {T}, Sacrifice this token: ...") is not a follow-up of the
+    // outer conditional (Brenard, Ginger Sculptor).
+    if prefix.matches('"').count() % 2 == 1
+        && let Some(quote) = prefix.rfind('"')
+    {
+        sentence_start = sentence_start.max(quote + 1);
+    }
     let segment = prefix[sentence_start..].trim_start().to_ascii_lowercase();
     segment.starts_with("if ")
         || segment.contains(", if ")
@@ -7992,7 +8199,6 @@ fn merge_ast_surface_lines(mut lines: Vec<String>) -> Vec<String> {
             .map(|line| compact_each_color_target_list(&line).unwrap_or(line))
             .map(|line| compact_any_number_of_opponents_target(&line).unwrap_or(line))
             .map(|line| compact_return_target_with_attached_auras(&line).unwrap_or(line))
-            .map(|line| split_friend_or_foe_sentences(&line).unwrap_or(line))
             .map(|line| {
                 // "An opponent chooses a card at random in your graveyard"
                 // (Search for Survivors): a chosen opponent who only makes
@@ -8022,30 +8228,6 @@ fn merge_ast_surface_lines(mut lines: Vec<String>) -> Vec<String> {
         }
         lines = merged;
     }
-}
-
-/// "For each player, choose friend or foe, each friend ..., then each foe
-/// ..." reads as oracle's separate sentences: "For each player, choose
-/// friend or foe. Each friend .... Each foe ...." (Virtus's Maneuver)
-fn split_friend_or_foe_sentences(line: &str) -> Option<String> {
-    const HEAD: &str = "For each player, choose friend or foe, each friend ";
-    // "for each player who chose friend, create <token> under that player's
-    // control" is the friend set creating the token (Zndrsplt's Judgment).
-    const CREATE_HEAD: &str =
-        "For each player, choose friend or foe, for each player who chose friend, create ";
-    if let Some(rest) = line.strip_prefix(CREATE_HEAD)
-        && let Some((token, tail)) = rest.split_once(" under that player's control, then each foe ")
-    {
-        let token = token.replace(" that player controls", " they control");
-        return Some(format!(
-            "For each player, choose friend or foe. Each friend creates {token}. Each foe {tail}"
-        ));
-    }
-    let rest = line.strip_prefix(HEAD)?;
-    let rest = rest.replacen(", then each foe ", ". Each foe ", 1);
-    Some(format!(
-        "For each player, choose friend or foe. Each friend {rest}"
-    ))
 }
 
 /// "Return all Auras attached to target creature to their owners' hands.
@@ -11545,6 +11727,133 @@ fn audit_each_toughness_damage_and_defender_attack_pair(members: &[Ability]) -> 
     ))
 }
 
+/// "Equipped creature gets +1/+0 and has "Whenever you cast a noncreature
+/// spell, ..." and is a Wizard in addition to its other types." (Black
+/// Mage's Rod, Draconic Destiny): one attached line whose pump, granted
+/// abilities and added subtypes share the attached subject. Only the last
+/// predicate ends the sentence, so no granted quote carries its period.
+fn audit_attached_anthem_grants_and_subtypes_group(members: &[Ability]) -> Option<String> {
+    use ironsmith_core::StaticAbilityPayload as P;
+    let (first, rest) = members.split_first()?;
+    let (last, grant_members) = rest.split_last()?;
+    if grant_members.is_empty()
+        || members.iter().any(|member| member.functional_zones != first.functional_zones)
+    {
+        return None;
+    }
+    fn model(ability: &Ability) -> Option<&crate::static_abilities::CompiledStaticAbility> {
+        let AbilityKind::Static(static_ability) = &ability.kind else {
+            return None;
+        };
+        static_ability.compiled_model()
+    }
+    let normalized = |filter: &ObjectFilter| {
+        let mut filter = filter.clone();
+        filter.set_explicit_card_type_noun(None);
+        filter.source_surface = None;
+        filter
+    };
+    let P::Anthem(anthem) = &model(first)?.payload else {
+        return None;
+    };
+    let (ironsmith_core::AnthemValue::Fixed(power), ironsmith_core::AnthemValue::Fixed(toughness)) =
+        (&anthem.power, &anthem.toughness)
+    else {
+        return None;
+    };
+    let filter = anthem.filter.as_ref()?;
+    if anthem.condition.is_some()
+        || anthem.set_quantifier_surface.is_some()
+        || anthem.additional_surface
+        || anthem.replacement_surface.is_some()
+        || !filter.tagged_constraints.iter().any(|constraint| {
+            matches!(constraint.tag.as_str(), "equipped" | "enchanted")
+        })
+    {
+        return None;
+    }
+    let attached = normalized(filter);
+    let P::AddSubtypes { filter: subtype_filter, subtypes } = &model(last)?.payload else {
+        return None;
+    };
+    let [subtype] = subtypes.as_slice() else {
+        return None;
+    };
+    if normalized(subtype_filter) != attached {
+        return None;
+    }
+    // Each granted ability, read from its model: a keyword as a common noun,
+    // any other ability quoted without a closing period.
+    let mut granted = Vec::new();
+    for member in grant_members {
+        match &model(member)?.payload {
+            P::AttachedAbilityGrant(grant) if grant.condition.is_none() => {
+                granted.extend(std::iter::once(&grant.ability).chain(&grant.additional_abilities));
+            }
+            P::GrantObjectAbilityForFilter(grant)
+                if grant.condition.is_none()
+                    && grant.additional_abilities.is_empty()
+                    && grant.set_quantifier_surface.is_none()
+                    && normalized(&grant.filter) == attached =>
+            {
+                granted.push(&grant.ability);
+            }
+            _ => return None,
+        }
+    }
+    let granted = granted
+        .into_iter()
+        .map(crate::static_abilities::StaticAbilityModelInterpreter::ability_from_model)
+        .collect::<Vec<_>>();
+    // Keyword-only grants keep their own list reading ("has ward {1}, and
+    // is a Knight", Paladin's Arms); this composer places quoted abilities.
+    if granted.iter().all(|ability| matches!(ability.kind, AbilityKind::Static(_))) {
+        return None;
+    }
+    // A list of three or more grants closing on a quoted ability ends its
+    // sentence there; the type addition follows as its own sentence (Draconic
+    // Destiny: `has flying, haste, and "{1}: ..." It's a Dragon ...`).
+    let quote_closes_sentence = granted.len() >= 3
+        && granted.last().is_some_and(|ability| !matches!(ability.kind, AbilityKind::Static(_)));
+    let last = granted.len() - 1;
+    let readings = granted
+        .iter()
+        .enumerate()
+        .map(|(index, ability)| match &ability.kind {
+            AbilityKind::Static(keyword) if keyword.is_keyword() => {
+                Some(lowercase_first(keyword.display().trim().trim_end_matches('.')))
+            }
+            AbilityKind::Static(_) => None,
+            _ => {
+                let quoted = crate::static_abilities::quote_granted_ability_reading_within(
+                    ironsmith_core::semantic_audit::audited_value("GrantedAbility", ability, ability),
+                    quote_closes_sentence && index == last,
+                    crate::static_abilities::ability_reading_ends_with_quotation(ability),
+                );
+                quoted.starts_with('"').then_some(quoted)
+            }
+        })
+        .collect::<Option<Vec<_>>>()?;
+    let subject = filter.description();
+    let subject = strip_leading_article(&subject);
+    let head = format!(
+        "{} gets {}/{} and has {}",
+        capitalize_first(subject),
+        describe_signed_i32(*power),
+        describe_signed_i32(*toughness),
+        join_with_and(&readings),
+    );
+    let types = format!(
+        "{} in addition to its other types",
+        with_indefinite_article(&subtype.to_string())
+    );
+    Some(if quote_closes_sentence {
+        format!("{head} It's {types}")
+    } else {
+        format!("{head} and is {types}")
+    })
+}
+
 /// "Enchanted creature is a Turtle with base power and toughness 0/1. It
 /// can't attack and loses all abilities." (Retro-Mutation): the base P/T and
 /// single creature type of the enchanted creature, then a granted rules
@@ -11805,8 +12114,10 @@ fn audit_attached_combat_activation_ban_with_ignore(members: &[Ability]) -> Opti
         P::AttachedControllerMayPayCostToIgnoreSourceEffectUntilEndOfTurn { cost, .. } => {
             // The cost is paid by the enchanted object's controller, so the
             // paying player's graveyard is "their" graveyard.
-            let cost_text = lowercase_first(describe_total_cost(cost).trim().trim_end_matches('.'))
-                .replace(" from your graveyard", " from their graveyard");
+            let cost_text = {
+                let _payer_scope = ironsmith_core::filter_model::PayerPossessiveScope::install(true);
+                lowercase_first(describe_total_cost(cost).trim().trim_end_matches('.'))
+            };
             // A sequenced structural cost ("..., then exile those cards") has
             // no single verb phrase to quote.
             if cost_text.is_empty() || cost_text.contains(" then ") {
@@ -12183,6 +12494,113 @@ fn audit_conditional_self_subtype_base_pt_restriction_group(
 }
 
 
+/// "As long as two or more nonland permanents entered the battlefield under
+/// your control this turn, this creature is a creature in addition to its
+/// other types and is a Dragon with base power and toughness 4/4 and has
+/// flying and has "{R}: ..."" (Goddric, Cloaked Reveler): a gated self
+/// animation (creature type, set creature types, base P/T) and the self
+/// grants that share its gate. The gate leads, so the last quoted grant
+/// closes the sentence.
+fn audit_conditional_source_animation_with_grants(members: &[Ability], subject: &str) -> Option<String> {
+    use ironsmith_core::StaticAbilityPayload as P;
+    let mut shared_condition: Option<&crate::ConditionExpr> = None;
+    let mut creature = false;
+    let mut subtypes: Option<&Vec<crate::types::Subtype>> = None;
+    let mut base_pt: Option<(i32, i32)> = None;
+    let mut grants = Vec::new();
+    for member in members {
+        if member.functional_zones.as_slice() != [Zone::Battlefield] {
+            return None;
+        }
+        let AbilityKind::Static(static_ability) = &member.kind else {
+            return None;
+        };
+        let (gate, animation) = match &static_ability.compiled_model()?.payload {
+            P::Conditional { ability: inner, condition, .. } if grants.is_empty() => {
+                (condition, Some(&inner.payload))
+            }
+            P::GrantObjectAbilityForFilter(grant)
+                if grant.filter == ObjectFilter::source()
+                    && grant.additional_abilities.is_empty()
+                    && grant.set_quantifier_surface.is_none() =>
+            {
+                grants.push(grant);
+                (grant.condition.as_ref()?, None)
+            }
+            _ => return None,
+        };
+        if shared_condition.is_some_and(|known| known != gate) {
+            return None;
+        }
+        shared_condition = Some(gate);
+        match animation {
+            None => {}
+            Some(P::AddCardTypes { filter, card_types })
+                if filter.source && card_types.as_slice() == [CardType::Creature] && !creature =>
+            {
+                creature = true;
+            }
+            Some(P::SetCreatureSubtypes { filter, subtypes: set })
+                if filter.source && subtypes.is_none() && !set.is_empty() =>
+            {
+                subtypes = Some(set);
+            }
+            Some(P::SetBasePowerToughness { filter, power, toughness })
+                if filter.source && base_pt.is_none() =>
+            {
+                base_pt = Some((*power, *toughness));
+            }
+            Some(_) => return None,
+        }
+    }
+    let condition = shared_condition?;
+    let subtypes = subtypes?;
+    let (power, toughness) = base_pt?;
+    if !creature || grants.is_empty() {
+        return None;
+    }
+    let last = grants.len() - 1;
+    let granted = grants
+        .iter()
+        .enumerate()
+        .map(|(index, grant)| {
+            let ability =
+                crate::static_abilities::StaticAbilityModelInterpreter::ability_from_model(&grant.ability);
+            match &ability.kind {
+                AbilityKind::Static(keyword) if keyword.is_keyword() => {
+                    Some(lowercase_first(keyword.display().trim().trim_end_matches('.')))
+                }
+                AbilityKind::Static(_) => None,
+                _ => {
+                    let reading = ironsmith_core::semantic_audit::described_value(&(
+                        ability.clone(),
+                        grant.filter.clone(),
+                    ))
+                    .unwrap_or_else(|| {
+                        ironsmith_core::semantic_audit::audited_value("GrantedAbility", &ability, &ability)
+                    });
+                    let quoted =
+                        crate::static_abilities::quote_granted_ability_reading_within(
+                            reading,
+                            index == last,
+                            crate::static_abilities::ability_reading_ends_with_quotation(&ability),
+                        );
+                    quoted.starts_with('"').then_some(quoted)
+                }
+            }
+        })
+        .collect::<Option<Vec<_>>>()?;
+    let condition_text = describe_condition(condition);
+    let condition_text = condition_text.strip_prefix("as long as ").unwrap_or(&condition_text);
+    let kinds = subtypes.iter().map(|subtype| subtype.to_string()).collect::<Vec<_>>().join(" ");
+    Some(format!(
+        "As long as {condition_text}, {} is a creature in addition to its other types and is {} with base power and toughness {power}/{toughness} and has {}",
+        lowercase_first(subject),
+        with_indefinite_article(&kinds),
+        granted.join(" and has "),
+    ))
+}
+
 /// "As long as this creature is untapped, it has protection from artifacts
 /// and from each color." (Pristine Angel): two protection grants to the
 /// source under one shared condition print as one leading-condition sentence
@@ -12424,6 +12842,36 @@ fn audit_restriction_and_activated_grant(members: &[Ability], readings: &[String
 /// graveyard as you cast this spell." (Spoils of War): X is that count for
 /// the opponent you choose, so it is defined by the count and bounded by the
 /// greatest and the least such count among your opponents.
+/// "This artifact enters with a +1/+1 counter, a flying counter, a
+/// deathtouch counter, and a shield counter on it." (Agent's Toolkit): one
+/// source line of single-counter entry statics, one counter of each kind.
+fn audit_single_entry_counter_kinds_group(members: &[Ability], subject: &str) -> Option<String> {
+    use ironsmith_core::StaticAbilityPayload as P;
+    if members.len() < 2 {
+        return None;
+    }
+    let counters = members
+        .iter()
+        .map(|member| {
+            let AbilityKind::Static(static_ability) = &member.kind else {
+                return None;
+            };
+            let P::EntersWithCountersValue { counter, count } =
+                &static_ability.compiled_model()?.payload
+            else {
+                return None;
+            };
+            matches!(count.unhinted(), Value::Fixed(1)).then(|| {
+                with_indefinite_article(&format!(
+                    "{} counter",
+                    describe_counter_type(*counter)
+                ))
+            })
+        })
+        .collect::<Option<Vec<_>>>()?;
+    Some(format!("{subject} enters with {} on it", join_with_and(&counters)))
+}
+
 fn audit_opponent_choice_x_definition_pair(members: &[Ability]) -> Option<String> {
     use ironsmith_core::StaticAbilityPayload as P;
     fn model(ability: &Ability) -> Option<&crate::static_abilities::CompiledStaticAbility> {
@@ -12775,6 +13223,67 @@ fn audit_attached_type_with_granted_ability_and_loss(
     ))
 }
 
+
+/// "Enchanted creature loses all abilities and is a Citizen with base power
+/// and toughness 1/1 and "{T}: Add {C}" named Humble Merchant." (Honest
+/// Work): one recipient losing its abilities, retyped, given a base P/T, an
+/// activated ability and a name reads as the printed single sentence.
+fn audit_loss_retype_base_pt_grant_and_name(members: &[Ability], readings: &[String]) -> Option<String> {
+    use ironsmith_core::StaticAbilityPayload as P;
+    if members.len() != 5 || readings.len() != 5 {
+        return None;
+    }
+    let mut subject = None;
+    let mut lost_filter = None;
+    let mut subtypes = None;
+    let mut name = None;
+    let mut base = None;
+    let mut granted = None;
+    for (member, reading) in members.iter().zip(readings) {
+        match audit_member_payload(member)? {
+            P::RemoveAllAbilities(filter) if lost_filter.is_none() => {
+                let (head, _) = reading.trim().split_once(" loses all ")?;
+                subject = Some(head.to_string());
+                lost_filter = Some(filter);
+            }
+            P::SetCreatureSubtypes { filter, subtypes: set } if subtypes.is_none() => {
+                subtypes = Some((filter, set));
+            }
+            P::SetName { filter, name: set } if name.is_none() => name = Some((filter, set)),
+            P::SetBasePowerToughness { filter, power, toughness } if base.is_none() => {
+                base = Some((filter, *power, *toughness));
+            }
+            P::GrantObjectAbilityForFilter(grant) if granted.is_none() => granted = Some(grant),
+            _ => return None,
+        }
+    }
+    let (subject, lost_filter, granted) = (subject?, lost_filter?, granted?);
+    let (subtypes_filter, subtypes) = subtypes?;
+    let (name_filter, name) = name?;
+    let (base_filter, power, toughness) = base?;
+    if [subtypes_filter, name_filter, base_filter, &granted.filter]
+        .iter()
+        .any(|filter| *filter != lost_filter)
+        || subtypes.is_empty()
+        || !granted.additional_abilities.is_empty()
+        || granted.condition.is_some()
+        || !matches!(&granted.ability.kind, ironsmith_core::AbilityKind::Activated(_))
+    {
+        return None;
+    }
+    let runtime =
+        crate::static_abilities::StaticAbilityModelInterpreter::ability_from_model(&granted.ability);
+    let self_subject = render_effects::granted_ability_self_subject_for_filter(lost_filter);
+    let text = render_effects::describe_inline_ability_with_self_subject(&runtime, self_subject);
+    let text = render_effects::normalize_ability_self_reference_surface(&text, self_subject);
+    // The quoted ability sits inside the sentence, so it keeps no period.
+    let text = text.trim().trim_end_matches('.');
+    let kind = subtypes.iter().map(|subtype| subtype.to_string()).collect::<Vec<_>>().join(" ");
+    Some(format!(
+        "{subject} loses all abilities and is {} with base power and toughness {power}/{toughness} and \"{text}\" named {name}",
+        with_indefinite_article(&kind)
+    ))
+}
 
 /// "As long as The Aetherspark is attached to a creature, The Aetherspark
 /// can't be attacked and has "Whenever equipped creature deals combat damage

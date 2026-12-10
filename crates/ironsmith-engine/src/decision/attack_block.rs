@@ -229,6 +229,7 @@ pub(crate) fn compute_legal_attackers_with_view(
         for (target, defending_player) in &attack_targets {
             let generic_attack_tax = crate::static_abilities::generic_attack_tax_against_defender(
                 game,
+                perm.id,
                 *defending_player,
                 crate::static_abilities::AttackTaxTargetKind::from(target),
                 |object| static_abilities_for_attack_preview(view, object),
@@ -343,11 +344,11 @@ pub(crate) fn compute_legal_attackers_with_view(
 /// target first. This keeps every "declare only the creatures that must
 /// attack" default legal against the declaration validator.
 fn propagate_group_attack_requirements(game: &GameState, options: &mut [AttackerOption]) {
-    for player in crate::game_loop::active_group_attack_requirements(game) {
+    for requirement in crate::game_loop::active_group_attack_requirements(game) {
         let obeyed = options.iter().any(|option| {
             option.must_attack
                 && option.valid_targets.first().is_some_and(|target| {
-                    crate::game_loop::group_attack_requirement_accepts(game, player, target)
+                    crate::game_loop::group_attack_requirement_accepts(game, requirement, option.creature, target)
                 })
         });
         if obeyed {
@@ -356,13 +357,13 @@ fn propagate_group_attack_requirements(game: &GameState, options: &mut [Attacker
         let Some(option) = options.iter_mut().find(|option| {
             !option.must_attack
                 && option.valid_targets.iter().any(|target| {
-                    crate::game_loop::group_attack_requirement_accepts(game, player, target)
+                    crate::game_loop::group_attack_requirement_accepts(game, requirement, option.creature, target)
                 })
         }) else {
             continue;
         };
         if let Some(index) = option.valid_targets.iter().position(|target| {
-            crate::game_loop::group_attack_requirement_accepts(game, player, target)
+            crate::game_loop::group_attack_requirement_accepts(game, requirement, option.creature, target)
         }) {
             let target = option.valid_targets.remove(index);
             option.valid_targets.insert(0, target);

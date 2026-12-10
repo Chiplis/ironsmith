@@ -1080,25 +1080,45 @@ fn prepare_battlefield_entry_batch_inner(
         }
     }
 
-    // Every replacement/as-enters preparation is complete. Freeze every
-    // authored host choice before companions or any original entry mutate.
+    // Choose hosts against each prospective entrant and the pre-event battlefield.
+    // Even a single request can be one player’s part of a simultaneous action.
+    // Companion permanents cannot change the available hosts (CR 101.4, 303.4f–g).
     for (index, (object, options)) in requests.iter().enumerate() {
-        if prohibited_entries.contains(&index) { continue; }
-        let Some(destinations) = &options.entry_attachment_candidates else { continue; };
-        let Some((_, prepared)) = prepared_entries[index].as_mut() else { continue; };
-        if prepared.result.prevented { continue; }
+        let Some((_, prepared)) = prepared_entries[index].as_mut() else { continue };
+        if prohibited_entries.contains(&index) || prepared.result.prevented { continue; }
+        let destinations = options.entry_attachment_candidates.as_deref()
+            .or_else(|| options.entry_attachment.as_ref().map(std::slice::from_ref));
+        let may_enter_as_aura = || {
+            let face = prepared.result.enters_as_copy_of.unwrap_or(*object);
+            working.object(face).is_some_and(|card| card.subtypes.contains(&crate::types::Subtype::Aura))
+                || prepared.result.added_subtypes.contains(&crate::types::Subtype::Aura)
+                || prepared.entry_definition.as_ref().is_some_and(|def| def.card.subtypes.contains(&crate::types::Subtype::Aura))
+        };
+        if destinations.is_none()
+            && (options.entry_attachment_specified || !may_enter_as_aura())
+        {
+            continue;
+        }
         if let Some(projection) = projections.get_mut(object) { projection.activate(&mut working)?; }
         let prospective = working.prepared_entry_attachment_game_state(*object, prepared, controllers[index])?
             .ok_or_else(|| ExecutionError::IncompleteEvidence("prepared entry lost its prospective attachment world".into()))?;
-        let target = crate::effects::permanents::choose_attachment_destination(
-            &prospective, ctx, *object, destinations,
-        )?;
+        if let Some(destinations) = destinations {
+            prepared.entry_attachment = crate::effects::permanents::choose_attachment_destination(
+                &prospective, ctx, *object, destinations,
+            )?;
+            prepared.choices.prepared_attachment = Some(prepared.entry_attachment);
+        } else if prospective.calculated_subtypes(*object).contains(&crate::types::Subtype::Aura)
+            && let Some(filter) = prospective.object(*object).and_then(|card| card.aura_attach_filter_owned())
+        {
+            prepared.choices.prepared_attachment = Some(prospective.choose_entering_aura_host(
+                *object, filter, options.entry_attachment_filter.as_ref(), ctx.decision_maker,
+            ));
+        }
         if let Some(projection) = projections.get_mut(object) { projection.detach(&mut working)?; }
         if ctx.decision_maker.awaiting_choice() {
             game.retain_pending_decision_controllers_from(&mut working);
             return Ok(None);
         }
-        prepared.entry_attachment = target;
     }
 
     if opened_spent_scope {

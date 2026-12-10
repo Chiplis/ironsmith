@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { webcrypto } from 'node:crypto';
+import { createHash, webcrypto } from 'node:crypto';
 import { createAuditEncryptionKey, exportAuditEncryptionPublicKey, encryptPrivateAuditPayload,
   decryptPrivateAuditPayload, buildPrivateDeckManifest, buildDeckSlotOpening } from '../src/lib/multiplayer-audit.js';
 
@@ -58,7 +58,8 @@ test('encrypted private view exposes only its ciphertext position, and recipient
 
   const auditSource = readFileSync(new URL('../src/hooks/peer-lobby/audit-material.js', import.meta.url), 'utf8');
   const from = auditSource.indexOf('  const verifyAuditSatisfiesCryptoRequirements = useCallback(');
-  const to = auditSource.indexOf('  function previewAuditOpeningInInspector(', from);
+  const to = auditSource.indexOf('  const inspectorPreviewRef =', from);
+  assert.ok(to > from);
   const auditContext = { ...context, matchStartPayloadRef: { current: { protocolVersion: 15 } },
     localRevealedOpeningForRequirement: () => null,
     zifflePositionFromCommitment: value => Number(value.split(':')[2]) };
@@ -70,4 +71,38 @@ test('encrypted private view exposes only its ciphertext position, and recipient
     { slot: 2 }, { commitment: opening.commitment }, { requirementId: requirement.id }, { card: 'Mountain' }]) {
     await assert.rejects(verify({ requirements, audit: { privateViewProofs: [{ ...proof, ...change }] } }), /ciphertext position|private manifest/);
   }
+});
+
+test('a mixed private search opens the cards in each requested zone for its viewer', async () => {
+  const cards = [
+    {id: 10, owner: 0, zone: 'hand', name: 'Opt'},
+    {id: 11, owner: 0, zone: 'library', name: 'Mountain'},
+    {id: 12, owner: 2, zone: 'library', name: 'Plains'},
+  ];
+  const requirements = cards.map(({id, owner, zone}) => ({type: 'private_view_window', id: String(id),
+    viewer: 1, owner, zone, count: 1}));
+  const opened = [];
+  const context = {
+    useCallback: f => f, gameRef: {current: { exportHiddenCardOpening: async id => ({slot: id, commitment: 'test-' + id}) }},
+    resolveLocalCryptoPlayerIndex: () => 1, stateRef: {current: {}},
+    isOwnerPrivateViewRequirement: () => false, cryptoMaterialResponsibleSeat: r => r.viewer,
+    cloneMultiplayerPayload: structuredClone, auditEncryptionPublicKeyForPlayer: () => ({}),
+    sha256Hex: text => createHash('sha256').update(text).digest('hex'), canonicalMultiplayerPayload: JSON.stringify,
+    wasmObjectIdArg: Number, currentHiddenCardMetadataForObject: async () => null,
+    buildLocalOpeningFromRequirement: async r => {
+      opened.push([r.owner, r.zone, r.objectId]);
+      return {opening: {slot: r.slot, card: r.card, commitment: r.commitment}, owner: r.owner};
+    },
+    sanitizeObjectBoundOpening: x => x, currentAuditMatchId: () => 'test',
+    encryptPrivateAuditPayload: async () => ({plaintextHash: 'test'}), rememberPrivateViewDisclosure: () => {},
+    ziffleDeckHashFromCommitment: () => '',
+  };
+  const build = new Function(...Object.keys(context), `${extract(
+    '\t  const buildLocalPrivateViewProofsForRequirements =', '\n\t  const buildLocalCryptoMaterialForRequirements =')}
+    return buildLocalPrivateViewProofsForRequirements;`)(...Object.values(context));
+  const proofs = await build(requirements, {liveState: {
+    viewed_cards: {subject: 0, viewer: 1, visibility: 'private', zone: 'multiple zones', cards},
+  }});
+  assert.deepEqual(opened, cards.map(c => [c.owner, c.zone, c.id]));
+  assert.deepEqual(proofs.filter(p => p.type === 'encrypted_private_view').map(p => p.openingHashes.length), [1, 1, 1]);
 });

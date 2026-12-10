@@ -2143,6 +2143,9 @@ impl<'a> ExecutionContext<'a> {
             .with_tagged_objects(&tagged_objects)
             .with_tagged_players(&tagged_players)
             .with_effect_outcomes(&self.effect_outcomes);
+        filter_ctx.resolution_chosen_objects =
+            self.tagged_objects.contains_key(crate::tag::CHOSEN_OBJECTS_TAG)
+                && !self.exact_object_reference_tags.contains(crate::tag::CHOSEN_OBJECTS_TAG);
         filter_ctx.source_number_owner = self.source_number_owner.clone();
         filter_ctx.active_player = game.singular_active_player(chosen_player);
         if self.combat.defending_player.is_some() {

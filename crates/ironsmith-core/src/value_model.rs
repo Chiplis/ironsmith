@@ -381,6 +381,15 @@ pub enum ValueSurfaceHint {
     /// as distinct from "the chosen number" (Void). Presentation only; the
     /// value still binds to the exact choosing effect.
     ThatChosenNumber,
+    /// Preserve an authored relative clause on a spent-mana count ("for each
+    /// mana from a Treasure that was spent to cast this spell", Spoils of the
+    /// Hunt) as distinct from the reduced "mana from a Treasure spent to
+    /// cast this spell". Presentation only.
+    ThatWasSpent,
+    /// Preserve an authored proper-name self reference on a value about the
+    /// source ("for each time Spell Contortion was kicked") as distinct from
+    /// "this spell". Presentation only; the value still reads the source.
+    NamedSourceReference,
     /// Preserve an authored "you already control" controller clause on a
     /// counted set read while a permanent enters ("for each creature type
     /// among non-Borg creatures you already control", Jean-Luc; "for each
@@ -405,6 +414,11 @@ pub enum ValueSurfaceHint {
     /// player; this only distinguishes that surface from "that player" when
     /// both lower to the same iterated-player target.
     DamageRecipientPronoun,
+    /// Preserve an authored subject shared across a coordinated draw and
+    /// life loss ("you draw a card and lose 1 life", Phyrexian Arena) as
+    /// distinct from the restated "you draw a card and you lose 1 life".
+    /// Presentation only; the losing player is the effect's own player.
+    SharedCoordinatedSubject,
     /// Preserve an authored ability noun in an object-count predicate, such
     /// as "cards with a cycling ability". The filter's typed ability marker
     /// remains the source of the actual constraint.
@@ -2779,6 +2793,9 @@ pub enum SourcePowerThresholdSurface {
     #[default]
     Has,
     Possessive,
+    /// "this creature's power is N or more" (Lesser Werewolf) rather than
+    /// the usual "or greater".
+    PossessiveOrMore,
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -3640,10 +3657,9 @@ pub enum CombatParticipantCondition {
     AttackingPlayerIsNotAttackingYou,
     AnyAttackedPlayerIsPoisoned,
     TriggeringCreatureAttacksMostLifePlayer,
-    /// "if that player has another opponent who isn't being attacked"
-    /// (Suppressor Skyguard): the declaring player has an opponent, other
-    /// than the attacked player, whom no creature in the completed
-    /// declaration attacks (directly or through a permanent they defend).
+    /// The attacking player has another opponent who is not currently
+    /// being attacked directly. Recheck at resolution, including creatures
+    /// that entered attacking after attackers were declared (CR 603.4).
     AttackingPlayerHasUnattackedOtherOpponent,
 }
 

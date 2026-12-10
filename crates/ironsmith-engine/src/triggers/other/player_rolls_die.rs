@@ -4,7 +4,7 @@ use crate::events::EventKind;
 use crate::events::other::DieRolledEvent;
 use crate::target::PlayerFilter;
 use crate::triggers::matcher_trait::{TriggerContext, TriggerMatcher};
-use crate::triggers::{TriggerEvent, player_filter_matches_with_context};
+use crate::triggers::TriggerEvent;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct PlayerRollsPlanarDieTrigger(pub PlayerFilter);
@@ -20,9 +20,7 @@ impl TriggerMatcher for PlayerRollsPlanarDieTrigger {
 
     fn matches(&self, event: &TriggerEvent, ctx: &TriggerContext) -> bool {
         event.downcast::<DieRolledEvent>().is_some_and(|roll| {
-            roll.is_planar && player_filter_matches_with_context(
-                &self.0, roll.player, ctx.controller, ctx.game, None,
-            )
+            roll.is_planar && ctx.matches_player(&self.0, roll.player)
         })
     }
 
@@ -85,7 +83,7 @@ impl TriggerMatcher for PlayerRollsDieTrigger {
         if self.attraction_visit_only && (!e.is_attraction_visit || e.is_planar) {
             return false;
         }
-        player_filter_matches_with_context(&self.player, e.player, ctx.controller, ctx.game, None)
+        ctx.matches_player(&self.player, e.player)
     }
 
     fn simultaneous_trigger_key(

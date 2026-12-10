@@ -184,8 +184,10 @@ impl TriggerMatcher for AttacksYouTrigger {
         if self.one_or_more {
             let mut subject = self.filter.description();
             if self.is_enchanted_player_creature_group() {
-                return "Whenever enchanted player attacks you or a planeswalker you control"
-                    .to_string();
+                return format!(
+                    "Whenever {} attacks you or a planeswalker you control",
+                    ironsmith_core::filter_model::enchanted_player_name()
+                );
             }
             if let Some(stripped) = subject.strip_prefix("a ") {
                 subject = stripped.to_string();

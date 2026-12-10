@@ -5,9 +5,7 @@
 //! corpus phrasing for the cards that reach it.
 
 pub(super) fn audit_residual_d_line(line: String) -> String {
-    let mut line = line
-        // Mental Modulation: a reduction gated on your turn.
-        .replace(" less to cast if it's your turn.", " less to cast during your turn.");
+    let mut line = line;
     // "Look at the top seven cards of your library. Put two of them into
     // your hand and the rest ..." (Drawn from Dreams, Dig Through Time).
     for count in ["one", "two", "three"] {

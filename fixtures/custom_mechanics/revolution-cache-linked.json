@@ -3042,7 +3042,23 @@
               "family": "Enchantment"
             }
           ],
-          "custom_token_definitions": [],
+          "custom_token_definitions": [
+            {
+              "name": "Memory",
+              "token": true,
+              "executable_text": "Type: Enchantment — Memory\nYou may look at cards exiled with this enchantment.\n{2}, Sacrifice this enchantment: You may play the exiled card this turn.",
+              "custom_subtypes": [
+                {
+                  "singular": "memory",
+                  "plural": "memories",
+                  "family": "Enchantment"
+                }
+              ],
+              "custom_keyword_identities": [],
+              "custom_keyword_payments": [],
+              "custom_keyword_counter_definitions": []
+            }
+          ],
           "custom_keyword_counter_definitions": [],
           "original_display_text": "Whenever you draw or cache a card, put a +1/+1 counter on up to one target land.\nAt the beginning of combat on your turn, untap up to one target land you control. It becomes a 3/3 creature with vigilance, hexproof, and haste until end of turn. It's still a land.",
           "original_printed_rules_text": "Whenever you draw or cache a card, put a +1/+1 counter on up to one target land.\nAt the beginning of combat on your turn, untap up to one target land you control. It becomes a 3/3 creature with vigilance, hexproof, and haste until end of turn. It's still a land.",
@@ -3060,7 +3076,23 @@
                   "family": "Enchantment"
                 }
               ],
-              "custom_token_definitions": [],
+              "custom_token_definitions": [
+                {
+                  "name": "Memory",
+                  "token": true,
+                  "executable_text": "Type: Enchantment — Memory\nYou may look at cards exiled with this enchantment.\n{2}, Sacrifice this enchantment: You may play the exiled card this turn.",
+                  "custom_subtypes": [
+                    {
+                      "singular": "memory",
+                      "plural": "memories",
+                      "family": "Enchantment"
+                    }
+                  ],
+                  "custom_keyword_identities": [],
+                  "custom_keyword_payments": [],
+                  "custom_keyword_counter_definitions": []
+                }
+              ],
               "custom_tokens": [
                 {
                   "face": {
@@ -5758,7 +5790,23 @@
               "family": "Enchantment"
             }
           ],
-          "custom_token_definitions": [],
+          "custom_token_definitions": [
+            {
+              "name": "Memory",
+              "token": true,
+              "executable_text": "Type: Enchantment — Memory\nYou may look at cards exiled with this enchantment.\n{2}, Sacrifice this enchantment: You may play the exiled card this turn.",
+              "custom_subtypes": [
+                {
+                  "singular": "memory",
+                  "plural": "memories",
+                  "family": "Enchantment"
+                }
+              ],
+              "custom_keyword_identities": [],
+              "custom_keyword_payments": [],
+              "custom_keyword_counter_definitions": []
+            }
+          ],
           "custom_keyword_counter_definitions": [],
           "original_display_text": "Deathtouch\nWhenever you cache a card, this creature gets +2/+2 and gains indestructible until end of turn.",
           "original_printed_rules_text": "Deathtouch\nWhenever you cache a card, this creature gets +2/+2 and gains indestructible until end of turn.",
@@ -5776,7 +5824,23 @@
                   "family": "Enchantment"
                 }
               ],
-              "custom_token_definitions": [],
+              "custom_token_definitions": [
+                {
+                  "name": "Memory",
+                  "token": true,
+                  "executable_text": "Type: Enchantment — Memory\nYou may look at cards exiled with this enchantment.\n{2}, Sacrifice this enchantment: You may play the exiled card this turn.",
+                  "custom_subtypes": [
+                    {
+                      "singular": "memory",
+                      "plural": "memories",
+                      "family": "Enchantment"
+                    }
+                  ],
+                  "custom_keyword_identities": [],
+                  "custom_keyword_payments": [],
+                  "custom_keyword_counter_definitions": []
+                }
+              ],
               "custom_tokens": [
                 {
                   "face": {
@@ -9504,7 +9568,28 @@
                   "family": "Enchantment"
                 }
               ],
-              "custom_token_definitions": [],
+              "custom_token_definitions": [
+                {
+                  "name": "Memory",
+                  "token": true,
+                  "executable_text": "Type: Enchantment — Memory\nYou may look at cards exiled with this enchantment.\n{2}, Sacrifice this enchantment: You may play the exiled card this turn.",
+                  "custom_subtypes": [
+                    {
+                      "singular": "error",
+                      "plural": "errors",
+                      "family": "Creature"
+                    },
+                    {
+                      "singular": "memory",
+                      "plural": "memories",
+                      "family": "Enchantment"
+                    }
+                  ],
+                  "custom_keyword_identities": [],
+                  "custom_keyword_payments": [],
+                  "custom_keyword_counter_definitions": []
+                }
+              ],
               "custom_tokens": [
                 {
                   "face": {
@@ -9551,7 +9636,28 @@
               "family": "Enchantment"
             }
           ],
-          "custom_token_definitions": [],
+          "custom_token_definitions": [
+            {
+              "name": "Memory",
+              "token": true,
+              "executable_text": "Type: Enchantment — Memory\nYou may look at cards exiled with this enchantment.\n{2}, Sacrifice this enchantment: You may play the exiled card this turn.",
+              "custom_subtypes": [
+                {
+                  "singular": "error",
+                  "plural": "errors",
+                  "family": "Creature"
+                },
+                {
+                  "singular": "memory",
+                  "plural": "memories",
+                  "family": "Enchantment"
+                }
+              ],
+              "custom_keyword_identities": [],
+              "custom_keyword_payments": [],
+              "custom_keyword_counter_definitions": []
+            }
+          ],
           "custom_keyword_counter_definitions": [],
           "original_display_text": "Vigilance, ward {2}\nMemories you control are 4/4 creatures with vigilance and ward {2} in addition to their other types.",
           "original_printed_rules_text": "Vigilance, ward {2}\nMemories you control are 4/4 creatures with vigilance and ward {2} in addition to their other types."
@@ -9766,7 +9872,23 @@
                   "family": "Enchantment"
                 }
               ],
-              "custom_token_definitions": [],
+              "custom_token_definitions": [
+                {
+                  "name": "Memory",
+                  "token": true,
+                  "executable_text": "Type: Enchantment — Memory\nYou may look at cards exiled with this enchantment.\n{2}, Sacrifice this enchantment: You may play the exiled card this turn.",
+                  "custom_subtypes": [
+                    {
+                      "singular": "memory",
+                      "plural": "memories",
+                      "family": "Enchantment"
+                    }
+                  ],
+                  "custom_keyword_identities": [],
+                  "custom_keyword_payments": [],
+                  "custom_keyword_counter_definitions": []
+                }
+              ],
               "custom_tokens": [
                 {
                   "face": {
@@ -9808,7 +9930,23 @@
               "family": "Enchantment"
             }
           ],
-          "custom_token_definitions": [],
+          "custom_token_definitions": [
+            {
+              "name": "Memory",
+              "token": true,
+              "executable_text": "Type: Enchantment — Memory\nYou may look at cards exiled with this enchantment.\n{2}, Sacrifice this enchantment: You may play the exiled card this turn.",
+              "custom_subtypes": [
+                {
+                  "singular": "memory",
+                  "plural": "memories",
+                  "family": "Enchantment"
+                }
+              ],
+              "custom_keyword_identities": [],
+              "custom_keyword_payments": [],
+              "custom_keyword_counter_definitions": []
+            }
+          ],
           "custom_keyword_counter_definitions": [],
           "original_display_text": "Target nonland permanent's owner puts it on the bottom of their library or just beneath the top X cards of their library, where X is the number of Memories you control.",
           "original_printed_rules_text": "Target nonland permanent's owner puts it on the bottom of their library or just beneath the top X cards of their library, where X is the number of Memories you control."

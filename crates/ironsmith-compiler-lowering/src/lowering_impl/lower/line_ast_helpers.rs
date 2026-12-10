@@ -745,6 +745,7 @@ pub fn lower_line_ast(
             state,
             line_abilities_start,
             tickets,
+            semantic_facts.sticker_self_noun.clone(),
             info.display_line_index,
             last_restrictable_ability,
         );
@@ -762,6 +763,7 @@ fn wrap_sticker_row_abilities(
     state: &mut RewriteLoweredCardState,
     start: usize,
     tickets: u32,
+    self_noun: Option<String>,
     display_line_index: usize,
     last_restrictable_ability: &mut Option<usize>,
 ) {
@@ -787,14 +789,20 @@ fn wrap_sticker_row_abilities(
         && let P::TicketAbilitySticker {
             tickets: previous_tickets,
             abilities: previous_abilities,
+            self_noun: previous_self_noun,
         } = &mut previous.payload
         && *previous_tickets == tickets
     {
         previous_abilities.extend(abilities);
+        if previous_self_noun.is_none() {
+            *previous_self_noun = self_noun;
+        }
     } else {
-        builder.abilities.push(Ability::static_ability(
-            StaticAbility::ticket_ability_sticker(tickets, abilities),
-        ));
+        let mut sticker = StaticAbility::ticket_ability_sticker(tickets, abilities);
+        if let P::TicketAbilitySticker { self_noun: row_self_noun, .. } = &mut sticker.payload {
+            *row_self_noun = self_noun;
+        }
+        builder.abilities.push(Ability::static_ability(sticker));
     }
     state.latest_sticker_row_line_index = Some(display_line_index);
     // The row's abilities are no longer the sheet's own to restrict.

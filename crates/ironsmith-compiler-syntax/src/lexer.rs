@@ -103,9 +103,24 @@ pub enum TokenKind {
     Word,
 }
 
+/// The authored card name a self-reference token stands for, when
+/// preprocessing replaced the name with "this". Presentation data only: it
+/// never takes part in token equality.
+#[derive(Debug, Clone, Default)]
+struct SelfReferenceSurface(Option<Box<str>>);
+
+impl PartialEq for SelfReferenceSurface {
+    fn eq(&self, _other: &Self) -> bool {
+        true
+    }
+}
+
+impl Eq for SelfReferenceSurface {}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OwnedLexToken {
     literal_surface: String,
+    self_reference_surface: SelfReferenceSurface,
     pub kind: TokenKind,
     pub slice: String,
     pub parser_text: String,
@@ -311,6 +326,7 @@ impl OwnedLexToken {
             build_token_word_pieces(kind, slice.as_str(), parser_text.as_str(), span);
         Self {
             literal_surface: slice.clone(),
+            self_reference_surface: SelfReferenceSurface::default(),
             kind,
             slice,
             parser_text,
@@ -384,6 +400,16 @@ impl OwnedLexToken {
         self.parser_text.as_str()
     }
 
+    /// The authored card name this "this" token replaced during name
+    /// normalization, if any.
+    pub fn self_reference_surface(&self) -> Option<&str> {
+        self.self_reference_surface.0.as_deref()
+    }
+
+    pub fn set_self_reference_surface(&mut self, authored: &str) {
+        self.self_reference_surface.0 = Some(authored.into());
+    }
+
     pub fn mana_group_inner(&self) -> Option<&str> {
         if self.kind != TokenKind::ManaGroup {
             return None;
@@ -420,6 +446,7 @@ impl OwnedLexToken {
                 let replacement = parser_text_for_token(self.kind, slice.as_str());
                 if replacement != self.parser_text {
                     self.literal_surface = slice.clone();
+                    self.self_reference_surface = SelfReferenceSurface::default();
                 }
                 // A one-word token rewritten to another one-word reading
                 // ("creature's" read as its stem "creature", "had" as

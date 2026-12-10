@@ -1,7 +1,6 @@
 //! "At the beginning of [player]'s end step" trigger.
 
 use crate::events::EventKind;
-use crate::filter::PlayerFilterExt as _;
 use crate::ids::PlayerId;
 use crate::target::PlayerFilter;
 use crate::triggers::matcher_trait::{TriggerContext, TriggerMatcher};
@@ -106,13 +105,17 @@ impl TriggerMatcher for BeginningOfEndStepTrigger {
             // the effect refers back to that player.
             PlayerFilter::Any => "At the beginning of each end step".to_string(),
             PlayerFilter::Opponent => "At the beginning of each opponent's end step".to_string(),
-            PlayerFilter::TaggedPlayer(tag) if tag.as_str() == "enchanted" => {
-                "At the beginning of enchanted player's end step".to_string()
-            }
+            PlayerFilter::TaggedPlayer(tag) if tag.as_str() == "enchanted" => format!(
+                "At the beginning of {}'s end step",
+                ironsmith_core::filter_model::enchanted_player_name()
+            ),
             PlayerFilter::ControllerOf(crate::target::ObjectRef::Tagged(tag))
                 if tag.as_str() == "enchanted" =>
             {
-                "At the beginning of the end step of enchanted permanent's controller".to_string()
+                format!(
+                    "At the beginning of the end step of {}'s controller",
+                    ironsmith_core::filter_model::enchanted_object_reference("permanent")
+                )
             }
             PlayerFilter::ControllerOf(crate::target::ObjectRef::Tagged(tag))
                 if tag.as_str() == "equipped" =>
@@ -167,7 +170,7 @@ pub(crate) fn player_filter_matches(
                 crate::object::AttachmentTarget::Player(id) => id == player,
             }
         }
-        _ => filter.matches_player(player, &ctx.filter_ctx),
+        _ => ctx.matches_player(filter, player),
     }
 }
 

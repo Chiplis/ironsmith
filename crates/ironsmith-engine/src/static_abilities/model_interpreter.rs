@@ -2863,6 +2863,10 @@ impl StaticAbilityKind for StaticAbilityModelInterpreter {
             .max_creatures_can_attack_you_each_combat()
     }
 
+    fn max_creatures_can_attack_this_each_combat(&self) -> Option<usize> {
+        self.leaf_static_ability()?.max_creatures_can_attack_this_each_combat()
+    }
+
     fn max_creatures_can_block_each_combat(&self) -> Option<usize> {
         self.leaf_static_ability()?
             .max_creatures_can_block_each_combat()
@@ -2978,169 +2982,13 @@ impl StaticAbilityKind for StaticAbilityModelInterpreter {
     }
 
     fn display(&self) -> String {
-        if let ironsmith_core::StaticAbilityPayload::CustomKeywordIdentity { name } = self.payload() {
-            return name.clone();
-        }
-        if let ironsmith_core::StaticAbilityPayload::ShuffleIntoOwnersLibraryInstead {
-            to_zone,
-            reveal,
-        } = &self.model.payload
-        {
-            return super::misc::self_shuffle_into_library_display(*to_zone, *reveal);
-        }
-        if let ironsmith_core::StaticAbilityPayload::RedirectZoneChange {
-            filter,
-            from_zone: Some(crate::zone::Zone::Battlefield),
-            to_zone: None,
-            destination: crate::zone::Zone::Exile,
-        } = &self.model.payload
-        {
-            return format!(
-                "If {} would leave the battlefield, exile it instead of putting it anywhere else.",
-                filter.description(),
-            );
-        }
-        if self.model.label == "Aftermath" {
-            return "Aftermath".to_string();
-        }
-        // CR 601.2b: the typed grant reads as "<spells> have <keyword>".
-        if let ironsmith_core::StaticAbilityPayload::GrantSpellKeyword {
-            filter,
-            keyword,
-            set_quantifier_surface,
-        } = &self.model.payload
-        {
-            if keyword.kind == ironsmith_core::GrantedSpellKeywordKind::AnyAmountOfManaForEntryCounters {
-                let mut subject_filter = filter.clone();
-                subject_filter.cast_by = None;
-                return format!(
-                    "As an additional cost to cast {}, you may pay any amount of mana. If you do, that creature enters with that many additional +1/+1 counters on it.",
-                    super::cost_modifiers::describe_spell_filter(&subject_filter)
-                );
-            }
-            let (mut subject, singular) =
-                super::continuous::grant_subject_with_set_quantifier(filter, *set_quantifier_surface);
-            // "Each spell you cast that's exactly three colors" (Threefold
-            // Signal): keep the exact color count when the subject text omits it.
-            if let Some(crate::filter::Comparison::Equal(count @ 3..=5)) = filter.color_count
-                && !subject.contains("color")
-            {
-                let count_word = ["three", "four", "five"][(count - 3) as usize];
-                let relation = if singular { "that's" } else { "that are" };
-                subject = format!("{subject} {relation} exactly {count_word} colors");
-            }
-            // "The first spell you cast from anywhere other than your hand
-            // each turn has demonstrate." (The Twelfth Doctor)
-            if filter.excluded_cast_origin_zone == Some(crate::zone::Zone::Hand)
-                && !subject.contains("other than your hand")
-            {
-                subject = match subject.split_once(" each turn") {
-                    Some((head, tail)) => {
-                        format!("{head} from anywhere other than your hand each turn{tail}")
-                    }
-                    None => format!("{subject} from anywhere other than your hand"),
-                };
-            }
-            // "Creature spells you cast gain offspring {2} as you cast them."
-            if keyword.kind == ironsmith_core::GrantedSpellKeywordKind::Offspring && !singular {
-                return format!("{subject} gain {} as you cast them.", keyword.display());
-            }
-            let verb = if singular { "has" } else { "have" };
-            return format!("{subject} {verb} {}.", keyword.display());
-        }
-        if let ironsmith_core::StaticAbilityPayload::Conditional { ability, .. } =
-            &self.model.payload
-            && self.model.label != ability.label
-        {
-            let body = StaticAbility::from_model((**ability).clone()).display();
-            return format!("{} — {body}", self.model.label);
-        }
-        // A conditional leaf with no continuous effect keeps its native
-        // display unconditioned; the gate is still part of the ability.
-        if let ironsmith_core::StaticAbilityPayload::Conditional { condition, .. } =
-            &self.model.payload
-            && let Some(leaf) = self.leaf_static_ability()
-            && !leaf.may_generate_continuous_effects()
-        {
-            let body = leaf.display();
-            let body = body.trim_end_matches('.');
-            let condition = super::continuous::describe_static_condition(condition);
-            if leaf.id() == StaticAbilityId::EntersTapped
-                && let Some(rest) = condition.strip_prefix("as long as ")
-            {
-                let mut chars = body.chars();
-                let lowered = chars
-                    .next()
-                    .map(|first| first.to_lowercase().chain(chars).collect::<String>())
-                    .unwrap_or_default();
-                return format!("If {rest}, {lowered}");
-            }
-            // "You may cast this card from your graveyard if a non-Zombie
-            // creature died this turn. If you do, ..." (Undead Sprinter): the
-            // gate qualifies the permission, not the trailing rider.
-            if let Some(rest) = condition.strip_prefix("as long as ")
-                && let Some((permission, rider)) =
-                    body.split_once("You may cast this card from your graveyard")
-                && permission.is_empty()
-            {
-                return format!(
-                    "You may cast this card from your graveyard if {rest}{rider}."
-                );
-            }
-            return format!("{body} {condition}");
-        }
-        if let ironsmith_core::StaticAbilityPayload::SetCardTypes {
-            loses_other_card_types_surface: true,
-            ..
-        } = &self.model.payload
-            && let Some(ability) = self.leaf_static_ability()
-        {
-            let text = ability.display();
-            return format!(
-                "{} and loses all other card types",
-                text.trim_end().trim_end_matches('.')
-            );
-        }
-        if let Some(ability) = self.leaf_static_ability() {
-            return ability.display();
-        }
-        if let Some(reduction) = &self.this_spell_cost_reduction {
-            return reduction.display();
-        }
-        if let Some(reduction) = &self.this_spell_cost_reduction_mana_cost {
-            return reduction.display();
-        }
-        if let Some(reduction) = &self.cost_reduction {
-            return reduction.display();
-        }
-        if let Some(reduction) = &self.cost_reduction_mana_cost {
-            return reduction.display();
-        }
-        if let Some(increase) = &self.cost_increase {
-            return increase.display();
-        }
-        if let Some(increase) = &self.cost_increase_mana_cost {
-            return increase.display();
-        }
-        if let Some(increase) = &self.cost_increase_mana_cost_per_additional_target {
-            return increase.display();
-        }
-        if let Some(reduction) = &self.activated_ability_cost_reduction {
-            return reduction.display();
-        }
-        if let Some(increase) = &self.activated_ability_cost_increase {
-            return increase.display();
-        }
-        // No structural display handles this model: its label is all that
-        // describes it, so an audit reports the gap instead of the label. A
-        // payload-free model's behavior is fixed by its id, which is read.
-        if ironsmith_core::semantic_audit::semantic_audit_active()
-            && matches!(self.model.payload, ironsmith_core::StaticAbilityPayload::None)
-            && let Some(id) = self.model.id
-        {
-            return ironsmith_core::semantic_audit::humanize_variant(&id);
-        }
-        ironsmith_core::semantic_audit::retained("StaticModel", &self.model.label, &self.model.payload)
+        self.display_ending_into(&mut ironsmith_core::sentence_punctuation::SentenceEnding::Open)
+    }
+
+    fn display_with_ending(&self) -> (String, ironsmith_core::sentence_punctuation::SentenceEnding) {
+        let mut ending = ironsmith_core::sentence_punctuation::SentenceEnding::Open;
+        let text = self.display_ending_into(&mut ending);
+        (text, ending)
     }
 
     fn life_total_note_as_enters(
@@ -4473,3 +4321,178 @@ mod tests {
 #[cfg(test)]
 #[path = "model_interpreter_integration_tests.rs"]
 mod integration_tests;
+
+impl StaticAbilityModelInterpreter {
+    /// The display, recording in `ending` how the leaf ability's reading
+    /// ends when the display is that reading.
+    fn display_ending_into(
+        &self,
+        ending: &mut ironsmith_core::sentence_punctuation::SentenceEnding,
+    ) -> String {
+        if let ironsmith_core::StaticAbilityPayload::CustomKeywordIdentity { name } = self.payload() {
+            return name.clone();
+        }
+        if let ironsmith_core::StaticAbilityPayload::ShuffleIntoOwnersLibraryInstead {
+            to_zone,
+            reveal,
+        } = &self.model.payload
+        {
+            return super::misc::self_shuffle_into_library_display(*to_zone, *reveal);
+        }
+        if let ironsmith_core::StaticAbilityPayload::RedirectZoneChange {
+            filter,
+            from_zone: Some(crate::zone::Zone::Battlefield),
+            to_zone: None,
+            destination: crate::zone::Zone::Exile,
+        } = &self.model.payload
+        {
+            return format!(
+                "If {} would leave the battlefield, exile it instead of putting it anywhere else.",
+                filter.description(),
+            );
+        }
+        if self.model.label == "Aftermath" {
+            return "Aftermath".to_string();
+        }
+        // CR 601.2b: the typed grant reads as "<spells> have <keyword>".
+        if let ironsmith_core::StaticAbilityPayload::GrantSpellKeyword {
+            filter,
+            keyword,
+            set_quantifier_surface,
+        } = &self.model.payload
+        {
+            if keyword.kind == ironsmith_core::GrantedSpellKeywordKind::AnyAmountOfManaForEntryCounters {
+                let mut subject_filter = filter.clone();
+                subject_filter.cast_by = None;
+                return format!(
+                    "As an additional cost to cast {}, you may pay any amount of mana. If you do, that creature enters with that many additional +1/+1 counters on it.",
+                    super::cost_modifiers::describe_spell_filter(&subject_filter)
+                );
+            }
+            let (mut subject, singular) =
+                super::continuous::grant_subject_with_set_quantifier(filter, *set_quantifier_surface);
+            // "Each spell you cast that's exactly three colors" (Threefold
+            // Signal): keep the exact color count when the subject text omits it.
+            if let Some(crate::filter::Comparison::Equal(count @ 3..=5)) = filter.color_count
+                && !subject.contains("color")
+            {
+                let count_word = ["three", "four", "five"][(count - 3) as usize];
+                let relation = if singular { "that's" } else { "that are" };
+                subject = format!("{subject} {relation} exactly {count_word} colors");
+            }
+            // "The first spell you cast from anywhere other than your hand
+            // each turn has demonstrate." (The Twelfth Doctor)
+            if filter.excluded_cast_origin_zone == Some(crate::zone::Zone::Hand)
+                && !subject.contains("other than your hand")
+            {
+                subject = match subject.split_once(" each turn") {
+                    Some((head, tail)) => {
+                        format!("{head} from anywhere other than your hand each turn{tail}")
+                    }
+                    None => format!("{subject} from anywhere other than your hand"),
+                };
+            }
+            // "Creature spells you cast gain offspring {2} as you cast them."
+            if keyword.kind == ironsmith_core::GrantedSpellKeywordKind::Offspring && !singular {
+                return format!("{subject} gain {} as you cast them.", keyword.display());
+            }
+            let verb = if singular { "has" } else { "have" };
+            return format!("{subject} {verb} {}.", keyword.display());
+        }
+        if let ironsmith_core::StaticAbilityPayload::Conditional { ability, .. } =
+            &self.model.payload
+            && self.model.label != ability.label
+        {
+            let body = StaticAbility::from_model((**ability).clone()).display();
+            return format!("{} — {body}", self.model.label);
+        }
+        // A conditional leaf with no continuous effect keeps its native
+        // display unconditioned; the gate is still part of the ability.
+        if let ironsmith_core::StaticAbilityPayload::Conditional { condition, .. } =
+            &self.model.payload
+            && let Some(leaf) = self.leaf_static_ability()
+            && !leaf.may_generate_continuous_effects()
+        {
+            let body = leaf.display();
+            let body = body.trim_end_matches('.');
+            let condition = super::continuous::describe_static_condition(condition);
+            if leaf.id() == StaticAbilityId::EntersTapped
+                && let Some(rest) = condition.strip_prefix("as long as ")
+            {
+                let mut chars = body.chars();
+                let lowered = chars
+                    .next()
+                    .map(|first| first.to_lowercase().chain(chars).collect::<String>())
+                    .unwrap_or_default();
+                return format!("If {rest}, {lowered}");
+            }
+            // "You may cast this card from your graveyard if a non-Zombie
+            // creature died this turn. If you do, ..." (Undead Sprinter): the
+            // gate qualifies the permission, not the trailing rider.
+            if let Some(rest) = condition.strip_prefix("as long as ")
+                && let Some((permission, rider)) =
+                    body.split_once("You may cast this card from your graveyard")
+                && permission.is_empty()
+            {
+                return format!(
+                    "You may cast this card from your graveyard if {rest}{rider}."
+                );
+            }
+            return format!("{body} {condition}");
+        }
+        if let ironsmith_core::StaticAbilityPayload::SetCardTypes {
+            loses_other_card_types_surface: true,
+            ..
+        } = &self.model.payload
+            && let Some(ability) = self.leaf_static_ability()
+        {
+            let text = ability.display();
+            return format!(
+                "{} and loses all other card types",
+                text.trim_end().trim_end_matches('.')
+            );
+        }
+        if let Some(ability) = self.leaf_static_ability() {
+            let (text, leaf_ending) = ability.display_with_ending();
+            *ending = leaf_ending;
+            return text;
+        }
+        if let Some(reduction) = &self.this_spell_cost_reduction {
+            return reduction.display();
+        }
+        if let Some(reduction) = &self.this_spell_cost_reduction_mana_cost {
+            return reduction.display();
+        }
+        if let Some(reduction) = &self.cost_reduction {
+            return reduction.display();
+        }
+        if let Some(reduction) = &self.cost_reduction_mana_cost {
+            return reduction.display();
+        }
+        if let Some(increase) = &self.cost_increase {
+            return increase.display();
+        }
+        if let Some(increase) = &self.cost_increase_mana_cost {
+            return increase.display();
+        }
+        if let Some(increase) = &self.cost_increase_mana_cost_per_additional_target {
+            return increase.display();
+        }
+        if let Some(reduction) = &self.activated_ability_cost_reduction {
+            return reduction.display();
+        }
+        if let Some(increase) = &self.activated_ability_cost_increase {
+            return increase.display();
+        }
+        // No structural display handles this model: its label is all that
+        // describes it, so an audit reports the gap instead of the label. A
+        // payload-free model's behavior is fixed by its id, which is read.
+        if ironsmith_core::semantic_audit::semantic_audit_active()
+            && matches!(self.model.payload, ironsmith_core::StaticAbilityPayload::None)
+            && let Some(id) = self.model.id
+        {
+            return ironsmith_core::semantic_audit::humanize_variant(&id);
+        }
+        ironsmith_core::semantic_audit::retained("StaticModel", &self.model.label, &self.model.payload)
+    }
+}

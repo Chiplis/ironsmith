@@ -605,7 +605,8 @@ fn describe_coordinated_halves_rounded_down(effects: &[Effect]) -> Option<String
         if !rendered.contains(", rounded down") || rendered.contains(". ") {
             return None;
         }
-        let part = rendered.replacen(", rounded down", "", 1);
+        let part = crate::compiled_text::with_shared_half_rounding(|| describe_effect(effect));
+        let part = part.trim().trim_end_matches('.').to_string();
         parts.push(if index == 0 {
             part
         } else {
@@ -887,7 +888,11 @@ fn describe_coordinated_same_action(
     let mut shared_suffix = None;
     for effect in effects {
         let spec = coordinated_target_spec(effect, family)?;
-        let (target, suffix) = split_rendered_coordinated_target(effect, verb, spec)?;
+        // Each member's rider names the whole coordinated set ("They can't
+        // be regenerated", Plague Spores).
+        let (target, suffix) = with_coordinated_plural_action_subject(
+            || split_rendered_coordinated_target(effect, verb, spec),
+        )?;
         if let Some(expected) = &shared_suffix {
             if expected != &suffix {
                 return None;
@@ -897,14 +902,7 @@ fn describe_coordinated_same_action(
         }
         targets.push(target);
     }
-    let mut suffix = shared_suffix.unwrap_or_default();
-    if targets.len() > 1 && suffix.starts_with(". It can't be regenerated") {
-        suffix = suffix.replacen(
-            ". It can't be regenerated",
-            ". They can't be regenerated",
-            1,
-        );
-    }
+    let suffix = shared_suffix.unwrap_or_default();
     Some(format!(
         "{verb} {}{}",
         join_coordinated_parts(&targets)?,
@@ -936,7 +934,14 @@ fn describe_coordinated_return_to_hand_shared_destination(effects: &[Effect]) ->
         }
         shared_destination.get_or_insert(destination.clone());
 
-        let rendered = describe_effect(effect);
+        let spans_every_graveyard = filter.zone == Some(Zone::Graveyard)
+            && filter.owner.is_none()
+            && !filter.single_graveyard;
+        let rendered = if spans_every_graveyard {
+            with_return_spanning_every_graveyard(|| describe_effect(effect))
+        } else {
+            describe_effect(effect)
+        };
         let suffix = format!(" to {destination}");
         let mut subject = rendered
             .trim()
@@ -947,11 +952,6 @@ fn describe_coordinated_return_to_hand_shared_destination(effects: &[Effect]) ->
         match filter.zone {
             Some(Zone::Battlefield) if !subject.contains("battlefield") => {
                 subject.push_str(" on the battlefield");
-            }
-            Some(Zone::Graveyard) if filter.owner.is_none() && !filter.single_graveyard => {
-                subject = subject
-                    .replace(" from a graveyard", " in graveyards")
-                    .replace(" in a graveyard", " in graveyards");
             }
             _ => {}
         }
@@ -1458,8 +1458,7 @@ pub(super) fn describe_shared_declared_target_grant_then_pt_pump(
     // duration, so restore the authored single-subject surface here.
     let rendered = rendered
         .strip_prefix("Until end of turn, ")
-        .unwrap_or(&rendered)
-        .replace(", and gets ", " and gets ");
+        .unwrap_or(&rendered);
     Some(capitalize_first(&rendered))
 }
 
@@ -2494,7 +2493,365 @@ pub(super) fn describe_coordinated_target_player_cast_and_activation_restriction
 
 /// Restore an explicit source conjunction after the ordinary effect-list
 /// renderer has preserved the child clauses' established surfaces.
+/// "Target player gains 2 life and draws a card" (Cease): one declared
+/// player target performs every coordinated action, so the actions share
+/// the declared subject instead of restating it.
+fn describe_declared_player_shared_subject_actions(effects: &[Effect]) -> Option<String> {
+    let [declaration, actions @ ..] = effects else {
+        return None;
+    };
+    if actions.len() < 2 {
+        return None;
+    }
+    let declaration = structural_unwrap_render_wrappers(declaration)
+        .downcast_ref::<crate::effects::TargetOnlyEffect>()?;
+    let ChooseSpec::Target(declared) = declaration.target.unhinted() else {
+        return None;
+    };
+    let ChooseSpec::Player(declared_player) = declared.unhinted() else {
+        return None;
+    };
+    let subject = match declared_player {
+        PlayerFilter::Opponent => "Target opponent",
+        PlayerFilter::Any => "Target player",
+        _ => return None,
+    };
+    let names_declared = |player: &PlayerFilter| {
+        matches!(
+            player,
+            PlayerFilter::Target(inner) | PlayerFilter::AliasedTarget(inner)
+                if inner.as_ref() == declared_player
+        )
+    };
+    let predicates = actions
+        .iter()
+        .map(|action| {
+            let action = structural_unwrap_render_wrappers(action);
+            if let Some(gain) = action.downcast_ref::<crate::effects::GainLifeEffect>()
+                && let ChooseSpec::Player(player) = gain.player.unhinted()
+                && names_declared(player)
+            {
+                return Some(format!("gains {} life", describe_value(&gain.amount)));
+            }
+            if let Some(draw) = action.downcast_ref::<crate::effects::DrawCardsEffect>()
+                && names_declared(&draw.player)
+                && matches!(draw.count.unhinted(), Value::Fixed(count) if *count > 0)
+            {
+                return Some(format!("draws {}", describe_card_count(&draw.count)));
+            }
+            None
+        })
+        .collect::<Option<Vec<_>>>()?;
+    let mut parts = predicates;
+    parts[0] = format!("{subject} {}", parts[0]);
+    join_coordinated_parts(&parts)
+}
+
+/// Whether `effect` targets `declared` itself, so an earlier bare
+/// declaration of that target adds nothing ("each opponent sacrifices a
+/// creature and you return up to one target creature card ...", Witch of the
+/// Moors).
+fn restates_declared_target(declared: &ChooseSpec, effect: &Effect) -> bool {
+    structural_unwrap_render_wrappers(effect)
+        .0
+        .get_target_spec()
+        .is_some_and(|spec| spec.unhinted() == declared.unhinted())
+}
+
+/// Each effect as its own coordinated clause, joined with "and".
+fn join_coordinated_subject_clauses(effects: &[Effect]) -> Option<String> {
+    let mut parts = effects
+        .iter()
+        .enumerate()
+        .map(|(index, effect)| {
+            describe_clause_after(index.checked_sub(1).map(|previous| &effects[previous]), effect)
+        })
+        .map(|part| part.trim().trim_end_matches('.').to_string())
+        .collect::<Vec<_>>();
+    if parts.len() < 2
+        || parts
+            .iter()
+            .any(|part| part.is_empty() || part.contains(". "))
+    {
+        return None;
+    }
+    if parts.first().is_some_and(|part| part == "Tap this source")
+        && parts.iter().skip(1).any(|part| part.contains(" from it"))
+    {
+        parts[0] = "Tap it".to_string();
+    }
+    // Once a clause names another subject ("it deals 2 damage to each
+    // opponent"), a later clause performed by you keeps its subject
+    // ("and you gain 2 life", Eye of Jace).
+    let names_other_subject = |part: &str| {
+        ["this ", "that ", "it ", "they ", "each ", "all ", "target "]
+            .iter()
+            .any(|subject| part.to_ascii_lowercase().starts_with(subject))
+    };
+    let mut other_subject_seen = names_other_subject(&parts[0]);
+    parts[0] = capitalize_first(&normalize_imperative_you_clause(&parts[0]));
+    for part in parts.iter_mut().skip(1) {
+        let other_subject = names_other_subject(part);
+        *part = if other_subject_seen {
+            lowercase_first(part)
+        } else {
+            lowercase_first(&normalize_imperative_you_clause(part))
+        };
+        other_subject_seen |= other_subject;
+    }
+    join_coordinated_parts(&parts)
+}
+
+/// Whether a declared object target is restated by the instructions after
+/// it in one of the two shapes whose clauses then need no declaration:
+/// - another actor's clause, then the instruction naming the target last
+///   ("each opponent sacrifices a creature and you return up to one target
+///   creature card", Witch of the Moors);
+/// - a damage exchange whose first blow names the target ("it deals damage
+///   equal to its power to target creature ... and that creature deals
+///   damage ...", Stalking Yeti).
+/// Further declarations (several targets, Retrieve) or a declared player
+/// (Thran Spider's "you and target opponent each create") keep their own
+/// renderings.
+fn declared_object_target_is_restated(declared: &ChooseSpec, rest: &[Effect]) -> bool {
+    if !declared.is_target() || !matches!(declared.base(), ChooseSpec::Object(_)) {
+        return false;
+    }
+    let visible = rest
+        .iter()
+        .map(structural_unwrap_render_wrappers)
+        .filter(|effect| {
+            effect
+                .downcast_ref::<crate::effects::TagMatchingObjectsEffect>()
+                .is_none()
+        })
+        .collect::<Vec<_>>();
+    if visible.iter().any(|effect| {
+        effect
+            .downcast_ref::<crate::effects::TargetOnlyEffect>()
+            .is_some()
+    }) {
+        return false;
+    }
+    let restates = |effect: &Effect| restates_declared_target(declared, effect);
+    let other_actor_then_restated = matches!(
+        visible.as_slice(),
+        [first, .., last]
+            if first.downcast_ref::<crate::effects::ForPlayersEffect>().is_some()
+                && restates(last)
+    );
+    let damage_exchange = visible.len() == 2
+        && visible.iter().all(|effect| {
+            effect
+                .downcast_ref::<crate::effects::ExecuteWithSourceEffect>()
+                .is_some_and(|execute| {
+                    structural_unwrap_render_wrappers(&execute.effect)
+                        .downcast_ref::<crate::effects::DealDamageEffect>()
+                        .is_some()
+                })
+        })
+        && visible.first().is_some_and(|first| {
+            first
+                .downcast_ref::<crate::effects::ExecuteWithSourceEffect>()
+                .and_then(|execute| {
+                    structural_unwrap_render_wrappers(&execute.effect)
+                        .downcast_ref::<crate::effects::DealDamageEffect>()
+                })
+                .is_some_and(|damage| damage.target.unhinted() == declared.unhinted())
+        });
+    other_actor_then_restated || damage_exchange
+}
+
+/// The amount of a single subjectless damage event dealt by the rendering
+/// ability's own source: one `DealDamage` with no rider, one
+/// `DealDamageEach`, or one per-player `DealDamage` to the iterated player.
+pub(super) fn plain_source_damage_amount(effect: &Effect) -> Option<&Value> {
+    let effect = unwrap_basic_tag_wrappers(effect);
+    if let Some(each) = effect.downcast_ref::<crate::effects::DealDamageEachEffect>() {
+        return Some(&each.amount);
+    }
+    let effect = match effect.downcast_ref::<crate::effects::ForPlayersEffect>() {
+        Some(for_players) => {
+            let [inner] = for_players.effects.as_slice() else {
+                return None;
+            };
+            let (_, damage) = damage_with_source_view(inner)?;
+            if !matches!(
+                damage.target.base(),
+                ChooseSpec::Player(PlayerFilter::IteratedPlayer)
+            ) {
+                return None;
+            }
+            inner
+        }
+        None => effect,
+    };
+    let (source, damage) = damage_with_source_view(effect)?;
+    (source.is_none()
+        && !damage.source_is_combat
+        && !damage.unpreventable
+        && damage.excess_to_controller.is_none())
+    .then_some(&damage.amount)
+}
+
+/// Whether `effect` or an instruction inside it is damage dealt by the
+/// rendering ability's own source ("Arlinn deals 3 damage", "Ral deals 2
+/// damage divided as you choose").
+pub(in crate::compiled_text) fn effect_deals_source_damage(effect: &Effect) -> bool {
+    if plain_source_damage_amount(effect).is_some()
+        || unwrap_basic_tag_wrappers(effect)
+            .downcast_ref::<crate::effects::DealDistributedDamageEffect>()
+            .is_some_and(|damage| matches!(damage.source.unhinted(), ChooseSpec::Source))
+    {
+        return true;
+    }
+    let mut found = false;
+    effect.visit_child_effects(&mut |child| {
+        found = found || effect_deals_source_damage(child);
+    });
+    found
+}
+
+/// Render `effect` as a clause of a sentence whose previous clause is
+/// `previous`: when both are the source's own plain damage, the subject and
+/// verb are shared ("... and 1 damage to each player").
+fn describe_clause_after(previous: Option<&Effect>, effect: &Effect) -> String {
+    if previous.is_some_and(|previous| plain_source_damage_amount(previous).is_some())
+        && plain_source_damage_amount(effect).is_some()
+    {
+        crate::compiled_text::render_effects::with_omitted_deal_lead(|| describe_effect(effect))
+            .trim()
+            .to_string()
+    } else {
+        describe_effect(effect)
+    }
+}
+
+/// "Tropical Storm deals X damage to each creature with flying and 1 damage
+/// to each blue creature": coordinated damage clauses whose source is the
+/// rendering ability's own source share one subject and verb. Each clause is
+/// a single subjectless damage event without its own where-X definition.
+fn describe_same_source_damage_clauses(effects: &[Effect]) -> Option<String> {
+    // A target declaration that the damage recipients restate ("... to each
+    // nonartifact creature target opponent controls", Seismic Wave) is not a
+    // clause of its own.
+    let effects = match effects {
+        [declaration, rest @ ..]
+            if structural_unwrap_render_wrappers(declaration)
+                .downcast_ref::<crate::effects::TargetOnlyEffect>()
+                .is_some_and(|target_only| !target_only.explicit_declaration) =>
+        {
+            rest
+        }
+        _ => effects,
+    };
+    if effects.len() < 2 {
+        return None;
+    }
+    for effect in effects {
+        let amount = plain_source_damage_amount(effect)?;
+        if describe_damage_amount_clause(amount).1.is_some() {
+            return None;
+        }
+    }
+    let parts = effects
+        .iter()
+        .map(|effect| {
+            crate::compiled_text::render_effects::with_omitted_deal_lead(|| describe_effect(effect))
+                .trim()
+                .trim_end_matches('.')
+                .to_string()
+        })
+        .collect::<Vec<_>>();
+    let joined = match parts.as_slice() {
+        [first, second] => format!("{first} and {second}"),
+        [leading @ .., last] => format!("{}, and {last}", leading.join(", ")),
+        [] => return None,
+    };
+    Some(format!(
+        "{} {joined}",
+        crate::compiled_text::render_effects::deal_lead()
+    ))
+}
+
 fn describe_typed_coordinated_clause_fallback(effects: &[Effect]) -> Option<String> {
+    if let Some(text) = describe_same_source_damage_clauses(effects) {
+        return Some(text);
+    }
+    if let Some(text) = describe_declared_player_shared_subject_actions(effects) {
+        return Some(text);
+    }
+    // A target declaration a later instruction restates is not a clause of
+    // its own.
+    if let [declaration, rest @ ..] = effects
+        && rest.len() >= 2
+        && let Some(target_only) = structural_unwrap_render_wrappers(declaration)
+            .downcast_ref::<crate::effects::TargetOnlyEffect>()
+        && declared_object_target_is_restated(&target_only.target, rest)
+    {
+        // Object-set bookkeeping has no printed clause (Stalking Yeti's
+        // damage-recipient tag).
+        let visible = rest
+            .iter()
+            .filter(|effect| {
+                effect
+                    .downcast_ref::<crate::effects::TagMatchingObjectsEffect>()
+                    .is_none()
+            })
+            .cloned()
+            .collect::<Vec<_>>();
+        return join_coordinated_subject_clauses(&visible);
+    }
+    // "This turn, when target creature you control attacks ..." (Delif's
+    // Cube): a choice the delayed trigger itself names as its target.
+    if let [choose, schedule] = effects
+        && let Some(choose) = structural_unwrap_render_wrappers(choose)
+            .downcast_ref::<crate::effects::ChooseObjectsEffect>()
+        && let Some(delayed) = structural_unwrap_render_wrappers(schedule)
+            .downcast_ref::<crate::effects::ScheduleDelayedTriggerEffect>()
+        && delayed.target_tag.as_ref() == Some(&choose.tag)
+    {
+        let rendered = describe_effect(schedule);
+        let rendered = rendered.trim().trim_end_matches('.');
+        if !rendered.is_empty() {
+            return Some(capitalize_first(rendered));
+        }
+    }
+    // "Choose target creature you control, all lands ... become a copy of it
+    // ... and each land ... gains haste" (March from Velis Vel): a tagged
+    // declaration the later instructions refer back to leads the sentence;
+    // the instructions it introduces are the coordinated pair.
+    // Both instructions are single continuous-effect clauses, and the
+    // declaration is a bare target choice, so each renders as one clause.
+    let is_continuous_clause = |effect: &Effect| {
+        structural_unwrap_render_wrappers(effect)
+            .downcast_ref::<crate::effects::ApplyContinuousEffect>()
+            .is_some()
+    };
+    if let [declaration, first, second] = effects
+        && declaration
+            .downcast_ref::<crate::effects::TaggedEffect>()
+            .is_some_and(|tagged| {
+                tagged
+                    .effect
+                    .downcast_ref::<crate::effects::TargetOnlyEffect>()
+                    .is_some()
+            })
+        && is_continuous_clause(first)
+        && is_continuous_clause(second)
+    {
+        let lead = describe_effect(declaration);
+        let parts = [first, second]
+            .into_iter()
+            .map(describe_effect)
+            .map(|part| lowercase_first(part.trim().trim_end_matches('.')))
+            .collect::<Vec<_>>();
+        return Some(format!(
+            "{}, {}",
+            capitalize_first(lead.trim().trim_end_matches('.')),
+            join_coordinated_parts(&parts)?
+        ));
+    }
     // Object-set bookkeeping has no printed clause; join only the visible
     // coordinated instructions ("draw nine cards and untap all lands").
     let is_bookkeeping = |effect: &Effect| {
@@ -2540,43 +2897,31 @@ fn describe_typed_coordinated_clause_fallback(effects: &[Effect]) -> Option<Stri
             return join_coordinated_parts(&parts);
         }
     }
-    if let [first, second, third] = effects {
-        let mut parts = [first, second, third]
-            .into_iter()
-            .map(describe_effect)
-            .map(|part| part.trim().trim_end_matches('.').to_string())
-            .collect::<Vec<_>>();
-        if parts
-            .iter()
-            .any(|part| part.is_empty() || part.contains(". "))
-        {
-            return None;
+    // "that attacking player draws a card and you put two +1/+1 counters on
+    // a creature you control" (Breena, the Demagogue): the untargeted choice
+    // and the counter placement on it are one instruction, and after another
+    // player's clause your own keeps its subject.
+    if let [first, choose, put] = effects
+        && let Some(placement) = describe_single_choice_counter_placement(choose, put)
+        // One clause of another player's own action (a draw, discard, mill,
+        // or hand reveal), never a per-player loop.
+        && another_player_acts_in(first)
+        && structural_unwrap_render_wrappers(first)
+            .downcast_ref::<crate::effects::ForPlayersEffect>()
+            .is_none()
+    {
+        let lead = describe_effect(first);
+        let lead = lead.trim().trim_end_matches('.');
+        if !lead.is_empty() {
+            return Some(format!(
+                "{} and you {}",
+                capitalize_first(lead),
+                lowercase_first(&placement)
+            ));
         }
-        if parts.first().is_some_and(|part| part == "Tap this source")
-            && parts.iter().skip(1).any(|part| part.contains(" from it"))
-        {
-            parts[0] = "Tap it".to_string();
-        }
-        // Once a clause names another subject ("it deals 2 damage to each
-        // opponent"), a later clause performed by you keeps its subject
-        // ("and you gain 2 life", Eye of Jace).
-        let names_other_subject = |part: &str| {
-            ["this ", "that ", "it ", "they ", "each ", "all ", "target "]
-                .iter()
-                .any(|subject| part.to_ascii_lowercase().starts_with(subject))
-        };
-        let mut other_subject_seen = names_other_subject(&parts[0]);
-        parts[0] = capitalize_first(&normalize_imperative_you_clause(&parts[0]));
-        for part in parts.iter_mut().skip(1) {
-            let other_subject = names_other_subject(part);
-            *part = if other_subject_seen {
-                lowercase_first(part)
-            } else {
-                lowercase_first(&normalize_imperative_you_clause(part))
-            };
-            other_subject_seen |= other_subject;
-        }
-        return join_coordinated_parts(&parts);
+    }
+    if effects.len() == 3 {
+        return join_coordinated_subject_clauses(effects);
     }
 
     let rendered = describe_effect_list(effects);
@@ -2749,8 +3094,7 @@ fn describe_source_sacrifice_then_coordinated_suffix(effects: &[Effect]) -> Opti
         return None;
     }
     trailing_text = trailing_text
-        .replace(&format!(" on {source}"), " on it")
-        .replace(" on this source", " on it");
+        .replace(&format!(" on {source}"), " on it");
 
     let sacrifice_text = describe_effect(sacrifice_effect)
         .trim()
@@ -3950,6 +4294,12 @@ fn describe_consult_battlefield_then_bottom_rest(
 }
 
 fn describe_comma_then_sequence(sequence: &crate::effects::SequenceEffect) -> Option<String> {
+    with_named_player_target_scope(|| describe_comma_then_sequence_body(sequence))
+}
+
+fn describe_comma_then_sequence_body(
+    sequence: &crate::effects::SequenceEffect,
+) -> Option<String> {
     if !matches!(
         sequence.surface,
         ironsmith_core::SequenceSurface::CommaThen
@@ -4224,6 +4574,11 @@ fn describe_comma_then_sequence(sequence: &crate::effects::SequenceEffect) -> Op
         return None;
     }
     let leading = describe_effect_list(&sequence.effects[..boundary]);
+    // The trailing instructions refer back to players the leading ones
+    // already targeted ("... for each Zombie that player controls").
+    for effect in &sequence.effects[..boundary] {
+        note_named_player_target(structural_unwrap_render_wrappers(effect));
+    }
     let trailing = describe_effect_list(&sequence.effects[boundary..]);
     let leading = leading.trim().trim_end_matches('.');
     let trailing = trailing.trim().trim_end_matches('.');
@@ -5894,7 +6249,10 @@ fn describe_coordinated_shared_where_x_list(
             None => shared_basis = Some(basis.to_string()),
         }
         let head = match head.strip_prefix("Deal ") {
-            Some(rest) => format!("this deals {rest}"),
+            Some(rest) => format!(
+                "{} deals {rest}",
+                crate::compiled_text::render_effects::self_deals_subject("this")
+            ),
             None => lowercase_first(head),
         };
         heads.push(head);
@@ -6194,7 +6552,7 @@ pub(super) fn describe_leading_duration_declared_target_modifiers(
         return None;
     }
     let mut clauses = Vec::with_capacity(modifiers.len());
-    for effect in modifiers {
+    for (index, effect) in modifiers.iter().enumerate() {
         let tagged = effect.downcast_ref::<crate::effects::TaggedEffect>()?;
         let apply = tagged
             .effect
@@ -6206,7 +6564,11 @@ pub(super) fn describe_leading_duration_declared_target_modifiers(
         {
             return None;
         }
-        let rendered = describe_effect(effect);
+        let rendered = if index + 1 < modifiers.len() {
+            with_nonfinal_quoted_grant(|| describe_effect(effect))
+        } else {
+            describe_effect(effect)
+        };
         let rendered = rendered.trim().trim_end_matches('.');
         let body = split_coordinated_duration(rendered, &Until::EndOfTurn)
             .map(|(body, where_x)| format!("{body}{where_x}"))
@@ -6433,9 +6795,7 @@ pub(super) fn describe_shared_target_end_of_turn_modifications(
 
     let strip_duration = |text: String| {
         let text = text.trim().trim_end_matches('.');
-        let stripped = if let Some((body, where_clause)) =
-            split_coordinated_duration(text, &Until::EndOfTurn)
-        {
+        if let Some((body, where_clause)) = split_coordinated_duration(text, &Until::EndOfTurn) {
             let where_clause = if where_clause == ", where X is X" {
                 ""
             } else {
@@ -6444,12 +6804,13 @@ pub(super) fn describe_shared_target_end_of_turn_modifications(
             format!("{body}{where_clause}")
         } else {
             text.to_string()
-        };
-        // Some clauses spell their duration inside the phrase rather than as
-        // a trailing "until end of turn". The sequence already opens with the
-        // shared duration, so that inline copy would repeat it.
-        stripped.replace("can attack this turn as though", "can attack as though")
+        }
     };
+    // Some clauses spell their duration inside the phrase rather than as a
+    // trailing "until end of turn". The sequence already opens with the
+    // shared duration, so they render without that inline copy.
+    let describe_effect =
+        |effect: &Effect| crate::compiled_text::with_shared_turn_duration(|| describe_effect(effect));
     let mut clauses = Vec::with_capacity(following_effects.len() + 1);
     let mut first_clause = strip_duration(describe_effect(first_effect));
     if target.count().is_any_number() && !first_clause.contains(" each ") {
@@ -8394,14 +8755,8 @@ pub(in crate::compiled_text) fn describe_must_block_then_control_block_assignmen
     if !filter.card_types.contains(&CardType::Creature) {
         return None;
     }
-    let (mut target, plural_target) = describe_apply_continuous_target(must_block);
+    let (target, plural_target) = describe_apply_continuous_target(must_block);
     describe_attack_block_if_able_apply_continuous(must_block, &target)?;
-    // An object filter controlled by `Opponent` ranges across every opponent;
-    // "an opponent" would incorrectly narrow the multiplayer set to one
-    // player once the subject is pluralized.
-    if plural_target && filter.controller == Some(PlayerFilter::Opponent) {
-        target = target.replace("an opponent controls", "your opponents control");
-    }
 
     Some(format!(
         "{} {} this turn if able, and you choose how those creatures block",
@@ -8519,7 +8874,7 @@ fn describe_same_source_damage_fanout_pair(first: &Effect, second: &Effect) -> O
             "{} deals {amount_text} to {recipients}",
             describe_choose_spec(source)
         ),
-        None => format!("Deal {amount_text} to {recipients}"),
+        None => format!("{} {amount_text} to {recipients}", crate::compiled_text::render_effects::deal_lead()),
     };
     if let Some(where_x) = where_x {
         text.push_str(&format!(", where X is {where_x}"));
@@ -8550,6 +8905,47 @@ pub(in crate::compiled_text) fn describe_destroy_object_pair(
     Some(format!("Destroy {first_object} and {second_object}"))
 }
 
+/// "this creature gets +X/+0 until end of turn and deals X damage to the
+/// player or planeswalker it's attacking" (Myr Battlesphere): the source's
+/// own power boost and the source's damage share one subject, and when both
+/// read the same prior result, the damage names it as the pump's X.
+fn describe_source_pump_then_damage_pair(first: &Effect, second: &Effect) -> Option<String> {
+    let apply =
+        unwrap_basic_tag_wrappers(first).downcast_ref::<crate::effects::ApplyContinuousEffect>()?;
+    if apply.target != crate::continuous::EffectTarget::Source
+        || apply.condition.is_some()
+        || apply.modification.is_some()
+        || !apply.additional_modifications.is_empty()
+    {
+        return None;
+    }
+    let [
+        crate::effects::continuous::RuntimeModification::ModifyPowerToughness { power, .. },
+    ] = apply.runtime_modifications.as_slice()
+    else {
+        return None;
+    };
+    // Both halves are single clauses: one power/toughness change of the
+    // source, and one plain damage event with no excess-damage rider.
+    let (source, damage) = damage_with_source_view(second)?;
+    if source.is_some_and(|source| !matches!(source.base(), ChooseSpec::Source))
+        || damage.excess_to_controller.is_some()
+        || !matches!(power.unhinted(), Value::EffectValue(_))
+        || power.unhinted() != damage.amount.unhinted()
+    {
+        return None;
+    }
+    let pump = describe_effect(first);
+    let pump = pump.trim().trim_end_matches('.');
+    let mut named = damage.clone();
+    named.amount = Value::X;
+    let damage_text = crate::compiled_text::render_effects::with_continuation_deal_lead(|| {
+        describe_effect(&Effect::new(named))
+    });
+    let damage_text = damage_text.trim().trim_end_matches('.');
+    Some(format!("{pump} and {damage_text}"))
+}
+
 pub(in crate::compiled_text) fn describe_joint_subject_pair(
     first: &Effect,
     second: &Effect,
@@ -8561,7 +8957,7 @@ pub(in crate::compiled_text) fn describe_joint_subject_pair(
             Some((head.to_string(), basis.to_string()))
         };
         let (first_head, first_basis) = split(describe_effect(first))?;
-        let (second_head, second_basis) = split(describe_effect(second))?;
+        let (second_head, second_basis) = split(describe_clause_after(Some(first), second))?;
         if first_basis != second_basis {
             return None;
         }
@@ -8597,7 +8993,10 @@ pub(in crate::compiled_text) fn describe_joint_subject_pair(
 
     fn joined_damage_text(amount: &Value, recipients: &str) -> String {
         let (amount_text, where_x) = describe_damage_amount_clause(amount);
-        let mut text = format!("this deals {amount_text} to {recipients}");
+        let mut text = format!(
+            "{} deals {amount_text} to {recipients}",
+            crate::compiled_text::render_effects::self_deals_subject("this")
+        );
         if let Some(where_x) = where_x {
             text.push_str(&format!(", where X is {where_x}"));
         }
@@ -8609,6 +9008,10 @@ pub(in crate::compiled_text) fn describe_joint_subject_pair(
     }
 
     if let Some(compact) = describe_linked_same_source_damage_pair(first, second) {
+        return Some(compact);
+    }
+
+    if let Some(compact) = describe_source_pump_then_damage_pair(first, second) {
         return Some(compact);
     }
 
@@ -8893,10 +9296,14 @@ pub(in crate::compiled_text) fn describe_player_or_planeswalker_damage_then_cont
             normalized.union_surface = Default::default();
             normalized == expected_filter
         }
-        && let (amount_text, None) = describe_damage_amount_clause(&first_damage.amount)
     {
+        // "..., where X is twice the number of age counters on this
+        // enchantment minus 2" (Heart of Bogardan): the shared amount's
+        // definition closes the sentence once.
+        let (amount_text, where_x) = describe_damage_amount_clause(&first_damage.amount);
+        let where_x = where_x.map(|basis| format!(", where X is {basis}")).unwrap_or_default();
         return Some(format!(
-            "Deal {amount_text} to {first_target_text} and each creature that player or that planeswalker's controller controls"
+            "{} {amount_text} to {first_target_text} and each creature that player or that planeswalker's controller controls{where_x}", crate::compiled_text::render_effects::deal_lead()
         ));
     }
     // "Cerebral Eruption deals damage equal to the revealed card's mana value
@@ -8918,7 +9325,7 @@ pub(in crate::compiled_text) fn describe_player_or_planeswalker_damage_then_cont
         && let (amount_text, None) = describe_damage_amount_clause(&first_damage.amount)
     {
         return Some(format!(
-            "Deal {amount_text} to that player and each creature that player controls"
+            "{} {amount_text} to that player and each creature that player controls", crate::compiled_text::render_effects::deal_lead()
         ));
     }
     if first_target_text != "target player or planeswalker" {
@@ -8973,10 +9380,10 @@ pub(in crate::compiled_text) fn describe_player_or_planeswalker_damage_then_cont
     let mut text = if second_damage.amount == first_damage.amount {
         if second_recipient.starts_with("up to one") {
             format!(
-                "Deal {amount_text} to target player or planeswalker and {amount_text} to {second_recipient}"
+                "{} {amount_text} to target player or planeswalker and {amount_text} to {second_recipient}", crate::compiled_text::render_effects::deal_lead()
             )
         } else {
-            format!("Deal {amount_text} to target player or planeswalker and {second_recipient}")
+            format!("{} {amount_text} to target player or planeswalker and {second_recipient}", crate::compiled_text::render_effects::deal_lead())
         }
     } else {
         let (fanout_amount_text, fanout_where_x) =
@@ -8985,7 +9392,7 @@ pub(in crate::compiled_text) fn describe_player_or_planeswalker_damage_then_cont
             return None;
         }
         format!(
-            "Deal {amount_text} to target player or planeswalker and {fanout_amount_text} to {second_recipient}"
+            "{} {amount_text} to target player or planeswalker and {fanout_amount_text} to {second_recipient}", crate::compiled_text::render_effects::deal_lead()
         )
     };
     if let Some(where_x) = where_x {
@@ -9965,10 +10372,13 @@ pub(in crate::compiled_text) fn describe_deal_damage_equal_to(
     } else {
         describe_damage_target(target)
     };
-    format!("Deal damage to {recipient} equal to {amount}")
+    format!("{} damage to {recipient} equal to {amount}", crate::compiled_text::render_effects::deal_lead())
 }
 
 pub(in crate::compiled_text) fn describe_damage_target(target: &ChooseSpec) -> String {
+    if let Some(phrase) = crate::compiled_text::named_reference_phrase(target) {
+        return phrase;
+    }
     // The kicker-scaled target set is announced by its own "Choose any
     // target, then choose another target for each time this spell was
     // kicked" declaration; the damage then refers back to that set.
@@ -10018,7 +10428,10 @@ pub(in crate::compiled_text) fn describe_damage_target(target: &ChooseSpec) -> S
     if let ChooseSpec::Player(PlayerFilter::ControllerOf(reference)) = target.base() {
         return match reference {
             crate::target::ObjectRef::Tagged(tag) if tag.as_str().starts_with("damaged_") => {
-                "that permanent's controller".to_string()
+                match ironsmith_core::filter_model::tagged_object_noun(tag.as_str()) {
+                    Some(noun) => format!("that {noun}'s controller"),
+                    None => "that permanent's controller".to_string(),
+                }
             }
             crate::target::ObjectRef::Tagged(tag)
                 if tag.as_str() == "triggering"
@@ -10328,12 +10741,6 @@ pub(crate) fn cleanup_decompiled_text(text: &str) -> String {
             }
         }
     }
-    while out.contains("target target") {
-        out = out.replace("target target", "target");
-    }
-    while out.contains("Target target") {
-        out = out.replace("Target target", "Target");
-    }
     out
 }
 
@@ -10341,77 +10748,13 @@ pub(crate) fn describe_inline_ability(ability: &Ability) -> String {
     describe_inline_ability_with_self_subject(ability, "this creature")
 }
 
-pub(super) fn rewrite_cost_bound_x_phrases(
-    mut effects: String,
-    costs: &[crate::costs::Cost],
-) -> String {
-    if let Some(x_phrase) = removed_counters_this_way_x_phrase(costs) {
-        effects = effects.replace("where X is X", &format!("where X is {x_phrase}"));
-        effects = effects.replace(
-            "where X is the number of counters removed this way",
-            &format!("where X is {x_phrase}"),
-        );
-        effects = effects.replace(
-            "deals X damage to",
-            &format!("deals damage equal to {x_phrase} to"),
-        );
-        effects = effects.replace(
-            "Deal X damage to",
-            &format!("Deal damage equal to {x_phrase} to"),
-        );
-        effects = effects.replace(
-            "deals damage equal to X to",
-            &format!("deals damage equal to {x_phrase} to"),
-        );
-        effects = effects.replace(
-            "Deals damage equal to X to",
-            &format!("Deals damage equal to {x_phrase} to"),
-        );
-    }
-    effects
-}
-
-pub(super) fn removed_counters_this_way_x_phrase(costs: &[crate::costs::Cost]) -> Option<String> {
-    fn counter_phrase(counter_type: Option<CounterType>) -> String {
-        match counter_type {
-            Some(counter_type) => format!("{} counters", counter_type.description()),
-            None => "counters".to_string(),
-        }
-    }
-
-    for cost in costs {
-        let Some(effect) = cost.effect_ref() else {
-            continue;
-        };
-        if let Some(remove_among) =
-            effect.downcast_ref::<crate::effects::RemoveAnyCountersAmongEffect>()
-            && remove_among.dynamic_count
-            && !remove_among.display_x
-        {
-            return Some(format!(
-                "the number of {} removed this way",
-                counter_phrase(remove_among.counter_type)
-            ));
-        }
-        if let Some(remove_from_source) =
-            effect.downcast_ref::<crate::effects::RemoveAnyCountersFromSourceEffect>()
-        {
-            if remove_from_source.display_x {
-                continue;
-            }
-            return Some(format!(
-                "the number of {} removed this way",
-                counter_phrase(remove_from_source.counter_type)
-            ));
-        }
-    }
-    None
-}
-
 pub(crate) fn describe_inline_ability_with_self_subject(
     ability: &Ability,
     self_subject: &str,
 ) -> String {
+    // A granted ability's self-references name its recipient, never the
+    // card granting it.
+    let _granted_self = ironsmith_core::filter_model::SourceSelfReferenceScope::suspend_card_name();
     if let Some(keyword) = describe_keyword_ability(ability) {
         return keyword;
     }
@@ -10513,7 +10856,6 @@ pub(crate) fn describe_inline_ability_with_self_subject(
             }
             if let Some(prefix) = describe_loyalty_activation_prefix_for_activated(activated) {
                 let effects = super::ast_render::describe_resolution_program(&activated.effects);
-                let effects = replace_this_spell_self_reference(effects, self_subject);
                 let effects = normalize_ability_self_reference_surface(&effects, self_subject);
                 return format!("[{prefix}]: {effects}");
             }
@@ -10555,22 +10897,17 @@ pub(crate) fn describe_inline_ability_with_self_subject(
                 if !line.is_empty() {
                     line.push_str(": ");
                 }
-                let effects = super::ast_render::describe_resolution_program(&activated.effects);
-                let mut effects = rewrite_damage_phrases_for_permanent_abilities(
-                    &effects,
-                    &capitalize_first(self_subject),
-                    true,
-                );
-                effects = rewrite_cost_bound_x_phrases(
-                    effects,
-                    activated.mana_cost.as_all().unwrap_or(&[]),
-                );
+                let effects = {
+                    let _damage_subject =
+                        ironsmith_core::filter_model::SourceDamageSubjectScope::install(self_subject);
+                    super::ast_render::describe_resolution_program(&activated.effects)
+                };
+                let effects = effects;
                 let self_subject = if self_subject == "this spell" {
                     "this creature"
                 } else {
                     self_subject
                 };
-                effects = replace_this_spell_self_reference(effects, self_subject);
                 // The effect after the cost colon begins its own sentence.
                 line.push_str(&capitalize_first(&normalize_ability_self_reference_surface(
                     &effects,
@@ -10869,15 +11206,6 @@ pub(super) fn describe_granted_ability_phrase(ability: &Ability, self_subject: &
         describe_inline_ability_with_self_subject(ability, self_subject),
     );
     strip_redundant_granted_subject(text, self_subject)
-}
-
-pub(super) fn replace_this_spell_self_reference(text: String, subject: &str) -> String {
-    const CAST_THIS_SPELL: &str = "__ironsmith_cast_this_spell__";
-    let protected = text.replace("cast this spell", CAST_THIS_SPELL);
-    let replaced = protected
-        .replace("This spell", &capitalize_first(subject))
-        .replace("this spell", &lowercase_first(subject));
-    replaced.replace(CAST_THIS_SPELL, "cast this spell")
 }
 
 pub(super) fn strip_redundant_granted_subject(text: String, self_subject: &str) -> String {
@@ -11476,6 +11804,12 @@ pub(crate) fn describe_static_ability_with_subject(
     static_ability: &crate::static_abilities::StaticAbility,
     subject: &str,
 ) -> String {
+    // "Prevent all damage that would be dealt to this token" (The Girl in
+    // the Fireplace's Noble): the protected object is the ability's own
+    // source, named by the caller's self subject.
+    if static_ability.id() == crate::static_abilities::StaticAbilityId::PreventAllDamageToSelf {
+        return format!("Prevent all damage that would be dealt to {subject}.");
+    }
     if let Some(model) = static_ability.compiled_model() {
         match &model.payload {
             ironsmith_core::StaticAbilityPayload::SpellResolutionDestinationProgram { origin_zone, destination, follow_up, multiplicity } => {
@@ -11592,8 +11926,8 @@ pub(crate) fn describe_static_ability_with_subject(
                     && let [constraint] = objects.tagged_constraints.as_slice()
                     && constraint.relation == crate::filter::TaggedOpbjectRelation::IsTaggedObject
                     && let Some(noun) = match constraint.tag.as_str() {
-                        "equipped" => Some("equipped creature"),
-                        "enchanted" => Some("enchanted creature"),
+                        "equipped" => Some("equipped creature".to_string()),
+                        "enchanted" => Some(ironsmith_core::filter_model::enchanted_object_reference("creature")),
                         _ => None,
                     }
                     && (ObjectFilter::from(ironsmith_core::filter_model::ObjectFilterFields {
@@ -11650,8 +11984,8 @@ pub(crate) fn describe_static_ability_with_subject(
                     && constraint.relation == crate::filter::TaggedOpbjectRelation::IsTaggedObject
                     && gate.tagged_constraints.as_slice() == objects.tagged_constraints.as_slice()
                     && let Some(noun) = match constraint.tag.as_str() {
-                        "equipped" => Some("equipped creature"),
-                        "enchanted" => Some("enchanted creature"),
+                        "equipped" => Some("equipped creature".to_string()),
+                        "enchanted" => Some(ironsmith_core::filter_model::enchanted_object_reference("creature")),
                         _ => None,
                     }
                     && let [keyword] = gate.static_abilities.as_slice()
@@ -11668,7 +12002,7 @@ pub(crate) fn describe_static_ability_with_subject(
                     let body = body.trim().trim_end_matches('.');
                     let body = body
                         .strip_prefix(&format!("{noun} "))
-                        .or_else(|| body.strip_prefix(&format!("{} ", capitalize_first(noun))))
+                        .or_else(|| body.strip_prefix(&format!("{} ", capitalize_first(&noun))))
                         .map(|tail| format!("it {tail}"))
                         .unwrap_or_else(|| lowercase_first(body));
                     return format!("As long as {noun} has {keyword}, {body}");
@@ -12206,8 +12540,10 @@ pub(crate) fn describe_static_ability_with_subject(
                     keyword.to_ascii_lowercase()
                 } else {
                     format!(
-                        "\"{}.\"",
-                        describe_inline_ability(&ability).trim_end_matches('.')
+                        "\"{}\"",
+                        ironsmith_core::sentence_punctuation::close_sentence(
+                            &describe_inline_ability(&ability)
+                        )
                     )
                 }
             })
@@ -12522,34 +12858,25 @@ pub(crate) fn describe_static_ability_with_subject(
         } else {
             format!("As {authored_subject} enters")
         };
+        // "As this creature transforms into Olag, ... cards exiled with it":
+        // the transforming permanent is the antecedent "it".
+        let render_body = || {
+            with_entering_source_as_it(|| super::ast_render::describe_resolution_program(program))
+        };
         let mut body = lowercase_first(
-            super::ast_render::describe_resolution_program(program)
-                .trim()
-                .trim_end_matches('.'),
-        )
-        .replace("if this spell was kicked", "if it was kicked");
+            if transforms_into.is_some() {
+                crate::compiled_text::with_linked_exile_source_as_it(render_body)
+            } else {
+                render_body()
+            }
+            .trim()
+            .trim_end_matches('.'),
+        );
         if let Some(choice) = body.strip_prefix("you choose ") {
             body = format!("choose {choice}");
         }
-        // A hand-selection filter may preserve its leading preposition while
-        // the reveal bundle supplies the quantified `of`. Collapse that seam
-        // before adapting the as-enters body's hand-zone wording.
-        body = body.replace("reveal any number of of ", "reveal any number of ");
-        if (body.starts_with("you may reveal ")
-            || body.starts_with("you reveal ")
-            || body.starts_with("reveal "))
-            && body.contains(" in your hand")
-        {
-            body = body.replacen(" in your hand", " from your hand", 1);
-        }
         if *uses_enters_with_counter_surface {
             body = restore_as_enters_with_counter_surface(program, &body, authored_subject);
-        }
-        if let Some(destination) = transforms_into {
-            body = body
-                .replace("exiled with this source", "exiled with it")
-                .replace("with this permanent", "with it")
-                .replace(" on this source ", &format!(" on {destination} "));
         }
         let line = if *entry_instead_surface && !body.is_empty() {
             // CR 614.1c: "If this land would enter, instead <program>, then
@@ -12595,9 +12922,11 @@ pub(crate) fn describe_static_ability_with_subject(
     }
     if static_ability.id() == crate::static_abilities::StaticAbilityId::AttachedAbilityGrant
         && let Some(attached_subject) = match subject {
-            "this Aura" => Some("Enchanted permanent"),
-            "this Equipment" => Some("Equipped creature"),
-            "this Fortification" => Some("Fortified land"),
+            "this Aura" => Some(capitalize_first(
+                &ironsmith_core::filter_model::enchanted_object_reference("permanent"),
+            )),
+            "this Equipment" => Some("Equipped creature".to_string()),
+            "this Fortification" => Some("Fortified land".to_string()),
             _ => None,
         }
         && let Some(Ability {
@@ -12667,7 +12996,12 @@ pub(crate) fn describe_static_ability_with_subject(
                     let typed_body = describe_inline_ability(granted);
                     let body = typed_body.trim().trim_end_matches('.');
                     if !grant_subject.is_empty() && !body.is_empty() {
-                        let terminal = if body.ends_with('?') || body.ends_with('!') {
+                        // An emblem's quoted rule already closes the sentence
+                        // with its own period (Teferi's Talent).
+                        let terminal = if body.ends_with('?')
+                            || body.ends_with('!')
+                            || crate::static_abilities::ability_reading_ends_with_quotation(granted)
+                        {
                             ""
                         } else {
                             "."
@@ -12857,20 +13191,18 @@ pub(crate) fn describe_static_ability_with_subject(
         normalize_ability_self_reference_surface(trimmed, subject)
     };
 
-    line = line.replace(
-        " as long as PlayerHasCitysBlessing { player: You }",
-        " as long as you have the city's blessing",
-    );
-    line = line.replace("This creature creature ", "This creature ");
-    line = line.replace("this creature creature ", "this creature ");
-    line = line.replace("This land land ", "This land ");
-    line = line.replace("this land land ", "this land ");
-    line = line.replace(
-        "number of other creature artifact you control",
-        "number of other creatures and/or artifacts you control",
-    );
     if let Some((ability_subject, predicate)) = line.rsplit_once(" has ") {
-        let normalized = normalize_keyword_predicate_case(predicate.trim_end_matches('.'));
+        // Keyword case applies to the granted predicate only, not to a
+        // following rules sentence ("... protection from the chosen color.
+        // This effect doesn't remove Auras and Equipment ...", Benevolent
+        // Blessing).
+        let predicate_body = predicate.trim_end_matches('.');
+        let normalized = match predicate_body.split_once(". ") {
+            Some((granted, rider)) => {
+                format!("{}. {rider}", normalize_keyword_predicate_case(granted))
+            }
+            None => normalize_keyword_predicate_case(predicate_body),
+        };
         let verb = if subject_text_uses_have(ability_subject) {
             "have"
         } else {
@@ -13885,29 +14217,6 @@ pub(super) fn describe_trigger_surface_with_frequency(
     rewrite_source_bound_trigger_subject(triggered, trigger_surface, self_subject)
 }
 
-pub(super) fn apply_attacks_while_most_life_surface(
-    triggered: &crate::ability::TriggeredAbility,
-    trigger_surface: &mut String,
-    intervening_condition: &mut Option<Condition>,
-) {
-    if triggered.presentation_label.is_none()
-        && triggered
-            .trigger
-            .downcast_ref::<crate::triggers::combat::ThisAttacksTrigger>()
-            .is_some()
-        && matches!(
-            intervening_condition.as_ref(),
-            Some(Condition::PlayerHasNoOpponentWithMoreLifeThan {
-                player: PlayerFilter::You,
-            })
-        )
-        && trigger_surface.ends_with(" attacks")
-    {
-        trigger_surface.push_str(" while you have the most life or are tied for most life");
-        *intervening_condition = None;
-    }
-}
-
 /// Render a thresholded attack group whose object predicate is an inclusive
 /// serial keyword list. The typed `any_of` branches prove both the inclusive
 /// predicate and each keyword arm, so Oracle's relative-clause surface is
@@ -14118,17 +14427,14 @@ mod enters_and_upkeep_surface_tests {
     }
 }
 
-fn rewrite_source_bound_trigger_subject(
-    triggered: &crate::ability::TriggeredAbility,
-    surface: String,
-    self_subject: &str,
-) -> String {
-    if self_subject.eq_ignore_ascii_case("this creature") {
-        return surface;
+/// A combat trigger whose subject is the source itself ("Whenever this
+/// creature attacks", "... blocks a creature", "... attacks or blocks").
+fn is_source_bound_combat_trigger(trigger: &crate::triggers::Trigger) -> bool {
+    if let Some(or_trigger) = trigger.downcast_ref::<crate::triggers::OrTrigger>() {
+        return !or_trigger.triggers.is_empty()
+            && or_trigger.triggers.iter().all(is_source_bound_combat_trigger);
     }
-
-    let trigger = &triggered.trigger;
-    let source_bound_combat = trigger
+    trigger
         .downcast_ref::<crate::triggers::combat::ThisAttacksTrigger>()
         .is_some()
         || trigger
@@ -14151,7 +14457,26 @@ fn rewrite_source_bound_trigger_subject(
             .is_some()
         || trigger
             .downcast_ref::<crate::triggers::combat::ThisDealsCombatDamageToPlayerTrigger>()
-            .is_some();
+            .is_some()
+        || trigger
+            .downcast_ref::<crate::triggers::combat::ThisBlocksTrigger>()
+            .is_some()
+        || trigger
+            .downcast_ref::<crate::triggers::combat::ThisBlocksObjectTrigger>()
+            .is_some()
+}
+
+fn rewrite_source_bound_trigger_subject(
+    triggered: &crate::ability::TriggeredAbility,
+    surface: String,
+    self_subject: &str,
+) -> String {
+    if self_subject.eq_ignore_ascii_case("this creature") {
+        return surface;
+    }
+
+    let trigger = &triggered.trigger;
+    let source_bound_combat = is_source_bound_combat_trigger(trigger);
     let implicit_source_zone_change = trigger
         .downcast_ref::<crate::triggers::zone_changes::ZoneChangeTrigger>()
         .is_some_and(|zone_change| {
@@ -14161,6 +14486,14 @@ fn rewrite_source_bound_trigger_subject(
         return surface;
     }
 
+    // A granted ability whose recipient is the card itself names it as the
+    // card names itself ("it gains haste and "When this creature dies, ..."",
+    // Flame-Wreathed Phoenix): the installed self-reference wins over the
+    // grant's generic subject.
+    let self_subject = match ironsmith_core::filter_model::source_self_reference("") {
+        "" => self_subject,
+        installed => installed,
+    };
     for source_surface in ["this creature", "this permanent", "this card"] {
         for frequency in ["Whenever ", "When "] {
             if surface.starts_with(&format!("{frequency}{source_surface}")) {
@@ -14500,7 +14833,7 @@ fn describe_draw_step_player_life_loss_then_search(
     Some(format!(
         "{}, {}",
         life_text.trim_end_matches('.'),
-        search_tail.replacen(" into hand", " into their hand", 1)
+        search_tail
     ))
 }
 
@@ -14649,81 +14982,6 @@ mod optional_source_cant_attack_then_vigilance_rule_tests {
             "{definition:#?}"
         );
     }
-}
-
-/// ETB trigger bodies use `it` for ordinary references to the object that
-/// entered. A continuous-effect duration, however, can explicitly refer to
-/// the source rather than the affected object. Preserve that distinction
-/// before the broader resolution-subject rewrite turns `this source` into
-/// `it`, which would otherwise make the duration read as though it were tied
-/// to the most recently mentioned target or exiled card.
-fn preserve_source_bound_reference_phrases(line: String, source_subject: &str) -> String {
-    line.replace("this source remains", &format!("{source_subject} remains"))
-        .replace(
-            "this permanent leaves the battlefield",
-            &format!("{source_subject} leaves the battlefield"),
-        )
-        .replace(
-            "this source leaves the battlefield",
-            &format!("{source_subject} leaves the battlefield"),
-        )
-        .replace(
-            "you control this source",
-            &format!("you control {source_subject}"),
-        )
-        .replace(
-            "this source exiles another card",
-            &format!("{source_subject} exiles another card"),
-        )
-        .replace(
-            "Attach this source to",
-            &format!("Attach {source_subject} to"),
-        )
-        .replace(
-            "attach this source to",
-            &format!("attach {source_subject} to"),
-        )
-}
-
-#[cfg(test)]
-#[test]
-fn source_bound_durations_survive_etb_resolution_pronoun_rewriting() {
-    let animation = preserve_source_bound_reference_phrases(
-        "target artifact becomes an artifact creature for as long as this source remains on the battlefield"
-            .to_string(),
-        "this creature",
-    );
-    assert_eq!(
-        normalize_ability_self_reference_surface(&animation, "it"),
-        "target artifact becomes an artifact creature for as long as this creature remains on the battlefield"
-    );
-
-    let permission = preserve_source_bound_reference_phrases(
-        "you may play that card for as long as you control this source".to_string(),
-        "this creature",
-    );
-    assert_eq!(
-        normalize_ability_self_reference_surface(&permission, "it"),
-        "you may play that card for as long as you control this creature"
-    );
-
-    let linked_exile = preserve_source_bound_reference_phrases(
-        "Exile target creature until this permanent leaves the battlefield".to_string(),
-        "this enchantment",
-    );
-    assert_eq!(
-        normalize_ability_self_reference_surface(&linked_exile, "it"),
-        "Exile target creature until this enchantment leaves the battlefield"
-    );
-
-    let attachment = preserve_source_bound_reference_phrases(
-        "Cloak the top card of your library, then Attach this source to it".to_string(),
-        "this Equipment",
-    );
-    assert_eq!(
-        normalize_ability_self_reference_surface(&attachment, "it"),
-        "Cloak the top card of your library, then Attach this Equipment to it"
-    );
 }
 
 fn describe_destroy_source_and_triggering_attacker(
@@ -14959,7 +15217,7 @@ fn attack_grant_unblockable_unless_defender_sacrifices_is_structural() {
         )
     );
     assert_eq!(
-        describe_triggered_resolution_text(&triggered, "this creature", true).as_deref(),
+        describe_triggered_resolution_text(&triggered, "this creature").as_deref(),
         Some(
             "it gains \"this creature can't be blocked\" until end of turn unless defending player sacrifices a creature of their choice"
         )
@@ -15010,7 +15268,7 @@ fn excess_noncombat_damage_followup_reuses_event_amount_and_permanent_identity()
         Some(expected)
     );
     assert_eq!(
-        describe_triggered_resolution_text(&triggered, "this creature", true).as_deref(),
+        describe_triggered_resolution_text(&triggered, "this creature").as_deref(),
         Some(expected)
     );
 
@@ -15251,7 +15509,7 @@ mod unblocked_attacker_controller_damage_offer_tests {
             Some(expected)
         );
         assert_eq!(
-            describe_triggered_resolution_text(&triggered, "this Aura", false).as_deref(),
+            describe_triggered_resolution_text(&triggered, "this Aura").as_deref(),
             Some(expected)
         );
     }
@@ -16187,18 +16445,16 @@ fn trigger_names_attacked_player(triggered: &crate::ability::TriggeredAbility) -
 pub(super) fn describe_triggered_resolution_text(
     triggered: &crate::ability::TriggeredAbility,
     subject: &str,
-    rewrite_it_deals: bool,
 ) -> Option<String> {
     ironsmith_core::filter_model::with_attacked_player_named(
         trigger_names_attacked_player(triggered),
-        || describe_triggered_resolution_text_scoped(triggered, subject, rewrite_it_deals),
+        || describe_triggered_resolution_text_scoped(triggered, subject),
     )
 }
 
 fn describe_triggered_resolution_text_scoped(
     triggered: &crate::ability::TriggeredAbility,
     subject: &str,
-    rewrite_it_deals: bool,
 ) -> Option<String> {
     use super::single_effects_early::{DAMAGE_BATCH_PLAYER_NOUN, RENDERING_TRIGGERED_RESOLUTION};
     let previous = RENDERING_TRIGGERED_RESOLUTION.with(|flag| flag.replace(true));
@@ -16259,15 +16515,59 @@ fn describe_triggered_resolution_text_scoped(
     };
     let previous_stack_noun = crate::compiled_text::normalize_common::TRIGGERING_STACK_OBJECT_NOUN
         .with(|noun| noun.replace(stack_object_noun));
-    let text = ironsmith_core::filter_model::with_triggering_object_spell(
-        stack_object_noun == Some("spell"),
-        || describe_triggered_resolution_text_inner(triggered, subject, rewrite_it_deals),
+    // "Whenever a player attacks one of your opponents, that attacking
+    // player ...": a trigger on one player's attack against a restricted
+    // defender introduces that attacking player.
+    let attacking_player_introduced = trigger_introduces_attacking_player(trigger);
+    let text = crate::compiled_text::normalize_common::with_attacking_player_introduced(
+        attacking_player_introduced,
+        || ironsmith_core::filter_model::with_enchanted_player_introduced(
+            trigger_introduces_enchanted_player_turn(trigger),
+            || {
+            ironsmith_core::filter_model::with_triggering_object_spell(
+                stack_object_noun == Some("spell"),
+                || describe_triggered_resolution_text_inner(triggered, subject),
+            )
+        }),
     );
     crate::compiled_text::normalize_common::TRIGGERING_STACK_OBJECT_NOUN
         .with(|noun| noun.set(previous_stack_noun));
     DAMAGE_BATCH_PLAYER_NOUN.with(|noun| noun.set(previous_noun));
     RENDERING_TRIGGERED_RESOLUTION.with(|flag| flag.set(previous));
     text
+}
+
+/// "At the beginning of combat on enchanted opponent's turn, that player may
+/// pay ..." (Overencumbered): the trigger names the enchanted player's turn,
+/// so its body reads the player back.
+fn trigger_introduces_enchanted_player_turn(trigger: &crate::triggers::Trigger) -> bool {
+    trigger
+        .downcast_ref::<crate::triggers::BeginningOfCombatTrigger>()
+        .is_some_and(|combat| {
+            matches!(&combat.player, PlayerFilter::TaggedPlayer(tag) if tag.as_str() == "enchanted")
+        })
+}
+
+/// "Whenever a player attacks one of your opponents, that attacking player
+/// ...": a trigger on one player's attack against a restricted defender
+/// introduces that attacking player.
+fn trigger_introduces_attacking_player(trigger: &crate::triggers::Trigger) -> bool {
+    trigger
+        .downcast_ref::<crate::triggers::PlayerAttacksOneOrMoreTrigger>()
+        .is_some_and(|attacks| {
+            attacks.attacker != PlayerFilter::You
+                && !matches!(
+                    attacks.target,
+                    ironsmith_core::AttackTargetRestriction::Player(PlayerFilter::Any)
+                )
+        })
+        // "Whenever a player attacks one or more of your opponents, that
+        // attacking player creates a Treasure token" (Jolene).
+        || trigger
+            .downcast_ref::<crate::triggers::PlayerAttackDeclarationTrigger>()
+            .is_some_and(|attacks| {
+                attacks.attacker != PlayerFilter::You && attacks.defender != PlayerFilter::Any
+            })
 }
 
 /// Whether `trigger` fires on a spell being cast or copied (Magecraft's
@@ -16283,7 +16583,6 @@ fn triggers_on_spell_cast_or_copy(trigger: &crate::triggers::Trigger) -> bool {
 fn describe_triggered_resolution_text_inner(
     triggered: &crate::ability::TriggeredAbility,
     subject: &str,
-    rewrite_it_deals: bool,
 ) -> Option<String> {
     if triggered
         .effects
@@ -16536,16 +16835,10 @@ fn describe_triggered_resolution_text_inner(
         return None;
     }
 
-    let mut effects = super::ast_render::describe_resolution_program(&triggered.effects);
-    effects = super::super::normalize_chosen_creature_type_surface(&effects);
-    effects = rewrite_exact_attacked_player_references(triggered, effects);
-    effects = rewrite_each_upkeep_active_player_reference(triggered, effects);
-    effects = rewrite_per_attacking_player_reference(triggered, effects);
-    effects = rewrite_spell_activity_damage_recipient(triggered, effects);
-    effects = rewrite_typed_triggering_object_player_reference(triggered, effects);
-    effects = rewrite_damaged_player_reference_for_damage_trigger(triggered, effects);
-    effects = rewrite_triggering_artifact_reference_for_tap_or_ability_trigger(triggered, effects);
-    effects = rewrite_source_no_counter_resolution_surface(effects, subject);
+    // ETB trigger bodies use `it` for ordinary references to the object that
+    // entered, but a source-bound phrase (a duration, a linked exile, an
+    // attachment) names the source as the trigger does, so it doesn't read
+    // as tied to the most recently mentioned target or exiled card.
     let source_bound_subject = triggered
         .trigger
         .downcast_ref::<crate::triggers::zone_changes::ZoneChangeTrigger>()
@@ -16553,19 +16846,89 @@ fn describe_triggered_resolution_text_inner(
         .and_then(|zone_change| zone_change.this_object_surface.as_ref())
         .map(crate::target::SourceReferenceSurface::display_text)
         .unwrap_or_else(|| subject.to_string());
-    effects = preserve_source_bound_reference_phrases(effects, &source_bound_subject);
-    let resolution_subject = triggered
+    let participant = trigger_participant_reference(triggered);
+    let render_program = || {
+        if trigger_introduces_each_active_player(triggered) {
+            ironsmith_core::filter_model::with_iterated_player_pronoun(|| {
+                super::ast_render::describe_resolution_program(&triggered.effects)
+            })
+        } else {
+            super::ast_render::describe_resolution_program(&triggered.effects)
+        }
+    };
+    let render_program = || {
+        if trigger_binds_exact_attacked_player(triggered) {
+            ironsmith_core::filter_model::with_defending_player_as_attacked_player(render_program)
+        } else {
+            render_program()
+        }
+    };
+    let self_zone_change = triggered
         .trigger
         .downcast_ref::<crate::triggers::zone_changes::ZoneChangeTrigger>()
-        .filter(|zone_change| zone_change.this_object)
-        .map_or(subject, |_| "it");
-    effects = rewrite_damage_phrases_for_permanent_abilities(
-        &effects,
-        resolution_subject,
-        rewrite_it_deals && triggering_reference_damage_source_count(&triggered.effects).is_none(),
-    );
+        .is_some_and(|zone_change| zone_change.this_object);
+    let resolution_subject = if self_zone_change { "it" } else { subject };
+    // "Whenever this creature attacks (becomes blocked, blocks), it deals 3
+    // damage ...": when the resolution opens with the source's own damage,
+    // the trigger has just named the source and the damage reads with the
+    // pronoun. An intervening
+    // "if" (Gouged Zealot) or an earlier instruction ("If you do, this
+    // creature deals ...", Wolf of Devil's Breach) restates the source.
+    let self_attack = (triggered
+        .trigger
+        .downcast_ref::<crate::triggers::combat::ThisAttacksTrigger>()
+        .is_some()
+        || triggered
+            .trigger
+            .downcast_ref::<crate::triggers::combat::ThisBecomesBlockedTrigger>()
+            .is_some()
+        || triggered
+            .trigger
+            .downcast_ref::<crate::triggers::combat::ThisBlocksTrigger>()
+            .is_some())
+        && triggered.intervening_if.is_none()
+        && triggered
+            .effects
+            .flattened_default_effects()
+            .first()
+            .is_some_and(|first| {
+                // A sequence opens with its own first instruction ("it deals
+                // 2 damage to each attacking creature and each blocking
+                // creature", Goblin Swine-Rider).
+                let mut first = first;
+                while let Some(sequence) = first.downcast_ref::<crate::effects::SequenceEffect>()
+                    && let Some(head) = sequence.effects.first()
+                {
+                    first = head;
+                }
+                plain_source_damage_amount(first).is_some()
+            });
+    let mut effects = {
+        let _damage_subject = if self_zone_change || self_attack {
+            ironsmith_core::filter_model::SourceDamageSubjectScope::install_pronoun("it", subject)
+        } else {
+            ironsmith_core::filter_model::SourceDamageSubjectScope::install(subject)
+        };
+        crate::compiled_text::with_source_bound_subject(&source_bound_subject, || {
+            crate::compiled_text::normalize_common::with_attacking_player_introduced(
+                trigger_introduces_attacking_player(&triggered.trigger),
+                || {
+                    ironsmith_core::filter_model::with_enchanted_player_introduced(
+                        trigger_introduces_enchanted_player_turn(&triggered.trigger),
+                        || crate::compiled_text::with_named_reference(participant, render_program),
+                    )
+                },
+            )
+        })
+    };
+    effects = super::super::normalize_chosen_creature_type_surface(&effects);
+    effects = rewrite_each_upkeep_active_player_reference(triggered, effects);
+    effects = rewrite_per_attacking_player_reference(triggered, effects);
+    effects = rewrite_damaged_player_reference_for_damage_trigger(triggered, effects);
+    effects = rewrite_triggering_artifact_reference_for_tap_or_ability_trigger(triggered, effects);
+    effects = rewrite_source_no_counter_resolution_surface(effects, subject);
+    effects = effects;
     effects = rewrite_triggering_source_damage_subject(triggered, effects);
-    effects = rewrite_self_attack_damage_subject(triggered, effects, subject);
     effects = normalize_ability_self_reference_surface(&effects, resolution_subject);
     if trigger_is_this_attacks(&triggered.trigger)
         && triggered.choices.is_empty()
@@ -16586,37 +16949,6 @@ fn describe_triggered_resolution_text_inner(
         effects = format!("it gains {grant}");
     }
     effects = split_sacrifice_then_lose_life_resolution(effects);
-    // "Whenever this creature becomes blocked, each creature blocking it
-    // gets -1/-1": the trigger tags every blocker, so a continuous effect on
-    // that tag covers each of them, not a single "that creature".
-    if triggered
-        .trigger
-        .downcast_ref::<crate::triggers::ThisBecomesBlockedTrigger>()
-        .is_some()
-        && triggered
-            .effects
-            .flattened_default_effects()
-            .iter()
-            .filter_map(|effect| {
-                structural_unwrap_render_wrappers(effect)
-                    .downcast_ref::<crate::effects::ApplyContinuousEffect>()
-            })
-            .any(|apply| {
-                matches!(
-                    apply.target_spec.as_ref().map(ChooseSpec::base),
-                    Some(ChooseSpec::Tagged(tag)) if tag.as_str() == "blocking"
-                )
-            })
-    {
-        effects = effects
-            .replace("that creature gets ", "each creature blocking it gets ")
-            .replace("That creature gets ", "Each creature blocking it gets ");
-    }
-    if let Some(participant) = relative_power_block_destroy_participant(triggered) {
-        effects = effects
-            .replace("destroy that creature", &format!("destroy {participant}"))
-            .replace("Destroy that creature", &format!("Destroy {participant}"));
-    }
     if !effects.contains("counts toward your devotion")
         && let Some(color) = triggered_search_devotion_color(triggered)
     {
@@ -16750,9 +17082,43 @@ fn describe_control_tagged_artifact_then_attach_if_equipment(
 /// A relative-power block trigger binds two distinct event participants.
 /// Preserve the destroy filter's exact tagged identity in the surface instead
 /// of collapsing both directions to the ambiguous "that creature."
+/// The tagged combat participant a trigger body names by its role.
+fn trigger_participant_reference(
+    triggered: &crate::ability::TriggeredAbility,
+) -> Option<(ChooseSpec, String)> {
+    // "Whenever this creature becomes blocked, each creature blocking it
+    // gets -1/-1": the trigger tags every blocker, so a continuous effect on
+    // that tag covers each of them, not a single "that creature".
+    if triggered
+        .trigger
+        .downcast_ref::<crate::triggers::ThisBecomesBlockedTrigger>()
+        .is_some()
+        && triggered
+            .effects
+            .flattened_default_effects()
+            .iter()
+            .filter_map(|effect| {
+                structural_unwrap_render_wrappers(effect)
+                    .downcast_ref::<crate::effects::ApplyContinuousEffect>()
+            })
+            .any(|apply| {
+                matches!(
+                    apply.target_spec.as_ref().map(ChooseSpec::base),
+                    Some(ChooseSpec::Tagged(tag)) if tag.as_str() == "blocking"
+                )
+            })
+    {
+        return Some((
+            ChooseSpec::Tagged(crate::TagKey::from("blocking")),
+            "each creature blocking it".to_string(),
+        ));
+    }
+    relative_power_block_destroy_participant(triggered)
+}
+
 fn relative_power_block_destroy_participant(
     triggered: &crate::ability::TriggeredAbility,
-) -> Option<&'static str> {
+) -> Option<(ChooseSpec, String)> {
     let (tag, participant) = if triggered
         .trigger
         .downcast_ref::<crate::triggers::BecomesBlockedByObjectWithLesserPowerTrigger>()
@@ -16782,44 +17148,23 @@ fn relative_power_block_destroy_participant(
     };
     (constraint.relation == crate::filter::TaggedOpbjectRelation::IsTaggedObject
         && constraint.tag.as_str() == tag)
-        .then_some(participant)
+        .then(|| (destroy.spec.base().clone(), participant.to_string()))
 }
 
-fn rewrite_exact_attacked_player_references(
-    triggered: &crate::ability::TriggeredAbility,
-    effects: String,
-) -> String {
-    let Some(attacks) = triggered
+/// A player-only attack event binds one concrete attacked player. Object
+/// filters retain that identity as `Defending`, while Oracle uses the
+/// trigger's demonstrative antecedent ("that player") in its effect.
+fn trigger_binds_exact_attacked_player(triggered: &crate::ability::TriggeredAbility) -> bool {
+    triggered
         .trigger
         .downcast_ref::<crate::triggers::combat::AttacksTrigger>()
-    else {
-        return effects;
-    };
-    if attacks
-        .filter
-        .attacking_player_or_planeswalker_controlled_by
-        .is_none()
-        || attacks.filter.targets_only_player.is_none()
-    {
-        return effects;
-    }
-
-    // A player-only attack event binds one concrete attacked player. Object
-    // filters retain that identity as `Defending`, while Oracle uses the
-    // trigger's demonstrative antecedent ("that player") in its effect.
-    effects
-        .replace(
-            " that are attacking defending player",
-            " attacking that player",
-        )
-        .replace(
-            " that are attacking defending players",
-            " attacking that player",
-        )
-        .replace(
-            " that's attacking defending player",
-            " attacking that player",
-        )
+        .is_some_and(|attacks| {
+            attacks
+                .filter
+                .attacking_player_or_planeswalker_controlled_by
+                .is_some()
+                && attacks.filter.targets_only_player.is_some()
+        })
 }
 
 fn describe_upkeep_choose_pay_each_then_untap(
@@ -16962,46 +17307,6 @@ fn rewrite_each_upkeep_iterated_player_choice_surface(mut text: String) -> Strin
     text
 }
 
-fn rewrite_spell_activity_damage_recipient(
-    triggered: &crate::ability::TriggeredAbility,
-    text: String,
-) -> String {
-    fn is_spell_activity(trigger: &crate::triggers::Trigger) -> bool {
-        trigger
-            .downcast_ref::<crate::triggers::SpellCastTrigger>()
-            .is_some()
-            || trigger
-                .downcast_ref::<crate::triggers::SpellCopiedTrigger>()
-                .is_some()
-            || trigger
-                .downcast_ref::<crate::triggers::OrTrigger>()
-                .is_some_and(|or| {
-                    !or.triggers.is_empty() && or.triggers.iter().all(is_spell_activity)
-                })
-    }
-    if !is_spell_activity(&triggered.trigger) {
-        return text;
-    }
-    let effects = triggered.effects.flattened_default_effects();
-    let [effect] = effects else {
-        return text;
-    };
-    let effect = effect
-        .downcast_ref::<crate::effects::ExecuteWithSourceEffect>()
-        .map_or(effect, |source| &source.effect);
-    let Some(damage) = effect.downcast_ref::<crate::effects::DealDamageEffect>() else {
-        return text;
-    };
-    if damage.target == ChooseSpec::Player(PlayerFilter::IteratedPlayer)
-        && damage
-            .amount
-            .has_surface_hint(ironsmith_core::ValueSurfaceHint::DamageRecipientPronoun)
-    {
-        return text.replace(" damage to that player", " damage to them");
-    }
-    text
-}
-
 /// Contextualize the event participant only when an each-player upkeep
 /// trigger proves that the active player is the player just introduced by the
 /// trigger. Outside that typed context, "the active player" remains the
@@ -17028,16 +17333,16 @@ fn rewrite_per_attacking_player_reference(
     }
     // After an intervening condition: "if that opponent has more life ...,
     // that attacking player draws a card" (Breena, the Demagogue).
-    text.replacen(", the attacking player ", ", that attacking player ", 1)
+    text.to_string()
 }
 
-pub(super) fn rewrite_each_upkeep_active_player_reference(
+/// Each player's upkeep, and each combat (on each player's turn): the
+/// trigger introduces the active player, who the body names as "that
+/// player" (the iterated player) and whose objects are "they control".
+pub(super) fn trigger_introduces_each_active_player(
     triggered: &crate::ability::TriggeredAbility,
-    mut text: String,
-) -> String {
-    // Each player's upkeep, and each combat (on each player's turn), name
-    // the active player as "that player".
-    let each_player = triggered
+) -> bool {
+    triggered
         .trigger
         .downcast_ref::<crate::triggers::BeginningOfUpkeepTrigger>()
         .map(|upkeep| upkeep.player == PlayerFilter::Any)
@@ -17046,34 +17351,19 @@ pub(super) fn rewrite_each_upkeep_active_player_reference(
                 .trigger
                 .downcast_ref::<crate::triggers::BeginningOfCombatTrigger>()
                 .map(|combat| combat.player == PlayerFilter::Any)
-        });
-    if each_player != Some(true) {
+        })
+        == Some(true)
+}
+
+pub(super) fn rewrite_each_upkeep_active_player_reference(
+    triggered: &crate::ability::TriggeredAbility,
+    mut text: String,
+) -> String {
+    if !trigger_introduces_each_active_player(triggered) {
         return text;
     }
 
     text = rewrite_each_upkeep_iterated_player_choice_surface(text);
-
-    // The damage grammar binds both "that player" and the object pronoun
-    // "them" to the upkeep participant. The typed target alone cannot
-    // distinguish those authored surfaces, so only use the object pronoun
-    // when lowering preserved that explicit presentation hint.
-    let damages_upkeep_player_with_object_pronoun = triggered
-        .effects
-        .flattened_default_effects()
-        .iter()
-        .any(|effect| {
-            effect
-                .downcast_ref::<crate::effects::DealDamageEffect>()
-                .is_some_and(|damage| {
-                    damage.target == ChooseSpec::Player(PlayerFilter::IteratedPlayer)
-                        && damage.amount.has_surface_hint(
-                            ironsmith_core::ValueSurfaceHint::DamageRecipientPronoun,
-                        )
-                })
-        });
-    if damages_upkeep_player_with_object_pronoun {
-        text = text.replace(" to that player", " to them");
-    }
 
     // Some single-object actions encode the active player in the controlled
     // object filter rather than in an actor presentation field. Recover the
@@ -17124,55 +17414,6 @@ pub(super) fn rewrite_each_upkeep_active_player_reference(
         }
     }
 
-    let text = text.replace(
-        "If that player doesn't, that player returns ",
-        "If they don't, they return ",
-    )
-    .replace(
-        "if that player doesn't, that player returns ",
-        "if they don't, they return ",
-    )
-    .replace(
-        "If that player doesn't, that player ",
-        "If they don't, they ",
-    )
-    .replace(
-        "if that player doesn't, that player ",
-        "if they don't, they ",
-    )
-    .replace("If that player does, that player ", "If they do, they ")
-    .replace("if that player does, that player ", "if they do, they ")
-    .replace("The active player's", "Their")
-    .replace("the active player's", "their")
-    .replace("Active player's", "Their")
-    .replace("active player's", "their")
-    .replace("The active player", "That player")
-    .replace("the active player", "that player")
-    .replace("If that player doesn't", "If they don't")
-    .replace("if that player doesn't", "if they don't")
-    .replace("If that player does", "If they do")
-    .replace("if that player does", "if they do")
-    .replace(" that player controls", " they control");
-    // The pronoun substitution above turns "that player puts" into "they
-    // puts"; restore plural agreement for the substituted subject.
-    let mut text = text;
-    for (singular, plural) in [
-        ("puts", "put"),
-        ("chooses", "choose"),
-        ("sacrifices", "sacrifice"),
-        ("draws", "draw"),
-        ("creates", "create"),
-        ("exiles", "exile"),
-        ("returns", "return"),
-        ("discards", "discard"),
-        ("gains", "gain"),
-        ("loses", "lose"),
-        ("pays", "pay"),
-    ] {
-        for lead in ["If they do, they ", "if they do, they ", "If they don't, they ", "if they don't, they "] {
-            text = text.replace(&format!("{lead}{singular} "), &format!("{lead}{plural} "));
-        }
-    }
     // A counter put by the ability's controller after the active player's
     // clause names its own actor: "If they do, they can't attack this turn
     // and you put a peace counter on this enchantment."
@@ -17304,6 +17545,40 @@ pub(super) fn rewrite_intervening_counted_set_back_reference(
     text.replacen(&format!(" from all {noun}"), " from them", 1)
 }
 
+/// Whether the trigger's one token creation counts exactly the objects its
+/// intervening "if you control N or more ..." counts, so it reads "create
+/// that many ... tokens" (Desert Warfare).
+pub(super) fn intervening_count_token_create(triggered: &crate::ability::TriggeredAbility) -> bool {
+    let Some(crate::effect::Condition::PlayerHasAtLeast { player, filter, .. }) =
+        triggered.intervening_if.as_ref()
+    else {
+        return false;
+    };
+    let same_count = |counted: &ObjectFilter| {
+        let mut left = counted.clone();
+        left.zone = None;
+        let mut right = filter.clone();
+        right.zone = None;
+        if right.controller.is_none() {
+            right.controller = Some(player.clone());
+        }
+        left == right
+    };
+    let creates = triggered
+        .effects
+        .all_effects()
+        .into_iter()
+        .filter_map(|effect| {
+            structural_unwrap_render_wrappers(effect)
+                .downcast_ref::<crate::effects::CreateTokenEffect>()
+        })
+        .collect::<Vec<_>>();
+    matches!(
+        creates.as_slice(),
+        [create] if matches!(create.count.unhinted(), crate::effect::Value::Count(counted) if same_count(counted))
+    )
+}
+
 pub(super) fn rewrite_intervening_count_token_amount(
     triggered: &crate::ability::TriggeredAbility,
     text: String,
@@ -17360,11 +17635,7 @@ pub(super) fn rewrite_intervening_count_token_amount(
         let tail_start = per + " token for each ".len();
         let tail = &after[tail_start..];
         let tail_end = tail.find(". ").or_else(|| tail.find('.')).unwrap_or(tail.len());
-        // With a plural antecedent, the distributive "Those tokens ..."
-        // follow-up becomes the plain pronoun.
-        let rest = tail[tail_end..]
-            .replacen(". Those tokens gain ", ". They gain ", 1)
-            .replacen(". Those tokens have ", ". They have ", 1);
+        let rest = &tail[tail_end..];
         return format!(
             "{}{create_word}that many {token} tokens{rest}",
             &text[..start]
@@ -17439,61 +17710,6 @@ pub(super) fn rewrite_died_object_return_against_other_object_condition(
         }
     }
     text
-}
-
-pub(super) fn rewrite_typed_triggering_object_player_reference(
-    triggered: &crate::ability::TriggeredAbility,
-    text: String,
-) -> String {
-    let Some(tapped) = triggered
-        .trigger
-        .downcast_ref::<crate::triggers::PermanentBecomesTappedTrigger>()
-    else {
-        return text;
-    };
-    let Some(noun) = simple_filter_singular_noun(&tapped.filter) else {
-        return text;
-    };
-
-    fn references_triggering_object_player(effect: &Effect) -> bool {
-        if effect
-            .downcast_ref::<crate::effects::DealDamageEffect>()
-            .is_some_and(|damage| {
-                matches!(
-                    damage.target.base(),
-                    ChooseSpec::Player(
-                        PlayerFilter::ControllerOf(crate::target::ObjectRef::Tagged(tag))
-                            | PlayerFilter::OwnerOf(crate::target::ObjectRef::Tagged(tag))
-                    ) if tag.as_str() == "triggering"
-                )
-            })
-        {
-            return true;
-        }
-
-        let mut found = false;
-        effect.visit_child_effects(&mut |child| {
-            if !found && references_triggering_object_player(child) {
-                found = true;
-            }
-        });
-        found
-    }
-
-    if !triggered
-        .effects
-        .all_effects()
-        .into_iter()
-        .any(references_triggering_object_player)
-    {
-        return text;
-    }
-
-    text.replace(
-        "that creature's controller",
-        &format!("that {noun}'s controller"),
-    )
-    .replace("that creature's owner", &format!("that {noun}'s owner"))
 }
 
 /// Preserve the conjunction in a linked death cleanup: the trigger tags its
@@ -17598,7 +17814,7 @@ pub(super) fn rewrite_triggering_artifact_reference_for_tap_or_ability_trigger(
     {
         return text;
     }
-    text.replace("that object's controller", "that artifact's controller")
+    text.to_string()
 }
 
 pub(super) fn rewrite_source_no_counter_resolution_surface(
@@ -17800,30 +18016,6 @@ pub(super) fn rewrite_triggering_source_damage_subject(
 /// A self-attack trigger already identifies the permanent that owns the
 /// ability. When that permanent is also the leading damage source, Oracle uses
 /// the pronoun "it" rather than repeating either its permanent type or name.
-fn rewrite_self_attack_damage_subject(
-    triggered: &crate::ability::TriggeredAbility,
-    effects: String,
-    subject: &str,
-) -> String {
-    if triggered
-        .trigger
-        .downcast_ref::<crate::triggers::combat::ThisAttacksTrigger>()
-        .is_none()
-    {
-        return effects;
-    }
-
-    let lower_prefix = format!("{subject} deals ");
-    if let Some(rest) = effects.strip_prefix(&lower_prefix) {
-        return format!("it deals {rest}");
-    }
-    let upper_prefix = format!("{} deals ", capitalize_first(subject));
-    if let Some(rest) = effects.strip_prefix(&upper_prefix) {
-        return format!("It deals {rest}");
-    }
-    effects
-}
-
 fn triggering_reference_damage_source_count(
     program: &crate::resolution::ResolutionProgram,
 ) -> Option<usize> {
@@ -17940,30 +18132,6 @@ fn self_attack_triggering_tag_damage_source_uses_pronoun_without_tag_scaffold() 
     );
 }
 
-#[cfg(test)]
-#[test]
-fn self_attack_damage_source_uses_pronoun_after_trigger_subject() {
-    let triggered = crate::ability::TriggeredAbility {
-        trigger: crate::triggers::Trigger::this_attacks(),
-        effects: crate::resolution::ResolutionProgram::from_effects(vec![Effect::deal_damage(
-            Value::Fixed(3),
-            ChooseSpec::AnyTarget,
-        )]),
-        choices: Vec::new(),
-        intervening_if: None,
-        presentation_label: None,
-    };
-
-    assert_eq!(
-        rewrite_self_attack_damage_subject(
-            &triggered,
-            "this creature deals 3 damage to any target".to_string(),
-            "this creature",
-        ),
-        "it deals 3 damage to any target"
-    );
-}
-
 pub(super) fn rewrite_damaged_player_reference_for_damage_trigger(
     triggered: &crate::ability::TriggeredAbility,
     effects: String,
@@ -17981,10 +18149,7 @@ pub(super) fn rewrite_damaged_player_reference_for_damage_trigger(
         return effects;
     }
     effects
-        .replace("the damaged player's", "their")
-        .replace("The damaged player's", "Their")
-        .replace("the damaged player", "that player")
-        .replace("The damaged player", "That player")
+        .to_string()
 }
 
 pub(super) fn describe_unique_creature_control_leader_upkeep_control_change(
@@ -19485,10 +19650,6 @@ pub(super) fn describe_triggered_inline_ability(
         .and_then(|condition| remove_presentation_label_chosen_option(&condition, triggered));
     let mut line =
         describe_trigger_surface_with_frequency(triggered, trigger_frequency, self_subject);
-    if triggered_deals_same_damage_to_each_other_opponent(triggered) {
-        line = line.replace("combat damage to a player", "combat damage to an opponent");
-    }
-    apply_attacks_while_most_life_surface(triggered, &mut line, &mut intervening_condition);
     fold_first_time_your_turn_frequency(&mut line, trigger_frequency, &mut intervening_condition);
     if line.to_ascii_lowercase().ends_with("becomes tapped") {
         let mut conjuncts = Vec::new();
@@ -19532,7 +19693,7 @@ pub(super) fn describe_triggered_inline_ability(
                 .join(", ")
         ));
     }
-    if let Some(effects) = describe_triggered_resolution_text(triggered, self_subject, true) {
+    if let Some(effects) = describe_triggered_resolution_text(triggered, self_subject) {
         let effects = rewrite_intervening_subtype_union_all_followup(triggered, effects);
         clauses.push(rewrite_intervening_counted_set_back_reference(triggered, effects));
     }
@@ -19613,15 +19774,6 @@ pub(super) fn describe_triggered_inline_ability(
     line = normalize_redundant_short_name_etb_surface(line, triggered, self_subject);
     line = normalize_modal_named_source_etb_surface(line, triggered, self_subject);
     line = normalize_spellcast_trigger_mana_value_surface(triggered, line);
-    if triggered_deals_same_damage_to_each_other_opponent(triggered) {
-        line = line.replace("combat damage to a player", "combat damage to an opponent");
-    }
-    if triggered_has_you_difference_draw(triggered) {
-        line = line.replace(
-            "you draw cards equal to the difference",
-            "draw cards equal to the difference",
-        );
-    }
     if triggered.presentation_label.is_none()
         && line.starts_with("Whenever you cast a spell that targets this creature")
     {
@@ -19631,22 +19783,6 @@ pub(super) fn describe_triggered_inline_ability(
     let condition_qualified = triggered
         .trigger
         .downcast_ref::<crate::triggers::ConditionQualifiedTrigger>();
-    line = line.replace("you draw a card and you lose", "you draw a card and lose");
-    if condition_qualified.is_some_and(|qualified| {
-        matches!(
-            &qualified.condition,
-            Condition::YouControl(filter)
-                | Condition::PlayerControls {
-                    player: PlayerFilter::You,
-                    filter,
-                } if filter.subtypes.contains(&crate::types::Subtype::Dinosaur)
-        )
-    }) {
-        line = line.replace(
-            "while you control a dinosaur",
-            "while you control a Dinosaur",
-        );
-    }
     fn puts_stun_counter(effect: &Effect) -> bool {
         if effect
             .downcast_ref::<crate::effects::PutCountersEffect>()
@@ -20195,14 +20331,14 @@ fn describe_trigger_intervening_condition_scoped(
             }
             _ => None,
         };
-        if let Some(clause) =
-            filter.and_then(|filter| describe_exact_keyword_condition("it", filter))
-        {
-            return if negated {
-                clause.replacen(" has ", " doesn't have ", 1)
+        if let Some(clause) = filter.and_then(|filter| {
+            if negated {
+                describe_exact_keyword_condition_negated("it", filter)
             } else {
-                clause
-            };
+                describe_exact_keyword_condition("it", filter)
+            }
+        }) {
+            return clause;
         }
     }
     if matches!(condition, Condition::SourceIsInZone(Zone::Battlefield)) {
@@ -20952,21 +21088,19 @@ pub(super) fn describe_next_spell_delayed_trigger(
             "When you next {trigger_action} this turn, {delayed_text}"
         ));
     }
-    let copying_multiple = schedule
-        .effects
-        .flattened_default_effects()
-        .iter()
-        .any(|effect| {
-            copy_spell_from_effect(effect)
-                .is_some_and(|copy| copy.count.unhinted() != &Value::Fixed(1))
-        });
     let mut delayed_text = lowercase_first(&describe_effect_list(&schedule.effects));
     let copied_object = match (trigger_can_cast_spell, trigger_can_activate_ability) {
         (true, true) => "spell or ability",
         (false, true) => "ability",
         _ => "spell",
     };
-    if let Some(rest) = delayed_text.strip_prefix("copy it") {
+    // An authored "copy it" keeps the pronoun (Rimefire Torque).
+    let authored_pronoun = schedule
+        .effects
+        .flattened_default_effects()
+        .iter()
+        .any(|effect| copy_spell_from_effect(effect).is_some_and(|copy| copy.target_reference_pronoun));
+    if !authored_pronoun && let Some(rest) = delayed_text.strip_prefix("copy it") {
         delayed_text = format!("copy that {copied_object}{rest}");
     } else if copied_object != "spell"
         && !delayed_text.starts_with(&format!("copy that {copied_object}"))
@@ -20974,54 +21108,12 @@ pub(super) fn describe_next_spell_delayed_trigger(
     {
         delayed_text = format!("copy that {copied_object}{rest}");
     }
-    delayed_text = delayed_text
-        .replace(
-            "copy that spell or ability 2 time(s)",
-            "copy that spell or ability twice",
-        )
-        .replace(
-            "copy that spell or ability 2 times",
-            "copy that spell or ability twice",
-        )
-        .replace(
-            "copy that spell or ability 2 time",
-            "copy that spell or ability twice",
-        )
-        .replace("copy that spell 2 time(s)", "copy that spell twice")
-        .replace("copy that spell 2 times", "copy that spell twice")
-        .replace("copy that spell 2 time", "copy that spell twice");
-    if copying_multiple {
-        delayed_text = delayed_text
-            .replace(
-                ", then you may choose new targets for the copy",
-                ". You may choose new targets for the copies",
-            )
-            .replace(
-                ". You may choose new targets for the copy",
-                ". You may choose new targets for the copies",
-            );
-    } else if !schedule
-        .effects
-        .flattened_default_effects()
-        .iter()
-        .any(|effect| {
-            copy_spell_from_effect(effect).is_some_and(|copy| {
-                copy.target_reference_kind.is_some() && !copy.target_reference_pronoun
-            })
-        })
-    {
-        delayed_text = delayed_text
-            .replace(
-                "copy that spell. You may choose new targets for the copy",
-                "copy it and you may choose new targets for the copy",
-            )
-            .replace(
-                "copy that spell or ability. You may choose new targets for the copy",
-                "copy it and you may choose new targets for the copy",
-            );
-    }
     if additional {
-        let copied_object_surface = format!("copy that {copied_object}");
+        let copied_object_surface = if authored_pronoun {
+            "copy it".to_string()
+        } else {
+            format!("copy that {copied_object}")
+        };
         delayed_text = delayed_text.replacen(
             &copied_object_surface,
             &format!("{copied_object_surface} an additional time"),

@@ -1394,6 +1394,9 @@ impl GameState {
                 assignments.retain(|recipient, _| !removed_ids.contains(recipient));
                 true
             });
+        self.turn_store
+            .combat_damage_player_assignments
+            .retain(|source, (recipient, _)| !removed_ids.contains(source) && *recipient != player);
         self.turn_store.cards_drawn_this_draw_step.remove(&player);
 
         if let Some(combat) = self.combat.as_mut() {
@@ -2899,6 +2902,9 @@ impl GameState {
         amount: u32,
     ) {
         self.turn_store
+            .combat_damage_player_assignments
+            .remove(&attacker);
+        self.turn_store
             .combat_damage_assignments
             .entry(attacker)
             .or_default()
@@ -2934,6 +2940,9 @@ impl GameState {
 
     /// Consume explicit damage assignments for an attacker.
     pub fn take_combat_damage_assignments(&mut self, attacker: ObjectId) -> HashMap<ObjectId, u32> {
+        self.turn_store
+            .combat_damage_player_assignments
+            .remove(&attacker);
         self.turn_store
             .combat_damage_assignments
             .remove(&attacker)
@@ -4241,10 +4250,18 @@ impl GameState {
         controller: PlayerId,
         source: Option<ObjectId>,
     ) -> crate::target::FilterContext {
-        let eligible_player = |player: PlayerId| {
-            self.source_is_exempt_from_range(source)
-                || self.player_is_within_range(controller, player)
-        };
+        self.filter_context_with_range_source(controller, source, source)
+    }
+
+    /// An intervening-if check can omit the object binding for "other" and
+    /// still use the actual ability source for its range of influence.
+    pub(crate) fn filter_context_with_range_source(
+        &self,
+        controller: PlayerId,
+        source: Option<ObjectId>,
+        range_source: Option<ObjectId>,
+    ) -> crate::target::FilterContext {
+        let eligible_player = |player| self.player_is_within_source_range(controller, player, range_source);
         let opponents = self
             .players
             .iter()
@@ -4384,7 +4401,7 @@ impl GameState {
             active_player: self.active_player_id(),
             opponents,
             teammates,
-            players_in_range: self.range_players_for_source(controller, source),
+            players_in_range: self.range_players_for_source(controller, range_source),
             defending_player,
             defending_players,
             defending_player_reference: None,
@@ -4397,6 +4414,7 @@ impl GameState {
             chosen_player: source.and_then(|source_id| self.chosen_player(source_id)),
             target_players: Vec::new(),
             target_objects: Vec::new(),
+            resolution_chosen_objects: false,
             tagged_objects,
             tagged_players,
             effect_outcomes: std::collections::HashMap::new(),

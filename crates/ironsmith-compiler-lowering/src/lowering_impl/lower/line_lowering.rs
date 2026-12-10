@@ -1000,6 +1000,7 @@ fn preserve_single_statement_self_replacement_surface(
         .expect("one replacement branch was counted");
     branch.starts_new_source_line |= facts.replacement_starts_new_source_line;
     branch.leading_instead_surface |= facts.instead_followup.leading_instead_surface;
+    branch.repeated_duration_surface |= facts.instead_followup.repeated_duration_surface;
     branch.condition_after_replacement |= facts.trailing_instead_if_predicate.is_some();
     if branch.presentation_label.is_none() {
         branch.presentation_label = facts.presentation_label.clone();
@@ -1538,6 +1539,7 @@ fn attach_cross_line_search_limit_replacement(
         )
         .with_presentation_label(facts.presentation_label.clone())
         .with_leading_instead_surface(facts.instead_followup.leading_instead_surface)
+        .with_repeated_duration_surface(facts.instead_followup.repeated_duration_surface)
         .with_starts_new_source_line(true);
         branch.condition_after_replacement = facts.trailing_instead_if_predicate.is_some();
         segment.self_replacements.push(branch);
@@ -1676,6 +1678,7 @@ fn attach_cross_line_self_replacement(
     )
     .with_presentation_label(facts.presentation_label.clone())
     .with_leading_instead_surface(facts.instead_followup.leading_instead_surface)
+    .with_repeated_duration_surface(facts.instead_followup.repeated_duration_surface)
     .with_starts_new_source_line(true);
     branch.condition_after_replacement = facts.trailing_instead_if_predicate.is_some();
     existing_segment.self_replacements.push(branch);

@@ -2718,6 +2718,9 @@ impl WasmGame {
             && let Some(runner) = self.runner.as_ref()
             && !runner.has_pending_replay_choice()
             && let Some(combat) = runner.current_combat_damage_assignment_prompt(self.manabrew_game())
+            // This protocol's combat picker has one defender slot. The
+            // general distribution picker can offer every defending player.
+            && combat.division.targets().iter().filter(|target| matches!(target, Target::Player(_))).count() <= 1
         {
             return self.manabrew_combat_damage_prompt(&combat);
         }

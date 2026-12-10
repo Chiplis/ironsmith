@@ -123,16 +123,17 @@ impl TriggerMatcher for ThisDealsDamageTrigger {
 
     fn display(&self) -> String {
         let amount = self.amount.as_ref().map(describe_comparison);
+        let this_perm = ironsmith_core::filter_model::trigger_source_subject();
         let mut text = if self.combat_only {
             if let Some(amount) = amount {
-                format!("Whenever {this_perm} deals {amount} combat damage", this_perm = ironsmith_core::filter_model::this_perm())
+                format!("Whenever {this_perm} deals {amount} combat damage")
             } else {
-                format!("Whenever {this_perm} deals combat damage", this_perm = ironsmith_core::filter_model::this_perm()).to_string()
+                format!("Whenever {this_perm} deals combat damage")
             }
         } else if let Some(amount) = amount {
-            format!("Whenever {this_perm} deals {amount} damage", this_perm = ironsmith_core::filter_model::this_perm())
+            format!("Whenever {this_perm} deals {amount} damage")
         } else {
-            format!("Whenever {this_perm} deals damage", this_perm = ironsmith_core::filter_model::this_perm()).to_string()
+            format!("Whenever {this_perm} deals damage")
         };
         if let Some(player_filter) = &self.damaged_player {
             text.push_str(" to ");

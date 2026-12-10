@@ -75,12 +75,10 @@ impl TriggerMatcher for PlayerRevealsCardTrigger {
         };
 
         let player_matches = match &self.player {
-            PlayerFilter::You => revealed.player == ctx.controller,
-            PlayerFilter::Opponent => ctx.game.are_opponents(ctx.controller, revealed.player),
-            PlayerFilter::Any => true,
-            PlayerFilter::Specific(id) => revealed.player == *id,
-            PlayerFilter::IteratedPlayer => revealed.player == ctx.controller,
-            _ => true,
+            PlayerFilter::IteratedPlayer if ctx.filter_ctx.iterated_player.is_none() => {
+                revealed.player == ctx.controller
+            }
+            filter => ctx.matches_player(filter, revealed.player),
         };
         if !player_matches {
             return false;

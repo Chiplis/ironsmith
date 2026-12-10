@@ -20,3 +20,14 @@ test('multiple revealed library cards belong only to their library and exclude c
   assert.deepEqual(visibleLibraryCards(state, {id: 1}), []);
   assert.deepEqual(visibleLibraryCards({...state, viewed_cards: null}, player), []);
 });
+
+test('a mixed search shows each library card in the library of its owner', () => {
+  const alice = {id: 0}, bob = {id: 1};
+  const state = {players: [alice, bob], viewed_cards: {visibility: 'private', subject: 0, zone: 'multiple zones', cards: [
+    {id: 1, owner: 0, zone: 'hand', name: 'Divination'},
+    {id: 2, owner: 0, zone: 'library', name: 'Island'},
+    {id: 3, owner: 1, zone: 'library', name: 'Mountain'},
+  ]}};
+  assert.deepEqual(visibleLibraryCards(state, alice).map(c => c.name), ['Island']);
+  assert.deepEqual(visibleLibraryCards(state, bob).map(c => c.name), ['Mountain']);
+});

@@ -320,8 +320,29 @@ fn read_simple_gain_ability(
         && super::super::lex_chain_helpers::split_effect_chain_on_and_lexed(tokens).len() == 1
         && super::super::lex_chain_helpers::split_segments_on_comma_then_lexed(vec![tokens]).len()
             == 1
-        && let Some(effects) = super::super::gain_ability::parse_gain_ability_sentence(tokens)?
+        && let Some(mut effects) = super::super::gain_ability::parse_gain_ability_sentence(tokens)?
     {
+        // "Until your next turn, up to one target creature gains reach and
+        // vigilance" (Vivien, Champion of the Wilds): the grant keeps its
+        // authored leading duration.
+        if effect_grammar::gain_ability_shapes::parse_leading_gain_duration_shape(
+            &crate::lexer::parser_token_word_refs(tokens),
+        )
+        .is_some()
+        {
+            for effect in &mut effects {
+                if let EffectAst::SubjectVerb(subject_verb) = effect
+                    && let crate::cards::builders::SubjectVerbActionAst::Grants(
+                        crate::cards::builders::GrantActionAst::GrantAbilitiesToTarget {
+                            leading_duration,
+                            ..
+                        },
+                    ) = &mut subject_verb.action
+                {
+                    leading_duration.0 = true;
+                }
+            }
+        }
         return Ok(Some(effects));
     }
     Ok(None)

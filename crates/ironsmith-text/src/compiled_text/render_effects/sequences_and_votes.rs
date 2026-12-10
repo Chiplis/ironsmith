@@ -1345,7 +1345,8 @@ pub(super) fn describe_for_players_may_action(
                 && choose.chooser == Some(PlayerFilter::IteratedPlayer)
             {
                 return Some(format!(
-                    "have this source deal {} damage to that player",
+                    "have {} deal {} damage to that player",
+                    crate::compiled_text::render_effects::self_deals_subject("this source"),
                     describe_value(&damage.amount)
                 ));
             }
@@ -1436,39 +1437,25 @@ fn describe_contextualized_iterated_player_may_action(
         format!("{search_head} and put {move_clause}, where X is {where_basis}")
     }
 
-    let iterated_search = match effects {
-        [sequence_effect] => sequence_effect
-            .downcast_ref::<crate::effects::SequenceEffect>()
-            .and_then(super::search_reveal_and_sacrifice::describe_iterated_player_search_sequence),
-        effects => {
-            super::search_reveal_and_sacrifice::describe_iterated_player_search_effects(effects)
-        }
-    };
+    let iterated_search =
+        super::search_reveal_and_sacrifice::with_iterated_player_clause_subject(|| match effects {
+            [sequence_effect] => sequence_effect
+                .downcast_ref::<crate::effects::SequenceEffect>()
+                .and_then(
+                    super::search_reveal_and_sacrifice::describe_iterated_player_search_sequence,
+                ),
+            effects => {
+                super::search_reveal_and_sacrifice::describe_iterated_player_search_effects(effects)
+            }
+        });
     if let Some(search) = iterated_search {
         let search = join_dynamic_search_move_before_where_x(search);
-        let search =
-            super::search_reveal_and_sacrifice::rewrite_iterated_player_references(&search);
         let search = search
             .strip_prefix("Search ")
             .map_or(search.clone(), |rest| format!("search {rest}"));
         return Some(
             search
-                .replace(
-                    ", put it into their hand",
-                    " and put that card into their hand",
-                )
-                .replace(
-                    ", put them into their hand",
-                    " and put those cards into their hand",
-                )
-                .replace(
-                    ", put it onto the battlefield",
-                    " and put it onto the battlefield",
-                )
-                .replace(
-                    ", put them onto the battlefield",
-                    " and put them onto the battlefield",
-                ),
+                .to_string(),
         );
     }
     describe_for_players_may_action(filter, effects)
@@ -2178,11 +2165,27 @@ pub(super) fn describe_search_basic_land_battlefield_tapped_shuffle(
         return None;
     };
     let choose = choose_effect.downcast_ref::<crate::effects::ChooseObjectsEffect>()?;
-    let put_each = put_effect.downcast_ref::<crate::effects::ForEachTaggedEffect>()?;
-    let [put_effect] = put_each.effects.as_slice() else {
-        return None;
+    // The found card is put either per tagged object ("put it", iterated)
+    // or directly by its search tag (Travel Through Caradhras).
+    let put = match put_effect.downcast_ref::<crate::effects::ForEachTaggedEffect>() {
+        Some(put_each) => {
+            let [put_effect] = put_each.effects.as_slice() else {
+                return None;
+            };
+            let put = put_effect.downcast_ref::<crate::effects::PutOntoBattlefieldEffect>()?;
+            if put_each.tag != choose.tag || !matches!(put.target, ChooseSpec::Iterated) {
+                return None;
+            }
+            put
+        }
+        None => {
+            let put = put_effect.downcast_ref::<crate::effects::PutOntoBattlefieldEffect>()?;
+            if !matches!(&put.target, ChooseSpec::Tagged(tag) if *tag == choose.tag) {
+                return None;
+            }
+            put
+        }
     };
-    let put = put_effect.downcast_ref::<crate::effects::PutOntoBattlefieldEffect>()?;
     let shuffle = shuffle_effect.downcast_ref::<crate::effects::IfEffect>()?;
     let [shuffle_then] = shuffle.then.as_slice() else {
         return None;
@@ -2197,12 +2200,13 @@ pub(super) fn describe_search_basic_land_battlefield_tapped_shuffle(
         || choose.filter.card_types.as_slice() != [CardType::Land]
         || !choose.filter.supertypes.contains(&Supertype::Basic)
         || !choose.count.is_single()
-        || put_each.tag != choose.tag
-        || !matches!(put.target, ChooseSpec::Iterated)
         || !put.tapped
         || put.controller != PlayerFilter::You
         || shuffle.condition != search_with_id.id
-        || shuffle.predicate != EffectPredicate::Happened
+        || !matches!(
+            shuffle.predicate,
+            EffectPredicate::Happened | EffectPredicate::SearchedLibrary
+        )
         || !shuffle.else_.is_empty()
         || shuffle_library.player != PlayerFilter::You
     {
@@ -2257,13 +2261,8 @@ pub(super) fn describe_may_search_basic_land_then_shuffle(
         return None;
     }
 
-    let mut compact =
+    let compact =
         describe_search_choose_for_each(choose, put_each, Some(shuffle_library), false)?;
-    compact = compact
-        .replace("its controller's library", "their library")
-        .replace("that object's controller's library", "their library")
-        .replace("its owner's library", "their library")
-        .replace("that object's owner's library", "their library");
     let rest = compact.strip_prefix("Search ")?;
     Some(format!(
         "{} may search {}",
@@ -2286,15 +2285,17 @@ pub(crate) fn same_search_player_filter(left: &PlayerFilter, right: &PlayerFilte
         )
 }
 
-pub(super) fn normalize_actor_owned_search_origin(actor: &PlayerFilter, text: String) -> String {
-    match actor {
-        PlayerFilter::ControllerOf(_) => text
-            .replace("its controller's library", "their library")
-            .replace("that object's controller's library", "their library"),
-        PlayerFilter::OwnerOf(_) => text
-            .replace("its owner's library", "their library")
-            .replace("that object's owner's library", "their library"),
-        _ => text,
+/// Render a search whose actor is promoted to the subject of an outer "may"
+/// clause: a controller-relative actor names its own library "their library"
+/// (Path to Exile) rather than "its controller's library".
+pub(super) fn with_actor_owned_search_origin<T>(
+    actor: &PlayerFilter,
+    render: impl FnOnce() -> T,
+) -> T {
+    if matches!(actor, PlayerFilter::ControllerOf(_)) {
+        with_subject_player(actor, render)
+    } else {
+        render()
     }
 }
 
@@ -2324,10 +2325,9 @@ pub(super) fn describe_may_search_sequence_then_shuffle(
         return None;
     }
 
-    let compact = describe_search_choose_for_each(choose, for_each, Some(shuffle), false)?;
-    let compact = normalize_actor_owned_search_origin(actor, compact)
-        .replace(". Then that player shuffles", ", then shuffle")
-        .replace(". Then they shuffle", ", then shuffle");
+    let compact = with_actor_owned_search_origin(actor, || {
+        describe_search_choose_for_each(choose, for_each, Some(shuffle), false)
+    })?;
     let rest = compact.strip_prefix("Search ")?;
     Some(format!(
         "{} may search {}",
@@ -2702,8 +2702,6 @@ pub(super) fn describe_destroy_then_search_target_opponent_to_graveyard_then_shu
         return None;
     }
     let mut search_text = lowercase_first(describe_effect(search_effect).trim_end_matches('.'));
-    search_text = search_text.replace("up to 3", "up to three");
-    search_text = search_text.replace("target opponent's graveyard", "their graveyard");
     if let Some(replaced) = search_text.strip_suffix(", put them into their graveyard") {
         search_text = format!("{replaced} and put them into their graveyard");
     }
@@ -2839,15 +2837,10 @@ pub(super) fn describe_council_dilemma_named_vote_sequence(effects: &[Effect]) -
 
         let body = describe_search_basic_land_battlefield_tapped_shuffle(&repeat.effects)
             .unwrap_or_else(|| {
-                let mut body = describe_effect_list(&repeat.effects)
+                describe_effect_list(&repeat.effects)
                     .trim()
                     .trim_end_matches('.')
-                    .to_string();
-                body = body.replace(
-                    ", put it onto the battlefield tapped",
-                    " and put it onto the battlefield tapped",
-                );
-                body
+                    .to_string()
             });
         clauses.push(format!(
             "For each {} vote, {}",
@@ -2915,16 +2908,7 @@ pub(super) fn describe_council_dilemma_named_vote_sequence(effects: &[Effect]) -
         text.push_str(&clauses.join(". "));
     }
     if !trailing_effects.is_empty() {
-        let mut trailing = describe_effect_list(trailing_effects);
-        if shared_imperative_subject
-            && let [repeat] = trailing_effects
-            && let Some(repeat) = repeat.downcast_ref::<crate::effects::RepeatEffectsEffect>()
-            && let [discard] = repeat.effects.as_slice()
-            && let Some(discard) = discard.downcast_ref::<crate::effects::DiscardEffect>()
-            && discard.player == PlayerFilter::You
-        {
-            trailing = trailing.replace(", you discard ", ", discard ");
-        }
+        let trailing = describe_effect_list(trailing_effects);
         if !trailing.trim().is_empty() {
             text.push_str(". ");
             text.push_str(&capitalize_first(trailing.trim().trim_end_matches('.')));
@@ -3332,7 +3316,7 @@ pub(super) fn describe_secret_named_vote_repeat_followup(
         return None;
     }
     if let Some(rest) = body.strip_prefix("Deal ") {
-        body = format!("This deals {rest}");
+        body = format!("{} deals {rest}", crate::compiled_text::render_effects::self_deals_subject("This"));
     }
     Some(format!(
         "{} for each {option} vote",
@@ -3802,7 +3786,7 @@ pub(super) fn describe_targeted_named_vote_conditional_sequence(
     vote_refs.push(vote_effect);
     vote_refs.extend(conditionals.iter());
     let vote_text =
-        describe_named_vote_conditional_sequence(&vote_refs)?.replace("target spell", "the spell");
+        describe_named_vote_conditional_sequence(&vote_refs)?.to_string();
     let target_text = describe_effect(target_effect)
         .trim()
         .trim_end_matches('.')
@@ -4326,7 +4310,7 @@ pub(super) fn describe_spell_mastery_reanimation_effects(effects: &[&Effect]) ->
         return None;
     }
 
-    let move_text = describe_effect(move_effect).replace(" in a graveyard", " from a graveyard");
+    let move_text = describe_effect(move_effect);
     if fused_entry_counter {
         let (base, condition_tail) = move_text.split_once(". If ")?;
         return Some(format!("{base}. Spell mastery — If {condition_tail}"));
@@ -4693,6 +4677,13 @@ pub(super) fn may_causative_clause(inner: &str) -> Option<String> {
         (" fight ", "fight"),
         (" deals ", "deal"),
         (" exchange ", "exchange"),
+        // A plural set subject ("you may have other attacking creatures get
+        // +X/+X", Cultivator of Blades) already uses the bare verb.
+        (" become ", "become"),
+        (" get ", "get"),
+        (" gain ", "gain"),
+        (" have ", "have"),
+        (" lose ", "lose"),
     ];
     replacements.iter().find_map(|(from, to)| {
         lower.find(from).and_then(|idx| {
@@ -4842,13 +4833,15 @@ fn describe_may_causative_source_damage(may: &crate::effects::MayEffect) -> Opti
         || (!value_prefers_where_x(&damage.amount) && count_damage_prefers_equal_to(&damage.amount))
     {
         return Some(format!(
-            "{} this source deal damage to {target} equal to {amount_text}",
-            may_causative_prefix(decider)
+            "{} {} deal damage to {target} equal to {amount_text}",
+            may_causative_prefix(decider),
+            crate::compiled_text::render_effects::self_deals_subject("this source")
         ));
     }
     Some(format!(
-        "{} this source deal {amount_text} damage to {target}",
-        may_causative_prefix(decider)
+        "{} {} deal {amount_text} damage to {target}",
+        may_causative_prefix(decider),
+        crate::compiled_text::render_effects::self_deals_subject("this source")
     ))
 }
 
@@ -5132,12 +5125,14 @@ pub(super) fn describe_typed_unless_source_damage(
             .clone()
             .without_surface_hint(ironsmith_core::ValueSurfaceHint::EqualTo);
         return Some(format!(
-            "{inner} unless {player} has this source deal damage to them equal to {}",
+            "{inner} unless {player} has {} deal damage to them equal to {}",
+            crate::compiled_text::render_effects::self_deals_subject("this source"),
             describe_value(&amount)
         ));
     }
     Some(format!(
-        "{inner} unless {player} has this source deal {} damage to them",
+        "{inner} unless {player} has {} deal {} damage to them",
+        crate::compiled_text::render_effects::self_deals_subject("this source"),
         describe_value(&damage.amount)
     ))
 }
@@ -5800,8 +5795,20 @@ pub(super) fn describe_return_all_to_battlefield_effect(
             if return_all.tapped { " tapped" } else { "" },
         );
     }
-    let mut filter_text =
-        if helper_linked_exile && return_all.filter.has_plural_pronoun_reference_surface() {
+    let mut collection_from_your_graveyard = false;
+    // "Return each card put into a graveyard this way" (Sorin, Lord of
+    // Innistrad): an authored "each" quantifies the singular noun.
+    let each_quantified = !helper_linked_exile
+        && return_all.filter.set_quantifier_surface()
+            == Some(ironsmith_core::SetQuantifierSurface::Each);
+    let filter_text =
+        if each_quantified {
+            collection_from_your_graveyard = return_all.filter.zone == Some(Zone::Graveyard)
+                && return_all.filter.owner == Some(PlayerFilter::You);
+            ironsmith_core::filter_model::with_moved_collection_description(|| {
+                describe_for_each_filter(&return_all.filter)
+            })
+        } else if helper_linked_exile && return_all.filter.has_plural_pronoun_reference_surface() {
             "them".to_string()
         } else if helper_linked_exile
             && let Some(crate::target::SourceReferenceSurface::ThisPermanentType(noun)) =
@@ -5825,29 +5832,21 @@ pub(super) fn describe_return_all_to_battlefield_effect(
             // enchantment). Keep the reference type-neutral.
             "creature cards exiled with this card".to_string()
         } else {
-            describe_for_each_filter(&return_all.filter)
+            // "Return all land cards from your graveyard", "Put all creature
+            // cards in your opponents' graveyards that were put there from the
+            // battlefield this turn" (Supper for Spiders): the whole matching
+            // collection, named in the plural.
+            collection_from_your_graveyard = return_all.filter.zone == Some(Zone::Graveyard)
+                && return_all.filter.owner == Some(PlayerFilter::You);
+            ironsmith_core::filter_model::with_plural_collection_description(|| {
+                describe_for_each_filter(&return_all.filter)
+            })
         };
-    filter_text = filter_text
-        .replace("permanent card exiled", "permanent cards exiled")
-        .replace("card exiled", "cards exiled")
-        .replace("card milled", "cards milled")
-        .replace(" card in your hand", " cards in your hand")
-        .replace(" card in your graveyard", " cards from your graveyard")
-        .replace(" card in a graveyard", " cards in graveyards")
-        .replace(
-            " card in an opponent's graveyard",
-            " cards in your opponents' graveyards",
-        );
-    // The pluralized collection keeps a plural relative clause: "all creature
-    // cards in your opponents' graveyards that were put there from the
-    // battlefield this turn" (Supper for Spiders).
-    if filter_text.contains(" cards ") {
-        filter_text = filter_text.replace(" that was put there ", " that were put there ");
-    }
     let controller_suffix = match return_all.battlefield_controller {
         crate::effects::BattlefieldController::Preserve
         | crate::effects::BattlefieldController::Owner => {
-            if filter_text.contains(" from your graveyard") {
+            // Your own cards return under your control already.
+            if collection_from_your_graveyard {
                 ""
             } else {
                 " under their owners' control"
@@ -5868,7 +5867,13 @@ pub(super) fn describe_return_all_to_battlefield_effect(
     };
     format!(
         "{verb}{}{filter_text} {destination} the battlefield{}{}{}",
-        if helper_linked_exile { " " } else { " all " },
+        if helper_linked_exile {
+            " "
+        } else if each_quantified {
+            " each "
+        } else {
+            " all "
+        },
         if return_all.tapped { " tapped" } else { "" },
         face_down_suffix,
         controller_suffix,

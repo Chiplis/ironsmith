@@ -3972,12 +3972,14 @@ pub(crate) fn render_look_reveal_repeated_choices(effects: &[&Effect]) -> Option
     let mut labels = Vec::new();
     let mut chosen_tag: Option<crate::TagKey> = None;
     let mut conditional_choices = false;
+    let mut mandatory_choice = true;
     while idx < effects.len() {
         if let Some(choose) = effects[idx].downcast_ref::<crate::effects::ChooseObjectsEffect>() {
             if let Some((label, tag)) =
                 valid_revealed_choice(choose, &look.tag, chosen_tag.as_ref())
             {
                 chosen_tag.get_or_insert_with(|| tag.clone());
+                mandatory_choice &= choose.count.min >= 1;
                 labels.push(label);
                 idx += 1;
                 continue;
@@ -4032,6 +4034,22 @@ pub(crate) fn render_look_reveal_repeated_choices(effects: &[&Effect]) -> Option
         && for_each_returns_iterated_to_hand(effects[idx], &chosen_tag)
         && for_each_moves_any_remainder_to_zone(effects[idx + 1], &look.tag, Zone::Graveyard)
     {
+        // "Reveal the top four cards of your library. Put a creature card
+        // from among them into your hand." (Tracker's Instincts): the looked
+        // pool is revealed as it is looked at, and a required choice is no
+        // option.
+        if explicitly_reveals_looked && !look.reveal && mandatory_choice {
+            let mut revealed = look.clone();
+            revealed.reveal = true;
+            let reveal_text = describe_effect(&Effect::new(revealed));
+            return Some((
+                format!(
+                    "{reveal_text}. Put {} from among them into your hand. Put the rest into your graveyard",
+                    with_indefinite_article(&labels[0])
+                ),
+                idx + 2,
+            ));
+        }
         let reveal_text = if look.reveal { "" } else { ". Reveal them" };
         return Some((
             format!(

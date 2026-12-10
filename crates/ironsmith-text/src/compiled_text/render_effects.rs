@@ -149,9 +149,173 @@ pub(in crate::compiled_text) fn with_library_named_by_prior_clause<T>(
     rendered
 }
 
+thread_local! {
+    /// The effect (tag wrappers removed) that the effect-list renderer is
+    /// emitting as the start of a new sentence, by address; 0 when none.
+    static SENTENCE_START_EFFECT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Marks one list item as opening its own sentence while it renders (see
+/// [`SENTENCE_START_EFFECT`]); restores the previous mark on drop.
+pub(in crate::compiled_text) struct SentenceStartScope(usize);
+
+impl SentenceStartScope {
+    pub(in crate::compiled_text) fn new(effect: &Effect) -> Self {
+        let address = std::ptr::from_ref(unwrap_basic_tag_wrappers(effect)) as usize;
+        Self(SENTENCE_START_EFFECT.with(|cell| cell.replace(address)))
+    }
+}
+
+impl Drop for SentenceStartScope {
+    fn drop(&mut self) {
+        SENTENCE_START_EFFECT.with(|cell| cell.set(self.0));
+    }
+}
+
+/// Whether `effect` is the list item currently opening a sentence.
+pub(in crate::compiled_text) fn opens_sentence(effect: &Effect) -> bool {
+    let address = std::ptr::from_ref(unwrap_basic_tag_wrappers(effect)) as usize;
+    SENTENCE_START_EFFECT.with(std::cell::Cell::get) == address
+}
+
+/// The lead of an instruction whose damage source is the rendering ability's
+/// own source: the imperative "Deal", or the resolving spell's name while its
+/// self-name scope is installed ("Wild Slash deals 2 damage to any target").
+pub(in crate::compiled_text) fn deal_lead() -> String {
+    if OMITTED_DEAL_LEAD.with(std::cell::Cell::get) {
+        return String::new();
+    }
+    if CONTINUATION_DEAL_LEAD.with(std::cell::Cell::get) {
+        return "deals".to_string();
+    }
+    if BARE_DEAL_LEAD.with(std::cell::Cell::get) {
+        return "Deal".to_string();
+    }
+    let subject = ironsmith_core::filter_model::spell_self_name()
+        .or_else(ironsmith_core::filter_model::source_damage_subject);
+    match subject {
+        Some(name) if CAUSATIVE_DEAL_LEAD.with(std::cell::Cell::get) => {
+            format!("have {name} deal")
+        }
+        Some(name) => format!("{} deals", super::normalize_common::capitalize_first(name)),
+        None => "Deal".to_string(),
+    }
+}
+
+/// [`deal_lead`] while a self-name or damage-subject scope names the source,
+/// else `fallback` ("This creature deals").
+pub(in crate::compiled_text) fn deal_lead_or(fallback: &str) -> String {
+    if OMITTED_DEAL_LEAD.with(std::cell::Cell::get)
+        || CONTINUATION_DEAL_LEAD.with(std::cell::Cell::get)
+        || ironsmith_core::filter_model::spell_self_name().is_some()
+        || ironsmith_core::filter_model::source_damage_subject().is_some()
+    {
+        deal_lead()
+    } else {
+        fallback.to_string()
+    }
+}
+
+/// The subject of a damage clause whose source is the rendering ability's own
+/// source: the resolving spell's name while its self-name scope is installed
+/// ("Galvanic Blast deals 4 damage instead"), else `fallback` ("It", "this").
+pub(in crate::compiled_text) fn self_deals_subject(fallback: &str) -> String {
+    ironsmith_core::filter_model::spell_self_name()
+        .map_or_else(|| fallback.to_string(), str::to_string)
+}
+
+thread_local! {
+    /// Set while a replacement clause whose subject the default clause
+    /// already states renders its damage ("If ..., instead Sundering Stroke
+    /// deals 7 damage to each of those permanents and/or players").
+    static BARE_DEAL_LEAD: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+thread_local! {
+    /// Set while a source-damage clause continues a clause whose subject is
+    /// already the same source ("this creature gets +X/+0 until end of turn
+    /// and deals X damage ..."): the lead is the bare verb.
+    static CONTINUATION_DEAL_LEAD: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+thread_local! {
+    /// Set while a later clause of one source's conjoined damage renders
+    /// ("deals 3 damage to each creature with flying and 1 damage to each
+    /// blue creature"): the subject and verb are shared, so the clause
+    /// starts at its amount.
+    static OMITTED_DEAL_LEAD: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Render `render` with [`deal_lead`] empty (see [`OMITTED_DEAL_LEAD`]).
+pub(in crate::compiled_text) fn with_omitted_deal_lead<T>(render: impl FnOnce() -> T) -> T {
+    let previous = OMITTED_DEAL_LEAD.with(|cell| cell.replace(true));
+    let rendered = render();
+    OMITTED_DEAL_LEAD.with(|cell| cell.set(previous));
+    rendered
+}
+
+/// Render `render` with [`deal_lead`] as the subjectless continuation verb
+/// "deals" (see [`CONTINUATION_DEAL_LEAD`]).
+pub(in crate::compiled_text) fn with_continuation_deal_lead<T>(render: impl FnOnce() -> T) -> T {
+    let previous = CONTINUATION_DEAL_LEAD.with(|cell| cell.replace(true));
+    let rendered = render();
+    CONTINUATION_DEAL_LEAD.with(|cell| cell.set(previous));
+    rendered
+}
+
+/// Render `render` with [`deal_lead`] as the bare imperative "Deal": the
+/// caller restates the subject the default clause established.
+pub(in crate::compiled_text) fn with_bare_deal_lead<T>(render: impl FnOnce() -> T) -> T {
+    let previous = BARE_DEAL_LEAD.with(|cell| cell.replace(true));
+    let rendered = render();
+    BARE_DEAL_LEAD.with(|cell| cell.set(previous));
+    rendered
+}
+
+thread_local! {
+    /// Set while a "you may" permission renders its damage instruction: the
+    /// player has the source deal the damage ("you may have Channel Harm
+    /// deal that much damage to target creature").
+    static CAUSATIVE_DEAL_LEAD: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Render `render` with [`deal_lead`] in its causative form.
+pub(in crate::compiled_text) fn with_causative_deal_lead<T>(render: impl FnOnce() -> T) -> T {
+    let previous = CAUSATIVE_DEAL_LEAD.with(|cell| cell.replace(true));
+    let rendered = render();
+    CAUSATIVE_DEAL_LEAD.with(|cell| cell.set(previous));
+    rendered
+}
+
 /// See [`LIBRARY_NAMED_BY_PRIOR_CLAUSE`].
 pub(in crate::compiled_text) fn library_named_by_prior_clause() -> bool {
     LIBRARY_NAMED_BY_PRIOR_CLAUSE.with(std::cell::Cell::get)
+}
+
+thread_local! {
+    /// Set while an ability renders whose condition already named the
+    /// graveyard its instruction returns this card from ("if this card is
+    /// the only creature card in your graveyard, you may return this card
+    /// to the battlefield", Nether Spirit).
+    static GRAVEYARD_NAMED_BY_CONDITION: std::cell::Cell<bool> =
+        const { std::cell::Cell::new(false) };
+}
+
+/// Render `render` with the source's graveyard already named by the
+/// ability's condition when `named` (see [`GRAVEYARD_NAMED_BY_CONDITION`]).
+pub(in crate::compiled_text) fn with_graveyard_named_by_condition<T>(
+    named: bool,
+    render: impl FnOnce() -> T,
+) -> T {
+    let previous = GRAVEYARD_NAMED_BY_CONDITION.with(|cell| cell.replace(named));
+    let rendered = render();
+    GRAVEYARD_NAMED_BY_CONDITION.with(|cell| cell.set(previous));
+    rendered
+}
+
+/// See [`GRAVEYARD_NAMED_BY_CONDITION`].
+pub(in crate::compiled_text) fn graveyard_named_by_condition() -> bool {
+    GRAVEYARD_NAMED_BY_CONDITION.with(std::cell::Cell::get)
 }
 
 thread_local! {

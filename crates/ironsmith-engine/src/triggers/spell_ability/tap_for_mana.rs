@@ -5,6 +5,7 @@ use crate::events::{EventKind, ManaAddedEvent};
 use crate::filter::ObjectFilterExt as _;
 use crate::target::{ObjectFilter, PlayerFilter};
 use crate::triggers::TriggerEvent;
+use crate::ids::PlayerId;
 use crate::triggers::matcher_trait::{TriggerContext, TriggerMatcher};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -34,7 +35,11 @@ impl TriggerMatcher for TapForManaTrigger {
             return false;
         }
 
-        matches_mana_source(e, event, ctx, &self.player, &self.filter)
+        matches_mana_source(e, e.controller, ctx, &self.player, &self.filter)
+    }
+
+    fn mana_trigger_player(&self, event: &TriggerEvent, _ctx: &TriggerContext) -> Option<PlayerId> {
+        event.downcast::<ManaAddedEvent>().map(|mana| mana.controller)
     }
 
     fn display(&self) -> String {
@@ -92,7 +97,7 @@ impl TriggerMatcher for ManaFromSourceTrigger {
         if e.mana.is_empty() {
             return false;
         }
-        matches_mana_source(e, event, ctx, &self.player, &self.filter)
+        matches_mana_source(e, e.player, ctx, &self.player, &self.filter)
     }
 
     fn display(&self) -> String {
@@ -110,19 +115,15 @@ impl TriggerMatcher for ManaFromSourceTrigger {
 
 fn matches_mana_source(
     e: &ManaAddedEvent,
-    event: &TriggerEvent,
+    actor: PlayerId,
     ctx: &TriggerContext,
     player: &PlayerFilter,
     filter: &ObjectFilter,
 ) -> bool {
     let player_matches = match player {
-        PlayerFilter::You => e.player == ctx.controller,
-        PlayerFilter::Opponent => ctx.game.are_opponents(ctx.controller, e.player),
-        PlayerFilter::Any => true,
-        PlayerFilter::Specific(id) => e.player == *id,
-        PlayerFilter::Active => ctx.game.is_active_player(e.player),
-        PlayerFilter::IteratedPlayer => event.trigger_player() == Some(e.player),
-        _ => true,
+        // An unbound “that player” is supplied by this occurrence.
+        PlayerFilter::IteratedPlayer => ctx.filter_ctx.iterated_player.is_none_or(|bound| bound == actor),
+        filter => ctx.matches_player(filter, actor),
     };
     if !player_matches {
         return false;

@@ -15828,7 +15828,7 @@
               "reminder": "Exile exactly two {Type} cards from your hand and/or graveyard."
             }
           ],
-          "executable_text": "Mana cost: {2}{U}{R}\nType: Enchantment\nInstant and sorcery spells you cast cost {1} less to cast.\nAs you cast an instant or sorcery spell, you may exile this card from your graveyard and pay and reverberate costs you activate cost up to {1} less. If you do, add this card's effects to that spell. You may exile only one card this way per spell.\nExile an instant or sorcery card from your graveyard: Add {U} or {R}. Spend this mana only to cast an instant or sorcery spell. Activate only once each turn.",
+          "executable_text": "Mana cost: {2}{U}{R}\nType: Enchantment\nInstant and sorcery spells you cast cost {1} less to cast.\nAdditional casting costs named reprise or reverberate you pay cost up to {1} less.\nExile an instant or sorcery card from your graveyard: Add {U} or {R}. Spend this mana only to cast an instant or sorcery spell. Activate only once each turn.",
           "rewrite_status": "frontend_materialized_unverified",
           "scope_exclusions": [],
           "reviewed_source_corrections": [
@@ -15844,13 +15844,9 @@
             {
               "name": "Lafterii Ingenuity",
               "color_indicator": [],
-              "executable_text": "Mana cost: {2}{U}{R}\nType: Enchantment\nInstant and sorcery spells you cast cost {1} less to cast.\nAs you cast an instant or sorcery spell, you may exile this card from your graveyard and pay and reverberate costs you activate cost up to {1} less. If you do, add this card's effects to that spell. You may exile only one card this way per spell.\nExile an instant or sorcery card from your graveyard: Add {U} or {R}. Spend this mana only to cast an instant or sorcery spell. Activate only once each turn.",
-              "custom_keyword_identities": [
-                "reprise"
-              ],
-              "custom_keyword_payments": [
-                "reprise"
-              ],
+              "executable_text": "Mana cost: {2}{U}{R}\nType: Enchantment\nInstant and sorcery spells you cast cost {1} less to cast.\nAdditional casting costs named reprise or reverberate you pay cost up to {1} less.\nExile an instant or sorcery card from your graveyard: Add {U} or {R}. Spend this mana only to cast an instant or sorcery spell. Activate only once each turn.",
+              "custom_keyword_identities": [],
+              "custom_keyword_payments": [],
               "supplied_card_definitions": [],
               "custom_subtypes": [],
               "custom_token_definitions": [],
@@ -15860,12 +15856,8 @@
             }
           ],
           "color_indicator": [],
-          "custom_keyword_identities": [
-            "reprise"
-          ],
-          "custom_keyword_payments": [
-            "reprise"
-          ],
+          "custom_keyword_identities": [],
+          "custom_keyword_payments": [],
           "supplied_card_definitions": [],
           "custom_subtypes": [],
           "custom_token_definitions": [],

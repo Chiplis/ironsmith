@@ -302,6 +302,7 @@ fn parse_object_filter_inner_unchecked(
             // authored alias is presentation provenance only.
             if let Some(surface) = source_exclusion_surface {
                 target_filter.other = true;
+                target_filter.set_other_than_source_surface(true);
                 target_filter.source_surface = Some(surface);
             }
             Ok((None, Some(target_filter), only, count))
@@ -556,6 +557,7 @@ fn parse_object_filter_inner_unchecked(
         };
 
         filter.other = true;
+        filter.set_other_than_source_surface(true);
         filter.source_surface.get_or_insert(surface);
         crate::word_claims::claim_drained(base_tokens.drain(idx..idx + 2 + tail_token_len));
     }

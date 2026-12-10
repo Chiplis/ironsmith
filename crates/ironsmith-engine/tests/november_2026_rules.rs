@@ -2340,3 +2340,22 @@ mod face_down_cards;
 
 #[path = "november_2026_rules/variant_cards.rs"]
 mod variant_cards;
+
+#[path = "november_2026_rules/event_players.rs"]
+mod event_players;
+#[path = "november_2026_rules/player_rankings.rs"]
+mod player_rankings;
+
+#[path = "november_2026_rules/combat_limits.rs"]
+mod combat_limits;
+
+#[path = "november_2026_rules/damage_assignment.rs"]
+mod damage_assignment;
+
+#[path = "november_2026_rules/state_based_actions.rs"]
+mod state_based_actions;
+#[path = "november_2026_rules/library_placement.rs"]
+mod library_placement;
+
+#[path = "november_2026_rules/search_choices.rs"]
+mod search_choices;

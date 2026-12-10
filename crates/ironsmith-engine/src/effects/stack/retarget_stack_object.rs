@@ -26,20 +26,7 @@ use crate::triggers::TriggerEvent;
 use crate::zone::Zone;
 pub use ironsmith_core::{NewTargetRestriction, RetargetMode, RetargetStackObjectEffect};
 
-pub(super) fn requires_target_selection(spec: &ChooseSpec) -> bool {
-    match spec {
-        ChooseSpec::Target(_) => true,
-        ChooseSpec::AnyTarget
-        | ChooseSpec::AnyOtherTarget
-        | ChooseSpec::Player(_)
-        | ChooseSpec::Object(_)
-        | ChooseSpec::PlayerOrPlaneswalker(_) => true,
-        ChooseSpec::SurfaceHinted { spec: inner, .. }
-        | ChooseSpec::WithCount(inner, _)
-        | ChooseSpec::WithCountValue(inner, _, _) => requires_target_selection(inner),
-        _ => false,
-    }
-}
+pub(super) use crate::game_loop::requires_target_selection;
 
 pub(super) fn effects_for_stack_entry(game: &GameState, entry: &StackEntry) -> Result<Vec<crate::effect::Effect>, ExecutionError> {
     if entry.is_ability { return Ok(entry.ability_effects.clone().unwrap_or_default().to_vec()); }

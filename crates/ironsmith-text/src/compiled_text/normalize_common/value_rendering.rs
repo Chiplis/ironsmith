@@ -887,6 +887,19 @@ fn describe_spell_cast_history_filter_subject(filter: &ObjectFilter) -> Option<S
     Some(format!("{subject} {cast_surface}"))
 }
 
+/// The plural noun phrase for `filter` read from the core description in the
+/// plural, when its wording depends on number beyond the head noun ("creatures
+/// you control of that type", "permanents that are one or more colors").
+/// Pluralizing the singular text afterwards cannot agree those clauses.
+pub(crate) fn describe_plural_number_noun_phrase(filter: &ObjectFilter) -> Option<String> {
+    if !filter.has_number_sensitive_surface() {
+        return None;
+    }
+    let description =
+        ironsmith_core::filter_model::with_plural_number_description(|| filter.description());
+    Some(strip_indefinite_article(description.trim()).to_string())
+}
+
 pub(crate) fn describe_count_filter_value_subject(filter: &ObjectFilter) -> String {
     // "the number of Goblins it devoured" (Voracious Dragon): the devoured
     // permanents as they last existed, not matching objects in a zone.
@@ -938,7 +951,11 @@ pub(crate) fn describe_count_filter_value_subject(filter: &ObjectFilter) -> Stri
             ironsmith_core::filter_model::with_untyped_filter_default_noun("card", || {
                 describe_count_filter_value_subject(&source_exiled)
             })
-        , this_src = ironsmith_core::filter_model::this_src());
+        , this_src = if crate::compiled_text::linked_exile_source_reads_as_it() {
+            "it"
+        } else {
+            ironsmith_core::filter_model::this_src()
+        });
     }
     if is_cast_modified_creatures_snapshot_filter(filter) {
         return "modified creatures you controlled as you cast this spell".to_string();
@@ -1118,6 +1135,9 @@ pub(crate) fn describe_count_filter_value_subject(filter: &ObjectFilter) -> Stri
             describe_player_filter(attached_to_player)
         );
     }
+    if let Some(plural) = describe_plural_number_noun_phrase(filter) {
+        return plural;
+    }
     if filter.zone == Some(Zone::Battlefield)
         && filter.controller == Some(PlayerFilter::Opponent)
         && filter.owner.is_none()
@@ -1164,15 +1184,27 @@ pub(crate) fn describe_count_filter_value_subject(filter: &ObjectFilter) -> Stri
     // An ownerless graveyard count spans every graveyard.
     let counts_every_graveyard =
         filter.owner.is_none() && !filter.single_graveyard && filter.zone == Some(Zone::Graveyard);
+    // "the number of untapped artifacts, creatures, and lands you control"
+    // (Maraxus of Keld): a permanent-type union is read in the plural, each
+    // type named in the plural, rather than pluralized from singular text.
+    let plural_type_union = !counts_every_graveyard
+        && subject_filter.card_types.len() >= 2
+        && matches!(subject_filter.zone, None | Some(Zone::Battlefield));
     let subject_description = if counts_every_graveyard {
         ironsmith_core::filter_model::with_counted_graveyards_surface(|| {
+            describe_for_each_filter(&subject_filter)
+        })
+    } else if plural_type_union {
+        ironsmith_core::filter_model::with_plural_number_description(|| {
             describe_for_each_filter(&subject_filter)
         })
     } else {
         describe_for_each_filter(&subject_filter)
     };
     let mut subject = strip_indefinite_article(&subject_description).trim().to_string();
-    subject = pluralize_noun_phrase(&subject);
+    if !plural_type_union {
+        subject = pluralize_noun_phrase(&subject);
+    }
     if let Some(rest) = subject.strip_prefix("another ") {
         subject = format!("other {rest}");
     }
@@ -1692,8 +1724,16 @@ pub(crate) fn describe_for_each_count_filter(filter: &ObjectFilter) -> String {
         return format!("{subject} in {}", describe_card_type_graveyard_scope(owner));
     }
 
-    let tagged_this_way_action = describe_tagged_this_way_action(filter);
+    let mut tagged_this_way_action = describe_tagged_this_way_action(filter);
     let mut bare = filter.clone();
+    if filter.prior_effect_action_surface() == Some(crate::effect::PriorEffectAction::PutIntoGraveyard)
+        && tagged_this_way_action.is_some_and(|action| action != "discarded")
+    {
+        // "each card put into a graveyard this way" (Sorin, Lord of
+        // Innistrad): the authored graveyard-result surface names the set;
+        // the producer tag ("destroyed") is execution identity only.
+        tagged_this_way_action = None;
+    }
     if tagged_this_way_action
         == filter
             .prior_effect_action_surface()
@@ -1703,6 +1743,15 @@ pub(crate) fn describe_for_each_count_filter(filter: &ObjectFilter) -> String {
         // same authored provenance. The tag is rendered below; keep the local
         // noun description bare so `revealed this way` is emitted only once.
         bare.set_prior_effect_action_surface(None);
+        // The result tag would restore that provenance in the bare noun
+        // ("cards you own destroyed this way", Cleansing Meditation).
+        if let Some(action) = tagged_this_way_action {
+            bare.tagged_constraints.retain(|constraint| {
+                constraint.relation != crate::filter::TaggedOpbjectRelation::IsTaggedObject
+                    || super::continuous_rendering::this_way_action_from_tag(&constraint.tag)
+                        != Some(action)
+            });
+        }
     }
     let controller = bare.controller.clone();
     let owner = bare.owner.clone();
@@ -1795,6 +1844,9 @@ pub(crate) fn describe_for_each_count_filter(filter: &ObjectFilter) -> String {
 
     let controller_is_active = matches!(controller, Some(PlayerFilter::Active));
     let target_controller_suffix = match controller {
+        Some(PlayerFilter::Target(ref inner)) if super::player_target_already_named(inner) => {
+            Some("that player controls".to_string())
+        }
         Some(PlayerFilter::Target(ref inner)) => {
             let described = describe_player_filter(inner.as_ref());
             Some(format!(
@@ -1829,6 +1881,16 @@ pub(crate) fn describe_for_each_count_filter(filter: &ObjectFilter) -> String {
             Some(PlayerFilter::PlayerToYourRight) => Some("the player to your right controls"),
             Some(PlayerFilter::Specific(_)) => Some("that player controls"),
             Some(PlayerFilter::Target(_)) => None,
+            // The iterated player as the clause's player: "destroy target
+            // nonartifact creature they control" (The Abyss).
+            Some(PlayerFilter::IteratedPlayer)
+                if ironsmith_core::filter_model::iterated_player_reads_as_pronoun()
+                    || ironsmith_core::filter_model::clause_subject_player_is(
+                        &PlayerFilter::IteratedPlayer,
+                    ) =>
+            {
+                Some("they control")
+            }
             Some(PlayerFilter::AliasedTarget(_)) | Some(PlayerFilter::IteratedPlayer) => {
                 Some("that player controls")
             }
@@ -1871,6 +1933,11 @@ pub(crate) fn describe_for_each_count_filter(filter: &ObjectFilter) -> String {
             Some(PlayerFilter::Teammate) => Some("a teammate owns"),
             Some(PlayerFilter::Specific(_)) => Some("that player owns"),
             Some(PlayerFilter::Target(_)) => None,
+            Some(PlayerFilter::IteratedPlayer)
+                if ironsmith_core::filter_model::iterated_player_reads_as_pronoun() =>
+            {
+                Some("they own")
+            }
             Some(PlayerFilter::AliasedTarget(_)) | Some(PlayerFilter::IteratedPlayer) => {
                 Some("that player owns")
             }
@@ -1896,7 +1963,10 @@ pub(crate) fn describe_for_each_count_filter(filter: &ObjectFilter) -> String {
         (Some("that player controls"), Some("that player owns")) => {
             Some("that player both owns and controls".to_string())
         }
-        (Some("that player controls"), Some("they don't own")) => {
+        (Some("they control"), Some("they own")) => {
+            Some("they both own and control".to_string())
+        }
+        (Some("that player controls" | "they control"), Some("they don't own")) => {
             Some("they control but don't own".to_string())
         }
         (Some(controller), Some(owner)) => Some(format!("{owner} but {controller}")),
@@ -1928,6 +1998,7 @@ pub(crate) fn describe_for_each_count_filter(filter: &ObjectFilter) -> String {
         // less", and "permanent you control that shares ..." rather than
         // moving the controller to the end of the whole filter.
         const QUALIFIER_BOUNDARIES: &[&str] = &[
+            " other than ",
             " with ",
             " without ",
             " that ",
@@ -2404,10 +2475,12 @@ pub(crate) fn describe_attached_tagged_object_filter(
     {
         // "Return enchanted creature card to the battlefield" (Animate
         // Dead): the attached object outside the battlefield is a card.
-        let card_noun = if matches!(
-            filter.zone,
-            Some(Zone::Graveyard | Zone::Exile | Zone::Hand | Zone::Library)
-        ) {
+        let card_noun = if filter.has_explicit_card_noun()
+            || matches!(
+                filter.zone,
+                Some(Zone::Graveyard | Zone::Exile | Zone::Hand | Zone::Library)
+            )
+        {
             " card"
         } else {
             ""
@@ -2744,6 +2817,15 @@ pub(crate) fn count_value_reads_that_many(value: &Value) -> bool {
 }
 
 pub(crate) fn describe_choose_spec(spec: &ChooseSpec) -> String {
+    if let Some(phrase) = crate::compiled_text::named_reference_phrase(spec) {
+        return phrase;
+    }
+    if spec.is_target()
+        && matches!(spec.base(), ChooseSpec::Player(PlayerFilter::Any))
+        && super::target_player_declared()
+    {
+        return "that player".to_string();
+    }
     // "any target chosen at random" (Goblin Test Pilot): a single target the
     // game picks at random.
     if let ChooseSpec::Target(inner) = spec
@@ -2969,18 +3051,16 @@ pub(crate) fn describe_choose_spec(spec: &ChooseSpec) -> String {
                 }
                 return format!("target {target_text}");
             }
-            let inner_text = describe_choose_spec(inner);
             // A bare object inside `Target` denotes exactly one object. The
             // object-filter renderer also serves plural set selections, so it
-            // keeps plural agreement; the typed target wrapper is where we can
-            // safely restore the singular oracle wording.
+            // keeps plural agreement; the typed target wrapper is where the
+            // singular oracle wording is known.
             let inner_text = if matches!(inner.as_ref(), ChooseSpec::Object(_)) {
-                inner_text.replace(
-                    " that aren't of the chosen type",
-                    " that isn't of the chosen type",
-                )
+                ironsmith_core::filter_model::with_singular_object_noun_agreement(|| {
+                    describe_choose_spec(inner)
+                })
             } else {
-                inner_text
+                describe_choose_spec(inner)
             };
             if inner_text == "it" {
                 inner_text
@@ -3061,6 +3141,11 @@ pub(crate) fn describe_choose_spec(spec: &ChooseSpec) -> String {
                 ensure_indefinite_article(&describe_object_filter_with_fixed_pt_shorthand(filter))
             }
         }
+        ChooseSpec::Player(PlayerFilter::IteratedPlayer)
+            if super::iterated_player_recipient().is_some() =>
+        {
+            super::iterated_player_recipient().unwrap_or_default()
+        }
         ChooseSpec::Player(filter) => describe_player_filter(filter),
         ChooseSpec::Source => ironsmith_core::filter_model::this_src().to_string(),
         ChooseSpec::SourceController => "you".to_string(),
@@ -3081,7 +3166,7 @@ pub(crate) fn describe_choose_spec(spec: &ChooseSpec) -> String {
                 return "equipped creature".to_string();
             }
             if tag.as_str() == "enchanted" {
-                return "enchanted creature".to_string();
+                return ironsmith_core::filter_model::enchanted_object_reference("creature");
             }
             if tag.as_str() == "blocking" {
                 return "that creature".to_string();
@@ -3236,6 +3321,9 @@ pub(crate) fn describe_choose_spec(spec: &ChooseSpec) -> String {
             {
                 return format!("each {stripped}");
             }
+            if let Some(plural) = describe_plural_number_noun_phrase(filter) {
+                return format!("all {plural}");
+            }
             format!("all {}", pluralize_relative_object_phrase(stripped))
         }
         ChooseSpec::EachPlayer(filter) => format!("each {}", describe_player_filter(filter)),
@@ -3358,25 +3446,39 @@ pub(crate) fn describe_choose_spec(spec: &ChooseSpec) -> String {
                 } else {
                     controller_suffix
                 };
+                // Several targets among every graveyard are a plural
+                // collection the core describes with its plural noun: "up to
+                // two target cards in graveyards" (Those Old Scientists).
+                let across_graveyards = same_opponent_filter.is_none()
+                    && matches!(
+                        target_inner.base(),
+                        ChooseSpec::Object(filter)
+                            if filter.zone == Some(Zone::Graveyard)
+                                && filter.owner.is_none()
+                                && !filter.single_graveyard
+                    );
                 let target_desc = match &same_opponent_filter {
                     Some(filter) => describe_choose_spec(&ChooseSpec::Object(filter.clone())),
+                    None if across_graveyards => {
+                        ironsmith_core::filter_model::with_plural_collection_description(|| {
+                            describe_choose_spec(target_inner)
+                        })
+                    }
                     None => describe_choose_spec(target_inner),
                 };
                 let base = strip_leading_article(&target_desc);
-                let mut plural = pluralize_relative_object_phrase(base);
-                if let ChooseSpec::Object(filter) = target_inner.base()
-                    && filter.zone == Some(Zone::Graveyard)
-                    && filter.owner.is_none()
-                    && !filter.single_graveyard
-                {
-                    plural = plural
-                        .replace(" in a graveyard", " in graveyards")
-                        .replace(" from a graveyard", " from graveyards");
-                }
+                let pluralize = |phrase: &str| {
+                    if across_graveyards {
+                        phrase.to_string()
+                    } else {
+                        pluralize_relative_object_phrase(phrase)
+                    }
+                };
+                let plural = pluralize(base);
                 let plural_target = ["another target ", "other target ", "another ", "other "]
                     .iter()
                     .find_map(|prefix| base.strip_prefix(prefix))
-                    .map(|rest| format!("other target {}", pluralize_relative_object_phrase(rest)))
+                    .map(|rest| format!("other target {}", pluralize(rest)))
                     .unwrap_or_else(|| format!("target {plural}"));
                 let count_text = |n: usize| number_word(n as i32).unwrap_or_else(|| n.to_string());
                 if count.is_up_to_dynamic_x() {
@@ -4306,14 +4408,15 @@ pub(crate) fn render_counted_artifact_non_aura_enchantment_text(
     if !is_artifact_non_aura_enchantment_mana_value_filter(filter) {
         return text.to_string();
     }
-    text.replace(
-        "artifact and/or non-Aura enchantment cards with mana value",
-        "artifact and/or non-Aura enchantment cards each with mana value",
-    )
-    .replace(
-        "artifact and/or non-aura enchantment cards with mana value",
-        "artifact and/or non-Aura enchantment cards each with mana value",
-    )
+    // "artifact and/or non-Aura enchantment cards each with mana value X or
+    // less" (Dance of the Manse): the authored distributive qualifier.
+    match &filter.mana_value {
+        Some(mana_value) if filter.has_distributive_each_qualifier_surface() => format!(
+            "artifact and/or non-Aura enchantment cards each with mana value {}",
+            ironsmith_core::filter_model::describe_mana_value_comparison(mana_value)
+        ),
+        _ => text.to_string(),
+    }
 }
 
 pub(crate) fn describe_choice_count(count: &ChoiceCount) -> String {
@@ -4705,15 +4808,6 @@ pub(crate) fn normalize_search_you_own_clause(text: &str) -> Option<String> {
     let rest = text.strip_prefix("Search your library for ")?;
     let (selection, tail) = rest.split_once(" you own")?;
     let selection = describe_search_selection_with_cards(selection);
-    let tail = tail
-        .replace(
-            ", reveal it, put it into hand, then shuffle",
-            ", reveal it, put it into your hand, then shuffle",
-        )
-        .replace(
-            ", put it into hand, then shuffle",
-            ", put it into your hand, then shuffle",
-        );
     Some(format!("Search your library for {selection}{tail}"))
 }
 
@@ -5990,6 +6084,49 @@ pub(crate) fn source_exiled_this_way_noun() -> Option<String> {
 }
 
 thread_local! {
+    /// Searches in the program being rendered that find at most one card,
+    /// by tag, with their searcher: a loop over that set has one iterand, so
+    /// its body reads as a plain instruction sharing the search's subject
+    /// ("search ... for a Shrine card and put it onto the battlefield",
+    /// Sanctum of All).
+    static SINGLE_CARD_SEARCH_TAGS: std::cell::RefCell<Vec<(crate::tag::TagKey, PlayerFilter)>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+pub(crate) fn with_single_card_search_tags<T>(
+    tags: Vec<(crate::tag::TagKey, PlayerFilter)>,
+    render: impl FnOnce() -> T,
+) -> T {
+    if tags.is_empty() {
+        return render();
+    }
+    struct Restore(usize);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            SINGLE_CARD_SEARCH_TAGS.with(|cell| cell.borrow_mut().truncate(self.0));
+        }
+    }
+    let _restore = Restore(SINGLE_CARD_SEARCH_TAGS.with(|cell| {
+        let mut cell = cell.borrow_mut();
+        let len = cell.len();
+        cell.extend(tags);
+        len
+    }));
+    render()
+}
+
+/// The searcher of a single-card search bound to `tag` (see
+/// [`with_single_card_search_tags`]).
+pub(crate) fn single_card_search_chooser(tag: &crate::tag::TagKey) -> Option<PlayerFilter> {
+    SINGLE_CARD_SEARCH_TAGS.with(|cell| {
+        cell.borrow()
+            .iter()
+            .find(|(known, _)| known == tag)
+            .map(|(_, chooser)| chooser.clone())
+    })
+}
+
+thread_local! {
     /// Set while a per-object loop body renders whose first sentence does not
     /// mention the iterand ("For each blocking creature, flip a coin. If you
     /// win the flip, prevent all combat damage that would be dealt by that
@@ -6550,6 +6687,14 @@ pub(crate) fn describe_prior_effect_metric_basis(
     }
     let noun = prior_effect_query_noun(query, plural);
     match query.action {
+        // "creates a token for each card they revealed this way" (Kamahl's
+        // Summons): the clause's own player revealed the cards.
+        Some(crate::effect::PriorEffectAction::Revealed)
+            if query.player == Some(PlayerFilter::IteratedPlayer)
+                && super::is_subject_player(&PlayerFilter::IteratedPlayer) =>
+        {
+            format!("{noun} they revealed this way")
+        }
         Some(action) => format!(
             "{noun} {} this way",
             describe_prior_effect_action_clause(action)
@@ -7512,8 +7657,11 @@ fn describe_turn_history_count(query: &TurnHistoryCount) -> String {
             exclude_source,
             before_triggering_spell,
         } => {
+            // "the number of other spells you've cast this turn": the
+            // excluded source qualifies the counted noun.
             let base = pluralize_noun_phrase(&describe_history_spell(filter));
-            let mut out = if *before_triggering_spell {
+            let base = if *exclude_source { format!("other {base}") } else { base };
+            let out = if *before_triggering_spell {
                 match player {
                     PlayerFilter::You => {
                         format!("the number of {base} you've cast before it this turn")
@@ -7556,9 +7704,6 @@ fn describe_turn_history_count(query: &TurnHistoryCount) -> String {
                     ),
                 }
             };
-            if *exclude_source {
-                out = out.replacen("the number of ", "the number of other ", 1);
-            }
             out
         }
         TurnHistoryCount::ColorsAmongPermanentsAndSpellsCast(player) => match player {
@@ -7763,7 +7908,7 @@ pub(crate) fn describe_value(value: &Value) -> String {
                 return "her power".to_string();
             }
             if hints.contains(&ironsmith_core::ValueSurfaceHint::ThatPlayerPossessive) {
-                return describe_value(value).replace("their hand", "that player's hand");
+                return super::with_that_player_possessive(|| describe_value(value));
             }
             if hints.contains(&ironsmith_core::ValueSurfaceHint::PriorEffectResult)
                 && !matches!(value.unhinted(), Value::Add(_, _)) {
@@ -7967,6 +8112,9 @@ pub(crate) fn describe_value(value: &Value) -> String {
                 if let Some(basis) = rounded_up_basis {
                     return format!("half {}, rounded up", describe_value(basis));
                 }
+            }
+            if crate::compiled_text::half_rounding_is_shared() {
+                return format!("half {}", describe_value(value));
             }
             format!("half {}, rounded down", describe_value(value))
         }

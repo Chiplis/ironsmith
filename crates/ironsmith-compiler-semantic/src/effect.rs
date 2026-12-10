@@ -2632,19 +2632,14 @@ impl Effect {
     }
 
     pub fn energy_counters(count: impl Into<Value>) -> Self {
-        Self::new(crate::effects::EnergyCountersEffect::you(
-            count.into().into_unhinted(),
-        ))
+        Self::new(crate::effects::EnergyCountersEffect::you(count))
     }
 
     pub fn energy_counters_player(
         count: impl Into<Value>,
         player: crate::target::PlayerFilter,
     ) -> Self {
-        Self::new(crate::effects::EnergyCountersEffect::new(
-            count.into().into_unhinted(),
-            player,
-        ))
+        Self::new(crate::effects::EnergyCountersEffect::new(count, player))
     }
 
     pub fn scry(count: impl Into<Value>) -> Self {

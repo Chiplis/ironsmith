@@ -228,7 +228,12 @@ where
     match &effect.target {
         EffectTarget::Specific(_) => ("that permanent".to_string(), false),
         EffectTarget::Filter(filter) => {
-            if filter.other {
+            // Without an authored "each", a bare set subject keeps the plural
+            // its head reads with ("Other creatures you control get +2/+2 and
+            // gain trample", Summon: Esper Maduin), exactly as the non-"other"
+            // set below does. An authored "each other ..." carries its
+            // quantifier surface and is singular.
+            if filter.other && effect.set_quantifier_surface.is_some() {
                 describe_each_other_filter(filter)
             } else {
                 let described = filter.description();

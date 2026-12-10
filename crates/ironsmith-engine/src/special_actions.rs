@@ -1971,10 +1971,7 @@ fn can_play_land(
         return Err(ActionError::LandPlayProhibited);
     }
     let permission_view = crate::derived_view::DerivedGameView::new(game);
-    // Only your own hand is a natural land-play origin; another player's hand
-    // needs a permission (Sen Triplets) like any other zone.
-    let can_play_from_zone = (object.zone == Zone::Hand && object.owner == player)
-        || (object.zone == Zone::Exile && game.adventure_exiled_player(card_id) == Some(player))
+    let can_play_from_zone = has_intrinsic_land_play_permission(game, player, object)
         || permission_view
             .granted_play_from_for_card(card_id, object.zone, player)
             .iter()
@@ -1996,6 +1993,15 @@ fn can_play_land(
     // CR 116.2a: a land in another player's hand was admitted above only by
     // an explicit permission for that origin (Sen Triplets).
     Ok(())
+}
+
+fn has_intrinsic_land_play_permission(
+    game: &GameState,
+    player: PlayerId,
+    object: &crate::object::Object,
+) -> bool {
+    (object.zone == Zone::Hand && object.cast_zone_holder() == player)
+        || (object.zone == Zone::Exile && game.adventure_exiled_player(object.id) == Some(player))
 }
 
 /// A selected land permission, captured before entry replacements can remove
@@ -2080,8 +2086,7 @@ pub(crate) fn choose_land_play_permission(
     let object = checked
         .object(card)
         .ok_or(crate::effects::ExecutionError::ObjectNotFound(card))?;
-    let intrinsic = object.zone == Zone::Hand
-        || (object.zone == Zone::Exile && checked.adventure_exiled_player(card) == Some(player));
+    let intrinsic = has_intrinsic_land_play_permission(&checked, player, object);
     let mut choices = if intrinsic { vec![None] } else { Vec::new() };
     choices.extend(
         checked

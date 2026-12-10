@@ -397,6 +397,20 @@ pub fn parse_search_library_sentence_with_grammar_entrypoint_lexed(
             relation: same_name_relation,
         });
     }
+    // "an instant or sorcery card you own" (Invasion of Arcavios): the
+    // trailing ownership clause qualifies the whole union, not only the arm
+    // it was read with.
+    if filter.owner.is_none()
+        && let [leading @ .., last] = filter.any_of.as_slice()
+        && let Some(owner) = last.owner.clone()
+        && !leading.is_empty()
+        && leading.iter().all(|branch| branch.owner.is_none())
+    {
+        for branch in &mut filter.any_of {
+            branch.owner = None;
+        }
+        filter.owner = Some(owner);
+    }
     if filter.owner.is_none()
         && let Some(owner) = forced_library_owner.clone()
     {
@@ -737,10 +751,52 @@ pub fn parse_search_library_sentence_with_grammar_entrypoint_lexed(
                     target,
                 ));
             }
-            sequence.push(EffectAst::ForEach(ForEachEffectAst::ForEachTagged {
-                tag: crate::tag::TagRef::of(chosen_tag.clone()),
-                effects: per_tag_effects,
-            }));
+            // "search your graveyard, hand, and library for a card named ...,
+            // put it onto the battlefield, then shuffle" (Kassandra): a single
+            // searched card is moved directly; only a collection needs the
+            // per-card loop. A put joined by "and" ("... for a Dragon card and
+            // put it", Last Light of Durin's Day) keeps the loop, whose
+            // renderer carries the authored conjunction.
+            let put_joined_by_and = clause_markers
+                .put_idx
+                .and_then(|idx| idx.checked_sub(1))
+                .and_then(|idx| search_tokens.get(idx))
+                .is_some_and(|token| token.matches_word("and"));
+            // "search your library, graveyard, and/or outside the game for an
+            // instant or sorcery card you own, reveal it, and put it into your
+            // hand" (Invasion of Arcavios): the single card moves directly and
+            // keeps the authored destination owner.
+            let put_into_your_hand = destination == Zone::Hand
+                && clause_markers.put_idx.is_some_and(|idx| {
+                    search_tokens[idx..].windows(2).any(|pair| {
+                        pair[0].matches_word("your") && pair[1].matches_word("hand")
+                    })
+                });
+            if put_into_your_hand
+                && count.is_single()
+                && let [EffectAst::SubjectVerb(crate::cards::builders::SubjectVerbEffectAst {
+                    action:
+                        SubjectVerbActionAst::ZoneMoves(ZoneMoveActionAst::MoveToZone {
+                            destination_player_surface,
+                            ..
+                        }),
+                    ..
+                })] = per_tag_effects.as_mut_slice()
+            {
+                *destination_player_surface = Some(PlayerAst::You);
+                sequence.extend(per_tag_effects);
+            } else if destination == Zone::Battlefield
+                && count.is_single()
+                && per_tag_effects.len() == 1
+                && !put_joined_by_and
+            {
+                sequence.extend(per_tag_effects);
+            } else {
+                sequence.push(EffectAst::ForEach(ForEachEffectAst::ForEachTagged {
+                    tag: crate::tag::TagRef::of(chosen_tag.clone()),
+                    effects: per_tag_effects,
+                }));
+            }
         }
         if shuffle
             && !(destination == Zone::Library && zones_have(&search_zones, Zone::Library))

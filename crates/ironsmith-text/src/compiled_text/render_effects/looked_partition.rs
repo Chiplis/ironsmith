@@ -182,7 +182,9 @@ fn describe_selected_partition_reference(
     let exact = exact_nonrandom_choice_count(count)?;
     if exact == 1 {
         return Some(
-            if destination == LookedPartitionDestination::Graveyard {
+            if destination == LookedPartitionDestination::Graveyard
+                || crate::compiled_text::looked_partition_is_joined()
+            {
                 "one of those cards"
             } else {
                 "one of them"
@@ -495,9 +497,10 @@ pub(super) fn describe_self_look_reorder(effects: &[&Effect]) -> Option<(String,
         return None;
     }
     let (count, noun, where_clause) = describe_top_count_noun_and_where_clause(&look.count);
+    let then = if crate::compiled_text::list_closes_with_then() { "" } else { " then" };
     Some((
         format!(
-            "Look at the top {count} {noun} of your library{where_clause}, then put them back in any order"
+            "Look at the top {count} {noun} of your library{where_clause},{then} put them back in any order"
         ),
         2,
     ))
@@ -655,7 +658,11 @@ pub(super) fn describe_looked_card_selected_partition(
         && look.player == PlayerFilter::You
         && exact_nonrandom_choice_count(&choose.count) == Some(1)
     {
-        "one of them".to_string()
+        if crate::compiled_text::looked_partition_is_joined() {
+            "one of those cards".to_string()
+        } else {
+            "one of them".to_string()
+        }
     } else {
         describe_selected_partition_reference(&choose.count, selected_destination)?
     };
@@ -753,8 +760,9 @@ pub(super) fn describe_looked_card_selected_partition(
     } else {
         format!("the top {count} {noun} of {owner} library{where_clause}")
     };
+    let put = if crate::compiled_text::looked_partition_is_joined() { ", then put" } else { ". Put" };
     let mut rendered = format!(
-        "Look at {looked_cards}. Put {selected_reference} {selected_destination_text} and {remainder_reference} {remainder_destination_text}"
+        "Look at {looked_cards}{put} {selected_reference} {selected_destination_text} and {remainder_reference} {remainder_destination_text}"
     );
     let mut consumed = offset + 5;
     if selected_hand_then_graveyard

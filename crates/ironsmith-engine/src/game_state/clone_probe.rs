@@ -122,6 +122,7 @@ impl GameState {
         time!("turn_store.activation_group_receipts", self.turn_store.activation_group_receipts);
         time!("turn_store.triggers_fired_per_object", self.turn_store.triggers_fired_per_object);
         time!("turn_store.combat_damage_assignments", self.turn_store.combat_damage_assignments);
+        time!("turn_store.combat_damage_player_assignments", self.turn_store.combat_damage_player_assignments);
         time!("turn_store.came_under_control_since_last_upkeep", self.turn_store.came_under_control_since_last_upkeep);
         time!("turn_store.echo_eligible_this_upkeep", self.turn_store.echo_eligible_this_upkeep);
         out.sort_by(|a, b| b.1.cmp(&a.1));

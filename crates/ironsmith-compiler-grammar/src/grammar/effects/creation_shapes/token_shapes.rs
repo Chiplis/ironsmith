@@ -258,6 +258,18 @@ pub fn parse_copy_source_clause_tokens(tokens: &[OwnedLexToken]) -> Option<CopyS
         }
     }
     for idx in 1..source_end {
+        // "copy of target creature you control other than this creature":
+        // the exclusion operand belongs to the target filter, not to an
+        // inline rules tail. Only a target noun phrase (no clause comma)
+        // keeps it.
+        if idx >= 2
+            && source_tail[0].is_word("target")
+            && source_tail[idx - 2].is_word("other")
+            && source_tail[idx - 1].is_word("than")
+            && !source_tail[..idx].iter().any(|token| token.is_comma())
+        {
+            continue;
+        }
         let suffix_words = CreationTokens::new(&source_tail[idx..source_end]).words();
         let suffix = CreationWords::new(&suffix_words);
         let after_and_words = CreationTokens::new(&source_tail[idx + 1..source_end]).words();

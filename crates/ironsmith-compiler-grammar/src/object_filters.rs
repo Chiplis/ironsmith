@@ -511,12 +511,21 @@ fn preserve_union_surface(filter: &mut ObjectFilter, tokens: &[OwnedLexToken]) {
         }) || parse_supertype_word(word)
             .is_some_and(|supertype| filter.supertypes.iter().any(|item| item == &supertype))
     };
+    // A member may carry its own repeated controller scope before the
+    // conjunction ("Goblins you control and Elementals you control").
+    let member_before = |index: usize| {
+        index >= 3
+            && words[index - 2] == "you"
+            && words[index - 1] == "control"
+            && is_selector_member(words[index - 3])
+    };
     let has_plain_and = words.iter().enumerate().any(|(index, word)| {
         *word == "and"
             && index > 0
-            && words
+            && (words
                 .get(index - 1)
                 .is_some_and(|left| is_selector_member(left))
+                || member_before(index))
             && words
                 .get(index + 1)
                 .is_some_and(|right| is_selector_member(right))
@@ -2245,9 +2254,18 @@ pub fn parse_object_filter(
     other: bool,
 ) -> Result<ObjectFilter, CardTextError> {
     let caller = std::panic::Location::caller();
-    crate::word_claims::audit_filter(tokens, caller, || {
+    let mut filter = crate::word_claims::audit_filter(tokens, caller, || {
         read_relative_copulas(tokens, || parse_object_filter_unaudited(tokens, other))
-    })
+    })?;
+    // "legendary attacking creature" (Tilonalli's Skinshifter): the authored
+    // supertype precedes the state, against Oracle's usual order.
+    let words = parser_token_word_refs(tokens);
+    if words.windows(2).any(|pair| {
+        pair[0] == "legendary" && matches!(pair[1], "attacking" | "blocking" | "tapped" | "untapped")
+    }) {
+        filter.set_supertype_before_state_surface(true);
+    }
+    Ok(filter)
 }
 
 /// Finite verbs that open a relative clause after "that": "creatures you

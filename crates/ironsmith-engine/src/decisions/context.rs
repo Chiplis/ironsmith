@@ -550,6 +550,8 @@ pub struct CostPaymentIdentity {
 #[derive(Debug, Clone)]
 /// Context for sacrifice, discard, search, exile, and other object choices.
 pub struct SelectObjectsContext {
+    /// Matching choices and their bounds are private while searching a hidden zone.
+    pub private_search: bool,
     /// A complete selection must satisfy at least one branch, when present.
     pub alternatives: Vec<ObjectSelectionAlternative>,
     /// The player making the decision.
@@ -639,6 +641,7 @@ impl SelectObjectsContext {
             candidates,
             min,
             max,
+            private_search: false,
             aggregate_constraint: None,
             relation_filter: None,
             alternatives: Vec::new(),
@@ -1021,6 +1024,8 @@ pub struct OrderContext {
     pub description: String,
     /// Items to order (as object IDs with display names).
     pub items: Vec<(ObjectId, String)>,
+    /// The chooser alone may inspect the ordering options for a private library arrangement.
+    pub private: bool,
     /// The game object each item stands for, parallel to `items`, when the
     /// item id itself is synthetic. Trigger ordering hands out placeholder
     /// ids for the pending abilities; this is how a client still knows which
@@ -1045,9 +1050,15 @@ impl OrderContext {
             source,
             description: description.into(),
             items,
+            private: false,
             item_sources: Vec::new(),
             automation_identities: Vec::new(),
         }
+    }
+
+    pub fn with_private_options(mut self, private: bool) -> Self {
+        self.private = private;
+        self
     }
 
     /// Name the game object behind each item, parallel to `items`.

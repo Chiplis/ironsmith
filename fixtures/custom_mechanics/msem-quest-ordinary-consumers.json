@@ -193,9 +193,14 @@
             }
           ],
           "original_text": "Mana cost: {1}{W}\nType: Enchantment\nWhenever you cast a noncreature spell, put a quest counter on Align the Astrolabe.\nAt the beginning of your upkeep, create a 1/1 colorless Construct artifact creature token for each three quest counters on Align the Astrolabe.",
-          "executable_text": null,
-          "executable_faces": null,
-          "rewrite_status": "pending_ordinary_consumer_materialization"
+          "executable_text": "Mana cost: {1}{W}\nType: Enchantment\nWhenever you cast a noncreature spell, put a quest counter on Align the Astrolabe.\nAt the beginning of your upkeep, create a 1/1 colorless Construct artifact creature token for each three quest counters on Align the Astrolabe.",
+          "executable_faces": [
+            {
+              "name": "Align the Astrolabe",
+              "executable_text": "Mana cost: {1}{W}\nType: Enchantment\nWhenever you cast a noncreature spell, put a quest counter on Align the Astrolabe.\nAt the beginning of your upkeep, create a 1/1 colorless Construct artifact creature token for each three quest counters on Align the Astrolabe."
+            }
+          ],
+          "rewrite_status": "frontend_materialized_unverified"
         },
         {
           "id": "Beckon Darkness_DOA",
@@ -262,9 +267,14 @@
             }
           ],
           "original_text": "Mana cost: {B}\nType: Enchantment\nSabotage — Whenever an opponent or permanent an opponent controls becomes the target of a spell you control, put a quest counter on Beckon Darkness.\nAt the beginning of your upkeep, if Beckon Darkness has four or more quest counters on it, return target creature card from your graveyard to the battlefield.",
-          "executable_text": null,
-          "executable_faces": null,
-          "rewrite_status": "pending_ordinary_consumer_materialization"
+          "executable_text": "Mana cost: {B}\nType: Enchantment\nSabotage — Whenever an opponent or permanent an opponent controls becomes the target of a spell you control, put a quest counter on Beckon Darkness.\nAt the beginning of your upkeep, if Beckon Darkness has four or more quest counters on it, return target creature card from your graveyard to the battlefield.",
+          "executable_faces": [
+            {
+              "name": "Beckon Darkness",
+              "executable_text": "Mana cost: {B}\nType: Enchantment\nSabotage — Whenever an opponent or permanent an opponent controls becomes the target of a spell you control, put a quest counter on Beckon Darkness.\nAt the beginning of your upkeep, if Beckon Darkness has four or more quest counters on it, return target creature card from your graveyard to the battlefield."
+            }
+          ],
+          "rewrite_status": "frontend_materialized_unverified"
         },
         {
           "id": "Fallback Plan_DOA",
@@ -331,9 +341,14 @@
             }
           ],
           "original_text": "Mana cost: {B}\nType: Enchantment\nWhenever you draw a card, put a quest counter on Fallback Plan.\nRemove four quest counters from Fallback Plan and sacrifice it: Search your library for a card, put that card into your hand, then shuffle.",
-          "executable_text": null,
-          "executable_faces": null,
-          "rewrite_status": "pending_ordinary_consumer_materialization"
+          "executable_text": "Mana cost: {B}\nType: Enchantment\nWhenever you draw a card, put a quest counter on Fallback Plan.\nRemove four quest counters from Fallback Plan and sacrifice it: Search your library for a card, put that card into your hand, then shuffle.",
+          "executable_faces": [
+            {
+              "name": "Fallback Plan",
+              "executable_text": "Mana cost: {B}\nType: Enchantment\nWhenever you draw a card, put a quest counter on Fallback Plan.\nRemove four quest counters from Fallback Plan and sacrifice it: Search your library for a card, put that card into your hand, then shuffle."
+            }
+          ],
+          "rewrite_status": "frontend_materialized_unverified"
         },
         {
           "id": "Gate to the Beyond_DOA",
@@ -404,9 +419,14 @@
             }
           ],
           "original_text": "Mana cost: {B}\nType: Enchantment\nWhenever you cast a noncreature spell, put a quest counter on Gate to the Beyond.\nAt the beginning of your upkeep, if there are three or more quest counters on Gate to the Beyond, you draw a card and you lose 1 life. Then if there are six or more quest counters on it, each opponent loses 2 life.",
-          "executable_text": null,
-          "executable_faces": null,
-          "rewrite_status": "pending_ordinary_consumer_materialization"
+          "executable_text": "Mana cost: {B}\nType: Enchantment\nWhenever you cast a noncreature spell, put a quest counter on Gate to the Beyond.\nAt the beginning of your upkeep, if there are three or more quest counters on Gate to the Beyond, you draw a card and you lose 1 life. Then if there are six or more quest counters on it, each opponent loses 2 life.",
+          "executable_faces": [
+            {
+              "name": "Gate to the Beyond",
+              "executable_text": "Mana cost: {B}\nType: Enchantment\nWhenever you cast a noncreature spell, put a quest counter on Gate to the Beyond.\nAt the beginning of your upkeep, if there are three or more quest counters on Gate to the Beyond, you draw a card and you lose 1 life. Then if there are six or more quest counters on it, each opponent loses 2 life."
+            }
+          ],
+          "rewrite_status": "frontend_materialized_unverified"
         },
         {
           "id": "Lockdown_DOA",
@@ -473,9 +493,14 @@
             }
           ],
           "original_text": "Mana cost: {W}\nType: Enchantment\nWhenever you draw a card, put a quest counter on Lockdown.\nAs long as there are three or more quest counters on Lockdown, creatures with power 3 or greater don't untap during their controller's untap steps.",
-          "executable_text": null,
-          "executable_faces": null,
-          "rewrite_status": "pending_ordinary_consumer_materialization"
+          "executable_text": "Mana cost: {W}\nType: Enchantment\nWhenever you draw a card, put a quest counter on Lockdown.\nAs long as there are three or more quest counters on Lockdown, creatures with power 3 or greater don't untap during their controller's untap steps.",
+          "executable_faces": [
+            {
+              "name": "Lockdown",
+              "executable_text": "Mana cost: {W}\nType: Enchantment\nWhenever you draw a card, put a quest counter on Lockdown.\nAs long as there are three or more quest counters on Lockdown, creatures with power 3 or greater don't untap during their controller's untap steps."
+            }
+          ],
+          "rewrite_status": "frontend_materialized_unverified"
         },
         {
           "id": "Seek Perfection_DOA",
@@ -540,9 +565,14 @@
             }
           ],
           "original_text": "Mana cost: {1}{W}\nType: Enchantment\nWhenever you draw a card, put a quest counter on Seek Perfection.\nAt the beginning of each end step, if Seek Perfection has four or more quest counters on it, exile target permanent you control, then return it to the battlefield under your control.",
-          "executable_text": null,
-          "executable_faces": null,
-          "rewrite_status": "pending_ordinary_consumer_materialization"
+          "executable_text": "Mana cost: {1}{W}\nType: Enchantment\nWhenever you draw a card, put a quest counter on Seek Perfection.\nAt the beginning of each end step, if Seek Perfection has four or more quest counters on it, exile target permanent you control, then return it to the battlefield under your control.",
+          "executable_faces": [
+            {
+              "name": "Seek Perfection",
+              "executable_text": "Mana cost: {1}{W}\nType: Enchantment\nWhenever you draw a card, put a quest counter on Seek Perfection.\nAt the beginning of each end step, if Seek Perfection has four or more quest counters on it, exile target permanent you control, then return it to the battlefield under your control."
+            }
+          ],
+          "rewrite_status": "frontend_materialized_unverified"
         },
         {
           "id": "Premium Membership_AKD",
@@ -609,9 +639,14 @@
             }
           ],
           "original_text": "Mana cost: {1}{G}\nType: Enchantment\nIf one or more +1/+1 counters or quest counters would be put on a permanent you control, that many plus one of those counters are put on it instead.",
-          "executable_text": null,
-          "executable_faces": null,
-          "rewrite_status": "pending_ordinary_consumer_materialization"
+          "executable_text": "Mana cost: {1}{G}\nType: Enchantment\nIf one or more +1/+1 counters would be put on a permanent you control, that many plus one +1/+1 counters are put on it instead.\nIf one or more quest counters would be put on a permanent you control, that many plus one quest counters are put on it instead.",
+          "executable_faces": [
+            {
+              "name": "Premium Membership",
+              "executable_text": "Mana cost: {1}{G}\nType: Enchantment\nIf one or more +1/+1 counters would be put on a permanent you control, that many plus one +1/+1 counters are put on it instead.\nIf one or more quest counters would be put on a permanent you control, that many plus one quest counters are put on it instead."
+            }
+          ],
+          "rewrite_status": "frontend_materialized_unverified"
         },
         {
           "id": "Selvar, the Seeker_AKD",
@@ -673,9 +708,14 @@
             }
           ],
           "original_text": "Mana cost: {G}{W}\nType: Legendary Creature — Elf Scout Avatar\nPower/Toughness: 3/3\nWhenever a quest counter is put on a permanent you control, upgrade Selvar, the Seeker. *(Give it one of the listed counters it doesn't already have.)*\n• +1/+1\n• First strike\n• Vigilance\n• Reach\n• Trample\n• Lifelink",
-          "executable_text": null,
-          "executable_faces": null,
-          "rewrite_status": "pending_ordinary_consumer_materialization"
+          "executable_text": "Mana cost: {G}{W}\nType: Legendary Creature — Elf Scout Avatar\nPower/Toughness: 3/3\nWhenever a quest counter is put on a permanent you control, Perform the upgrade action on Selvar, the Seeker as follows, completing the action only if all choices were available: [Choose a kind of counter that the proposed objects doesn't have on it from among +1/+1, first strike, vigilance, reach, trample and lifelink; Put a counter of that kind on the proposed objects]",
+          "executable_faces": [
+            {
+              "name": "Selvar, the Seeker",
+              "executable_text": "Mana cost: {G}{W}\nType: Legendary Creature — Elf Scout Avatar\nPower/Toughness: 3/3\nWhenever a quest counter is put on a permanent you control, Perform the upgrade action on Selvar, the Seeker as follows, completing the action only if all choices were available: [Choose a kind of counter that the proposed objects doesn't have on it from among +1/+1, first strike, vigilance, reach, trample and lifelink; Put a counter of that kind on the proposed objects]"
+            }
+          ],
+          "rewrite_status": "frontend_materialized_unverified"
         },
         {
           "id": "Vital Companion_AKD",
@@ -738,9 +778,14 @@
             }
           ],
           "original_text": "Mana cost: {3}{G}\nType: Creature — Wolf\nPower/Toughness: 3/4\nVigilance\nWhenever Vital Companion attacks, you may put a quest counter on an enchantment you control.",
-          "executable_text": null,
-          "executable_faces": null,
-          "rewrite_status": "pending_ordinary_consumer_materialization"
+          "executable_text": "Mana cost: {3}{G}\nType: Creature — Wolf\nPower/Toughness: 3/4\nVigilance\nWhenever Vital Companion attacks, you may put a quest counter on an enchantment you control.",
+          "executable_faces": [
+            {
+              "name": "Vital Companion",
+              "executable_text": "Mana cost: {3}{G}\nType: Creature — Wolf\nPower/Toughness: 3/4\nVigilance\nWhenever Vital Companion attacks, you may put a quest counter on an enchantment you control."
+            }
+          ],
+          "rewrite_status": "frontend_materialized_unverified"
         },
         {
           "id": "Steward of Empire's Cradle_OTH",
@@ -810,9 +855,26 @@
             }
           ],
           "original_text": "Mana cost: {2}{G}\nType: Creature — Human Shaman\nPower/Toughness: 2/3\nWhen Steward of Empire's Cradle enters, you may search your library for a Discovery, Quest, or Saga card, reveal it, then shuffle and put that card on top.\nCivilized — If an ability of an enchantment you control triggers, if you control an artifact, a creature and an enchantment, that ability triggers an additional time.",
-          "executable_text": null,
-          "executable_faces": null,
-          "rewrite_status": "pending_ordinary_consumer_materialization"
+          "executable_text": "Mana cost: {2}{G}\nType: Creature — Human Shaman\nPower/Toughness: 2/3\nWhen Steward of Empire's Cradle enters, you may search your library for a Discovery, Quest, or Saga card, reveal it, then shuffle and put that card on top.\nCivilized — As long as you control an artifact, a creature, and an enchantment, if a triggered ability of an enchantment you control triggers, that ability triggers an additional time.",
+          "executable_faces": [
+            {
+              "name": "Steward of Empire's Cradle",
+              "executable_text": "Mana cost: {2}{G}\nType: Creature — Human Shaman\nPower/Toughness: 2/3\nWhen Steward of Empire's Cradle enters, you may search your library for a Discovery, Quest, or Saga card, reveal it, then shuffle and put that card on top.\nCivilized — As long as you control an artifact, a creature, and an enchantment, if a triggered ability of an enchantment you control triggers, that ability triggers an additional time."
+            }
+          ],
+          "rewrite_status": "frontend_materialized_unverified",
+          "custom_subtypes": [
+            {
+              "singular": "discovery",
+              "plural": "discoveries",
+              "family": "Enchantment"
+            },
+            {
+              "singular": "quest",
+              "plural": "quests",
+              "family": "Enchantment"
+            }
+          ]
         },
         {
           "id": "Northrime Messenger_ONO",
@@ -875,9 +937,21 @@
             }
           ],
           "original_text": "Mana cost: {1}{U}\nType: Creature — Bird\nPower/Toughness: 1/2\nFlying\nMenagerie — When Northrime Messenger enters, if there are five or more creature types among creatures you control, you may search your library for a Quest card, reveal it, put it into your hand, then shuffle.",
-          "executable_text": null,
-          "executable_faces": null,
-          "rewrite_status": "pending_ordinary_consumer_materialization"
+          "executable_text": "Mana cost: {1}{U}\nType: Creature — Bird\nPower/Toughness: 1/2\nFlying\nMenagerie — When Northrime Messenger enters, if there are five or more creature types among creatures you control, you may search your library for a Quest card, reveal it, put it into your hand, then shuffle.",
+          "executable_faces": [
+            {
+              "name": "Northrime Messenger",
+              "executable_text": "Mana cost: {1}{U}\nType: Creature — Bird\nPower/Toughness: 1/2\nFlying\nMenagerie — When Northrime Messenger enters, if there are five or more creature types among creatures you control, you may search your library for a Quest card, reveal it, put it into your hand, then shuffle."
+            }
+          ],
+          "rewrite_status": "frontend_materialized_unverified",
+          "custom_subtypes": [
+            {
+              "singular": "quest",
+              "plural": "quests",
+              "family": "Enchantment"
+            }
+          ]
         }
       ],
       "source_cards": [

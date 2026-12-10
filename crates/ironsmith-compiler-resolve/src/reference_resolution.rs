@@ -13798,7 +13798,7 @@ mod source_hand_antecedent_kind_tests {
   let mut recipient=ObjectFilter::tagged(crate::tag::CompilerReferenceTag::It.key());
   recipient.set_explicit_card_type_noun(Some(crate::types::CardType::Creature));
   let mut grant=EffectAst::subject_verb(SubjectVerbRoleAst::AffectedPlayer,PlayerAst::You,
-   SubjectVerbActionAst::Grants(GrantActionAst::GrantAbilitiesToTarget{target:TargetAst::Object(recipient,None,None),abilities:vec![],duration:Until::EndOfTurn,condition:None,set_quantifier_surface:None,only_if_absent:false}));
+   SubjectVerbActionAst::Grants(GrantActionAst::GrantAbilitiesToTarget{target:TargetAst::Object(recipient,None,None),abilities:vec![],duration:Until::EndOfTurn,condition:None,set_quantifier_surface:None,only_if_absent:false,leading_duration:Default::default()}));
   rebind_noun_excluded_antecedent_references(&mut grant,&scope);
   let EffectAst::SubjectVerb(SubjectVerbEffectAst{action:SubjectVerbActionAst::Grants(GrantActionAst::GrantAbilitiesToTarget{target:TargetAst::Object(recipient,..),..}),..})=grant else{panic!("expected typed grant")};
   assert_eq!(recipient.tagged_constraints[0].tag,crate::tag::TagKey::from("chosen_host"),"actual source+Hand selection cannot erase the earlier chosen creature");
@@ -13829,7 +13829,7 @@ mod persistent_choice_recipient_tests {
         let grant=EffectAst::subject_verb(SubjectVerbRoleAst::AffectedPlayer,PlayerAst::You,
             SubjectVerbActionAst::Grants(GrantActionAst::GrantAbilitiesToTarget {
                 target:TargetAst::Object(filter,None,Some(crate::cards::TextSpan::synthetic())),abilities:vec![],duration:crate::effect::Until::EndOfTurn,
-                condition:None,set_quantifier_surface:None,only_if_absent:false,
+                condition:None,set_quantifier_surface:None,only_if_absent:false,leading_duration:Default::default(),
             }));
         let annotated=annotate_effect_sequence(&[choice,exile,grant],&ReferenceImports::default(),
             EffectReferenceResolutionConfig{force_auto_tag_object_targets:true,..Default::default()},IdGenContext::default()).unwrap();

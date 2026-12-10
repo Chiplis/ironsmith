@@ -878,6 +878,8 @@ pub struct ChooseNewTargetsClauseSplit<'a> {
     pub count: Option<ChoiceCount>,
     pub explicit_target: bool,
     pub reference_target: bool,
+    /// "choose a new target for ..." (singular authored noun).
+    pub singular: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -938,8 +940,9 @@ const FOR_EACH_PLAYER_PREFIXES: &[&[&str]] = &[
 pub fn split_choose_new_targets_clause_lexed(
     tokens: &[OwnedLexToken],
 ) -> Option<ChooseNewTargetsClauseSplit<'_>> {
-    let (_, mut tail_tokens) =
+    let (prefix, mut tail_tokens) =
         primitives::strip_lexed_prefix_phrases(tokens, CHOOSE_NEW_TARGET_PREFIXES)?;
+    let singular = prefix.contains(&"target");
     if tail_tokens.is_empty() {
         return None;
     }
@@ -960,6 +963,7 @@ pub fn split_choose_new_targets_clause_lexed(
             count: None,
             explicit_target: false,
             reference_target: true,
+            singular,
         });
     }
 
@@ -972,6 +976,7 @@ pub fn split_choose_new_targets_clause_lexed(
             count: (prefix.len() == 3).then_some(ChoiceCount::any_number()),
             explicit_target: prefix.len() != 3,
             reference_target: false,
+            singular,
         });
     }
 
@@ -980,6 +985,7 @@ pub fn split_choose_new_targets_clause_lexed(
         count: None,
         explicit_target: false,
         reference_target: false,
+            singular,
     })
 }
 

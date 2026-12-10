@@ -236,6 +236,7 @@ fn parse_statement_semantic_facts(
             semantics: instead_semantics,
             conditional_intro: instead.conditional_intro,
             leading_instead_surface: instead.leading_instead_surface,
+            repeated_duration_surface: instead.repeated_duration_surface,
             previous_mixed_damage_recipients: primitives::find_prefix(tokens, || {
                 primitives::any_phrase(&[
                     &[
@@ -353,6 +354,7 @@ fn parse_line_semantic_facts_tokens_with_optional_context(
         enters_attached_host_trigger: None,
         keyword_identity: parse_keyword_line_identity(tokens),
         sticker_ticket_cost: None,
+        sticker_self_noun: None,
         source_card_other_abilities_grant: false,
         static_ability: StaticLineSemanticFacts {
             leading_as_long_as_your_turn: {

@@ -2338,24 +2338,18 @@ fn is_prime_integer(value: i32) -> bool {
 
 fn condition_count_for_player(
     game: &GameState,
+    controller: PlayerId,
     source: ObjectId,
     player_filter: &PlayerFilter,
     candidate: PlayerId,
     filter: &crate::target::ObjectFilter,
 ) -> usize {
-    let opponents: Vec<PlayerId> = game
-        .players
-        .iter()
-        .filter(|p| p.id != candidate)
-        .map(|p| p.id)
-        .collect();
-    let mut filter_ctx = crate::filter::FilterContext::new(candidate)
-        .with_source(source)
-        .with_opponents(opponents);
+    let mut filter_ctx = game.filter_context_for(candidate, Some(source));
     if *player_filter == PlayerFilter::IteratedPlayer {
         filter_ctx = filter_ctx.with_iterated_player(Some(candidate));
     }
     condition_objects_for_zone(game, filter.zone)
+        .filter(|obj| game.object_is_within_range(controller, obj.id, Some(source)))
         .filter(|obj| condition_object_matches_player_zone(game, obj, candidate, filter.zone))
         .filter(|obj| filter.matches(obj, &filter_ctx, game))
         .count()
@@ -2363,63 +2357,65 @@ fn condition_count_for_player(
 
 fn any_opponent_controls_more_than_player(
     game: &GameState,
+    controller: PlayerId,
     source: ObjectId,
     player_filter: &PlayerFilter,
     player_id: PlayerId,
     filter: &crate::target::ObjectFilter,
 ) -> bool {
-    let player_count = condition_count_for_player(game, source, player_filter, player_id, filter);
-    game.players
-        .iter()
-        .filter(|p| p.id != player_id && p.is_in_game())
+    let player_count = condition_count_for_player(game, controller, source, player_filter, player_id, filter);
+    game.opponents_in_source_range(controller, Some(source))
+        .filter(|opponent| opponent.id != player_id)
         .any(|opponent| {
-            condition_count_for_player(game, source, player_filter, opponent.id, filter)
+            condition_count_for_player(game, controller, source, player_filter, opponent.id, filter)
                 > player_count
         })
 }
 
 fn any_opponent_has_fewer_than_player(
     game: &GameState,
+    controller: PlayerId,
     source: ObjectId,
     player_filter: &PlayerFilter,
     player_id: PlayerId,
     filter: &crate::target::ObjectFilter,
 ) -> bool {
-    let player_count = condition_count_for_player(game, source, player_filter, player_id, filter);
-    game.players
-        .iter()
-        .filter(|p| p.id != player_id && p.is_in_game())
+    let player_count = condition_count_for_player(game, controller, source, player_filter, player_id, filter);
+    game.opponents_in_source_range(controller, Some(source))
+        .filter(|opponent| opponent.id != player_id)
         .any(|opponent| {
-            condition_count_for_player(game, source, player_filter, opponent.id, filter)
+            condition_count_for_player(game, controller, source, player_filter, opponent.id, filter)
                 < player_count
         })
 }
 
 fn player_controls_more_than_each_other_player(
     game: &GameState,
+    controller: PlayerId,
     source: ObjectId,
     player_filter: &PlayerFilter,
     player_id: PlayerId,
     filter: &crate::target::ObjectFilter,
 ) -> bool {
-    let player_count = condition_count_for_player(game, source, player_filter, player_id, filter);
-    game.players
-        .iter()
-        .filter(|candidate| candidate.is_in_game())
+    let player_count = condition_count_for_player(game, controller, source, player_filter, player_id, filter);
+    game.players_in_source_range(controller, Some(source))
         .all(|candidate| {
             candidate.id == player_id
                 || player_count
-                    > condition_count_for_player(game, source, player_filter, candidate.id, filter)
+                    > condition_count_for_player(game, controller, source, player_filter, candidate.id, filter)
         })
 }
 
-fn player_has_more_life_than_each_other_player(game: &GameState, player_id: PlayerId) -> bool {
+fn player_has_more_life_than_each_other_player(
+    game: &GameState,
+    controller: PlayerId,
+    source: ObjectId,
+    player_id: PlayerId,
+) -> bool {
     let Some(life) = game.player(player_id).map(|p| p.life_for_rules()) else {
         return false;
     };
-    game.players
-        .iter()
-        .filter(|candidate| candidate.is_in_game())
+    game.players_in_source_range(controller, Some(source))
         .all(|candidate| candidate.id == player_id || life > candidate.life_for_rules())
 }
 
@@ -2436,15 +2432,13 @@ fn player_poison_counters_or_more(game: &GameState, player_id: PlayerId, count: 
 fn player_has_no_opponent_with_more_life_than(
     game: &GameState,
     controller: PlayerId,
+    source: ObjectId,
     player_id: PlayerId,
 ) -> bool {
     let Some(life) = game.player(player_id).map(|p| p.life_for_rules()) else {
         return false;
     };
-    game.players
-        .iter()
-        .filter(|candidate| candidate.is_in_game())
-        .filter(|candidate| game.are_opponents(controller, candidate.id))
+    game.opponents_in_source_range(controller, Some(source))
         .all(|candidate| candidate.id == player_id || life >= candidate.life_for_rules())
 }
 
@@ -2453,15 +2447,14 @@ fn player_has_no_opponent_with_more_life_than(
 fn player_has_more_life_than_another_opponent(
     game: &GameState,
     controller: PlayerId,
+    source: ObjectId,
     player_id: PlayerId,
 ) -> bool {
     let Some(life) = game.player(player_id).map(|p| p.life_for_rules()) else {
         return false;
     };
-    game.players
-        .iter()
-        .filter(|candidate| candidate.is_in_game() && candidate.id != player_id)
-        .filter(|candidate| game.are_opponents(controller, candidate.id))
+    game.opponents_in_source_range(controller, Some(source))
+        .filter(|candidate| candidate.id != player_id)
         .any(|candidate| life > candidate.life_for_rules())
 }
 
@@ -2768,7 +2761,7 @@ fn object_matching_was_put_into_graveyard_from_battlefield_this_turn(
     ctx: SharedConditionContext<'_>,
     filter: &crate::target::ObjectFilter,
 ) -> bool {
-    let filter_ctx = game.filter_context_for(ctx.controller, ctx.filter_source);
+    let filter_ctx = game.filter_context_with_range_source(ctx.controller, ctx.filter_source, Some(ctx.source));
     game.turn_store
         .turn_history
         .event_records
@@ -2818,7 +2811,7 @@ fn creatures_dealt_damage_by_source_died_this_turn(
         return 0;
     };
     let source_stable_id = game.object(source_id).map(|obj| obj.stable_id);
-    let filter_ctx = game.filter_context_for(ctx.controller, ctx.filter_source);
+    let filter_ctx = game.filter_context_with_range_source(ctx.controller, ctx.filter_source, Some(ctx.source));
     let mut count = 0;
     for record in game
         .turn_store
@@ -2993,7 +2986,7 @@ fn object_matching_entered_battlefield_this_turn(
     ctx: SharedConditionContext<'_>,
     filter: &crate::target::ObjectFilter,
 ) -> bool {
-    let filter_ctx = game.filter_context_for(ctx.controller, ctx.filter_source);
+    let filter_ctx = game.filter_context_with_range_source(ctx.controller, ctx.filter_source, Some(ctx.source));
     game.turn_store
         .turn_history
         .event_records
@@ -3021,7 +3014,7 @@ fn object_matching_entered_battlefield_last_turn(
     ctx: SharedConditionContext<'_>,
     filter: &crate::target::ObjectFilter,
 ) -> bool {
-    let filter_ctx = game.filter_context_for(ctx.controller, ctx.filter_source);
+    let filter_ctx = game.filter_context_with_range_source(ctx.controller, ctx.filter_source, Some(ctx.source));
     game.turn_store
         .entered_battlefield_last_turn
         .iter()
@@ -3040,15 +3033,7 @@ fn condition_filter_context(
     player_filter: &PlayerFilter,
     triggering_event: Option<&TriggerEvent>,
 ) -> crate::filter::FilterContext {
-    let opponents: Vec<PlayerId> = game
-        .players
-        .iter()
-        .filter(|p| p.id != you)
-        .map(|p| p.id)
-        .collect();
-    let mut ctx = crate::filter::FilterContext::new(you)
-        .with_source(source)
-        .with_opponents(opponents);
+    let mut ctx = game.filter_context_for(you, Some(source));
     if *player_filter == PlayerFilter::IteratedPlayer {
         ctx = ctx.with_iterated_player(Some(you));
     }
@@ -3243,7 +3228,7 @@ fn evaluate_turn_history_condition(
             game.turn_store.spells_cast_last_turn_total >= *count
         }
         TurnHistoryCondition::SourceCrewedByAtLeast { count, filter } => {
-            let filter_ctx = game.filter_context_for(ctx.controller, ctx.filter_source);
+            let filter_ctx = game.filter_context_with_range_source(ctx.controller, ctx.filter_source, Some(ctx.source));
             game.turn_store
                 .turn_history
                 .crewed_this_turn
@@ -3642,7 +3627,7 @@ fn evaluate_turn_history_condition(
         TurnHistoryCondition::ControllerTeamGainedLifeThisTurn => {
             let mut team = vec![ctx.controller];
             team.extend(
-                game.filter_context_for(ctx.controller, ctx.filter_source)
+                game.filter_context_with_range_source(ctx.controller, ctx.filter_source, Some(ctx.source))
                     .teammates,
             );
             game.turn_store
@@ -3672,7 +3657,7 @@ fn evaluate_turn_history_condition(
                 none_were_cast || no_mana_was_spent
             }),
         TurnHistoryCondition::ManaFromSourceSpentOnTriggeringAction { source_filter } => {
-            let filter_ctx = game.filter_context_for(ctx.controller, ctx.filter_source);
+            let filter_ctx = game.filter_context_with_range_source(ctx.controller, ctx.filter_source, Some(ctx.source));
             let matching_snapshot = |snapshot: &crate::snapshot::ObjectSnapshot| {
                 source_filter.matches_snapshot(snapshot, &filter_ctx, game)
             };
@@ -3694,9 +3679,7 @@ fn evaluate_turn_history_condition(
             }
         }
         TurnHistoryCondition::AllPlayersLifeAtMost(amount) => game
-            .players
-            .iter()
-            .filter(|player| player.is_in_game())
+            .players_in_source_range(ctx.controller, Some(ctx.source))
             .all(|player| player.life_for_rules() <= *amount),
         TurnHistoryCondition::AnotherOpponentControlsPotentialTarget { filter } => {
             let Some(cast) = ctx
@@ -3722,7 +3705,7 @@ fn evaluate_turn_history_condition(
                 return Ok(false);
             };
             let opponents = game
-                .filter_context_for(ctx.controller, ctx.filter_source)
+                .filter_context_with_range_source(ctx.controller, ctx.filter_source, Some(ctx.source))
                 .opponents;
             let mut candidate_filter = filter.clone();
             candidate_filter.zone = Some(Zone::Battlefield);
@@ -4242,26 +4225,17 @@ fn player_has_full_party(game: &GameState, player_id: PlayerId) -> bool {
 fn resolve_condition_player_simple(
     game: &GameState,
     controller: PlayerId,
+    source: Option<ObjectId>,
     player: &PlayerFilter,
 ) -> Option<PlayerId> {
     match player {
         PlayerFilter::You => Some(controller),
         PlayerFilter::Specific(id) => Some(*id),
         PlayerFilter::Active => game.active_player_id(),
-        PlayerFilter::NotYou => game.players.iter().find_map(|p| {
-            if p.id != controller && p.is_in_game() {
-                Some(p.id)
-            } else {
-                None
-            }
-        }),
-        PlayerFilter::Opponent => game.players.iter().find_map(|p| {
-            if p.is_in_game() && game.are_opponents(controller, p.id) {
-                Some(p.id)
-            } else {
-                None
-            }
-        }),
+        PlayerFilter::NotYou => game.players_in_source_range(controller, source)
+            .find(|p| p.id != controller).map(|p| p.id),
+        PlayerFilter::Opponent => game.opponents_in_source_range(controller, source)
+            .next().map(|p| p.id),
         PlayerFilter::PlayerToYourLeft => {
             game.closest_in_game_player_to_left_matching(controller, |_| true)
         }
@@ -4273,47 +4247,10 @@ fn resolve_condition_player_simple(
         PlayerFilter::PlayerToYourRight => {
             game.closest_in_game_player_to_right_matching(controller, |_| true)
         }
-        PlayerFilter::MostLifeTied => {
-            let max_life = game
-                .players
-                .iter()
-                .filter(|player| player.is_in_game())
-                .map(|player| player.life_for_rules())
-                .max()?;
-            game.players.iter().find_map(|player| {
-                (player.is_in_game() && player.life_for_rules() == max_life).then_some(player.id)
-            })
-        }
-        PlayerFilter::LowestLifeTied => {
-            let min_life = game
-                .players
-                .iter()
-                .filter(|player| player.is_in_game())
-                .map(|player| player.life_for_rules())
-                .min()?;
-            game.players.iter().find_map(|player| {
-                (player.is_in_game() && player.life_for_rules() == min_life).then_some(player.id)
-            })
-        }
-        PlayerFilter::MostCardsInHand => {
-            let max_hand = game
-                .players
-                .iter()
-                .filter(|player| player.is_in_game())
-                .map(|player| player.hand.len())
-                .max()?;
-            let leaders = game
-                .players
-                .iter()
-                .filter(|player| player.is_in_game() && player.hand.len() == max_hand)
-                .map(|player| player.id)
-                .collect::<Vec<_>>();
-            match leaders.as_slice() {
-                [leader] => Some(*leader),
-                _ => None,
-            }
-        }
-        PlayerFilter::CardsInHandAtLeastMoreThanYou { .. }
+        PlayerFilter::MostLifeTied
+        | PlayerFilter::LowestLifeTied
+        | PlayerFilter::MostCardsInHand
+        | PlayerFilter::CardsInHandAtLeastMoreThanYou { .. }
         | PlayerFilter::WasDealtCombatDamageBySourcesThisGame { .. }
         | PlayerFilter::HasMoreLifeThanYou { .. }
         | PlayerFilter::OpponentWithMoreControlledObjectsThan { .. }
@@ -4322,15 +4259,7 @@ fn resolve_condition_player_simple(
         | PlayerFilter::OpponentOf(_)
         | PlayerFilter::PlayerToLeftOf(_)
         | PlayerFilter::MaxSpeed { .. } => {
-            let filter_ctx = crate::target::FilterContext::new(controller)
-                .with_opponents(
-                    game.players
-                        .iter()
-                        .filter(|p| p.id != controller && p.is_in_game())
-                        .map(|p| p.id)
-                        .collect(),
-                )
-                .with_active_player(game.turn.active_player);
+            let filter_ctx = game.filter_context_for(controller, source);
             game.players.iter().find_map(|candidate| {
                 (candidate.is_in_game()
                     && player_filter_matches_game(player, candidate.id, game, &filter_ctx))
@@ -4377,7 +4306,7 @@ fn resolve_condition_player_external(
                 crate::combat_state::defending_player_for_attacker(game, combat, ctx.source)))
             .or_else(|| combat_defending_player(game)),
         PlayerFilter::Attacking => Some(ctx.attacking_player.unwrap_or(ctx.controller)),
-        _ => resolve_condition_player_simple(game, ctx.controller, player),
+        _ => resolve_condition_player_simple(game, ctx.controller, Some(ctx.source), player),
     }
 }
 
@@ -4417,25 +4346,11 @@ fn matching_condition_players_simple(
             .opponents_in_source_range(controller, Some(source))
             .map(|p| p.id)
             .collect(),
-        PlayerFilter::NotYou => game
-            .players
-            .iter()
-            .filter(|p| {
-                p.id != controller
-                    && p.is_in_game()
-                    && game.player_is_within_source_range(controller, p.id, Some(source))
-            })
-            .map(|p| p.id)
-            .collect(),
-        PlayerFilter::Any => game
-            .players
-            .iter()
-            .filter(|p| {
-                p.is_in_game() && game.player_is_within_source_range(controller, p.id, Some(source))
-            })
-            .map(|p| p.id)
-            .collect(),
-        _ => resolve_condition_player_simple(game, controller, player)
+        PlayerFilter::NotYou => game.players_in_source_range(controller, Some(source))
+            .filter(|p| p.id != controller).map(|p| p.id).collect(),
+        PlayerFilter::Any => game.players_in_source_range(controller, Some(source))
+            .map(|p| p.id).collect(),
+        _ => resolve_condition_player_simple(game, controller, Some(source), player)
             .into_iter()
             .collect(),
     }
@@ -4788,7 +4703,7 @@ fn evaluate_condition_in_context(
             .into_iter()
             .any(|player_id| {
                 player_controls_more_than_each_other_player(
-                    game, ctx.source, player, player_id, filter,
+                    game, ctx.controller, ctx.source, player, player_id, filter,
                 )
             })),
         Condition::PlayerControlsMoreThanYou { player, filter } => {
@@ -4810,13 +4725,13 @@ fn evaluate_condition_in_context(
             .matching_players(game, player)?
             .into_iter()
             .any(|player_id| {
-                any_opponent_controls_more_than_player(game, ctx.source, player, player_id, filter)
+                any_opponent_controls_more_than_player(game, ctx.controller, ctx.source, player, player_id, filter)
             })),
         Condition::AnOpponentHasFewerThanPlayer { player, filter } => Ok(ctx
             .matching_players(game, player)?
             .into_iter()
             .any(|player_id| {
-                any_opponent_has_fewer_than_player(game, ctx.source, player, player_id, filter)
+                any_opponent_has_fewer_than_player(game, ctx.controller, ctx.source, player, player_id, filter)
             })),
         Condition::PlayerLifeAtMostHalfStartingLifeTotal { player } => Ok(ctx
             .matching_players(game, player)?
@@ -4858,17 +4773,17 @@ fn evaluate_condition_in_context(
             .matching_players(game, player)?
             .into_iter()
             .any(|player_id| {
-                player_has_no_opponent_with_more_life_than(game, ctx.controller, player_id)
+                player_has_no_opponent_with_more_life_than(game, ctx.controller, ctx.source, player_id)
             })),
         Condition::PlayerHasMoreLifeThanEachOtherPlayer { player } => Ok(ctx
             .matching_players(game, player)?
             .into_iter()
-            .any(|player_id| player_has_more_life_than_each_other_player(game, player_id))),
+            .any(|player_id| player_has_more_life_than_each_other_player(game, ctx.controller, ctx.source, player_id))),
         Condition::PlayerHasMoreLifeThanAnotherOpponent { player } => Ok(ctx
             .matching_players(game, player)?
             .into_iter()
             .any(|player_id| {
-                player_has_more_life_than_another_opponent(game, ctx.controller, player_id)
+                player_has_more_life_than_another_opponent(game, ctx.controller, ctx.source, player_id)
             })),
         Condition::PlayerWasMonarchAtTurnStart {player} => Ok(ctx.matching_players(game,player)?.into_iter()
             .any(|player|game.turn_store.turn_history.monarch_at_turn_start==Some(player))),
@@ -5072,9 +4987,7 @@ fn evaluate_condition_in_context(
             .into_iter()
             .any(|player_id| {
                 let hand = game.player(player_id).map(|p| p.hand.len()).unwrap_or(0);
-                game.players
-                    .iter()
-                    .filter(|candidate| candidate.is_in_game())
+                game.players_in_source_range(ctx.controller, Some(ctx.source))
                     .all(|candidate| candidate.id == player_id || hand > candidate.hand.len())
             })),
         Condition::PlayerHasPoisonCountersOrMore { player, count } => Ok(ctx
@@ -6961,7 +6874,7 @@ fn evaluate_condition_in_context(
                 ) >= i64::from(*power),
         ),
         Condition::OpponentLostLifeThisTurn => {
-            let filter_ctx = game.filter_context_for(shared.controller, shared.filter_source);
+            let filter_ctx = game.filter_context_with_range_source(shared.controller, shared.filter_source, Some(shared.source));
             Ok(filter_ctx.opponents.iter().any(|opponent| {
                 game.turn_store
                     .turn_history
@@ -6989,7 +6902,7 @@ fn evaluate_condition_in_context(
             }))
         }
         Condition::OpponentWasDealtDamageThisTurn => {
-            let filter_ctx = game.filter_context_for(shared.controller, shared.filter_source);
+            let filter_ctx = game.filter_context_with_range_source(shared.controller, shared.filter_source, Some(shared.source));
             Ok(filter_ctx.opponents.iter().any(|opponent| {
                 game.turn_store
                     .turn_history
@@ -6997,7 +6910,7 @@ fn evaluate_condition_in_context(
             }))
         }
         Condition::OpponentWasDealtDamageThisTurnOrMore(count) => {
-            let filter_ctx = game.filter_context_for(shared.controller, shared.filter_source);
+            let filter_ctx = game.filter_context_with_range_source(shared.controller, shared.filter_source, Some(shared.source));
             Ok(filter_ctx.opponents.iter().any(|opponent| {
                 game.turn_store
                     .turn_history

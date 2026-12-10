@@ -3321,7 +3321,7 @@
               "msedh"
             ]
           },
-          "executable_text": "Mana cost: {2}{G}{G}\nType: Creature — Human Nomad Warrior\nPower/Toughness: 4/3\nThis creature must be blocked each combat if able\nWhenever Death Pits Gladiator perseveres, Create a colorless Gold artifact token with \"Sacrifice this artifact: Add one mana of any color.\".",
+          "executable_text": "Mana cost: {2}{G}{G}\nType: Creature — Human Nomad Warrior\nPower/Toughness: 4/3\nThis creature must be blocked each combat if able\nWhenever Death Pits Gladiator is dealt damage, if Death Pits Gladiator is on the battlefield, create a colorless Gold artifact token with \"Sacrifice this artifact: Add one mana of any color.\".",
           "rewrite_status": "frontend_materialized_unverified",
           "source_scoped_executable_definitions": [
             {
@@ -3342,7 +3342,7 @@
           "executable_faces": [
             {
               "name": "Death Pits Gladiator",
-              "executable_text": "Mana cost: {2}{G}{G}\nType: Creature — Human Nomad Warrior\nPower/Toughness: 4/3\nThis creature must be blocked each combat if able\nWhenever Death Pits Gladiator perseveres, Create a colorless Gold artifact token with \"Sacrifice this artifact: Add one mana of any color.\".",
+              "executable_text": "Mana cost: {2}{G}{G}\nType: Creature — Human Nomad Warrior\nPower/Toughness: 4/3\nThis creature must be blocked each combat if able\nWhenever Death Pits Gladiator is dealt damage, if Death Pits Gladiator is on the battlefield, create a colorless Gold artifact token with \"Sacrifice this artifact: Add one mana of any color.\".",
               "custom_keyword_identities": [
                 "engage",
                 "profit"
@@ -8322,7 +8322,7 @@
               "msedh"
             ]
           },
-          "executable_text": "Mana cost: {1}{R}\nType: Enchantment — Aura\nEnchant creature\nEnchanted creature has +2/+0 and has haste.\nYou may reveal this card from your hand as a creature you control blocks or becomes blocked. When you reveal this card this way, you may cast it by paying {R} rather than its mana cost.",
+          "executable_text": "Mana cost: {1}{R}\nType: Enchantment — Aura\nEnchant creature\nEnchanted creature gets +2/+0 and has haste.\nYou may reveal this card from your hand as a creature you control blocks or becomes blocked. When you reveal this card this way, you may cast it by paying {R} rather than its mana cost.",
           "rewrite_status": "frontend_materialized_unverified",
           "source_scoped_executable_definitions": [
             {
@@ -8338,7 +8338,7 @@
           "executable_faces": [
             {
               "name": "Dual Wield",
-              "executable_text": "Mana cost: {1}{R}\nType: Enchantment — Aura\nEnchant creature\nEnchanted creature has +2/+0 and has haste.\nYou may reveal this card from your hand as a creature you control blocks or becomes blocked. When you reveal this card this way, you may cast it by paying {R} rather than its mana cost.",
+              "executable_text": "Mana cost: {1}{R}\nType: Enchantment — Aura\nEnchant creature\nEnchanted creature gets +2/+0 and has haste.\nYou may reveal this card from your hand as a creature you control blocks or becomes blocked. When you reveal this card this way, you may cast it by paying {R} rather than its mana cost.",
               "custom_keyword_identities": [
                 "quickdraw"
               ],
@@ -8765,7 +8765,7 @@
             "psr": 0,
             "psm": 0
           },
-          "executable_text": "Mana cost: {2}{U}\nType: Sorcery\nDraw two cards, then discard two cards if it's a combat step.\nYou may reveal this card from your hand as a creature you control blocks or becomes blocked. When you reveal this card this way, you may cast it by paying {U} rather than its mana cost.",
+          "executable_text": "Mana cost: {2}{U}\nType: Sorcery\nDraw two cards. Then if it's the combat phase, discard two cards.\nYou may reveal this card from your hand as a creature you control blocks or becomes blocked. When you reveal this card this way, you may cast it by paying {U} rather than its mana cost.",
           "rewrite_status": "frontend_materialized_unverified",
           "source_scoped_executable_definitions": [
             {
@@ -8777,7 +8777,7 @@
           "executable_faces": [
             {
               "name": "Whirling Thoughts",
-              "executable_text": "Mana cost: {2}{U}\nType: Sorcery\nDraw two cards, then discard two cards if it's a combat step.\nYou may reveal this card from your hand as a creature you control blocks or becomes blocked. When you reveal this card this way, you may cast it by paying {U} rather than its mana cost.",
+              "executable_text": "Mana cost: {2}{U}\nType: Sorcery\nDraw two cards. Then if it's the combat phase, discard two cards.\nYou may reveal this card from your hand as a creature you control blocks or becomes blocked. When you reveal this card this way, you may cast it by paying {U} rather than its mana cost.",
               "custom_keyword_identities": [
                 "quickdraw"
               ],
@@ -8989,7 +8989,7 @@
             "psr": 0,
             "psm": 0
           },
-          "executable_text": "Mana cost: {2}{W}{W}\nType: Instant\nCreate three 1/1 white Soldier creature tokens. If you control an attacking creature, they're tapped and attacking. If you control a blocking creature, they're blocking target attacking creature.\nYou may reveal this card from your hand as a creature you control blocks or becomes blocked. When you reveal this card this way, you may cast it by paying {2}{W} rather than its mana cost.",
+          "executable_text": "Mana cost: {2}{W}{W}\nType: Instant\nIf you control an attacking creature, create three 1/1 white Soldier creature tokens that are tapped and attacking. Otherwise, if you control a blocking creature, create three 1/1 white Soldier creature tokens that are blocking target attacking creature. Otherwise, create three 1/1 white Soldier creature tokens.\nYou may reveal this card from your hand as a creature you control blocks or becomes blocked. When you reveal this card this way, you may cast it by paying {2}{W} rather than its mana cost.",
           "rewrite_status": "frontend_materialized_unverified",
           "source_scoped_executable_definitions": [
             {
@@ -9005,7 +9005,7 @@
           "executable_faces": [
             {
               "name": "Rally the Railguard",
-              "executable_text": "Mana cost: {2}{W}{W}\nType: Instant\nCreate three 1/1 white Soldier creature tokens. If you control an attacking creature, they're tapped and attacking. If you control a blocking creature, they're blocking target attacking creature.\nYou may reveal this card from your hand as a creature you control blocks or becomes blocked. When you reveal this card this way, you may cast it by paying {2}{W} rather than its mana cost.",
+              "executable_text": "Mana cost: {2}{W}{W}\nType: Instant\nIf you control an attacking creature, create three 1/1 white Soldier creature tokens that are tapped and attacking. Otherwise, if you control a blocking creature, create three 1/1 white Soldier creature tokens that are blocking target attacking creature. Otherwise, create three 1/1 white Soldier creature tokens.\nYou may reveal this card from your hand as a creature you control blocks or becomes blocked. When you reveal this card this way, you may cast it by paying {2}{W} rather than its mana cost.",
               "custom_keyword_identities": [
                 "quickdraw"
               ],
@@ -10602,7 +10602,7 @@
             "psr": 0,
             "psm": 0
           },
-          "executable_text": "Mana cost: {1}{U}\nType: Creature — Merfolk Reflection\nPower/Toughness: 1/1\nSlipstream\nWhenever this creature attacks, create a tapped and attacking token that's a copy of this creature. Exile that token at the beginning of the next end step",
+          "executable_text": "Mana cost: {1}{U}\nType: Creature — Merfolk Reflection\nPower/Toughness: 1/1\nThis creature can't be blocked as long as each attacking creature has custom keyword slipstream.\nWhenever this creature attacks, create a tapped and attacking token that's a copy of this creature. Exile that token at the beginning of the next end step",
           "rewrite_status": "frontend_materialized_unverified",
           "source_scoped_executable_definitions": [
             {
@@ -10622,9 +10622,10 @@
           "executable_faces": [
             {
               "name": "Refraction Diver",
-              "executable_text": "Mana cost: {1}{U}\nType: Creature — Merfolk Reflection\nPower/Toughness: 1/1\nSlipstream\nWhenever this creature attacks, create a tapped and attacking token that's a copy of this creature. Exile that token at the beginning of the next end step",
+              "executable_text": "Mana cost: {1}{U}\nType: Creature — Merfolk Reflection\nPower/Toughness: 1/1\nThis creature can't be blocked as long as each attacking creature has custom keyword slipstream.\nWhenever this creature attacks, create a tapped and attacking token that's a copy of this creature. Exile that token at the beginning of the next end step",
               "custom_keyword_identities": [
-                "shimmer"
+                "shimmer",
+                "slipstream"
               ],
               "custom_keyword_payments": [],
               "supplied_card_definitions": [],
@@ -10636,7 +10637,8 @@
             }
           ],
           "custom_keyword_identities": [
-            "shimmer"
+            "shimmer",
+            "slipstream"
           ],
           "custom_keyword_payments": [],
           "custom_subtypes": [],
@@ -14080,7 +14082,7 @@
               "msedh"
             ]
           },
-          "executable_text": "Mana cost: {2}{G}\nType: Creature — Elf Scout\nPower/Toughness: 2/1\nWhenever this permanent or another creature you control enters, reveal the top card of your library. Perform the envision action with that card. Then you may put that card into your graveyard\nAs Ulek Wayfinder envisions a land card, you may put that card onto the battlefield tapped.",
+          "executable_text": "Mana cost: {2}{G}\nType: Creature — Elf Scout\nPower/Toughness: 2/1\nWhenever this permanent or another creature you control enters, reveal the top card of your library. If it's a land card, you may put it onto the battlefield tapped. If you don't, you may put that card into your graveyard.",
           "rewrite_status": "frontend_materialized_unverified",
           "source_scoped_executable_definitions": [
             {
@@ -14104,7 +14106,7 @@
           "executable_faces": [
             {
               "name": "Ulek Wayfinder",
-              "executable_text": "Mana cost: {2}{G}\nType: Creature — Elf Scout\nPower/Toughness: 2/1\nWhenever this permanent or another creature you control enters, reveal the top card of your library. Perform the envision action with that card. Then you may put that card into your graveyard\nAs Ulek Wayfinder envisions a land card, you may put that card onto the battlefield tapped.",
+              "executable_text": "Mana cost: {2}{G}\nType: Creature — Elf Scout\nPower/Toughness: 2/1\nWhenever this permanent or another creature you control enters, reveal the top card of your library. If it's a land card, you may put it onto the battlefield tapped. If you don't, you may put that card into your graveyard.",
               "custom_keyword_identities": [
                 "vision"
               ],
@@ -15446,7 +15448,7 @@
               "msedh"
             ]
           },
-          "executable_text": "Mana cost: {2}{R}\nType: Instant\nUp to one target creature gains custom keyword \"winnow\", and \"Damage dealt to this creature also causes its controller to lose that much life.\" until end of turn if you've cast another spell this turn.\nFlare Extensions deals 3 damage to any target.",
+          "executable_text": "Mana cost: {2}{R}\nType: Instant\nIf you've cast another spell this turn, up to one target creature gains custom keyword \"winnow\", and \"Damage dealt to this creature also causes its controller to lose that much life.\" until end of turn.\nFlare Extensions deals 3 damage to any target.",
           "rewrite_status": "frontend_materialized_unverified",
           "source_scoped_executable_definitions": [
             {
@@ -15461,7 +15463,7 @@
           "executable_faces": [
             {
               "name": "Flare Extensions",
-              "executable_text": "Mana cost: {2}{R}\nType: Instant\nUp to one target creature gains custom keyword \"winnow\", and \"Damage dealt to this creature also causes its controller to lose that much life.\" until end of turn if you've cast another spell this turn.\nFlare Extensions deals 3 damage to any target.",
+              "executable_text": "Mana cost: {2}{R}\nType: Instant\nIf you've cast another spell this turn, up to one target creature gains custom keyword \"winnow\", and \"Damage dealt to this creature also causes its controller to lose that much life.\" until end of turn.\nFlare Extensions deals 3 damage to any target.",
               "custom_keyword_identities": [],
               "custom_keyword_payments": [],
               "supplied_card_definitions": [],
@@ -16169,7 +16171,7 @@
               "msedh"
             ]
           },
-          "executable_text": "Mana cost: {3}{R}{R}\nType: Enchantment\nAt the beginning of your upkeep, if an opponent has more life than you, create a 4/4 red Elemental creature token with haste and “Creatures blocking this creature have custom keyword 'winnow', and 'Damage dealt to this creature also causes its controller to lose that much life.'.”",
+          "executable_text": "Mana cost: {3}{R}{R}\nType: Enchantment\nAt the beginning of your upkeep, if an opponent has more life than you, create a 4/4 red Elemental creature token with haste and \"Creatures blocking this creature have custom keyword 'winnow', and 'Damage dealt to this creature also causes its controller to lose that much life.'.\"",
           "rewrite_status": "frontend_materialized_unverified",
           "source_scoped_executable_definitions": [
             {
@@ -16185,7 +16187,7 @@
           "executable_faces": [
             {
               "name": "Rite of Retribution",
-              "executable_text": "Mana cost: {3}{R}{R}\nType: Enchantment\nAt the beginning of your upkeep, if an opponent has more life than you, create a 4/4 red Elemental creature token with haste and “Creatures blocking this creature have custom keyword 'winnow', and 'Damage dealt to this creature also causes its controller to lose that much life.'.”",
+              "executable_text": "Mana cost: {3}{R}{R}\nType: Enchantment\nAt the beginning of your upkeep, if an opponent has more life than you, create a 4/4 red Elemental creature token with haste and \"Creatures blocking this creature have custom keyword 'winnow', and 'Damage dealt to this creature also causes its controller to lose that much life.'.\"",
               "custom_keyword_identities": [],
               "custom_keyword_payments": [],
               "supplied_card_definitions": [],

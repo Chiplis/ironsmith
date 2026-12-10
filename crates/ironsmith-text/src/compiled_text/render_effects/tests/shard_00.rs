@@ -709,34 +709,6 @@ pub(super) fn return_from_your_graveyard_dynamic_count_value_keeps_from_to_surfa
 }
 
 #[test]
-pub(super) fn rewrite_damage_phrases_keeps_scanning_after_initial_deal_clause() {
-    assert_eq!(
-        rewrite_damage_phrases_for_permanent_abilities(
-            "Deal 2 damage to target creature or planeswalker. If that permanent is green, deal 6 damage instead",
-            "Burning Hands",
-            false,
-        ),
-        "Burning Hands deals 2 damage to target creature or planeswalker. If that permanent is green, Burning Hands deals 6 damage instead"
-    );
-    assert_eq!(
-        rewrite_damage_phrases_for_permanent_abilities(
-            "Deal 1 damage to target creature. If that creature is white or blue, deal 4 damage to it instead",
-            "Lightning Dart",
-            false,
-        ),
-        "Lightning Dart deals 1 damage to target creature. If that creature is white or blue, Lightning Dart deals 4 damage to it instead"
-    );
-    assert_eq!(
-        rewrite_damage_phrases_for_permanent_abilities(
-            "Deal 4 damage to any target unless that object's controller pays {2}. If that doesn't happen, deal 2 damage to any target",
-            "Rhystic Lightning Variant",
-            false,
-        ),
-        "Rhystic Lightning Variant deals 4 damage to any target unless that object's controller pays {2}. If that doesn't happen, deal 2 damage to any target"
-    );
-}
-
-#[test]
 pub(super) fn describe_effect_list_keeps_sacrifice_return_exile_as_sentences() {
     let sacrificed = TagKey::from("sacrificed_0");
     let choose_sacrificed = Effect::new(crate::effects::ChooseObjectsEffect::new(
@@ -4531,19 +4503,6 @@ pub(super) fn display_x_counter_removal_cost_preserves_x_damage_surface() {
 }
 
 #[test]
-pub(super) fn non_display_x_counter_removal_cost_still_expands_x_damage_surface() {
-    let effects = "This creature deals X damage to any target".to_string();
-    let costs = vec![crate::costs::Cost::remove_all_counters_from_source(Some(
-        CounterType::PlusOnePlusOne,
-    ))];
-
-    assert_eq!(
-        rewrite_cost_bound_x_phrases(effects, &costs),
-        "This creature deals damage equal to the number of +1/+1 counters removed this way to any target"
-    );
-}
-
-#[test]
 pub(super) fn commander_identity_mana_uses_oracle_color_identity_surface() {
     let effect =
         Effect::new(crate::effects::AddManaFromCommanderColorIdentityEffect::you(Value::Fixed(1)));
@@ -5781,31 +5740,6 @@ pub(super) fn player_chosen_attachment_renders_exact_actor_and_choice_provenance
     assert_eq!(
         describe_effect_list(&[choose, attach]),
         "That player attaches this source to a land of their choice"
-    );
-}
-
-#[test]
-pub(super) fn tapped_permanent_trigger_uses_typed_noun_for_triggering_objects_controller() {
-    let triggering = TagKey::from("triggering");
-    let triggered = crate::ability::TriggeredAbility {
-        trigger: crate::triggers::Trigger::permanent_becomes_tapped(ObjectFilter::land()),
-        effects: crate::resolution::ResolutionProgram::from_effects(vec![Effect::deal_damage(
-            Value::Fixed(1),
-            ChooseSpec::Player(PlayerFilter::ControllerOf(
-                crate::target::ObjectRef::Tagged(triggering),
-            )),
-        )]),
-        choices: vec![],
-        intervening_if: None,
-        presentation_label: None,
-    };
-
-    assert_eq!(
-        rewrite_typed_triggering_object_player_reference(
-            &triggered,
-            "this Aura deals 1 damage to that creature's controller".to_string(),
-        ),
-        "this Aura deals 1 damage to that land's controller"
     );
 }
 

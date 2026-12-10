@@ -1000,7 +1000,21 @@ impl ZoneChangeTrigger {
                     )
                 }
                 (ZonePattern::Specific(Zone::Battlefield), _) => {
-                    format!("When {battlefield_subject} leaves the battlefield")
+                    // A leave watch inside a trigger body names the source as
+                    // that trigger does ("When this Aura leaves the
+                    // battlefield, that creature's controller sacrifices it").
+                    let subject = if self.this_object_surface.is_none()
+                        && self.this_subject("permanent") == "permanent"
+                        && !ironsmith_core::filter_model::source_self_reference_installed()
+                    {
+                        ironsmith_core::filter_model::source_bound_subject()
+                    } else {
+                        None
+                    };
+                    format!(
+                        "When {} leaves the battlefield",
+                        subject.unwrap_or(battlefield_subject)
+                    )
                 }
                 (ZonePattern::Specific(Zone::Hand), ZonePattern::Specific(Zone::Graveyard)) => {
                     format!("When {card_subject} is discarded")

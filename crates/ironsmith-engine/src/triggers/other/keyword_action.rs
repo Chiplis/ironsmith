@@ -257,13 +257,7 @@ impl TriggerMatcher for KeywordActionTrigger {
             }
         }
 
-        match &self.player {
-            PlayerFilter::You => e.player == ctx.controller,
-            PlayerFilter::Opponent => ctx.game.are_opponents(ctx.controller, e.player),
-            PlayerFilter::Any => true,
-            PlayerFilter::Specific(id) => e.player == *id,
-            _ => true,
-        }
+        ctx.matches_player(&self.player, e.player)
     }
 
     fn simultaneous_trigger_key(&self, event: &TriggerEvent) -> Option<crate::triggers::matcher_trait::SimultaneousTriggerKey> {

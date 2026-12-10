@@ -144,7 +144,8 @@ pub(in crate::compiled_text) fn describe_mixed_target_collection_consult_damage(
 
     let selection = describe_library_consult_selection_with_cards(&player_procedure.consult.filter);
     Some(format!(
-        "Choose any number of target players or planeswalkers. For each of them, reveal cards from the top of your library until you reveal {selection}, this spell deals damage equal to that card's mana value to that player or planeswalker, then you put the revealed cards on the bottom of your library in any order"
+        "Choose any number of target players or planeswalkers. For each of them, reveal cards from the top of your library until you reveal {selection}, {} deals damage equal to that card's mana value to that player or planeswalker, then you put the revealed cards on the bottom of your library in any order",
+        crate::compiled_text::render_effects::self_deals_subject("this spell")
     ))
 }
 

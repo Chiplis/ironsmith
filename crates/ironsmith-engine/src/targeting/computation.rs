@@ -810,50 +810,6 @@ fn ability_kind_quality_filter(
     rewrite(filter).and_then(|(filter, changed)| changed.then_some(filter))
 }
 
-/// Test protection granted by an attached permanent whose chosen quality is
-/// stored on the granting permanent rather than on the protected object.
-///
-/// The generated protection ability is correctly present in the protected
-/// object's derived characteristics, but `ChosenColor` ordinarily reads the
-/// choice from that object. Auras such as Benevolent Blessing make the choice
-/// on the Aura, so retain that source relationship structurally through the
-/// typed `AttachedAbilityGrant` payload.
-pub(crate) fn attached_grant_protects_from_chosen_color(
-    game: &GameState,
-    target: &Object,
-    source_colors: crate::color::ColorSet,
-) -> bool {
-    target.attachments.iter().copied().any(|grant_source| {
-        let Some(granting_object) = game.object(grant_source) else {
-            return false;
-        };
-        granting_object.abilities.iter().any(|ability| {
-            let crate::ability::AbilityKind::Static(static_ability) = &ability.kind else {
-                return false;
-            };
-            let Some(model) = static_ability.compiled_model() else {
-                return false;
-            };
-            let ironsmith_core::StaticAbilityPayload::AttachedAbilityGrant(grant) = &model.payload
-            else {
-                return false;
-            };
-            matches!(
-                &grant.ability.kind,
-                ironsmith_core::AbilityKind::Static(granted)
-                    if matches!(
-                        &granted.payload,
-                        ironsmith_core::StaticAbilityPayload::Protection(
-                            ironsmith_core::ProtectionFrom::ChosenColor
-                        )
-                    )
-            ) && game
-                .chosen_color(grant_source)
-                .is_some_and(|chosen| source_colors.contains(chosen))
-        })
-    })
-}
-
 pub(crate) fn has_protection_from_source_with_view(
     game: &GameState,
     target_id: ObjectId,
@@ -871,6 +827,18 @@ fn has_protection_from_subject_with_view(
     target_id: ObjectId,
     source: ObjectSubject<'_>,
     view: &crate::derived_view::DerivedGameView<'_>,
+) -> bool {
+    has_applicable_protection(game, target_id, source, view, |_| false)
+}
+
+/// CR 702.16n/p: an attachment exemption belongs only to the protection
+/// supplied by that particular grant. All other protection still applies.
+pub(crate) fn has_applicable_protection(
+    game: &GameState,
+    target_id: ObjectId,
+    source: ObjectSubject<'_>,
+    view: &crate::derived_view::DerivedGameView<'_>,
+    ignores_grant: impl Fn(&crate::continuous::AbilityEffectOrigin) -> bool,
 ) -> bool {
     let Some(target) = game.object(target_id) else {
         return false;
@@ -895,42 +863,19 @@ fn has_protection_from_subject_with_view(
         if ability.has_protection()
             && let Some(protection_from) = ability.protection_from()
         {
-            let matches =
-                protection_from_subject_with_origin(game, target_id, source, protection_from, view, characteristics.as_ref().and_then(|chars| chars.abilities.origin(slot)));
-            if matches {
+            let origin = characteristics.as_ref().and_then(|chars| chars.abilities.origin(slot));
+            if let Some(crate::continuous::AbilityOrigin::Effect { effect, .. }) = origin
+                && ignores_grant(effect)
+            {
+                continue;
+            }
+            if protection_from_subject_with_origin(game, target_id, source, protection_from, view, origin) {
                 return true;
             }
         }
     }
 
     false
-}
-
-/// Whether any protection ability in `abilities` (for example a
-/// counterfactual set of the target's static abilities) protects `target_id`
-/// from the live `source_id`.
-pub(crate) fn protection_among_abilities_from_source(
-    game: &GameState,
-    target_id: ObjectId,
-    source_id: ObjectId,
-    abilities: &[crate::static_abilities::StaticAbility],
-    view: &crate::derived_view::DerivedGameView<'_>,
-) -> bool {
-    let Some(source) = game.object(source_id) else {
-        return false;
-    };
-    abilities.iter().any(|ability| {
-        ability.has_protection()
-            && ability.protection_from().is_some_and(|protection_from| {
-                protection_from_subject_with_view(
-                    game,
-                    target_id,
-                    ObjectSubject::Live(source),
-                    protection_from,
-                    view,
-                )
-            })
-    })
 }
 
 /// A boolean protection query runs beneath checked targeting/combat/damage
@@ -1016,13 +961,13 @@ pub(crate) fn protection_from_subject_with_origin(
             .chosen_player(target_id)
             .is_some_and(|chosen| source.is_from_player(game, chosen)),
         crate::ability::ProtectionFrom::ChosenColor => {
+            let colors = source.protection_colors(game, view);
             game.chosen_color_for_ability(target_id, origin)
-                .is_some_and(|chosen| source.protection_colors(game, view).contains(chosen))
-                || attached_grant_protects_from_chosen_color(
-                    game,
-                    target,
-                    source.protection_colors(game, view),
-                )
+                .or_else(|| {
+                    let grant = origin?.effect_source()?;
+                    target.attachments.contains(&grant).then(|| game.chosen_color(grant)).flatten()
+                })
+                .is_some_and(|chosen| colors.contains(chosen))
         }
         crate::ability::ProtectionFrom::EachManaValueAmong(filter) => {
             mana_value_matches_scope(game, target_id, source.protection_mana_value(game), filter)

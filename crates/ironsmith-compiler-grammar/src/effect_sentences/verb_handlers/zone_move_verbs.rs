@@ -791,6 +791,10 @@ fn parse_draw_for_each_known_count_value(
     Ok(
         match zone_move_grammar::parse_draw_known_count_shape(tokens) {
             Some(zone_move_grammar::DrawKnownCountShape::KickCount) => Some(Value::KickCount),
+            Some(zone_move_grammar::DrawKnownCountShape::NamedSourceKickCount) => Some(
+                Value::KickCount
+                    .with_surface_hint(ironsmith_core::ValueSurfaceHint::NamedSourceReference),
+            ),
             Some(zone_move_grammar::DrawKnownCountShape::ColorsAmong { filter_tokens }) => {
                 // "colors among spells you've cast this turn": the cast
                 // history, not the spells still on the stack.
@@ -966,12 +970,17 @@ fn counter_with_payment_payer(
     target: TargetAst,
     cost: ironsmith_core::TotalCost<crate::model::CompilerCost>,
     payer: zone_move_grammar::CounterPaymentPayer,
+    target_tokens: &[OwnedLexToken],
 ) -> EffectAst {
     match payer {
         zone_move_grammar::CounterPaymentPayer::SpellController =>
             EffectAst::subject_verb_counter_unless_pays(target, cost),
-        zone_move_grammar::CounterPaymentPayer::ThatPlayer =>
-            EffectAst::subject_verb_counter_unless_that_player_pays(target, cost),
+        zone_move_grammar::CounterPaymentPayer::ThatPlayer => {
+            // "counter that spell unless that player pays" (Cephalid Shrine)
+            // versus "counter it unless that player pays" (Nether Void).
+            let that_spell = crate::lexer::token_word_refs(target_tokens) == ["that", "spell"];
+            EffectAst::subject_verb_counter_unless_that_player_pays(target, cost, that_spell)
+        }
         zone_move_grammar::CounterPaymentPayer::You =>
             EffectAst::Conditionals(ConditionalEffectAst::UnlessPays {
                 effects: vec![EffectAst::subject_verb_counter(target)],
@@ -1111,7 +1120,7 @@ pub fn parse_counter(tokens: &[OwnedLexToken]) -> Result<EffectAst, CardTextErro
     let payment_clause_tokens = &unless_shape.normalized_payment_tokens;
     let has_dynamic_payment_tail = unless_shape.has_dynamic_payment_tail;
     if let Some(mana) = crate::grammar::activation_costs::parse_artifact_creature_tap_price(payment_clause_tokens)? {
-        return Ok(counter_with_payment_payer(target, ironsmith_core::TotalCost::mana(mana), unless_shape.payer));
+        return Ok(counter_with_payment_payer(target, ironsmith_core::TotalCost::mana(mana), unless_shape.payer, unless_shape.target_tokens));
     }
     match crate::activation_and_restrictions::parse_payment_clause_as_total_cost(
         payment_clause_tokens,
@@ -1131,7 +1140,7 @@ pub fn parse_counter(tokens: &[OwnedLexToken]) -> Result<EffectAst, CardTextErro
                     }
                     Ok::<_, CardTextError>(component)
                 })?;
-                return Ok(counter_with_payment_payer(target, cost, unless_shape.payer));
+                return Ok(counter_with_payment_payer(target, cost, unless_shape.payer, unless_shape.target_tokens));
             }
         }
         Ok(None) => {
@@ -1272,6 +1281,7 @@ pub fn parse_counter(tokens: &[OwnedLexToken]) -> Result<EffectAst, CardTextErro
             dynamic_display_hint,
         ),
         unless_shape.payer,
+        unless_shape.target_tokens,
     ))
 }
 

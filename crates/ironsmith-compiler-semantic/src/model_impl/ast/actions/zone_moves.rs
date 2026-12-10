@@ -115,6 +115,11 @@ pub enum ZoneMoveActionAst {
         battlefield_transformed: bool,
         attached_to: Option<TargetAst>,
         all: bool,
+        /// The acting player was carried in from an enclosing clause ("you
+        /// may reveal it and put it into your hand"), not authored as this
+        /// put's own subject. It still names the actor; only the explicit
+        /// actor surface is absent.
+        actor_carried: bool,
     },
     SearchLibrary {
         filter: ObjectFilter,
@@ -162,6 +167,9 @@ pub enum ZoneMoveActionAst {
         /// "The creature can't be regenerated." (Mephitic Ooze): the
         /// no-regeneration rider names the object by a definite noun.
         definite_noun_rider_surface: bool,
+        /// "destroy target Knight and it can't be regenerated" (Knight of the
+        /// Mists): the rider is coordinated into the destroy clause.
+        coordinated_rider_surface: bool,
     },
     DestroyAll {
         filter: ObjectFilter,

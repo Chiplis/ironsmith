@@ -34,8 +34,9 @@ function decodeAttackTargetChoice(choice) {
   if (choice && typeof choice === "object") {
     if ("Player" in choice) return { kind: "player", player: Number(choice.Player) };
     if ("Planeswalker" in choice) return { kind: "planeswalker", object: Number(choice.Planeswalker) };
+    if ("Battle" in choice) return { kind: "battle", object: Number(choice.Battle) };
     if (choice.kind === "player") return { kind: "player", player: Number(choice.player) };
-    if (choice.kind === "planeswalker") return { kind: "planeswalker", object: Number(choice.object) };
+    if (choice.kind === "planeswalker" || choice.kind === "battle") return { kind: choice.kind, object: Number(choice.object) };
   }
   return { kind: "player", player: Number(choice) };
 }
@@ -45,7 +46,7 @@ function attackTargetLabel(target, players) {
     const p = players.find((pl) => Number(pl.id ?? pl.index) === target.player);
     return p ? p.name : `Player ${target.player}`;
   }
-  return target.name || `Planeswalker ${target.object}`;
+  return target.kind === "battle" ? `Battle ${target.object}` : `Planeswalker ${target.object}`;
 }
 
 function attackTargetsEqual(left, right) {
@@ -57,19 +58,19 @@ function attackTargetsEqual(left, right) {
 
 /**
  * Given a drop point, try to resolve it to a valid attack target.
- * Checks planeswalker (exact card hit) first, then opponent zone (anywhere), then player target.
+ * Checks the attacked permanent (exact card hit) first, then opponent zone (anywhere), then player target.
  */
 function resolveDropTarget(x, y, validTargets) {
   const el = document.elementFromPoint(x, y);
   if (!el) return null;
 
-  // Check planeswalker target (exact card hit only)
+  // Check for a planeswalker or battle at the drop point.
   const cardEl = el.closest(".game-card[data-object-id]");
   if (cardEl) {
     const objId = Number(cardEl.dataset.objectId);
     for (const t of validTargets) {
       const decoded = decodeAttackTargetChoice(t);
-      if (decoded.kind === "planeswalker" && decoded.object === objId) return decoded;
+      if (decoded.object != null && decoded.object === objId) return decoded;
     }
   }
 
@@ -164,7 +165,6 @@ export default function AttackersDecision({
     const currentDeclarations = declarationsRef.current || [];
 
     if (currentDeclarations.some((d) => d.creature === creatureId)) {
-      if (opt.must_attack) return;
       setDeclarations((prev) => prev.filter((d) => d.creature !== creatureId));
       setSelectedAttackerId(null);
     } else if (selectedAttackerRef.current === creatureId) {
@@ -230,7 +230,7 @@ export default function AttackersDecision({
 
     for (const target of opt.valid_targets || []) {
       const decoded = decodeAttackTargetChoice(target);
-      if (decoded.kind === "planeswalker" && Number(decoded.object) === Number(targetId)) {
+      if (decoded.object != null && Number(decoded.object) === Number(targetId)) {
         selectTarget(attackerId, target);
         return true;
       }
@@ -240,18 +240,18 @@ export default function AttackersDecision({
   }, [selectTarget]);
 
   // Handle target area click from opponent zone
-  const handleTargetAreaClick = useCallback((playerIdx, planeswalkerObjId) => {
+  const handleTargetAreaClick = useCallback((playerIdx, objectId) => {
     const selId = selectedAttackerRef.current;
     if (selId == null) return;
     const opt = (optionsRef.current || []).find((o) => Number(o.creature) === selId);
     if (!opt) return;
     const validTargets = opt.valid_targets || [];
 
-    // Check planeswalker target first (only if click was exactly on a planeswalker)
-    if (planeswalkerObjId != null) {
+    // A click on an attackable permanent takes precedence over its player area.
+    if (objectId != null) {
       for (const t of validTargets) {
         const decoded = decodeAttackTargetChoice(t);
-        if (decoded.kind === "planeswalker" && decoded.object === planeswalkerObjId) {
+        if (decoded.object != null && decoded.object === objectId) {
           selectTarget(selId, t);
           return;
         }
@@ -323,7 +323,7 @@ export default function AttackersDecision({
       const playerTargets = new Set();
       for (const target of opt.valid_targets || []) {
         const decoded = decodeAttackTargetChoice(target);
-        if (decoded.kind === "planeswalker" && Number.isFinite(decoded.object)) {
+        if (decoded.object != null && Number.isFinite(decoded.object)) {
           objectTargets.add(Number(decoded.object));
         } else if (decoded.kind === "player" && Number.isFinite(decoded.player)) {
           playerTargets.add(Number(decoded.player));
@@ -367,9 +367,9 @@ export default function AttackersDecision({
   useEffect(() => {
     const arrowData = declarations.map((d) => ({
       fromId: d.creature,
-      toId: d.target.kind === "planeswalker" ? d.target.object : null,
+      toId: d.target.object ?? null,
       toPlayerId: d.target.kind === "player" ? d.target.player : null,
-      toFallbackPlayerId: d.target.kind === "planeswalker"
+      toFallbackPlayerId: d.target.object != null
         ? objectControllerById.get(String(d.target.object)) ?? null
         : null,
       color: ATTACKER_COLOR,
@@ -447,7 +447,7 @@ export default function AttackersDecision({
                 >
                   <span className="block min-w-0 truncate">
                     {attacking ? ui("[ATK] ") : ""}{name}
-                    {opt.must_attack && ui(" (must attack)")}
+                    {opt.must_attack && ui(" (attack requirement)")}
                   </span>
                 </Button>
 

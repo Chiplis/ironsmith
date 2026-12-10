@@ -8404,27 +8404,16 @@ fn damage_amount_replacement_target_filters_exact(
             Some(ObjectFilter::creature().controlled_by(PlayerFilter::You))
         }
         ["this", "creature"] | ["this", "permanent"] => Some(ObjectFilter::source()),
-        [adjective @ ("equipped" | "enchanted"), noun @ ("creature" | "permanent")]
-            if !(*adjective == "equipped" && *noun == "permanent") =>
-        {
-            Some({
-                let mut filter = if *noun == "creature" {
-                    ObjectFilter::creature()
-                } else {
-                    ObjectFilter::permanent()
-                };
-                // The authored adjective names this source's attachment kind
-                // ("equipped creature" = the creature this Equipment is
-                // attached to).
-                let mut source = ObjectFilter::source();
-                source.source_surface =
-                    Some(ironsmith_core::SourceReferenceSurface::ThisPermanentType(
-                        (if *adjective == "equipped" { "Equipment" } else { "Aura" }).to_string(),
-                    ));
-                filter.with_attached_object = Some(Box::new(source));
-                filter
-            })
-        }
+        ["equipped", "creature"] | ["enchanted", "creature"] => Some({
+            let mut filter = ObjectFilter::creature();
+            filter.with_attached_object = Some(Box::new(ObjectFilter::source()));
+            filter
+        }),
+        ["enchanted", "permanent"] => Some({
+            let mut filter = ObjectFilter::permanent();
+            filter.with_attached_object = Some(Box::new(ObjectFilter::source()));
+            filter
+        }),
         _ => None,
     };
     if let Some(object) = object {

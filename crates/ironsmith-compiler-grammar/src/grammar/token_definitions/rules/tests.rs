@@ -110,6 +110,8 @@ fn labeled_land_entry_counter_rule_is_typed_and_validates_its_self_reference() {
         vec![TokenEmbeddedRuleShape::LandEntersPutCountersOnSelf {
             counter_type: CounterType::PlusOnePlusOne,
             count: 1,
+            label: Some("Landfall".to_string()),
+            self_name: Some("Zabu".to_string()),
         }]
     );
 
@@ -126,6 +128,8 @@ fn labeled_land_entry_counter_rule_is_typed_and_validates_its_self_reference() {
         vec![TokenEmbeddedRuleShape::LandEntersPutCountersOnSelf {
             counter_type: CounterType::Charge,
             count: 2,
+            label: None,
+            self_name: None,
         }]
     );
 }

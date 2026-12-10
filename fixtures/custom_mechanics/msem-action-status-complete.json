@@ -635,7 +635,7 @@
           "source_face": "front",
           "source_shape": "normal",
           "original_text": "Mana cost: {B}{R}\nType: Legendary Creature — Wolf Noble\nPower/Toughness: 1/3\nMenace\nWhenever Margarete or another creature you control dies, up to one target creature you control cackles. *(Put a menace counter on it. If it already has menace, it deals 1 damage to each opponent instead.)*\nOnce each turn, when Margarete or another creature you control with menace dies, you may torment each opponent. *(They lose 3 life unless they discard a card or sacrifice a nonland permanent.)*",
-          "executable_text": "Mana cost: {B}{R}\nType: Legendary Creature — Wolf Noble\nPower/Toughness: 1/3\nMenace\nWhenever Margarete or another creature you control dies, Choose up to one target creature you control. If that creature has menace, it deals 1 damage to each opponent. Otherwise, put a menace counter on it.\nOnce each turn, when Margarete or another creature you control with menace dies, you may For each opponent, that player loses 3 life unless they discard a card or sacrifice a nonland permanent.",
+          "executable_text": "Mana cost: {B}{R}\nType: Legendary Creature — Wolf Noble\nPower/Toughness: 1/3\nMenace\nWhenever Mad Queen Margarete or another creature you control dies, Choose up to one target creature you control. If that creature has menace, it deals 1 damage to each opponent. Otherwise, put a menace counter on it.\nOnce each turn, when Mad Queen Margarete or another creature you control with menace dies, you may For each opponent, that player loses 3 life unless they discard a card or sacrifice a nonland permanent.",
           "source_faces": [
             {
               "face": "front",
@@ -652,7 +652,7 @@
           "executable_faces": [
             {
               "name": "Mad Queen Margarete",
-              "executable_text": "Mana cost: {B}{R}\nType: Legendary Creature — Wolf Noble\nPower/Toughness: 1/3\nMenace\nWhenever Margarete or another creature you control dies, Choose up to one target creature you control. If that creature has menace, it deals 1 damage to each opponent. Otherwise, put a menace counter on it.\nOnce each turn, when Margarete or another creature you control with menace dies, you may For each opponent, that player loses 3 life unless they discard a card or sacrifice a nonland permanent.",
+              "executable_text": "Mana cost: {B}{R}\nType: Legendary Creature — Wolf Noble\nPower/Toughness: 1/3\nMenace\nWhenever Mad Queen Margarete or another creature you control dies, Choose up to one target creature you control. If that creature has menace, it deals 1 damage to each opponent. Otherwise, put a menace counter on it.\nOnce each turn, when Mad Queen Margarete or another creature you control with menace dies, you may For each opponent, that player loses 3 life unless they discard a card or sacrifice a nonland permanent.",
               "custom_keyword_identities": [
                 "torment",
                 "cackle"

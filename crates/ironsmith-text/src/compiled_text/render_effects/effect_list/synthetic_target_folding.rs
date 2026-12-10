@@ -951,7 +951,7 @@ fn describe_target_controller_characteristic_damage(
     let target = describe_choose_spec(identity.target);
     let reference = tagged_reference_noun_from_target(identity.target)?;
     Some(format!(
-        "Deal damage to {target}'s controller equal to {reference}'s {characteristic}"
+        "{} damage to {target}'s controller equal to {reference}'s {characteristic}", crate::compiled_text::render_effects::deal_lead()
     ))
 }
 

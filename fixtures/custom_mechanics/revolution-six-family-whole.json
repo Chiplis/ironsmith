@@ -12811,7 +12811,13 @@
               ],
               "custom_keyword_payments": [],
               "supplied_card_definitions": [],
-              "custom_subtypes": [],
+              "custom_subtypes": [
+                {
+                  "singular": "Rift",
+                  "plural": "Rifts",
+                  "family": "Enchantment"
+                }
+              ],
               "custom_token_definitions": [],
               "custom_keyword_counter_definitions": [],
               "original_display_text": "When this Rift enters or is traversed, target opponent loses half their life, rounded up.\nTraverse 6",
@@ -12823,7 +12829,13 @@
           ],
           "custom_keyword_payments": [],
           "supplied_card_definitions": [],
-          "custom_subtypes": [],
+          "custom_subtypes": [
+            {
+              "singular": "Rift",
+              "plural": "Rifts",
+              "family": "Enchantment"
+            }
+          ],
           "custom_token_definitions": [],
           "custom_keyword_counter_definitions": [],
           "original_display_text": "When this Rift enters or is traversed, target opponent loses half their life, rounded up.\nTraverse 6",
@@ -12977,7 +12989,13 @@
               ],
               "custom_keyword_payments": [],
               "supplied_card_definitions": [],
-              "custom_subtypes": [],
+              "custom_subtypes": [
+                {
+                  "singular": "Rift",
+                  "plural": "Rifts",
+                  "family": "Enchantment"
+                }
+              ],
               "custom_token_definitions": [],
               "custom_keyword_counter_definitions": [],
               "original_display_text": "When this Rift enters or is traversed, choose one —\n• Create a 3/3 white Angel creature token with flying.\n• Exile target nonland permanent you don't control until target creature you control leaves the battlefield.\nTraverse 6",
@@ -12989,7 +13007,13 @@
           ],
           "custom_keyword_payments": [],
           "supplied_card_definitions": [],
-          "custom_subtypes": [],
+          "custom_subtypes": [
+            {
+              "singular": "Rift",
+              "plural": "Rifts",
+              "family": "Enchantment"
+            }
+          ],
           "custom_token_definitions": [],
           "custom_keyword_counter_definitions": [],
           "original_display_text": "When this Rift enters or is traversed, choose one —\n• Create a 3/3 white Angel creature token with flying.\n• Exile target nonland permanent you don't control until target creature you control leaves the battlefield.\nTraverse 6",
@@ -13125,7 +13149,13 @@
               ],
               "custom_keyword_payments": [],
               "supplied_card_definitions": [],
-              "custom_subtypes": [],
+              "custom_subtypes": [
+                {
+                  "singular": "Rift",
+                  "plural": "Rifts",
+                  "family": "Enchantment"
+                }
+              ],
               "custom_token_definitions": [],
               "custom_keyword_counter_definitions": [],
               "original_display_text": "When this Rift enters or is traversed, it deals 2 damage to any target.\nTraverse 4",
@@ -13137,7 +13167,13 @@
           ],
           "custom_keyword_payments": [],
           "supplied_card_definitions": [],
-          "custom_subtypes": [],
+          "custom_subtypes": [
+            {
+              "singular": "Rift",
+              "plural": "Rifts",
+              "family": "Enchantment"
+            }
+          ],
           "custom_token_definitions": [],
           "custom_keyword_counter_definitions": [],
           "original_display_text": "When this Rift enters or is traversed, it deals 2 damage to any target.\nTraverse 4",
@@ -13271,7 +13307,13 @@
               ],
               "custom_keyword_payments": [],
               "supplied_card_definitions": [],
-              "custom_subtypes": [],
+              "custom_subtypes": [
+                {
+                  "singular": "Rift",
+                  "plural": "Rifts",
+                  "family": "Enchantment"
+                }
+              ],
               "custom_token_definitions": [],
               "custom_keyword_counter_definitions": [],
               "original_display_text": "When this Rift enters or is traversed, choose one —\n• Create three 1/1 red Elemental creature tokens with haste. Exile them at the beginning of the next end step.\n• Whenever a creature you control leaves the battlefield this turn, it deals 1 damage to target player.\nTraverse 4",
@@ -13283,7 +13325,13 @@
           ],
           "custom_keyword_payments": [],
           "supplied_card_definitions": [],
-          "custom_subtypes": [],
+          "custom_subtypes": [
+            {
+              "singular": "Rift",
+              "plural": "Rifts",
+              "family": "Enchantment"
+            }
+          ],
           "custom_token_definitions": [],
           "custom_keyword_counter_definitions": [],
           "original_display_text": "When this Rift enters or is traversed, choose one —\n• Create three 1/1 red Elemental creature tokens with haste. Exile them at the beginning of the next end step.\n• Whenever a creature you control leaves the battlefield this turn, it deals 1 damage to target player.\nTraverse 4",
@@ -13411,7 +13459,13 @@
               ],
               "custom_keyword_payments": [],
               "supplied_card_definitions": [],
-              "custom_subtypes": [],
+              "custom_subtypes": [
+                {
+                  "singular": "Rift",
+                  "plural": "Rifts",
+                  "family": "Enchantment"
+                }
+              ],
               "custom_token_definitions": [],
               "custom_keyword_counter_definitions": [],
               "original_display_text": "When this Rift enters or is traversed, put a +1/+1 counter on each creature you control.\nTraverse 5",
@@ -13423,7 +13477,13 @@
           ],
           "custom_keyword_payments": [],
           "supplied_card_definitions": [],
-          "custom_subtypes": [],
+          "custom_subtypes": [
+            {
+              "singular": "Rift",
+              "plural": "Rifts",
+              "family": "Enchantment"
+            }
+          ],
           "custom_token_definitions": [],
           "custom_keyword_counter_definitions": [],
           "original_display_text": "When this Rift enters or is traversed, put a +1/+1 counter on each creature you control.\nTraverse 5",
@@ -13563,7 +13623,13 @@
               ],
               "custom_keyword_payments": [],
               "supplied_card_definitions": [],
-              "custom_subtypes": [],
+              "custom_subtypes": [
+                {
+                  "singular": "Rift",
+                  "plural": "Rifts",
+                  "family": "Enchantment"
+                }
+              ],
               "custom_token_definitions": [],
               "custom_keyword_counter_definitions": [],
               "original_display_text": "When this Rift enters or is traversed, return up to one target nonland permanent to its owner's hand.\nTraverse 3",
@@ -13575,7 +13641,13 @@
           ],
           "custom_keyword_payments": [],
           "supplied_card_definitions": [],
-          "custom_subtypes": [],
+          "custom_subtypes": [
+            {
+              "singular": "Rift",
+              "plural": "Rifts",
+              "family": "Enchantment"
+            }
+          ],
           "custom_token_definitions": [],
           "custom_keyword_counter_definitions": [],
           "original_display_text": "When this Rift enters or is traversed, return up to one target nonland permanent to its owner's hand.\nTraverse 3",
@@ -13735,7 +13807,13 @@
               ],
               "custom_keyword_payments": [],
               "supplied_card_definitions": [],
-              "custom_subtypes": [],
+              "custom_subtypes": [
+                {
+                  "singular": "Rift",
+                  "plural": "Rifts",
+                  "family": "Enchantment"
+                }
+              ],
               "custom_token_definitions": [],
               "custom_keyword_counter_definitions": [],
               "original_display_text": "When this Rift enters or is traversed, you gain 3 life if you have less life than an opponent. If you control fewer creatures than an opponent, create two tapped 1/1 colorless Reflection creature tokens. If you have fewer cards in hand than an opponent, draw a card.\nTraverse 3",
@@ -13747,7 +13825,13 @@
           ],
           "custom_keyword_payments": [],
           "supplied_card_definitions": [],
-          "custom_subtypes": [],
+          "custom_subtypes": [
+            {
+              "singular": "Rift",
+              "plural": "Rifts",
+              "family": "Enchantment"
+            }
+          ],
           "custom_token_definitions": [],
           "custom_keyword_counter_definitions": [],
           "original_display_text": "When this Rift enters or is traversed, you gain 3 life if you have less life than an opponent. If you control fewer creatures than an opponent, create two tapped 1/1 colorless Reflection creature tokens. If you have fewer cards in hand than an opponent, draw a card.\nTraverse 3",
@@ -13885,7 +13969,13 @@
               ],
               "custom_keyword_payments": [],
               "supplied_card_definitions": [],
-              "custom_subtypes": [],
+              "custom_subtypes": [
+                {
+                  "singular": "Rift",
+                  "plural": "Rifts",
+                  "family": "Enchantment"
+                }
+              ],
               "custom_token_definitions": [],
               "custom_keyword_counter_definitions": [],
               "original_display_text": "When this Rift enters or is traversed, exile target creature, then its controller reveals cards from the top of their library until they reveal a creature card. They put that card onto the battlefield tapped and the rest on the bottom of their library in a random order.\nTraverse 4",
@@ -13897,7 +13987,13 @@
           ],
           "custom_keyword_payments": [],
           "supplied_card_definitions": [],
-          "custom_subtypes": [],
+          "custom_subtypes": [
+            {
+              "singular": "Rift",
+              "plural": "Rifts",
+              "family": "Enchantment"
+            }
+          ],
           "custom_token_definitions": [],
           "custom_keyword_counter_definitions": [],
           "original_display_text": "When this Rift enters or is traversed, exile target creature, then its controller reveals cards from the top of their library until they reveal a creature card. They put that card onto the battlefield tapped and the rest on the bottom of their library in a random order.\nTraverse 4",
@@ -14043,7 +14139,13 @@
               ],
               "custom_keyword_payments": [],
               "supplied_card_definitions": [],
-              "custom_subtypes": [],
+              "custom_subtypes": [
+                {
+                  "singular": "Rift",
+                  "plural": "Rifts",
+                  "family": "Enchantment"
+                }
+              ],
               "custom_token_definitions": [],
               "custom_keyword_counter_definitions": [],
               "original_display_text": "When this Rift enters or is traversed, target player sacrifices a creature.\nTraverse 5",
@@ -14055,7 +14157,13 @@
           ],
           "custom_keyword_payments": [],
           "supplied_card_definitions": [],
-          "custom_subtypes": [],
+          "custom_subtypes": [
+            {
+              "singular": "Rift",
+              "plural": "Rifts",
+              "family": "Enchantment"
+            }
+          ],
           "custom_token_definitions": [],
           "custom_keyword_counter_definitions": [],
           "original_display_text": "When this Rift enters or is traversed, target player sacrifices a creature.\nTraverse 5",
@@ -14191,7 +14299,13 @@
               ],
               "custom_keyword_payments": [],
               "supplied_card_definitions": [],
-              "custom_subtypes": [],
+              "custom_subtypes": [
+                {
+                  "singular": "Rift",
+                  "plural": "Rifts",
+                  "family": "Enchantment"
+                }
+              ],
               "custom_token_definitions": [],
               "custom_keyword_counter_definitions": [],
               "original_display_text": "When this Rift enters or is traversed, create a 1/1 white Spirit creature token with flying.\nTraverse 3",
@@ -14203,7 +14317,13 @@
           ],
           "custom_keyword_payments": [],
           "supplied_card_definitions": [],
-          "custom_subtypes": [],
+          "custom_subtypes": [
+            {
+              "singular": "Rift",
+              "plural": "Rifts",
+              "family": "Enchantment"
+            }
+          ],
           "custom_token_definitions": [],
           "custom_keyword_counter_definitions": [],
           "original_display_text": "When this Rift enters or is traversed, create a 1/1 white Spirit creature token with flying.\nTraverse 3",
@@ -14333,7 +14453,13 @@
               "custom_keyword_identities": [],
               "custom_keyword_payments": [],
               "supplied_card_definitions": [],
-              "custom_subtypes": [],
+              "custom_subtypes": [
+                {
+                  "singular": "Rift",
+                  "plural": "Rifts",
+                  "family": "Enchantment"
+                }
+              ],
               "custom_token_definitions": [],
               "custom_keyword_counter_definitions": [],
               "original_display_text": "Defender\nWhenever you traverse a Rift, you gain 2 life.",
@@ -14343,7 +14469,13 @@
           "custom_keyword_identities": [],
           "custom_keyword_payments": [],
           "supplied_card_definitions": [],
-          "custom_subtypes": [],
+          "custom_subtypes": [
+            {
+              "singular": "Rift",
+              "plural": "Rifts",
+              "family": "Enchantment"
+            }
+          ],
           "custom_token_definitions": [],
           "custom_keyword_counter_definitions": [],
           "original_display_text": "Defender\nWhenever you traverse a Rift, you gain 2 life.",
@@ -14479,7 +14611,13 @@
               ],
               "custom_keyword_payments": [],
               "supplied_card_definitions": [],
-              "custom_subtypes": [],
+              "custom_subtypes": [
+                {
+                  "singular": "Rift",
+                  "plural": "Rifts",
+                  "family": "Enchantment"
+                }
+              ],
               "custom_token_definitions": [],
               "custom_keyword_counter_definitions": [],
               "original_display_text": "When this Rift enters or is traversed, mill three cards, then you may return a creature card from your graveyard to your hand.\nTraverse 4",
@@ -14491,7 +14629,13 @@
           ],
           "custom_keyword_payments": [],
           "supplied_card_definitions": [],
-          "custom_subtypes": [],
+          "custom_subtypes": [
+            {
+              "singular": "Rift",
+              "plural": "Rifts",
+              "family": "Enchantment"
+            }
+          ],
           "custom_token_definitions": [],
           "custom_keyword_counter_definitions": [],
           "original_display_text": "When this Rift enters or is traversed, mill three cards, then you may return a creature card from your graveyard to your hand.\nTraverse 4",
@@ -14629,7 +14773,13 @@
               ],
               "custom_keyword_payments": [],
               "supplied_card_definitions": [],
-              "custom_subtypes": [],
+              "custom_subtypes": [
+                {
+                  "singular": "Rift",
+                  "plural": "Rifts",
+                  "family": "Enchantment"
+                }
+              ],
               "custom_token_definitions": [],
               "custom_keyword_counter_definitions": [],
               "original_display_text": "When this Rift enters or is traversed, choose one —\n• Return target instant or sorcery card from your graveyard to your hand.\n• When you next cast an instant or sorcery spell this turn, copy it.\nTraverse 4",
@@ -14641,7 +14791,13 @@
           ],
           "custom_keyword_payments": [],
           "supplied_card_definitions": [],
-          "custom_subtypes": [],
+          "custom_subtypes": [
+            {
+              "singular": "Rift",
+              "plural": "Rifts",
+              "family": "Enchantment"
+            }
+          ],
           "custom_token_definitions": [],
           "custom_keyword_counter_definitions": [],
           "original_display_text": "When this Rift enters or is traversed, choose one —\n• Return target instant or sorcery card from your graveyard to your hand.\n• When you next cast an instant or sorcery spell this turn, copy it.\nTraverse 4",
@@ -14789,7 +14945,13 @@
               ],
               "custom_keyword_payments": [],
               "supplied_card_definitions": [],
-              "custom_subtypes": [],
+              "custom_subtypes": [
+                {
+                  "singular": "Rift",
+                  "plural": "Rifts",
+                  "family": "Enchantment"
+                }
+              ],
               "custom_token_definitions": [],
               "custom_keyword_counter_definitions": [],
               "original_display_text": "When this Rift enters or is traversed, choose one —\n• Add {B}{B}{B}.\n• Search your library for a card with mana value 4 or less, reveal it, put it into your hand, then shuffle.\nTraverse 4",
@@ -14801,7 +14963,13 @@
           ],
           "custom_keyword_payments": [],
           "supplied_card_definitions": [],
-          "custom_subtypes": [],
+          "custom_subtypes": [
+            {
+              "singular": "Rift",
+              "plural": "Rifts",
+              "family": "Enchantment"
+            }
+          ],
           "custom_token_definitions": [],
           "custom_keyword_counter_definitions": [],
           "original_display_text": "When this Rift enters or is traversed, choose one —\n• Add {B}{B}{B}.\n• Search your library for a card with mana value 4 or less, reveal it, put it into your hand, then shuffle.\nTraverse 4",
@@ -14951,7 +15119,13 @@
               ],
               "custom_keyword_payments": [],
               "supplied_card_definitions": [],
-              "custom_subtypes": [],
+              "custom_subtypes": [
+                {
+                  "singular": "Rift",
+                  "plural": "Rifts",
+                  "family": "Enchantment"
+                }
+              ],
               "custom_token_definitions": [],
               "custom_keyword_counter_definitions": [],
               "original_display_text": "When this Rift enters or is traversed, target player discards a card.\nTraverse 3",
@@ -14963,7 +15137,13 @@
           ],
           "custom_keyword_payments": [],
           "supplied_card_definitions": [],
-          "custom_subtypes": [],
+          "custom_subtypes": [
+            {
+              "singular": "Rift",
+              "plural": "Rifts",
+              "family": "Enchantment"
+            }
+          ],
           "custom_token_definitions": [],
           "custom_keyword_counter_definitions": [],
           "original_display_text": "When this Rift enters or is traversed, target player discards a card.\nTraverse 3",
@@ -15105,7 +15285,13 @@
               ],
               "custom_keyword_payments": [],
               "supplied_card_definitions": [],
-              "custom_subtypes": [],
+              "custom_subtypes": [
+                {
+                  "singular": "Rift",
+                  "plural": "Rifts",
+                  "family": "Enchantment"
+                }
+              ],
               "custom_token_definitions": [],
               "custom_keyword_counter_definitions": [],
               "original_display_text": "When this Rift enters, draw three cards.\nAt the beginning of each end step, you lose 1 life for each card you drew that turn.\nTraverse 3",
@@ -15117,7 +15303,13 @@
           ],
           "custom_keyword_payments": [],
           "supplied_card_definitions": [],
-          "custom_subtypes": [],
+          "custom_subtypes": [
+            {
+              "singular": "Rift",
+              "plural": "Rifts",
+              "family": "Enchantment"
+            }
+          ],
           "custom_token_definitions": [],
           "custom_keyword_counter_definitions": [],
           "original_display_text": "When this Rift enters, draw three cards.\nAt the beginning of each end step, you lose 1 life for each card you drew that turn.\nTraverse 3",
@@ -15263,7 +15455,13 @@
               ],
               "custom_keyword_payments": [],
               "supplied_card_definitions": [],
-              "custom_subtypes": [],
+              "custom_subtypes": [
+                {
+                  "singular": "Rift",
+                  "plural": "Rifts",
+                  "family": "Enchantment"
+                }
+              ],
               "custom_token_definitions": [],
               "custom_keyword_counter_definitions": [],
               "original_display_text": "When this Rift enters or is traversed, exile any number of other nonland permanents you both own and control. Return those cards to the battlefield at the beginning of the next end step.\nTraverse 6",
@@ -15275,7 +15473,13 @@
           ],
           "custom_keyword_payments": [],
           "supplied_card_definitions": [],
-          "custom_subtypes": [],
+          "custom_subtypes": [
+            {
+              "singular": "Rift",
+              "plural": "Rifts",
+              "family": "Enchantment"
+            }
+          ],
           "custom_token_definitions": [],
           "custom_keyword_counter_definitions": [],
           "original_display_text": "When this Rift enters or is traversed, exile any number of other nonland permanents you both own and control. Return those cards to the battlefield at the beginning of the next end step.\nTraverse 6",
@@ -15409,7 +15613,13 @@
               ],
               "custom_keyword_payments": [],
               "supplied_card_definitions": [],
-              "custom_subtypes": [],
+              "custom_subtypes": [
+                {
+                  "singular": "Rift",
+                  "plural": "Rifts",
+                  "family": "Enchantment"
+                }
+              ],
               "custom_token_definitions": [],
               "custom_keyword_counter_definitions": [],
               "original_display_text": "When this Rift enters or is traversed, target creature gets +2/+0 until end of turn and can't be blocked this turn.\nTraverse 4",
@@ -15421,7 +15631,13 @@
           ],
           "custom_keyword_payments": [],
           "supplied_card_definitions": [],
-          "custom_subtypes": [],
+          "custom_subtypes": [
+            {
+              "singular": "Rift",
+              "plural": "Rifts",
+              "family": "Enchantment"
+            }
+          ],
           "custom_token_definitions": [],
           "custom_keyword_counter_definitions": [],
           "original_display_text": "When this Rift enters or is traversed, target creature gets +2/+0 until end of turn and can't be blocked this turn.\nTraverse 4",
@@ -15559,7 +15775,13 @@
               ],
               "custom_keyword_payments": [],
               "supplied_card_definitions": [],
-              "custom_subtypes": [],
+              "custom_subtypes": [
+                {
+                  "singular": "Rift",
+                  "plural": "Rifts",
+                  "family": "Enchantment"
+                }
+              ],
               "custom_token_definitions": [],
               "custom_keyword_counter_definitions": [],
               "original_display_text": "When this Rift enters or is traversed, choose one —\n• Creatures you control get +2/+2 and gain trample until end of turn.\n• Create Karsi's Chosen, a legendary 6/6 green Avatar creature token.\nTraverse 6",
@@ -15571,7 +15793,13 @@
           ],
           "custom_keyword_payments": [],
           "supplied_card_definitions": [],
-          "custom_subtypes": [],
+          "custom_subtypes": [
+            {
+              "singular": "Rift",
+              "plural": "Rifts",
+              "family": "Enchantment"
+            }
+          ],
           "custom_token_definitions": [],
           "custom_keyword_counter_definitions": [],
           "original_display_text": "When this Rift enters or is traversed, choose one —\n• Creatures you control get +2/+2 and gain trample until end of turn.\n• Create Karsi's Chosen, a legendary 6/6 green Avatar creature token.\nTraverse 6",
@@ -15711,7 +15939,13 @@
               ],
               "custom_keyword_payments": [],
               "supplied_card_definitions": [],
-              "custom_subtypes": [],
+              "custom_subtypes": [
+                {
+                  "singular": "Rift",
+                  "plural": "Rifts",
+                  "family": "Enchantment"
+                }
+              ],
               "custom_token_definitions": [],
               "custom_keyword_counter_definitions": [],
               "original_display_text": "When this Rift enters or is traversed, destroy target tapped creature an opponent controls.\nTraverse 6",
@@ -15723,7 +15957,13 @@
           ],
           "custom_keyword_payments": [],
           "supplied_card_definitions": [],
-          "custom_subtypes": [],
+          "custom_subtypes": [
+            {
+              "singular": "Rift",
+              "plural": "Rifts",
+              "family": "Enchantment"
+            }
+          ],
           "custom_token_definitions": [],
           "custom_keyword_counter_definitions": [],
           "original_display_text": "When this Rift enters or is traversed, destroy target tapped creature an opponent controls.\nTraverse 6",
@@ -15991,7 +16231,13 @@
               "custom_keyword_identities": [],
               "custom_keyword_payments": [],
               "supplied_card_definitions": [],
-              "custom_subtypes": [],
+              "custom_subtypes": [
+                {
+                  "singular": "Rift",
+                  "plural": "Rifts",
+                  "family": "Enchantment"
+                }
+              ],
               "custom_token_definitions": [],
               "custom_keyword_counter_definitions": [],
               "original_display_text": "Whenever you traverse a Rift, you may exile that card.\nYou may cast a Rift exiled with Rift Cartographers by discarding a card in addition to paying its other costs.",
@@ -16001,7 +16247,13 @@
           "custom_keyword_identities": [],
           "custom_keyword_payments": [],
           "supplied_card_definitions": [],
-          "custom_subtypes": [],
+          "custom_subtypes": [
+            {
+              "singular": "Rift",
+              "plural": "Rifts",
+              "family": "Enchantment"
+            }
+          ],
           "custom_token_definitions": [],
           "custom_keyword_counter_definitions": [],
           "original_display_text": "Whenever you traverse a Rift, you may exile that card.\nYou may cast a Rift exiled with Rift Cartographers by discarding a card in addition to paying its other costs.",
@@ -16129,7 +16381,13 @@
               ],
               "custom_keyword_payments": [],
               "supplied_card_definitions": [],
-              "custom_subtypes": [],
+              "custom_subtypes": [
+                {
+                  "singular": "Rift",
+                  "plural": "Rifts",
+                  "family": "Enchantment"
+                }
+              ],
               "custom_token_definitions": [],
               "custom_keyword_counter_definitions": [],
               "original_display_text": "When this Rift enters or is traversed, create two 1/1 red Elemental creature tokens with haste.\nTraverse 4",
@@ -16141,7 +16399,13 @@
           ],
           "custom_keyword_payments": [],
           "supplied_card_definitions": [],
-          "custom_subtypes": [],
+          "custom_subtypes": [
+            {
+              "singular": "Rift",
+              "plural": "Rifts",
+              "family": "Enchantment"
+            }
+          ],
           "custom_token_definitions": [],
           "custom_keyword_counter_definitions": [],
           "original_display_text": "When this Rift enters or is traversed, create two 1/1 red Elemental creature tokens with haste.\nTraverse 4",
@@ -16267,7 +16531,13 @@
               ],
               "custom_keyword_payments": [],
               "supplied_card_definitions": [],
-              "custom_subtypes": [],
+              "custom_subtypes": [
+                {
+                  "singular": "Rift",
+                  "plural": "Rifts",
+                  "family": "Enchantment"
+                }
+              ],
               "custom_token_definitions": [],
               "custom_keyword_counter_definitions": [],
               "original_display_text": "When this Rift enters or is traversed, it deals X damage to any target, where X is the number of tapped creatures you control.\nTraverse 4",
@@ -16279,7 +16549,13 @@
           ],
           "custom_keyword_payments": [],
           "supplied_card_definitions": [],
-          "custom_subtypes": [],
+          "custom_subtypes": [
+            {
+              "singular": "Rift",
+              "plural": "Rifts",
+              "family": "Enchantment"
+            }
+          ],
           "custom_token_definitions": [],
           "custom_keyword_counter_definitions": [],
           "original_display_text": "When this Rift enters or is traversed, it deals X damage to any target, where X is the number of tapped creatures you control.\nTraverse 4",
@@ -16415,7 +16691,13 @@
               ],
               "custom_keyword_payments": [],
               "supplied_card_definitions": [],
-              "custom_subtypes": [],
+              "custom_subtypes": [
+                {
+                  "singular": "Rift",
+                  "plural": "Rifts",
+                  "family": "Enchantment"
+                }
+              ],
               "custom_token_definitions": [],
               "custom_keyword_counter_definitions": [],
               "original_display_text": "When this Rift enters or is traversed, search your library for a basic land card and put it onto the battlefield, then shuffle.\nTraverse 4",
@@ -16427,7 +16709,13 @@
           ],
           "custom_keyword_payments": [],
           "supplied_card_definitions": [],
-          "custom_subtypes": [],
+          "custom_subtypes": [
+            {
+              "singular": "Rift",
+              "plural": "Rifts",
+              "family": "Enchantment"
+            }
+          ],
           "custom_token_definitions": [],
           "custom_keyword_counter_definitions": [],
           "original_display_text": "When this Rift enters or is traversed, search your library for a basic land card and put it onto the battlefield, then shuffle.\nTraverse 4",
@@ -16581,7 +16869,13 @@
               ],
               "custom_keyword_payments": [],
               "supplied_card_definitions": [],
-              "custom_subtypes": [],
+              "custom_subtypes": [
+                {
+                  "singular": "Rift",
+                  "plural": "Rifts",
+                  "family": "Enchantment"
+                }
+              ],
               "custom_token_definitions": [],
               "custom_keyword_counter_definitions": [],
               "original_display_text": "When this Rift enters, if it was cast, take an extra turn after this one.\nWhen this Rift is traversed, take an extra turn after this one.\nIf Temporal Tunnel would leave the battlefield, exile it instead.\nTraverse 7",
@@ -16593,7 +16887,13 @@
           ],
           "custom_keyword_payments": [],
           "supplied_card_definitions": [],
-          "custom_subtypes": [],
+          "custom_subtypes": [
+            {
+              "singular": "Rift",
+              "plural": "Rifts",
+              "family": "Enchantment"
+            }
+          ],
           "custom_token_definitions": [],
           "custom_keyword_counter_definitions": [],
           "original_display_text": "When this Rift enters, if it was cast, take an extra turn after this one.\nWhen this Rift is traversed, take an extra turn after this one.\nIf Temporal Tunnel would leave the battlefield, exile it instead.\nTraverse 7",
@@ -16733,7 +17033,13 @@
               ],
               "custom_keyword_payments": [],
               "supplied_card_definitions": [],
-              "custom_subtypes": [],
+              "custom_subtypes": [
+                {
+                  "singular": "Rift",
+                  "plural": "Rifts",
+                  "family": "Enchantment"
+                }
+              ],
               "custom_token_definitions": [],
               "custom_keyword_counter_definitions": [],
               "original_display_text": "When this Rift enters or is traversed, look at the top three cards of your library. You may reveal a creature or land card and put it into your hand. Put the rest on the bottom of your library in a random order.\nTraverse 2",
@@ -16745,7 +17051,13 @@
           ],
           "custom_keyword_payments": [],
           "supplied_card_definitions": [],
-          "custom_subtypes": [],
+          "custom_subtypes": [
+            {
+              "singular": "Rift",
+              "plural": "Rifts",
+              "family": "Enchantment"
+            }
+          ],
           "custom_token_definitions": [],
           "custom_keyword_counter_definitions": [],
           "original_display_text": "When this Rift enters or is traversed, look at the top three cards of your library. You may reveal a creature or land card and put it into your hand. Put the rest on the bottom of your library in a random order.\nTraverse 2",
@@ -16883,7 +17195,13 @@
               ],
               "custom_keyword_payments": [],
               "supplied_card_definitions": [],
-              "custom_subtypes": [],
+              "custom_subtypes": [
+                {
+                  "singular": "Rift",
+                  "plural": "Rifts",
+                  "family": "Enchantment"
+                }
+              ],
               "custom_token_definitions": [],
               "custom_keyword_counter_definitions": [],
               "original_display_text": "When this Rift enters or is traversed, exile the top card of your library. You may play it until end of turn.\nTraverse 1",
@@ -16895,7 +17213,13 @@
           ],
           "custom_keyword_payments": [],
           "supplied_card_definitions": [],
-          "custom_subtypes": [],
+          "custom_subtypes": [
+            {
+              "singular": "Rift",
+              "plural": "Rifts",
+              "family": "Enchantment"
+            }
+          ],
           "custom_token_definitions": [],
           "custom_keyword_counter_definitions": [],
           "original_display_text": "When this Rift enters or is traversed, exile the top card of your library. You may play it until end of turn.\nTraverse 1",

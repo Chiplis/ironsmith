@@ -34,13 +34,7 @@ impl TriggerMatcher for BeginningOfCleanupStepTrigger {
         let Some(player) = event.player() else {
             return false;
         };
-        crate::triggers::player_filter_matches_with_context(
-            &self.player,
-            player,
-            ctx.controller,
-            ctx.game,
-            None,
-        )
+        ctx.matches_player(&self.player, player)
     }
 
     fn display(&self) -> String {

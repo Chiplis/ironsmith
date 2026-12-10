@@ -1,4 +1,5 @@
 use super::*;
+use ironsmith_core::sentence_punctuation::SentenceEnding;
 
 /// "If damage from a creature source is prevented this way, Comeuppance deals
 /// that much damage to that creature. If damage from a noncreature source is
@@ -1256,7 +1257,106 @@ pub(super) fn describe_add_mana_symbols(add_mana: &crate::effects::AddManaEffect
     }
 }
 
+thread_local! {
+    /// Set by [`with_coordinated_plural_action_subject`].
+    static COORDINATED_PLURAL_ACTION_SUBJECT: std::cell::Cell<bool> =
+        const { std::cell::Cell::new(false) };
+}
+
+/// Whether the effect renders as one member of a coordinated action over
+/// several objects ("Destroy target nonblack creature and target land. They
+/// can't be regenerated.", Plague Spores).
+pub(crate) fn coordinated_plural_action_subject() -> bool {
+    COORDINATED_PLURAL_ACTION_SUBJECT.with(std::cell::Cell::get)
+}
+
+/// Run `render` with its effect read as one member of a coordinated action
+/// over several objects, so riders name them all ("they").
+pub(crate) fn with_coordinated_plural_action_subject<R>(render: impl FnOnce() -> R) -> R {
+    struct Restore(bool);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            COORDINATED_PLURAL_ACTION_SUBJECT.with(|cell| cell.set(self.0));
+        }
+    }
+    let _restore =
+        Restore(COORDINATED_PLURAL_ACTION_SUBJECT.with(|cell| cell.replace(true)));
+    render()
+}
+
+/// The duration an exile-until effect names after its exiled objects
+/// ("until this permanent leaves the battlefield").
+pub(crate) fn exile_until_duration_phrase(
+    duration: crate::effects::ExileUntilDuration,
+) -> &'static str {
+    match duration {
+        crate::effects::ExileUntilDuration::SourceLeavesBattlefield => {
+            "until this permanent leaves the battlefield"
+        }
+        crate::effects::ExileUntilDuration::OpponentBecomesMonarch => {
+            "until an opponent becomes the monarch"
+        }
+        crate::effects::ExileUntilDuration::NextEndStep => "until the next end step",
+        crate::effects::ExileUntilDuration::EndOfCombat => "until end of combat",
+        crate::effects::ExileUntilDuration::SourceLeavesStackOrBattlefield => "until this spell leaves the stack without entering the battlefield or the permanent it becomes leaves the battlefield",
+    }
+}
+
+thread_local! {
+    static RETURN_SPANS_EVERY_GRAVEYARD: std::cell::Cell<bool> =
+        const { std::cell::Cell::new(false) };
+}
+
+/// Whether an ownerless graveyard return reads as a set spanning every
+/// graveyard ("all creature cards in graveyards") rather than a pick from
+/// one ("from a graveyard").
+pub(crate) fn return_spans_every_graveyard() -> bool {
+    RETURN_SPANS_EVERY_GRAVEYARD.with(std::cell::Cell::get)
+}
+
+/// Run `render` with an ownerless graveyard return described as the set in
+/// graveyards (Soulquake's coordinated "all creatures on the battlefield and
+/// all creature cards in graveyards").
+pub(crate) fn with_return_spanning_every_graveyard<R>(render: impl FnOnce() -> R) -> R {
+    struct Restore(bool);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            RETURN_SPANS_EVERY_GRAVEYARD.with(|cell| cell.set(self.0));
+        }
+    }
+    let _restore = Restore(RETURN_SPANS_EVERY_GRAVEYARD.with(|cell| cell.replace(true)));
+    render()
+}
+
+std::thread_local! {
+    /// How the last token-copy reading ended (see
+    /// [`with_token_copy_reading_ending`]).
+    static TOKEN_COPY_READING_ENDING: std::cell::Cell<SentenceEnding> =
+        const { std::cell::Cell::new(SentenceEnding::Open) };
+}
+
+/// Render with `render`, and report how the last token copy it rendered
+/// ended: "..., except it has "At end of combat, exile this token."" ends
+/// with its granted ability's closed quote (Delina, Wild Mage).
+pub(crate) fn with_token_copy_reading_ending<T>(render: impl FnOnce() -> T) -> (T, SentenceEnding) {
+    let previous = TOKEN_COPY_READING_ENDING.with(|cell| cell.replace(SentenceEnding::Open));
+    let rendered = render();
+    let ending = TOKEN_COPY_READING_ENDING.with(|cell| cell.replace(previous));
+    (rendered, ending)
+}
+
 pub(crate) fn describe_effect_impl(effect: &Effect) -> String {
+    // A delayed or reflexive trigger is its own trigger clause: its body
+    // names the source rather than continuing the outer clause's pronoun
+    // ("When you do, this creature deals ...").
+    let _nested_trigger = (effect
+        .downcast_ref::<crate::effects::ReflexiveTriggerEffect>()
+        .is_some()
+        || effect
+            .downcast_ref::<crate::effects::ScheduleDelayedTriggerEffect>()
+            .is_some())
+    .then(ironsmith_core::filter_model::SourceDamageSubjectScope::for_new_sentence)
+    .flatten();
     include!("effect_impl/early.rs");
     include!("effect_impl/late.rs")
 }
@@ -1442,8 +1542,6 @@ pub(crate) fn normalize_activation_restriction_clause(raw: &str) -> String {
     if lower == "activate only as a sorcery and only once each turn" {
         return "Activate only once each turn".to_string();
     }
-    clause = clause.replace("activate only as sorcery", "activate only as a sorcery");
-    clause = clause.replace("activate only once turn", "activate only once each turn");
     if clause.starts_with("activate ") {
         clause = capitalize_first(&clause);
     }
@@ -1614,7 +1712,7 @@ pub(super) fn describe_mana_usage_restriction(
             }
             bonuses.extend(
                 enters_with_counters.iter().map(|(counter_type, count)| {
-                    describe_mana_usage_etb_bonus(*counter_type, *count)
+                    describe_mana_usage_etb_bonus("that creature", *counter_type, *count)
                 }),
             );
             bonuses.extend(
@@ -1671,7 +1769,7 @@ pub(super) fn describe_mana_usage_restriction(
             }
             bonuses.extend(
                 enters_with_counters.iter().map(|(counter_type, count)| {
-                    describe_mana_usage_etb_bonus(*counter_type, *count)
+                    describe_mana_usage_etb_bonus("that creature", *counter_type, *count)
                 }),
             );
             bonuses.extend(
@@ -1728,15 +1826,18 @@ pub(super) fn describe_mana_usage_restriction(
                 bonuses.push("that spell can't be countered".to_string());
             }
             bonuses.extend(enters_with_counters.iter().map(|(counter_type, count)| {
-                let rendered = describe_mana_usage_etb_bonus(*counter_type, *count);
-                if matches!(
+                // "When you spend this mana to cast a Dragon creature spell,
+                // it enters with ..." (Jade Orb of Dragonkind): the cast
+                // spell is the trigger's own antecedent.
+                let subject = if matches!(
                     condition,
                     crate::ability::ManaSpendBonusCondition::WhenYouSpendThisManaToCast
                 ) {
-                    rendered.replacen("that creature", "it", 1)
+                    "it"
                 } else {
-                    rendered
-                }
+                    "that creature"
+                };
+                describe_mana_usage_etb_bonus(subject, *counter_type, *count)
             }));
             for (counter_type, count) in enters_with_counter_values {
                 bonuses.push(format!(
@@ -2444,15 +2545,16 @@ pub(super) fn describe_mana_usage_spell_target(
 }
 
 pub(super) fn describe_mana_usage_etb_bonus(
+    subject: &str,
     counter_type: crate::object::CounterType,
     count: u32,
 ) -> String {
     let counter_text = describe_counter_type(counter_type);
     if count == 1 {
-        return format!("that creature enters with an additional {counter_text} counter on it");
+        return format!("{subject} enters with an additional {counter_text} counter on it");
     }
     let count_text = small_number_word(count).unwrap_or_else(|| count.to_string());
-    format!("that creature enters with {count_text} additional {counter_text} counters on it")
+    format!("{subject} enters with {count_text} additional {counter_text} counters on it")
 }
 
 pub(super) fn describe_mana_usage_static_ability_bonus(
@@ -4216,7 +4318,7 @@ pub(crate) fn describe_structural_saddle_keyword(
     Some(format!("Saddle {saddle_power}"))
 }
 
-pub(super) fn describe_structural_exploit_keyword(
+pub(in crate::compiled_text) fn describe_structural_exploit_keyword(
     triggered: &crate::ability::TriggeredAbility,
 ) -> Option<String> {
     if triggered.intervening_if.is_some()

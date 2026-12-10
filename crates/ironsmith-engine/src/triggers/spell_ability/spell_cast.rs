@@ -429,6 +429,8 @@ impl TriggerMatcher for SpellCastTrigger {
                 ironsmith_core::ordinal_word(spell_number).unwrap_or_else(|| "nth".to_string());
             return format!("Whenever the {ordinal} spell of a turn is cast");
         }
+        let enchanted_casts =
+            format!("{} casts", ironsmith_core::filter_model::enchanted_player_name());
         let caster_text = match &self.caster {
             PlayerFilter::You => "you cast",
             PlayerFilter::Any => "a player casts",
@@ -440,7 +442,7 @@ impl TriggerMatcher for SpellCastTrigger {
             PlayerFilter::Active => "the active player casts",
             PlayerFilter::ChosenPlayer => "the chosen player casts",
             PlayerFilter::TaggedPlayer(tag) if tag.as_str() == "enchanted" => {
-                "enchanted player casts"
+                enchanted_casts.as_str()
             }
             PlayerFilter::TaggedPlayer(_) => "that player casts",
             _ => "someone casts",

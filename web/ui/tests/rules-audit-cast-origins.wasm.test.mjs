@@ -248,8 +248,8 @@ test('Sen Triplets casting or playing from Bob’s hand uses Bob’s hand for re
         if (d.kind === 'priority') return passPriority(game);
         if (d.kind === 'targets') return game.dispatch({type: 'select_targets', targets: d.requirements[0].legal_targets.slice(0, 1)});
         if (d.choice_kind === 'boolean') {
-          offered.push(d.description);
-          return chooseBoolean(game, d, false);
+          offered.push(d.source_name);
+          return chooseBoolean(game, d, doctor && d.source_name === 'Twinned Vision');
         }
         if (d.kind === 'select_objects') {
           const forest = d.candidates.find(card => card.name === 'Forest' && card.legal);
@@ -280,20 +280,26 @@ test('Sen Triplets casting or playing from Bob’s hand uses Bob’s hand for re
         assert.equal(offered.length, 0, 'Casting from your own hand does not use demonstrate');
       }
       const before = state.players[0].library_size;
+      const opponentBefore = state.players[1].library_size;
       const life = state.players[1].life;
       resolveSpell(theirs);
-      assert.equal(before - state.players[0].library_size, observer === 'Vega, the Watcher' ? 3 : 2, observer);
       if (doctor) {
-        assert.ok(offered.some(text => /copy|demonstrate/i.test(text)), observer);
+        assert.deepEqual(offered, ['Twinned Vision'], observer);
+        assert.equal(before - state.players[0].library_size, 4, 'Alice resolves the spell and her copy');
+        assert.equal(opponentBefore - state.players[1].library_size, 2, 'Bob resolves his copy');
         offered.length = 0;
         resolveSpell(secondForeignSpell);
         assert.equal(offered.length, 0, 'Only the first spell cast outside your hand gains demonstrate');
+      } else {
+        assert.equal(before - state.players[0].library_size, observer === 'Vega, the Watcher' ? 3 : 2, observer);
       }
       if (observer === 'Shadow of the Goblin') {
         assert.equal(state.players[1].life, life - 1);
         const play = state.decision.actions.find(action => action.kind === 'play_land' && Number(action.object_id) === Number(land));
         assert.ok(play);
         state = game.dispatch({type: 'priority_action', action_ref: play.action_ref});
+        assert.equal(state.decision.kind, 'priority', 'Sen Triplets supplies the only permission to play Bob’s Forest');
+        assert.ok(state.stack_objects.length, 'Playing the land triggers Shadow');
         for (let i = 0; i < 12 && state.stack_objects.length; i++) state = advance();
         assert.equal(state.players[1].life, life - 2);
       }

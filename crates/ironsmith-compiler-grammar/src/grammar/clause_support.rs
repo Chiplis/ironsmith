@@ -37,6 +37,8 @@ pub enum ProtectionTargetKind {
     ThatPlayer,
     Opponents,
     ChosenColor,
+    /// "the last chosen color" (Sanctuary Blade).
+    LastChosenColor,
     /// "protection from each of the exiled card's card types" (Mirror
     /// Golem): the card types of the card exiled with this permanent.
     ExiledCardTypes,
@@ -494,10 +496,11 @@ fn classify_protection_target(words: &[&str], target_word: usize) -> ProtectionT
     if tail == ["that", "player"] {
         return ProtectionTargetKind::ThatPlayer;
     }
-    if tail == ["the", "chosen", "color"]
-        || tail == ["the", "last", "chosen", "color"]
-    {
+    if tail == ["the", "chosen", "color"] {
         return ProtectionTargetKind::ChosenColor;
+    }
+    if tail == ["the", "last", "chosen", "color"] {
+        return ProtectionTargetKind::LastChosenColor;
     }
     if matches!(tail,
         ["each", "of", "the", "exiled", "cards" | "card's", "card", "types"]

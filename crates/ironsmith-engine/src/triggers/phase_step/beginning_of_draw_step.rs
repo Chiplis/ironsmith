@@ -1,8 +1,6 @@
 //! "At the beginning of [player]'s draw step" trigger.
 
 use crate::events::EventKind;
-use crate::filter::PlayerFilterExt as _;
-use crate::ids::PlayerId;
 use crate::target::PlayerFilter;
 use crate::triggers::matcher_trait::{TriggerContext, TriggerMatcher};
 use crate::triggers::{TriggerEvent, describe_player_filter_possessive};
@@ -36,7 +34,7 @@ impl TriggerMatcher for BeginningOfDrawStepTrigger {
         let Some(player) = event.player() else {
             return false;
         };
-        player_filter_matches(&self.player, player, ctx)
+        ctx.matches_player(&self.player, player)
     }
 
     fn display(&self) -> String {
@@ -59,16 +57,12 @@ impl TriggerMatcher for BeginningOfDrawStepTrigger {
     }
 }
 
-fn player_filter_matches(filter: &PlayerFilter, player: PlayerId, ctx: &TriggerContext) -> bool {
-    filter.matches_player(player, &ctx.filter_ctx)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::events::phase::BeginningOfDrawStepEvent;
     use crate::game_state::GameState;
-    use crate::ids::ObjectId;
+    use crate::ids::{ObjectId, PlayerId};
 
     fn setup_game() -> GameState {
         crate::tests::test_helpers::setup_two_player_game()

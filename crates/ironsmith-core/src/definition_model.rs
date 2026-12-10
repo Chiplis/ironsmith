@@ -38,6 +38,11 @@ pub struct CardDefinition<A, E, C, AC, OC> {
     /// recorded at compile time for compiled-text rendering.
     #[cfg_attr(feature = "serde", serde(default, skip_serializing_if = "Vec::is_empty"))]
     pub comma_surfaces: Vec<crate::CommaSurface>,
+    /// The short name the printed rules text uses for the card itself
+    /// ("Ajani" for Ajani Unrelenting), recorded at compile time for
+    /// compiled-text rendering.
+    #[cfg_attr(feature = "serde", serde(default, skip_serializing_if = "Option::is_none"))]
+    pub oracle_short_name: Option<String>,
 }
 
 impl<A, E, C, AC, OC> CardDefinition<A, E, C, AC, OC>
@@ -59,6 +64,7 @@ where
             additional_cost: TotalCost::free(),
             refers_to_ante: false,
             comma_surfaces: Vec::new(),
+            oracle_short_name: None,
         }
     }
 
@@ -156,6 +162,7 @@ where
             additional_cost: self.additional_cost.try_map(map_cost)?,
             refers_to_ante: self.refers_to_ante,
             comma_surfaces: self.comma_surfaces,
+            oracle_short_name: self.oracle_short_name,
         })
     }
 }

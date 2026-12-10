@@ -321,19 +321,16 @@ pub(crate) fn granted_ability_self_subject_for_choose_spec(spec: &ChooseSpec) ->
             granted_ability_self_subject_for_filter(filter)
         }
         ChooseSpec::Tagged(tag) if tag.as_str().contains("copied") => "this permanent",
+        // An ability granted to a token this effect created names the token
+        // (CR 111.4): "It gains haste and "When this token dies, draw a
+        // card."" (Jaxis, the Troublemaker).
+        ChooseSpec::Tagged(tag) if tag.as_str().starts_with("created_") => "this token",
         ChooseSpec::Source => "this permanent",
         _ => "this creature",
     }
 }
 
 pub(super) fn normalize_duplicate_sacrifice_article(text: &str) -> String {
-    let text = text
-        .replace("Sacrifice a a ", "Sacrifice a ")
-        .replace("Sacrifice a an ", "Sacrifice an ")
-        .replace("Sacrifice a artifact ", "Sacrifice an artifact ")
-        .replace("sacrifice a a ", "sacrifice a ")
-        .replace("sacrifice a an ", "sacrifice an ")
-        .replace("sacrifice a artifact ", "sacrifice an artifact ");
     if let Some(rest) = text.strip_prefix("Sacrifice a a ") {
         return format!("Sacrifice a {rest}");
     }
@@ -346,7 +343,7 @@ pub(super) fn normalize_duplicate_sacrifice_article(text: &str) -> String {
     if let Some(rest) = text.strip_prefix("sacrifice a an ") {
         return format!("sacrifice an {rest}");
     }
-    text
+    text.to_string()
 }
 
 pub(super) fn normalize_sacrifice_cost_control_phrase(text: &str) -> String {
@@ -492,9 +489,7 @@ pub(crate) fn describe_cost_component(cost: &crate::costs::Cost) -> String {
         return "Sacrifice this".to_string();
     }
     if let Some(filter) = cost.sacrifice_filter() {
-        let subject = strip_leading_article(&filter.description())
-            .replace(" in the battlefield", "")
-            .replace(" on the battlefield", "");
+        let subject = strip_leading_article(&filter.description()).to_string();
         return format!("Sacrifice {}", with_indefinite_article(&subject));
     }
     let display = cost.display().trim().to_string();
@@ -598,9 +593,6 @@ fn describe_effect_cost_program(effect: &Effect) -> Option<String> {
                 .downcast_ref::<crate::effects::ExileEffect>()
             && let Some(compact) = describe_choose_then_exile(choose, exile)
         {
-            let compact = compact
-                .replace("instants or sorcery cards", "instant and/or sorcery cards")
-                .replace("instant or sorcery cards", "instant and/or sorcery cards");
             parts.push(normalize_cost_phrase(&compact));
             compacted_choice = true;
             index += 2;
@@ -1465,7 +1457,7 @@ pub(super) fn describe_payment_each_value(value: &Value) -> String {
             describe_prior_effect_metric_basis(query, false)
         }
         Value::BasicLandTypesAmong(filter) => {
-            describe_basic_land_types_among(filter).replace("basic land types", "basic land type")
+            describe_basic_land_type_among(filter)
         }
         Value::CreatureTypesAmong(filter) => format!(
             "creature type among {}",
@@ -2900,7 +2892,7 @@ pub(crate) fn describe_for_each_devotion_damage(
     let description = for_each.filter.quantified_description();
     let filter_text = strip_indefinite_article(&description);
     Some(format!(
-        "Deal damage to each {filter_text} equal to {}",
+        "{} damage to each {filter_text} equal to {}", crate::compiled_text::render_effects::deal_lead(),
         describe_value(&deal.amount)
     ))
 }
@@ -3991,21 +3983,6 @@ pub(crate) fn pluralize_noun_phrase(phrase: &str) -> String {
         return format!("{pluralized}{trailing}");
     }
     if base.contains(" or ") {
-        if base.contains(", ") {
-            let normalized = base.replace(", or ", ", ");
-            let parts = normalized
-                .split(", ")
-                .map(str::trim)
-                .filter(|part| !part.is_empty())
-                .collect::<Vec<_>>();
-            if parts.len() > 1 {
-                let plural_parts = parts
-                    .iter()
-                    .map(|part| pluralize_noun_phrase(part))
-                    .collect::<Vec<_>>();
-                return format!("{}{}", join_with_or(&plural_parts), trailing);
-            }
-        }
         let parts = base
             .split(" or ")
             .map(str::trim)
@@ -4080,6 +4057,10 @@ pub(crate) fn pluralize_noun_phrase(phrase: &str) -> String {
             return format!("{}{}", plural_parts.join(" and "), trailing);
         }
     }
+    let chosen_sector_suffix = format!(
+        " {}",
+        ironsmith_core::filter_model::chosen_sector_phrase()
+    );
     for suffix in [
         " you control of the chosen type",
         " you own of the chosen type",
@@ -4145,7 +4126,7 @@ pub(crate) fn pluralize_noun_phrase(phrase: &str) -> String {
         " not in the alpha sector",
         " not in the beta sector",
         " not in the gamma sector",
-        " in the chosen sector",
+        chosen_sector_suffix.as_str(),
         " in the alpha sector",
         " in the beta sector",
         " in the gamma sector",
@@ -4649,6 +4630,18 @@ pub(in crate::compiled_text) fn describe_each_player_choose_creature_then_destro
 pub(crate) fn describe_for_players_choose_types_then_sacrifice_rest(
     for_players: &crate::effects::ForPlayersEffect,
 ) -> Option<String> {
+    describe_for_players_choose_types_and_sacrifice_rest(for_players, ", then")
+}
+
+/// The choice and its complement joined by `connective`: the sequential
+/// ", then" surface, or one coordinated predicate " and" when a player
+/// qualification wraps it ("Each player who controls six or more lands
+/// chooses five lands they control and sacrifices the rest", Natural
+/// Balance).
+pub(crate) fn describe_for_players_choose_types_and_sacrifice_rest(
+    for_players: &crate::effects::ForPlayersEffect,
+    connective: &str,
+) -> Option<String> {
     let effects = if let [effect] = for_players.effects.as_slice()
         && let Some(sequence) = structural_unwrap_render_wrappers(effect)
             .downcast_ref::<crate::effects::SequenceEffect>()
@@ -4728,7 +4721,7 @@ pub(crate) fn describe_for_players_choose_types_then_sacrifice_rest(
             _ => return None,
         };
         return Some(format!(
-            "{subject} {choose_verb} {selection} {controls}, then {sacrifice_verb} the rest"
+            "{subject} {choose_verb} {selection} {controls}{connective} {sacrifice_verb} the rest"
         ));
     }
 
@@ -5534,9 +5527,10 @@ pub(in crate::compiled_text) fn describe_for_players_choose_then_exile(
         };
         let mut selected_filter = choose.filter.clone();
         selected_filter.zone = None;
-        let selection = selected_filter
-            .description()
-            .replace("that player controls", "they control");
+        // "Each opponent chooses a creature they control": the chooser is the
+        // iterated player, the clause's subject.
+        let selection =
+            ironsmith_core::filter_model::with_iterated_player_pronoun(|| selected_filter.description());
         return Some(format!(
             "{subject} {choose_verb} {selection} and {exile_verb} it"
         ));
@@ -5599,8 +5593,7 @@ pub(in crate::compiled_text) fn describe_for_players_choose_then_exile(
     let mut selected_filter = choose.filter.clone();
     selected_filter.zone = None;
     let selection = selected_filter
-        .description()
-        .replace("that player controls", "they control");
+        .description();
     Some(format!(
         "{subject} {choose_verb} {selection} and {exile_verb} it"
     ))
@@ -6487,7 +6480,11 @@ fn describe_choose_then_sacrifice_selection(
     let chosen = if chooser_controls_chosen {
         let mut chosen_filter = choose.filter.clone();
         chosen_filter.controller = None;
-        chosen_filter.description()
+        // The chooser controls the chosen object, so its continuous-control
+        // history reads from their perspective.
+        ironsmith_core::filter_model::with_continuous_control_by_chooser(|| {
+            chosen_filter.description()
+        })
     } else if choose.chooser == PlayerFilter::You
         && choose.filter.controller == Some(PlayerFilter::You)
     {
@@ -6691,6 +6688,13 @@ pub(super) fn describe_greatest_power_choice_filter(filter: &ObjectFilter) -> Op
         Some(PlayerFilter::You) => "among creatures you control".to_string(),
         Some(PlayerFilter::Opponent) => "among creatures an opponent controls".to_string(),
         Some(PlayerFilter::NotYou) => "among creatures your opponents control".to_string(),
+        // "Each opponent sacrifices a creature with the greatest power among
+        // creatures they control" (Gix's Command).
+        Some(PlayerFilter::IteratedPlayer)
+            if ironsmith_core::filter_model::iterated_player_reads_as_pronoun() =>
+        {
+            "among creatures they control".to_string()
+        }
         Some(PlayerFilter::IteratedPlayer) => "among creatures that player controls".to_string(),
         Some(PlayerFilter::TaggedPlayer(_)) => "among creatures that player controls".to_string(),
         Some(controller) => format!(
@@ -6765,6 +6769,8 @@ pub(super) fn describe_sacrifice_effect(sacrifice: SacrificeView<'_>) -> String 
             noun.strip_prefix("another ")
                 .map(|rest| format!("other {rest}"))
                 .unwrap_or(noun)
+        } else if let Some(plural) = describe_plural_number_noun_phrase(&sacrifice.filter) {
+            plural
         } else {
             pluralize_noun_phrase(&noun)
         };
@@ -7915,10 +7921,18 @@ pub(crate) fn describe_for_each_filter(filter: &ObjectFilter) -> String {
     }
     let mut base_filter = filter.clone();
     base_filter.controller = None;
-    let explicit_name = base_filter
-        .name
-        .take()
-        .map(|name| title_case_card_name_fragment(&name));
+    // A mass move from your graveyard names the cards before their origin
+    // ("all cards named Demigod of Revenge from your graveyard"); the
+    // description places the name itself.
+    let explicit_name =
+        if ironsmith_core::filter_model::moves_collection_from_your_graveyard(filter) {
+            None
+        } else {
+            base_filter
+                .name
+                .take()
+                .map(|name| title_case_card_name_fragment(&name))
+        };
 
     // Objects a hidden-zone action produced ("revealed this way",
     // "discarded this way") are cards; an untyped zone-unrestricted filter
@@ -7938,17 +7952,6 @@ pub(crate) fn describe_for_each_filter(filter: &ObjectFilter) -> String {
         } else {
             format!("{base} named {name}")
         };
-    }
-    if filter.was_dealt_damage_this_turn {
-        base = base
-            .replace(
-                " that was dealt damage this turn",
-                " dealt damage this turn",
-            )
-            .replace(
-                " that were dealt damage this turn",
-                " dealt damage this turn",
-            );
     }
     let has_sacrificed_tag = filter.tagged_constraints.iter().any(|constraint| {
         constraint.relation == crate::filter::TaggedOpbjectRelation::IsTaggedObject
@@ -8022,10 +8025,7 @@ pub(crate) fn describe_for_each_filter(filter: &ObjectFilter) -> String {
             " that its controller has controlled continuously since the beginning of the turn",
         )
         .then(|| {
-            base.replace(
-                " that its controller has controlled continuously since the beginning of the turn",
-                " the active player has controlled continuously since the beginning of the turn",
-            )
+            base.to_string()
         })
     {
         return base_with_history;
@@ -8057,6 +8057,7 @@ pub(crate) fn describe_for_each_filter(filter: &ObjectFilter) -> String {
             return format!("{base} {controller_suffix}");
         }
         const QUALIFIER_BOUNDARIES: &[&str] = &[
+            " other than ",
             " with ",
             " without ",
             " that ",
@@ -8260,10 +8261,6 @@ pub(super) fn describe_casting_price_payment(cost: &crate::cost::TotalCost) -> S
 /// clause. The chooser controls the object, so its continuous-control
 /// history reads from their perspective.
 fn with_their_choice_before_relative_clause(chosen: &str) -> String {
-    let chosen = chosen.replace(
-        " that its controller has controlled continuously since the beginning of the turn",
-        " that they controlled since the beginning of the turn",
-    );
     match chosen.split_once(" that ") {
         Some((head, relative)) => format!("{head} of their choice that {relative}"),
         None => format!("{chosen} of their choice"),

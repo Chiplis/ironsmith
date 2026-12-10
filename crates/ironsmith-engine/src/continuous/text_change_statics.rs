@@ -1359,7 +1359,7 @@ mod tests {
             self_replacements: vec![crate::resolution::SelfReplacementBranch {
                 condition: Condition::YouControl(black()), replacement_effects: vec![word_effect()],
                 presentation_label: None, condition_after_replacement: true,
-                leading_instead_surface: true, starts_new_source_line: true,
+                leading_instead_surface: true, starts_new_source_line: true, repeated_duration_surface: false,
             }],
         }]).with_linked_exile_pair(pair());
         let original = CompiledStaticAbility::as_enters_effect_program(

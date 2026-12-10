@@ -15,7 +15,6 @@ use crate::cards::builders::ForEachEffectAst;
 use crate::cards::builders::GameActionAst;
 use crate::cards::builders::LifeResourceActionAst;
 use crate::cards::builders::PermissionEffectAst;
-use crate::cards::builders::PlayerPredicateAst;
 use crate::cards::builders::SourcePredicateAst;
 use crate::cards::builders::StackActionAst;
 use crate::cards::builders::StatChangeActionAst;
@@ -1593,9 +1592,11 @@ pub(super) fn rewrite_structure_attack_while_most_life_keeps_typed_condition() {
         super::super::model::ast::TriggerSpec::ConditionQualified {
             trigger,
             condition:
-                super::super::model::ast::PredicateAst::Player(PlayerPredicateAst::PlayerHasNoOpponentWithMoreLifeThan {
-                    player: crate::PlayerAst::You,
-                }),
+                super::super::model::ast::PredicateAst::ValueComparison {
+                    left: crate::effect::Value::LifeTotal(crate::target::PlayerFilter::You),
+                    operator: crate::effect::ValueComparisonOperator::Equal,
+                    right: crate::effect::Value::MaximumLifeTotal(crate::target::PlayerFilter::Any),
+                },
             ..
         } if matches!(*trigger, super::super::model::ast::TriggerSpec::ThisAttacks)
     ));

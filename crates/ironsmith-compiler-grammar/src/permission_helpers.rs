@@ -1132,16 +1132,23 @@ pub(crate) fn parse_graveyard_cast_additional_cost_tokens(
             count,
             card_types,
             other,
+            and_or,
         } => CompilerCost::ExileChosen {
             count_value: None,
             count: crate::cards::builders::ChoiceCount::exactly(count as usize),
-            filter: ObjectFilter::from(ironsmith_core::filter_model::ObjectFilterFields {
-                zone: Some(Zone::Graveyard),
-                owner: Some(PlayerFilter::You),
-                card_types,
-                other,
-                ..ironsmith_core::filter_model::ObjectFilterFields::from(ObjectFilter::default())
-            }),
+            filter: {
+                let mut filter = ObjectFilter::from(ironsmith_core::filter_model::ObjectFilterFields {
+                    zone: Some(Zone::Graveyard),
+                    owner: Some(PlayerFilter::You),
+                    card_types,
+                    other,
+                    ..ironsmith_core::filter_model::ObjectFilterFields::from(ObjectFilter::default())
+                });
+                if and_or {
+                    filter.set_union_connective(crate::filter::ObjectFilterUnionConnective::AndOr);
+                }
+                filter
+            },
             top_only: false,
             turn_face_up: false,
             binding: None,

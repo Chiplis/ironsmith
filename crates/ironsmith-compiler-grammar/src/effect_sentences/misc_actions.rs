@@ -781,6 +781,15 @@ pub fn parse_get(
             })
             .or_else(|| parse_value(tokens).map(|(value, _)| value))
             .unwrap_or(Value::Fixed(energy_count as i32));
+        // "you get {E} for each creature you control" (Aetherwind Basker):
+        // the count keeps its authored "for each" frame.
+        let count = if matches!(count, Value::Count(_))
+            && grammar::find_prefix(tokens, || grammar::phrase(&["for", "each"])).is_some()
+        {
+            count.with_surface_hint(ironsmith_core::ValueSurfaceHint::ForEach)
+        } else {
+            count
+        };
         // "an amount of {E} equal to ...": the counted quantity's frame.
         if let [an, amount, of, symbol, ..] = tokens
             && an.is_word("an")

@@ -414,7 +414,7 @@ export const ui = {
   "Card art unavailable": "Card art unavailable",
   " ({0} main{1})": " ({0} main{1})",
   " (current)": " (current)",
-  " (must attack)": " (must attack)",
+  " (attack requirement)": " (attack requirement)",
   " (not configured)": " (not configured)",
   " (stop set)": " (stop set)",
   " • compiling": " • compiling",

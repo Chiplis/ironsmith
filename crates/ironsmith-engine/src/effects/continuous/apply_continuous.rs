@@ -1580,11 +1580,8 @@ fn acquire_continuous_action(
             )
         )
     }) {
-        let lives = game
-            .players
-            .iter()
-            .filter(|player| player.is_in_game())
-            .map(|player| player.life)
+        let lives = game.players_in_source_range(ctx.controller, Some(ctx.source))
+            .map(|player| player.life_for_rules())
             .collect::<Vec<_>>();
         let tied = |extreme: Option<i32>| {
             extreme.is_some_and(|life| lives.iter().filter(|l| **l == life).count() > 1)

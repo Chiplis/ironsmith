@@ -346,6 +346,12 @@ pub fn parse_object_filter_with_grammar_entrypoint(
             filter.color_count = Some(crate::filter::Comparison::Equal(count as i32));
         } else if count == 1 {
             filter.colors = Some(crate::color::Color::ALL.into_iter().collect());
+            // "permanent that's one or more colors" keeps its relative
+            // clause; "creatures of one or more colors" does not.
+            let relative = tokens[head_tokens.len()..].first().is_some_and(|token| {
+                token.is_word("that") || token.is_word("that's") || token.is_word("thats")
+            });
+            filter.set_relative_one_or_more_colors_surface(relative);
         } else {
             filter.color_count = Some(crate::filter::Comparison::GreaterThanOrEqual(count as i32));
         }

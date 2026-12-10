@@ -978,9 +978,11 @@ if filter.zone == Some(Zone::Hand)
             let leaf = (!another_player_acts())
                 .then(|| leading_controller_consequence_leaf(&sequence.effects))
                 .flatten();
-            let body = with_implied_controller_clause(leaf, || {
-                describe_effect_list(&sequence.effects)
-            });
+            let body = {
+                let _new_sentence =
+                    ironsmith_core::filter_model::SourceDamageSubjectScope::for_new_sentence();
+                with_implied_controller_clause(leaf, || describe_effect_list(&sequence.effects))
+            };
             let body = body.trim().trim_end_matches('.');
             if body.is_empty() {
                 return String::new();
@@ -1091,7 +1093,7 @@ if filter.zone == Some(Zone::Hand)
             let second = second.trim().trim_end_matches('.');
             let second = second
                 .strip_prefix("Deal ")
-                .map(|rest| format!("this spell deals {rest}"))
+                .map(|rest| format!("{} deals {rest}", crate::compiled_text::render_effects::self_deals_subject("this spell")))
                 .unwrap_or_else(|| lowercase_first(second));
             let third = lowercase_first(describe_effect(draw).trim().trim_end_matches('.'));
             let third = if third.starts_with("draw ") {
@@ -1894,6 +1896,18 @@ if filter.zone == Some(Zone::Hand)
         if exiled_this_way_suspend_grant_base(effect).is_some() {
             return "Each card exiled this way that doesn't have suspend gains suspend".to_string();
         }
+        // "... until they reveal a creature card. Put that card onto the
+        // battlefield under your control." (Curse of Unbinding): the loop over
+        // a consult's single matched card names that card, not a collection.
+        if crate::cards::is_sentence_helper_tag(for_each_tagged.tag.as_str(), "consult_match")
+            && !is_plural_reference_tag(&for_each_tagged.tag)
+            && let [moved] = for_each_tagged.effects.as_slice()
+            && let Some(move_to_zone) = moved.downcast_ref::<crate::effects::MoveToZoneEffect>()
+            && move_to_zone.zone == Zone::Battlefield
+            && matches!(move_to_zone.target, ChooseSpec::Iterated)
+        {
+            return describe_effect(moved);
+        }
         // "For each of those permanents, choose a different opponent. Each
         // opponent gains control of the permanent for which they were
         // chosen." (Dack Fayden, Helping Hand): the per-object choice
@@ -2159,6 +2173,27 @@ if filter.zone == Some(Zone::Hand)
             && shuffle.target_spec.is_none()
         {
             return "The owners of those cards shuffle them into their libraries".to_string();
+        }
+        // One searched card: the loop has a single iterand, so its body is
+        // the plain instruction coordinated with the search, whose subject
+        // it shares ("you may search ... for a Shrine card and put it onto
+        // the battlefield").
+        if let Some(searcher) = single_card_search_chooser(&for_each_tagged.tag) {
+            let body = for_each_tagged
+                .effects
+                .iter()
+                .map(|effect| {
+                    match effect.downcast_ref::<crate::effects::MoveToZoneEffect>() {
+                        Some(moved) if moved.actor_surface.as_ref() == Some(&searcher) => {
+                            let mut shared = moved.clone();
+                            shared.actor_surface = None;
+                            Effect::new(shared)
+                        }
+                        _ => effect.clone(),
+                    }
+                })
+                .collect::<Vec<_>>();
+            return describe_effect_list(&body);
         }
         let subject = if tag == crate::tag::SURVEIL_KEPT_ON_TOP_TAG {
             "For each card you put on top of your library".to_string()
@@ -3034,9 +3069,9 @@ if filter.zone == Some(Zone::Hand)
             let player_filter_text = describe_for_each_player_filter(&for_players.filter);
             let each_player = strip_leading_article(&player_filter_text);
             let subject = if damage.amount.has_surface_hint(ValueSurfaceHint::Difference) {
-                "Deal"
+                crate::compiled_text::render_effects::deal_lead()
             } else {
-                "This deals"
+                format!("{} deals", crate::compiled_text::render_effects::self_deals_subject("This"))
             };
             return format!(
                 "{subject} damage to each {each_player} who {relative} equal to the difference"
@@ -3342,11 +3377,11 @@ if filter.zone == Some(Zone::Hand)
                     .has_surface_hint(ValueSurfaceHint::Difference)
                 {
                     return format!(
-                        "Deal damage to each {each_player} who {relative} equal to the difference"
+                        "{} damage to each {each_player} who {relative} equal to the difference", crate::compiled_text::render_effects::deal_lead()
                     );
                 }
                 let amount_text = describe_value(&damage.amount);
-                return format!("Deal {amount_text} damage to each {each_player} who {relative}");
+                return format!("{} {amount_text} damage to each {each_player} who {relative}", crate::compiled_text::render_effects::deal_lead());
             }
             // "each player who controls fewer lands than ... searches their
             // library for ..., puts those cards onto the battlefield tapped,
@@ -3443,7 +3478,7 @@ if filter.zone == Some(Zone::Hand)
                         "{} deals {amount} to each other opponent",
                         capitalize_first(&describe_choose_spec(source))
                     ),
-                    None => format!("Deal {amount} to each other opponent"),
+                    None => format!("{} {amount} to each other opponent", crate::compiled_text::render_effects::deal_lead()),
                 };
                 if let Some(where_x) = where_x {
                     text.push_str(&format!(", where X is {where_x}"));
@@ -4784,18 +4819,36 @@ if filter.zone == Some(Zone::Hand)
                     }
                 } else if is_source_damaged_death_graveyard_card_spec(&move_to_zone.target) {
                     "that card".to_string()
+                } else if matches!(move_to_zone.target, ChooseSpec::Iterated)
+                    && let Some(
+                        surface @ (ironsmith_core::SearchResultReferenceSurface::ThatCard
+                        | ironsmith_core::SearchResultReferenceSurface::TheCard),
+                    ) = move_to_zone.target_reference_surface
+                {
+                    surface.as_str().to_string()
                 } else {
                     target
                 };
                 let owner_control_suffix = if choose_spec_allows_multiple(&move_to_zone.target)
                     || matches!(move_to_zone.target.base(), ChooseSpec::Tagged(tag) if is_plural_reference_tag(tag))
                 {
-                    " under their owners' control"
+                    // Returned one by one ("each of them"), each card enters
+                    // under its own owner's control.
+                    if entry_counters_return_each_of_them(
+                        &move_to_zone.enters_with_counters,
+                    ) {
+                        " under its owner's control"
+                    } else {
+                        " under their owners' control"
+                    }
                 } else {
                     match target.to_ascii_lowercase().as_str() {
                         "him" | "himself" => " under his owner's control",
                         "her" | "herself" => " under her owner's control",
                         "them" | "themselves" => " under their owner's control",
+                        _ if crate::compiled_text::returned_set_is_plural() => {
+                            " under their owner's control"
+                        }
                         _ => " under its owner's control",
                     }
                 };
@@ -5346,9 +5399,14 @@ if filter.zone == Some(Zone::Hand)
             };
             let face_down_suffix = if exile_until.face_down { " face down" } else { "" };
             return format!(
-                "Exile {target}{face_down_suffix}. Return {return_object} to the battlefield {owner_control} when this permanent leaves the battlefield"
+                "Exile {target}{face_down_suffix}. Return {return_object} to the battlefield {owner_control} when {} leaves the battlefield",
+                crate::compiled_text::source_bound_reference("this permanent")
             );
         }
+        let source_leaves = format!(
+            "until {} leaves the battlefield",
+            crate::compiled_text::source_bound_reference("this permanent")
+        );
         let duration = match exile_until.duration {
             crate::effects::ExileUntilDuration::SourceLeavesBattlefield => {
                 if let Some(watcher) = &exile_until.leave_watcher {
@@ -5363,14 +5421,9 @@ if filter.zone == Some(Zone::Hand)
                         describe_choose_spec(watcher)
                     );
                 }
-                "until this permanent leaves the battlefield"
+                source_leaves.as_str()
             }
-            crate::effects::ExileUntilDuration::OpponentBecomesMonarch => {
-                "until an opponent becomes the monarch"
-            }
-            crate::effects::ExileUntilDuration::NextEndStep => "until the next end step",
-            crate::effects::ExileUntilDuration::EndOfCombat => "until end of combat",
-            crate::effects::ExileUntilDuration::SourceLeavesStackOrBattlefield => "until this spell leaves the stack without entering the battlefield or the permanent it becomes leaves the battlefield",
+            duration => exile_until_duration_phrase(duration),
         };
         let face_down_suffix = if exile_until.face_down {
             " face down"
@@ -5400,12 +5453,13 @@ if filter.zone == Some(Zone::Hand)
             .as_str()
             .starts_with("created_")
         {
-            return "Exile that token when this permanent leaves the battlefield".to_string();
+            return format!("Exile that token when {} leaves the battlefield", crate::compiled_text::source_bound_reference("this permanent"));
         }
         let tagged = ChooseSpec::Tagged(exile_when_source_leaves.tag.clone());
         return format!(
-            "Exile {} when this permanent leaves the battlefield",
-            describe_choose_spec(&tagged)
+            "Exile {} when {} leaves the battlefield",
+            describe_choose_spec(&tagged),
+            crate::compiled_text::source_bound_reference("this permanent")
         );
     }
     if let Some(destroy) = effect.downcast_ref::<crate::effects::DestroyNoRegenerationEffect>() {
@@ -5430,13 +5484,19 @@ if filter.zone == Some(Zone::Hand)
             group_tail.as_str()
         } else if destroy.creature_destroyed_this_way_surface {
             "A creature destroyed this way can't be regenerated"
-        } else if choose_spec_allows_multiple(&destroy.spec) {
+        } else if choose_spec_allows_multiple(&destroy.spec)
+            || coordinated_plural_action_subject()
+        {
             "They can't be regenerated"
         } else if destroy.definite_noun_rider_surface {
             "The creature can't be regenerated"
         } else {
             "It can't be regenerated"
         };
+        if destroy.coordinated_rider_surface && tail == "It can't be regenerated" {
+            // "destroy target Knight and it can't be regenerated".
+            return format!("{base} and it can't be regenerated");
+        }
         return format!("{base}. {tail}");
     }
     if let Some(destroy) = effect.downcast_ref::<crate::effects::DestroyEffect>() {
@@ -5481,7 +5541,9 @@ if filter.zone == Some(Zone::Hand)
             && (filter.card_types.is_empty()
                 || card_types_are_permanent_card_types(&filter.card_types))
             && filter.excluded_card_types.len() + filter.excluded_subtypes.len() >= 2
-            && (!filter.excluded_subtypes.is_empty() || filter.excluded_card_types.len() >= 3)
+            && (!filter.excluded_subtypes.is_empty()
+                || filter.excluded_card_types.len() >= 3
+                || filter.has_except_for_exclusions_surface())
         {
             let mut remainder = filter.clone();
             remainder.card_types.clear();
@@ -5752,8 +5814,33 @@ if filter.zone == Some(Zone::Hand)
             }
             let has_explicit_source_surface =
                 with_source.source.source_reference_surface().is_some();
-            let mut subject = describe_choose_spec(&with_source.source);
-            if subject == "this source" {
+            let mut subject = {
+                // The damage-source subject keeps its generic self-reference.
+                let _generic = ironsmith_core::filter_model::SourceSelfReferenceScope::suspend_card_name();
+                describe_choose_spec(&with_source.source)
+            };
+            // The resolving spell's own damage names the spell.
+            if matches!(with_source.source.base(), ChooseSpec::Source)
+                && matches!(
+            with_source.source.source_reference_surface(),
+            Some(ironsmith_core::SourceReferenceSurface::ThisPermanentType(noun)) if noun != "it"
+        )
+                && let Some(name) = ironsmith_core::filter_model::spell_self_name()
+            {
+                subject = name.to_string();
+            } else if subject == "this source"
+                && let Some(name) = ironsmith_core::filter_model::spell_self_name()
+            {
+                // A resolving spell's unsurfaced self-source: a sentence of
+                // its own names the spell ("Sacrifice a creature. Grab the
+                // Reins deals ..."); a continuing clause uses the pronoun
+                // ("If this spell was kicked, it deals 2 damage ...").
+                subject = if crate::compiled_text::render_effects::opens_sentence(effect) {
+                    name.to_string()
+                } else {
+                    "it".to_string()
+                };
+            } else if subject == "this source" {
                 subject = "this creature".to_string();
             } else if subject == "it" && !has_explicit_source_surface {
                 // The demonstrative names what the source's declaration
@@ -5862,7 +5949,8 @@ if filter.zone == Some(Zone::Hand)
                     "power"
                 };
                 return format!(
-                    "This spell deals damage equal to the exiled card's {stat} to {target}"
+                    "{} deals damage equal to the exiled card's {stat} to {target}",
+                    crate::compiled_text::render_effects::self_deals_subject("This spell")
                 );
             }
 
@@ -5878,7 +5966,8 @@ if filter.zone == Some(Zone::Hand)
                     "power"
                 };
                 return format!(
-                    "This spell deals damage equal to the exiled card's {stat} to {target}"
+                    "{} deals damage equal to the exiled card's {stat} to {target}",
+                    crate::compiled_text::render_effects::self_deals_subject("This spell")
                 );
             }
 
@@ -5933,7 +6022,7 @@ if filter.zone == Some(Zone::Hand)
                         if tag.as_str().starts_with("tap_cost_"))
                 {
                     return format!(
-                        "Deal damage equal to {} to {target}",
+                        "{} damage equal to {} to {target}", crate::compiled_text::render_effects::deal_lead(),
                         describe_value(&deal_damage.amount)
                     );
                 }
@@ -5961,6 +6050,15 @@ if filter.zone == Some(Zone::Hand)
                 } else {
                     "deals"
                 };
+                // "equal to the power of the chosen creature or card" (Close
+                // Encounter): a named reference keeps its noun phrase.
+                if let Value::PowerOf(measured) | Value::ToughnessOf(measured) = &deal_damage.amount
+                    && let Some(phrase) = crate::compiled_text::named_reference_phrase(measured)
+                {
+                    return format!(
+                        "{subject} {verb} damage equal to the {stat} of {phrase} to {target}"
+                    );
+                }
                 return format!("{subject} {verb} damage equal to its {stat} to {target}");
             }
 
@@ -6118,7 +6216,10 @@ if filter.zone == Some(Zone::Hand)
             None => target,
         };
         let (amount, where_x) = describe_damage_amount_clause(&damage.amount);
-        let mut text = format!("This deals {amount} to {target}");
+        let mut text = format!(
+            "{} {amount} to {target}",
+            crate::compiled_text::render_effects::deal_lead_or("This deals")
+        );
         if let Some(where_x) = where_x {
             text.push_str(&format!(", where X is {where_x}"));
         }
@@ -6210,20 +6311,22 @@ if filter.zone == Some(Zone::Hand)
                 .has_surface_hint(ironsmith_core::ValueSurfaceHint::WhereXIs)
             {
                 return format!(
-                    "This deals X damage to {recipients}, where X is {}",
+                    "{} deals X damage to {recipients}, where X is {}",
+                    crate::compiled_text::render_effects::self_deals_subject("This"),
                     describe_value(&damage.amount)
                 );
             }
-            return format!("This deals damage to {recipients} equal to {}", describe_value(&damage.amount));
+            return format!("{} deals damage to {recipients} equal to {}", crate::compiled_text::render_effects::self_deals_subject("This"), describe_value(&damage.amount));
         }
         let (amount, where_x) = describe_damage_amount_clause(&damage.amount);
-        let mut text = format!("This deals {amount} to {recipients}");
+        let mut text = format!("{} deals {amount} to {recipients}", crate::compiled_text::render_effects::self_deals_subject("This"));
         if let Some(where_x) = where_x {
             text.push_str(&format!(", where X is {where_x}"));
         }
         return text;
     }
     if let Some(deal_damage) = effect.downcast_ref::<crate::effects::DealDamageEffect>() {
+        let deal = crate::compiled_text::render_effects::deal_lead();
         if let Some(redirect) = &deal_damage.excess_to_controller {
             let mut plain = deal_damage.clone();
             plain.excess_to_controller = None;
@@ -6249,7 +6352,10 @@ if filter.zone == Some(Zone::Hand)
         }
         if matches!(deal_damage.target.base(), ChooseSpec::Source) {
             let (amount, where_x) = describe_damage_amount_clause(&deal_damage.amount);
-            let mut text = format!("This creature deals {amount} to itself");
+            let mut text = format!(
+                "{} {amount} to itself",
+                crate::compiled_text::render_effects::deal_lead_or("This creature deals")
+            );
             if let Some(where_x) = where_x {
                 text.push_str(&format!(", where X is {where_x}"));
             }
@@ -6272,7 +6378,7 @@ if filter.zone == Some(Zone::Hand)
                     "power"
                 };
                 return format!(
-                    "Deal damage equal to the exiled card's {stat} to {}",
+                    "{deal} damage equal to the exiled card's {stat} to {}",
                     describe_damage_target(&deal_damage.target)
                 );
             }
@@ -6294,12 +6400,25 @@ if filter.zone == Some(Zone::Hand)
                 };
                 let amount_text = describe_dynamic_counter_basis(source, stat);
                 return format!(
-                    "Deal damage equal to {amount_text} to {}",
+                    "{deal} damage equal to {amount_text} to {}",
                     describe_damage_target(&deal_damage.target)
                 );
             }
-            let mut subject = describe_choose_spec(source);
-            if subject == "this source" {
+            let mut subject = {
+                // The damage-source subject keeps its generic self-reference.
+                let _generic = ironsmith_core::filter_model::SourceSelfReferenceScope::suspend_card_name();
+                describe_choose_spec(source)
+            };
+            // The resolving spell's own damage names the spell.
+            if matches!(source.base(), ChooseSpec::Source)
+                && matches!(
+            source.source_reference_surface(),
+            Some(ironsmith_core::SourceReferenceSurface::ThisPermanentType(noun)) if noun != "it"
+        )
+                && let Some(name) = ironsmith_core::filter_model::spell_self_name()
+            {
+                subject = name.to_string();
+            } else if subject == "this source" {
                 subject = "this creature".to_string();
             } else if subject == "it" {
                 subject = "that creature".to_string();
@@ -6361,7 +6480,7 @@ if filter.zone == Some(Zone::Hand)
                 }
             };
             return format!(
-                "Deal damage equal to {} to {}",
+                "{deal} damage equal to {} to {}",
                 amount_text,
                 describe_damage_target(&deal_damage.target)
             );
@@ -6386,7 +6505,7 @@ if filter.zone == Some(Zone::Hand)
                     format!("{offset} plus the mana value of {described}")
                 };
                 return format!(
-                    "Deal damage equal to {} to {}",
+                    "{deal} damage equal to {} to {}",
                     amount_text,
                     describe_damage_target(&deal_damage.target)
                 );
@@ -6414,7 +6533,7 @@ if filter.zone == Some(Zone::Hand)
             )
         {
             return format!(
-                "Deal damage to {} equal to the number of {basis}",
+                "{deal} damage to {} equal to the number of {basis}",
                 describe_damage_target(&deal_damage.target)
             );
         }
@@ -6428,19 +6547,19 @@ if filter.zone == Some(Zone::Hand)
             )
         {
             return format!(
-                "Deal 1 damage to {} for each {basis}",
+                "{deal} 1 damage to {} for each {basis}",
                 describe_damage_target(&deal_damage.target)
             );
         }
         if let Some((per_object, basis)) = describe_damage_for_each_amount(&deal_damage.amount) {
             return format!(
-                "Deal {per_object} damage to {} for each {basis}",
+                "{deal} {per_object} damage to {} for each {basis}",
                 describe_damage_target(&deal_damage.target)
             );
         }
         if let Some((amount, where_x)) = describe_where_x_offset_value(&deal_damage.amount) {
             return format!(
-                "Deal {amount} damage to {}, where X is {where_x}",
+                "{deal} {amount} damage to {}, where X is {where_x}",
                 describe_damage_target(&deal_damage.target)
             );
         }
@@ -6448,7 +6567,7 @@ if filter.zone == Some(Zone::Hand)
             describe_damage_amount_with_revealed_count_where_x(&deal_damage.amount)
         {
             return format!(
-                "Deal {amount_text} damage to {}, where X is {where_x}",
+                "{deal} {amount_text} damage to {}, where X is {where_x}",
                 describe_damage_target(&deal_damage.target)
             );
         }
@@ -6462,7 +6581,7 @@ if filter.zone == Some(Zone::Hand)
         }
         if let Some(where_x) = describe_where_x_basis(&deal_damage.amount) {
             return format!(
-                "Deal X damage to {}, where X is {where_x}",
+                "{deal} X damage to {}, where X is {where_x}",
                 describe_damage_target(&deal_damage.target)
             );
         }
@@ -6476,25 +6595,25 @@ if filter.zone == Some(Zone::Hand)
             let (amount, _) = describe_damage_amount_clause(&deal_damage.amount);
             let tail = amount.strip_prefix("damage ").unwrap_or(&amount);
             return format!(
-                "Deal damage to {} {tail}",
+                "{deal} damage to {} {tail}",
                 describe_damage_target(&deal_damage.target)
             );
         }
         if let Some(x) = paid_x_backref(&deal_damage.amount) {
             return format!(
-                "Deal {x} damage to {}",
+                "{deal} {x} damage to {}",
                 describe_damage_target(&deal_damage.target)
             );
         }
         if is_effect_count_reference(&deal_damage.amount, None) {
             return format!(
-                "Deal that much damage to {}",
+                "{deal} that much damage to {}",
                 describe_damage_target(&deal_damage.target)
             );
         }
         if matches!(deal_damage.amount.unhinted(), Value::XTimes(2)) {
             return format!(
-                "Deal twice X damage to {}",
+                "{deal} twice X damage to {}",
                 describe_damage_target(&deal_damage.target)
             );
         }
@@ -6505,7 +6624,7 @@ if filter.zone == Some(Zone::Hand)
             && is_effect_count_reference(inner, None)
         {
             return format!(
-                "Deal twice that much damage to {}",
+                "{deal} twice that much damage to {}",
                 describe_damage_target(&deal_damage.target)
             );
         }
@@ -6530,18 +6649,20 @@ if filter.zone == Some(Zone::Hand)
                     | PlayerFilter::AliasedOwnerOf(_)
                     | PlayerFilter::ControllerOf(_)
                     | PlayerFilter::AliasedControllerOf(_)
+                    | PlayerFilter::IteratedPlayer
             )
         {
-            return format!("Deal {} damage to them", describe_value(&deal_damage.amount));
+            return format!("{deal} {} damage to them", describe_value(&deal_damage.amount));
         }
         return format!(
-            "Deal {} damage to {}",
+            "{deal} {} damage to {}",
             describe_value(&deal_damage.amount),
             describe_damage_target(&deal_damage.target)
         );
     }
     if let Some(distributed) = effect.downcast_ref::<crate::effects::DealDistributedDamageEffect>()
     {
+        let deal = crate::compiled_text::render_effects::deal_lead();
         if distributed.distribution
             == crate::effects::DamageDistributionMode::EvenRoundedDown
         {
@@ -6549,7 +6670,7 @@ if filter.zone == Some(Zone::Hand)
             let target = describe_distributed_damage_target(&distributed.target);
             if matches!(distributed.source.base(), ChooseSpec::Source) {
                 return format!(
-                    "Deal {amount} damage divided evenly, rounded down, among {target}"
+                    "{deal} {amount} damage divided evenly, rounded down, among {target}"
                 );
             }
             return format!(
@@ -6646,31 +6767,31 @@ if filter.zone == Some(Zone::Hand)
                 )
             {
                 return format!(
-                    "Deal damage equal to its power divided as you choose among {}",
+                    "{deal} damage equal to its power divided as you choose among {}",
                     describe_distributed_damage_target(&distributed.target)
                 );
             }
             let provenance = describe_distributed_damage_amount(&distributed.amount);
             if provenance == "that Equipment's mana value" {
                 return format!(
-                    "Deal damage equal to {provenance} divided as you choose among {}",
+                    "{deal} damage equal to {provenance} divided as you choose among {}",
                     describe_distributed_damage_target(&distributed.target)
                 );
             }
             return format!(
-                "Deal X damage divided as you choose among {}, where X is {where_x}",
+                "{deal} X damage divided as you choose among {}, where X is {where_x}",
                 describe_distributed_damage_target(&distributed.target)
             );
         }
         let amount = describe_distributed_damage_amount(&distributed.amount);
         if amount.contains("mana value") {
             return format!(
-                "Deal damage equal to {amount} divided as you choose among {}",
+                "{deal} damage equal to {amount} divided as you choose among {}",
                 describe_distributed_damage_target(&distributed.target)
             );
         }
         return format!(
-            "Deal {} damage divided as you choose among {}",
+            "{deal} {} damage divided as you choose among {}",
             amount,
             describe_distributed_damage_target(&distributed.target)
         );
@@ -6778,10 +6899,17 @@ if filter.zone == Some(Zone::Hand)
         {
             return compact;
         }
+        // A choice between actions names its payer in full ("unless that
+        // player sacrifices a nonland permanent of their choice or discards a
+        // card", Torment of Hailfire).
+        let action_alternatives = matches!(
+            unless_pays.cost.kind(),
+            ironsmith_core::TotalCostKind::OneOf(_)
+        );
         let payer = match unless_pays.player {
             PlayerFilter::Any => "any player".to_string(),
             PlayerFilter::Opponent => "any opponent".to_string(),
-            PlayerFilter::IteratedPlayer => iterated_player_subject_name()
+            PlayerFilter::IteratedPlayer if !action_alternatives => iterated_player_subject_name()
                 .unwrap_or_else(|| describe_player_filter(&unless_pays.player)),
             _ => describe_player_filter(&unless_pays.player),
         };
@@ -6830,7 +6958,7 @@ if filter.zone == Some(Zone::Hand)
             } else {
                 return None;
             };
-            let verb = if payer == "you" { base } else { third_person };
+            let verb = player_verb(&payer, base, third_person);
             Some(format!("{verb} {rest}"))
         };
         if let ironsmith_core::TotalCostKind::OneOf(branches) = unless_pays.cost.kind() {
@@ -6897,17 +7025,19 @@ if filter.zone == Some(Zone::Hand)
             {
                 return format!("Counter that {noun} unless its controller pays {payment_text}");
             }
+            let countered = if counter.that_spell_surface
+                && matches!(counter.target.base(), ChooseSpec::Tagged(_))
+            {
+                "that spell".to_string()
+            } else {
+                describe_choose_spec(&counter.target)
+            };
             if let Some(action_text) = action_payment_text(&payment_text) {
-                return format!(
-                    "Counter {} unless {} {}",
-                    describe_choose_spec(&counter.target),
-                    payer,
-                    action_text
-                );
+                return format!("Counter {countered} unless {payer} {action_text}");
             }
             return format!(
                 "Counter {} unless {} {} {}",
-                describe_choose_spec(&counter.target),
+                countered,
                 payer,
                 pay_verb,
                 payment_text
@@ -7042,8 +7172,20 @@ if filter.zone == Some(Zone::Hand)
                 inner_text, player, first_choice, second_choice
             );
         }
-        let alt_text = describe_effect_list(&unless_action.alternative);
-        let player = describe_player_filter(&unless_action.player);
+        // "each opponent loses 3 life unless they discard a card" (Court of
+        // Ambition): the alternative's actor is the loop's clause subject.
+        let describe_alternative = || {
+            (
+                describe_effect_list(&unless_action.alternative),
+                describe_player_filter(&unless_action.player),
+            )
+        };
+        let (alt_text, player) = match iterated_player_subject_name() {
+            Some(subject) if unless_action.player == PlayerFilter::IteratedPlayer => {
+                with_iterated_player_names(&subject, &subject, describe_alternative)
+            }
+            _ => describe_alternative(),
+        };
         if inner_text.contains("to that player")
             && alt_text.contains("sacrifices a creature")
             && alt_text.starts_with("target player")
@@ -7582,8 +7724,11 @@ if filter.zone == Some(Zone::Hand)
         if matches!(return_to_battlefield.target.unhinted(), ChooseSpec::Source) {
             // An exile-functional source returns from exile (Darigaaz
             // Reincarnated), not from the graveyard.
+            // The ability's condition already named the graveyard (Nether
+            // Spirit).
             let origin = if super::single_effects_early::RENDERING_EXILE_FUNCTIONAL_ABILITY
                 .with(std::cell::Cell::get)
+                || crate::compiled_text::render_effects::graveyard_named_by_condition()
             {
                 ""
             } else {
@@ -8540,7 +8685,8 @@ if filter.zone == Some(Zone::Hand)
             );
         }
         return format!(
-            "Add {}{}",
+            "{} {}{}",
+            crate::compiled_text::normalize_common::your_mana_lead(),
             if mana.is_empty() { "{0}" } else { &mana },
             describe_add_mana_destination_suffix(&add_mana.player)
         );
@@ -9082,7 +9228,8 @@ if filter.zone == Some(Zone::Hand)
     }
     if let Some(attach) = effect.downcast_ref::<crate::effects::AttachToEffect>() {
         return format!(
-            "Attach this source to {}",
+            "Attach {} to {}",
+            crate::compiled_text::source_bound_reference("this source"),
             describe_choose_spec(&attach.target)
         );
     }
@@ -9091,7 +9238,8 @@ if filter.zone == Some(Zone::Hand)
             return "Unattach this source".to_string();
         }
         return format!(
-            "Attach this source to {}",
+            "Attach {} to {}",
+            crate::compiled_text::source_bound_reference("this source"),
             describe_choose_spec(&reconfigure.target)
         );
     }
@@ -9105,7 +9253,7 @@ if filter.zone == Some(Zone::Hand)
         if attach.objects == ChooseSpec::Source
             && matches!(&attach.target, ChooseSpec::Tagged(tag) if tag.as_str().starts_with("amassed_"))
         {
-            return "Attach this source to the amassed Army".to_string();
+            return format!("Attach {} to the amassed Army", crate::compiled_text::source_bound_reference("this source"));
         }
         let target = describe_choose_spec(&attach.target);
         let target = if attach.individual_targets {
@@ -9118,11 +9266,12 @@ if filter.zone == Some(Zone::Hand)
                 .unwrap_or(&target)
                 .to_string()
         };
-        return format!(
-            "Attach {} to {}",
-            describe_attach_objects_spec(&attach.objects),
-            target
-        );
+        let objects = if attach.objects == ChooseSpec::Source {
+            crate::compiled_text::source_bound_this_src()
+        } else {
+            describe_attach_objects_spec(&attach.objects)
+        };
+        return format!("Attach {objects} to {target}");
     }
     if let Some(unattach) = effect.downcast_ref::<crate::effects::UnattachObjectsEffect>() {
         if let Some(text) = describe_unattach_all_equipment_from_tagged(&unattach.objects) {
@@ -9157,7 +9306,10 @@ if filter.zone == Some(Zone::Hand)
                         _ => None,
                     };
                     let subject = match tag.as_str() {
-                        "enchanted" => "Enchanted permanent's controller".to_string(),
+                        "enchanted" => format!(
+                            "{}'s controller",
+                            capitalize_first(&ironsmith_core::filter_model::enchanted_object_reference("permanent"))
+                        ),
                         "equipped" => "Equipped creature's controller".to_string(),
                         _ => authored.unwrap_or_else(|| "Its controller".to_string()),
                     };
@@ -9364,6 +9516,9 @@ if filter.zone == Some(Zone::Hand)
                         "Return {target_text} from {from_text}{history_clause} to {to_text}"
                     );
                 }
+            }
+            if owner.is_none() && return_spans_every_graveyard() {
+                return format!("Return {target_text} in graveyards to {to_text}");
             }
             return format!("Return {target_text} from {from_text} to {to_text}");
         }
@@ -9866,6 +10021,14 @@ if filter.zone == Some(Zone::Hand)
             {
                 "into your hand".to_string()
             }
+            // "that player ... searches their library for a card, puts it
+            // into their hand" (Mornsong Aria): the iterated player searches
+            // and keeps the card.
+            Zone::Hand if search_library.player == PlayerFilter::IteratedPlayer
+                && search_library.chooser == PlayerFilter::IteratedPlayer =>
+            {
+                "into their hand".to_string()
+            }
             Zone::Hand => "into hand".to_string(),
             Zone::Battlefield => "onto the battlefield".to_string(),
             Zone::Library => format!("{} of library", library_position()),
@@ -9948,27 +10111,15 @@ if filter.zone == Some(Zone::Hand)
             } else {
                 ("reveal", "put", "shuffle")
             };
-            let mut rendered = format!(
+            // A devotion bound's reminder belongs after the whole ability,
+            // not inside this clause; the ability renderer appends it.
+            return format!(
                 "{search_prefix} for {filter_desc}, {} it, {} it {destination}, {}{}",
                 verbs.0,
                 verbs.1,
                 search_shuffle_connective(),
                 verbs.2
             );
-            if let Some(crate::filter::Comparison::LessThanOrEqualExpr(limit)) =
-                &search_library.filter.mana_value
-                && let Value::Devotion {
-                    player: PlayerFilter::You,
-                    color,
-                } = limit.unhinted()
-            {
-                rendered.push_str(&format!(
-                    ". (Each {} in the mana costs of permanents you control counts toward your devotion to {}.)",
-                    describe_mana_symbol(ManaSymbol::from_color(*color)),
-                    color.name()
-                ));
-            }
-            return rendered;
         }
         let verbs = if chooser_searches_own_library {
             ("puts", "shuffles")
@@ -10323,8 +10474,9 @@ if filter.zone == Some(Zone::Hand)
             let mut subject_filter = grant_all.filter.clone();
             subject_filter.set_set_quantifier_surface(None);
             let subject = pluralize_noun_phrase(&subject_filter.description());
+            let this_turn = if crate::compiled_text::turn_duration_is_shared() { "" } else { " this turn" };
             return format!(
-                "{subject} can attack this turn as though they didn't have defender"
+                "{subject} can attack{this_turn} as though they didn't have defender"
             );
         }
         if let Some(text) = describe_attack_block_if_able_grant(
@@ -10408,8 +10560,9 @@ if filter.zone == Some(Zone::Hand)
             } else {
                 "it"
             };
+            let this_turn = if crate::compiled_text::turn_duration_is_shared() { "" } else { " this turn" };
             return format!(
-                "{target} can attack this turn as though {pronoun} didn't have defender"
+                "{target} can attack{this_turn} as though {pronoun} didn't have defender"
             );
         }
         if let Some(text) = describe_attack_block_if_able_grant(
@@ -10629,8 +10782,14 @@ if filter.zone == Some(Zone::Hand)
         } else {
             "gets"
         };
-        let each_text = describe_create_for_each_count(&modify_pt_each.count)
-            .unwrap_or_else(|| describe_value(&modify_pt_each.count));
+        // "for each of its colors": the count reads the pumped object.
+        let each_text = match modify_pt_each.count.unhinted() {
+            Value::ColorsOf(spec) if **spec == modify_pt_each.target => {
+                "of its colors".to_string()
+            }
+            _ => describe_create_for_each_count(&modify_pt_each.count)
+                .unwrap_or_else(|| describe_value(&modify_pt_each.count)),
+        };
         let additional = if value_has_surface_hint(
             &modify_pt_each.count,
             ValueSurfaceHint::AdditionalPowerToughnessModifier,
@@ -12298,10 +12457,11 @@ if filter.zone == Some(Zone::Hand)
                 if_effect.predicate,
                 EffectPredicate::PriorEffectResult(_)
             ) {
+                // The consequent continues the leading "If ...," clause.
                 return format!(
                     "If {}, {}",
                     describe_effect_predicate(&if_effect.predicate),
-                    then_text
+                    lowercase_first(then_text.trim_start())
                 );
             }
             return format!(
@@ -12527,6 +12687,25 @@ if filter.zone == Some(Zone::Hand)
 
         if let Some(compact) = describe_may_temporary_flash_and_cast_trigger(may) {
             return compact;
+        }
+        // "you may have Channel Harm deal that much damage to target
+        // creature": the player lets the resolving spell deal the damage.
+        if matches!(may.decider, None | Some(PlayerFilter::You))
+            && (ironsmith_core::filter_model::spell_self_name().is_some()
+                || ironsmith_core::filter_model::source_damage_subject().is_some())
+            && let [damage] = may.effects.as_slice()
+            && let damage = damage
+                .downcast_ref::<crate::effects::TaggedEffect>()
+                .map_or(damage, |tagged| &tagged.effect)
+            && (damage.downcast_ref::<crate::effects::DealDamageEffect>().is_some()
+                || damage
+                    .downcast_ref::<crate::effects::DealDistributedDamageEffect>()
+                    .is_some())
+        {
+            let inner = crate::compiled_text::render_effects::with_causative_deal_lead(|| {
+                describe_effect_list(&may.effects)
+            });
+                return format!("You may {}", inner.trim_end_matches('.'));
         }
         // "Target opponent may choose one of the exiled cards and put it onto
         // the battlefield under their control." (Dubious Challenge): the
@@ -13020,10 +13199,15 @@ if filter.zone == Some(Zone::Hand)
             } else {
                 "the copy"
             };
+            let new_targets = if retarget.singular_new_target_surface {
+                "a new target"
+            } else {
+                "new targets"
+            };
             if who == "you" {
-                return format!("You may choose new targets for {copy_noun}");
+                return format!("You may choose {new_targets} for {copy_noun}");
             }
-            return format!("{who} may choose new targets for {copy_noun}");
+            return format!("{who} may choose {new_targets} for {copy_noun}");
         }
         // Checked ahead of the decider branch below: a `Some(You)` decider on this
         // shape would otherwise render as "You may " plus a clause that already
@@ -13068,13 +13252,12 @@ if filter.zone == Some(Zone::Hand)
             } else {
                 describe_player_filter(decider)
             };
-            let mut inner = describe_effect_list(&may.effects);
             // When the chooser and searched-library owner are the same
-            // relative player, the inner renderer necessarily uses a
-            // possessive description (for example, "its controller's").
-            // Once that player is promoted to the subject of the outer may
-            // clause, Oracle uses the reflexive pronoun "their" instead.
-            inner = normalize_actor_owned_search_origin(decider, inner);
+            // relative player promoted to the subject of the outer may
+            // clause, Oracle uses the reflexive pronoun "their".
+            let mut inner = with_actor_owned_search_origin(decider, || {
+                describe_effect_list(&may.effects)
+            });
             if each_opponent {
                 if let Some(rest) = inner.strip_prefix("an opponent may ") {
                     inner = rest.to_string();

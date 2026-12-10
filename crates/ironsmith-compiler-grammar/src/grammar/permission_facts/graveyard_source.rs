@@ -88,6 +88,8 @@ pub enum GraveyardAdditionalCostFact<'a> {
         count: u32,
         card_types: Vec<CardType>,
         other: bool,
+        /// "instant and/or sorcery cards" (Demilich).
+        and_or: bool,
     },
 }
 
@@ -233,7 +235,7 @@ fn parse_exiling_graveyard_additional_cost_lexed<'a>(
             .map(|(count, other)| (count, other.is_some())),
     ))
     .parse_next(input)?;
-    let (atoms, ()) = repeat_till::<_, _, Vec<Option<CardType>>, _, _, _, _>(
+    let (atoms, ()) = repeat_till::<_, _, Vec<(Option<CardType>, bool)>, _, _, _, _>(
         0..,
         parse_card_type_atom,
         peek(alt((semantic_kw("card"), semantic_kw("cards")))),
@@ -243,8 +245,9 @@ fn parse_exiling_graveyard_additional_cost_lexed<'a>(
     semantic_phrase(&["from", "your", "graveyard"]).parse_next(input)?;
 
     let has_type_tokens = !atoms.is_empty();
+    let and_or = atoms.iter().any(|(_, and_or)| *and_or);
     let mut card_types = Vec::new();
-    for card_type in atoms.into_iter().flatten() {
+    for card_type in atoms.into_iter().filter_map(|(card_type, _)| card_type) {
         if card_types.iter().all(|existing| *existing != card_type) {
             card_types.push(card_type);
         }
@@ -259,11 +262,12 @@ fn parse_exiling_graveyard_additional_cost_lexed<'a>(
         count,
         card_types,
         other,
+        and_or,
     })
 }
 
-fn parse_card_type_atom(input: &mut LexStream<'_>) -> WResult<Option<CardType>> {
-    alt((
+fn parse_card_type_atom(input: &mut LexStream<'_>) -> WResult<(Option<CardType>, bool)> {
+    let atom = alt((
         alt((semantic_kw("artifact"), semantic_kw("artifacts"))).value(Some(CardType::Artifact)),
         alt((semantic_kw("creature"), semantic_kw("creatures"))).value(Some(CardType::Creature)),
         alt((semantic_kw("enchantment"), semantic_kw("enchantments")))
@@ -273,7 +277,11 @@ fn parse_card_type_atom(input: &mut LexStream<'_>) -> WResult<Option<CardType>> 
         alt((semantic_kw("planeswalker"), semantic_kw("planeswalkers")))
             .value(Some(CardType::Planeswalker)),
         alt((semantic_kw("sorcery"), semantic_kw("sorceries"))).value(Some(CardType::Sorcery)),
-        alt((semantic_kw("and"), semantic_kw("or"), semantic_kw("and/or"))).value(None),
+        alt((semantic_kw("and"), semantic_kw("or"))).value(None),
+    ));
+    alt((
+        atom.map(|card_type| (card_type, false)),
+        semantic_kw("and/or").value((None, true)),
     ))
     .parse_next(input)
 }

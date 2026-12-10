@@ -270,7 +270,7 @@
                 "source_rule_text": "Thrice-Folded Lotus is a colorless Masterpiece artifact token with “{T}: Add three mana of any one color” and “{3}, {T}: Thrice-Folded Lotus deals 3 damage to any target.”"
               }
             ],
-            "executable_text": null,
+            "executable_text": "Type: Enchantment\nAt the beginning of each end step, you get a research counter if you cast a spell this turn. If you have eight or more research counters, do the following: [You lose all research counters; Choose one of the following: [Create a colorless artifact token named Cultivating Spheres] or [Create a colorless artifact token named Mirror of Possibilities] or [Create a colorless artifact token named Thrice-Folded Lotus]]",
             "activation_context": "The Eureka ability is already present. This proof does not model Archive libraries or Discovery acquisition/progress timing."
           },
           "whole_source_status": "existing_operations_candidate",
@@ -708,7 +708,7 @@
                 "source_rule_text": "Thrice-Folded Lotus is a colorless Masterpiece artifact token with “{T}: Add three mana of any one color” and “{3}, {T}: Thrice-Folded Lotus deals 3 damage to any target.”"
               }
             ],
-            "executable_text": null,
+            "executable_text": "Type: Enchantment\nAt the beginning of each end step, you get a research counter if you cast a spell this turn. If you have eight or more research counters, do the following: [You lose all research counters; Choose one of the following: [Create a colorless artifact token named Cultivating Spheres] or [Create a colorless artifact token named Mirror of Possibilities] or [Create a colorless artifact token named Thrice-Folded Lotus]]",
             "activation_context": "The Eureka ability is already present. This proof does not model Archive libraries or Discovery acquisition/progress timing."
           },
           "whole_source_status": "existing_operations_candidate",
@@ -946,7 +946,7 @@
             }
           ],
           "original_text": "Mana cost: {2}{U}{R}\nType: Creature — Human Artificer\nPower/Toughness: 1/4\nEureka! *(At the beginning of each end step, you get a research counter if you cast a spell this turn. Then if you have eight or more research counters, remove them and create a Masterpiece token of your choice.)*\nAt the beginning of your first end step each turn, you get an additional end step after this step.",
-          "executable_text": "Mana cost: {2}{U}{R}\nType: Creature — Human Artificer\nPower/Toughness: 1/4\nAt the beginning of each end step, you get a research counter if you cast a spell this turn. If you have eight or more research counters, do the following: [You lose all research counters; Choose one of the following: [Create a colorless artifact token named Cultivating Spheres] or [Create a colorless artifact token named Mirror of Possibilities] or [Create a colorless artifact token named Thrice-Folded Lotus]]\nAt the beginning of your first end step each turn, you get an additional end step after this step.",
+          "executable_text": "Mana cost: {2}{U}{R}\nType: Creature — Human Artificer\nPower/Toughness: 1/4\nAt the beginning of each end step, you get a research counter if you cast a spell this turn. If you have eight or more research counters, do the following: [You lose all research counters; Choose one of the following: [Create a colorless artifact token named Cultivating Spheres] or [Create a colorless artifact token named Mirror of Possibilities] or [Create a colorless artifact token named Thrice-Folded Lotus]]\nAt the beginning of your end step, if it's the first end step of the turn, you get an additional end step after this step.",
           "custom_tokens": [
             {
               "face": {
@@ -1146,7 +1146,7 @@
                 "source_rule_text": "Thrice-Folded Lotus is a colorless Masterpiece artifact token with “{T}: Add three mana of any one color” and “{3}, {T}: Thrice-Folded Lotus deals 3 damage to any target.”"
               }
             ],
-            "executable_text": null,
+            "executable_text": "Type: Enchantment\nAt the beginning of each end step, you get a research counter if you cast a spell this turn. If you have eight or more research counters, do the following: [You lose all research counters; Choose one of the following: [Create a colorless artifact token named Cultivating Spheres] or [Create a colorless artifact token named Mirror of Possibilities] or [Create a colorless artifact token named Thrice-Folded Lotus]]",
             "activation_context": "The Eureka ability is already present. This proof does not model Archive libraries or Discovery acquisition/progress timing."
           },
           "whole_source_status": "existing_operations_candidate",
@@ -1216,7 +1216,7 @@
           "executable_faces": [
             {
               "name": "Exuberant Inventor",
-              "executable_text": "Mana cost: {2}{U}{R}\nType: Creature — Human Artificer\nPower/Toughness: 1/4\nAt the beginning of each end step, you get a research counter if you cast a spell this turn. If you have eight or more research counters, do the following: [You lose all research counters; Choose one of the following: [Create a colorless artifact token named Cultivating Spheres] or [Create a colorless artifact token named Mirror of Possibilities] or [Create a colorless artifact token named Thrice-Folded Lotus]]\nAt the beginning of your first end step each turn, you get an additional end step after this step.",
+              "executable_text": "Mana cost: {2}{U}{R}\nType: Creature — Human Artificer\nPower/Toughness: 1/4\nAt the beginning of each end step, you get a research counter if you cast a spell this turn. If you have eight or more research counters, do the following: [You lose all research counters; Choose one of the following: [Create a colorless artifact token named Cultivating Spheres] or [Create a colorless artifact token named Mirror of Possibilities] or [Create a colorless artifact token named Thrice-Folded Lotus]]\nAt the beginning of your end step, if it's the first end step of the turn, you get an additional end step after this step.",
               "custom_keyword_identities": [
                 "eureka"
               ],
@@ -1584,7 +1584,7 @@
                 "source_rule_text": "Thrice-Folded Lotus is a colorless Masterpiece artifact token with “{T}: Add three mana of any one color” and “{3}, {T}: Thrice-Folded Lotus deals 3 damage to any target.”"
               }
             ],
-            "executable_text": null,
+            "executable_text": "Type: Enchantment\nAt the beginning of each end step, you get a research counter if you cast a spell this turn. If you have eight or more research counters, do the following: [You lose all research counters; Choose one of the following: [Create a colorless artifact token named Cultivating Spheres] or [Create a colorless artifact token named Mirror of Possibilities] or [Create a colorless artifact token named Thrice-Folded Lotus]]",
             "activation_context": "The Eureka ability is already present. This proof does not model Archive libraries or Discovery acquisition/progress timing."
           },
           "whole_source_status": "existing_operations_candidate",
@@ -2022,7 +2022,7 @@
                 "source_rule_text": "Thrice-Folded Lotus is a colorless Masterpiece artifact token with “{T}: Add three mana of any one color” and “{3}, {T}: Thrice-Folded Lotus deals 3 damage to any target.”"
               }
             ],
-            "executable_text": null,
+            "executable_text": "Type: Enchantment\nAt the beginning of each end step, you get a research counter if you cast a spell this turn. If you have eight or more research counters, do the following: [You lose all research counters; Choose one of the following: [Create a colorless artifact token named Cultivating Spheres] or [Create a colorless artifact token named Mirror of Possibilities] or [Create a colorless artifact token named Thrice-Folded Lotus]]",
             "activation_context": "The Eureka ability is already present. This proof does not model Archive libraries or Discovery acquisition/progress timing."
           },
           "whole_source_status": "existing_operations_candidate",
@@ -2260,7 +2260,7 @@
             }
           ],
           "original_text": "Mana cost: {2}{R}\nType: Creature — Aetherborn Artificer\nPower/Toughness: 2/2\nEureka! *(At the beginning of each end step, you get a research counter if you cast a spell this turn. Then if you have eight or more research counters, remove them and create a Masterpiece token of your choice.)*\nWhenever an artifact you control enters, up to two target creatures get +1/+0 and haste until end of turn.",
-          "executable_text": "Mana cost: {2}{R}\nType: Creature — Aetherborn Artificer\nPower/Toughness: 2/2\nAt the beginning of each end step, you get a research counter if you cast a spell this turn. If you have eight or more research counters, do the following: [You lose all research counters; Choose one of the following: [Create a colorless artifact token named Cultivating Spheres] or [Create a colorless artifact token named Mirror of Possibilities] or [Create a colorless artifact token named Thrice-Folded Lotus]]\nWhenever an artifact you control enters, up to two target creatures get +1/+0 and haste until end of turn.",
+          "executable_text": "Mana cost: {2}{R}\nType: Creature — Aetherborn Artificer\nPower/Toughness: 2/2\nAt the beginning of each end step, you get a research counter if you cast a spell this turn. If you have eight or more research counters, do the following: [You lose all research counters; Choose one of the following: [Create a colorless artifact token named Cultivating Spheres] or [Create a colorless artifact token named Mirror of Possibilities] or [Create a colorless artifact token named Thrice-Folded Lotus]]\nWhenever an artifact you control enters, up to two target creatures get +1/+0 and gain haste until end of turn.",
           "custom_tokens": [
             {
               "face": {
@@ -2460,7 +2460,7 @@
                 "source_rule_text": "Thrice-Folded Lotus is a colorless Masterpiece artifact token with “{T}: Add three mana of any one color” and “{3}, {T}: Thrice-Folded Lotus deals 3 damage to any target.”"
               }
             ],
-            "executable_text": null,
+            "executable_text": "Type: Enchantment\nAt the beginning of each end step, you get a research counter if you cast a spell this turn. If you have eight or more research counters, do the following: [You lose all research counters; Choose one of the following: [Create a colorless artifact token named Cultivating Spheres] or [Create a colorless artifact token named Mirror of Possibilities] or [Create a colorless artifact token named Thrice-Folded Lotus]]",
             "activation_context": "The Eureka ability is already present. This proof does not model Archive libraries or Discovery acquisition/progress timing."
           },
           "whole_source_status": "existing_operations_candidate",
@@ -2530,7 +2530,7 @@
           "executable_faces": [
             {
               "name": "Vitin Forgemaster",
-              "executable_text": "Mana cost: {2}{R}\nType: Creature — Aetherborn Artificer\nPower/Toughness: 2/2\nAt the beginning of each end step, you get a research counter if you cast a spell this turn. If you have eight or more research counters, do the following: [You lose all research counters; Choose one of the following: [Create a colorless artifact token named Cultivating Spheres] or [Create a colorless artifact token named Mirror of Possibilities] or [Create a colorless artifact token named Thrice-Folded Lotus]]\nWhenever an artifact you control enters, up to two target creatures get +1/+0 and haste until end of turn.",
+              "executable_text": "Mana cost: {2}{R}\nType: Creature — Aetherborn Artificer\nPower/Toughness: 2/2\nAt the beginning of each end step, you get a research counter if you cast a spell this turn. If you have eight or more research counters, do the following: [You lose all research counters; Choose one of the following: [Create a colorless artifact token named Cultivating Spheres] or [Create a colorless artifact token named Mirror of Possibilities] or [Create a colorless artifact token named Thrice-Folded Lotus]]\nWhenever an artifact you control enters, up to two target creatures get +1/+0 and gain haste until end of turn.",
               "custom_keyword_identities": [
                 "eureka"
               ],
@@ -2898,7 +2898,7 @@
                 "source_rule_text": "Thrice-Folded Lotus is a colorless Masterpiece artifact token with “{T}: Add three mana of any one color” and “{3}, {T}: Thrice-Folded Lotus deals 3 damage to any target.”"
               }
             ],
-            "executable_text": null,
+            "executable_text": "Type: Enchantment\nAt the beginning of each end step, you get a research counter if you cast a spell this turn. If you have eight or more research counters, do the following: [You lose all research counters; Choose one of the following: [Create a colorless artifact token named Cultivating Spheres] or [Create a colorless artifact token named Mirror of Possibilities] or [Create a colorless artifact token named Thrice-Folded Lotus]]",
             "activation_context": "The Eureka ability is already present. This proof does not model Archive libraries or Discovery acquisition/progress timing."
           },
           "whole_source_status": "existing_operations_candidate",
@@ -3378,7 +3378,7 @@
                 "source_rule_text": "Thrice-Folded Lotus is a colorless Masterpiece artifact token with “{T}: Add three mana of any one color” and “{3}, {T}: Thrice-Folded Lotus deals 3 damage to any target.”"
               }
             ],
-            "executable_text": null,
+            "executable_text": "Type: Enchantment\nAt the beginning of each end step, you get a research counter if you cast a spell this turn. If you have eight or more research counters, do the following: [You lose all research counters; Choose one of the following: [Create a colorless artifact token named Cultivating Spheres] or [Create a colorless artifact token named Mirror of Possibilities] or [Create a colorless artifact token named Thrice-Folded Lotus]]",
             "activation_context": "The Eureka ability is already present. This proof does not model Archive libraries or Discovery acquisition/progress timing."
           },
           "whole_source_status": "dependent_on_excluded_new_rules",
@@ -3905,7 +3905,7 @@
                 "source_rule_text": "Thrice-Folded Lotus is a colorless Masterpiece artifact token with “{T}: Add three mana of any one color” and “{3}, {T}: Thrice-Folded Lotus deals 3 damage to any target.”"
               }
             ],
-            "executable_text": null,
+            "executable_text": "Type: Enchantment\nAt the beginning of each end step, you get a research counter if you cast a spell this turn. If you have eight or more research counters, do the following: [You lose all research counters; Choose one of the following: [Create a colorless artifact token named Cultivating Spheres] or [Create a colorless artifact token named Mirror of Possibilities] or [Create a colorless artifact token named Thrice-Folded Lotus]]",
             "activation_context": "The Eureka ability is already present. This proof does not model Archive libraries or Discovery acquisition/progress timing."
           },
           "whole_source_status": "dependent_on_excluded_new_rules",

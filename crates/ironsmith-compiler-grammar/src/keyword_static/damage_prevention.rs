@@ -13,8 +13,23 @@ pub(super) fn prevention_recipient_filters(
         && tokens.get(1).is_some_and(|token| !token.is_any_word(&["of", "number", "target"]))
     { &tokens[1..] } else { tokens };
     let words = parser_token_word_refs(tokens);
-    let known = parse_damage_amount_replacement_target_filters(&words)?;
+    let mut known = parse_damage_amount_replacement_target_filters(&words)?;
     if known.0.is_some() || known.1.is_some() {
+        // "equipped creature" / "enchanted creature": the authored adjective
+        // names this source's attachment kind (Magebane Armor).
+        let attachment_kind = match words.as_slice() {
+            ["equipped", _] => Some("Equipment"),
+            ["enchanted", _] => Some("Aura"),
+            _ => None,
+        };
+        if let Some(kind) = attachment_kind
+            && let Some(object) = known.1.as_mut()
+            && let Some(source) = object.with_attached_object.as_mut()
+            && source.source_surface.is_none()
+        {
+            source.source_surface =
+                Some(ironsmith_core::SourceReferenceSurface::ThisPermanentType(kind.to_string()));
+        }
         return Ok(known);
     }
     for (index, token) in tokens.iter().enumerate() {

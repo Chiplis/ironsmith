@@ -142,6 +142,50 @@ fn normalize_order_response(response: Vec<ObjectId>, original: &[ObjectId]) -> V
     out
 }
 
+/// CR 708.9 reveals a face-down permanent or spell as it moves to a library.
+fn library_arrival_is_public(source: &crate::snapshot::ObjectSnapshot) -> bool {
+    !source.zone.is_hidden()
+        && (!source.face_down || matches!(source.zone, Zone::Battlefield | Zone::Stack))
+}
+
+/// Capture information before the move changes the object's ID and look permissions.
+#[derive(Clone)]
+struct LibraryArrivalVisibility {
+    viewers: HashSet<PlayerId>,
+    hidden_label: String,
+}
+
+impl LibraryArrivalVisibility {
+    fn capture(game: &GameState, source: &crate::snapshot::ObjectSnapshot) -> Self {
+        let id = source.object_id;
+        let owner = source.owner;
+        let slot = (source.zone == Zone::Library).then(|| {
+            game.player(owner)?.library.iter().rev().position(|card| *card == id)
+        }).flatten();
+        let public = (library_arrival_is_public(source) && !game.is_face_down_conspiracy(id))
+            || (source.zone == Zone::Hand && (game.is_publicly_revealed_hidden_card(id) || game.hand_is_public(owner)));
+        let viewers = game.players.iter().map(|p| p.id).filter(|&viewer| {
+            public || if let Some(index) = slot {
+                game.known_library_positions(viewer, owner).get(&id) == Some(&(index, index))
+                    || (index == 0 && game.library_top_viewable_by(owner, viewer))
+            } else {
+                game.physical_card_viewable_by(id, viewer)
+                    || (source.zone == Zone::Hand && game.can_review_teammate_hand(viewer, owner))
+            }
+        }).collect();
+        let hidden_label = match slot {
+            Some(index) => format!("Card {} from the top", index + 1),
+            None if source.zone == Zone::Exile => "Face-down exiled card".into(),
+            None => "Hidden card".into(),
+        };
+        Self { viewers, hidden_label }
+    }
+
+    fn hidden_label_for(&self, viewer: PlayerId) -> Option<String> {
+        (!self.viewers.contains(&viewer)).then(|| self.hidden_label.clone())
+    }
+}
+
 fn split_result_order_chooser(
     game: &GameState,
     final_zone: Zone,
@@ -483,7 +527,8 @@ pub(crate) fn maybe_prompt_for_split_result_order(
         .collect::<Vec<_>>();
     let order_ctx = enrich_display_hints(
         game,
-        DecisionContext::Order(OrderContext::new(chooser, cause.source, description, items)),
+        DecisionContext::Order(OrderContext::new(chooser, cause.source, description, items)
+            .with_private_options(final_zone == Zone::Library)),
     )
     .into_order();
     let ordered = normalize_order_response(
@@ -504,16 +549,34 @@ pub(crate) fn maybe_prompt_for_split_result_order(
         apply_split_result_order(game, final_zone, &zone_result_ids, &ordered);
     }
 
-    let ordered_set = zone_result_ids.iter().copied().collect::<HashSet<_>>();
-    let mut ordered_iter = ordered.into_iter();
-    for object_id in &mut result.new_object_ids {
-        if ordered_set.contains(object_id)
-            && let Some(next_id) = ordered_iter.next()
-        {
-            *object_id = next_id;
+    apply_component_order(&mut result.new_object_ids, &ordered);
+    result.new_object_id = result.new_object_ids.first().copied();
+}
+
+fn apply_component_order(ids: &mut [ObjectId], ordered: &[ObjectId]) {
+    let members: HashSet<_> = ordered.iter().copied().collect();
+    let mut positions = ordered.iter().copied();
+    for id in ids {
+        if members.contains(id) && let Some(next) = positions.next() {
+            *id = next;
         }
     }
+}
+
+/// Keep the relative order of a single permanent's components in its receipt
+/// after they have been interleaved with cards from other permanents.
+fn record_library_component_order(
+    game: &mut GameState, source: ObjectId, result: &mut AppliedZoneChange, moved: &mut [ObjectId],
+) {
+    if result.final_zone != Zone::Library || result.new_object_ids.len() < 2 {
+        return;
+    }
+    let ordered = current_split_result_order(game, Zone::Library, &result.new_object_ids);
+    if ordered.len() < 2 { return; }
+    apply_component_order(&mut result.new_object_ids, &ordered);
+    apply_component_order(moved, &ordered);
     result.new_object_id = result.new_object_ids.first().copied();
+    game.record_zone_change_results(source, result.new_object_ids.clone());
 }
 
 pub(crate) fn apply_zone_change(

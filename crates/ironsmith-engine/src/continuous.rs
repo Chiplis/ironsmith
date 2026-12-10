@@ -1400,6 +1400,9 @@ pub struct ContinuousEffectManager {
     /// Timestamps for when auras/equipment became attached.
     /// Per Rule 613.7e, attachments get a new timestamp when attached.
     attachment_timestamps: crate::FxPersistentMap<ObjectId, u64>,
+    /// Attachments made by a single simultaneous action share this moment,
+    /// independently of the order assigned to their layer timestamps (CR 702.16p).
+    attachment_moments: crate::FxPersistentMap<ObjectId, u64>,
 
     /// CR 704.5k measures how long a permanent has had the world supertype.
     /// Objects that entered during one simultaneous action share that moment
@@ -2179,6 +2182,11 @@ impl ContinuousEffectManager {
     pub fn record_attachment(&mut self, attachment_id: ObjectId) {
         let ts = self.next_timestamp();
         self.attachment_timestamps.insert(attachment_id, ts);
+        if let Some(moment) = self.open_entry_moment.as_mut() {
+            self.attachment_moments.insert(attachment_id, *moment.get_or_insert(ts));
+        } else {
+            self.attachment_moments.remove(&attachment_id);
+        }
         self.timestamp_changes.record(attachment_id);
     }
 
@@ -2227,6 +2235,12 @@ impl ContinuousEffectManager {
             .or_else(|| self.object_entry_timestamps.get(&object_id).copied())
     }
 
+    pub(crate) fn attachment_moment(&self, attachment: ObjectId) -> Option<u64> {
+        self.attachment_moments.get(&attachment).copied()
+            .or_else(|| self.get_attachment_timestamp(attachment))
+            .or_else(|| self.get_entry_moment(attachment))
+    }
+
     /// Get the timestamp for when an attachment became attached.
     pub fn get_attachment_timestamp(&self, attachment_id: ObjectId) -> Option<u64> {
         self.attachment_timestamps.get(&attachment_id).copied()
@@ -2239,6 +2253,7 @@ impl ContinuousEffectManager {
         self.counter_timestamps
             .retain(|(id, _), _| *id != object_id);
         self.attachment_timestamps.remove(&object_id);
+        self.attachment_moments.remove(&object_id);
         self.timestamp_changes.record(object_id);
     }
 

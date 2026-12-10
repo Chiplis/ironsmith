@@ -554,7 +554,8 @@ fn read_protection_attachment_exception(
         && abilities.iter().all(|ability| matches!(ability, StaticAbilityAst::AttachedKeywordActionGrant { action, .. } if matches!(action,
             KeywordAction::ProtectionFrom(_) | KeywordAction::ProtectionFromFilter(_)
             | KeywordAction::ProtectionFromOwnColors | KeywordAction::ProtectionFromColorsAmong(_)
-            | KeywordAction::ProtectionFromAllColors | KeywordAction::ProtectionFromChosenColor)))
+            | KeywordAction::ProtectionFromAllColors | KeywordAction::ProtectionFromChosenColor
+            | KeywordAction::ProtectionFromLastChosenColor)))
     {
         abilities.push(StaticAbilityAst::Static(retention));
         return Ok(Some(abilities));

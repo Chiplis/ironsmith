@@ -1374,7 +1374,7 @@ mod tests {
             self_replacements: vec![crate::resolution::SelfReplacementBranch {
                 condition: Condition::YouControl(black()), replacement_effects: vec![changed.clone()],
                 presentation_label: None, condition_after_replacement: true,
-                leading_instead_surface: true, starts_new_source_line: true,
+                leading_instead_surface: true, starts_new_source_line: true, repeated_duration_surface: false,
             }],
         }]).with_linked_exile_pair(pair);
         let rewritten = rewrite_program_words(&program, change()).unwrap();

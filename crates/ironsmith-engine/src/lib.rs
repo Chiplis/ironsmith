@@ -358,3 +358,4 @@ pub mod pregame_setup;
 mod activation_color_history;
 
 pub(crate) mod execution_reference_graph;
+pub use execution_reference_graph::map_effect_player_filters;

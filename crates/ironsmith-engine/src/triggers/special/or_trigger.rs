@@ -81,11 +81,14 @@ fn strip_leading_article(text: &str) -> &str {
 /// control"), except an attachment subject ("enchanted creature").
 fn combat_pair_subject(filter: &ObjectFilter) -> String {
     let described = filter.description();
-    let attachment = filter.tagged_constraints.iter().any(|constraint| {
-        constraint.relation == crate::filter::TaggedOpbjectRelation::IsTaggedObject
-            && matches!(constraint.tag.as_str(), "enchanted" | "equipped")
-    }) || described.starts_with("an enchanted ")
-        || described.starts_with("an equipped ");
+    // "an equipped creature you control other than Rhuk": the
+    // other-than-source description carries its own determiner.
+    let attachment = !(filter.other && filter.has_other_than_source_surface())
+        && (filter.tagged_constraints.iter().any(|constraint| {
+            constraint.relation == crate::filter::TaggedOpbjectRelation::IsTaggedObject
+                && matches!(constraint.tag.as_str(), "enchanted" | "equipped")
+        }) || described.starts_with("an enchanted ")
+            || described.starts_with("an equipped "));
     if attachment {
         strip_leading_article(&described).to_string()
     } else {
@@ -996,6 +999,7 @@ impl OrTrigger {
             return None;
         }
 
+        let enchanted_actor = ironsmith_core::filter_model::enchanted_player_name();
         let (actor, cast_verb, copy_verb, first_spell) = match &cast.caster {
             PlayerFilter::You => ("you", "cast", "copy", "your first spell"),
             PlayerFilter::Any => ("a player", "casts", "copies", "the first spell they cast"),
@@ -1018,7 +1022,7 @@ impl OrTrigger {
                 "the first spell they cast",
             ),
             PlayerFilter::TaggedPlayer(tag) if tag.as_str() == "enchanted" => (
-                "enchanted player",
+                enchanted_actor.as_str(),
                 "casts",
                 "copies",
                 "the first spell they cast",
@@ -1404,6 +1408,12 @@ impl TriggerMatcher for OrTrigger {
 
     fn simultaneous_trigger_key(&self, event: &TriggerEvent) -> Option<crate::triggers::matcher_trait::SimultaneousTriggerKey> {
         crate::triggers::matcher_trait::alternative_grouping_key(self.active_branches(), event)
+    }
+
+    fn mana_trigger_player(&self, event: &TriggerEvent, ctx: &TriggerContext) -> Option<crate::ids::PlayerId> {
+        self.active_branches()
+            .filter(|branch| branch.matches(event, ctx))
+            .find_map(|branch| branch.mana_trigger_player(event, ctx))
     }
 
     fn event_value_amount(&self, event: &TriggerEvent, ctx: &TriggerContext) -> Option<i32> {

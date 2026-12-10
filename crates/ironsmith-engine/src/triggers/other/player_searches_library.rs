@@ -30,14 +30,7 @@ impl TriggerMatcher for PlayerSearchesLibraryTrigger {
             return false;
         }
 
-        match &self.player {
-            PlayerFilter::You => e.player == ctx.controller,
-            PlayerFilter::Opponent => ctx.game.are_opponents(ctx.controller, e.player),
-            PlayerFilter::Any => true,
-            PlayerFilter::Active => ctx.game.is_active_player(e.player),
-            PlayerFilter::Specific(id) => e.player == *id,
-            _ => true,
-        }
+        ctx.matches_player(&self.player, e.player)
     }
 
     fn display(&self) -> String {

@@ -1425,15 +1425,18 @@ pub(crate) fn stack_entry_execution_context<'a>(
     let mut tagged_objects = entry.tagged_objects.clone();
     // Linked choices belong to the original source, including its last known
     // state after a leaves-the-battlefield trigger has been put on the stack.
-    if let Some(chosen) = entry
+    let linked_choice = entry
         .source_snapshot
         .as_ref()
         .and_then(|snapshot| snapshot.chosen_object.as_deref())
-        .or_else(|| game.chosen_object(execution_source))
+        .or_else(|| game.chosen_object(execution_source));
+    let choice_tag = crate::tag::TagKey::from(crate::tag::CHOSEN_OBJECTS_TAG);
+    let mut seeded_linked_choice = false;
+    if let Some(chosen) = linked_choice
+        && let std::collections::hash_map::Entry::Vacant(entry) = tagged_objects.entry(choice_tag.clone())
     {
-        tagged_objects
-            .entry(crate::tag::CHOSEN_OBJECTS_TAG.into())
-            .or_insert_with(|| vec![chosen.clone()]);
+        entry.insert(vec![chosen.clone()]);
+        seeded_linked_choice = true;
     }
     let linked = match &entry.linked_exile_owner {
         Some(owner) => game
@@ -1470,6 +1473,9 @@ pub(crate) fn stack_entry_execution_context<'a>(
     }
     if !tagged_objects.is_empty() {
         ctx = ctx.with_tagged_objects(tagged_objects);
+    }
+    if seeded_linked_choice {
+        ctx.exact_object_reference_tags.insert(choice_tag);
     }
     // Captures are owned by this exact granted ability, independently of
     // any other grant on the same permanent. Refresh only the sampled IDs;

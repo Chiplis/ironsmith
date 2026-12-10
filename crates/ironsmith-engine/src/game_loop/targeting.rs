@@ -28,19 +28,9 @@ fn resolve_modal_count_value_for_source(
 // Target Extraction
 // ============================================================================
 
-/// Check if a ChooseSpec requires player selection.
-/// Check if a target spec requires the player to select a target.
-fn object_filter_is_tagged_reference(filter: &crate::filter::ObjectFilter) -> bool {
-    !filter.tagged_constraints.is_empty()
-        && filter.tagged_constraints.iter().all(|constraint| {
-            matches!(
-                constraint.relation,
-                crate::filter::TaggedOpbjectRelation::IsTaggedObject
-                    | crate::filter::TaggedOpbjectRelation::SameObjectId
-            )
-        })
-}
-
+/// Determine whether a choice must be announced when casting or activating.
+/// A resolution-time collection can be narrowed by other predicates, as in
+/// "shuffle the rest". An explicit target of that collection is still a target.
 pub fn requires_target_selection(spec: &ChooseSpec) -> bool {
     match spec {
         // Explicit target wrappers always require cast/activation-time selection.
@@ -53,7 +43,7 @@ pub fn requires_target_selection(spec: &ChooseSpec) -> bool {
         | ChooseSpec::AnyOtherTarget
         | ChooseSpec::PlayerOrPlaneswalker(_)
         | ChooseSpec::Player(_) => true,
-        ChooseSpec::Object(filter) => !object_filter_is_tagged_reference(filter),
+        ChooseSpec::Object(filter) => !crate::effects::helpers::filter_names_tagged_members(filter),
         ChooseSpec::AttackedPlayerOrPlaneswalker => false,
         // These don't require selection - they're resolved at execution time
         _ => false,
@@ -4786,45 +4776,9 @@ pub fn player_matches_filter_with_combat(
         PlayerFilter::DamagedPlayer => false,
         PlayerFilter::EffectController => player_id == controller,
         PlayerFilter::Specific(id) => player_id == *id,
-        PlayerFilter::MostLifeTied => game
-            .players
-            .iter()
-            .filter(|player| player.is_in_game())
-            .map(|player| player.life_for_rules())
-            .max()
-            .is_some_and(|max_life| {
-                game.player(player_id)
-                    .is_some_and(|player| player.is_in_game() && player.life_for_rules() == max_life)
-            }),
-        PlayerFilter::LowestLifeTied => game
-            .players
-            .iter()
-            .filter(|player| player.is_in_game())
-            .map(|player| player.life_for_rules())
-            .min()
-            .is_some_and(|min_life| {
-                game.player(player_id)
-                    .is_some_and(|player| player.is_in_game() && player.life_for_rules() == min_life)
-            }),
-        PlayerFilter::MostCardsInHand => game
-            .players
-            .iter()
-            .filter(|player| player.is_in_game())
-            .map(|player| player.hand.len())
-            .max()
-            .and_then(|max_hand| {
-                let leaders = game
-                    .players
-                    .iter()
-                    .filter(|player| player.is_in_game() && player.hand.len() == max_hand)
-                    .map(|player| player.id)
-                    .collect::<Vec<_>>();
-                match leaders.as_slice() {
-                    [leader] => Some(*leader == player_id),
-                    _ => None,
-                }
-            })
-            .unwrap_or(false),
+        PlayerFilter::MostLifeTied | PlayerFilter::LowestLifeTied | PlayerFilter::MostCardsInHand => {
+            crate::filter::player_filter_matches_game(filter, player_id, game, &game.filter_context_for(controller, None))
+        }
         PlayerFilter::CastCardTypeThisTurn(card_type) => game
             .turn_store
             .turn_history

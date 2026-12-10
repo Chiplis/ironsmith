@@ -37,7 +37,7 @@
         "builder_reserved_keyword": false
       },
       "original_reminder": "To gorge, discard a nonland card or sacrifice another creature to put a +1/+1 counter on that creature and draw a card.",
-      "executable_reminder": "You may pay the cost \"Discard a nonland card or sacrifice a creature other than {Subject}\". If you do, put a +1/+1 counter on {Subject} and draw a card.",
+      "executable_reminder": "You may discard a nonland card or sacrifice a creature other than {Subject}. If you do, put a +1/+1 counter on {Subject} and draw a card.",
       "semantic_equivalence": {
         "status": "candidate_unverified",
         "evidence": "Explicit optional cost owns payment and completion; one bound recipient per action scope; adjacent subject reflexive remains a real When-you-do trigger; authored complete reminder variants only (formal heading empty)."
@@ -353,7 +353,7 @@
       "executable_definitions": [
         {
           "keyword": "Gorge {Subject}",
-          "reminder": "You may pay the cost \"Discard a nonland card or sacrifice a creature other than {Subject}\". If you do, put a +1/+1 counter on {Subject} and draw a card."
+          "reminder": "You may discard a nonland card or sacrifice a creature other than {Subject}. If you do, put a +1/+1 counter on {Subject} and draw a card."
         }
       ]
     },
@@ -388,7 +388,7 @@
         "builder_reserved_keyword": false
       },
       "original_reminder": "To gorge, discard a nonland card or sacrifice another creature to put a +1/+1 counter on this creature and draw a card.",
-      "executable_reminder": "You may pay the cost \"Discard a nonland card or sacrifice a creature other than {Subject}\". If you do, put a +1/+1 counter on {Subject} and draw a card.",
+      "executable_reminder": "You may discard a nonland card or sacrifice a creature other than {Subject}. If you do, put a +1/+1 counter on {Subject} and draw a card.",
       "semantic_equivalence": {
         "status": "candidate_unverified",
         "evidence": "Explicit optional cost owns payment and completion; one bound recipient per action scope; adjacent subject reflexive remains a real When-you-do trigger; authored complete reminder variants only (formal heading empty)."
@@ -674,7 +674,7 @@
       "executable_definitions": [
         {
           "keyword": "Gorge {Subject}",
-          "reminder": "You may pay the cost \"Discard a nonland card or sacrifice a creature other than {Subject}\". If you do, put a +1/+1 counter on {Subject} and draw a card."
+          "reminder": "You may discard a nonland card or sacrifice a creature other than {Subject}. If you do, put a +1/+1 counter on {Subject} and draw a card."
         }
       ]
     }

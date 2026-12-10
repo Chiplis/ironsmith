@@ -290,6 +290,24 @@ fn object_iteration_cursor(
     } else {
         effect.effects.as_slice()
     };
+    if let [child] = batched_effects
+        && let Some(movement) = child.downcast_ref::<crate::effects::MoveToLibraryTopOrBottomChoiceEffect>()
+        && movement.target == ChooseSpec::Iterated
+        && movement.chooser.is_none()
+        && movement.top_position_value.is_none()
+    {
+        if matching_objects(effect, game, ctx).is_empty() {
+            return Ok(super::action_program::finished_program_cursor(
+                crate::effects::CompletedEffectOutputs::aggregate_only(EffectOutcome::count(0)),
+            ));
+        }
+        // Collect every owner's destination choices before any card moves (CR 101.4).
+        let mut batch = movement.clone();
+        batch.target = ChooseSpec::all(effect.filter.clone());
+        return Ok(super::sequence::sequence_cursor(
+            &crate::effects::SequenceEffect::new(vec![Effect::new(batch)]), ctx,
+        ));
+    }
     if let [move_effect, shuffle_effect] = batched_effects
         && let Some(movement) = move_effect.downcast_ref::<crate::effects::MoveToZoneEffect>()
         && movement.zone == crate::zone::Zone::Library

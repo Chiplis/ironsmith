@@ -1453,6 +1453,7 @@ pub(super) fn compile_subject_verb_late(
             no_regeneration,
             creature_destroyed_this_way_surface,
             definite_noun_rider_surface,
+            coordinated_rider_surface,
         }) => compile_tagged_effect_for_target(target, ctx, "destroyed", |spec| {
             if *no_regeneration {
                 Effect::new(
@@ -1460,7 +1461,8 @@ pub(super) fn compile_subject_verb_late(
                         .with_creature_destroyed_this_way_surface(
                             *creature_destroyed_this_way_surface,
                         )
-                        .with_definite_noun_rider_surface(*definite_noun_rider_surface),
+                        .with_definite_noun_rider_surface(*definite_noun_rider_surface)
+                        .with_coordinated_rider_surface(*coordinated_rider_surface),
                 )
             } else {
                 Effect::new(crate::effects::DestroyEffect::with_spec(spec))
@@ -1908,6 +1910,7 @@ pub(super) fn compile_subject_verb_late(
             target,
             cost,
             payer_that_player_surface,
+            countered_that_spell_surface,
         }) => {
             let cost =
                 crate::lowering::cost_materialization::materialize_compiler_core_total_cost(cost)?;
@@ -1923,8 +1926,14 @@ pub(super) fn compile_subject_verb_late(
                     ChooseSpec::Tagged(tag) => ObjectRef::Tagged(tag.clone()),
                     _ => ObjectRef::Target,
                 };
+                let counter = crate::effects::CounterEffect::new(spec);
+                let counter = if *countered_that_spell_surface {
+                    counter.with_that_spell_surface()
+                } else {
+                    counter
+                };
                 Effect::unless_pays_total_cost(
-                    vec![Effect::counter(spec)],
+                    vec![Effect::new(counter)],
                     PlayerFilter::AliasedControllerOf(reference),
                     cost.clone(),
                 )

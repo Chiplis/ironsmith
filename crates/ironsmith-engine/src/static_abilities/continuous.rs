@@ -50,6 +50,10 @@ fn attached_subject(filter: &ObjectFilter) -> Option<String> {
 
     let noun = if filter.card_types.len() == 1 {
         filter.card_types[0].name().to_string()
+    } else if attachment == "enchanted" {
+        // An Aura names its object by the kind it can enchant.
+        ironsmith_core::filter_model::enchanted_object_noun()
+            .unwrap_or_else(|| "permanent".to_string())
     } else {
         "permanent".to_string()
     };
@@ -2669,6 +2673,53 @@ fn most_common_permanent_color_condition(condition: &crate::ConditionExpr) -> Op
         .then_some(color)
 }
 
+/// One zero count per color over the same population lacking that color:
+/// the population shares some color.
+fn subjects_all_share_a_color_condition(condition: &crate::ConditionExpr) -> bool {
+    fn disjuncts<'a>(condition: &'a crate::ConditionExpr, out: &mut Vec<&'a crate::ConditionExpr>) {
+        match condition {
+            crate::ConditionExpr::Or(left, right) => {
+                disjuncts(left, out);
+                disjuncts(right, out);
+            }
+            other => out.push(other),
+        }
+    }
+    let mut parts = Vec::new();
+    disjuncts(condition, &mut parts);
+    if parts.len() != crate::color::Color::ALL.len() {
+        return false;
+    }
+    let mut base: Option<ObjectFilter> = None;
+    let mut seen = crate::color::ColorSet::new();
+    for part in parts {
+        let crate::ConditionExpr::CountComparison {
+            count: AnthemCountExpression::MatchingFilter(filter),
+            comparison: Comparison::Equal(0),
+            ..
+        } = part
+        else {
+            return false;
+        };
+        let lacking = crate::color::Color::ALL
+            .into_iter()
+            .filter(|color| filter.excluded_colors.contains(*color))
+            .collect::<Vec<_>>();
+        let [color] = lacking.as_slice() else {
+            return false;
+        };
+        let mut rest = filter.clone();
+        rest.excluded_colors = crate::color::ColorSet::new();
+        if base.get_or_insert_with(|| rest.clone()) != &rest {
+            return false;
+        }
+        seen = seen.union(crate::color::ColorSet::from(*color));
+    }
+    crate::color::Color::ALL
+        .into_iter()
+        .all(|color| seen.contains(color))
+}
+
 pub(super) fn describe_static_condition(condition: &crate::ConditionExpr) -> String {
     if let Some(color) = most_common_permanent_color_condition(condition) {
         return format!(
@@ -3406,6 +3457,11 @@ pub(super) fn describe_static_condition(condition: &crate::ConditionExpr) -> Str
                 source_combat_role(left).unwrap_or_default(),
                 source_combat_role(right).unwrap_or_default()
             )
+        }
+        // "as long as they all share a color" (Common Cause): for some
+        // color, no subject object lacks it.
+        crate::ConditionExpr::Or(_, _) if subjects_all_share_a_color_condition(condition) => {
+            "as long as they all share a color".to_string()
         }
         crate::ConditionExpr::Or(left, right) => {
             let left_text = describe_static_condition(left).replacen("as long as ", "", 1);
@@ -5806,6 +5862,7 @@ impl StaticAbilityKind for SoulbondSharedBonus {
                     AbilityKind::Static(static_ability) => static_ability.display(),
                     _ => quote_granted_ability_reading(
                         ironsmith_core::semantic_audit::audited_value("GrantedAbility", ability, ability),
+                        ability_reading_ends_with_quotation(ability),
                     ),
                 };
                 format!(
@@ -8599,7 +8656,8 @@ pub(crate) fn quote_granted_static_sentence_r5f(
     granted: &crate::static_abilities::StaticAbility,
     text: String,
     creature_subject: bool,
-) -> String {
+) -> (String, ironsmith_core::sentence_punctuation::SentenceEnding) {
+    use ironsmith_core::sentence_punctuation::SentenceEnding;
     let body = text.trim().trim_end_matches('.');
     // "Equipped creature has "This creature has hexproof as long as it's
     // untapped."" (Giant's Amulet): a granted self-grant names the creature
@@ -8620,7 +8678,7 @@ pub(crate) fn quote_granted_static_sentence_r5f(
         && rest.contains(" as long as ")
     {
         let rest = rest.replacen(" as long as this creature is ", " as long as it's ", 1);
-        return format!("\"This creature {rest}.\"");
+        return (format!("\"This creature {rest}.\""), SentenceEnding::ClosedQuote);
     }
     if granted.is_keyword()
         || body.starts_with('"')
@@ -8630,17 +8688,41 @@ pub(crate) fn quote_granted_static_sentence_r5f(
             .iter()
             .any(|prefix| body.starts_with(prefix))
     {
-        return text;
+        return (text, SentenceEnding::Open);
     }
     let body = match body.strip_prefix("Enters with ") {
         Some(rest) if creature_subject => format!("This creature enters with {rest}"),
         Some(rest) => format!("{cap_this_perm} enters with {rest}", cap_this_perm = ironsmith_core::filter_model::cap_this_perm()),
         None => body.to_string(),
     };
-    format!("\"{body}.\"")
+    (format!("\"{body}.\""), SentenceEnding::ClosedQuote)
 }
 
-pub(crate) fn quote_granted_ability_reading(text: String) -> String {
+pub(crate) fn quote_granted_ability_reading(text: String, body_closes: bool) -> String {
+    quote_granted_ability_reading_within(text, true, body_closes)
+}
+
+/// Quote a granted ability's reading. Only a quote that ends its sentence
+/// carries the ability's closing period inside it; one followed by more of
+/// the sentence (another granted ability, a trailing gate) does not:
+/// `has "A" and "B."`, `has "A" as long as ...`.
+///
+/// `body_closes`: the granted ability's own reading already ends with a
+/// quoted rule closed by its period (an emblem's "You get an emblem with
+/// "..."", [`ability_reading_ends_with_quotation`]); that inner period
+/// closes the outer quote's sentence too.
+pub fn quote_granted_ability_reading_within(text: String, terminal: bool, body_closes: bool) -> String {
+    quote_granted_ability_reading_ending(text, terminal, body_closes).0
+}
+
+/// [`quote_granted_ability_reading_within`] and how the reading ends: a
+/// terminal quote closes its sentence.
+pub fn quote_granted_ability_reading_ending(
+    text: String,
+    terminal: bool,
+    body_closes: bool,
+) -> (String, ironsmith_core::sentence_punctuation::SentenceEnding) {
+    use ironsmith_core::sentence_punctuation::SentenceEnding;
     let body = text.trim().trim_end_matches('.');
     let is_ability_text = body.contains(": ")
         || body.starts_with("When ")
@@ -8648,13 +8730,33 @@ pub(crate) fn quote_granted_ability_reading(text: String) -> String {
         || body.starts_with("At ");
     // A marker for a model gap passes through untouched.
     if !is_ability_text || body.starts_with('"') || body.contains(ironsmith_core::semantic_audit::UNVERIFIED_MARKER_PREFIX) {
-        return text;
+        return (text, SentenceEnding::Open);
     }
     let body = match body.split_once(": ") {
         Some((head, tail)) => format!("{head}: {}", capitalize_first(tail)),
         None => body.to_string(),
     };
-    format!("\"{body}.\"")
+    // A body ending with its own nested quotation already closes its
+    // sentence inside that quotation.
+    let period = if terminal && !body_closes { "." } else { "" };
+    let ending = if terminal { SentenceEnding::ClosedQuote } else { SentenceEnding::Open };
+    (format!("\"{body}{period}\""), ending)
+}
+
+/// Whether an ability's reading ends with a quoted rule closed by its own
+/// period: its last instruction gives an emblem with rules text ("[−12]: You
+/// get an emblem with "You may activate ... instant."", Teferi's Talent).
+pub fn ability_reading_ends_with_quotation(ability: &crate::ability::Ability) -> bool {
+    let effects = match &ability.kind {
+        AbilityKind::Activated(activated) => activated.effects.all_effects(),
+        AbilityKind::Triggered(triggered) => triggered.effects.all_effects(),
+        _ => return false,
+    };
+    effects.last().is_some_and(|effect| {
+        effect
+            .downcast_ref::<crate::effects::CreateEmblemEffect>()
+            .is_some_and(|emblem| !emblem.emblem.text.trim().is_empty())
+    })
 }
 
 impl StaticAbilityKind for AttachedAbilityGrant {
@@ -8663,19 +8765,30 @@ impl StaticAbilityKind for AttachedAbilityGrant {
     }
 
     fn display(&self) -> String {
+        self.display_with_ending().0
+    }
+
+    fn display_with_ending(&self) -> (String, ironsmith_core::sentence_punctuation::SentenceEnding) {
+        use ironsmith_core::sentence_punctuation::SentenceEnding;
         if ironsmith_core::semantic_audit::semantic_audit_active() {
             // The granted abilities and the gate, never the authored sentence.
+            let last = self.additional_abilities.len();
             let abilities = std::iter::once(&self.ability)
                 .chain(&self.additional_abilities)
-                .map(|ability| match &ability.kind {
+                .enumerate()
+                .map(|(index, ability)| match &ability.kind {
                     AbilityKind::Static(granted) => {
                         quote_granted_static_sentence_r5f(granted, granted.display(), true)
                     }
-                    _ => quote_granted_ability_reading(
+                    _ => quote_granted_ability_reading_ending(
                         ironsmith_core::semantic_audit::audited_value("GrantedAbility", ability, ability),
+                        index == last && self.condition.is_none(),
+                        ability_reading_ends_with_quotation(ability),
                     ),
                 })
                 .collect::<Vec<_>>();
+            let last_ending = abilities.last().map(|(_, ending)| *ending).unwrap_or_default();
+            let abilities = abilities.into_iter().map(|(text, _)| text).collect::<Vec<_>>();
             // A granted self-referential static ("this token gets +1/+1")
             // applies to the object it is granted to: "The object this is
             // attached to gets +1/+1".
@@ -8690,20 +8803,28 @@ impl StaticAbilityKind for AttachedAbilityGrant {
                 [only] => self_rule(only.as_str()),
                 _ => None,
             };
-            let mut text = match self_rest {
-                Some(rest) => format!("The object this is attached to {rest}"),
-                None => format!("The object this is attached to has {}", abilities.join(" and ")),
+            let host = ironsmith_core::filter_model::attached_object_subject();
+            let mut host_chars = host.chars();
+            let host = host_chars
+                .next()
+                .map(|first| first.to_uppercase().chain(host_chars).collect::<String>())
+                .unwrap_or_default();
+            let (mut text, mut ending) = match self_rest {
+                Some(rest) => (format!("{host} {rest}"), SentenceEnding::Open),
+                None => (format!("{host} has {}", abilities.join(" and ")), last_ending),
             };
             if let Some(condition) = &self.condition {
                 text.push(' ');
                 text.push_str(&describe_static_condition(condition));
+                ending = SentenceEnding::Open;
             }
             // The granted protection leaves this controller's Auras and
             // Equipment attached (state_based.rs; Benevolent Blessing).
             if self.protection_does_not_remove_controlled_attachments {
                 text.push_str(". This effect doesn't remove Auras and Equipment you control that are already attached to it");
+                ending = SentenceEnding::Open;
             }
-            return text;
+            return (text, ending);
         }
         // A conditioned grant that removes all abilities describes a rule on
         // the attached permanent, not a global loss rule.  Keep the authored
@@ -8727,7 +8848,7 @@ impl StaticAbilityKind for AttachedAbilityGrant {
             && let Some(condition_text) =
                 describe_attached_subject_static_condition(condition, subject)
         {
-            return format!("{condition_text}, it loses all abilities");
+            return (format!("{condition_text}, it loses all abilities"), SentenceEnding::Open);
         }
         let mut text = self.display.clone();
         if let Some(condition) = &self.condition {
@@ -8760,11 +8881,11 @@ impl StaticAbilityKind for AttachedAbilityGrant {
                     .next()
                     .map(|first| first.to_lowercase().chain(chars).collect::<String>())
                     .unwrap_or_default();
-                return format!("As long as {rest}, {lowered}");
+                return (format!("As long as {rest}, {lowered}"), SentenceEnding::Open);
             }
             text.push_str(&condition_text);
         }
-        text
+        (text, SentenceEnding::Open)
     }
 
     fn with_static_condition(&self, condition: crate::ConditionExpr) -> Option<StaticAbility> {

@@ -290,7 +290,7 @@ fn expand_keyword_action(
                 ),
             ))
         }
-        KeywordAction::ProtectionFromChosenColor => {
+        KeywordAction::ProtectionFromChosenColor | KeywordAction::ProtectionFromLastChosenColor => {
             builder.with_ability(crate::ability::Ability::static_ability(
                 crate::static_abilities::StaticAbility::protection(
                     crate::ability::ProtectionFrom::ChosenColor,

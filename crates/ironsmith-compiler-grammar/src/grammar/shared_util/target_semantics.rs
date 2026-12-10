@@ -61,11 +61,20 @@ fn typed_demonstrative_reference_surface(
     let surface = surface
         .split(' ')
         .map(|word| {
-            if crate::util::parse_card_type(word).is_none()
-                && crate::util::parse_subtype_word(word).is_some()
-                && let Some(first) = word.chars().next()
+            // A negated subtype ("that non-Wall creature") keeps the
+            // subtype's printed capitalization after the `non-` prefix.
+            let (prefix, noun) = word
+                .strip_prefix("non-")
+                .map_or(("", word), |noun| ("non-", noun));
+            if crate::util::parse_card_type(noun).is_none()
+                && crate::util::parse_subtype_word(noun).is_some()
+                && let Some(first) = noun.chars().next()
             {
-                format!("{}{}", first.to_uppercase(), &word[first.len_utf8()..])
+                format!(
+                    "{prefix}{}{}",
+                    first.to_uppercase(),
+                    &noun[first.len_utf8()..]
+                )
             } else {
                 word.to_string()
             }

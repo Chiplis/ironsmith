@@ -1,7 +1,7 @@
 //! Player-loses-game event implementation.
 
 use std::any::Any;
-
+use std::sync::Arc;
 
 use crate::events::traits::{EventKind, GameEventType, ReplacementMatcher};
 use crate::game_state::{GameState, Target};
@@ -14,11 +14,14 @@ pub struct PlayerLosesGameEvent {
     /// they lost (CR 800.4a): those objects leave the game with the player,
     /// before any "when that player loses the game" ability resolves.
     pub controlled_permanents: Vec<crate::snapshot::ObjectSnapshot>,
+    /// CR 603.10f. Source abilities that triggered immediately before departure.
+    /// Their original event precedes this capture, so the shared data is acyclic.
+    pub(crate) pre_loss_triggers: Option<Arc<[crate::triggers::TriggeredAbilityEntry]>>,
 }
 
 impl PlayerLosesGameEvent {
     pub fn new(player: PlayerId) -> Self {
-        Self { player, controlled_permanents: Vec::new() }
+        Self { player, controlled_permanents: Vec::new(), pre_loss_triggers: None }
     }
 
     pub fn with_controlled_permanents(

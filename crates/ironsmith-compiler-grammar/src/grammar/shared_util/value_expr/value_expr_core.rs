@@ -1023,7 +1023,10 @@ pub(super) fn parse_number_of_value(words: &[&str]) -> Option<(Value, usize)> {
     // not a count of objects matching the source noun.
     let kick_end = value_boundary(&words[idx..]) + idx;
     if super::super::count_shapes::is_kick_count_words(&words[idx..kick_end]) {
-        return Some((Value::KickCount, kick_end));
+        return Some((
+            super::super::count_shapes::kick_count_value(&words[idx..kick_end]),
+            kick_end,
+        ));
     }
     let characteristic_tail = &words[idx..];
     if characteristic_tail.len() >= 4

@@ -244,7 +244,7 @@
               "original_text": "Mana cost: {2}{G}\nType: Instant\nTarget creature +3/+3 and gains trample until end of turn.\nLeitmotif *(If you cast this spell from your hand, exile it as it resolves. When you next cast a spell that shares a color with this card, you may cast this from exile without paying its mana cost.)*"
             }
           ],
-          "executable_text": "Mana cost: {2}{G}\nType: Instant\nTarget creature +3/+3 and gains trample until end of turn.\nIf this spell was cast from your hand, instead of putting it into your graveyard as it resolves, exile it once for the resolution recipe named \"msem leitmotif color\" and when you next cast a spell that shares a color with the card exiled this way, you may cast the card exiled this way without paying its mana cost",
+          "executable_text": "Mana cost: {2}{G}\nType: Instant\nTarget creature gets +3/+3 and gains trample until end of turn.\nIf this spell was cast from your hand, instead of putting it into your graveyard as it resolves, exile it once for the resolution recipe named \"msem leitmotif color\" and when you next cast a spell that shares a color with the card exiled this way, you may cast the card exiled this way without paying its mana cost",
           "variant": "color",
           "previously_in_seed": false,
           "mana_cost": "{2}{G}",
@@ -262,7 +262,7 @@
           "executable_faces": [
             {
               "name": "Growing Up",
-              "executable_text": "Mana cost: {2}{G}\nType: Instant\nTarget creature +3/+3 and gains trample until end of turn.\nIf this spell was cast from your hand, instead of putting it into your graveyard as it resolves, exile it once for the resolution recipe named \"msem leitmotif color\" and when you next cast a spell that shares a color with the card exiled this way, you may cast the card exiled this way without paying its mana cost",
+              "executable_text": "Mana cost: {2}{G}\nType: Instant\nTarget creature gets +3/+3 and gains trample until end of turn.\nIf this spell was cast from your hand, instead of putting it into your graveyard as it resolves, exile it once for the resolution recipe named \"msem leitmotif color\" and when you next cast a spell that shares a color with the card exiled this way, you may cast the card exiled this way without paying its mana cost",
               "custom_keyword_identities": [
                 "leitmotif"
               ],

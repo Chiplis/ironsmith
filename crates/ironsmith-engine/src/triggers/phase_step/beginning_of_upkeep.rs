@@ -1,7 +1,6 @@
 //! "At the beginning of [player]'s upkeep" trigger.
 
 use crate::events::EventKind;
-use crate::filter::PlayerFilterExt as _;
 use crate::ids::PlayerId;
 use crate::target::PlayerFilter;
 use crate::triggers::matcher_trait::{TriggerContext, TriggerMatcher};
@@ -56,7 +55,10 @@ impl TriggerMatcher for BeginningOfUpkeepTrigger {
             PlayerFilter::ControllerOf(crate::target::ObjectRef::Tagged(tag))
                 if tag.as_str() == "enchanted" =>
             {
-                "At the beginning of the upkeep of enchanted permanent's controller".to_string()
+                format!(
+                    "At the beginning of the upkeep of {}'s controller",
+                    ironsmith_core::filter_model::enchanted_object_reference("permanent")
+                )
             }
             PlayerFilter::ControllerOf(crate::target::ObjectRef::Tagged(tag))
                 if tag.as_str() == "equipped" =>
@@ -96,7 +98,7 @@ fn player_filter_matches(filter: &PlayerFilter, player: PlayerId, ctx: &TriggerC
                 crate::object::AttachmentTarget::Player(id) => id == player,
             }
         }
-        _ => filter.matches_player(player, &ctx.filter_ctx),
+        _ => ctx.matches_player(filter, player),
     }
 }
 

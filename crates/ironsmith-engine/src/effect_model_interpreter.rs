@@ -745,7 +745,8 @@ where
             ));
         }
         .with_creature_destroyed_this_way_surface(payload.creature_destroyed_this_way_surface)
-        .with_definite_noun_rider_surface(payload.definite_noun_rider_surface);
+        .with_definite_noun_rider_surface(payload.definite_noun_rider_surface)
+        .with_coordinated_rider_surface(payload.coordinated_rider_surface);
         return Ok(Effect::new(converted));
     }
     if let Some(payload) = M::downcast_ref::<ironsmith_core::RegenerateEffect<M::Effect>>(&effect) {

@@ -408,3 +408,44 @@ enabled, the zero redundant-parse budget is unchanged, and the action (27) and
 ranked-registry (14) budgets are unchanged. The last four manual-parser
 sections come from the campaign's third wave of reader fixes (additional-cost
 choices, conditional performers, trailing "as long as … Otherwise" statics).
+
+## 2026-11-21: reconcile audit budgets after the XMage-suite and card-scoring commits
+
+The commits since the 2026-11-06 budgets (305c4f330, e62a38031, 8be805d6d,
+4c6c0af39, dccb98373, 9d96a318d) moved the exact-count gates in both
+directions. Measured on the 2026-11-21 working tree:
+
+| Audit | Previous budget | Measured | Action |
+| --- | --- | --- | --- |
+| Architecture findings | 50 | 12 | lowered |
+| Reference-key sites | 1,305 | 1,296 | lowered |
+| Ranked-registry overlaps (every 50th card) | 21 | 17 | lowered |
+| Module-size findings | 144 | 144 | unchanged: `early_line_readings.rs` crossed 1,000 lines in 9d96a318d; its two cast-restriction readings moved to `early_line_readings/cast_restrictions.rs` |
+| `EffectAst` variants | 72 | 73 | raised: `WithExiledSpell` (e62a38031, spell-resolution destination continuations) |
+| `PredicateAst` variants | 90 | 91 | raised: `InCombatPhase` (4c6c0af39), beside `InEndingPhase`; folding the seven turn-phase predicates into one family is the follow-up |
+| First-match ladders | 216 | 220 | raised: new ladders in `parse_trigger_clause_lexed(_unstacked)`, `preserve_triggered_line_source_boundaries`, `lower_complete_simple_create_shape`, `parse_next_spell_grant_sentence_lexed`, `read_cant_effect` and the renamed `parse_object_filter*_unaudited` entries |
+| Manual-parser sections | 1,686 | 1,766 | raised: the same commits' readers; none come from the uncommitted working tree (HEAD and the working tree both measure 1,766) |
+
+The raises are explicit migration debt, not suppressions: converting those
+ladders to candidate registries and the readers to typed leaves is
+multi-module parser work outside a test-reconciliation pass. No audit logic
+changed. The new re-lexing site `real_card_creation.rs::read_seek`
+(dccb98373) was converted to splice its descriptor tokens into synthetic word
+tokens instead of being added to `relex_sites.rs`.
+
+## 2026-12-02: custom-only reader removal, then two readers restored
+
+05700c2df removed parser readers that existed only for invented custom-mechanic
+wording. Two were then restored on purpose, as the one sanctioned custom
+wording the web generator emits: bracketed programs ("do the following: […]"
+with its "With X equal to", "For each", "Unless", optional, result and
+"do the following instead" forms) and named-action programs ("Perform the X
+action [on …] as follows: […]", "have X perform the Y action").
+
+| Audit | Before removal | After removal | Measured with restored readers |
+| --- | --- | --- | --- |
+| Manual-parser sections | 1,766 | 1,729 | 1,748 |
+| First-match ladders | 219 | 209 | 210 |
+| Reference-key sites | 1,296 | 1,270 | 1,274 |
+| `EffectAst` variants | 73 | 69 | 69 |
+| `PredicateAst` variants | 91 | 88 | 88 |

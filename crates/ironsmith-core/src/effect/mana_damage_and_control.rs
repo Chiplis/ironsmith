@@ -313,6 +313,10 @@ pub struct DestroyNoRegenerationEffect {
     /// "The creature can't be regenerated." (Mephitic Ooze).
     #[cfg_attr(feature = "serde", serde(default))]
     pub definite_noun_rider_surface: bool,
+    /// "destroy target Knight and it can't be regenerated" (Knight of the
+    /// Mists): the rider is coordinated into the destroy clause.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub coordinated_rider_surface: bool,
 }
 
 impl DestroyNoRegenerationEffect {
@@ -322,6 +326,7 @@ impl DestroyNoRegenerationEffect {
             target: None,
             creature_destroyed_this_way_surface: false,
             definite_noun_rider_surface: false,
+            coordinated_rider_surface: false,
         }
     }
 
@@ -331,6 +336,7 @@ impl DestroyNoRegenerationEffect {
             target: Some(target),
             creature_destroyed_this_way_surface: false,
             definite_noun_rider_surface: false,
+            coordinated_rider_surface: false,
         }
     }
 
@@ -341,6 +347,11 @@ impl DestroyNoRegenerationEffect {
 
     pub fn with_definite_noun_rider_surface(mut self, present: bool) -> Self {
         self.definite_noun_rider_surface = present;
+        self
+    }
+
+    pub fn with_coordinated_rider_surface(mut self, present: bool) -> Self {
+        self.coordinated_rider_surface = present;
         self
     }
 }

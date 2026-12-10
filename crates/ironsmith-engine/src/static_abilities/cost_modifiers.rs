@@ -216,7 +216,7 @@ fn describe_player_filter_for_spell_target(filter: &PlayerFilter) -> String {
         PlayerFilter::AliasedTarget(_) => "that player".to_string(),
         // "Spells you cast that target enchanted player" (Infectious Curse).
         PlayerFilter::TaggedPlayer(tag) if tag.as_str() == "enchanted" => {
-            "enchanted player".to_string()
+            ironsmith_core::filter_model::enchanted_player_name()
         }
         _ => "a player".to_string(),
     }
@@ -3931,6 +3931,11 @@ impl StaticAbilityKind for ThisSpellCostReduction {
         if is_domain_cost_reduction(&self.reduction, &self.condition) {
             line = format!("Domain — {line}");
         }
+        // "This spell costs {1} less to cast during your turn" (Mental
+        // Modulation): the turn gate is a timing window.
+        if matches!(self.condition, ThisSpellCostCondition::YourTurn) {
+            return format!("{line} during your turn");
+        }
         let Some(condition_text) = describe_this_spell_cost_condition(&self.condition) else {
             return line;
         };
@@ -4017,6 +4022,14 @@ impl StaticAbilityKind for ThisSpellCostReductionManaCost {
             let (_, tail) = describe_cost_modifier_amount(repetitions);
             tail
         });
+        if matches!(self.condition, ThisSpellCostCondition::YourTurn) {
+            let mut line = format!("This spell costs {amount_text} less to cast");
+            if let Some(tail) = tail {
+                line.push(' ');
+                line.push_str(&tail);
+            }
+            return format!("{line} during your turn");
+        }
         let Some(condition_text) = describe_this_spell_cost_condition(&self.condition) else {
             let mut line = format!("This spell costs {amount_text} less to cast");
             if let Some(tail) = tail {

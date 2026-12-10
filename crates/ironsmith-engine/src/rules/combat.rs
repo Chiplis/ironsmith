@@ -8,6 +8,7 @@
 use crate::ability::{ProtectionFrom, extract_static_abilities};
 use crate::color::Color;
 use crate::derived_view::DerivedGameView;
+use crate::ids::{ObjectId, PlayerId};
 
 use crate::object::Object;
 use crate::static_abilities::{LandwalkKind, StaticAbilityId};
@@ -426,16 +427,14 @@ pub(crate) fn can_block_with_view(
                 })
                 .count()
         };
-        let defending_count = creature_count_for(defender);
-        let greatest_count = game
-            .players
-            .iter()
-            .filter(|player| player.is_in_game())
-            .map(|player| creature_count_for(player.id))
-            .max()
-            .unwrap_or(0);
-        if defending_count == greatest_count {
-            return false;
+        let controller = game.controller_of(attacker);
+        if game.player_is_within_source_range(controller, defender, Some(attacker.id)) {
+            let defending_count = creature_count_for(defender);
+            if game.players_in_source_range(controller, Some(attacker.id))
+                .all(|player| player.id == defender || defending_count >= creature_count_for(player.id))
+            {
+                return false;
+            }
         }
     }
 
@@ -541,21 +540,28 @@ pub(crate) fn minimum_blockers_with_view(attacker: &Object, view: &DerivedGameVi
         if let Some(defender) = game.current_attack_target_across_lanes(attacker.id)
             .and_then(|target| crate::combat_state::defending_player_for_attack_target(game, target))
         {
-            let defending_creatures = game
-                .battlefield
-                .iter()
-                .filter(|&&id| {
-                    !game.is_phased_out(id)
-                        && view.object_has_card_type(id, crate::types::CardType::Creature)
-                        && game
-                            .object(id)
-                            .is_some_and(|object| game.controller_of(object) == defender)
-                })
-                .count();
-            return minimum.max(defending_creatures);
+            return minimum.max(defending_creatures_for_block_restriction(attacker, defender, view).len());
         }
     }
     minimum
+}
+
+pub(crate) fn defending_creatures_for_block_restriction(
+    attacker: &Object,
+    defender: PlayerId,
+    view: &DerivedGameView<'_>,
+) -> Vec<ObjectId> {
+    let game = view.game_state();
+    game.battlefield
+        .iter()
+        .copied()
+        .filter(|&id| {
+            !game.is_phased_out(id)
+                && game.controller_of_id(id) == Some(defender)
+                && game.object_is_within_range(game.controller_of(attacker), id, Some(attacker.id))
+                && view.object_has_card_type(id, crate::types::CardType::Creature)
+        })
+        .collect()
 }
 
 /// Returns the maximum number of blockers allowed for an attacker, if restricted.

@@ -656,12 +656,16 @@ impl TriggerMatcher for AttacksTrigger {
         let attacks_battle = std::mem::take(&mut display_filter.attacking_battle);
         let attacks_planeswalker = std::mem::take(&mut display_filter.attacking_planeswalker);
         let described_subject = display_filter.description();
-        let articleless_attachment_subject =
-            display_filter.tagged_constraints.iter().any(|constraint| {
+        // "an equipped creature you control other than Rhuk": the
+        // other-than-source description carries its own determiner.
+        let own_source_exclusion_determiner =
+            display_filter.other && display_filter.has_other_than_source_surface();
+        let articleless_attachment_subject = !own_source_exclusion_determiner
+            && (display_filter.tagged_constraints.iter().any(|constraint| {
                 constraint.relation == crate::filter::TaggedOpbjectRelation::IsTaggedObject
                     && matches!(constraint.tag.as_str(), "enchanted" | "equipped")
             }) || described_subject.starts_with("an enchanted ")
-                || described_subject.starts_with("an equipped ");
+                || described_subject.starts_with("an equipped "));
         let mut subject = described_subject.clone();
         if let Some(stripped) = subject.strip_prefix("a ") {
             subject = stripped.to_string();
@@ -716,7 +720,7 @@ impl TriggerMatcher for AttacksTrigger {
             (Some(PlayerFilter::Any), false) => " a player or planeswalker".to_string(),
             (Some(PlayerFilter::You), true) => " you".to_string(),
             (Some(PlayerFilter::TaggedPlayer(tag)), true) if tag.as_str() == "enchanted" => {
-                " enchanted player".to_string()
+                format!(" {}", ironsmith_core::filter_model::enchanted_player_name())
             }
             (Some(PlayerFilter::TaggedPlayer(tag)), true)
                 if tag.as_str() == crate::tag::INITIATIVE_HOLDER_TAG =>
@@ -724,7 +728,10 @@ impl TriggerMatcher for AttacksTrigger {
                 " the player who has the initiative".to_string()
             }
             (Some(PlayerFilter::TaggedPlayer(tag)), false) if tag.as_str() == "enchanted" => {
-                " enchanted player or a planeswalker they control".to_string()
+                format!(
+                    " {} or a planeswalker they control",
+                    ironsmith_core::filter_model::enchanted_player_name()
+                )
             }
             (Some(PlayerFilter::HasMoreLifeThanYou { base }), true) => {
                 format!(" {} who has more life than you", base.description())
@@ -983,6 +990,8 @@ impl TriggerMatcher for AttacksTrigger {
         }
         let subject = if articleless_attachment_subject || antecedent_reference {
             subject
+        } else if own_source_exclusion_determiner {
+            described_subject
         } else if display_filter_takes_indefinite_article(&display_filter) {
             // "Whenever a creature attacks this turn" (Basri, Devoted
             // Paladin): a filter with no determiner of its own (no

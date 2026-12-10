@@ -5443,10 +5443,17 @@ impl StaticAbilityKind for EnterWithCountersForFilter {
         }
 
         let subject = describe_filtered_enters_with_counters_subject(&self.filter);
-        let singular_subject = matches!(
-            subject.split_whitespace().next(),
-            Some("A" | "An" | "This" | "That" | "Each")
-        );
+        // A filter naming the one object a trigger refers to ("that
+        // creature enters with ... on it", Torgal) is singular too.
+        let names_referenced_object = self.filter.tagged_constraints.iter().any(|constraint| {
+            constraint.tag.as_str() == "__it__"
+                && matches!(constraint.relation, TaggedOpbjectRelation::IsTaggedObject)
+        });
+        let singular_subject = names_referenced_object
+            || matches!(
+                subject.split_whitespace().next(),
+                Some("A" | "An" | "This" | "That" | "Each")
+            );
         let (enters, object_pronoun) = if singular_subject {
             ("enters", "it")
         } else {

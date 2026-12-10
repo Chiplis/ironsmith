@@ -1067,6 +1067,27 @@ pub fn bind_implicit_player_context(effect: &mut EffectAst, player: PlayerAst) {
             }
         }
         EffectAst::SubjectVerb(_) => {
+            // "You may reveal it and put it into your hand": the put shares
+            // the optional clause's subject rather than authoring its own.
+            // Only the default actor is marked; another carried player still
+            // names who performs the put.
+            // A counted pick ("put a creature card from defending player's
+            // hand onto the battlefield", Zara, Renegade Recruiter) keeps its
+            // actor: the runtime makes that pick as the named actor.
+            if player == PlayerAst::You
+                && let EffectAst::SubjectVerb(SubjectVerbEffectAst {
+                    subject: SubjectVerbSubjectAst { player: PlayerAst::Implicit, .. },
+                    action:
+                        SubjectVerbActionAst::ZoneMoves(ZoneMoveActionAst::MoveToZone {
+                            actor_carried,
+                            target,
+                            ..
+                        }),
+                }) = effect
+                && !matches!(target, TargetAst::WithCount(..) | TargetAst::WithCountValue(..))
+            {
+                *actor_carried = true;
+            }
             let (primary, search_chooser) = carry_player_slots!(effect);
             for slot in primary.into_iter().chain(search_chooser) {
                 if *slot == PlayerAst::Implicit {
@@ -1129,6 +1150,28 @@ pub fn bind_implicit_player_context(effect: &mut EffectAst, player: PlayerAst) {
                     && !matches!(player, PlayerAst::You | PlayerAst::Implicit)
                 {
                     *zone_owner = player;
+                }
+            }
+        }
+        // "search ... for a Shrine card and put it onto the battlefield"
+        // (Sanctum of All): a per-card loop that moves its own collection
+        // keeps the search's actor on the move; the loop body was not authored
+        // as a clause sharing the optional subject.
+        EffectAst::ForEach(ForEachEffectAst::ForEachTagged { tag, effects }) => {
+            for nested_effect in effects.iter_mut() {
+                bind_implicit_player_context(nested_effect, player);
+                if let EffectAst::SubjectVerb(SubjectVerbEffectAst {
+                    action:
+                        SubjectVerbActionAst::ZoneMoves(ZoneMoveActionAst::MoveToZone {
+                            target: TargetAst::Tagged(moved, _),
+                            actor_carried,
+                            ..
+                        }),
+                    ..
+                }) = nested_effect
+                    && moved == tag
+                {
+                    *actor_carried = false;
                 }
             }
         }

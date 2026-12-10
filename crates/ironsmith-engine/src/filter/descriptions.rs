@@ -262,7 +262,7 @@ pub fn describe_player_filter(filter: &PlayerFilter) -> String {
         }
         PlayerFilter::ChosenPlayer => "chosen player".to_string(),
         PlayerFilter::TaggedPlayer(tag) if tag.as_str() == "enchanted" => {
-            "enchanted player".to_string()
+            ironsmith_core::filter_model::enchanted_player_phrase()
         }
         PlayerFilter::TaggedPlayer(_) => "that player".to_string(),
         PlayerFilter::IteratedPlayer => "that player".to_string(),

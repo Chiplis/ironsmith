@@ -2779,6 +2779,10 @@ pub enum StaticAbilityPayload<T, E, C, Cond, ICond = Condition> {
     TicketAbilitySticker {
         tickets: u32,
         abilities: Vec<AbilityModel<T, E, C, Cond, ICond>>,
+        /// The authored self-noun of the row's abilities ("this creature
+        /// gets +4/+0"): the sheet has no card type to supply it.
+        #[cfg_attr(feature = "serde", serde(default))]
+        self_noun: Option<String>,
     },
     /// One power/toughness-sticker row of a sticker sheet (CR 123.8) and its
     /// ticket cost (CR 107.17a). Appended.
@@ -3363,9 +3367,10 @@ where
             StaticAbilityPayload::CustomKeywordIdentity { name } => {
                 StaticAbilityPayload::CustomKeywordIdentity { name }
             }
-            StaticAbilityPayload::TicketAbilitySticker { tickets, abilities } => {
+            StaticAbilityPayload::TicketAbilitySticker { tickets, abilities, self_noun } => {
                 StaticAbilityPayload::TicketAbilitySticker {
                     tickets,
+                    self_noun,
                     abilities: abilities
                         .into_iter()
                         .map(|ability| {
@@ -5656,7 +5661,11 @@ impl<
         Self {
             id: Some(StaticAbilityId::TicketSticker),
             label: format!("{} \u{2014} ability sticker", ticket_cost_symbols(tickets)),
-            payload: StaticAbilityPayload::TicketAbilitySticker { tickets, abilities },
+            payload: StaticAbilityPayload::TicketAbilitySticker {
+                tickets,
+                abilities,
+                self_noun: None,
+            },
         }
     }
 

@@ -258,7 +258,7 @@ impl DecisionSpec for OrderLibraryTopSpec {
             Some(self.source),
             "Reorder top of library",
             items,
-        ))
+        ).with_private_options(true))
     }
 }
 

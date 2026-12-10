@@ -4580,7 +4580,10 @@ fn render_begin_on_battlefield_pregame(
     if simple_begin_on_battlefield {
         clause.push_str(", you may begin the game with it on the battlefield");
     } else {
-        clause.push_str(", you may begin the game with this on the battlefield");
+        clause.push_str(&format!(
+            ", you may begin the game with {} on the battlefield",
+            ironsmith_core::filter_model::source_self_reference("this")
+        ));
     }
     if !spec.counters.is_empty() {
         clause.push_str(" with ");

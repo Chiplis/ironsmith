@@ -465,9 +465,12 @@ fn parse_for_each_count_value_words_inner(words: &[&str]) -> Option<(Value, usiz
     if let ["its", "colors", ..] = &words[idx..] {
         crate::word_claims::claim_words(&words[idx..idx + 2]);
         return Some((
-            Value::ColorsOf(Box::new(ChooseSpec::Tagged(
-                (crate::tag::CompilerReferenceTag::It.bind()).into(),
-            )))
+            Value::ColorsOf(Box::new(
+                ChooseSpec::Tagged((crate::tag::CompilerReferenceTag::It.bind()).into())
+                    .with_surface_hint(crate::target::ChooseSpecSurfaceHint::SourceReference(
+                        crate::target::SourceReferenceSurface::ThisPermanentType("it".to_string()),
+                    )),
+            ))
             .with_surface_hint(ironsmith_core::ValueSurfaceHint::ForEach),
             idx + 2,
         ));
@@ -1010,7 +1013,7 @@ fn parse_for_each_count_value_words_inner(words: &[&str]) -> Option<(Value, usiz
         return Some((value, filter_end));
     }
     if is_kick_count(count_words) {
-        return Some((Value::KickCount, filter_end));
+        return Some((kick_count_value(count_words), filter_end));
     }
     if let Some(counter_idx) =
         first_counter_word(count_words).filter(|counter_idx| *counter_idx <= 2)
@@ -1260,6 +1263,20 @@ pub(super) fn exact_one_of(words: &[&str], alternatives: &[&[&str]]) -> bool {
     alternatives
         .iter()
         .any(|expected| permission_shapes::exact_words(words, expected))
+}
+
+/// The kick count of `words` (already proved by [`is_kick_count`]). Name
+/// normalization puts a bare "this" where Oracle printed the card's own name
+/// ("for each time Spell Contortion was kicked"); Oracle's own self
+/// references always carry a noun ("this spell"), so a bare "this" records
+/// the named surface.
+pub(crate) fn kick_count_value(words: &[&str]) -> Value {
+    let source = words.get(1..words.len().saturating_sub(2)).unwrap_or_default();
+    if permission_shapes::exact_words(source, &["this"]) {
+        Value::KickCount.with_surface_hint(ironsmith_core::ValueSurfaceHint::NamedSourceReference)
+    } else {
+        Value::KickCount
+    }
 }
 
 pub(super) fn is_kick_count(words: &[&str]) -> bool {

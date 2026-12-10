@@ -335,7 +335,13 @@
                 "Choose {first}, then choose {another} for each time this spell was kicked"
             );
         }
-        let mut target = describe_choose_spec(&target_only.target);
+        let mut target = if target_only.explicit_declaration {
+            crate::compiled_text::without_named_references(|| {
+                describe_choose_spec(&target_only.target)
+            })
+        } else {
+            describe_choose_spec(&target_only.target)
+        };
         if target_only.chooser.is_some()
             && let ChooseSpec::Object(filter) = target_only.target.base()
             && filter.controller == Some(PlayerFilter::IteratedPlayer)
@@ -395,6 +401,9 @@
         return compact;
     }
     if let Some(choose_mode) = effect.downcast_ref::<crate::effects::ChooseModeEffect>() {
+        // Each mode is its own sentence: a trigger's pronoun damage subject
+        // ("it deals") reads as the source's noun there.
+        let _modal_bullet = ironsmith_core::filter_model::SourceDamageSubjectScope::for_new_sentence();
         if let Some(compact) = describe_ordered_type_sacrifices(choose_mode) {
             return compact;
         }
@@ -650,11 +659,7 @@
                 && shared.iter().all(|(text, _)| text == first)
             {
                 tier_pt_modes = Some(shared.iter().map(|(_, pt)| pt.clone()).collect());
-                // A quoted grant followed by the shared P/T conjunct closes
-                // its quote without the sentence period.
-                let first = first
-                    .replace(".\" and has ", "\" and has ");
-                header = format!("{header}\n{}.", capitalize_first(&first));
+                header = format!("{header}\n{}.", capitalize_first(first));
             }
         }
         if let Some(range) = &choose_mode.conditional_mode_range
@@ -1330,6 +1335,9 @@
                     && matches!(counter.amount.unhinted(), Value::Fixed(n) if *n > 0)
             });
         let mut exception_clauses = Vec::new();
+        // The exception clause that ends with a granted ability's quote, and
+        // how that quote ends.
+        let mut last_quote_exception: Option<(usize, SentenceEnding)> = None;
         if let Some((power, toughness)) = &create_copy.set_base_power_toughness_value {
             let possessive = if singular_copy { "its" } else { "their" };
             exception_clauses.push(format!(
@@ -1583,7 +1591,8 @@
             exception_clauses.push(format!("{} doesn't have custom keyword \"{}\"", if singular_copy { "it" } else { "each token" }, designation));
         }
         if let Some(ability_text) = &create_copy.sacrifice_at_next_end_step_ability_text {
-            let quoted = quote_token_granted_ability_text(ability_text);
+            // The end-step sacrifice is a triggered ability: a whole sentence.
+            let (quoted, quoted_ending) = quote_token_granted_ability(ability_text, TokenQuoteClosing::Period);
             // "except it has haste and "At the beginning ..."" shares the
             // preceding "it has"; standing alone, the grant names its own
             // subject: "except it has "At the beginning ..."".
@@ -1596,29 +1605,36 @@
             } else {
                 format!("{subject} {quoted}")
             });
+            last_quote_exception = Some((exception_clauses.len() - 1, quoted_ending));
         }
         if !create_copy.granted_static_abilities.is_empty() {
             let mut granted = Vec::new();
+            let mut granted_last_ending = SentenceEnding::Open;
             for ability in &create_copy.granted_static_abilities {
                 let transparent_carrier = ability.compiled_model().is_some_and(|model| {
                     matches!(&model.payload, ironsmith_core::StaticAbilityPayload::GrantObjectAbilityForFilter(grant)
                         if grant.filter == ObjectFilter::source() && grant.condition.is_none()
                             && grant.set_quantifier_surface.is_none())
                 });
+                // A carried activated or triggered ability is a whole
+                // sentence; a static rule closes by its own kind.
                 let surfaces = if transparent_carrier {
                     ability.source_granted_inline_abilities().into_iter()
-                        .map(|nested| describe_inline_ability_with_self_subject(nested, "this token"))
+                        .map(|nested| {
+                            (describe_inline_ability_with_self_subject(nested, "this token"), TokenQuoteClosing::Period)
+                        })
                         .collect::<Vec<_>>()
-                } else { vec![ability.display()] };
-                for surface in surfaces {
+                } else { vec![(ability.display(), TokenQuoteClosing::for_static(ability))] };
+                for (surface, closing) in surfaces {
                     let normalized = normalize_token_granted_static_ability_text(&surface);
-                    let ability_text = if is_keyword_style_line(&normalized) {
-                        normalized.to_ascii_lowercase()
+                    let (ability_text, ending) = if is_keyword_style_line(&normalized) {
+                        (normalized.to_ascii_lowercase(), SentenceEnding::Open)
                     } else {
-                        quote_token_granted_ability_text(&normalized)
+                        quote_token_granted_ability(&normalized, closing)
                     };
                     if !granted.contains(&ability_text) {
                         granted.push(ability_text);
+                        granted_last_ending = ending;
                     }
                 }
             }
@@ -1630,6 +1646,7 @@
             } else {
                 exception_clauses.push(format!("{subject} {}", join_with_and(&granted)));
             }
+            last_quote_exception = Some((exception_clauses.len() - 1, granted_last_ending));
         }
         // "create a token that's a copy of Shredder tapped and attacking that
         // player, except it isn't legendary": the entry state follows the
@@ -1734,9 +1751,11 @@
                 None => text.push_str(", attacking"),
             }
         }
-        let append_copy_cleanup = |mut text: String| {
+        let append_copy_cleanup = |mut text: String| -> (String, bool) {
+            let mut appended = false;
             if separate_entry {
                 text.push_str(if singular_copy { ". The token enters tapped and attacking" } else { ". The tokens enter tapped and attacking" });
+                appended = true;
             }
             // "The token enters with half that many +1/+1 counters on it,
             // rounded down" (CR 122.6 entry counters).
@@ -1748,6 +1767,7 @@
             if !counters.is_empty() {
                 let subject = if singular_copy { "The token enters" } else { "The tokens enter" };
                 text.push_str(&format!(". {subject}{counters}"));
+                appended = true;
             }
             let default_created_object = || {
                 if singular_copy && player_only_attack {
@@ -1765,6 +1785,7 @@
                     .map(|surface| token_copy_reference_text(surface, false).to_string())
                     .unwrap_or_else(&default_created_object);
                 text.push_str(&format!(". Exile {created_object} at end of combat"));
+                appended = true;
             }
             if create_copy.sacrifice_at_next_end_step
                 && create_copy
@@ -1780,6 +1801,7 @@
                 text.push_str(&format!(
                     ". Sacrifice {created_object} at the beginning of {timing}"
                 ));
+                appended = true;
             }
             if create_copy.exile_at_next_end_step {
                 let created_object = create_copy
@@ -1791,8 +1813,9 @@
                 text.push_str(&format!(
                     ". Exile {created_object} at the beginning of {timing}"
                 ));
+                appended = true;
             }
-            text
+            (text, appended)
         };
         if attack_before_except {
             text.push_str(" tapped and attacking that player");
@@ -1808,6 +1831,7 @@
             && let Some(folded) = fold_token_copy_pt_types_keyword(&exception_clauses)
         {
             exception_clauses = vec![folded];
+            last_quote_exception = None;
         }
         // CR 509.4: "a token that's a copy of that creature and that's
         // blocking that creature" (Mirror Match).
@@ -1836,17 +1860,27 @@
                 .collect::<Vec<_>>();
             exception_clauses.push(format!("it enters with {} on it", join_with_and(&parts)));
         }
+        // The reading ends with the last exception's quoted ability, closed by
+        // its own period, until anything follows it.
+        let mut ending = SentenceEnding::Open;
         if !exception_clauses.is_empty() {
             text.push_str(", except ");
             text.push_str(&join_with_and(&exception_clauses));
+            if let Some((index, quoted_ending)) = last_quote_exception
+                && index + 1 == exception_clauses.len()
+            {
+                ending = quoted_ending;
+            }
         }
         if use_where_x {
             text.push_str(&format!(", where X is {}", describe_value(&create_copy.count)));
+            ending = SentenceEnding::Open;
         }
         if attack_before_except {
             // Already rendered ahead of the exception.
         } else if player_inline_attack {
             text.push_str(" attacking that player");
+            ending = SentenceEnding::Open;
         } else if player_only_attack {
             let subject = if singular_copy {
                 "The token enters"
@@ -1859,6 +1893,7 @@
                 "attacking that player"
             };
             text.push_str(&format!(". {subject} {state}"));
+            ending = SentenceEnding::Open;
         }
         if create_copy.has_haste
             && let Some(surface) = create_copy.haste_followup_reference_surface
@@ -1866,8 +1901,14 @@
             let subject = capitalize_first(token_copy_reference_text(surface, true));
             let verb = if surface.is_plural() { "gain" } else { "gains" };
             text.push_str(&format!(". {subject} {verb} haste"));
+            ending = SentenceEnding::Open;
         }
-        return append_copy_cleanup(text);
+        let (text, cleanup_appended) = append_copy_cleanup(text);
+        if cleanup_appended {
+            ending = SentenceEnding::Open;
+        }
+        TOKEN_COPY_READING_ENDING.with(|cell| cell.set(ending));
+        return text;
     }
     if let Some(earthbend) = effect.downcast_ref::<crate::effects::EarthbendEffect>() {
         let (amount, where_x) = if value_prefers_where_x(&earthbend.counters) {
@@ -2750,8 +2791,17 @@
                 crate::effects::ConsultTopOfLibraryStopRule::TotalManaValue(_)
             )
         {
+            // "until they have exiled ..." (Dream Harvest) when the loop's
+            // player is the clause subject.
+            let stop_subject = if consult.player == PlayerFilter::IteratedPlayer
+                && ironsmith_core::filter_model::iterated_player_reads_as_pronoun()
+            {
+                "they have"
+            } else {
+                "that player has"
+            };
             return format!(
-                "{player} {subject_verb} cards from the top of {library_owner} library until that player has exiled {stop_text}"
+                "{player} {subject_verb} cards from the top of {library_owner} library until {stop_subject} exiled {stop_text}"
             );
         }
         return format!(
@@ -3207,7 +3257,7 @@
         if let Some(count) = describe_effect_count_backref(&energy.count) {
             return format!("{player} {verb} {count} {{E}}");
         }
-        return match &energy.count {
+        return match energy.count.unhinted() {
             Value::Fixed(amount) if *amount > 0 => format!(
                 "{player} {verb} {}",
                 repeated_energy_symbols(*amount as usize)
@@ -3913,6 +3963,13 @@
             if matches!(copy_spell.target, ChooseSpec::Iterated) {
                 return finish_copy_spell_text("Copy that spell".to_string(), copy_spell);
             }
+            // "Then copy it." (Wyll's Reversal): an authored pronoun names
+            // the earlier-declared stack object as "it".
+            if matches!(copy_spell.target, ChooseSpec::Tagged(_))
+                && copy_spell.target_reference_pronoun
+            {
+                return finish_copy_spell_text("Copy it".to_string(), copy_spell);
+            }
             if let ChooseSpec::Tagged(tag) = &copy_spell.target
                 && matches!(
                     tag.as_str(),
@@ -4036,6 +4093,8 @@
                     )
                 {
                     format!("Change any targets of {target_text}")
+                } else if retarget.singular_new_target_surface {
+                    format!("Choose a new target for {target_text}")
                 } else {
                     format!("Choose new targets for {target_text}")
                 }
@@ -4766,13 +4825,14 @@
         };
         if prevention_damage_any_target_follow_up(&prevent_damage.follow_up_effects).is_some() {
             return format!(
-                "Prevent the next {} {} that would be dealt to {} {}{}{}. If damage is prevented this way, this spell deals that much damage to any target",
+                "Prevent the next {} {} that would be dealt to {} {}{}{}. If damage is prevented this way, {} deals that much damage to any target",
                 amount_text,
                 damage_text,
                 protected,
                 timing,
                 source_text,
-                where_x_suffix
+                where_x_suffix,
+                crate::compiled_text::render_effects::self_deals_subject("this spell")
             );
         }
         let mut rendered = format!(
@@ -4965,7 +5025,8 @@
             }
             ironsmith_core::NextTimeDamagePreventionPortion::ReflectOnly => {
                 return format!(
-                    "The next time {source_text} would deal {damage_noun}{target_clause} this turn, instead that source deals that much damage{target_clause} and this spell deals that much damage to that source's controller"
+                    "The next time {source_text} would deal {damage_noun}{target_clause} this turn, instead that source deals that much damage{target_clause} and {} deals that much damage to that source's controller",
+                    crate::compiled_text::render_effects::self_deals_subject("this spell")
                 );
             }
         };
@@ -4978,7 +5039,8 @@
                 None => "damage".to_string(),
             };
             rendered.push_str(&format!(
-                ". If {prevented_damage} is prevented this way, this spell deals that much damage to that source's controller",
+                ". If {prevented_damage} is prevented this way, {} deals that much damage to that source's controller",
+                crate::compiled_text::render_effects::self_deals_subject("this spell")
             ));
             if let [follow_up] = prevent_next_time.follow_up_effects.as_slice()
                 && let Some(draw) = follow_up.downcast_ref::<crate::effects::DrawCardsEffect>()
@@ -7229,8 +7291,10 @@
                 describe_choose_spec(target)
             ))
         });
-        if !ironsmith_core::semantic_audit::semantic_audit_active()
-            || (register.target.is_some() && targeted.is_none())
+        // A targeted rewrite reads its typed target ("target Plains", Quarum
+        // Trench Gnomes) in compiled text too.
+        if targeted.is_none()
+            && (!ironsmith_core::semantic_audit::semantic_audit_active() || register.target.is_some())
         {
             return ironsmith_core::semantic_audit::retained(
                 "RegisterManaRewriteEffect",
@@ -8330,8 +8394,12 @@
         .downcast_ref::<crate::effects::NoteTriggeringCreatureTypeEffect>()
         .is_some()
     {
-        return "Note one of its creature types that hasn't been noted for this artifact"
-            .to_string();
+        // The noting object names itself as its renderer installed it
+        // ("this token" for Volo's Journal).
+        return format!(
+            "Note one of its creature types that hasn't been noted for {}",
+            ironsmith_core::filter_model::source_self_reference("this artifact")
+        );
     }
     if let Some(note) = effect.downcast_ref::<crate::effects::NoteCountersEffect>() {
         return format!(
@@ -8758,15 +8826,35 @@
                 describe_choose_spec(&grant.target)
             );
         }
+        // The granted ability's self-references name its recipient: the
+        // card itself when it grants itself the ability ("this Vehicle gains
+        // \"Whenever this Vehicle deals combat damage ...\"").
+        let granted_self = match (
+            grant.target.base(),
+            crate::compiled_text::card_self_subject(),
+        ) {
+            (ChooseSpec::Source, Some(subject)) => {
+                ironsmith_core::filter_model::SourceSelfReferenceScope::install(subject)
+            }
+            _ => ironsmith_core::filter_model::SourceSelfReferenceScope::suspend_card_name(),
+        };
         let granted_text = match &grant.grantable {
-            crate::grant::Grantable::AlternativeCast(method @ AlternativeCastingMethod::Flashback { .. }) =>
-                lowercase_first(&describe_alternative_cast_line(method, 0)),
+            // An inline keyword grant reads "gains flashback {2}{R}{G}"; only a
+            // nonmana cost takes the dash ("flashback—Sacrifice a creature").
+            crate::grant::Grantable::AlternativeCast(method @ AlternativeCastingMethod::Flashback { .. }) => {
+                let separator = if method.non_mana_costs().is_empty() { " " } else { "—" };
+                lowercase_first(
+                    &describe_flashback_method_line(method, separator)
+                        .unwrap_or_else(|| describe_alternative_cast_line(method, 0)),
+                )
+            }
             crate::grant::Grantable::Ability(ability) => ability
                 .granted_inline_ability()
                 .map(describe_inline_ability)
                 .unwrap_or_else(|| lowercase_first(&ability.display())),
             _ => grant.grantable.display(),
         };
+        drop(granted_self);
         return format!(
             "{} gains {}{}",
             describe_choose_spec(&grant.target),
@@ -9315,7 +9403,7 @@
             }
             crate::effects::GrantPlayTaggedDuration::ForAsLongAsSourceOnBattlefield => {
                 let source = grant_play_tagged.surface.as_ref().and_then(|surface| surface.battlefield_source.as_ref())
-                    .map(ironsmith_core::SourceReferenceSurface::display_text).unwrap_or_else(|| ironsmith_core::filter_model::this_src().into());
+                    .map(ironsmith_core::SourceReferenceSurface::display_text).unwrap_or_else(crate::compiled_text::source_bound_this_src);
                 format!("for as long as {source} remains on the battlefield")
             }
             crate::effects::GrantPlayTaggedDuration::ForAsLongAsYouControlSource => {
@@ -9324,7 +9412,7 @@
                     .as_ref()
                     .and_then(|surface| surface.control_source.as_ref())
                     .map(ironsmith_core::SourceReferenceSurface::display_text)
-                    .unwrap_or_else(|| "this source".to_string());
+                    .unwrap_or_else(|| crate::compiled_text::source_bound_reference("this source"));
                 format!("for as long as you control {source}")
             }
         };
@@ -9667,6 +9755,7 @@
             "their mana costs"
         };
         let zone_text = match grant_tagged_spell_free_cast.zone {
+            Some(crate::zone::Zone::Exile) if crate::compiled_text::free_cast_zone_is_implied() => "",
             Some(crate::zone::Zone::Exile) => " from exile",
             Some(crate::zone::Zone::Library) => " from a library",
             Some(crate::zone::Zone::Graveyard) => " from a graveyard",
@@ -9678,6 +9767,9 @@
             Some(crate::zone::Zone::OutsideGame) => " from outside the game",
             None => "",
         };
+        let bound_source = crate::compiled_text::source_bound_reference("this source");
+        let you_control_source = format!("for as long as you control {bound_source}");
+        let source_on_battlefield = format!("for as long as {bound_source} remains on the battlefield");
         let timing_text = match grant_tagged_spell_free_cast.duration {
             crate::effects::GrantPlayTaggedDuration::UntilEndOfTurn => "this turn",
             crate::effects::GrantPlayTaggedDuration::UntilYourNextTurnStart => "until your next turn",
@@ -9714,10 +9806,10 @@
                 "for as long as it remains exiled"
             }
             crate::effects::GrantPlayTaggedDuration::ForAsLongAsYouControlSource => {
-                "for as long as you control this source"
+                you_control_source.as_str()
             }
             crate::effects::GrantPlayTaggedDuration::ForAsLongAsSourceOnBattlefield => {
-                "for as long as this source remains on the battlefield"
+                source_on_battlefield.as_str()
             }
         };
         return format!(

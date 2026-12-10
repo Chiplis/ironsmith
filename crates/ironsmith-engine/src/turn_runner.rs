@@ -2711,6 +2711,24 @@ impl TurnRunner {
         prompt.validate(game, distribution).map(|_| ())
     }
 
+    /// Submit an interactive division. An illegal first choice can be fixed
+    /// immediately. If the player has already announced other divisions, the
+    /// assignment step handles the error and restores their entire group.
+    pub fn submit_combat_damage_distribution(
+        &mut self,
+        game: &GameState,
+        distribution: Vec<(crate::game_state::Target, u32)>,
+    ) -> Result<(), String> {
+        let prompt = self
+            .current_combat_damage_assignment_prompt(game)
+            .ok_or_else(|| "no combat-damage assignment is pending".to_string())?;
+        if !prompt.has_earlier_division(game) {
+            prompt.validate(game, &distribution)?;
+        }
+        self.respond_distribute(distribution);
+        Ok(())
+    }
+
     pub fn current_combat_damage_assignment_prompt(
         &self,
         game: &GameState,
@@ -2776,23 +2794,49 @@ impl TurnRunner {
         // The refresh may have removed permanents from combat (CR 506.4).
         self.sync_combat_from_game(game);
         let first_step_strikers = use_snapshot.then_some(&self.first_step_strikers);
-        if let Some(distribution) = self.pending_distribution.take()
-            && let Some(prompt) = crate::game_loop::next_combat_damage_assignment_prompt(
-                game,
-                &self.combat,
-                first_strike,
-                first_step_strikers,
-            )
-        {
-            prompt.record(game, &distribution);
-        }
-        Ok(crate::game_loop::next_combat_damage_assignment_prompt(
+        let Some(prompt) = crate::game_loop::next_combat_damage_assignment_prompt(
+            game,
+            &self.combat,
+            first_strike,
+            first_step_strikers,
+        ) else {
+            return Ok(None);
+        };
+        let answer = if let Some(target) = prompt.optional_unblocked_target() {
+            self.pending_boolean.take().map(|accept| {
+                if accept {
+                    vec![(target, prompt.total)]
+                } else {
+                    Vec::new()
+                }
+            })
+        } else {
+            self.pending_distribution.take()
+        };
+        let Some(answer) = answer else {
+            return Ok(Some(prompt.runner_decision(game)));
+        };
+        let result = prompt.record_with_result(game, &answer);
+        let next = crate::game_loop::next_combat_damage_assignment_prompt(
             game,
             &self.combat,
             first_strike,
             first_step_strikers,
         )
-        .map(|prompt| DecisionContext::Distribute(prompt.decision_context(game))))
+        .map(|prompt| prompt.runner_decision(game));
+        Ok(next.map(|mut decision| {
+            if let Err(reason) = result {
+                let description = match &mut decision {
+                    DecisionContext::Distribute(ctx) => &mut ctx.description,
+                    DecisionContext::Boolean(ctx) => &mut ctx.description,
+                    _ => unreachable!(
+                        "combat damage prompts are distributions or optional assignments"
+                    ),
+                };
+                *description = format!("Reassign combat damage. {reason}. {description}");
+            }
+            decision
+        }))
     }
 
     /// Signal that the priority loop has completed.

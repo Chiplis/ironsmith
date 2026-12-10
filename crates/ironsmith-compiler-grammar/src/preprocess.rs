@@ -501,6 +501,58 @@ fn self_reference_replacement_tokens<'a>(
         .collect()
 }
 
+/// Record the authored card name on each "this" token that stands for one
+/// whole occurrence of it, so presentation text kept from the parse stream
+/// (an emblem's rules text) can name the card as printed.
+fn mark_self_reference_surfaces(
+    tokens: &mut [OwnedLexToken],
+    normalized: &NormalizedLine,
+    names: [&SelfReferenceName; 2],
+) {
+    let original = normalized.original.to_ascii_lowercase();
+    let occurrences: Vec<(usize, usize)> = names
+        .iter()
+        .filter(|name| !name.text.is_empty())
+        .flat_map(|name| {
+            original
+                .match_indices(name.text.as_str())
+                .map(|(at, text)| (at, at + text.len()))
+        })
+        .collect();
+    if occurrences.is_empty() {
+        return;
+    }
+    let sources: Vec<Option<(usize, usize)>> = tokens
+        .iter()
+        .map(|token| {
+            if token.kind != TokenKind::Word || token.parser_text() != "this" {
+                return None;
+            }
+            let source = crate::util::map_span_to_original(
+                token.span,
+                &normalized.normalized,
+                &normalized.original,
+                &normalized.char_map,
+            );
+            let range = (source.start, source.end);
+            occurrences.contains(&range).then_some(range)
+        })
+        .collect();
+    for (index, token) in tokens.iter_mut().enumerate() {
+        let Some(range) = sources[index] else {
+            continue;
+        };
+        // A typed replacement ("this creature") spreads one name over
+        // several tokens; only a single-token replacement names it.
+        if sources.iter().filter(|other| **other == Some(range)).count() != 1 {
+            continue;
+        }
+        if let Some(authored) = normalized.original.get(range.0..range.1) {
+            token.set_self_reference_surface(authored);
+        }
+    }
+}
+
 /// Parse-stream tokens that are this card's name kept as its authored
 /// surface where name normalization recognized a self reference (see
 /// `preserve_self_reference_surface`): preprocessing read the name as the
@@ -3786,6 +3838,7 @@ pub fn preprocess_document_with_provenance(
                 tokens[index] = OwnedLexToken::word("each", span);
             }
         }
+        mark_self_reference_surfaces(&mut tokens, &normalized, [full_name, short_name]);
         if crate::word_claims::line_audit_enabled() {
             crate::word_claims::claim_for_line(self_reference_replacement_tokens(
                 &tokens,
@@ -3981,6 +4034,7 @@ pub fn preprocess_document_with_provenance(
         // A sticker row's ticket cost is typed here; its body is read as the
         // line's text, so the body parses as the ability it grants.
         let mut sticker_ticket_cost = None;
+        let mut sticker_self_noun = None;
         let mut line = line;
         if is_sticker_sheet
             && let Some(shape) = super::grammar::line_families::parse_sticker_ticket_marker(&line_tokens)
@@ -3990,6 +4044,13 @@ pub fn preprocess_document_with_provenance(
             sticker_ticket_cost = Some(shape.tickets);
             line = body.trim();
             line_tokens = stage_tokens(line).unwrap_or_default();
+            let words = super::lexer::parser_token_word_refs(&line_tokens);
+            sticker_self_noun = words.windows(2).find_map(|pair| match pair {
+                ["this", noun @ ("creature" | "permanent" | "artifact" | "enchantment" | "land")] => {
+                    Some(noun.to_string())
+                }
+                _ => None,
+            });
         }
         let source_card_other_abilities_grant =
             expand_gains_this_cards_other_abilities_line(line, line_index, text.lines()).is_some();
@@ -4098,6 +4159,7 @@ pub fn preprocess_document_with_provenance(
             )? {
                 let mut parsed_line = parsed_line;
                 parsed_line.info.semantic_facts.sticker_ticket_cost = sticker_ticket_cost;
+                parsed_line.info.semantic_facts.sticker_self_noun = sticker_self_noun.clone();
                 parsed_line.info.semantic_facts.source_card_other_abilities_grant =
                     source_card_other_abilities_grant;
                 items.push(PreprocessedItem::Line(parsed_line));

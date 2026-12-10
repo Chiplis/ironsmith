@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { persistentLookCards, temporaryLookView, mergeLookCards } from "../src/lib/look-pile.js";
+import { persistentLookCards, temporaryLookView, mergeLookCards, lookedZoneCards, freshLookInZone } from "../src/lib/look-pile.js";
 
 test("ongoing permissions use authoritative cards and do not retain a revoked permission", () => {
   const player = {can_view_library_top: true, library_top: "Island", persistent_look_cards: [{id: 1, name: "Island"}]};
@@ -35,4 +35,16 @@ test("library reveals still need Look even after moving into our hand", () => {
   assert.equal(temporaryLookView(state), view);
   const privateView = {...view, zone: "Hand", visibility: "private"};
   assert.equal(temporaryLookView({...state, viewed_cards: privateView}), privateView);
+});
+
+test('a combined private inspection marks only the owner and zone of each card', () => {
+  const alice = {id: 0}, bob = {id: 1};
+  const state = {players: [alice, bob], viewed_cards: {visibility: 'private', subject: 0, zone: 'multiple zones', cards: [
+    {id: 1, owner: 0, zone: 'hand', name: 'Divination'},
+    {id: 2, owner: 1, zone: 'library', name: 'Mountain'},
+  ]}};
+  assert.deepEqual(lookedZoneCards(state, bob, 'library').map(c => c.name), ['Mountain']);
+  assert.ok(freshLookInZone(state, alice, 'hand'));
+  assert.ok(freshLookInZone(state, bob, 'library'));
+  assert.equal(freshLookInZone(state, alice, 'library'), false);
 });

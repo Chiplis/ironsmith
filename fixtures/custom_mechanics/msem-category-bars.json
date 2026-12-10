@@ -1228,7 +1228,14 @@
                 "diverge"
               ],
               "custom_keyword_payments": [],
-              "original_display_text": "Diverge\n{3}{U}{U}: Merchant — Shuffle your hand into your library, then draw five cards. You may put any number of land cards from your hand onto the battlefield.\n{X}{R}: Rebel — Search your library for a creature card with mana value X or less, put it onto the battlefield, then shuffle. It gains haste. Activate only if you control a creature with power 4 or greater."
+              "original_display_text": "Diverge\n{3}{U}{U}: Merchant — Shuffle your hand into your library, then draw five cards. You may put any number of land cards from your hand onto the battlefield.\n{X}{R}: Rebel — Search your library for a creature card with mana value X or less, put it onto the battlefield, then shuffle. It gains haste. Activate only if you control a creature with power 4 or greater.",
+              "custom_subtypes": [
+                {
+                  "singular": "merchant",
+                  "plural": "merchants",
+                  "family": "Creature"
+                }
+              ]
             }
           ],
           "custom_keyword_identities": [
@@ -1236,7 +1243,14 @@
           ],
           "custom_keyword_payments": [],
           "original_display_text": "Diverge\n{3}{U}{U}: Merchant — Shuffle your hand into your library, then draw five cards. You may put any number of land cards from your hand onto the battlefield.\n{X}{R}: Rebel — Search your library for a creature card with mana value X or less, put it onto the battlefield, then shuffle. It gains haste. Activate only if you control a creature with power 4 or greater.",
-          "rewrite_status": "frontend_materialized_unverified"
+          "rewrite_status": "frontend_materialized_unverified",
+          "custom_subtypes": [
+            {
+              "singular": "merchant",
+              "plural": "merchants",
+              "family": "Creature"
+            }
+          ]
         },
         {
           "id": "Child of Tezoculpa_HQZ",
@@ -1561,7 +1575,14 @@
                 "diverge"
               ],
               "custom_keyword_payments": [],
-              "original_display_text": "Diverge\n{4}{G}{G}: Eldrazi — Create a number of 3/2 colorless Eldrazi Horror creature tokens equal to the number of differently named lands you control.\n{3}{U}{U}: Cultist — Gain control of target creature. Change the text of that creature by replacing all instances of one creature type with Cultist."
+              "original_display_text": "Diverge\n{4}{G}{G}: Eldrazi — Create a number of 3/2 colorless Eldrazi Horror creature tokens equal to the number of differently named lands you control.\n{3}{U}{U}: Cultist — Gain control of target creature. Change the text of that creature by replacing all instances of one creature type with Cultist.",
+              "custom_subtypes": [
+                {
+                  "singular": "cultist",
+                  "plural": "cultists",
+                  "family": "Creature"
+                }
+              ]
             }
           ],
           "custom_keyword_identities": [
@@ -1569,7 +1590,14 @@
           ],
           "custom_keyword_payments": [],
           "original_display_text": "Diverge\n{4}{G}{G}: Eldrazi — Create a number of 3/2 colorless Eldrazi Horror creature tokens equal to the number of differently named lands you control.\n{3}{U}{U}: Cultist — Gain control of target creature. Change the text of that creature by replacing all instances of one creature type with Cultist.",
-          "rewrite_status": "frontend_materialized_unverified"
+          "rewrite_status": "frontend_materialized_unverified",
+          "custom_subtypes": [
+            {
+              "singular": "cultist",
+              "plural": "cultists",
+              "family": "Creature"
+            }
+          ]
         },
         {
           "id": "Nohrish Soldier_HQZ",
@@ -1857,7 +1885,14 @@
                 "diverge"
               ],
               "custom_keyword_payments": [],
-              "original_display_text": "Diverge\nBattle cry\n{3}{W}: Detective — Create two 1/1 white Citizen creature tokens. They gain haste.\n{2}{U}: Cultist — Create a 2/2 black Cultist creature token with prowess."
+              "original_display_text": "Diverge\nBattle cry\n{3}{W}: Detective — Create two 1/1 white Citizen creature tokens. They gain haste.\n{2}{U}: Cultist — Create a 2/2 black Cultist creature token with prowess.",
+              "custom_subtypes": [
+                {
+                  "singular": "cultist",
+                  "plural": "cultists",
+                  "family": "Creature"
+                }
+              ]
             }
           ],
           "custom_keyword_identities": [
@@ -1865,7 +1900,14 @@
           ],
           "custom_keyword_payments": [],
           "original_display_text": "Diverge\nBattle cry\n{3}{W}: Detective — Create two 1/1 white Citizen creature tokens. They gain haste.\n{2}{U}: Cultist — Create a 2/2 black Cultist creature token with prowess.",
-          "rewrite_status": "frontend_materialized_unverified"
+          "rewrite_status": "frontend_materialized_unverified",
+          "custom_subtypes": [
+            {
+              "singular": "cultist",
+              "plural": "cultists",
+              "family": "Creature"
+            }
+          ]
         },
         {
           "id": "Whisper of Saebin_HQZ",

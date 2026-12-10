@@ -296,6 +296,7 @@ pub(super) fn viewed_card_snapshot(object: &ironsmith::object::Object) -> Viewed
         stable_id: object.stable_id.0.0,
         name: object.name.to_string(),
         oracle_text: object.compiled_card_text.to_string(),
+        owner: Some(object.owner.0),
         zone: Some(super::decision_zone_name(object.zone)),
         position: None,
     }
@@ -2428,16 +2429,7 @@ fn can_view_library_top(game: &GameState, perspective: PlayerId, player: PlayerI
 
 #[cfg(test)]
 fn hand_revealed_by_static_ability(game: &GameState, player: PlayerId) -> bool {
-    // A resolved "play with their hand revealed for as long as ..." effect
-    // (Stromgald Spy) opens the same public hand view as the statics.
-    game.hand_revealed_by_effect(player) || game.object_store.battlefield.iter().any(|id| {
-        !game.is_phased_out(*id) && game.object(*id).is_some_and(|object| {
-            let controller = game.current_controller(*id).unwrap_or(object.owner);
-            game.object_has_static_ability_id(*id, StaticAbilityId::PlayersPlayWithHandsRevealed)
-                || (controller == player && game.object_has_static_ability_id(*id, StaticAbilityId::ControllerPlaysWithHandRevealed))
-                || (game.are_opponents(controller, player) && game.object_has_static_ability_id(*id, StaticAbilityId::OpponentsPlayWithHandsRevealed))
-        })
-    })
+    game.hand_is_public(player)
 }
 
 fn build_zone_card_snapshot(
@@ -3173,6 +3165,67 @@ pub(super) struct ViewedCardsSnapshot {
     pub(super) description: String,
 }
 
+fn include_private_search_views(
+    snapshot: &mut Option<ViewedCardsSnapshot>,
+    game: &GameState,
+    decision: Option<&DecisionContext>,
+    perspective: PlayerId,
+    inspector_only: bool,
+) {
+    let Some(DecisionContext::SelectObjects(objects)) = decision else { return };
+    if !objects.private_search || (objects.player != perspective
+        && game.controlling_player_for(objects.player) != perspective)
+    {
+        return;
+    }
+
+    if let Some(view) = snapshot.as_mut()
+        && view.visibility == "private"
+        && view.source == super::ui_source_object_id(objects.source)
+    {
+        view.viewer = perspective.0;
+    }
+
+    // Each native inspection window belongs to a single zone.
+    // Present all cards the viewer can inspect in this search.
+    let mut shown: std::collections::HashSet<_> = snapshot.as_ref()
+        .into_iter().flat_map(|view| view.card_ids.iter().copied()).collect();
+    for hint in &objects.ui_hints.hidden_card_views {
+        if hint.visibility != super::DecisionHiddenCardVisibility::PrivateToDecisionPlayer {
+            continue;
+        }
+        for id in &hint.object_ids {
+            let Some(card) = game.object(*id) else { continue };
+            if !card.zone.is_hidden()
+                || (card.zone == Zone::OutsideGame && objects.player != perspective)
+                || !shown.insert(id.0)
+            {
+                continue;
+            }
+            let view = snapshot.get_or_insert_with(|| ViewedCardsSnapshot {
+                inspector_only,
+                acknowledged: false,
+                viewer: perspective.0,
+                subject: card.owner.0,
+                zone: card.zone.to_string(),
+                visibility: "private".to_string(),
+                cards: Vec::new(),
+                card_ids: Vec::new(),
+                source: super::ui_source_object_id(objects.source),
+                description: hint.description.clone(),
+            });
+            if view.visibility != "private" || view.source != super::ui_source_object_id(objects.source) {
+                continue;
+            }
+            if view.zone != card.zone.to_string() {
+                view.zone = "multiple zones".to_owned();
+            }
+            view.card_ids.push(id.0);
+            view.cards.push(viewed_card_snapshot(card));
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub(super) struct LibraryMemoryRow {
     pub(super) name: String,
@@ -3189,6 +3242,8 @@ pub(super) struct ViewedCardSnapshot {
     pub(super) stable_id: u64,
     pub(super) name: String,
     pub(super) oracle_text: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) owner: Option<u8>,
     /// The zone the card is in now, so the UI can mark that zone as looked at.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) zone: Option<String>,
@@ -3926,58 +3981,65 @@ impl GameSnapshot {
                 name: reveal.name.clone(),
             }).collect(),
             crypto_requirements: Vec::new(),
-            viewed_cards: viewed_cards
-                .filter(|view| {
-                    view.public
-                        || view.viewer == perspective
-                        || (view.zone != Zone::OutsideGame
-                            && game.controlling_player_for(view.viewer) == perspective)
-                })
-                .map(|view| ViewedCardsSnapshot {
-                    inspector_only,
-                    acknowledged: view
-                        .acknowledged_by
-                        .iter()
-                        .any(|player| game.controlling_player_for(*player) == perspective),
-                    viewer: view.viewer.0,
-                    subject: view.subject.0,
-                    zone: view.zone.to_string(),
-                    visibility: if view.public {
-                        "public".to_string()
-                    } else {
-                        "private".to_string()
-                    },
-                    cards: view
-                        .cards
-                        .iter()
-                        .enumerate()
-                        .map(|(index, id)| {
-                            let (current_id, stable_id, name, oracle_text) =
-                                resolve_viewed_card(game, *id, view.stable_id_at(index, *id));
-                            let object = game.object(current_id);
-                            ViewedCardSnapshot {
-                                id: current_id.0,
-                                stable_id,
-                                name,
-                                oracle_text,
-                                zone: object.map(|object| super::decision_zone_name(object.zone)),
-                                position: None,
-                            }
-                        })
-                        .collect(),
-                    card_ids: view
-                        .cards
-                        .iter()
-                        .enumerate()
-                        .map(|(index, id)| {
-                            resolve_viewed_card(game, *id, view.stable_id_at(index, *id))
-                                .0
-                                .0
-                        })
-                        .collect(),
-                    source: super::ui_source_object_id(view.source),
-                    description: view.description.clone(),
-                }),
+            viewed_cards: {
+                let mut snapshot = viewed_cards
+                    .filter(|view| {
+                        view.public
+                            || view.viewer == perspective
+                            || (view.zone != Zone::OutsideGame
+                                && game.controlling_player_for(view.viewer) == perspective)
+                    })
+                    .map(|view| {
+                        ViewedCardsSnapshot {
+                            inspector_only,
+                            acknowledged: view
+                                .acknowledged_by
+                                .iter()
+                                .any(|player| game.controlling_player_for(*player) == perspective),
+                            viewer: view.viewer.0,
+                            subject: view.subject.0,
+                            zone: view.zone.to_string(),
+                            visibility: if view.public {
+                                "public".to_string()
+                            } else {
+                                "private".to_string()
+                            },
+                            cards: view
+                                .cards
+                                .iter()
+                                .enumerate()
+                                .map(|(index, id)| {
+                                    let (current_id, stable_id, name, oracle_text) =
+                                        resolve_viewed_card(game, *id, view.stable_id_at(index, *id));
+                                    let object = game.object(current_id);
+                                    ViewedCardSnapshot {
+                                        id: current_id.0,
+                                        stable_id,
+                                        name,
+                                        oracle_text,
+                                        owner: object.map(|card| card.owner.0),
+                                        zone: object.map(|object| super::decision_zone_name(object.zone)),
+                                        position: None,
+                                    }
+                                })
+                                .collect(),
+                            card_ids: view
+                                .cards
+                                .iter()
+                                .enumerate()
+                                .map(|(index, id)| {
+                                    resolve_viewed_card(game, *id, view.stable_id_at(index, *id))
+                                        .0
+                                        .0
+                                })
+                                .collect(),
+                            source: super::ui_source_object_id(view.source),
+                            description: view.description.clone(),
+                        }
+                    });
+                include_private_search_views(&mut snapshot, game, decision, perspective, inspector_only);
+                snapshot
+            },
             decision: decision.map(|ctx| {
                 DecisionView::from_context(
                     game,

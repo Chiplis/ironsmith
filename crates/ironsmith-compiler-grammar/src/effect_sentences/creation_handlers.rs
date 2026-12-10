@@ -510,11 +510,52 @@ fn append_inline_token_embedded_rule(
     ) else {
         return false;
     };
-    if rules
+    // The same authored rule may reach here from both the quoted-rules
+    // reader and the inline reader; presentation (ability-word label, the
+    // name's capitalization) does not make it a second rule.
+    fn rule_identity(
+        rule: &crate::model::token_definition::TokenEmbeddedRuleShape,
+    ) -> crate::model::token_definition::TokenEmbeddedRuleShape {
+        let mut rule = rule.clone();
+        if let crate::model::token_definition::TokenEmbeddedRuleShape::LandEntersPutCountersOnSelf {
+            label,
+            self_name,
+            ..
+        } = &mut rule
+        {
+            *label = None;
+            *self_name = self_name.as_ref().map(|name| name.to_ascii_lowercase());
+        }
+        rule
+    }
+    let identity = rule_identity(&rule);
+    if let Some(existing) = rules
         .embedded_rules
-        .iter()
-        .any(|existing| existing == &rule)
+        .iter_mut()
+        .find(|existing| rule_identity(existing) == identity)
     {
+        // "Landfall — Whenever a land you control enters, put a +1/+1 counter
+        // on Zabu." (Ka-Zar): the quoted-rules reader already owns this rule;
+        // the inline reading only adds its presentation, never a second
+        // (generic) copy of the same ability.
+        use crate::model::token_definition::TokenEmbeddedRuleShape::LandEntersPutCountersOnSelf as Rule;
+        if let (
+            Rule { label: existing_label, self_name: existing_name, .. },
+            Rule { label, self_name, .. },
+        ) = (existing, rule)
+        {
+            if existing_label.is_none() {
+                *existing_label = label;
+            }
+            if existing_name
+                .as_ref()
+                .is_none_or(|name| !name.chars().next().is_some_and(char::is_uppercase))
+                && self_name.is_some()
+            {
+                *existing_name = self_name;
+            }
+            return true;
+        }
         false
     } else {
         rules.embedded_rules.push(rule);

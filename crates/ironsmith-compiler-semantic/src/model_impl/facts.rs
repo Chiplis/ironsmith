@@ -49,6 +49,10 @@ pub struct LineSemanticFacts {
     /// "{TK}{TK} —" prefix; the row's body is this line's text. The line's
     /// abilities are the row's sticker (CR 123.7), not the sheet's own.
     pub sticker_ticket_cost: Option<u32>,
+    /// The self-noun a sticker row's body names the permanent it is put on
+    /// with ("this creature gets +4/+0", "this permanent"); a sticker sheet
+    /// has no card type of its own to supply it.
+    pub sticker_self_noun: Option<String>,
     /// "It gains this card's other abilities." (Symbiote Spider-Man): the
     /// preprocess quoted the card's other printed abilities into this line's
     /// grant; the authored grant named them by reference.
@@ -107,6 +111,8 @@ pub struct InsteadFollowupFacts {
     pub semantics: crate::cards::builders::InsteadSemantics,
     pub conditional_intro: bool,
     pub leading_instead_surface: bool,
+    /// The replacement repeats "until end of turn" before "instead".
+    pub repeated_duration_surface: bool,
     /// A damage replacement explicitly refers to the earlier mixed set of
     /// permanent and player recipients, rather than just its object subset.
     pub previous_mixed_damage_recipients: bool,
@@ -118,6 +124,7 @@ impl Default for InsteadFollowupFacts {
             semantics: crate::cards::builders::InsteadSemantics::NonReplacement,
             conditional_intro: false,
             leading_instead_surface: false,
+            repeated_duration_surface: false,
             previous_mixed_damage_recipients: false,
         }
     }

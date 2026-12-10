@@ -163,9 +163,6 @@ fn normalize_debug_safe_mana_symbol_case(line: &str) -> String {
     ] {
         normalized = normalized.replace(from, to);
     }
-    while normalized.contains("} {") {
-        normalized = normalized.replace("} {", "}{");
-    }
     normalized
 }
 

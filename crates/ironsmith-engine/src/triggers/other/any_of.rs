@@ -70,6 +70,12 @@ impl TriggerMatcher for AnyOfTrigger {
         crate::triggers::matcher_trait::alternative_grouping_key(self.branches.iter(), event)
     }
 
+    fn mana_trigger_player(&self, event: &TriggerEvent, ctx: &TriggerContext) -> Option<crate::ids::PlayerId> {
+        self.branches.iter()
+            .filter(|branch| branch.matches(event, ctx))
+            .find_map(|branch| branch.mana_trigger_player(event, ctx))
+    }
+
     fn event_value_amount(&self, event: &TriggerEvent, ctx: &TriggerContext) -> Option<i32> {
         self.branches.iter().filter(|branch| branch.matches(event, ctx))
             .find_map(|branch| branch.event_value_amount(event, ctx))
@@ -116,10 +122,11 @@ impl TriggerMatcher for AnyOfTrigger {
                 .into_iter()
                 .find_map(|prefix| display.strip_prefix(prefix).map(str::to_string))
                 .unwrap_or(display);
+            let enchanted = ironsmith_core::filter_model::enchanted_player_name();
             let stripped = if parts
                 .first()
-                .is_some_and(|first| first.contains("enchanted player"))
-                && let Some(tail) = stripped.strip_prefix("enchanted player attacks")
+                .is_some_and(|first| first.contains(enchanted.as_str()))
+                && let Some(tail) = stripped.strip_prefix(&format!("{enchanted} attacks"))
             {
                 format!("when they attack{tail}")
             } else {

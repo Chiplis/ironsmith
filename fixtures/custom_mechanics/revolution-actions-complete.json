@@ -78,10 +78,24 @@
                 "dare"
               ],
               "custom_keyword_payments": [],
-              "original_display_text": "When you planeswalk to Zolo's Ring and at the beginning of your upkeep, create a 3/3 red and green Ox creature token with haste. It attacks this combat if able.\nWhenever chaos ensues, any number of target creatures you control each dare 5 until end of turn."
+              "original_display_text": "When you planeswalk to Zolo's Ring and at the beginning of your upkeep, create a 3/3 red and green Ox creature token with haste. It attacks this combat if able.\nWhenever chaos ensues, any number of target creatures you control each dare 5 until end of turn.",
+              "custom_subtypes": [
+                {
+                  "singular": "Vereaux",
+                  "plural": "Vereaux",
+                  "family": "Planar"
+                }
+              ]
             }
           ],
-          "original_display_text": "When you planeswalk to Zolo's Ring and at the beginning of your upkeep, create a 3/3 red and green Ox creature token with haste. It attacks this combat if able.\nWhenever chaos ensues, any number of target creatures you control each dare 5 until end of turn."
+          "original_display_text": "When you planeswalk to Zolo's Ring and at the beginning of your upkeep, create a 3/3 red and green Ox creature token with haste. It attacks this combat if able.\nWhenever chaos ensues, any number of target creatures you control each dare 5 until end of turn.",
+          "custom_subtypes": [
+            {
+              "singular": "Vereaux",
+              "plural": "Vereaux",
+              "family": "Planar"
+            }
+          ]
         },
         {
           "id": "rev:Supporting Crowd_DOV",

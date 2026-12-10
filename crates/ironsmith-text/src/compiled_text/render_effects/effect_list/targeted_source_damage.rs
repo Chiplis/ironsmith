@@ -1175,25 +1175,29 @@ pub(in crate::compiled_text) fn describe_tagged_and_related_others_shared_pump_g
         return None;
     }
 
-    let first_text = describe_effect(first);
-    let first_text = first_text.trim().trim_end_matches('.');
-    let (subject, _) = first_text.split_once(" gets ")?;
-    let other_text = lowercase_first(
-        ironsmith_core::filter_model::with_plural_object_noun_agreement(|| describe_effect(second))
-            .trim()
-            .trim_end_matches('.'),
-    );
-    let (other_subject, predicate) = other_text.split_once(" get ")?;
-    if subject.is_empty()
-        || subject.contains(". ")
-        || other_subject.is_empty()
-        || predicate.contains(". ")
-        || first_text.contains(". ")
-    {
+    // Both subjects come from the IR: the tagged object, then the related
+    // others as a plural noun phrase whose exclusion reads "other" ("other
+    // creatures you control that share a creature type with it"). The shared
+    // predicate is the pump and grant modifications read with plural verbs.
+    let (subject, _) = describe_apply_continuous_target(first_pump);
+    let (excluded, others) = ironsmith_core::filter_model::with_plural_object_noun_agreement(|| {
+        ironsmith_core::filter_model::with_exclusion_split_description(|| filter.description())
+    });
+    if !excluded {
         return None;
     }
-    let predicate = predicate.replacen(" and gains ", " and gain ", 1);
-    Some(format!("{subject} and {other_subject} each get {predicate}"))
+    let others = pluralize_noun_phrase(strip_leading_article(others.trim()));
+    let mut clauses = describe_apply_continuous_clauses(first_pump, true);
+    clauses.extend(describe_apply_continuous_clauses(first_grant, true));
+    let tail = describe_apply_continuous_tail(first_pump)?;
+    let subject = subject.trim();
+    if subject.is_empty() || others.is_empty() || clauses.is_empty() {
+        return None;
+    }
+    Some(format!(
+        "{subject} and other {others} each {} {tail}",
+        clauses.join(" and ")
+    ))
 }
 
 

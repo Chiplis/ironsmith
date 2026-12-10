@@ -1620,6 +1620,15 @@ pub fn parse_target_phrase_inner(tokens: &[OwnedLexToken]) -> Result<TargetAst, 
                 .get(index + 1)
                 .is_none_or(|next| next.as_word() == Some("with"))
     };
+    // The distributed qualifier keeps its authored "each" as filter surface
+    // ("artifact and/or non-Aura enchantment cards each with mana value X or
+    // less", Dance of the Manse).
+    let distributes_mana_value = (0..remaining.len()).any(|index| {
+        distributive_each(index)
+            && TokenWordView::new(&remaining[index + 1..])
+                .to_word_refs()
+                .starts_with(&["with", "mana", "value"])
+    });
     let without_distributive_each: Vec<OwnedLexToken>;
     let remaining = if (0..remaining.len()).any(distributive_each) {
         let mut kept = Vec::with_capacity(remaining.len());
@@ -1673,6 +1682,9 @@ pub fn parse_target_phrase_inner(tokens: &[OwnedLexToken]) -> Result<TargetAst, 
     let mut filter = crate::word_claims::with_caller_owned(selection_owned, || {
         parse_object_filter(remaining, other)
     })?;
+    if distributes_mana_value && filter.mana_value.is_some() {
+        filter.set_distributive_each_qualifier_surface(true);
+    }
     // "target enchanted permanent" (Venomous Vines, Cut the Earthly Bond):
     // a targeted object described as enchanted is any permanent with an Aura
     // attached, not the object this source enchants.

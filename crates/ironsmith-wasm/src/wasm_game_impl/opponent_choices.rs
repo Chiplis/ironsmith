@@ -178,14 +178,7 @@ fn first_legal_attacker_selection(
         )
         .is_ok();
         restore_id_counters(counters);
-        if valid
-            && options.iter().all(|option| {
-                !option.must_attack
-                    || selected
-                        .iter()
-                        .any(|(creature, _)| *creature == option.creature)
-            })
-        {
+        if valid {
             return Some(selected.clone());
         }
         for index in start..options.len() {

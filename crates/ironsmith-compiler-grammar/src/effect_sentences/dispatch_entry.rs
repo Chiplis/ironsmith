@@ -2144,7 +2144,31 @@ fn try_append_to_previous_numeric_result_branch(
     else {
         return false;
     };
-    branch_effects.extend(sentence_effects.iter().cloned());
+    // "15+ | You may choose new targets for that spell or ability. Then copy
+    // it." (Wyll's Reversal): a row's later sentence keeps its authored
+    // sentence-leading "Then".
+    // A library search's closing "Then shuffle." belongs to the search
+    // procedure (Treasure Chest), which states it itself.
+    let leading_then = sentence_tokens.first().is_some_and(|token| token.is_word("then"))
+        && !matches!(
+            sentence_effects,
+            [EffectAst::SourceSentence {
+                leading_then: true,
+                ..
+            }] | [EffectAst::SubjectVerb(SubjectVerbEffectAst {
+                action: SubjectVerbActionAst::Library(LibraryActionAst::ShuffleLibrary),
+                ..
+            })]
+        );
+    if leading_then {
+        branch_effects.push(EffectAst::SourceSentence {
+            effects: sentence_effects.to_vec(),
+            leading_then: true,
+            starting_with_controller: false,
+        });
+    } else {
+        branch_effects.extend(sentence_effects.iter().cloned());
+    }
     true
 }
 
@@ -3997,7 +4021,7 @@ pub(super) fn parse_effect_sentences_from_sentence_inputs(
             sentence_idx += 1;
             continue;
         }
-        if super::chain_carry::bind_no_regeneration_rider(&mut effects, sentence) {
+        if super::chain_carry::bind_no_regeneration_rider(&mut effects, sentence, false) {
             parser_trace("parse_effect_sentences:rider:no-regeneration", sentence);
             carried_context = None;
             sentence_idx += 1;
@@ -7560,6 +7584,35 @@ fn parse_direct_typed_coordination(
             continue;
         };
         super::chain_carry::maybe_apply_carried_player(&mut effects[boundary_index + 1], context);
+    }
+
+    // "you draw a card and lose 1 life": the life loss shares the draw's
+    // authored subject rather than restating it ("and you lose").
+    for index in 1..effects.len() {
+        if member_subjects[index].is_some()
+            || !matches!(
+                member_subjects[index - 1],
+                Some(SubjectAst::Player(PlayerAst::You))
+            )
+            || !matches!(
+                &effects[index - 1],
+                EffectAst::SubjectVerb(SubjectVerbEffectAst {
+                    action: SubjectVerbActionAst::LifeResources(LifeResourceActionAst::Draw { .. }),
+                    ..
+                })
+            )
+        {
+            continue;
+        }
+        if let EffectAst::SubjectVerb(SubjectVerbEffectAst {
+            action: SubjectVerbActionAst::LifeResources(LifeResourceActionAst::LoseLife { amount }),
+            ..
+        }) = &mut effects[index]
+        {
+            *amount = amount
+                .clone()
+                .with_surface_hint(ironsmith_core::ValueSurfaceHint::SharedCoordinatedSubject);
+        }
     }
 
     let Some(coordination) = plan.into_ast(effects) else {

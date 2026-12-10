@@ -5,40 +5,48 @@ use super::*;
 #[derive(Clone, Debug)]
 pub(super) struct LibraryGroup {
     members: im::HashSet<ObjectId>,
+    known: im::HashSet<ObjectId>,
     unordered: bool,
 }
 
 impl LibraryGroup {
     pub(super) fn member_ids(&self) -> impl Iterator<Item = ObjectId> + '_ {
-        self.members.iter().copied()
+        self.known.iter().copied()
     }
 
     pub(super) fn retain_members(&mut self, keep: &[ObjectId]) {
         self.members.retain(|id| keep.contains(id));
+        self.known.retain(|id| keep.contains(id));
     }
 
     pub(super) fn is_empty(&self) -> bool {
-        self.members.is_empty()
+        self.known.is_empty()
     }
 }
 
 impl GameState {
     pub fn remember_library_group(&mut self, viewer: PlayerId, owner: PlayerId, cards: &[ObjectId], unordered: bool) {
-        if cards.is_empty() { return; }
+        self.remember_known_library_group(viewer, owner, cards, cards, unordered);
+    }
+
+    /// Anonymous cards still occupy slots in the interval of a privately ordered group.
+    pub(crate) fn remember_known_library_group(&mut self, viewer: PlayerId, owner: PlayerId, cards: &[ObjectId], known: &[ObjectId], unordered: bool) {
+        if known.is_empty() { return; }
         let members: im::HashSet<_> = cards.iter().copied().collect();
         let groups = self.metadata.library_knowledge.entry((viewer, owner)).or_default();
         for group in groups.iter_mut() {
             group.members.retain(|id| !members.contains(id));
+            group.known.retain(|id| !members.contains(id));
         }
-        groups.retain(|group| !group.members.is_empty());
-        groups.push_back(LibraryGroup { members, unordered });
+        groups.retain(|group| !group.is_empty());
+        groups.push_back(LibraryGroup { members, known: known.iter().copied().collect(), unordered });
     }
 
     pub(crate) fn forget_library_positions(&mut self, owner: PlayerId, cards: &[ObjectId]) {
         for ((_, subject), groups) in self.metadata.library_knowledge.iter_mut() {
             if *subject == owner {
-                for group in groups.iter_mut() { group.members.retain(|id| !cards.contains(id)); }
-                groups.retain(|group| !group.members.is_empty());
+                for group in groups.iter_mut() { group.members.retain(|id| !cards.contains(id)); group.known.retain(|id| !cards.contains(id)); }
+                groups.retain(|group| !group.is_empty());
             }
         }
     }
@@ -56,9 +64,9 @@ impl GameState {
                 if viewer != owner && members.len() != group.members.len() { continue; }
                 let Some(first) = members.iter().map(|(_,i)| *i).min() else { continue; };
                 let last = members.iter().map(|(_,i)| *i).max().unwrap_or(first);
-                for (id,_) in members { output.insert(id,(first,last)); }
+                for (id,_) in members { if group.known.contains(&id) { output.insert(id,(first,last)); } }
             } else {
-                output.extend(members.drain(..).map(|(id,i)| (id,(i,i))));
+                output.extend(members.drain(..).filter(|(id, _)| group.known.contains(id)).map(|(id,i)| (id,(i,i))));
             }
         }
         output

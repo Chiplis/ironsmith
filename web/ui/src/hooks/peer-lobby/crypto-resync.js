@@ -1370,19 +1370,22 @@ export function usePeerLobbyCryptoResync(base, servicesRef) {
 	      if (cryptoMaterialResponsibleSeat(requirement) !== Number(localSeat)) continue;
 	      if (!viewedCards || String(viewedCards.visibility || "") !== "private") continue;
 	      if (Number(viewedCards.viewer) !== Number(requirement.viewer)) continue;
-	      if (Number(viewedCards.subject) !== Number(requirement.owner)) continue;
-	      if (String(viewedCards.zone || "").toLowerCase() !== String(requirement.zone || "").toLowerCase()) {
-	        continue;
-	      }
 	      const count = Math.max(0, Number(requirement.count || 0));
 	      const cards = Array.isArray(viewedCards.cards) ? viewedCards.cards : [];
 	      const cardIds = Array.isArray(viewedCards.card_ids) ? viewedCards.card_ids : [];
-	      for (let index = 0; index < cards.length && syntheticPrivateOpenRequirements.length < count; index += 1) {
+	      let covered = 0;
+	      for (let index = 0; index < cards.length && covered < count; index += 1) {
 	        const card = cards[index] || {};
+	        const zone = viewedCards.zone === "multiple zones" ? card.zone : viewedCards.zone;
+	        if (Number(card.owner ?? viewedCards.subject) !== Number(requirement.owner)
+	          || String(zone || "").toLowerCase() !== String(requirement.zone || "").toLowerCase()) continue;
 	        const objectId = Number(cardIds[index] ?? card.id ?? card.objectId ?? card.object_id);
 	        if (!Number.isSafeInteger(objectId) || objectId <= 0) continue;
 	        const key = `${Number(requirement.owner)}:${Number(requirement.viewer)}:${objectId}`;
-	        if (existingPrivateOpenKeys.has(key)) continue;
+	        if (existingPrivateOpenKeys.has(key)) {
+	          covered += 1;
+	          continue;
+	        }
 	        let exported = null;
 	        if (currentGame && typeof currentGame.exportHiddenCardOpening === "function") {
 	          try {
@@ -1395,6 +1398,7 @@ export function usePeerLobbyCryptoResync(base, servicesRef) {
 	        const slot = Number(exported?.slot ?? metadata?.slot);
 	        const commitment = String(exported?.commitment || metadata?.commitment || "");
 	        if (!Number.isSafeInteger(slot) || slot < 0 || !commitment) continue;
+	        covered += 1;
 	        syntheticPrivateOpenRequirements.push({
 	          ...cloneMultiplayerPayload(requirement),
 	          type: "private_open",

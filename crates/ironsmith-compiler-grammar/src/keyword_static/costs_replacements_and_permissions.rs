@@ -11833,7 +11833,8 @@ pub(crate) fn parse_mana_output_rewrite_definition(
         },
         target,
         mode: shape.mode,
-        display: render_token_slice(tokens),
+        // Preserved spelling: "if a Mountain is tapped for mana" (Chaos Moon).
+        display: crate::lexer::render_literal_token_slice(tokens),
     }))
 }
 pub fn parse_mana_output_rewrite_static_line(

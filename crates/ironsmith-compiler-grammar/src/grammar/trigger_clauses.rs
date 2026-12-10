@@ -781,9 +781,12 @@ pub fn parse_named_ability_tail(tokens: &[OwnedLexToken]) -> Option<NamedAbility
         return None;
     }
 
-    Some(NamedAbilityTail {
-        marker: marker_words.join(" "),
-    })
+    // An official keyword keeps its printed spelling ("power-up"), since the
+    // lexer splits hyphenated names into words.
+    let marker = crate::keyword_forms::official_keyword_ability(marker_words)
+        .map(str::to_string)
+        .unwrap_or_else(|| marker_words.join(" "));
+    Some(NamedAbilityTail { marker })
 }
 
 pub fn parse_possessive_ability_tail(tokens: &[OwnedLexToken]) -> Option<PossessiveAbilityTail> {

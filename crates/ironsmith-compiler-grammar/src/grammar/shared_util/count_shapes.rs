@@ -117,11 +117,18 @@ fn parse_mana_from_source_spent_count(words: &[&str], item_start: usize) -> Opti
         };
 
         let mut source_end = spent_idx;
-        if crate::word_primitives::parse_sequence_suffix(&words[..source_end], &["that", "was"]) {
+        let that_was =
+            crate::word_primitives::parse_sequence_suffix(&words[..source_end], &["that", "was"]);
+        if that_was {
             source_end -= 2;
         }
         let source_words = words.get(item_start + 2..source_end)?;
         let value = mana_from_source_spent_to_cast_value_with_reference(source_words, reference)?;
+        let value = if that_was {
+            value.with_surface_hint(ironsmith_core::ValueSurfaceHint::ThatWasSpent)
+        } else {
+            value
+        };
         return Some((value, consumed));
     }
     None
@@ -138,6 +145,7 @@ mod count_shapes_core_programs;
 pub(crate) fn is_kick_count_words(words: &[&str]) -> bool {
     is_kick_count(words)
 }
+pub(crate) use count_shapes_core_programs::kick_count_value;
 use count_shapes_core_programs::{
     exact_one_of, is_kick_count, parse_exact_dynamic_count_basis, parse_for_each_head,
     value_boundary,

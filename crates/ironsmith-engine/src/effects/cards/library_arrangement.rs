@@ -87,7 +87,7 @@ pub(crate) fn arrange_library_cards(
     for card in placement_top.into_iter().rev() { game.record_simultaneous_library_placement(card, LibraryCardPosition::Top); }
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum LibraryCardPosition {
     Top,
     Bottom,
@@ -122,24 +122,37 @@ pub(crate) fn order_library_cards_top_to_bottom(
     description: &str,
     cards: &[ObjectId],
 ) -> Vec<ObjectId> {
+    order_library_cards_with_hidden_labels(game, ctx, chooser, description, cards, |_| None)
+}
+
+/// A positional choice about an unseen card must not grant a look via its option ID.
+pub(crate) fn order_library_cards_with_hidden_labels(
+    game: &GameState,
+    ctx: &mut crate::effects::ExecutionContext,
+    chooser: PlayerId,
+    description: &str,
+    cards: &[ObjectId],
+    hidden_label: impl Fn(ObjectId) -> Option<String>,
+) -> Vec<ObjectId> {
     if ctx.decision_maker.awaiting_choice() || cards.len() <= 1 {
         return cards.to_vec();
     }
-    let items = cards
-        .iter()
-        .map(|id| {
-            (
-                *id,
-                game.object(*id)
-                    .map(|object| object.name.to_string())
-                    .unwrap_or_else(|| "Unknown".into()),
-            )
-        })
-        .collect();
-    let prompt =
-        crate::decisions::context::OrderContext::new(chooser, Some(ctx.source), description, items);
+    let items: Vec<_> = cards.iter().enumerate().map(|(index, &id)| {
+        if let Some(label) = hidden_label(id) {
+            // As in simultaneous trigger ordering, these are prompt-local handles.
+            const JS_SAFE_INTEGER_MAX: u64 = (1 << 53) - 1;
+            (ObjectId::from_raw(JS_SAFE_INTEGER_MAX - index as u64), label)
+        } else {
+            (id, game.object(id).map(|o| o.name.to_string()).unwrap_or_else(|| "Unknown".into()))
+        }
+    }).collect();
+    let handles: Vec<_> = items.iter().map(|(handle, _)| *handle).collect();
+    let prompt = crate::decisions::context::OrderContext::new(chooser, Some(ctx.source), description, items)
+        .with_private_options(true);
     let answer = ctx.decision_maker.decide_order(game, &prompt);
-    normalize_order_response(answer, cards)
+    normalize_order_response(answer, &handles).into_iter()
+        .map(|handle| cards[handles.iter().position(|&candidate| candidate == handle).unwrap()])
+        .collect()
 }
 
 pub(crate) fn execute_library_instruction_atomically<'a>(

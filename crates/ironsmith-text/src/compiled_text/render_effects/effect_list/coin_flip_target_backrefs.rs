@@ -55,7 +55,7 @@ pub(super) fn describe_player_or_planeswalker_backref_count_damage(
     let counted_subject = describe_count_filter_value_subject(&counted_subject);
 
     Some(format!(
-        "Deal damage to {} equal to the number of {counted_subject} that {referenced_player} or that planeswalker's controller controls",
+        "{} damage to {} equal to the number of {counted_subject} that {referenced_player} or that planeswalker's controller controls", crate::compiled_text::render_effects::deal_lead(),
         describe_damage_target(&backref_damage.target)
     ))
 }

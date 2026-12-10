@@ -20,6 +20,8 @@ pub struct InsteadFollowupShape {
     pub semantics: InsteadSemantics,
     pub conditional_intro: bool,
     pub leading_instead_surface: bool,
+    /// "until end of turn instead" (Take the Fall).
+    pub repeated_duration_surface: bool,
 }
 
 pub fn parse_instead_followup_semantics_lexed<'a>(
@@ -97,10 +99,19 @@ fn parse_instead_followup_shape_tokens_inner(tokens: &[OwnedLexToken]) -> Instea
             || (pair[0].is_word("may") && pair[1].is_word("instead"))
     })
     .is_some();
+    let repeated_duration_surface = crate::slice_primitives::find_window_by(tokens, 5, |window| {
+        window[0].is_word("until")
+            && window[1].is_word("end")
+            && window[2].is_word("of")
+            && window[3].is_word("turn")
+            && window[4].is_word("instead")
+    })
+    .is_some();
     InsteadFollowupShape {
         semantics: classify_instead_followup_semantics_tokens(tokens),
         conditional_intro: primitives::parse_prefix(tokens, primitives::kw("if")).is_some(),
         leading_instead_surface,
+        repeated_duration_surface,
     }
 }
 

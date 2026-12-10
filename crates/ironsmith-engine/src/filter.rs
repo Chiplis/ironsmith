@@ -2413,6 +2413,10 @@ pub struct FilterContext {
     /// Used by tag-aware object filter constraints.
     pub tagged_objects: std::collections::HashMap<TagKey, Vec<crate::snapshot::ObjectSnapshot>>,
 
+    /// A choice made during this resolution can identify the same card after
+    /// an instructed move. A source's linked choice names its exact object.
+    pub resolution_chosen_objects: bool,
+
     /// Tagged players from prior effects in the same spell/ability.
     pub tagged_players: std::collections::HashMap<TagKey, Vec<PlayerId>>,
 
@@ -2446,6 +2450,12 @@ pub struct FilterContext {
 }
 
 impl FilterContext {
+    fn player_in_range(&self, player: PlayerId) -> bool {
+        self.players_in_range
+            .as_ref()
+            .is_none_or(|players| players.contains(&player))
+    }
+
     /// Create a new context with the controller specified.
     pub fn new(you: PlayerId) -> Self {
         Self {
@@ -3751,11 +3761,7 @@ impl PlayerFilterExt for PlayerFilter {
     /// Note: Some variants (EachOpponent, EachPlayer, Target, ControllerOf, OwnerOf, IteratedPlayer)
     /// are resolved at runtime during effect execution, not through this method.
     fn matches_player(&self, player: PlayerId, ctx: &FilterContext) -> bool {
-        if ctx
-            .players_in_range
-            .as_ref()
-            .is_some_and(|players| !players.contains(&player))
-        {
+        if !ctx.player_in_range(player) {
             return false;
         }
         match self {
@@ -3967,7 +3973,44 @@ pub(crate) fn player_filter_matches_game(
     game: &crate::game_state::GameState,
     ctx: &FilterContext,
 ) -> bool {
+    if !ctx.player_in_range(player) {
+        return false;
+    }
     match filter {
+        PlayerFilter::Active => game.is_active_player(player),
+        PlayerFilter::EffectController => ctx.you == Some(player),
+        PlayerFilter::ControllerOf(object_ref @ ObjectRef::Specific(id))
+        | PlayerFilter::AliasedControllerOf(object_ref @ ObjectRef::Specific(id)) => {
+            resolve_player_filter_object_ref(object_ref, ctx)
+                .map(|snapshot| snapshot.controller)
+                .or_else(|| game.object(*id).map(|object| game.controller_of(object)))
+                == Some(player)
+        }
+        PlayerFilter::OwnerOf(object_ref @ ObjectRef::Specific(id))
+        | PlayerFilter::AliasedOwnerOf(object_ref @ ObjectRef::Specific(id)) => {
+            resolve_player_filter_object_ref(object_ref, ctx)
+                .map(|snapshot| snapshot.owner)
+                .or_else(|| game.object(*id).map(|object| object.owner))
+                == Some(player)
+        }
+        PlayerFilter::MostLifeTied | PlayerFilter::LowestLifeTied | PlayerFilter::MostCardsInHand => {
+            let Some(candidate) = game.player(player).filter(|p| p.is_in_game()) else { return false; };
+            game.players.iter()
+                .filter(|other| other.id != player && other.is_in_game() && ctx.player_in_range(other.id))
+                .all(|other| match filter {
+                    PlayerFilter::MostLifeTied => candidate.life_for_rules() >= other.life_for_rules(),
+                    PlayerFilter::LowestLifeTied => candidate.life_for_rules() <= other.life_for_rules(),
+                    _ => candidate.hand.len() > other.hand.len(),
+                })
+        }
+        PlayerFilter::CastCardTypeThisTurn(card_type) => game
+            .turn_store
+            .turn_history
+            .spell_cast_snapshot_history()
+            .iter()
+            .any(|snapshot| {
+                snapshot.controller == player && snapshot.card_types.contains(card_type)
+            }),
         PlayerFilter::TurnHistory(
             ironsmith_core::PlayerTurnHistoryFilter::AttackedYouOrYourPlaneswalker,
         ) => ctx.you.is_some_and(|you| {
@@ -4238,65 +4281,19 @@ pub(crate) fn player_filter_matches_game(
                         && filter.matches(object, &object_ctx, game)
                 })
         }
-        PlayerFilter::ControlsFewestTied {
-            filter: object_filter,
-        } => {
-            if ctx
-                .players_in_range
-                .as_ref()
-                .is_some_and(|players| !players.contains(&player))
-            {
+        PlayerFilter::ControlsFewestTied { filter: object_filter }
+        | PlayerFilter::ControlsMost { filter: object_filter } => {
+            if !game.player(player).is_some_and(|p| p.is_in_game()) {
                 return false;
             }
-            let counts = game
-                .players
-                .iter()
-                .filter(|candidate| candidate.is_in_game())
-                .filter(|candidate| {
-                    ctx.players_in_range
-                        .as_ref()
-                        .is_none_or(|players| players.contains(&candidate.id))
+            let count = controlled_matching_object_count(game, player, object_filter, ctx);
+            let fewest = matches!(filter, PlayerFilter::ControlsFewestTied { .. });
+            game.players.iter()
+                .filter(|p| p.id != player && p.is_in_game() && ctx.player_in_range(p.id))
+                .all(|other| {
+                    let other_count = controlled_matching_object_count(game, other.id, object_filter, ctx);
+                    if fewest { count <= other_count } else { count > other_count }
                 })
-                .map(|candidate| {
-                    (
-                        candidate.id,
-                        controlled_matching_object_count(game, candidate.id, object_filter, ctx),
-                    )
-                })
-                .collect::<Vec<_>>();
-            let Some(minimum) = counts.iter().map(|(_, count)| *count).min() else {
-                return false;
-            };
-            counts
-                .iter()
-                .any(|(candidate, count)| *candidate == player && *count == minimum)
-        }
-        PlayerFilter::ControlsMost {
-            filter: object_filter,
-        } => {
-            if ctx
-                .players_in_range
-                .as_ref()
-                .is_some_and(|players| !players.contains(&player))
-            {
-                return false;
-            }
-            let mut leaders = game
-                .players
-                .iter()
-                .filter(|candidate| candidate.is_in_game())
-                .map(|candidate| {
-                    (
-                        candidate.id,
-                        controlled_matching_object_count(game, candidate.id, object_filter, ctx),
-                    )
-                })
-                .collect::<Vec<_>>();
-            let Some(maximum) = leaders.iter().map(|(_, count)| *count).max() else {
-                return false;
-            };
-            leaders.retain(|(_, count)| *count == maximum);
-            matches!(leaders.as_slice(), [(leader, _)] if *leader == player)
         }
         PlayerFilter::MaxSpeed {
             base,
@@ -5119,10 +5116,11 @@ impl ObjectFilterExt for ObjectFilter {
                 }
                 continue;
             };
-            // This canonical tag is a persistent source choice, not a local
-            // move-and-follow tag. A new zone incarnation is a different object
-            // even though it retains the card's stable id (CR 400.7).
-            if constraint.tag.as_str() == crate::tag::CHOSEN_OBJECTS_TAG
+            // A linked source choice denotes one incarnation (CR 400.7).
+            // A local choice also uses this tag, e.g. the subset removed from
+            // "the rest" of a search. It follows the ordinary membership rule.
+            if !ctx.resolution_chosen_objects
+                && constraint.tag.as_str() == crate::tag::CHOSEN_OBJECTS_TAG
                 && matches!(
                     constraint.relation,
                     TaggedOpbjectRelation::IsTaggedObject

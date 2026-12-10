@@ -62,6 +62,9 @@ pub enum DrawTrailingShape<'a> {
 #[derive(Debug, Clone, PartialEq)]
 pub enum DrawKnownCountShape<'a> {
     KickCount,
+    /// "for each time <card name> was kicked": name normalization left a
+    /// bare "this" where Oracle printed the card's own name.
+    NamedSourceKickCount,
     ColorsAmong { filter_tokens: &'a [OwnedLexToken] },
     CreaturesDiedThisTurn,
     CreaturesDiedThisTurnControlledByYou,
@@ -467,6 +470,11 @@ fn exact_source_reference(tokens: &[OwnedLexToken]) -> bool {
     source_reference_surface_for_words(&words).is_some()
 }
 
+fn kick_count_source_is_bare_this(tokens: &[OwnedLexToken]) -> bool {
+    let words = primitives::TokenWordView::new(trimmed(tokens)).to_word_refs();
+    matches!(words.as_slice(), [_, "this", "was", _])
+}
+
 fn is_kick_count(tokens: &[OwnedLexToken]) -> bool {
     let Some((_, after_time)) = primitives::parse_prefix(
         trimmed(tokens),
@@ -490,7 +498,11 @@ fn is_kick_count(tokens: &[OwnedLexToken]) -> bool {
 pub fn parse_draw_known_count_shape(tokens: &[OwnedLexToken]) -> Option<DrawKnownCountShape<'_>> {
     let tokens = trimmed(tokens);
     if is_kick_count(tokens) {
-        return Some(DrawKnownCountShape::KickCount);
+        return Some(if kick_count_source_is_bare_this(tokens) {
+            DrawKnownCountShape::NamedSourceKickCount
+        } else {
+            DrawKnownCountShape::KickCount
+        });
     }
     if let Some(((), filter_tokens)) = primitives::parse_prefix(
         tokens,

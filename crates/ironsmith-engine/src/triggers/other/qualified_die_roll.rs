@@ -2,7 +2,7 @@
 use crate::events::{EventKind, other::DieRolledEvent};
 use crate::target::{Comparison, PlayerFilter};
 use crate::triggers::matcher_trait::{SimultaneousTriggerKey, TriggerContext, TriggerMatcher};
-use crate::triggers::{TriggerEvent, player_filter_matches_with_context};
+use crate::triggers::TriggerEvent;
 #[derive(Debug, Clone, PartialEq)]
 pub struct QualifiedDieRollTrigger {
     pub player: PlayerFilter,
@@ -15,13 +15,7 @@ impl TriggerMatcher for QualifiedDieRollTrigger {
         let Some(roll) = event.downcast::<DieRolledEvent>() else {
             return false;
         };
-        if !player_filter_matches_with_context(
-            &self.player,
-            roll.player,
-            ctx.controller,
-            ctx.game,
-            None,
-        ) {
+        if !ctx.matches_player(&self.player, roll.player) {
             return false;
         }
         if let Some(ordinal) = self.ordinal {

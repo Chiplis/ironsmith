@@ -103,7 +103,7 @@ impl<'a> SingleCardSearch<'a> {
         ctx: &mut ExecutionContext,
         search: &LibrarySearchScope,
     ) -> Result<Option<ObjectId>, ExecutionError> {
-        if !search.library_access {
+        if !search.library_access || search.library_cards.is_empty() {
             return Ok(None);
         }
         let chooser_id = self.chooser;
@@ -114,34 +114,22 @@ impl<'a> SingleCardSearch<'a> {
             .copied()
             .filter(|id| {
                 game.object(*id).is_some_and(|obj| {
-                    obj.zone == Zone::Library && self.effect.filter.matches(obj, &filter_ctx, game)
+                    // A peer may know some faces while other cards in this
+                    // same search are still unopened.
+                    obj.zone == Zone::Library && (game.is_hidden_card_placeholder(*id)
+                        || self.effect.filter.matches(obj, &filter_ctx, game))
                 })
             })
             .collect();
-        let unknown_hidden_cards: Vec<ObjectId> = if matching_cards.is_empty() {
-            library_cards
-                .iter()
-                .copied()
-                .filter(|id| game.is_hidden_card_placeholder(*id))
-                .collect()
-        } else {
-            Vec::new()
-        };
-        let decision_candidates = if matching_cards.is_empty() {
-            unknown_hidden_cards
-        } else {
-            matching_cards.clone()
-        };
-
         // Let the player choose a card (or fail to find) using the spec-based system
         let may_fail_to_find = match self.effect.search_mode {
             SearchSelectionMode::Exact => self.effect.filter.has_search_stated_quality(),
             SearchSelectionMode::Optional | SearchSelectionMode::AllMatching => true,
         };
         let spec = if may_fail_to_find {
-            SearchSpec::new(ctx.source, decision_candidates, self.effect.reveal)
+            SearchSpec::new(ctx.source, matching_cards.clone(), self.effect.reveal)
         } else {
-            SearchSpec::mandatory(ctx.source, decision_candidates, self.effect.reveal)
+            SearchSpec::mandatory(ctx.source, matching_cards.clone(), self.effect.reveal)
         }
         .with_viewed_cards(library_cards.to_vec());
         let mut chosen_card = make_decision_with_fallback(

@@ -639,19 +639,6 @@ impl WasmGame {
                 let answer = self
                     .command_to_replay_answer(&pending_ctx, command)
                     .map_err(|err| restore_on_err(self, pending_ctx.clone(), err))?;
-                if let ReplayDecisionAnswer::Distribute(distribution) = &answer
-                    && !self.runner.as_ref().unwrap().has_pending_replay_choice()
-                {
-                    // Only ordinary combat assignments use combat's division
-                    // rules; replayed effects validate their own distribution.
-                    self.runner
-                        .as_ref()
-                        .unwrap()
-                        .validate_combat_damage_distribution(&self.game, distribution)
-                        .map_err(|err| {
-                            restore_on_err(self, pending_ctx.clone(), JsValue::from_str(&err))
-                        })?;
-                }
                 let runner = self.runner.as_mut().unwrap();
                 match answer {
                     ReplayDecisionAnswer::Boolean(value) => runner.respond_boolean(value),
@@ -665,7 +652,12 @@ impl WasmGame {
                     ReplayDecisionAnswer::Targets(targets) => runner.respond_targets(targets),
                     ReplayDecisionAnswer::Order(order) => runner.respond_order(order),
                     ReplayDecisionAnswer::Distribute(distribution) => {
-                        runner.respond_distribute(distribution)
+                        if runner.has_pending_replay_choice() {
+                            runner.respond_distribute(distribution);
+                        } else {
+                            runner.submit_combat_damage_distribution(&self.game, distribution)
+                                .map_err(|err| restore_on_err(self, pending_ctx.clone(), JsValue::from_str(&err)))?;
+                        }
                     }
                     ReplayDecisionAnswer::Colors(colors) => runner.respond_colors(colors),
                     ReplayDecisionAnswer::Counters(counters) => runner.respond_counters(counters),

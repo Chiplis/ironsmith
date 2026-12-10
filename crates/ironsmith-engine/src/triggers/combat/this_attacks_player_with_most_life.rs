@@ -26,24 +26,7 @@ impl TriggerMatcher for ThisAttacksPlayerWithMostLifeTrigger {
             return false;
         };
 
-        let Some(defending_life) = ctx
-            .game
-            .player(defending_player)
-            .filter(|player| player.is_in_game())
-            .map(|p| p.life_for_rules())
-        else {
-            return false;
-        };
-
-        // CR 800.4a: players who have left the game aren't compared.
-        let max_life = ctx
-            .game
-            .players
-            .iter()
-            .filter(|player| player.is_in_game())
-            .map(|player| player.life_for_rules())
-            .max();
-        max_life.is_some_and(|max_life| defending_life == max_life)
+        ctx.matches_player(&crate::target::PlayerFilter::MostLifeTied, defending_player)
     }
 
     fn subscribed_kinds(&self) -> Option<Vec<EventKind>> {

@@ -295,7 +295,7 @@
           "id": "Reflected Moment_OPH",
           "name": "Reflected Moment",
           "original_text": "Mana cost: {4}{U}{U}\nType: Sorcery\nTake an extra turn after this one. If this spell was cast from exile, take two extra turns after this one instead. Shuffle Reflected Moment into its owner's main library.\nProphecy {6}{U}{U} *(Once each turn, you may exile a card with prophecy as you reveal it. When you do, you may cast it for its prophecy cost as long as it's exiled.)*",
-          "executable_text": "Mana cost: {4}{U}{U}\nType: Sorcery\nTake an extra turn after this one. If this spell was cast from exile, take two extra turns after this one instead. Shuffle Reflected Moment into its owner's main library.\nAs you reveal this card from a hidden zone, you may perform the prophecy action once each turn ending in exile as follows: [Exile this card].\nWhenever this card performs the prophecy action, if this card is in exile, for as long as it remains exiled, that player may cast that card by paying {6}{U}{U} rather than paying its mana cost.",
+          "executable_text": "Mana cost: {4}{U}{U}\nType: Sorcery\nTake an extra turn after this one. If this spell was cast from exile, take two extra turns after this one instead. Shuffle Reflected Moment into its owner's library.\nAs you reveal this card from a hidden zone, you may perform the prophecy action once each turn ending in exile as follows: [Exile this card].\nWhenever this card performs the prophecy action, if this card is in exile, for as long as it remains exiled, that player may cast that card by paying {6}{U}{U} rather than paying its mana cost.",
           "source_card_key": "Reflected Moment_OPH",
           "source_face": "front",
           "source_shape": "normal",
@@ -316,7 +316,7 @@
           "executable_faces": [
             {
               "name": "Reflected Moment",
-              "executable_text": "Mana cost: {4}{U}{U}\nType: Sorcery\nTake an extra turn after this one. If this spell was cast from exile, take two extra turns after this one instead. Shuffle Reflected Moment into its owner's main library.\nAs you reveal this card from a hidden zone, you may perform the prophecy action once each turn ending in exile as follows: [Exile this card].\nWhenever this card performs the prophecy action, if this card is in exile, for as long as it remains exiled, that player may cast that card by paying {6}{U}{U} rather than paying its mana cost.",
+              "executable_text": "Mana cost: {4}{U}{U}\nType: Sorcery\nTake an extra turn after this one. If this spell was cast from exile, take two extra turns after this one instead. Shuffle Reflected Moment into its owner's library.\nAs you reveal this card from a hidden zone, you may perform the prophecy action once each turn ending in exile as follows: [Exile this card].\nWhenever this card performs the prophecy action, if this card is in exile, for as long as it remains exiled, that player may cast that card by paying {6}{U}{U} rather than paying its mana cost.",
               "custom_keyword_identities": [
                 "prophecy"
               ],
@@ -545,7 +545,7 @@
           "id": "Fortunous Flames_OTH",
           "name": "Fortunous Flames",
           "original_text": "Mana cost: {1}{R}\nType: Sorcery\nIf you cast this spell from exile, it deals 7 damage to target creature. Otherwise, return Fortunous Flames to your hand, then reveal a card from your hand at random.\nProphecy {R} *(Once each turn, you may exile a card with prophecy as you reveal it. When you do, you may cast it for its prophecy cost as long as it's exiled.)*",
-          "executable_text": "Mana cost: {1}{R}\nType: Sorcery\nIf you cast this spell from exile, it deals 7 damage to target creature. Otherwise, return Fortunous Flames to your hand, then reveal a card from your hand at random.\nAs you reveal this card from a hidden zone, you may perform the prophecy action once each turn ending in exile as follows: [Exile this card].\nWhenever this card performs the prophecy action, if this card is in exile, for as long as it remains exiled, that player may cast that card by paying {R} rather than paying its mana cost.",
+          "executable_text": "Mana cost: {1}{R}\nType: Sorcery\nIf you cast this spell from exile, it deals 7 damage to target creature. Otherwise, return Fortunous Flames to your hand, then reveal a card at random from your hand.\nAs you reveal this card from a hidden zone, you may perform the prophecy action once each turn ending in exile as follows: [Exile this card].\nWhenever this card performs the prophecy action, if this card is in exile, for as long as it remains exiled, that player may cast that card by paying {R} rather than paying its mana cost.",
           "source_card_key": "Fortunous Flames_OTH",
           "source_face": "front",
           "source_shape": "normal",
@@ -566,7 +566,7 @@
           "executable_faces": [
             {
               "name": "Fortunous Flames",
-              "executable_text": "Mana cost: {1}{R}\nType: Sorcery\nIf you cast this spell from exile, it deals 7 damage to target creature. Otherwise, return Fortunous Flames to your hand, then reveal a card from your hand at random.\nAs you reveal this card from a hidden zone, you may perform the prophecy action once each turn ending in exile as follows: [Exile this card].\nWhenever this card performs the prophecy action, if this card is in exile, for as long as it remains exiled, that player may cast that card by paying {R} rather than paying its mana cost.",
+              "executable_text": "Mana cost: {1}{R}\nType: Sorcery\nIf you cast this spell from exile, it deals 7 damage to target creature. Otherwise, return Fortunous Flames to your hand, then reveal a card at random from your hand.\nAs you reveal this card from a hidden zone, you may perform the prophecy action once each turn ending in exile as follows: [Exile this card].\nWhenever this card performs the prophecy action, if this card is in exile, for as long as it remains exiled, that player may cast that card by paying {R} rather than paying its mana cost.",
               "custom_keyword_identities": [
                 "prophecy"
               ],

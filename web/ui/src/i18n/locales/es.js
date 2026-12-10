@@ -422,7 +422,7 @@ export const ui = {
     ]
   },
   " (current)": " (actual)",
-  " (must attack)": " (debe atacar)",
+  " (attack requirement)": " (requisito de ataque)",
   " (not configured)": " (sin configurar)",
   " (stop set)": " (pausa activada)",
   " • compiling": " • compilando",

@@ -332,6 +332,12 @@ pub trait StaticAbilityKind: std::fmt::Debug + Send + Sync + StaticAbilityKindCl
     /// Examples: "Flying", "Protection from red", "Creatures you control get +1/+1"
     fn display(&self) -> String;
 
+    /// [`Self::display`] and how it ends: a reading its producer closed
+    /// with a quoted rule needs no period of its own.
+    fn display_with_ending(&self) -> (String, ironsmith_core::sentence_punctuation::SentenceEnding) {
+        (self.display(), ironsmith_core::sentence_punctuation::SentenceEnding::Open)
+    }
+
     /// How this ability pairs commanders (CR 702.124), if it does.
     fn commander_pairing(&self) -> Option<CommanderPairing> {
         None
@@ -1933,9 +1939,20 @@ impl StaticAbility {
 
     /// A sticker-sheet ability-sticker row (CR 123.7): its ticket cost and
     /// the abilities the sticker grants.
+    /// The authored self-noun of an ability-sticker row ("creature" for
+    /// "this creature gets +4/+0"), when the row names one.
+    pub fn ticket_ability_sticker_self_noun(&self) -> Option<&str> {
+        match &self.compiled_model()?.payload {
+            ironsmith_core::StaticAbilityPayload::TicketAbilitySticker { self_noun, .. } => {
+                self_noun.as_deref()
+            }
+            _ => None,
+        }
+    }
+
     pub fn ticket_ability_sticker(&self) -> Option<(u32, Vec<crate::ability::Ability>)> {
         match &self.compiled_model()?.payload {
-            ironsmith_core::StaticAbilityPayload::TicketAbilitySticker { tickets, abilities } => {
+            ironsmith_core::StaticAbilityPayload::TicketAbilitySticker { tickets, abilities, .. } => {
                 Some((
                     *tickets,
                     abilities
@@ -2113,6 +2130,18 @@ impl StaticAbility {
             return reading;
         }
         self.0.display()
+    }
+
+    /// [`Self::display`] and how it ends (see
+    /// [`StaticAbilityKind::display_with_ending`]).
+    pub fn display_with_ending(&self) -> (String, ironsmith_core::sentence_punctuation::SentenceEnding) {
+        if ironsmith_core::semantic_audit::semantic_audit_active()
+            && let Some(model) = self.compiled_model()
+            && let Some(reading) = ironsmith_core::semantic_audit::described_value(model)
+        {
+            return (reading, ironsmith_core::sentence_punctuation::SentenceEnding::Open);
+        }
+        self.0.display_with_ending()
     }
 
     pub fn dungeon_entry_quality(&self) -> Option<&str> {
@@ -2454,6 +2483,9 @@ impl StaticAbility {
         blocker: ObjectId,
         attacker: ObjectId,
     ) -> Option<crate::cost::TotalCost> {
+        if !game.object_is_within_range(ability_controller, blocker, Some(ability_source)) {
+            return None;
+        }
         self.0.block_cost_for_declaration(
             game,
             ability_source,

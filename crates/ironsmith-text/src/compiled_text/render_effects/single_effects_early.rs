@@ -601,7 +601,7 @@ pub(crate) fn describe_for_players_history_damage_and_controlled_damage(
     let player_filter = describe_for_each_player_filter(&for_players.filter);
     let each_player = strip_leading_article(&player_filter);
     Some(format!(
-        "Deal {amount} to each {each_player} and {objects}, where X is {where_x}"
+        "{} {amount} to each {each_player} and {objects}, where X is {where_x}", crate::compiled_text::render_effects::deal_lead()
     ))
 }
 
@@ -648,6 +648,7 @@ pub(crate) fn describe_where_x_basis(value: &Value) -> Option<String> {
                 ));
             }
             let mut subject = describe_domain_union_count_filter_subject(filter)
+                .or_else(|| describe_plural_number_noun_phrase(filter))
                 .unwrap_or_else(|| pluralize_noun_phrase(&describe_for_each_count_filter(filter)));
             if value.has_surface_hint(ValueSurfaceHint::ExplicitAbilityNoun)
                 && filter.ability_markers.len() == 1
@@ -823,7 +824,7 @@ pub(crate) fn describe_deal_damage_then_gain_life(
     let target = describe_choose_spec(&deal.target);
     let player = describe_choose_spec(&gain.player);
     Some(format!(
-        "Deal X damage to {target} and {player} {} X life, where X is {where_x}",
+        "{} X damage to {target} and {player} {} X life, where X is {where_x}", crate::compiled_text::render_effects::deal_lead(),
         player_verb(&player, "gain", "gains")
     ))
 }
@@ -1309,6 +1310,17 @@ fn describe_may_result_condition(may: &crate::effects::MayEffect, accepted: bool
                 "If they don't".to_string()
             }
         }
+        // "that player may pay {R}{R} or 2 life. If they do, ..." (Emberwilde
+        // Djinn): the iterated player already reads as a pronoun.
+        Some(PlayerFilter::IteratedPlayer)
+            if ironsmith_core::filter_model::iterated_player_reads_as_pronoun() =>
+        {
+            if accepted {
+                "If they do".to_string()
+            } else {
+                "If they don't".to_string()
+            }
+        }
         // "Defending player may pay {4}. If that player doesn't, ...": the
         // decider was just named by the preceding may clause.
         Some(PlayerFilter::Defending) => {
@@ -1672,7 +1684,21 @@ pub(crate) fn describe_with_id_if_clause(
         .flatten()
         .into_iter()
         .collect::<Vec<_>>();
-    let then_text = with_restated_controller_clauses(restated_draw, || with_implied_controller_clause(then_leaf, || describe_linked_source_subtype_removal_branch(with_id, if_effect)
+    // "that player may pay 2 life. If they don't, they return ..."
+    // (Umbilicus): once the iterated player reads as a pronoun, the branch of
+    // the optional action they took or declined names them as "they".
+    let iterated_decider = ironsmith_core::filter_model::iterated_player_reads_as_pronoun()
+        && linked_result_setup_effect(&with_id.effect)
+            .downcast_ref::<crate::effects::MayEffect>()
+            .is_some_and(|may| may.decider == Some(PlayerFilter::IteratedPlayer));
+    let branch_subject = |render: &mut dyn FnMut() -> String| -> String {
+        if iterated_decider {
+            ironsmith_core::filter_model::with_iterated_player_subject_pronoun(render)
+        } else {
+            render()
+        }
+    };
+    let then_text = branch_subject(&mut || with_restated_controller_clauses(restated_draw.clone(), || with_implied_controller_clause(then_leaf, || describe_linked_source_subtype_removal_branch(with_id, if_effect)
         .or_else(|| describe_destroy_then_token_with_destroyed_stats_branch(with_id, if_effect))
         .or_else(|| describe_bounded_x_payment_draw_branch(with_id, if_effect))
         .or_else(|| {
@@ -1681,14 +1707,16 @@ pub(crate) fn describe_with_id_if_clause(
                 .flatten()
         })
         .or_else(|| describe_conditional_branch_effect_list(&if_effect.then))
-        .unwrap_or_else(|| describe_result_branch_effect_list(&if_effect.then))));
+        .unwrap_or_else(|| describe_result_branch_effect_list(&if_effect.then)))));
     let restated_else_draw = (!setup_is_yours)
         .then(|| leading_draw_clause_leaf(&if_effect.else_))
         .flatten()
         .into_iter()
         .collect::<Vec<_>>();
-    let else_text = with_restated_controller_clauses(restated_else_draw, || {
-        describe_effect_list(&if_effect.else_)
+    let else_text = branch_subject(&mut || {
+        with_restated_controller_clauses(restated_else_draw.clone(), || {
+            describe_effect_list(&if_effect.else_)
+        })
     });
 
     let condition = if with_id
@@ -2033,7 +2061,7 @@ pub(super) fn describe_unless_damage_paid_followup_branch(
 
     let (amount, where_x) = describe_damage_amount_clause(&branch_damage.amount);
     let mut text = format!(
-        "Deal {amount} to {}",
+        "{} {amount} to {}", crate::compiled_text::render_effects::deal_lead(),
         describe_damage_target(&branch_damage.target)
     );
     if let Some(where_x) = where_x {
@@ -2109,7 +2137,8 @@ pub(super) fn describe_attached_count_damage_each(
     }
     let amount = multiplier.to_string();
     Some(format!(
-        "This deals {amount} damage to each creature for each {subtype} attached to that creature"
+        "{} deals {amount} damage to each creature for each {subtype} attached to that creature",
+        crate::compiled_text::render_effects::self_deals_subject("This")
     ))
 }
 
@@ -2188,7 +2217,7 @@ pub(super) fn describe_target_controller_relative_count_damage(
     );
     Some(match source_subject {
         Some(subject) => format!("{subject} deals damage to {target} equal to {amount}"),
-        None => format!("Deal damage to {target} equal to {amount}"),
+        None => format!("{} damage to {target} equal to {amount}", crate::compiled_text::render_effects::deal_lead()),
     })
 }
 
@@ -2415,8 +2444,26 @@ fn damage_count_filter(value: &Value) -> Option<&ObjectFilter> {
 
 pub(super) fn describe_damage_source_subject(source: &ChooseSpec) -> String {
     let has_explicit_surface = source.source_reference_surface().is_some();
-    let mut subject = describe_choose_spec(source);
-    if subject == "this source" {
+    // The damage-source subject keeps its own generic self-reference; the
+    // spell paragraph names its damage source separately.
+    let mut subject = {
+        let _generic = ironsmith_core::filter_model::SourceSelfReferenceScope::suspend_card_name();
+        describe_choose_spec(source)
+    };
+    // The resolving spell's own damage names the spell ("Creeping Chill
+    // deals 3 damage to each opponent").
+    // A demonstrative self-reference ("this", "this permanent") on a
+    // resolving spell's own damage names the spell; the authored pronoun
+    // ("it deals 2 damage instead") stays.
+    if matches!(source.base(), ChooseSpec::Source)
+        && matches!(
+            source.source_reference_surface(),
+            Some(ironsmith_core::SourceReferenceSurface::ThisPermanentType(noun)) if noun != "it"
+        )
+        && let Some(name) = ironsmith_core::filter_model::spell_self_name()
+    {
+        subject = name.to_string();
+    } else if subject == "this source" {
         subject = "this creature".to_string();
     } else if subject == "it" && !has_explicit_surface {
         subject = "that creature".to_string();
@@ -2501,9 +2548,9 @@ pub(super) fn describe_for_each_iterated_damage(
         }
     } else if recipient_before_equal {
         let basis = amount.strip_prefix("damage equal to ")?;
-        format!("Deal damage to {target_phrase} equal to {basis}")
+        format!("{} damage to {target_phrase} equal to {basis}", crate::compiled_text::render_effects::deal_lead())
     } else {
-        format!("Deal {amount} to {target_phrase}")
+        format!("{} {amount} to {target_phrase}", crate::compiled_text::render_effects::deal_lead())
     };
     if let Some(where_x) = where_x {
         rendered.push_str(&format!(", where X is {where_x}"));
@@ -3554,7 +3601,15 @@ pub(super) fn describe_inline_action_choice(
     } else if choose.chooser != Some(PlayerFilter::You) {
         // A non-controller chooser renders inline only when both alternatives
         // name that same performing player.
-        let shared = ["That player ", "that player "]
+        // The performer is named as the chooser reads in this clause ("that
+        // player", or "they" when the loop's player is the subject).
+        let performer = match choose.chooser.as_ref() {
+            Some(chooser @ PlayerFilter::IteratedPlayer) => {
+                format!("{} ", describe_player_filter(chooser))
+            }
+            _ => "that player ".to_string(),
+        };
+        let shared = [capitalize_first(&performer), performer]
             .into_iter()
             .find(|prefix| clauses[0].starts_with(prefix) && clauses[1].starts_with(prefix))?;
         &clauses[1][shared.len()..]
@@ -4441,7 +4496,7 @@ fn describe_repeated_payment_then_counted_reflexive(
 
     let counter_text = lowercase_first(&describe_effect(counter_effect));
     let phase_subject =
-        describe_choose_spec(&phase_out.spec).replacen("up to X ", "up to that many ", 1);
+        describe_choose_spec(&phase_out.spec);
     if !phase_subject.starts_with("up to that many ") {
         return None;
     }
@@ -4488,6 +4543,9 @@ pub(crate) fn describe_with_id_then_reflexive_trigger(
     let setup = describe_optional_setup_effect_for_if_happened(with_id)
         .unwrap_or_else(|| describe_effect(&with_id.effect));
     let setup = capitalize_first(&setup);
+    // The reflexive trigger is its own trigger clause ("When you do, this
+    // creature deals ...").
+    let nested_trigger = ironsmith_core::filter_model::SourceDamageSubjectScope::for_new_sentence();
     let triggered = describe_reflexive_targeted_graveyard_cast_with_replacement(reflexive)
         // "When you do, target opponent exiles the top five cards of their
         // library. You may cast up to two spells from among the exiled cards
@@ -4495,6 +4553,7 @@ pub(crate) fn describe_with_id_then_reflexive_trigger(
         // body, as it does across resolution segments.
         .or_else(|| describe_segment_prior_exiled_collection_cast(&[], &reflexive.effects))
         .unwrap_or_else(|| describe_result_branch_effect_list(&reflexive.effects));
+    drop(nested_trigger);
     let triggered = lowercase_first(&rebind_reflexive_matching_count_surface(
         reflexive, &triggered,
     ));
@@ -4626,9 +4685,6 @@ pub(super) fn describe_exile_play_then_reflexive_trigger(
         .downcast_ref::<crate::effects::ExileTopOfLibraryEffect>()?;
     let setup = describe_exile_top_then_play(exile, grant, false)?;
     let triggered = lowercase_first(&describe_result_branch_effect_list(&reflexive.effects));
-    let triggered = triggered
-        .replace("its mana value", "the exiled card's mana value")
-        .replace("that object's mana value", "the exiled card's mana value");
     Some(format!(
         "{setup}. When you exile a nonland card this way, {triggered}"
     ))
@@ -4735,10 +4791,15 @@ pub(crate) fn describe_with_id_then_may_choose_new_targets(
     } else {
         "the copies"
     };
-    let choose_phrase = if chooser == "you" {
-        format!("You may choose new targets for {copy_reference}")
+    let new_targets = if retarget.singular_new_target_surface {
+        "a new target"
     } else {
-        format!("{chooser} may choose new targets for {copy_reference}")
+        "new targets"
+    };
+    let choose_phrase = if chooser == "you" {
+        format!("You may choose {new_targets} for {copy_reference}")
+    } else {
+        format!("{chooser} may choose {new_targets} for {copy_reference}")
     };
 
     Some(format!("{base}. {choose_phrase}"))
@@ -4759,10 +4820,31 @@ pub(super) enum SearchDestination {
 pub(crate) fn describe_search_origin_zones(
     choose: &crate::effects::ChooseObjectsEffect,
 ) -> Option<String> {
+    describe_search_origin_zones_with(choose, "and/or")
+}
+
+/// [`describe_search_origin_zones`] with the library-and-graveyard
+/// conjunction chosen by the caller: a searched set an opponent then
+/// partitions is printed "your library and graveyard" (Ecological
+/// Appreciation), not the optional-zone "and/or" of a single-card search.
+pub(crate) fn describe_search_origin_zones_with(
+    choose: &crate::effects::ChooseObjectsEffect,
+    library_graveyard_conjunction: &str,
+) -> Option<String> {
     let zones = choose_search_zones(choose)?;
 
     let owner = choose.filter.owner.as_ref().unwrap_or(&choose.chooser);
-    let owner_text = describe_possessive_player_filter(owner);
+    // A controller-relative searcher promoted to the clause subject searches
+    // its own controller-relative library: "its controller may search their
+    // library" (Dire-Strain Rampage), however the library owner is keyed.
+    let owner_text = if is_subject_player(&choose.chooser)
+        && matches!(choose.chooser, PlayerFilter::ControllerOf(_))
+        && matches!(owner, PlayerFilter::ControllerOf(_))
+    {
+        "their".to_string()
+    } else {
+        describe_possessive_player_filter(owner)
+    };
     let has_zone = |z: Zone| zones.contains(&z);
     let zone_text = match zones.as_slice() {
         [Zone::Library] => format!("{owner_text} library"),
@@ -4784,7 +4866,7 @@ pub(crate) fn describe_search_origin_zones(
             format!("{owner_text} hand {conjunction} library")
         }
         [Zone::Library, Zone::Graveyard] => {
-            format!("{owner_text} library and/or graveyard")
+            format!("{owner_text} library {library_graveyard_conjunction} graveyard")
         }
         [Zone::Library, Zone::OutsideGame] => {
             format!("{owner_text} library and/or outside the game")
@@ -4967,6 +5049,43 @@ pub(crate) fn describe_search_choose_then_put(
     describe_search_choose_for_each(choose, &collection, shuffle, false)
 }
 
+/// Who a search's follow-up steps are spoken by.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SearcherVoice {
+    /// The searched library's owner is named again for the shuffle ("Then
+    /// that player shuffles") unless it is you.
+    Default,
+    /// The searching player is the actor of every step, in the imperative
+    /// form a leading "may" governs ("each player may search their library
+    /// ..., put it ..., then shuffle").
+    Imperative,
+    /// The searching player is the third-person subject of every step
+    /// ("target player searches their library ..., puts it ..., then
+    /// shuffles").
+    ThirdPerson,
+}
+
+thread_local! {
+    static SEARCHER_VOICE: std::cell::Cell<SearcherVoice> =
+        const { std::cell::Cell::new(SearcherVoice::Default) };
+}
+
+pub(crate) fn searcher_voice() -> SearcherVoice {
+    SEARCHER_VOICE.with(std::cell::Cell::get)
+}
+
+/// Render `render` with a search's follow-up steps spoken in `voice`.
+pub(crate) fn with_searcher_voice<T>(voice: SearcherVoice, render: impl FnOnce() -> T) -> T {
+    struct Restore(SearcherVoice);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            SEARCHER_VOICE.with(|cell| cell.set(self.0));
+        }
+    }
+    let _restore = Restore(SEARCHER_VOICE.with(|cell| cell.replace(voice)));
+    render()
+}
+
 pub(crate) fn describe_search_choose_for_each(
     choose: &crate::effects::ChooseObjectsEffect,
     for_each: &crate::effects::ForEachTaggedEffect,
@@ -4999,6 +5118,9 @@ pub(crate) fn describe_search_choose_for_each(
     let searched_library =
         choose_search_zones(choose).is_some_and(|zones| zones.contains(&Zone::Library));
     let searched_multiple_zones = choose_search_zones(choose).is_some_and(|zones| zones.len() > 1);
+    let voice = searcher_voice();
+    // The step after the search's first comma agrees with its speaker.
+    let put = if voice == SearcherVoice::ThirdPerson { "puts" } else { "put" };
     let shuffle_clause = if describe_player_filter(search_owner_filter) == "you" {
         "shuffle".to_string()
     } else {
@@ -5148,7 +5270,7 @@ pub(crate) fn describe_search_choose_for_each(
         // For multi-zone searches the zone is None, so the base noun defaults
         // to "permanent". Replace it with "card" for search contexts.
         if searched_multiple_zones && implied_filter.zone.is_none() {
-            desc.replacen("permanent", "card", 1)
+            desc.to_string()
         } else {
             desc
         }
@@ -5373,18 +5495,19 @@ pub(crate) fn describe_search_choose_for_each(
                 // pronoun; "those cards" opens a new sentence.
                 // A same-sentence "..., put those cards onto the battlefield"
                 // (Harvest Season) records its authored "those cards".
+                let comma_put = format!(", {put}");
                 let (joiner, moved) = if pronoun == "them"
                     && reveal_clause.is_empty()
                     && choose.search_result_reference_surface
                         == Some(ironsmith_core::SearchResultReferenceSurface::Them)
                 {
-                    (", put", pronoun)
+                    (comma_put.as_str(), pronoun)
                 } else if reveal_clause.is_empty()
                     && choose.count.max != Some(1)
                     && choose.search_result_reference_surface
                         == Some(ironsmith_core::SearchResultReferenceSurface::ThoseCards)
                 {
-                    (", put", "those cards")
+                    (comma_put.as_str(), "those cards")
                 } else {
                     (". Put", pronoun)
                 };
@@ -5398,9 +5521,9 @@ pub(crate) fn describe_search_choose_for_each(
                 )
             } else {
                 let put_joiner = if searched_multiple_zones || attachment_suffix.is_some() {
-                    " and put"
+                    " and put".to_string()
                 } else {
-                    ", put"
+                    format!(", {put}")
                 };
                 format!(
                     "Search {search_origin} for {}{}{put_joiner} {} onto the battlefield{}",
@@ -5452,7 +5575,7 @@ pub(crate) fn describe_search_choose_for_each(
                 )
             } else {
                 format!(
-                    "Search {search_origin} for {}{}, put {} into {} hand",
+                    "Search {search_origin} for {}{}, {put} {} into {} hand",
                     selection_text,
                     reveal_clause,
                     pronoun,
@@ -5479,7 +5602,7 @@ pub(crate) fn describe_search_choose_for_each(
                 )
             } else {
                 format!(
-                    "Search {search_origin} for {}{}, put {} into {graveyard_owner} graveyard",
+                    "Search {search_origin} for {}{}, {put} {} into {graveyard_owner} graveyard",
                     selection_text,
                     reveal_clause,
                     pronoun,
@@ -5525,7 +5648,7 @@ pub(crate) fn describe_search_choose_for_each(
                 )
             } else {
                 format!(
-                    "Search {search_origin} for {}{}, put {} on top of {} library",
+                    "Search {search_origin} for {}{}, {put} {} on top of {} library",
                     selection_text,
                     reveal_clause,
                     move_reference,
@@ -5561,10 +5684,16 @@ pub(crate) fn describe_search_choose_for_each(
                 text.push_str(". ");
                 text.push_str(&conditional_shuffle_clause);
             }
-        } else if describe_player_filter(search_owner_filter) == "you" {
+        } else if describe_player_filter(search_owner_filter) == "you"
+            || voice == SearcherVoice::Imperative
+        {
             text.push_str(", ");
             text.push_str(super::search_shuffle_connective());
             text.push_str("shuffle");
+        } else if voice == SearcherVoice::ThirdPerson {
+            text.push_str(", ");
+            text.push_str(super::search_shuffle_connective());
+            text.push_str("shuffles");
         } else {
             text.push_str(". Then that player shuffles");
         }
@@ -5743,7 +5872,7 @@ pub(crate) fn describe_search_choose_then_move(
         let desc =
             normalize_search_descriptor_for_origin(&display_filter.description(), searched_library);
         if searched_multiple_zones && display_filter.zone.is_none() {
-            desc.replacen("permanent", "card", 1)
+            desc.to_string()
         } else {
             desc
         }
@@ -5762,6 +5891,15 @@ pub(crate) fn describe_search_choose_then_move(
         format!(", reveal {pronoun}")
     } else {
         String::new()
+    };
+    // A separate "Put that card onto the battlefield" sentence keeps its
+    // authored noun for the moved search result.
+    let battlefield_reference = match move_to_zone.target_reference_surface {
+        Some(
+            surface @ (ironsmith_core::SearchResultReferenceSurface::ThatCard
+            | ironsmith_core::SearchResultReferenceSurface::TheCard),
+        ) if choose.count.max == Some(1) => surface.as_str(),
+        _ => pronoun,
     };
 
     let mut text = match move_to_zone.zone {
@@ -5814,11 +5952,11 @@ pub(crate) fn describe_search_choose_then_move(
             };
             if filter_text.contains(", where X is ") {
                 format!(
-                    "Search {search_origin} for {filter_text}{reveal_clause}. Put {pronoun} onto the battlefield{tapped}{controller_suffix}"
+                    "Search {search_origin} for {filter_text}{reveal_clause}. Put {battlefield_reference} onto the battlefield{tapped}{controller_suffix}"
                 )
             } else {
                 format!(
-                    "Search {search_origin} for {filter_text}{reveal_clause}, put {pronoun} onto the battlefield{tapped}{controller_suffix}"
+                    "Search {search_origin} for {filter_text}{reveal_clause}, put {battlefield_reference} onto the battlefield{tapped}{controller_suffix}"
                 )
             }
         }
@@ -5882,22 +6020,20 @@ pub(super) fn describe_search_choose_then_exile(
     if searched_library && display_filter.zone == Some(Zone::Library) {
         display_filter.zone = None;
     }
-    // For multi-zone searches the filter zone is None, causing the description
-    // to default to "permanent".  Set it to Library so the noun is "card".
-    // NOTE: do not set display_filter.zone to Library here for multi-zone
-    // searches — that would leak "in library" into the description. Instead,
-    // we post-process the noun from "permanent" to "card" below.
+    // For multi-zone searches the filter zone is None, so an untyped filter
+    // would take the battlefield noun "permanent". The searched objects are
+    // cards; setting the zone to Library instead would leak "in library"
+    // into the description.
     let searched_multiple_zones = choose_search_zones(choose).is_some_and(|zones| zones.len() > 1);
     let raw_filter_text = if display_filter == ObjectFilter::default() {
         "card".to_string()
     } else {
-        let desc =
-            normalize_search_descriptor_for_origin(&display_filter.description(), searched_library);
-        if searched_multiple_zones && display_filter.zone.is_none() {
-            desc.replacen("permanent", "card", 1)
+        let description = if searched_multiple_zones && display_filter.zone.is_none() {
+            display_filter.description_with_default_noun("card")
         } else {
-            desc
-        }
+            display_filter.description()
+        };
+        normalize_search_descriptor_for_origin(&description, searched_library)
     };
     let filter_text = describe_search_selection_with_cards_preserving_where(
         &describe_search_selection_from_filter_text(choose, &raw_filter_text),
@@ -5972,7 +6108,7 @@ pub(super) fn describe_search_choose_then_return_to_hand(
         let desc =
             normalize_search_descriptor_for_origin(&display_filter.description(), searched_library);
         if searched_multiple_zones && display_filter.zone.is_none() {
-            desc.replacen("permanent", "card", 1)
+            desc.to_string()
         } else {
             desc
         }
@@ -6544,9 +6680,7 @@ pub(crate) fn describe_choose_then_for_each_same_name_search_to_battlefield(
     }
 
     let chosen_sentence = format!("Choose {}", describe_choose_selection(choose));
-    let mut chosen_kind = strip_leading_article(&choose.filter.description())
-        .replace(" in the battlefield", "")
-        .replace(" you control", "");
+    let mut chosen_kind = strip_leading_article(&choose.filter.description()).to_string();
     if let Some(rest) = chosen_kind.strip_prefix("other ") {
         chosen_kind = rest.to_string();
     }
@@ -6619,8 +6753,7 @@ pub(super) fn describe_for_each_same_name_search_to_battlefield(
         return None;
     }
 
-    let mut iterated_subject = strip_leading_article(&for_each.filter.description()).to_string();
-    iterated_subject = iterated_subject.replace(" in the battlefield", "");
+    let iterated_subject = strip_leading_article(&for_each.filter.description()).to_string();
     let reference_phrase = for_each_subject_reference_phrase(&iterated_subject);
 
     let mut search_filter = search_choose.filter.clone();
@@ -6658,51 +6791,46 @@ pub(crate) fn describe_search_sequence(
         return None;
     }
     let choose = sequence.effects[0].downcast_ref::<crate::effects::ChooseObjectsEffect>()?;
-    let text = describe_search_sequence_imperative(sequence, choose)?;
-    Some(search_text_with_declared_player_actor(choose, text))
+    if let Some(actor_text) = with_searcher_voice(SearcherVoice::ThirdPerson, || {
+        describe_search_sequence_imperative(sequence, choose)
+    })
+    .and_then(|text| search_text_with_declared_player_actor(choose, &text))
+    {
+        return Some(actor_text);
+    }
+    describe_search_sequence_imperative(sequence, choose)
 }
 
 /// "Target player searches their library for a basic land card, puts it onto
 /// the battlefield tapped, then shuffles" (Fertilid): a search whose chooser
 /// is a declared player searching their own zones names that player as the
 /// actor instead of reading as the controller's imperative search.
+/// `text` is the search rendered in the searcher's third-person voice; `None`
+/// when the search has no declared player actor.
 fn search_text_with_declared_player_actor(
     choose: &crate::effects::ChooseObjectsEffect,
-    text: String,
-) -> String {
+    text: &str,
+) -> Option<String> {
     let inner = match &choose.chooser {
         PlayerFilter::Target(inner) | PlayerFilter::AliasedTarget(inner) => inner,
-        _ => return text,
+        _ => return None,
     };
     let owner = choose.filter.owner.as_ref().unwrap_or(&choose.chooser);
     if !same_search_player_filter(owner, &choose.chooser) {
-        return text;
+        return None;
     }
-    let Some(origin) = describe_search_origin_zones(choose) else {
-        return text;
-    };
+    let origin = describe_search_origin_zones(choose)?;
     let mut own_zones = choose.clone();
     own_zones.filter.owner = Some(PlayerFilter::AliasedTarget(inner.clone()));
-    let Some(own_origin) = describe_search_origin_zones(&own_zones) else {
-        return text;
-    };
-    let Some(rest) = text.strip_prefix(&format!("Search {origin}")) else {
-        return text;
-    };
-    let rest = match rest.strip_suffix(". Then that player shuffles") {
-        Some(head) => format!("{head}, then shuffles"),
-        None => rest.to_string(),
-    };
+    let own_origin = describe_search_origin_zones(&own_zones)?;
+    let rest = text.strip_prefix(&format!("Search {origin}"))?;
     if rest.contains(". ") {
-        return text;
+        return None;
     }
-    let rest = rest
-        .replace(", put ", ", puts ")
-        .replace(" and put ", " and puts ");
-    format!(
+    Some(format!(
         "{} searches {own_origin}{rest}",
         capitalize_first(&describe_player_filter(&choose.chooser))
-    )
+    ))
 }
 
 fn describe_search_sequence_imperative(
@@ -7190,6 +7318,17 @@ fn describe_lost_player_controlled_permanents_program(effect: &Effect) -> Option
 }
 
 pub(crate) fn describe_effect(effect: &Effect) -> String {
+    // A later source line's grant to an earlier target names it ("the
+    // creature you control gains indestructible", Outmuscle).
+    if let Some(reference) = crate::compiled_text::effect_named_reference(effect) {
+        return crate::compiled_text::with_named_reference(Some(reference), || {
+            describe_effect_unscoped(effect)
+        });
+    }
+    describe_effect_unscoped(effect)
+}
+
+fn describe_effect_unscoped(effect: &Effect) -> String {
     if let Some(text) = describe_lost_player_controlled_permanents_program(effect) {
         return text;
     }
@@ -7530,19 +7669,12 @@ pub(super) fn describe_unless_any_player_pays_search_prefix(
     {
         describe_search_sequence(sequence)?
     } else {
-        let [effect] = unless_pays.effects.as_slice() else {
-            return None;
-        };
-        let mut text = describe_effect_list(&unless_pays.effects);
-        if !text.starts_with("Search ") {
+        if unless_pays.effects.len() != 1 {
             return None;
         }
-        if let Some(search_library) =
-            unwrap_basic_tag_wrappers(effect).downcast_ref::<crate::effects::SearchLibraryEffect>()
-            && search_library.player == PlayerFilter::You
-            && search_library.destination == Zone::Hand
-        {
-            text = text.replace("put it into hand", "put it into your hand");
+        let text = describe_effect_list(&unless_pays.effects);
+        if !text.starts_with("Search ") {
+            return None;
         }
         text
     };
@@ -8271,7 +8403,9 @@ pub(crate) fn describe_conditional_damage_instead(
     let target = describe_choose_spec(&true_damage.target);
     let condition = describe_condition(&conditional.condition);
     Some(format!(
-        "Deal {base_amount} damage to {target}. It deals {instead_amount} damage instead if {condition}"
+        "{} {base_amount} damage to {target}. {} deals {instead_amount} damage instead if {condition}",
+        crate::compiled_text::render_effects::deal_lead(),
+        crate::compiled_text::render_effects::self_deals_subject("It")
     ))
 }
 
@@ -8462,6 +8596,8 @@ pub(crate) fn describe_conditional_choose_both_instead(
     };
     let mut out =
         format!("{base}. If {condition}{timing}, {permission}choose {selection} instead.");
+    // Each mode is its own sentence (see the `ChooseModeEffect` renderer).
+    let _modal_bullet = ironsmith_core::filter_model::SourceDamageSubjectScope::for_new_sentence();
     for mode in &choose_true.modes {
         let rendered = describe_effect_list(&mode.effects);
         let description = capitalize_first(&ensure_trailing_period(rendered.trim()));

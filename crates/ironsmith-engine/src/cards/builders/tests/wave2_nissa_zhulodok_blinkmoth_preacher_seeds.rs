@@ -174,14 +174,15 @@ fn preacher_keeps_both_distinct_most_life_attack_conditions() {
         first.filter.targets_only_player,
         Some(PlayerFilter::MostLifeTied)
     );
-    assert_eq!(
-        triggered[1].intervening_if,
-        Some(
-            crate::effect::Condition::PlayerHasNoOpponentWithMoreLifeThan {
-                player: PlayerFilter::You,
-            }
-        )
-    );
+    assert!(triggered[1].intervening_if.is_none());
+    let qualifier = triggered[1].trigger
+        .downcast_ref::<crate::triggers::ConditionQualifiedTrigger>()
+        .expect("while checks the controller's life when the creature attacks");
+    assert_eq!(qualifier.condition, crate::effect::Condition::ValueComparison {
+        left: crate::effect::Value::LifeTotal(PlayerFilter::You),
+        operator: crate::effect::ValueComparisonOperator::Equal,
+        right: crate::effect::Value::MaximumLifeTotal(PlayerFilter::Any),
+    });
 }
 
 #[test]

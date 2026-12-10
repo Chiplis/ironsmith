@@ -191,7 +191,16 @@ fn parse_emblem_ability_group(tokens: &[OwnedLexToken]) -> Option<Vec<EmblemAbil
 }
 
 fn emblem_group_presentation(tokens: &[OwnedLexToken]) -> String {
-    let rendered = render_token_slice(tokens).trim().to_string();
+    // An emblem outlives its source, so a self reference in its rules text
+    // names the card as printed ("cards exiled with Tibalt, Cosmic
+    // Impostor"), never "this".
+    let mut presented = tokens.to_vec();
+    for token in &mut presented {
+        if let Some(authored) = token.self_reference_surface() {
+            token.slice = authored.to_string();
+        }
+    }
+    let rendered = render_token_slice(&presented).trim().to_string();
     if tokens.last().is_some_and(|token| {
         matches!(
             token.kind,

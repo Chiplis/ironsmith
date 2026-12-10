@@ -790,42 +790,6 @@ pub(crate) fn parse_modeled_predicate(tokens: &[OwnedLexToken]) -> Option<Predic
     {
         return Some(predicate);
     }
-    fn life_relation_predicate(tokens: &[OwnedLexToken]) -> Option<PredicateAst> {
-        use crate::grammar::conditions::PlayerLifeRelationAst;
-
-        let relation = crate::grammar::conditions::parse_player_life_relation_condition(tokens)?;
-        if let Some(predicate) =
-            crate::grammar::conditions::target_or_controller_life_relation_predicate(&relation)
-        {
-            return Some(predicate);
-        }
-        let player = match relation.player {
-            PlayerFilter::You => PlayerAst::You,
-            PlayerFilter::Opponent => PlayerAst::Opponent,
-            PlayerFilter::Any => PlayerAst::Any,
-            PlayerFilter::IteratedPlayer => PlayerAst::That,
-            PlayerFilter::Defending => PlayerAst::Defending,
-            _ => return None,
-        };
-        match relation.relation {
-            PlayerLifeRelationAst::HasMoreLifeThanYou => Some(PredicateAst::Player(
-                PlayerPredicateAst::PlayerHasMoreLifeThanYou { player },
-            )),
-            PlayerLifeRelationAst::HasLessLifeThanYou => Some(PredicateAst::Player(
-                PlayerPredicateAst::PlayerHasLessLifeThanYou { player },
-            )),
-            PlayerLifeRelationAst::HasNoOpponentWithMoreLifeThan => Some(PredicateAst::Player(
-                PlayerPredicateAst::PlayerHasNoOpponentWithMoreLifeThan { player },
-            )),
-            PlayerLifeRelationAst::HasMoreLifeThanEachOtherPlayer => Some(PredicateAst::Player(
-                PlayerPredicateAst::PlayerHasMoreLifeThanEachOtherPlayer { player },
-            )),
-            PlayerLifeRelationAst::HasMoreLifeThanAnotherOpponent => Some(PredicateAst::Player(
-                PlayerPredicateAst::PlayerHasMoreLifeThanAnotherOpponent { player },
-            )),
-        }
-    }
-
     // Intervening-if clauses may list several complete predicates separated by
     // commas, with the final item introduced by "and". Preserve those clauses
     // as one conjunction instead of parsing only the final predicate fragment.
@@ -851,7 +815,7 @@ pub(crate) fn parse_modeled_predicate(tokens: &[OwnedLexToken]) -> Option<Predic
         return crate::grammar::primitives::probe_shape(
             parse_predicate_with_grammar_entrypoint_lexed(tokens),
         )
-        .or_else(|| life_relation_predicate(tokens));
+        .or_else(|| crate::grammar::filters::parse_player_life_relation_predicate(tokens));
     }
 
     let mut predicates = Vec::with_capacity(parts.len());
@@ -866,7 +830,7 @@ pub(crate) fn parse_modeled_predicate(tokens: &[OwnedLexToken]) -> Option<Predic
             return crate::grammar::primitives::probe_shape(
                 parse_predicate_with_grammar_entrypoint_lexed(tokens),
             )
-            .or_else(|| life_relation_predicate(tokens));
+            .or_else(|| crate::grammar::filters::parse_player_life_relation_predicate(tokens));
         };
         predicates.push(predicate);
     }

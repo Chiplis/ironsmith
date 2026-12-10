@@ -3487,7 +3487,7 @@ pub(crate) fn attachment_host_reference_tags(
     tags
 }
 
-fn filter_names_tagged_members(filter: &crate::filter::ObjectFilter) -> bool {
+pub(crate) fn filter_names_tagged_members(filter: &crate::filter::ObjectFilter) -> bool {
     filter
         .tagged_constraints
         .iter()
@@ -5100,7 +5100,7 @@ pub(crate) fn resolve_player_filter_to_list(
                             .as_ref()
                             .is_none_or(|players| players.contains(&player.id))
                 })
-                .map(|player| player.life)
+                .map(|player| player.life_for_rules())
                 .max()
                 .ok_or_else(|| {
                     ExecutionError::UnresolvableValue("No players are in the game".to_string())
@@ -5110,7 +5110,7 @@ pub(crate) fn resolve_player_filter_to_list(
                 .iter()
                 .filter(|player| {
                     player.is_in_game()
-                        && player.life == max_life
+                        && player.life_for_rules() == max_life
                         && _filter_ctx
                             .players_in_range
                             .as_ref()
@@ -5130,7 +5130,7 @@ pub(crate) fn resolve_player_filter_to_list(
                             .as_ref()
                             .is_none_or(|players| players.contains(&player.id))
                 })
-                .map(|player| player.life)
+                .map(|player| player.life_for_rules())
                 .min()
                 .ok_or_else(|| {
                     ExecutionError::UnresolvableValue("No players are in the game".to_string())
@@ -5140,7 +5140,7 @@ pub(crate) fn resolve_player_filter_to_list(
                 .iter()
                 .filter(|player| {
                     player.is_in_game()
-                        && player.life == min_life
+                        && player.life_for_rules() == min_life
                         && _filter_ctx
                             .players_in_range
                             .as_ref()

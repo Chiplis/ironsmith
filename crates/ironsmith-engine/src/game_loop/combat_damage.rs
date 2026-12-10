@@ -1,4 +1,5 @@
 use super::*;
+use crate::decisions::context::DecisionContext;
 
 // ============================================================================
 // Combat Damage
@@ -368,214 +369,107 @@ fn plan_general_combat_damage(
     first_step_strikers: Option<&std::collections::HashSet<ObjectId>>,
 ) -> Result<Vec<PlannedCombatDamage>, CombatDamageAssignmentError> {
     let mut planned = Vec::new();
-    // CR 702.19b: lethal-damage checks for a trampler count the damage other
-    // attackers assign to the same blockers in this step. Divisions are
-    // consumed below, so keep every recorded one, plus each division as it's
-    // planned.
-    let (attacker_assigners, _) =
+    let (attackers, blockers) =
         combat_damage_assigners(game, combat, first_strike, first_step_strikers);
     let mut known_divisions = game.turn_store.combat_damage_assignments.clone();
-
-    for attacker_info in &combat.attackers {
-        let attacker_id = attacker_info.creature;
-        if game.combat_damage_assignment_is_suppressed(attacker_id) {
-            continue;
-        }
-        let Some(attacker) = game.object(attacker_id).cloned() else {
-            continue;
-        };
-        let participates = combatant_participates_in_damage_step(
-            game,
-            &attacker,
-            first_strike,
-            first_step_strikers,
-        );
-        if !participates {
-            continue;
-        }
-        let Some(combat_stat) = combat_damage_stat_for_creature(game, &attacker) else {
-            continue;
-        };
-        if combat_stat <= 0 {
-            continue;
-        }
-        let total = combat_stat as u32;
-        let controller = game.controller_of(&attacker);
-        let cause = combat_damage_cause(game, attacker_id);
-
-        // CR 510.1b-c, 702.19b-e: what this attacker may assign damage to. A
-        // blocked non-trampler with no creatures blocking it, or a creature
-        // attacking nothing, has nowhere to assign damage.
-        let Some(division) = attacker_damage_division(game, combat, attacker_info) else {
-            continue;
-        };
-        let explicit_assignments = game.take_combat_damage_assignments(attacker_id);
-        let others = simultaneous_combat_damage(&attacker_assigners, attacker_id, &known_divisions);
-        let allocation = if !explicit_assignments.is_empty() {
-            division
-                .check(
-                    game,
-                    total,
-                    &division.allocations_from_record(total, &explicit_assignments),
-                    &others,
-                )
-                .map_err(|(kind, _)| {
-                    let illegal = if kind == CombatDamageAssignmentErrorKind::IllegalRecipient {
-                        illegal_assignment_recipients(
-                            &division.damageable_objects(),
-                            &explicit_assignments,
-                        )
-                    } else {
-                        vec![]
-                    };
-                    assignment_error(
-                        attacker_id,
-                        total,
-                        assignment_total(&explicit_assignments),
-                        illegal,
-                        kind,
-                    )
-                })?
-        } else if let Some(target) = division.forced_target() {
-            vec![(target, total)]
-        } else {
-            // Without a recorded choice, a trampler spreads lethal damage
-            // first; a plain division keeps the historical all-to-first
-            // default.
-            division.default_allocation(game, total, &others, division.may_trample())
-        };
-        known_divisions.insert(
-            attacker_id,
-            allocation
-                .iter()
-                .filter_map(|(target, amount)| match target {
-                    Target::Object(object) => Some((*object, *amount)),
-                    Target::Player(_) => None,
-                })
-                .collect(),
-        );
-        for (target, amount) in allocation {
-            if amount == 0 {
+    for group in [&attackers, &blockers] {
+        for assigner in group {
+            let source = assigner.source;
+            let total = assigner.total;
+            let division = &assigner.division;
+            let Some(object) = game.object(source).cloned() else {
                 continue;
-            }
-            let (event_target, rules_target) = match target {
-                Target::Object(object) => {
-                    (EventDamageTarget::Object(object), DamageTarget::Permanent)
-                }
-                Target::Player(player) => (
-                    EventDamageTarget::Player(player),
-                    DamageTarget::Player(player),
-                ),
             };
-            planned.push(PlannedCombatDamage {
-                defending_player_reference: Some(
-                    game.retain_combat_damage_role(combat, attacker_id),
-                ),
-                source: attacker_id,
-                source_snapshot:
-                    crate::snapshot::ObjectSnapshot::from_object_with_calculated_characteristics(
-                        &attacker, game,
-                    ),
-                target: event_target,
-                controller,
-                amount,
-                result: calculate_damage_with_game(game, &attacker, rules_target, amount, true),
-                cause: cause.clone(),
-            });
-        }
-    }
-
-    let mut attackers_by_blocker: std::collections::HashMap<ObjectId, Vec<ObjectId>> =
-        std::collections::HashMap::new();
-    for (attacker, blockers) in &combat.blockers {
-        for blocker in blockers {
-            attackers_by_blocker
-                .entry(*blocker)
-                .or_default()
-                .push(*attacker);
-        }
-    }
-    let mut blocker_groups = attackers_by_blocker.into_iter().collect::<Vec<_>>();
-    blocker_groups.sort_by_key(|(blocker, _)| blocker.0);
-    for (blocker_id, mut attacker_ids) in blocker_groups {
-        if game.combat_damage_assignment_is_suppressed(blocker_id) {
-            continue;
-        }
-        let Some(blocker) = game.object(blocker_id).cloned() else {
-            continue;
-        };
-        let participates = combatant_participates_in_damage_step(
-            game,
-            &blocker,
-            first_strike,
-            first_step_strikers,
-        );
-        if !participates {
-            continue;
-        }
-        let Some(combat_stat) = combat_damage_stat_for_creature(game, &blocker) else {
-            continue;
-        };
-        if combat_stat <= 0 {
-            continue;
-        }
-        attacker_ids.sort_by_key(|id| id.0);
-        attacker_ids.retain(|id| game.object(*id).is_some());
-        if attacker_ids.is_empty() {
-            continue;
-        }
-        let explicit_assignments = game.take_combat_damage_assignments(blocker_id);
-        let distribution = if attacker_ids.len() == 1 {
-            if explicit_assignments.is_empty() {
-                vec![(combat_stat as u32, false)]
+            let player_share = game
+                .turn_store
+                .combat_damage_player_assignments
+                .remove(&source);
+            let others = simultaneous_combat_damage(group, source, &known_divisions);
+            let allocation = if let Some(explicit_assignments) =
+                game.turn_store.combat_damage_assignments.remove(&source)
+            {
+                division
+                    .check(
+                        game,
+                        total,
+                        &division.allocations_from_record(
+                            total,
+                            &explicit_assignments,
+                            player_share,
+                        ),
+                        &others,
+                        &[],
+                    )
+                    .map_err(|(kind, _)| {
+                        let illegal = if kind == CombatDamageAssignmentErrorKind::IllegalRecipient {
+                            illegal_assignment_recipients(
+                                &division.damageable_objects(),
+                                &explicit_assignments,
+                            )
+                        } else {
+                            vec![]
+                        };
+                        assignment_error(
+                            source,
+                            total,
+                            assignment_total(&explicit_assignments),
+                            illegal,
+                            kind,
+                        )
+                    })?
+            } else if division.may_decline_assignment() {
+                Vec::new()
+            } else if let Some(target) = division.forced_target() {
+                vec![(target, total)]
             } else {
-                validate_nontrample_damage_assignment(
-                    blocker_id,
-                    &attacker_ids,
-                    combat_stat as u32,
-                    &explicit_assignments,
-                )?
-            }
-        } else if explicit_assignments.is_empty() {
-            default_combat_damage_distribution(attacker_ids.len(), combat_stat as u32)
-        } else {
-            validate_nontrample_damage_assignment(
-                blocker_id,
-                &attacker_ids,
-                combat_stat as u32,
-                &explicit_assignments,
-            )?
-        };
-        let controller = game.controller_of(&blocker);
-        let cause = combat_damage_cause(game, blocker_id);
-        for (index, (amount, _)) in distribution.into_iter().enumerate() {
-            if amount == 0 {
-                continue;
-            }
-            planned.push(PlannedCombatDamage {
-                defending_player_reference: Some(
-                    game.retain_combat_damage_role(combat, blocker_id),
-                ),
-                source: blocker_id,
-                source_snapshot:
-                    crate::snapshot::ObjectSnapshot::from_object_with_calculated_characteristics(
-                        &blocker, game,
+                // Without a recorded choice, a trampler spreads lethal damage
+                // first; a plain division keeps the historical all-to-first
+                // default.
+                division.default_allocation(game, total, &others, division.may_trample())
+            };
+            known_divisions.insert(
+                source,
+                allocation
+                    .iter()
+                    .filter_map(|(target, amount)| match target {
+                        Target::Object(object) => Some((*object, *amount)),
+                        Target::Player(_) => None,
+                    })
+                    .collect(),
+            );
+            let controller = game.controller_of(&object);
+            let cause = combat_damage_cause(game, source);
+            for (target, amount) in allocation {
+                if amount == 0 {
+                    continue;
+                }
+                let (event_target, rules_target) = match target {
+                    Target::Object(object) => {
+                        (EventDamageTarget::Object(object), DamageTarget::Permanent)
+                    }
+                    Target::Player(player) => (
+                        EventDamageTarget::Player(player),
+                        DamageTarget::Player(player),
                     ),
-                target: EventDamageTarget::Object(attacker_ids[index]),
-                controller,
-                amount,
-                result: calculate_damage_with_game(
-                    game,
-                    &blocker,
-                    DamageTarget::Permanent,
+                };
+                planned.push(PlannedCombatDamage {
+                    defending_player_reference: Some(
+                        game.retain_combat_damage_role(combat, source),
+                    ),
+                    source,
+                    source_snapshot:
+                        crate::snapshot::ObjectSnapshot::from_object_with_calculated_characteristics(
+                            &object, game,
+                        ),
+                    target: event_target,
+                    controller,
                     amount,
-                    true,
-                ),
-                cause: cause.clone(),
-            });
+                    result: calculate_damage_with_game(game, &object, rules_target, amount, true),
+                    cause: cause.clone(),
+                });
+            }
         }
     }
-
     Ok(planned)
 }
 
@@ -634,11 +528,13 @@ fn execute_general_combat_damage_batch_path(
     dm: &mut dyn crate::decision::DecisionMaker,
 ) -> Result<Vec<CombatDamageEvent>, CombatDamageAssignmentError> {
     let assignments_checkpoint = game.turn_store.combat_damage_assignments.clone();
+    let player_assignments_checkpoint = game.turn_store.combat_damage_player_assignments.clone();
     let mut planned =
         match plan_general_combat_damage(game, combat, first_strike, first_step_strikers) {
             Ok(planned) => planned,
             Err(error) => {
                 game.turn_store.combat_damage_assignments = assignments_checkpoint;
+                game.turn_store.combat_damage_player_assignments = player_assignments_checkpoint;
                 return Err(error);
             }
         };
@@ -660,6 +556,7 @@ fn execute_general_combat_damage_batch_path(
         .map_err(CombatDamageAssignmentError::from)?;
     if dm.awaiting_choice() {
         game.turn_store.combat_damage_assignments = assignments_checkpoint;
+        game.turn_store.combat_damage_player_assignments = player_assignments_checkpoint;
         return Ok(Vec::new());
     }
     for proposal in &mut planned {
@@ -862,7 +759,7 @@ struct PlannedUnblockedPlayerDamage {
 
 #[derive(Debug, Default)]
 struct ToughnessCombatDamageSources {
-    all_creatures: bool,
+    global_sources: Vec<(PlayerId, ObjectId)>,
     controllers: std::collections::HashSet<PlayerId>,
     individual_sources: std::collections::HashSet<ObjectId>,
 }
@@ -871,7 +768,7 @@ impl ToughnessCombatDamageSources {
     fn from_view(game: &GameState, view: &crate::derived_view::DerivedGameView<'_>) -> Self {
         let mut sources = Self::default();
         for &source_id in &game.battlefield {
-            if game.object(source_id).is_none() {
+            if game.is_phased_out(source_id) {
                 continue;
             }
             let Some(characteristics) = view.calculated_characteristics_arc(source_id) else {
@@ -887,7 +784,7 @@ impl ToughnessCombatDamageSources {
                         sources.individual_sources.insert(source_id);
                     }
                     crate::static_abilities::StaticAbilityId::CreaturesAssignCombatDamageUsingToughness => {
-                        sources.all_creatures = true;
+                        sources.global_sources.push((controller, source_id));
                     }
                     crate::static_abilities::StaticAbilityId::CreaturesYouControlAssignCombatDamageUsingToughness => {
                         sources.controllers.insert(controller);
@@ -899,10 +796,12 @@ impl ToughnessCombatDamageSources {
         sources
     }
 
-    fn applies_to(&self, source: ObjectId, controller: PlayerId) -> bool {
-        self.all_creatures
-            || self.individual_sources.contains(&source)
-            || self.controllers.contains(&controller)
+    fn applies_to(&self, game: &GameState, creature: ObjectId, controller: PlayerId) -> bool {
+        self.controllers.contains(&controller)
+            || self.individual_sources.contains(&creature)
+            || self.global_sources.iter().any(|&(observer, source)| {
+                game.object_is_within_range(observer, creature, Some(source))
+            })
     }
 }
 
@@ -920,9 +819,14 @@ fn is_unblocked_player_damage_batch(game: &GameState, combat: &CombatState) -> b
         && combat.attackers.iter().all(|attacker| {
             matches!(attacker.target, AttackTarget::Player(_))
                 && !is_blocked(combat, attacker.creature)
+                && !game.turn_store.combat_damage_assignments.contains_key(&attacker.creature)
                 && !game.object_has_static_ability_id(
                     attacker.creature,
                     crate::static_abilities::StaticAbilityId::MayAssignUnblockedDamageToDefendingCreature,
+                )
+                && !game.object_has_static_ability_id(
+                    attacker.creature,
+                    crate::static_abilities::StaticAbilityId::MayDivideCombatDamageAmongDefendingPlayerAndCreatures,
                 )
         })
 }
@@ -986,7 +890,7 @@ fn plan_unblocked_player_damage(
         }
 
         let controller = characteristics.controller;
-        let combat_stat = if toughness_sources.applies_to(attacker_id, controller)
+        let combat_stat = if toughness_sources.applies_to(game, attacker_id, controller)
             || game.effect_store.cant_effects.object_has_rule(
                 attacker_id,
                 &ironsmith_core::ObjectRule::AssignsCombatDamageUsingToughness,
@@ -1132,24 +1036,6 @@ fn execute_unblocked_player_damage_batch_path(
     commit_combat_damage_batch(game, planned, processed, dm)
 }
 
-pub(super) fn static_abilities_for_object(
-    game: &GameState,
-    object: &crate::object::Object,
-) -> Vec<crate::static_abilities::StaticAbility> {
-    game.calculated_characteristics(object.id)
-        .map(|characteristics| characteristics.static_abilities.to_vec())
-        .unwrap_or_else(|| {
-            object
-                .abilities
-                .iter()
-                .filter_map(|ability| match &ability.kind {
-                    AbilityKind::Static(static_ability) => Some(static_ability.clone()),
-                    _ => None,
-                })
-                .collect()
-        })
-}
-
 pub(super) fn creature_assigns_combat_damage_using_toughness(
     game: &GameState,
     creature: &crate::object::Object,
@@ -1162,33 +1048,12 @@ pub(super) fn creature_assigns_combat_damage_using_toughness(
     ) {
         return true;
     }
-    for &source_id in &game.battlefield {
-        let Some(source) = game.object(source_id) else {
-            continue;
-        };
-        for ability in static_abilities_for_object(game, source) {
-            if !ability.is_active(game, source_id) {
-                continue;
-            }
-            match ability.id() {
-                crate::static_abilities::StaticAbilityId::ThisCreatureAssignsCombatDamageUsingToughness => {
-                    if source_id == creature.id {
-                        return true;
-                    }
-                }
-                crate::static_abilities::StaticAbilityId::CreaturesAssignCombatDamageUsingToughness => {
-                    return true;
-                }
-                crate::static_abilities::StaticAbilityId::CreaturesYouControlAssignCombatDamageUsingToughness => {
-                    if game.controller_of(source) == game.controller_of(creature) {
-                        return true;
-                    }
-                }
-                _ => {}
-            }
-        }
-    }
-    false
+    let view = crate::derived_view::DerivedGameView::new(game);
+    ToughnessCombatDamageSources::from_view(game, &view).applies_to(
+        game,
+        creature.id,
+        game.controller_of(creature),
+    )
 }
 
 pub(super) fn combat_damage_stat_for_creature(
@@ -1489,12 +1354,6 @@ fn combat_damage_cause(game: &GameState, source_id: ObjectId) -> crate::events::
         .unwrap_or_else(|| crate::events::cause::EventCause::combat_damage(source_id))
 }
 
-fn default_combat_damage_distribution(recipients: usize, total_damage: u32) -> Vec<(u32, bool)> {
-    (0..recipients)
-        .map(|index| (if index == 0 { total_damage } else { 0 }, false))
-        .collect()
-}
-
 fn assignment_error(
     source: ObjectId,
     expected_total: u32,
@@ -1529,117 +1388,6 @@ fn illegal_assignment_recipients(
         .collect::<Vec<_>>();
     illegal.sort_by_key(|id| id.0);
     illegal
-}
-
-fn validate_nontrample_damage_assignment(
-    source: ObjectId,
-    recipient_ids: &[ObjectId],
-    total_damage: u32,
-    explicit_assignments: &std::collections::HashMap<ObjectId, u32>,
-) -> Result<Vec<(u32, bool)>, CombatDamageAssignmentError> {
-    let assigned_total = assignment_total(explicit_assignments);
-    let illegal_recipients = illegal_assignment_recipients(recipient_ids, explicit_assignments);
-    if !illegal_recipients.is_empty() {
-        return Err(assignment_error(
-            source,
-            total_damage,
-            assigned_total,
-            illegal_recipients,
-            CombatDamageAssignmentErrorKind::IllegalRecipient,
-        ));
-    }
-    if assigned_total != total_damage {
-        return Err(assignment_error(
-            source,
-            total_damage,
-            assigned_total,
-            vec![],
-            CombatDamageAssignmentErrorKind::WrongTotal,
-        ));
-    }
-    Ok(recipient_ids
-        .iter()
-        .map(|recipient| {
-            (
-                explicit_assignments.get(recipient).copied().unwrap_or(0),
-                false,
-            )
-        })
-        .collect())
-}
-
-// Superseded by `CombatDamageDivision::check`; kept for the retired path.
-#[allow(dead_code)]
-fn validate_attacker_damage_assignment(
-    game: &GameState,
-    attacker: &crate::object::Object,
-    blocker_ids: &[ObjectId],
-    blockers: &[&crate::object::Object],
-    total_damage: u32,
-    explicit_assignments: &std::collections::HashMap<ObjectId, u32>,
-    others: &std::collections::HashMap<ObjectId, SimultaneousCombatDamage>,
-) -> Result<(Vec<(u32, bool)>, u32), CombatDamageAssignmentError> {
-    let has_trample = game.object_has_static_ability_id(
-        attacker.id,
-        crate::static_abilities::StaticAbilityId::Trample,
-    );
-    let has_deathtouch = crate::rules::damage::source_damage_is_lethal(game, attacker.id);
-    if !has_trample {
-        return validate_nontrample_damage_assignment(
-            attacker.id,
-            blocker_ids,
-            total_damage,
-            explicit_assignments,
-        )
-        .map(|distribution| (distribution, 0));
-    }
-
-    let assigned_total = assignment_total(explicit_assignments);
-    let illegal_recipients = illegal_assignment_recipients(blocker_ids, explicit_assignments);
-    if !illegal_recipients.is_empty() {
-        return Err(assignment_error(
-            attacker.id,
-            total_damage,
-            assigned_total,
-            illegal_recipients,
-            CombatDamageAssignmentErrorKind::IllegalRecipient,
-        ));
-    }
-    if assigned_total > total_damage {
-        return Err(assignment_error(
-            attacker.id,
-            total_damage,
-            assigned_total,
-            vec![],
-            CombatDamageAssignmentErrorKind::WrongTotal,
-        ));
-    }
-
-    let mut distribution = Vec::with_capacity(blockers.len());
-
-    for &blocker_id in blocker_ids.iter().take(blockers.len()) {
-        // CR 702.19b: marked damage and other creatures' assignments in this
-        // step count toward lethal; CR 702.2c: deathtouch makes 1 lethal.
-        let lethal = remaining_lethal_damage(
-            game,
-            blocker_id,
-            has_deathtouch,
-            others.get(&blocker_id).copied().unwrap_or_default(),
-        );
-        let damage_to_blocker = explicit_assignments.get(&blocker_id).copied().unwrap_or(0);
-        if assigned_total < total_damage && damage_to_blocker < lethal {
-            return Err(assignment_error(
-                attacker.id,
-                total_damage,
-                assigned_total,
-                vec![],
-                CombatDamageAssignmentErrorKind::TrampleBeforeLethal,
-            ));
-        }
-        distribution.push((damage_to_blocker, damage_to_blocker >= lethal && lethal > 0));
-    }
-
-    Ok((distribution, total_damage.saturating_sub(assigned_total)))
 }
 
 // ============================================================================
@@ -1760,10 +1508,24 @@ impl CombatDamageDivision {
 
     /// Whether every assigned point lands among the free-division recipients
     /// (Butcher Orgg), which lifts the lethal-damage ordering.
-    fn is_free_division(&self, targets: &[Target], amounts: &[u32]) -> bool {
-        !self.free_division_recipients.is_empty()
-            && targets.iter().zip(amounts).all(|(target, amount)| {
-                *amount == 0 || self.free_division_recipients.contains(target)
+    fn is_free_division(&self, game: &GameState, targets: &[Target], amounts: &[u32]) -> bool {
+        if self.free_division_recipients.is_empty() {
+            return false;
+        }
+        let mut defender = None;
+        targets
+            .iter()
+            .zip(amounts)
+            .filter(|(_, amount)| **amount > 0)
+            .all(|(target, _)| {
+                if !self.free_division_recipients.contains(target) {
+                    return false;
+                }
+                let controller = match *target {
+                    Target::Player(player) => Some(player),
+                    Target::Object(object) => game.controller_of_id(object),
+                };
+                controller.is_some_and(|player| *defender.get_or_insert(player) == player)
             })
     }
 
@@ -1812,6 +1574,15 @@ impl CombatDamageDivision {
                 Target::Player(_) => None,
             })
             .collect()
+    }
+
+    /// With no blockers left, a nontrampler may decline the option to
+    /// assign damage as though unblocked and assign nothing (CR 510.1c).
+    fn may_decline_assignment(&self) -> bool {
+        self.creatures.is_empty()
+            && self.excess_target.is_none()
+            && self.planeswalker.is_none()
+            && self.unblocked_alternative.is_some()
     }
 
     /// The only recipient, when the rules leave no choice (CR 510.1b-d).
@@ -1925,6 +1696,7 @@ impl CombatDamageDivision {
         &self,
         total: u32,
         record: &std::collections::HashMap<ObjectId, u32>,
+        player_share: Option<(PlayerId, u32)>,
     ) -> Vec<(Target, u32)> {
         let mut allocations = record
             .iter()
@@ -1934,6 +1706,13 @@ impl CombatDamageDivision {
             Target::Object(object) => object.0,
             Target::Player(_) => u64::MAX,
         });
+        if let Some((player, amount)) = player_share {
+            allocations.push((Target::Player(player), amount));
+            return allocations;
+        }
+        if record.is_empty() && self.may_decline_assignment() {
+            return allocations;
+        }
         let assigned = assignment_total(record);
         if assigned < total {
             if let Some(target) = self.excess_target {
@@ -1955,8 +1734,12 @@ impl CombatDamageDivision {
         total: u32,
         allocations: &[(Target, u32)],
         others: &std::collections::HashMap<ObjectId, SimultaneousCombatDamage>,
+        shared_thresholds: &[ObjectId],
     ) -> Result<Vec<(Target, u32)>, (CombatDamageAssignmentErrorKind, String)> {
         let targets = self.targets();
+        if allocations.is_empty() && self.may_decline_assignment() {
+            return Ok(Vec::new());
+        }
         let mut amounts = vec![0u32; targets.len()];
         let mut assigned = 0u32;
         for (target, amount) in allocations {
@@ -1980,7 +1763,7 @@ impl CombatDamageDivision {
         if self.is_all_unblocked_alternative(&targets, &amounts) {
             return Ok(targets.into_iter().zip(amounts).collect());
         }
-        if self.is_free_division(&targets, &amounts) {
+        if self.is_free_division(game, &targets, &amounts) {
             return Ok(targets.into_iter().zip(amounts).collect());
         }
         // A recipient only the free division adds can't share damage with an
@@ -2033,11 +1816,19 @@ impl CombatDamageDivision {
         }
         let creature_count = self.creatures.len();
         let beyond_creatures = amounts[creature_count..].iter().sum::<u32>();
+        // CR 609.4, 702.19c: assigning as though unblocked ignores the
+        // blockers. Trample over planeswalkers still checks the walker's loyalty.
+        let ignoring_blockers = self.unblocked_alternative.is_some()
+            && amounts[..creature_count].iter().all(|amount| *amount == 0);
         if beyond_creatures > 0
+            && !ignoring_blockers
             && amounts[..creature_count]
                 .iter()
                 .zip(self.lethal_amounts(game, others))
-                .any(|(amount, lethal)| *amount < lethal)
+                .zip(&self.creatures)
+                .any(|((amount, lethal), creature)| {
+                    *amount < lethal && !shared_thresholds.contains(creature)
+                })
         {
             // CR 702.19b: nothing beyond the blockers before each blocker is
             // assigned lethal damage.
@@ -2047,7 +1838,11 @@ impl CombatDamageDivision {
                     .to_string(),
             ));
         }
-        if self.planeswalker.is_some() && self.excess_target.is_some() {
+        if self
+            .planeswalker
+            .is_some_and(|walker| !shared_thresholds.contains(&walker))
+            && self.excess_target.is_some()
+        {
             let to_planeswalker = amounts[creature_count];
             let to_controller = amounts[creature_count + 1];
             // CR 702.19c: the controller gets damage only once the
@@ -2127,6 +1922,13 @@ fn attacker_damage_division(
     } else {
         Vec::new()
     };
+    // What an unblocked creature could damage, including the exception for a
+    // departed planeswalker under CR 702.19e.
+    let (planeswalker, excess_target) = if over_planeswalkers {
+        trample_over_planeswalkers_targets(game, &attacker_info.target)
+    } else {
+        (None, trample_excess_target(game, &attacker_info.target))
+    };
     let unblocked_alternative = (blocked
         && (game.object_has_static_ability_id(
             attacker_id,
@@ -2135,40 +1937,22 @@ fn attacker_damage_division(
             attacker_id,
             &ironsmith_core::ObjectRule::MayAssignCombatDamageAsThoughUnblocked,
         )))
-    .then(|| trample_excess_target(game, &attacker_info.target))
+    .then_some(planeswalker.map(Target::Object).or(excess_target))
     .flatten();
     // Butcher Orgg: the defending player and every creature they control.
-    let free_division_recipients = if game.object_has_static_ability_id(
-        attacker_id,
-        StaticAbilityId::MayDivideCombatDamageAmongDefendingPlayerAndCreatures,
-    ) && let Some(defender) =
-        crate::combat_state::defending_player_for_attack_target(game, &attacker_info.target)
-    {
-        game.player(defender)
-            .is_some_and(|player| player.is_in_game())
-            .then_some(Target::Player(defender))
-            .into_iter()
-            .chain(
-                game.battlefield
-                    .iter()
-                    .copied()
-                    .filter(|id| {
-                        *id != attacker_id
-                            && game.controller_of_id(*id) == Some(defender)
-                            && game.object_has_card_type(*id, crate::types::CardType::Creature)
-                    })
-                    .map(Target::Object),
-            )
-            .collect::<Vec<_>>()
+    let free_division_recipients = if !blocked || !creatures.is_empty() || trample {
+        free_division_recipients(
+            game,
+            attacker_id,
+            crate::combat_state::defending_player_for_attack_target(game, &attacker_info.target),
+        )
     } else {
         Vec::new()
     };
     if blocked && !trample {
         // CR 510.1c: a blocked creature assigns damage only to its blockers,
         // unless it may assign it as though it weren't blocked.
-        return (!creatures.is_empty()
-            || unblocked_alternative.is_some()
-            || !free_division_recipients.is_empty())
+        return (!creatures.is_empty() || unblocked_alternative.is_some())
         .then_some(CombatDamageDivision {
             creatures,
             planeswalker: None,
@@ -2181,16 +1965,9 @@ fn attacker_damage_division(
     }
     // Unblocked (CR 510.1b), or a trampler: past its blockers (all of them
     // assigned lethal damage, or none left, CR 702.19d) to what it's attacking.
-    let (planeswalker, excess_target) = if over_planeswalkers {
-        trample_over_planeswalkers_targets(game, &attacker_info.target)
-    } else {
-        (None, trample_excess_target(game, &attacker_info.target))
-    };
     if creatures.is_empty()
         && planeswalker.is_none()
         && excess_target.is_none()
-        && unblocked_creature_alternatives.is_empty()
-        && free_division_recipients.is_empty()
     {
         return None;
     }
@@ -2203,6 +1980,42 @@ fn attacker_damage_division(
         unblocked_creature_alternatives,
         free_division_recipients,
     })
+}
+
+/// CR 508.5a: a free division selects one defending player. The positive
+/// allocations identify that player, even if all the damage goes to creatures.
+fn free_division_recipients(
+    game: &GameState,
+    source: ObjectId,
+    defenders: impl IntoIterator<Item = PlayerId>,
+) -> Vec<Target> {
+    if !game.object_has_static_ability_id(source, crate::static_abilities::StaticAbilityId::MayDivideCombatDamageAmongDefendingPlayerAndCreatures) {
+        return Vec::new();
+    }
+    let Some(controller) = game.controller_of_id(source) else {
+        return Vec::new();
+    };
+    let mut targets = Vec::new();
+    for defender in defenders {
+        if !game.player(defender).is_some_and(|p| p.is_in_game())
+            || !game.player_is_within_range(controller, defender)
+        {
+            continue;
+        }
+        targets.push(Target::Player(defender));
+        targets.extend(
+            game.battlefield
+                .iter()
+                .copied()
+                .filter(|&id| {
+                    !game.is_phased_out(id)
+                        && game.controller_of_id(id) == Some(defender)
+                        && game.object_has_card_type(id, crate::types::CardType::Creature)
+                })
+                .map(Target::Object),
+        );
+    }
+    targets
 }
 
 /// Recipients beyond the blockers for a creature with trample over
@@ -2241,11 +2054,17 @@ fn trample_over_planeswalkers_targets(
 }
 
 /// An attacking or blocking creature that assigns combat damage this step.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 struct CombatDamageAssigner {
     source: ObjectId,
     total: u32,
     division: CombatDamageDivision,
+}
+
+impl CombatDamageAssigner {
+    fn has_choice(&self) -> bool {
+        self.division.may_decline_assignment() || self.division.targets().len() >= 2
+    }
 }
 
 /// The damage recipient for what an attacker is attacking, as a target.
@@ -2311,6 +2130,7 @@ fn combat_damage_assigners(
     let mut blocker_groups = attackers_by_blocker.into_iter().collect::<Vec<_>>();
     blocker_groups.sort_by_key(|(blocker, _)| blocker.0);
     let mut blockers = Vec::new();
+    let defenders = game.combat_defenders_for(game.turn.active_player);
     for (blocker_id, mut attacker_ids) in blocker_groups {
         let Some(blocker) = game.object(blocker_id) else {
             continue;
@@ -2333,7 +2153,11 @@ fn combat_damage_assigners(
                 deathtouch: crate::rules::damage::source_damage_is_lethal(game, blocker_id),
                 unblocked_alternative: None,
                 unblocked_creature_alternatives: Vec::new(),
-                free_division_recipients: Vec::new(),
+                free_division_recipients: free_division_recipients(
+                    game,
+                    blocker_id,
+                    defenders.iter().copied(),
+                ),
             },
         });
     }
@@ -2367,7 +2191,9 @@ fn simultaneous_combat_damage(
                         .add(*amount, deathtouch);
                 }
             }
-        } else if let Some(Target::Object(recipient)) = assigner.division.forced_target() {
+        } else if !assigner.division.may_decline_assignment()
+            && let Some(Target::Object(recipient)) = assigner.division.forced_target()
+        {
             assigned
                 .entry(recipient)
                 .or_default()
@@ -2409,6 +2235,10 @@ pub struct CombatDamageAssignmentPrompt {
     /// Damage other creatures are assigning to each permanent in this step,
     /// which counts toward lethal damage and loyalty (CR 702.19b-c).
     pub assigned_by_others: std::collections::HashMap<ObjectId, SimultaneousCombatDamage>,
+    /// When choices share a lethal-damage check, validate the player's
+    /// entire announcement after its last division (CR 510.1e, 805.10f).
+    joint_choices: Vec<CombatDamageAssigner>,
+    assigners: Vec<CombatDamageAssigner>,
 }
 
 impl CombatDamageAssignmentPrompt {
@@ -2451,6 +2281,31 @@ impl CombatDamageAssignmentPrompt {
         )
     }
 
+    pub(crate) fn optional_unblocked_target(&self) -> Option<Target> {
+        self.division
+            .may_decline_assignment()
+            .then_some(self.division.unblocked_alternative)
+            .flatten()
+    }
+
+    pub(crate) fn runner_decision(&self, game: &GameState) -> DecisionContext {
+        if self.optional_unblocked_target().is_some() {
+            let name = game
+                .object(self.source)
+                .map(|object| object.name.to_string())
+                .unwrap_or_default();
+            return DecisionContext::Boolean(
+                crate::decisions::context::BooleanContext::new(
+                    self.player,
+                    Some(self.source),
+                    format!("assign {name}'s combat damage as though it weren't blocked"),
+                )
+                .with_source_name(name),
+            );
+        }
+        DecisionContext::Distribute(self.decision_context(game))
+    }
+
     /// The division used when the assigning player makes no (legal) choice:
     /// lethal damage to each creature in order, then the planeswalker's
     /// remaining loyalty, then the rest beyond, or else onto the first
@@ -2462,42 +2317,118 @@ impl CombatDamageAssignmentPrompt {
 
     /// Check a proposed division against CR 510.1c-d and 702.19b-e, returning
     /// the per-permanent assignment to record. Damage it leaves to a player
-    /// is what goes beyond the permanents.
+    /// is supplied separately when the division is recorded.
     pub fn validate(
         &self,
         game: &GameState,
         allocations: &[(Target, u32)],
     ) -> Result<std::collections::HashMap<ObjectId, u32>, String> {
+        let shared_thresholds = self
+            .joint_choices
+            .iter()
+            .filter(|other| other.source != self.source)
+            .flat_map(|other| other.division.damageable_objects())
+            .collect::<Vec<_>>();
         let checked = self
             .division
-            .check(game, self.total, allocations, &self.assigned_by_others)
-            .map_err(|(_, message)| format!("combat damage from #{}: {message}", self.source.0))?;
-        Ok(checked
+            .check(
+                game,
+                self.total,
+                allocations,
+                &self.assigned_by_others,
+                &shared_thresholds,
+            )
+            .map_err(|(_, reason)| reason)?;
+        let objects = checked
             .into_iter()
             .filter_map(|(target, amount)| match target {
                 Target::Object(object) => Some((object, amount)),
                 Target::Player(_) => None,
             })
-            .collect())
+            .collect::<std::collections::HashMap<_, _>>();
+        let known = &game.turn_store.combat_damage_assignments;
+        if self.joint_choices.is_empty()
+            || self
+                .joint_choices
+                .iter()
+                .any(|other| other.source != self.source && !known.contains_key(&other.source))
+        {
+            return Ok(objects);
+        }
+        let mut complete = known.clone();
+        complete.insert(self.source, objects.clone());
+        for choice in &self.joint_choices {
+            let others = simultaneous_combat_damage(&self.assigners, choice.source, &complete);
+            let previous;
+            let proposed = if choice.source == self.source {
+                allocations
+            } else {
+                previous = choice.division.allocations_from_record(
+                    choice.total,
+                    &complete[&choice.source],
+                    game.turn_store
+                        .combat_damage_player_assignments
+                        .get(&choice.source)
+                        .copied(),
+                );
+                &previous
+            };
+            choice
+                .division
+                .check(game, choice.total, proposed, &others, &[])
+                .map_err(|(_, reason)| reason)?;
+        }
+        Ok(objects)
     }
 
-    /// Record the assigning player's division, falling back to the default
-    /// division when the proposal is illegal or empty.
+    pub(crate) fn has_earlier_division(&self, game: &GameState) -> bool {
+        self.joint_choices.iter().any(|other| {
+            other.source != self.source
+                && game
+                    .turn_store
+                    .combat_damage_assignments
+                    .contains_key(&other.source)
+        })
+    }
+
+    /// Standalone decision makers may request the default for an invalid first
+    /// choice. An invalid complete announcement always restarts the whole group.
     pub fn record(&self, game: &mut GameState, allocations: &[(Target, u32)]) {
-        let per_permanent = self
-            .validate(game, allocations)
-            .or_else(|_| self.validate(game, &self.default_assignment(game)))
-            .unwrap_or_else(|_| {
-                self.division
-                    .damageable_objects()
-                    .into_iter()
-                    .enumerate()
-                    .map(|(index, recipient)| (recipient, if index == 0 { self.total } else { 0 }))
-                    .collect()
-            });
+        let had_earlier_division = self.has_earlier_division(game);
+        if self.record_with_result(game, allocations).is_err() && !had_earlier_division {
+            let _ = self.record_with_result(game, &self.default_assignment(game));
+        }
+    }
+
+    pub(crate) fn record_with_result(
+        &self,
+        game: &mut GameState,
+        allocations: &[(Target, u32)],
+    ) -> Result<(), String> {
+        let objects = self.validate(game, allocations).inspect_err(|_| {
+            for choice in &self.joint_choices {
+                game.take_combat_damage_assignments(choice.source);
+            }
+        })?;
         game.turn_store
             .combat_damage_assignments
-            .insert(self.source, per_permanent);
+            .insert(self.source, objects);
+        // A player share can differ from the permanent being attacked.
+        game.turn_store
+            .combat_damage_player_assignments
+            .remove(&self.source);
+        for &(target, amount) in allocations {
+            if let Target::Player(player) = target
+                && amount > 0
+            {
+                game.turn_store
+                    .combat_damage_player_assignments
+                    .entry(self.source)
+                    .or_insert((player, 0))
+                    .1 += amount;
+            }
+        }
+        Ok(())
     }
 }
 
@@ -2521,41 +2452,47 @@ pub fn next_combat_damage_assignment_prompt(
     let (attackers, blockers) =
         combat_damage_assigners(game, combat, first_strike, first_step_strikers);
 
-    let assigning_player = |assigner: &CombatDamageAssigner, is_attacker: bool| {
-        let controller = || {
-            game.object(assigner.source)
-                .map(|object| game.controller_of(object))
-                .unwrap_or(game.turn.active_player)
-        };
-        if is_attacker
-            && defender_assigns_combat_damage_for_attacker(game, combat, assigner.source)
-            && let Some(AttackTarget::Player(defender)) =
-                crate::combat_state::get_attack_target(combat, assigner.source)
-        {
-            return *defender;
-        }
+    let assigning_player = |assigner: &CombatDamageAssigner| {
         crate::combat_state::combat_damage_assignment_player(game, combat, assigner.source)
-            .unwrap_or_else(controller)
+            .unwrap_or(game.turn.active_player)
     };
 
-    for (group, is_attacker) in [(&attackers, true), (&blockers, false)] {
+    for group in [&attackers, &blockers] {
         let mut pending = group
             .iter()
             .filter(|assigner| !known.contains_key(&assigner.source))
-            .filter(|assigner| assigner.division.targets().len() >= 2)
-            .map(|assigner| (assigning_player(assigner, is_attacker), assigner))
+            .filter(|assigner| assigner.has_choice())
+            .map(|assigner| (assigning_player(assigner), assigner))
             .collect::<Vec<_>>();
         // Stable: declaration (attackers) or id (blockers) order within a player.
         pending.sort_by_key(|(player, _)| apnap_position(game, *player));
         let Some((player, assigner)) = pending.into_iter().next() else {
             continue;
         };
+        let mut joint_choices = group
+            .iter()
+            .filter(|other| {
+                other.has_choice()
+                    && game.team_turn_representative(assigning_player(other))
+                        == game.team_turn_representative(player)
+            })
+            .cloned()
+            .collect::<Vec<_>>();
+        if joint_choices.len() == 1 {
+            joint_choices.clear();
+        }
         return Some(CombatDamageAssignmentPrompt {
             source: assigner.source,
             player,
             total: assigner.total,
             division: assigner.division.clone(),
             assigned_by_others: simultaneous_combat_damage(group, assigner.source, known),
+            assigners: if joint_choices.is_empty() {
+                Vec::new()
+            } else {
+                group.clone()
+            },
+            joint_choices,
         });
     }
     None

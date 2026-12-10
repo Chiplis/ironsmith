@@ -173,6 +173,7 @@ impl ImposedAttackCost {
 /// the continuous effects captured for that declaration.
 pub(crate) fn generic_attack_tax_against_defender(
     game: &GameState,
+    attacker: ObjectId,
     defending_player: PlayerId,
     target_kind: AttackTaxTargetKind,
     abilities_for: impl Fn(&crate::object::Object) -> Vec<super::StaticAbility>,
@@ -183,7 +184,9 @@ pub(crate) fn generic_attack_tax_against_defender(
         let Some(object) = game.object(object_id) else {
             continue;
         };
-        if game.controller_of(object) != defending_player {
+        if game.is_phased_out(object_id) || game.controller_of(object) != defending_player
+            || !game.object_is_within_range(defending_player, attacker, Some(object_id))
+        {
             continue;
         }
 
@@ -210,6 +213,7 @@ pub(crate) fn generic_attack_tax_against_defender(
         let applies = target_kind == AttackTaxTargetKind::Player
             || (*covers_planeswalkers && target_kind == AttackTaxTargetKind::Planeswalker);
         if applies && restriction.controller == defending_player
+            && game.object_is_within_range(restriction.controller, attacker, Some(restriction.source))
             && restriction.is_active(game, game.turn.turn_number)
         {
             tax = tax.saturating_add(*amount);
@@ -240,6 +244,11 @@ pub(crate) fn imposed_attack_costs_for_target(
             continue;
         };
         let controller = game.controller_of(object);
+        if game.is_phased_out(source)
+            || !game.object_is_within_range(controller, attacker.id, Some(source))
+        {
+            continue;
+        }
         let calculated = view.calculated_characteristics_arc(source);
         let fallback;
         let abilities: &[super::StaticAbility] = match &calculated {

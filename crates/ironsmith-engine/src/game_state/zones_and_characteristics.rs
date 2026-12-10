@@ -8,6 +8,9 @@ pub(crate) struct PreparedEtbChoices {
     /// An entry program tapped the entering object ("You may have this land
     /// enter tapped"), so it enters tapped.
     pub(crate) as_enters_tapped: bool,
+    /// Attachment legality and the chosen host before the entry group commits.
+    /// Some(None) records that no legal host existed at that time.
+    pub(crate) prepared_attachment: Option<Option<AttachmentTarget>>,
     pub(crate) as_enters_designations: Vec<ironsmith_core::PermanentDesignation>,
     pub(crate) as_enters_named_actions: Vec<(String,crate::player::ManaPool)>,
     pub(crate) chosen_color: Option<crate::color::Color>,
@@ -2463,6 +2466,119 @@ impl GameState {
         )
     }
 
+    /// An Aura entering without being cast chooses a legal host (CR 303.4f).
+    pub(crate) fn choose_entering_aura_host(
+        &self,
+        aura: ObjectId,
+        filter: AuraAttachmentFilter,
+        restriction: Option<&crate::filter::ObjectFilter>,
+        decision_maker: &mut dyn crate::decision::DecisionMaker,
+    ) -> Option<AttachmentTarget> {
+        let chooser = self.controller_of_id(aura)?;
+        let filter_ctx = self.filter_context_for(chooser, Some(aura));
+        match filter {
+            AuraAttachmentFilter::Object(filter) => {
+                // CR 303.4f: the object needn't be a permanent. An enchant
+                // ability naming another zone ("enchant creature card in a
+                // graveyard") picks from that zone (Animate Dead returned
+                // by Sun Titan or found by Zur).
+                let candidate_zone = filter.zone.unwrap_or(Zone::Battlefield);
+                let mut candidates = Vec::new();
+                for (id, candidate) in &self.objects {
+                    // CR 702.26b: phased-out permanents are treated as
+                    // though they don't exist.
+                    if *id == aura
+                        || candidate.zone != candidate_zone
+                        || self.is_phased_out(*id)
+                    {
+                        continue;
+                    }
+                    // CR 303.4f: the object must be legal to enchant under
+                    // "any other applicable effects", which includes
+                    // protection (702.16c) but not hexproof or shroud.
+                    if filter.matches(candidate, &filter_ctx, self)
+                        && restriction.is_none_or(|restriction| {
+                            restriction.matches(candidate, &filter_ctx, self)
+                        })
+                        && crate::effects::permanents::attachment_can_attach_to_target(self, aura, AttachmentTarget::Object(*id))
+                        && !crate::targeting::has_protection_from_source(self, *id, aura)
+                    {
+                        candidates.push(crate::decisions::context::SelectableObject::new(
+                            *id,
+                            candidate.name.to_string(),
+                        ));
+                    }
+                }
+
+                // The object map's iteration order is hash-based; offer
+                // the choice (and its fallback) in a stable order.
+                candidates.sort_by_key(|candidate| candidate.id);
+                if candidates.is_empty() {
+                    None
+                } else {
+                    let fallback_target = candidates.first().map(|candidate| candidate.id);
+                    let ctx = crate::decisions::context::SelectObjectsContext::new(
+                        chooser,
+                        Some(aura),
+                        "Attach Aura to",
+                        candidates,
+                        1,
+                        Some(1),
+                    );
+                    decision_maker
+                        .decide_objects(self, &ctx)
+                        .first()
+                        .copied()
+                        .or(fallback_target)
+                        .map(AttachmentTarget::Object)
+                }
+            }
+            AuraAttachmentFilter::Player(filter) => {
+                let candidates = self
+                    .players
+                    .iter()
+                    .filter(|player| {
+                        restriction.is_none()
+                            && player.is_in_game()
+                            && filter.matches_player(player.id, &filter_ctx)
+                            && crate::effects::permanents::attachment_can_attach_to_target(
+                                self, aura, AttachmentTarget::Player(player.id),
+                            )
+                    })
+                    .map(|player| (player.id, player.name.to_string()))
+                    .collect::<Vec<_>>();
+                if candidates.is_empty() {
+                    None
+                } else if candidates.len() == 1 {
+                    Some(AttachmentTarget::Player(candidates[0].0))
+                } else {
+                    let choice_spec = crate::decisions::specs::ChoiceSpec::single(
+                        aura,
+                        candidates
+                            .iter()
+                            .enumerate()
+                            .map(|(idx, (_, name))| {
+                                crate::decisions::spec::DisplayOption::new(idx, name.clone())
+                            })
+                            .collect(),
+                    );
+                    let mut chosen = crate::decisions::make_decision(
+                        self,
+                        decision_maker,
+                        chooser,
+                        Some(aura),
+                        choice_spec,
+                    );
+                    chosen
+                        .pop()
+                        .and_then(|idx| candidates.get(idx).map(|(player_id, _)| *player_id))
+                        .map(AttachmentTarget::Player)
+                        .or_else(|| Some(AttachmentTarget::Player(candidates[0].0)))
+                }
+            }
+        }
+    }
+
     /// Reuse the native prospective-entry projection after every replacement
     /// and as-enters choice, without committing an entry or publishing events.
     pub(crate) fn prepared_entry_attachment_game_state(
@@ -4748,115 +4864,9 @@ retain_original_types: false, retain_original_name: false,
             && obj.attached_to.is_none()
             && let Some(filter) = obj.aura_attach_filter_owned()
         {
-            let chooser = self.current_controller(new_id).unwrap_or(obj.owner);
-            let filter_ctx = self.filter_context_for(chooser, Some(new_id));
-            let chosen_target = match filter {
-                AuraAttachmentFilter::Object(filter) => {
-                    // CR 303.4f: the object needn't be a permanent. An enchant
-                    // ability naming another zone ("enchant creature card in a
-                    // graveyard") picks from that zone (Animate Dead returned
-                    // by Sun Titan or found by Zur).
-                    let candidate_zone = filter.zone.unwrap_or(Zone::Battlefield);
-                    let mut candidates = Vec::new();
-                    for (id, candidate) in &self.objects {
-                        // CR 702.26b: phased-out permanents are treated as
-                        // though they don't exist.
-                        if *id == new_id
-                            || candidate.zone != candidate_zone
-                            || self.is_phased_out(*id)
-                        {
-                            continue;
-                        }
-                        // CR 303.4f: the object must be legal to enchant under
-                        // "any other applicable effects", which includes
-                        // protection (702.16c) but not hexproof or shroud.
-                        if filter.matches(candidate, &filter_ctx, self)
-                            && entry_attachment_filter.as_ref().is_none_or(|restriction| {
-                                restriction.matches(candidate, &filter_ctx, self)
-                            })
-                            && !crate::targeting::has_protection_from_source(self, *id, new_id)
-                        {
-                            candidates.push(crate::decisions::context::SelectableObject::new(
-                                *id,
-                                candidate.name.to_string(),
-                            ));
-                        }
-                    }
-
-                    // The object map's iteration order is hash-based; offer
-                    // the choice (and its fallback) in a stable order.
-                    candidates.sort_by_key(|candidate| candidate.id);
-                    if candidates.is_empty() {
-                        None
-                    } else {
-                        let fallback_target = candidates.first().map(|candidate| candidate.id);
-                        let ctx = crate::decisions::context::SelectObjectsContext::new(
-                            chooser,
-                            Some(new_id),
-                            "Attach Aura to",
-                            candidates,
-                            1,
-                            Some(1),
-                        );
-                        decision_maker
-                            .decide_objects(self, &ctx)
-                            .first()
-                            .copied()
-                            .or(fallback_target)
-                            .map(AttachmentTarget::Object)
-                    }
-                }
-                AuraAttachmentFilter::Player(filter) => {
-                    let candidates = self
-                        .players
-                        .iter()
-                        .filter(|player| {
-                            entry_attachment_filter.is_none()
-                                && player.is_in_game()
-                                && filter.matches_player(player.id, &filter_ctx)
-                                && !match self.object(new_id) {
-                                    Some(aura) => {
-                                        crate::effects::permanents::player_has_protection_from_object(
-                                            self, player.id, aura,
-                                        )
-                                    }
-                                    None => crate::effects::permanents::player_has_protection_from_everything(
-                                        self, player.id,
-                                    ),
-                                }
-                        })
-                        .map(|player| (player.id, player.name.to_string()))
-                        .collect::<Vec<_>>();
-                    if candidates.is_empty() {
-                        None
-                    } else if candidates.len() == 1 {
-                        Some(AttachmentTarget::Player(candidates[0].0))
-                    } else {
-                        let choice_spec = crate::decisions::specs::ChoiceSpec::single(
-                            new_id,
-                            candidates
-                                .iter()
-                                .enumerate()
-                                .map(|(idx, (_, name))| {
-                                    crate::decisions::spec::DisplayOption::new(idx, name.clone())
-                                })
-                                .collect(),
-                        );
-                        let mut chosen = crate::decisions::make_decision(
-                            self,
-                            decision_maker,
-                            chooser,
-                            Some(new_id),
-                            choice_spec,
-                        );
-                        chosen
-                            .pop()
-                            .and_then(|idx| candidates.get(idx).map(|(player_id, _)| *player_id))
-                            .map(AttachmentTarget::Player)
-                            .or_else(|| Some(AttachmentTarget::Player(candidates[0].0)))
-                    }
-                }
-            };
+            let chosen_target = choices.prepared_attachment.unwrap_or_else(|| {
+                self.choose_entering_aura_host(new_id, filter, entry_attachment_filter.as_ref(), decision_maker)
+            });
 
             let attached = chosen_target.is_some_and(|target| {
                 if !self.attach_object_to_target(new_id, target) {
@@ -4968,8 +4978,15 @@ retain_original_types: false, retain_original_name: false,
             // authored object an Aura or make a requested Aura a non-Aura.
             let is_aura = self.calculated_subtypes(new_id).contains(&Subtype::Aura);
             let attached = entry_attachment.is_some_and(|target| {
-                self.object(new_id).is_some_and(|object| object.attached_to == Some(target))
-                    || crate::effects::permanents::attach_battlefield_object_to_target(self, new_id, target)
+                if self.object(new_id).is_some_and(|object| object.attached_to == Some(target)) {
+                    return true;
+                }
+                if choices.prepared_attachment == Some(Some(target)) {
+                    // Admission was checked before any original entered. A sibling
+                    // granting protection cannot retroactively prohibit this move.
+                    return self.attach_object_to_target(new_id, target);
+                }
+                crate::effects::permanents::attach_battlefield_object_to_target(self, new_id, target)
             });
             if let Some(verdict) = &mut entry_attachment_verdict {
                 verdict.performed = attached;

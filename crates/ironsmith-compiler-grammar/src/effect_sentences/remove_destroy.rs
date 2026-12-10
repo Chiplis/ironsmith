@@ -429,6 +429,7 @@ fn lower_destroy_all_shape(shape: shapes::DestroyAllShape<'_>) -> Result<EffectA
                 Err(error) => return Err(error),
             };
             apply_except_filter_exclusions(&mut filter, &exception_filter)?;
+            filter.set_except_for_exclusions_surface(true);
             Ok(EffectAst::subject_verb_destroy_all(filter))
         }
         shapes::DestroyAllShape::ChosenColor { filter_tokens } => {
@@ -743,7 +744,20 @@ pub fn parse_destroy(tokens: &[OwnedLexToken]) -> Result<EffectAst, CardTextErro
             }
         }
         shapes::DestroyClauseKind::InlineNoRegeneration { target_tokens } => {
-            EffectAst::subject_verb_destroy_no_regeneration(parse_target_phrase(target_tokens)?)
+            let mut effect =
+                EffectAst::subject_verb_destroy_no_regeneration(parse_target_phrase(target_tokens)?);
+            if let EffectAst::SubjectVerb(SubjectVerbEffectAst {
+                action:
+                    SubjectVerbActionAst::ZoneMoves(ZoneMoveActionAst::Destroy {
+                        coordinated_rider_surface,
+                        ..
+                    }),
+                ..
+            }) = &mut effect
+            {
+                *coordinated_rider_surface = true;
+            }
+            effect
         }
         shapes::DestroyClauseKind::MultiTarget => {
             // A list of independently declared targets is a coordinated

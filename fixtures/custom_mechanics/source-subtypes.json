@@ -85,17 +85,6 @@
     },
     {
       "scope": "msem",
-      "singular": "splinter",
-      "plural": "splinters",
-      "family": "Artifact",
-      "evidence": {
-        "source_file": "reports/cards/lackey-audit-2026-11-01/msem-rules.json",
-        "rule_reference": "205.3h",
-        "source_rule": "Artifacts have an expanded set of artifact types. The additional types are Gadget, Idol, Implement, Key, Knife, Masterpiece, Monument, Omen, Project, Ship, Splinter, Study, Weapon."
-      }
-    },
-    {
-      "scope": "msem",
       "singular": "study",
       "plural": "studies",
       "family": "Artifact",

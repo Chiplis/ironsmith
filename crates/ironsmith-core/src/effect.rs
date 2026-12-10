@@ -2219,18 +2219,42 @@ pub struct CounterExilePermission {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Clone, PartialEq, TagKeyWalk)]
 pub struct CounterEffect {
     pub target: ChooseSpec,
     /// Absent on legacy ordinary counters. New payload meaning requires the
     /// current semantic/cache boundary; serde defaults are not admission.
     #[cfg_attr(feature = "serde", serde(default, skip_serializing_if = "Option::is_none"))]
     pub exile_permission: Option<CounterExilePermission>,
+    /// The authored countered object was "that spell" rather than "it".
+    /// Presentation only. Appended with a serde default; omitted from Debug
+    /// when false.
+    #[cfg_attr(feature = "serde", serde(default, skip_serializing_if = "std::ops::Not::not"))]
+    pub that_spell_surface: bool,
+}
+
+impl std::fmt::Debug for CounterEffect {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug = f.debug_struct("CounterEffect");
+        debug
+            .field("target", &self.target)
+            .field("exile_permission", &self.exile_permission);
+        if self.that_spell_surface {
+            debug.field("that_spell_surface", &self.that_spell_surface);
+        }
+        debug.finish()
+    }
 }
 
 impl CounterEffect {
     pub fn new(target: ChooseSpec) -> Self {
-        Self { target, exile_permission: None }
+        Self { target, exile_permission: None, that_spell_surface: false }
+    }
+
+    /// "counter that spell": render the countered object by its noun.
+    pub fn with_that_spell_surface(mut self) -> Self {
+        self.that_spell_surface = true;
+        self
     }
 
     pub fn with_exile_permission(mut self, permission: CounterExilePermission) -> Self {
@@ -7260,6 +7284,11 @@ pub struct RetargetStackObjectEffect {
     /// with a serde default; omitted from Debug when false.
     #[cfg_attr(feature = "serde", serde(default, skip_serializing_if = "std::ops::Not::not"))]
     pub random_targets: bool,
+    /// "choose a new target for the copy": the authored singular
+    /// new-target noun. Presentation only. Appended with a serde default;
+    /// omitted from Debug when false.
+    #[cfg_attr(feature = "serde", serde(default, skip_serializing_if = "std::ops::Not::not"))]
+    pub singular_new_target_surface: bool,
 }
 
 impl std::fmt::Debug for RetargetStackObjectEffect {
@@ -7281,6 +7310,9 @@ impl std::fmt::Debug for RetargetStackObjectEffect {
         if self.random_targets {
             debug.field("random_targets", &self.random_targets);
         }
+        if self.singular_new_target_surface {
+            debug.field("singular_new_target_surface", &self.singular_new_target_surface);
+        }
         debug.finish()
     }
 }
@@ -7296,7 +7328,14 @@ impl RetargetStackObjectEffect {
             copy_reference_plural: false,
             doesnt_trigger_same_named_sources: false,
             random_targets: false,
+            singular_new_target_surface: false,
         }
+    }
+
+    /// "choose a new target for ...": render the singular new-target noun.
+    pub fn with_singular_new_target_surface(mut self) -> Self {
+        self.singular_new_target_surface = true;
+        self
     }
 
     /// Reselect every target at random from the legal targets.

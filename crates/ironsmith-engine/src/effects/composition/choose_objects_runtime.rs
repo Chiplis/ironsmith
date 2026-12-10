@@ -1305,6 +1305,7 @@ fn public_search_candidates(game: &GameState, candidates: &[ObjectId]) -> Vec<Ob
 
 fn enforce_public_search_choice_constraint(
     game: &GameState,
+    mode: SearchSelectionMode,
     candidates: &[ObjectId],
     chosen: Vec<ObjectId>,
     required_public_count: usize,
@@ -1315,6 +1316,17 @@ fn enforce_public_search_choice_constraint(
     }
 
     let public_candidates = public_search_candidates(game, candidates);
+    // A quantity may be satisfied by a legal card from either zone. Public
+    // matches only prevent the searcher from finding too few. "All" also
+    // requires each particular public match (CR 701.23a–b).
+    if mode == SearchSelectionMode::Exact {
+        let mut result = chosen;
+        for id in public_candidates {
+            if result.len() >= required_public_count { break; }
+            if !result.contains(&id) { result.push(id); }
+        }
+        return result;
+    }
     let mut chosen_public: Vec<ObjectId> = public_candidates
         .iter()
         .copied()
@@ -1612,6 +1624,9 @@ pub(crate) fn complete_selected_object_choice(
         ctx.tagged_objects.entry(effect.tag.clone()).or_default();
     }
 
+    if effect.remember_as_chosen_object && effect.tag.as_str() == crate::tag::CHOSEN_OBJECTS_TAG {
+        ctx.exact_object_reference_tags.insert(effect.tag.clone());
+    }
     let outcome = EffectOutcome::with_objects(outcome_objects.clone())
         .with_result_objects(outcome_objects.clone())
         .with_execution_fact(ExecutionFact::ChosenObjects(outcome_objects))
@@ -1721,6 +1736,55 @@ pub(crate) fn prepare_choose_objects_program(
             Box::new(ObjectChoiceProposal { choice }),
         ),
     ))
+}
+
+/// The area a searcher may inspect is determined before testing the quality
+/// of the cards to find (CR 701.23a). One-library admission has already
+/// presented its scope, including any restriction or in-search cast.
+fn additional_private_search_cards(
+    effect: &ChooseObjectsEffect,
+    game: &mut GameState,
+    ctx: &mut ExecutionContext,
+    chooser: PlayerId,
+    zones: &[Zone],
+    library_owner: Option<PlayerId>,
+) -> Result<Vec<ObjectId>, ExecutionError> {
+    let filter_ctx = choice_filter_context(effect, game, ctx, chooser);
+    let tagged_pool = filter_references_tagged_pool(effect).then(|| hidden_library_pool_filter(effect));
+    let range_exempt = game.source_snapshot_is_exempt_from_range(Some(ctx.source), ctx.source_snapshot.as_ref());
+    let mut inspected = Vec::new();
+    for &zone in zones {
+        let mut cards = match zone {
+            Zone::Hand => hand_candidate_ids(effect, game, ctx, &filter_ctx, chooser)?,
+            Zone::Library if library_owner.is_none() => {
+                let mut cards = Vec::new();
+                for owner in library_candidate_players(effect, game, ctx, &filter_ctx, chooser)? {
+                    if game.can_search_library_from_effect(chooser, owner, ctx.controller)
+                        && let Some(player) = game.player(owner)
+                    {
+                        cards.extend(player.library.iter().copied());
+                    }
+                }
+                game.restrict_library_search_candidates(chooser, &mut cards);
+                cards
+            }
+            Zone::OutsideGame => library_candidate_players(effect, game, ctx, &filter_ctx, chooser)?
+                .iter()
+                .filter_map(|&owner| game.player(owner))
+                .flat_map(|player| player.sideboard.iter().copied())
+                .collect(),
+            _ => continue,
+        };
+        cards.retain(|id| {
+            (range_exempt || game.object_is_within_range(chooser, *id, Some(ctx.source)))
+                && tagged_pool.as_ref().is_none_or(|pool| {
+                    game.object(*id).is_some_and(|card| pool.matches(card, &filter_ctx, game))
+                })
+        });
+        view_hidden_candidate_objects(game, ctx, chooser, &cards, format!("Search {zone}"), false);
+        inspected.extend(cards);
+    }
+    Ok(inspected)
 }
 
 fn choice_search_request(
@@ -1935,6 +1999,15 @@ fn run_choose_objects_phase_with_outputs(
                     let search_viewer = search.chooser;
                     let search_override = search.found_card_policy;
                     let search_event = search.event;
+                    let has_hidden_search_zones = effect.is_search
+                        && search_zones.iter().any(Zone::is_hidden);
+                    let mut search_pool = search.library_cards.clone();
+                    if has_hidden_search_zones {
+                        search_pool.extend(additional_private_search_cards(
+                            effect, game, ctx, search_viewer, &search_zones, library_owner,
+                        )?);
+                    }
+                    let inspect_private_pool = has_hidden_search_zones && !search_pool.is_empty();
                     let mut candidates = collect_candidates(
                         effect,
                         game,
@@ -2012,7 +2085,7 @@ fn run_choose_objects_phase_with_outputs(
                         && effect.count_value.is_none()
                         && ctx.x_value.is_none()
                         && !effect.is_search;
-                    if candidates.is_empty() && !hidden_identity_choice {
+                    if candidates.is_empty() && !hidden_identity_choice && !inspect_private_pool {
                         if binds_undefined_x {
                             ctx.x_value = Some(0);
                         }
@@ -2066,7 +2139,7 @@ fn run_choose_objects_phase_with_outputs(
                     } else {
                         compute_choice_bounds(effect.count, candidates.len())
                     };
-                    if max == 0 && !hidden_identity_choice {
+                    if max == 0 && !hidden_identity_choice && !inspect_private_pool {
                         if binds_undefined_x {
                             ctx.x_value = Some(0);
                         }
@@ -2087,18 +2160,6 @@ fn run_choose_objects_phase_with_outputs(
                         });
                     }
 
-                    let has_hidden_search_zones = effect.is_search
-                        && search_zones.iter().any(Zone::is_hidden);
-                    if has_hidden_search_zones && library_owner.is_none() {
-                        view_hidden_candidate_objects(
-                            game,
-                            ctx,
-                            search_viewer,
-                            &candidates,
-                            "Search hidden zone",
-                            false,
-                        );
-                    }
                     let has_search_stated_quality = effect.filter.has_search_stated_quality();
                     let search_required_count =
                         compute_search_required_count(effect.search_mode, max);
@@ -2219,6 +2280,7 @@ fn run_choose_objects_phase_with_outputs(
                             spec = spec.require_explicit_choice();
                         }
                         if has_hidden_search_zones {
+                            spec.search_pool = Some(search_pool);
                             spec = spec.with_hidden_card_visibility(
                                 DecisionHiddenCardVisibility::PrivateToDecisionPlayer,
                             );
@@ -2329,6 +2391,7 @@ fn run_choose_objects_phase_with_outputs(
                     let allow_hidden_partial = allow_hidden_partial || hidden_identity_choice;
                     let chosen = enforce_public_search_choice_constraint(
                         game,
+                        effect.search_mode,
                         &candidates,
                         chosen,
                         required_public_count,

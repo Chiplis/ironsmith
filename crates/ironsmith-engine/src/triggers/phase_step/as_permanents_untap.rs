@@ -1,7 +1,6 @@
 //! Delayed "as [player] untaps their permanents" timing matcher.
 
 use crate::events::EventKind;
-use crate::filter::PlayerFilterExt as _;
 use crate::target::PlayerFilter;
 use crate::triggers::matcher_trait::{TriggerContext, TriggerMatcher};
 use crate::triggers::{TriggerEvent, describe_player_filter_possessive};
@@ -31,7 +30,7 @@ impl AsPermanentsUntapTrigger {
         event.kind() == EventKind::PermanentsUntapStep
             && event
                 .player()
-                .is_some_and(|player| self.player.matches_player(player, &ctx.filter_ctx))
+                .is_some_and(|player| ctx.matches_player(&self.player, player))
     }
 }
 

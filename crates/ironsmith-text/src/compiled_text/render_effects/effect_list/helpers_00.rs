@@ -1137,7 +1137,6 @@ pub(crate) fn describe_immediate_life_gain_then_delayed_source_return(
 }
 
 pub(crate) fn describe_return_with_counter_and_static_followups_text(
-    triggering_tag: Option<&crate::TagKey>,
     return_effect: &Effect,
     counter_effect: &Effect,
     followups: &[&Effect],
@@ -1177,9 +1176,6 @@ pub(crate) fn describe_return_with_counter_and_static_followups_text(
     let mut text = describe_effect(return_effect)
         .trim_end_matches('.')
         .to_string();
-    if triggering_tag.is_some_and(|tag| tag == moved_tag) {
-        text = text.replacen("Return it ", "Return that card ", 1);
-    }
     text.push_str(" with ");
     text.push_str(&describe_put_counter_phrase(
         &put_counters.amount,
@@ -1289,13 +1285,14 @@ fn describe_permanent_static_followup_clauses(
 pub(crate) fn describe_return_with_inline_counter_and_static_followups(
     effects: &[&Effect],
 ) -> Option<String> {
-    let (effects, triggering_tag) = if let Some(first) = effects.first()
-        && let Some(tag_triggering) =
-            first.downcast_ref::<crate::effects::TagTriggeringObjectEffect>()
+    let effects = if let Some(first) = effects.first()
+        && first
+            .downcast_ref::<crate::effects::TagTriggeringObjectEffect>()
+            .is_some()
     {
-        (&effects[1..], Some(&tag_triggering.tag))
+        &effects[1..]
     } else {
-        (effects, None)
+        effects
     };
     let [return_effect, followups @ ..] = effects else {
         return None;
@@ -1345,9 +1342,6 @@ pub(crate) fn describe_return_with_inline_counter_and_static_followups(
     let mut text = describe_effect(return_effect)
         .trim_end_matches('.')
         .to_string();
-    if triggering_tag.is_some_and(|tag| tag == moved_tag) {
-        text = text.replacen("Return it ", "Return that card ", 1);
-    }
     text.push_str(". It ");
     text.push_str(&join_with_and(&followup_clauses));
     Some(text)
@@ -1356,19 +1350,19 @@ pub(crate) fn describe_return_with_inline_counter_and_static_followups(
 pub(crate) fn describe_return_with_counter_and_static_followups(
     effects: &[&Effect],
 ) -> Option<String> {
-    let (effects, triggering_tag) = if let Some(first) = effects.first()
-        && let Some(tag_triggering) =
-            first.downcast_ref::<crate::effects::TagTriggeringObjectEffect>()
+    let effects = if let Some(first) = effects.first()
+        && first
+            .downcast_ref::<crate::effects::TagTriggeringObjectEffect>()
+            .is_some()
     {
-        (&effects[1..], Some(&tag_triggering.tag))
+        &effects[1..]
     } else {
-        (effects, None)
+        effects
     };
     let [return_effect, counter_effect, followups @ ..] = effects else {
         return None;
     };
     describe_return_with_counter_and_static_followups_text(
-        triggering_tag,
         return_effect,
         counter_effect,
         followups,
@@ -1380,13 +1374,14 @@ pub(crate) fn describe_return_with_counter_and_static_followups(
 pub(crate) fn describe_delayed_return_with_counter_and_static_followups(
     effects: &[&Effect],
 ) -> Option<String> {
-    let (effects, triggering_tag) = if let Some(first) = effects.first()
-        && let Some(tag_triggering) =
-            first.downcast_ref::<crate::effects::TagTriggeringObjectEffect>()
+    let effects = if let Some(first) = effects.first()
+        && first
+            .downcast_ref::<crate::effects::TagTriggeringObjectEffect>()
+            .is_some()
     {
-        (&effects[1..], Some(&tag_triggering.tag))
+        &effects[1..]
     } else {
-        (effects, None)
+        effects
     };
     let [schedule_effect, followups @ ..] = effects else {
         return None;
@@ -1404,7 +1399,6 @@ pub(crate) fn describe_delayed_return_with_counter_and_static_followups(
         return None;
     };
     describe_return_with_counter_and_static_followups_text(
-        triggering_tag,
         return_effect,
         counter_effect,
         followups,
@@ -2195,13 +2189,7 @@ pub(crate) fn describe_move_then_color_subtype_addition(effects: &[&Effect]) -> 
         return None;
     }
 
-    let mut move_text =
-        describe_effect(move_effect).replace(" in a graveyard", " from a graveyard");
-    move_text = move_text.replace(" in your graveyard", " from your graveyard");
-    move_text = move_text.replace(
-        " in an opponent's graveyard",
-        " from an opponent's graveyard",
-    );
+    let move_text = describe_effect(move_effect);
     let lower_move = move_text.to_ascii_lowercase();
     let followup_subject = if lower_move.contains("creature card") {
         "That creature"
@@ -2508,8 +2496,7 @@ pub(crate) fn describe_attached_battlefield_move_text(
     }
 
     if let Some(owner) = graveyard_owner_from_spec(&move_to_zone.target) {
-        let moved_text = describe_choose_spec_without_graveyard_zone(&move_to_zone.target)
-            .replace("Auras or Equipment cards", "Aura and/or Equipment cards");
+        let moved_text = describe_choose_spec_without_graveyard_zone(&move_to_zone.target);
         let from_graveyard = match owner {
             Some(owner) => format!(
                 "from {} graveyard",
@@ -2525,16 +2512,50 @@ pub(crate) fn describe_attached_battlefield_move_text(
     None
 }
 
+thread_local! {
+    /// An attachment host announced as a target before the instruction that
+    /// attaches to it, by tag, with its target wording; taken (set to
+    /// `None`) by the first attachment that names it ("return ... to the
+    /// battlefield attached to target creature", Cass, Hand of Vengeance).
+    static ANNOUNCED_ATTACHMENT_TARGET: std::cell::RefCell<Option<(crate::TagKey, String)>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Render `render` with `tag` announced as the attachment target named by
+/// `target`; returns the rendering and whether an attachment named it.
+pub(crate) fn with_announced_attachment_target<T>(
+    tag: crate::TagKey,
+    target: String,
+    render: impl FnOnce() -> T,
+) -> (T, bool) {
+    let previous = ANNOUNCED_ATTACHMENT_TARGET.with(|cell| cell.replace(Some((tag, target))));
+    let rendered = render();
+    let unnamed = ANNOUNCED_ATTACHMENT_TARGET.with(|cell| cell.replace(previous)).is_some();
+    (rendered, !unnamed)
+}
+
 pub(crate) fn describe_return_attachment_target(target: &ChooseSpec) -> String {
+    if let ChooseSpec::Tagged(tag) = target.base()
+        && let Some(announced) = ANNOUNCED_ATTACHMENT_TARGET.with(|cell| {
+            let mut cell = cell.borrow_mut();
+            if cell.as_ref().is_some_and(|(announced, _)| announced == tag) {
+                cell.take().map(|(_, text)| text)
+            } else {
+                None
+            }
+        })
+    {
+        return announced;
+    }
     if let Some(surface) = target.source_reference_surface() {
         return surface.display_text();
     }
     let enchanted = crate::TagKey::from("enchanted");
     if choose_spec_is_tagged_object(target, &enchanted) {
-        return "enchanted creature".to_string();
+        return ironsmith_core::filter_model::enchanted_object_reference("creature");
     }
     match target {
-        ChooseSpec::Tagged(tag) if tag.as_str() == "enchanted" => "enchanted creature".to_string(),
+        ChooseSpec::Tagged(tag) if tag.as_str() == "enchanted" => ironsmith_core::filter_model::enchanted_object_reference("creature"),
         ChooseSpec::Tagged(tag)
             if tag.as_str() == "__it__"
                 || tag.as_str() == "triggering"
@@ -2597,8 +2618,7 @@ pub(crate) fn describe_return_then_return_attached(effects: &[&Effect]) -> Optio
     let return_text = describe_effect(return_effect)
         .trim_end_matches('.')
         .to_string();
-    let moved_text = describe_choose_spec_without_graveyard_zone(&move_to_zone.target)
-        .replace("Auras or Equipment cards", "Aura and/or Equipment cards");
+    let moved_text = describe_choose_spec_without_graveyard_zone(&move_to_zone.target);
     Some(format!(
         "{return_text}, then return {moved_text} {from_graveyard} to the battlefield attached to that creature"
     ))
@@ -2765,8 +2785,7 @@ pub(crate) fn describe_energy_then_pay_any_then_create_paid_x_token(
         .replace(
             &format!("If effect #{} happened", may_with_id.id.0),
             "If you do",
-        )
-        .replace("where X is X", "where X is the amount of {E} paid this way");
+        );
     Some(format!(
         "{}, then you may pay {payment}. {if_text}",
         describe_effect(energy_effect)
@@ -3706,32 +3725,6 @@ pub(crate) fn describe_target_source_power_damage_to_controller(
     ))
 }
 
-pub(crate) fn choose_spec_shares_card_type_with_reference(spec: &ChooseSpec) -> bool {
-    let ChooseSpec::Object(filter) = spec.base() else {
-        return false;
-    };
-    filter.tagged_constraints.iter().any(|constraint| {
-        constraint.relation == crate::filter::TaggedOpbjectRelation::SharesCardType
-            && (is_implicit_reference_tag(constraint.tag.as_str())
-                || constraint.tag.as_str() == "triggering")
-    })
-}
-
-pub(crate) fn describe_exchange_target_choice(spec: &ChooseSpec) -> String {
-    let mut text = describe_choose_spec(spec);
-    if choose_spec_shares_card_type_with_reference(spec) {
-        text = text.replace(
-            "shares a permanent type with that object",
-            "shares a card type with it",
-        );
-        text = text.replace(
-            "shares a card type with that object",
-            "shares a card type with it",
-        );
-    }
-    text
-}
-
 pub(crate) fn describe_target_only_then_exchange_control(effects: &[&Effect]) -> Option<String> {
     let [tag_triggering_effect, target_effect, exchange_effect] = effects else {
         return None;
@@ -3801,7 +3794,7 @@ pub(crate) fn describe_target_only_then_exchange_control(effects: &[&Effect]) ->
     surface_filter.tagged_constraints.retain(|constraint| {
         constraint.relation != crate::filter::TaggedOpbjectRelation::IsNotTaggedObject
     });
-    let target_choice = describe_exchange_target_choice(&ChooseSpec::target(
+    let target_choice = describe_choose_spec(&ChooseSpec::target(
         ChooseSpec::Object(surface_filter),
     ));
 
@@ -5993,40 +5986,9 @@ pub(crate) fn describe_target_only_then_create_token_count(
     let choose_text = format!("Choose {}", describe_choose_spec(&target_only.target));
     let token_blueprint = describe_create_token_blueprint(create_token);
     let token_phrase = pluralize_token_phrase(&token_blueprint);
-    let target_count = target_only.target.count();
-    let plural_target = target_count.max.is_none_or(|max| max > 1) || target_count.dynamic_x;
-    let target_reference = if plural_target {
-        if matches!(
-            target_only.target.base(),
-            ChooseSpec::Player(PlayerFilter::Opponent)
-        ) {
-            "those opponents"
-        } else {
-            "those players"
-        }
-    } else {
-        "that player"
-    };
-    let control_reference = if plural_target {
-        format!("{target_reference} control")
-    } else {
-        format!("{target_reference} controls")
-    };
-    let owner_reference = if plural_target {
-        format!("{target_reference} own")
-    } else {
-        format!("{target_reference} owns")
-    };
-    let mut count_desc = pluralize_noun_phrase(strip_indefinite_article(
+    let count_desc = pluralize_noun_phrase(strip_indefinite_article(
         &describe_for_each_count_filter(filter),
     ));
-    count_desc = count_desc
-        .replace("target opponent controls", &control_reference)
-        .replace("target player controls", &control_reference)
-        .replace("they control", &control_reference)
-        .replace("target opponent owns", &owner_reference)
-        .replace("target player owns", &owner_reference)
-        .replace("they own", &owner_reference);
     let count_desc = count_desc.trim();
     if count_desc.is_empty() {
         return None;
@@ -6182,8 +6144,7 @@ pub(crate) fn describe_targeted_card_set_total_mana_value_then_return(
         return None;
     }
 
-    let choose = capitalize_first(describe_effect(target_effect).trim().trim_end_matches('.'))
-        .replace(" in a graveyard", " in graveyards");
+    let choose = capitalize_first(describe_effect(target_effect).trim().trim_end_matches('.'));
     let damage = capitalize_first(describe_effect(damage_effect).trim().trim_end_matches('.'));
     Some(format!(
         "{choose}. {damage}. Put them onto the battlefield under your control"
@@ -6462,13 +6423,7 @@ pub(in crate::compiled_text) fn describe_amass_then_amassed_army_power_damage(
         return None;
     }
 
-    let mut recipient = describe_damage_fanout_filter(recipient_filter)?;
-    if recipient_filter
-        .excluded_subtypes
-        .contains(&crate::types::Subtype::Army)
-    {
-        recipient = recipient.replace("non-army", "non-Army");
-    }
+    let recipient = describe_damage_fanout_filter(recipient_filter)?;
     let producer_text = if let Some(subtype) = amass.subtype {
         let subtype = capitalize_first(&pluralize_word(&subtype.to_string().to_ascii_lowercase()));
         format!("Amass {subtype} {}", describe_value(&amass.amount))
@@ -6750,18 +6705,15 @@ pub(in crate::compiled_text) fn describe_each_player_exile_sacrifice_return_resu
         return None;
     }
 
-    let exile_text = describe_effect(exile_effect);
+    // Each player acts on their own graveyard and creatures.
+    let (exile_text, sacrifice_text) = with_iterated_player_as_subject(|| {
+        (describe_effect(exile_effect), describe_effect(sacrifice_effect))
+    });
     let exile_tail = exile_text
         .trim()
         .trim_end_matches('.')
-        .strip_prefix("Exile ")?
-        .replace("that player's", "their")
-        .replace(" in their graveyard", " from their graveyard");
-    let sacrifice_text = lowercase_first(
-        describe_effect(sacrifice_effect)
-            .trim()
-            .trim_end_matches('.'),
-    );
+        .strip_prefix("Exile ")?;
+    let sacrifice_text = lowercase_first(sacrifice_text.trim().trim_end_matches('.'));
     let sacrifice_tail = sacrifice_text
         .strip_prefix("that player ")
         .or_else(|| sacrifice_text.strip_prefix("each player "))
@@ -6770,7 +6722,6 @@ pub(in crate::compiled_text) fn describe_each_player_exile_sacrifice_return_resu
         .strip_prefix("sacrifice ")
         .map(|tail| format!("sacrifices {tail}"))
         .unwrap_or_else(|| sacrifice_tail.to_string());
-    let sacrifice_tail = sacrifice_tail.replace("that player controls", "they control");
 
     Some(format!(
         "Each player exiles {exile_tail}, then {sacrifice_tail}, then puts all cards they exiled this way onto the battlefield"

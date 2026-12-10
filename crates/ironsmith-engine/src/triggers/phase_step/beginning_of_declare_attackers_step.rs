@@ -1,7 +1,6 @@
 //! "At the beginning of the declare attackers step on [player's] turn".
 
 use crate::events::EventKind;
-use crate::filter::PlayerFilterExt as _;
 use crate::target::PlayerFilter;
 use crate::triggers::matcher_trait::{TriggerContext, TriggerMatcher};
 use crate::triggers::{TriggerEvent, describe_player_filter_possessive};
@@ -28,7 +27,7 @@ impl TriggerMatcher for BeginningOfDeclareAttackersStepTrigger {
         let Some(player) = event.player() else {
             return false;
         };
-        self.player.matches_player(player, &ctx.filter_ctx)
+        ctx.matches_player(&self.player, player)
     }
 
     fn subscribed_kinds(&self) -> Option<Vec<EventKind>> {

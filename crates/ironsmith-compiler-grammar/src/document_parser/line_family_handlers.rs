@@ -2937,7 +2937,7 @@ mod ticket_marker_tests {
             .iter()
             .map(|ability| match &ability.kind {
                 crate::ability::AbilityKind::Static(static_ability) => match &static_ability.payload {
-                    P::TicketAbilitySticker { tickets, abilities } => (
+                    P::TicketAbilitySticker { tickets, abilities, .. } => (
                         *tickets,
                         Ok(abilities
                             .iter()

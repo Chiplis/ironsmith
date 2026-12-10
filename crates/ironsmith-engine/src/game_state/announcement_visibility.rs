@@ -38,6 +38,18 @@ impl GameState {
             })
     }
 
+    pub(crate) fn library_top_viewable_by(&self, owner: PlayerId, viewer: PlayerId) -> bool {
+        if !self.static_library_top_visible_during_announcements(owner) { return false; }
+        let controller = self.controlling_player_for(owner);
+        self.library_top_is_publicly_revealed(owner)
+            || self.effect_store.grant_registry.grants_private_library_top_view_of(self, viewer, owner)
+            || ((viewer == owner || controller == viewer)
+                && (self.effect_store.grant_registry.grants_private_library_top_view(self, owner)
+                    || self.battlefield.iter().any(|id| !self.is_phased_out(*id)
+                        && self.current_controller(*id) == Some(owner)
+                        && self.object_has_static_ability_id(*id, crate::static_abilities::StaticAbilityId::LookAtTopCardOfLibrary))))
+    }
+
     /// Fail-safe prefilter for `library_top_is_publicly_revealed`: false only
     /// when no battlefield permanent prints either top-of-library reveal
     /// ability and no continuous effect could grant, copy or rewrite one in.

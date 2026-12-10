@@ -108,6 +108,11 @@ impl EffectExecutor for MoveToLibraryTopOrBottomChoiceEffect {
                 };
                 let mut choices = std::collections::HashMap::new();
                 let mut moves = Vec::new();
+                if self.chooser.is_none() && object_ids.len() > 1 {
+                    let owners = game.team_apnap_player_order();
+                    object_ids.sort_by_key(|id| game.object(*id)
+                        .and_then(|o| owners.iter().position(|owner| *owner == o.owner)));
+                }
                 for object_id in object_ids {
                     let Some(obj) = game.object(object_id) else {
                         continue;
@@ -119,7 +124,9 @@ impl EffectExecutor for MoveToLibraryTopOrBottomChoiceEffect {
                         )?,
                         None => obj.owner,
                     };
-                    let object_name = obj.name.to_string();
+                    let object_name = if game.physical_card_viewable_by(object_id, chooser) {
+                        obj.name.to_string()
+                    } else { "the selected card".into() };
                     let pre_snapshot =
                         ObjectSnapshot::from_object_with_calculated_characteristics(obj, game);
                     let choice = choose_library_position(
@@ -153,6 +160,7 @@ impl EffectExecutor for MoveToLibraryTopOrBottomChoiceEffect {
                                 }
                             },
                             pre_snapshot.clone(),
+                            super::LibraryArrivalVisibility::capture(game, &pre_snapshot),
                         ),
                     );
                     moves.push(super::PreparedZoneMove::capture(

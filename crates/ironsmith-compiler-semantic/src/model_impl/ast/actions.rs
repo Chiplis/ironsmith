@@ -1595,8 +1595,10 @@ impl std::fmt::Debug for SubjectVerbActionAst {
                 battlefield_transformed,
                 attached_to,
                 all,
-            }) => f
-                .debug_struct("MoveToZone")
+                actor_carried,
+            }) => {
+                let mut debug = f.debug_struct("MoveToZone");
+                debug
                 .field("entry_grants", entry_grants)
                 .field("entry_type_changes", entry_type_changes)
                 .field("entry_counters", entry_counters)
@@ -1629,8 +1631,12 @@ impl std::fmt::Debug for SubjectVerbActionAst {
                 .field("battlefield_face_down", battlefield_face_down)
                 .field("battlefield_transformed", battlefield_transformed)
                 .field("attached_to", attached_to)
-                .field("all", all)
-                .finish(),
+                .field("all", all);
+                if *actor_carried {
+                    debug.field("actor_carried", actor_carried);
+                }
+                debug.finish()
+            }
             Self::Library(LibraryActionAst::MoveToLibraryTopOrBottomChoice {
                 target,
                 top_position,
@@ -2095,6 +2101,7 @@ impl std::fmt::Debug for SubjectVerbActionAst {
                 condition,
                 set_quantifier_surface,
                 only_if_absent,
+                leading_duration,
             }) => {
                 let mut debug = f.debug_struct("GrantAbilitiesToTarget");
                 debug
@@ -2105,6 +2112,9 @@ impl std::fmt::Debug for SubjectVerbActionAst {
                     .field("set_quantifier_surface", set_quantifier_surface);
                 if *only_if_absent {
                     debug.field("only_if_absent", only_if_absent);
+                }
+                if leading_duration.0 {
+                    debug.field("leading_duration", &leading_duration.0);
                 }
                 debug.finish()
             }
@@ -2341,6 +2351,7 @@ impl std::fmt::Debug for SubjectVerbActionAst {
                 mode,
                 require_change,
                 copy_reference_plural,
+                singular_new_target,
                 new_target_restriction,
             }) => f
                 .debug_struct("RetargetStackObject")
@@ -2348,6 +2359,7 @@ impl std::fmt::Debug for SubjectVerbActionAst {
                 .field("mode", mode)
                 .field("require_change", require_change)
                 .field("copy_reference_plural", copy_reference_plural)
+                .field("singular_new_target", singular_new_target)
                 .field("new_target_restriction", new_target_restriction)
                 .finish(),
             Self::Grants(GrantActionAst::GrantAbilityToSource { ability, duration }) => f
@@ -2483,6 +2495,7 @@ impl std::fmt::Debug for SubjectVerbActionAst {
                 no_regeneration,
                 creature_destroyed_this_way_surface,
                 definite_noun_rider_surface,
+                coordinated_rider_surface,
             }) => f
                 .debug_struct("Destroy")
                 .field("target", target)
@@ -2492,6 +2505,7 @@ impl std::fmt::Debug for SubjectVerbActionAst {
                     creature_destroyed_this_way_surface,
                 )
                 .field("definite_noun_rider_surface", definite_noun_rider_surface)
+                .field("coordinated_rider_surface", coordinated_rider_surface)
                 .finish(),
             Self::ZoneMoves(ZoneMoveActionAst::DestroyAll {
                 filter,
@@ -2570,12 +2584,18 @@ impl std::fmt::Debug for SubjectVerbActionAst {
                 target,
                 cost,
                 payer_that_player_surface,
-            }) => f
-                .debug_struct("CounterUnlessPays")
-                .field("target", target)
-                .field("cost", cost)
-                .field("payer_that_player_surface", payer_that_player_surface)
-                .finish(),
+                countered_that_spell_surface,
+            }) => {
+                let mut debug = f.debug_struct("CounterUnlessPays");
+                debug
+                    .field("target", target)
+                    .field("cost", cost)
+                    .field("payer_that_player_surface", payer_that_player_surface);
+                if *countered_that_spell_surface {
+                    debug.field("countered_that_spell_surface", countered_that_spell_surface);
+                }
+                debug.finish()
+            }
             Self::Counters(CounterActionAst::NextAdaptIgnoresCounters { target }) => f
                 .debug_struct("NextAdaptIgnoresCounters")
                 .field("target", target)

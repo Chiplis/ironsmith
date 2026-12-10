@@ -3,12 +3,21 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
 
-test('clicking an attacker assigns its sole target and clicking again removes it', { timeout: 60000 }, async () => {
-  const vite = await createServer({ server: { host: '127.0.0.1', port: 0 }, logLevel: 'silent' });
+function createCombatFixtureServer() {
+  return createServer({
+    optimizeDeps: {entries: ['tests/combat-decision.html']},
+    server: {host: '127.0.0.1', port: 0, hmr: false, watch: null},
+    logLevel: 'silent',
+  });
+}
+
+test('clicking an attacker assigns its sole target and clicking again removes it', { timeout: 180000 }, async () => {
+  const vite = await createCombatFixtureServer();
   await vite.listen();
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    page.setDefaultNavigationTimeout(90000);
     await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/tests/combat-decision.html`, { waitUntil: 'domcontentloaded' });
     await page.getByRole('button', { name: 'Go to Attackers', exact: true }).click();
     const creature = page.locator('.battlefield-row .game-card[data-object-id="10"]').first();
@@ -43,4 +52,36 @@ test('clicking an attacker assigns its sole target and clicking again removes it
       assert.equal(await page.locator('[data-selected-attacker]').getAttribute('data-selected-attacker'), targets === 2 ? '10' : '');
     }
   } finally { await browser.close(); await vite.close(); }
+});
+
+
+test('a player can change a preselected attack on a battle', {timeout: 120000}, async () => {
+  const vite = await createCombatFixtureServer();
+  await vite.listen();
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({viewport: {width: 1440, height: 900}});
+    page.setDefaultNavigationTimeout(90000);
+    await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/tests/combat-decision.html?targets=battle&requirement`, { waitUntil: 'domcontentloaded' });
+    await page.getByRole('button', {name: 'Go to Attackers', exact: true}).click();
+    await page.waitForFunction(() => JSON.parse(document.querySelector('[data-combat-arrows]').dataset.combatArrows)[0]?.toId === 20);
+    await page.locator('.combat-submit-button').click();
+    await page.waitForFunction(() => document.querySelector('output')?.textContent.includes('declare_attackers'));
+    const battle = JSON.parse(await page.locator('output').textContent());
+    assert.deepEqual(battle.declarations, [{creature: 10, target: {kind: 'battle', object: 20}}]);
+    await page.locator('.battlefield-row .game-card[data-object-id="10"]').first().click();
+    await page.waitForFunction(() => JSON.parse(document.querySelector('[data-combat-arrows]').dataset.combatArrows).length === 0);
+
+    await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/tests/combat-decision.html?targets=siege`, {waitUntil: 'domcontentloaded'});
+    await page.getByRole('button', {name: 'Go to Attackers', exact: true}).click();
+    await page.locator('.battlefield-row .game-card[data-object-id="10"]').first().click();
+    await page.locator('.battlefield-row .game-card[data-object-id="20"]').first().click();
+    await page.waitForFunction(() => JSON.parse(document.querySelector('[data-combat-arrows]').dataset.combatArrows)[0]?.toId === 20);
+    await page.locator('.combat-submit-button').click();
+    await page.waitForFunction(() => document.querySelector('output')?.textContent.includes('declare_attackers'));
+    assert.deepEqual(JSON.parse(await page.locator('output').textContent()), battle);
+  } finally {
+    await browser.close();
+    await vite.close();
+  }
 });

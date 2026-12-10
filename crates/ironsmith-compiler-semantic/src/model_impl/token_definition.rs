@@ -237,6 +237,12 @@ pub enum TokenEmbeddedRuleShape {
     LandEntersPutCountersOnSelf {
         counter_type: CounterType,
         count: u32,
+        /// The authored ability word ("Landfall — ...", Zabu); no rules
+        /// meaning (CR 207.2c).
+        label: Option<String>,
+        /// The token named itself in the rule ("put a +1/+1 counter on
+        /// Zabu") rather than "this token".
+        self_name: Option<String>,
     },
     DiesCreateBuiltinToken {
         token: BuiltinTokenShape,

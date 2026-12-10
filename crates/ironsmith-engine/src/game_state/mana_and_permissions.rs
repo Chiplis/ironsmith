@@ -100,7 +100,12 @@ impl GameState {
     pub fn update_replacement_effects(
         &mut self,
     ) -> Result<(), crate::static_ability_processor::StaticEffectDiscoveryError> {
-        if self.runtime_cache.static_replacements_frozen.borrow().strong_count() > 0 {
+        // A simultaneous event uses the static abilities from before it began.
+        // Earlier departures can remove abilities or uncover new ones on a
+        // later permanent. Neither change modifies this event (CR 614.4).
+        if self.effect_store.replacement_effects.simultaneous_static_pins().is_some()
+            || self.runtime_cache.static_replacements_frozen.borrow().strong_count() > 0
+        {
             return Ok(());
         }
         // Replacement sources' conditions can read tapped state.
@@ -180,36 +185,6 @@ impl GameState {
                 SourceReplacements::Fresh(effects) => effects,
             };
             self.register_static_replacement_effects(effects);
-        }
-        // A pinned replacement keeps replacing the remaining parts of the
-        // current simultaneous event, whether its source left or merely lost
-        // the ability because a granting permanent left in the same event
-        // (CR 614.12 / 616.1: the event is evaluated against the state before
-        // it; Pulmonic Sliver dying to Damnation still grants Venom Sliver
-        // its replacement). Keys are taken before re-adding pins so that an
-        // optional pin's decline half (same key) is restored with it.
-        if let Some(pins) = self
-            .effect_store
-            .replacement_effects
-            .simultaneous_static_pins()
-            .map(<[_]>::to_vec)
-        {
-            let published_keys: Vec<_> = self
-                .effect_store
-                .replacement_effects
-                .effects()
-                .iter()
-                .map(|effect| effect.application_key())
-                .collect();
-            for pin in pins {
-                let key = pin.application_key();
-                if published_keys.contains(&key) {
-                    continue;
-                }
-                self.effect_store
-                    .replacement_effects
-                    .add_static_ability_effect(pin);
-            }
         }
         let token = self.effect_store.replacement_effects.finish_static_publication();
         self.source_indexes().borrow_mut().replacement_publication = Some(token);

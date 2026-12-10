@@ -39,6 +39,8 @@ pub struct RawEvent {
     /// Keep physical per-kind receipts intact for matching and history. The
     /// legacy generic trigger scalar is i32; counter amounts must stay wide.
     counter_trigger_amount: Option<i64>,
+    /// The actor named by one matched trigger, when different from the event's player.
+    trigger_player_override: Option<PlayerId>,
     // Shared: every copy of the game copies each retained event, and these
     // snapshots are the bulk of one.
     source_snapshot: Option<Arc<ObjectSnapshot>>,
@@ -92,6 +94,7 @@ impl RawEvent {
             completed_action_provenance: None,
             simultaneous_batch: None,
             counter_trigger_amount: None,
+            trigger_player_override: None,
             source_snapshot: None,
             lookback_source_snapshots: Arc::default(),
             player_tags: HashMap::new(),
@@ -111,6 +114,7 @@ impl RawEvent {
             completed_action_provenance: None,
             simultaneous_batch: None,
             counter_trigger_amount: None,
+            trigger_player_override: None,
             source_snapshot: None,
             lookback_source_snapshots: Arc::default(),
             player_tags: HashMap::new(),
@@ -161,7 +165,12 @@ impl RawEvent {
 
     /// Get the player that triggered abilities should treat as "that player".
     pub fn trigger_player(&self) -> Option<PlayerId> {
-        self.inner().trigger_player()
+        self.trigger_player_override.or_else(|| self.inner().trigger_player())
+    }
+
+    pub(crate) fn with_trigger_player(mut self, player: PlayerId) -> Self {
+        self.trigger_player_override = Some(player);
+        self
     }
 
     /// Get the controller involved in this event, if any.
@@ -415,6 +424,7 @@ impl RawEvent {
             completed_action_provenance: self.completed_action_provenance.clone(),
             simultaneous_batch: self.simultaneous_batch,
             counter_trigger_amount: self.counter_trigger_amount,
+            trigger_player_override: self.trigger_player_override,
             source_snapshot: self.source_snapshot.clone(),
             lookback_source_snapshots: self.lookback_source_snapshots.clone(),
             player_tags: self.player_tags.clone(),

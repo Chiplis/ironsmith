@@ -2449,7 +2449,8 @@ fn link_alternative_cast_condition_references(builder: &mut CardDefinitionBuilde
                 } else {
                     return None;
                 };
-                let mut linked = OptionalCostRef::new(OptionalCostKind::AlternativeCast(reference));
+                let mut linked = OptionalCostRef::new(OptionalCostKind::AlternativeCast(reference))
+                    .with_owner_surface(label.owner_surface);
                 linked.payment_window = label.payment_window;
                 Some(crate::effect::Condition::ThisSpellPaidLabel(linked))
             }

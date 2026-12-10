@@ -3,6 +3,21 @@
 use super::*;
 use ironsmith_compiler_ast::TagRef;
 
+/// Whether a grant's duration was authored before its clause ("Until your
+/// next turn, up to one target creature gains reach and vigilance").
+/// Presentation only: readings that differ just in this placement are the
+/// same reading.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct LeadingDurationSurface(pub bool);
+
+impl PartialEq for LeadingDurationSurface {
+    fn eq(&self, _other: &Self) -> bool {
+        true
+    }
+}
+
+ironsmith_core::tag_key_leaves!(LeadingDurationSurface);
+
 #[derive(Clone, PartialEq, TagKeyWalk)]
 pub enum GrantActionAst {
     GrantProtectionChoice {
@@ -159,6 +174,10 @@ pub enum GrantActionAst {
         /// "If it doesn't have \"...,\" it gains that ability" (Musician):
         /// a recipient that already has the granted abilities is skipped.
         only_if_absent: bool,
+        /// "Until your next turn, up to one target creature gains reach and
+        /// vigilance" (Vivien, Champion of the Wilds): the duration was
+        /// authored before the clause. Presentation only.
+        leading_duration: LeadingDurationSurface,
     },
     GrantToTarget {
         target: TargetAst,

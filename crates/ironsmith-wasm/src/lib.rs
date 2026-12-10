@@ -1655,16 +1655,7 @@ fn library_top_revealed_by_static_ability(game: &GameState, player: PlayerId) ->
 }
 
 fn hand_revealed_by_static_ability(game: &GameState, player: PlayerId) -> bool {
-    // A resolved "play with their hand revealed for as long as ..." effect
-    // (Stromgald Spy) opens the same public hand view as the statics.
-    game.hand_revealed_by_effect(player) || game.object_store.battlefield.iter().any(|id| {
-        !game.is_phased_out(*id) && game.object(*id).is_some_and(|object| {
-            let controller = game.current_controller(*id).unwrap_or(object.owner);
-            game.object_has_static_ability_id(*id, StaticAbilityId::PlayersPlayWithHandsRevealed)
-                || (controller == player && game.object_has_static_ability_id(*id, StaticAbilityId::ControllerPlaysWithHandRevealed))
-                || (game.are_opponents(controller, player) && game.object_has_static_ability_id(*id, StaticAbilityId::OpponentsPlayWithHandsRevealed))
-        })
-    })
+    game.hand_is_public(player)
 }
 
 fn append_static_visibility_views(game: &GameState, views: &mut Vec<ActiveViewedCards>, window: StaticLibraryTopVisibilityWindow<'_>) {
@@ -3366,6 +3357,23 @@ impl DecisionView {
         viewed_cards: Option<&ActiveViewedCards>,
         undo_land_stable_id: Option<u64>,
     ) -> Self {
+        // Search limits and even the wording of a multi-zone prompt can depend
+        // on private matches. Observers only need to know who is searching.
+        let public_search;
+        let ctx = if let DecisionContext::SelectObjects(objects) = ctx
+            && objects.private_search && objects.player != perspective
+            && game.controlling_player_for(objects.player) != perspective
+        {
+            let mut waiting = ironsmith::decisions::context::SelectObjectsContext::new(
+                objects.player, objects.source, "Searching", Vec::new(), 0, None,
+            );
+            waiting.selection_identity = objects.selection_identity;
+            waiting.reveal_policy = objects.reveal_policy;
+            public_search = DecisionContext::SelectObjects(waiting);
+            &public_search
+        } else {
+            ctx
+        };
         let enriched_ctx = ironsmith::decisions::context::enrich_display_hints(game, ctx.clone());
         let ctx = &enriched_ctx;
         let decision_player_for = |player: PlayerId| game.controlling_player_for(player);
@@ -3667,18 +3675,19 @@ impl DecisionView {
                     .enumerate()
                     .map(|(index, (object_id, name))| {
                         let is_real_object = game.object(*object_id).is_some();
-                        let visible = decision_object_visible(*object_id);
+                        let allowed = !order.private || decision_player_for(order.player) == perspective;
+                        let visible = allowed && is_real_object && decision_object_visible(*object_id);
                         // A synthetic item (a pending trigger) points at the
                         // object it came from, so the client can preview it.
                         let related_object_ids = order
                             .item_source(index)
                             .filter(|source| game.object(*source).is_some())
-                            .filter(|source| decision_object_visible(*source))
+                            .filter(|source| allowed && decision_object_visible(*source))
                             .map(|source| vec![source.0]);
                         OptionView {
                             automation_identity: order.automation_identities.get(index).cloned().flatten(),
                             index,
-                            description: if visible || !is_real_object {
+                            description: if allowed && (visible || !is_real_object) {
                                 name.clone()
                             } else {
                                 hidden_object_label()

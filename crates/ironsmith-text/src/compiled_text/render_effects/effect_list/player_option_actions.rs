@@ -124,9 +124,76 @@ fn option_action(
     if describe_for_players_subject(&for_players.filter) != Some(subject.as_str()) {
         return None;
     }
-    let action = normalize_third_person_verb_phrase(&lowercase_first(&describe_effect(effect)));
-    let action = rewrite_iterated_player_references(&action);
+    let action = normalize_third_person_verb_phrase(&lowercase_first(
+        &super::super::search_reveal_and_sacrifice::with_iterated_player_clause_subject(|| {
+            describe_effect(effect)
+        }),
+    ));
     Some(format!("{subject} {action}"))
+}
+
+/// The option set a person-noun choice names ("Each friend"), when the
+/// scoped iteration is over exactly that set.
+fn named_option_subject(
+    choice: &crate::effects::ChoosePlayerOptionEffect,
+    option: &str,
+    for_players: &crate::effects::ForPlayersEffect,
+) -> Option<String> {
+    if for_players.starting_with_controller
+        || for_players.stop_after_first_happened
+        || !matches!(choice.chooser, crate::effects::PlayerOptionChooser::Controller)
+        || choice.participants != PlayerFilter::Any
+    {
+        return None;
+    }
+    let subject = format!("Each {option}");
+    (describe_for_players_subject(&for_players.filter) == Some(subject.as_str())).then_some(subject)
+}
+
+/// A token (or token copy) each member of the option set creates under their
+/// own control is that player's creation: "Each friend creates a token
+/// that's a copy of a creature they control" (Zndrsplt's Judgment).
+fn named_option_token_creation(
+    choice: &crate::effects::ChoosePlayerOptionEffect,
+    option: &str,
+    for_players: &crate::effects::ForPlayersEffect,
+) -> Option<String> {
+    let subject = named_option_subject(choice, option, for_players)?;
+    let [effect] = for_players.effects.as_slice() else { return None; };
+    let effect = structural_unwrap_render_wrappers(effect);
+    // The creation under the creator's own control, as you would create it.
+    let own = if let Some(create) = effect.downcast_ref::<crate::effects::CreateTokenEffect>() {
+        if create.controller != PlayerFilter::IteratedPlayer {
+            return None;
+        }
+        let mut own = create.clone();
+        own.controller = PlayerFilter::You;
+        own.actor_surface_explicit = false;
+        Effect::new(own)
+    } else {
+        let copy = effect.downcast_ref::<crate::effects::CreateTokenCopyEffect>()?;
+        if copy.controller != PlayerFilter::IteratedPlayer {
+            return None;
+        }
+        let mut own = copy.clone();
+        own.controller = PlayerFilter::You;
+        Effect::new(own)
+    };
+    let action = ironsmith_core::filter_model::with_iterated_player_pronoun(|| describe_effect(&own));
+    let action = normalize_third_person_verb_phrase(&lowercase_first(&action));
+    Some(format!("{subject} {action}"))
+}
+
+/// The named option set's own action when no compact reading applies: the
+/// scoped iteration already renders with its option subject ("Each friend
+/// searches ...", Pir's Whim).
+fn named_option_generic_action(
+    choice: &crate::effects::ChoosePlayerOptionEffect,
+    option: &str,
+    for_players: &crate::effects::ForPlayersEffect,
+) -> Option<String> {
+    named_option_subject(choice, option, for_players)?;
+    Some(capitalize_first(&describe_effect(&Effect::new(for_players.clone()))))
 }
 
 /// "chooses one untapped creature they control, then taps the rest": the
@@ -179,7 +246,8 @@ fn choose_one_then_tap_rest(for_players: &crate::effects::ForPlayersEffect) -> O
 
 pub(in crate::compiled_text::render_effects) fn describe(effects: &[Effect]) -> Option<String> {
     let [choice_effect, rest @ ..] = effects else { return None; };
-    let choice = choice_effect.downcast_ref::<crate::effects::ChoosePlayerOptionEffect>()?;
+    let choice = structural_unwrap_render_wrappers(choice_effect)
+        .downcast_ref::<crate::effects::ChoosePlayerOptionEffect>()?;
     let plain_choice = crate::effects::ChoosePlayerOptionEffect::new(
         choice.participants.clone(),
         choice.options.clone(),
@@ -201,7 +269,11 @@ pub(in crate::compiled_text::render_effects) fn describe(effects: &[Effect]) -> 
         {
             return None;
         }
-        sentences.push(option_action(choice, option, for_players)?);
+        sentences.push(
+            named_option_token_creation(choice, option, for_players)
+                .or_else(|| option_action(choice, option, for_players))
+                .or_else(|| named_option_generic_action(choice, option, for_players))?,
+        );
     }
     Some(sentences.join(". "))
 }

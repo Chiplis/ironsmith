@@ -701,7 +701,7 @@ fn order_bottom_candidates(
                     .iter()
                     .map(|candidate| (candidate.object_id, candidate.name.to_string()))
                     .collect::<Vec<_>>(),
-            );
+            ).with_private_options(true);
             ctx.decision_maker.decide_order(game, &context)
         }
     }

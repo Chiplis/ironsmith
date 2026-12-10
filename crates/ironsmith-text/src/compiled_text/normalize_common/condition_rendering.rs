@@ -31,6 +31,23 @@ pub(crate) fn describe_exact_keyword_condition(
     subject: &str,
     filter: &ObjectFilter,
 ) -> Option<String> {
+    describe_exact_keyword_condition_with_verb(subject, filter, "has")
+}
+
+/// [`describe_exact_keyword_condition`] negated: "it doesn't have first
+/// strike" (Momentum Rumbler).
+pub(crate) fn describe_exact_keyword_condition_negated(
+    subject: &str,
+    filter: &ObjectFilter,
+) -> Option<String> {
+    describe_exact_keyword_condition_with_verb(subject, filter, "doesn't have")
+}
+
+fn describe_exact_keyword_condition_with_verb(
+    subject: &str,
+    filter: &ObjectFilter,
+    verb: &str,
+) -> Option<String> {
     let [ability] = filter.static_abilities.as_slice() else {
         return None;
     };
@@ -40,7 +57,7 @@ pub(crate) fn describe_exact_keyword_condition(
         return None;
     }
     let label = describe_source_condition_static_ability(*ability)?;
-    Some(format!("{subject} has {label}"))
+    Some(format!("{subject} {verb} {label}"))
 }
 
 pub(crate) fn describe_source_matches_keyword_condition(filter: &ObjectFilter) -> Option<String> {
@@ -2189,6 +2206,29 @@ fn triggering_object_possessive() -> String {
 }
 
 pub(crate) fn describe_condition(condition: &Condition) -> String {
+    use crate::effect::ValueComparisonOperator;
+
+    if matches!(condition, Condition::ValueComparison {
+        left: Value::LifeTotal(PlayerFilter::You),
+        operator: ValueComparisonOperator::Equal,
+        right: Value::MaximumLifeTotal(PlayerFilter::Any),
+    }) {
+        return "you have the most life or are tied for most life".to_string();
+    }
+    if let Condition::Or(empty, greater) = condition
+        && matches!(empty.as_ref(), Condition::ValueComparison {
+            left: Value::CountPlayers(PlayerFilter::Opponent),
+            operator: ValueComparisonOperator::Equal,
+            right: Value::Fixed(0),
+        })
+        && matches!(greater.as_ref(), Condition::ValueComparison {
+            left: Value::LifeTotal(PlayerFilter::You),
+            operator: ValueComparisonOperator::GreaterThan,
+            right: Value::MaximumLifeTotal(PlayerFilter::Opponent),
+        })
+    {
+        return "you have more life than each opponent".to_string();
+    }
     if let Some(text) = describe_controls_permanent_of_each_color(condition) {
         return text;
     }
@@ -3058,7 +3098,15 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             )
         }
         Condition::PlayerControls { player, filter } => {
-            let subject = describe_player_filter(player);
+            // "if they control a nonland, nonblack permanent" (Urborg
+            // Stalker): the iterated player as the clause's player.
+            let subject = if matches!(player, PlayerFilter::IteratedPlayer)
+                && ironsmith_core::filter_model::iterated_player_reads_as_pronoun()
+            {
+                "they".to_string()
+            } else {
+                describe_player_filter(player)
+            };
             if matches!(player, PlayerFilter::You) && filter.has_as_you_cast_this_turn_surface() {
                 let mut described_filter = filter.clone();
                 described_filter.set_as_you_cast_this_turn_surface(false);
@@ -3624,7 +3672,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
         }
         Condition::PlayerHasMoreLifeThanEachOtherPlayer { player } => {
             if *player == PlayerFilter::You {
-                return "you have more life than each opponent".to_string();
+                return "you have more life than each other player".to_string();
             }
             format!(
                 "{} has more life than each other player",
@@ -3749,15 +3797,17 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
         }
         Condition::PlayerCardsInHandAtTurnStartOrMore { player, count } => {
             let subject = describe_player_filter(player);
+            let turn_start = if crate::compiled_text::turn_start_is_stated() {
+                ""
+            } else {
+                " at the beginning of this turn"
+            };
             if *count == 1 {
-                return format!(
-                    "{} had a card in hand at the beginning of this turn",
-                    subject
-                );
+                return format!("{subject} had a card in hand{turn_start}");
             }
             let count_text = number_word(*count).unwrap_or_else(|| count.to_string());
             format!(
-                "{} had {} or more cards in hand at the beginning of this turn",
+                "{} had {} or more cards in hand{turn_start}",
                 subject, count_text
             )
         }
@@ -4065,6 +4115,11 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             format!("that object was cast for its {} cost", label.display_label().to_ascii_lowercase())
         }
         Condition::TriggeringSpellWasKicked => "that spell was kicked".to_string(),
+        // "As this creature enters, if it was kicked, ..." (Monstrous
+        // War-Leech): the entering permanent is the spell that was kicked.
+        Condition::ThisSpellWasKicked if entering_source_reads_as_it() => {
+            "it was kicked".to_string()
+        }
         Condition::ThisSpellWasKicked => "this spell was kicked".to_string(),
         Condition::NamedPaymentOutcome {label,paid,payer}=>{
             let status=if *paid {"paid"}else{"not paid"};
@@ -4094,7 +4149,8 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                         )
                     }
                     ironsmith_core::AlternativeCostReferenceSurface::NamedCost => format!(
-                        "this spell's {} cost was paid",
+                        "{}'s {} cost was paid",
+                        label.owner_surface.phrase(),
                         reference.method_name().to_ascii_lowercase()
                     ),
                     ironsmith_core::AlternativeCostReferenceSurface::ThatCost => {
@@ -4141,7 +4197,13 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             ) {
                 return format!("it was cast using {}", label.to_ascii_lowercase());
             }
-            format!("this spell's {} cost was paid", label.to_ascii_lowercase())
+            // "If this creature's emerge cost was paid" keeps its authored
+            // owner (Adipose Offspring).
+            format!(
+                "{}'s {} cost was paid",
+                label.owner_surface.phrase(),
+                label.to_ascii_lowercase()
+            )
         }
         Condition::YouHaveFullParty => "you have a full party".to_string(),
         Condition::ThisSpellCastOrderThisGame(1) => "this spell is the first spell you've cast this game".to_string(),
@@ -4491,6 +4553,10 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             }
             ironsmith_core::SourcePowerThresholdSurface::Possessive => format!(
                 "{}'s power is {min_power} or greater",
+                ironsmith_core::filter_model::source_self_reference("this creature")
+            ),
+            ironsmith_core::SourcePowerThresholdSurface::PossessiveOrMore => format!(
+                "{}'s power is {min_power} or more",
                 ironsmith_core::filter_model::source_self_reference("this creature")
             ),
         },
@@ -11688,4 +11754,27 @@ fn describe_all_listed_actions_done_condition(condition: &Condition) -> Option<S
     }
     let word = small_number_word(count)?;
     Some(format!("you've done all {word} this turn"))
+}
+
+thread_local! {
+    /// Set by [`with_entering_source_as_it`].
+    static ENTERING_SOURCE_AS_IT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Whether the source is the permanent an "As ... enters" clause names, so
+/// its spell history reads "it" ("if it was kicked").
+pub(crate) fn entering_source_reads_as_it() -> bool {
+    ENTERING_SOURCE_AS_IT.with(std::cell::Cell::get)
+}
+
+/// Run `render` as the body of an "As <source> enters" clause.
+pub(crate) fn with_entering_source_as_it<R>(render: impl FnOnce() -> R) -> R {
+    struct Restore(bool);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            ENTERING_SOURCE_AS_IT.with(|cell| cell.set(self.0));
+        }
+    }
+    let _restore = Restore(ENTERING_SOURCE_AS_IT.with(|cell| cell.replace(true)));
+    render()
 }

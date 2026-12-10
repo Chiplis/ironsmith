@@ -52,6 +52,7 @@ pub mod replaced_event_model;
 pub use replaced_event_model::ReplacedEventSpec;
 pub mod amount_replacement_model;
 pub use amount_replacement_model::{AmountEventSpec, AmountModifierSpec};
+pub mod sentence_punctuation;
 pub mod suspend;
 pub use suspend::SuspendTime;
 pub mod tag;
@@ -100,7 +101,7 @@ pub use continuous_model::{
 pub use cost_model::{
     AlternativeCostReference, AlternativeCostReferenceSurface, CoreCostComponent, Cost,
     CostComponent, DynamicManaCost, DynamicManaDisplayHint, OptionalCost, OptionalCostKind,
-    OptionalCostRef, OptionalCostsPaid, TotalCost, TotalCostKind,
+    OptionalCostRef, OptionalCostsPaid, PaidCostOwnerSurface, TotalCost, TotalCostKind,
 };
 pub use counter::CounterType;
 pub use definition_model::CardDefinition;

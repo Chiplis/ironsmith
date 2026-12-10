@@ -95,7 +95,7 @@ pub(crate) use library_arrangement::{
 
 mod look;
 pub(crate) use library_arrangement::{
-     order_library_cards_top_to_bottom,
+     order_library_cards_top_to_bottom, order_library_cards_with_hidden_labels,
 };
 pub(crate) use look::{look_at_cards_with_outputs};
 

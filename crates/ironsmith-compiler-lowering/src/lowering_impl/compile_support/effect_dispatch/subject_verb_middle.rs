@@ -583,7 +583,7 @@ fn spec_is_it_tag(spec: &ChooseSpec) -> bool {
 fn value_names_it_characteristic(value: &Value) -> bool {
     match value {
         Value::PowerOf(spec) | Value::ToughnessOf(spec) | Value::ManaValueOf(spec) | Value::TypeCountOf(spec)
-        | Value::GenericManaInManaCostOf(spec) => {
+        | Value::GenericManaInManaCostOf(spec) | Value::ColorsOf(spec) => {
             spec_is_it_tag(spec)
         }
         Value::SurfaceHinted { value, .. }
@@ -611,6 +611,8 @@ fn bind_it_characteristic_to_spec(value: &Value, target: &ChooseSpec) -> Value {
         Value::ManaValueOf(spec) => Value::ManaValueOf(bind(spec)),
         Value::TypeCountOf(spec) => Value::TypeCountOf(bind(spec)),
         Value::GenericManaInManaCostOf(spec) => Value::GenericManaInManaCostOf(bind(spec)),
+        // "gets +2/+2 for each of its colors" (Might of the Nephilim).
+        Value::ColorsOf(spec) => Value::ColorsOf(bind(spec)),
         Value::SurfaceHinted { value, hints } => Value::SurfaceHinted {
             value: Box::new(bind_it_characteristic_to_spec(value, target)),
             hints: hints.clone(),
@@ -733,6 +735,7 @@ pub(super) fn compile_grant_abilities_to_target_action(
         condition,
         set_quantifier_surface,
         only_if_absent,
+        leading_duration,
     }) = &subject_verb.action
     else {
         unreachable!("typed grant route requires a GrantAbilitiesToTarget action")
@@ -823,6 +826,11 @@ pub(super) fn compile_grant_abilities_to_target_action(
             }
             if *only_if_absent {
                 apply = apply.grant_only_if_absent();
+            }
+            if leading_duration.0 {
+                apply = apply.with_animation_duration_surface(Some(
+                    ironsmith_core::AnimationDurationSurface::Leading,
+                ));
             }
             if let Some(surface) = source_reference_surface {
                 apply = apply.with_source_reference_surface(surface);
@@ -2794,6 +2802,7 @@ pub(super) fn compile_subject_verb_middle(
             battlefield_transformed,
             attached_to,
             all,
+            actor_carried,
         }) => {
             let explicitly_counted_source_collection = matches!(
                 target,
@@ -2872,7 +2881,7 @@ pub(super) fn compile_subject_verb_middle(
                     ))
                 }
             };
-            let actor_surface = if matches!(player, PlayerAst::Implicit) {
+            let actor_surface = if *actor_carried || matches!(player, PlayerAst::Implicit) {
                 None
             } else {
                 Some(resolve_non_target_player_filter(
@@ -4605,6 +4614,7 @@ pub(super) fn compile_subject_verb_middle(
             mode,
             require_change,
             copy_reference_plural,
+            singular_new_target,
             new_target_restriction,
         }) => {
             let refs = current_reference_env(ctx);
@@ -4649,6 +4659,9 @@ pub(super) fn compile_subject_verb_middle(
 
             if *copy_reference_plural {
                 effect = effect.with_plural_copy_reference();
+            }
+            if *singular_new_target {
+                effect = effect.with_singular_new_target_surface();
             }
 
             if *require_change {

@@ -300,7 +300,8 @@ pub fn parse_choose_new_targets_clause(
                 RetargetModeAst::All,
                 false,
             )
-            .with_retarget_plural_copy_reference(plural_copy_reference),
+            .with_retarget_plural_copy_reference(plural_copy_reference)
+            .with_retarget_singular_new_target(split.singular),
         ));
     }
     let tail_tokens = split.target_tokens;
@@ -332,7 +333,8 @@ pub fn parse_choose_new_targets_clause(
             RetargetModeAst::All,
             false,
         )
-        .with_retarget_plural_copy_reference(plural_copy_reference),
+        .with_retarget_plural_copy_reference(plural_copy_reference)
+            .with_retarget_singular_new_target(split.singular),
     ))
 }
 

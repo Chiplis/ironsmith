@@ -33,6 +33,7 @@ mod pronoun_attached_to;
 use pronoun_attached_to::parse_pronoun_attached_to_predicate;
 
 pub use advanced::parse_predicate;
+pub(crate) use advanced::parse_player_life_relation_predicate;
 
 #[cfg(test)]
 #[path = "predicate_phrases/tests.rs"]
@@ -1211,6 +1212,13 @@ fn source_power_at_least_from_amount_tokens(
         return None;
     }
     let count = comparison_to_at_least_threshold(&comparison)?;
+    let surface = if surface == crate::SourcePowerThresholdSurface::Possessive
+        && tokens.last().is_some_and(|token| token.is_word("more"))
+    {
+        crate::SourcePowerThresholdSurface::PossessiveOrMore
+    } else {
+        surface
+    };
     Some(PredicateAst::Source(
         SourcePredicateAst::SourcePowerAtLeast(count, surface),
     ))

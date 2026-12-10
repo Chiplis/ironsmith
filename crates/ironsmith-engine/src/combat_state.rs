@@ -493,25 +493,14 @@ pub fn end_combat(combat: &mut CombatState) {
     combat.attacked_permanent_types.clear();
 }
 
-fn battlefield_static_abilities_affecting(game: &GameState, player: PlayerId) -> Vec<StaticAbility> {
-    let all_effects = game.all_continuous_effects_arc();
-    let mut out = Vec::new();
-    for &object_id in &game.battlefield {
-        if game.limited_range_of_influence().is_some()
-            && !game.object(object_id).is_some_and(|object|
-                game.player_is_within_source_range(game.controller_of(object), player, Some(object_id))) {
-            continue;
-        }
-        out.extend(static_abilities_for_object(game, object_id, &all_effects));
-    }
-    out
-}
-
-fn static_abilities_for_object(
+pub(crate) fn static_abilities_for_object(
     game: &GameState,
     object_id: ObjectId,
     effects: &[crate::continuous::ContinuousEffect],
 ) -> Vec<StaticAbility> {
+    if game.is_phased_out(object_id) {
+        return Vec::new();
+    }
     if let Some(calc) = game.calculated_characteristics_for_capture(object_id, effects) {
         return calc.static_abilities.to_vec();
     }
@@ -531,70 +520,118 @@ fn static_abilities_for_object(
         .unwrap_or_default()
 }
 
-pub(crate) fn max_creatures_can_attack_each_combat(game: &GameState) -> Option<usize> {
-    battlefield_static_abilities_affecting(game, game.turn.active_player)
-        .iter()
-        .filter_map(|ability| ability.max_creatures_can_attack_each_combat())
-        .min()
+/// CR 801.10–11. Each restriction counts only creatures its source can affect.
+struct CreatureLimit {
+    source: ObjectId,
+    controller: PlayerId,
+    maximum: usize,
 }
 
-pub(crate) fn max_creatures_can_block_each_combat(game: &GameState, player: PlayerId) -> Option<usize> {
-    battlefield_static_abilities_affecting(game, player)
-        .iter()
-        .filter_map(|ability| ability.max_creatures_can_block_each_combat())
-        .min()
+#[derive(Default)]
+pub(crate) struct CombatLimits {
+    attacks: Vec<(CreatureLimit, Option<AttackTarget>)>,
+    blocks: Vec<CreatureLimit>,
 }
 
-pub(crate) fn max_creatures_can_attack_defending_player_each_combat(
-    game: &GameState,
-    defending_player: PlayerId,
-) -> Option<usize> {
-    let all_effects = game.all_continuous_effects_arc();
-    game.battlefield
-        .iter()
-        .filter_map(|&object_id| {
-            let object = game.object(object_id)?;
-            (game.controller_of(object) == defending_player).then_some(object_id)
-        })
-        .flat_map(|object_id| static_abilities_for_object(game, object_id, &all_effects))
-        .filter_map(|ability| ability.max_creatures_can_attack_you_each_combat())
-        .min()
-}
-
-/// The cap on attackers declared against one planeswalker, from its own
-/// "No more than N creatures can attack this planeswalker each combat".
-pub(crate) fn max_creatures_can_attack_planeswalker_each_combat(
-    game: &GameState,
-    planeswalker: ObjectId,
-) -> Option<usize> {
-    let all_effects = game.all_continuous_effects_arc();
-    static_abilities_for_object(game, planeswalker, &all_effects)
-        .iter()
-        .filter_map(|ability| ability.max_creatures_can_attack_this_each_combat())
-        .min()
-}
-
-/// Every declared planeswalker's own attacker cap holds (CR 508.1c).
-pub(crate) fn planeswalker_attack_caps_hold<'a>(
-    game: &GameState,
-    targets: impl IntoIterator<Item = &'a AttackTarget>,
-) -> Result<(), CombatError> {
-    let mut per_planeswalker: HashMap<ObjectId, usize> = HashMap::new();
-    for target in targets {
-        if let AttackTarget::Planeswalker(planeswalker) = target {
-            *per_planeswalker.entry(*planeswalker).or_insert(0) += 1;
+impl CombatLimits {
+    pub(crate) fn from_battlefield(game: &GameState) -> Self {
+        let effects = game.all_continuous_effects_arc();
+        let mut limits = Self::default();
+        for &source in &game.battlefield {
+            let Some(controller) = game.controller_of_id(source) else {
+                continue;
+            };
+            let limit = |maximum| CreatureLimit {
+                source,
+                controller,
+                maximum,
+            };
+            for ability in static_abilities_for_object(game, source, &effects) {
+                if let Some(maximum) = ability.max_creatures_can_attack_each_combat() {
+                    limits.attacks.push((limit(maximum), None));
+                }
+                if let Some(maximum) = ability.max_creatures_can_attack_you_each_combat() {
+                    limits
+                        .attacks
+                        .push((limit(maximum), Some(AttackTarget::Player(controller))));
+                }
+                if let Some(maximum) = ability.max_creatures_can_attack_this_each_combat() {
+                    limits
+                        .attacks
+                        .push((limit(maximum), Some(AttackTarget::Planeswalker(source))));
+                }
+                if let Some(maximum) = ability.max_creatures_can_block_each_combat() {
+                    limits.blocks.push(limit(maximum));
+                }
+            }
         }
+        limits
     }
-    let mut planeswalkers = per_planeswalker.into_iter().collect::<Vec<_>>();
-    planeswalkers.sort_unstable();
-    for (planeswalker, provided) in planeswalkers {
-        if let Some(maximum) = max_creatures_can_attack_planeswalker_each_combat(game, planeswalker)
-            && provided > maximum
-        {
-            return Err(CombatError::TooManyAttackers { maximum, provided });
+
+    /// An unconditional upper bound for pruning the attack requirement search.
+    pub(crate) fn maximum_attackers(&self, game: &GameState) -> usize {
+        if game.limited_range_of_influence().is_some() {
+            return usize::MAX;
         }
+        self.attacks
+            .iter()
+            .filter(|(_, target)| target.is_none())
+            .map(|(limit, _)| limit.maximum)
+            .min()
+            .unwrap_or(usize::MAX)
     }
-    Ok(())
+
+    pub(crate) fn check_attacks<'a>(
+        &self,
+        game: &GameState,
+        attacks: impl Iterator<Item = (ObjectId, &'a AttackTarget)> + Clone,
+    ) -> Result<(), CombatError> {
+        for (limit, restricted_target) in &self.attacks {
+            let provided = attacks
+                .clone()
+                .filter(|(id, target)| {
+                    restricted_target
+                        .as_ref()
+                        .is_none_or(|restricted| restricted == *target)
+                        && game.object_is_within_range(limit.controller, *id, Some(limit.source))
+                })
+                .count();
+            if provided > limit.maximum {
+                return Err(CombatError::TooManyAttackers {
+                    maximum: limit.maximum,
+                    provided,
+                });
+            }
+        }
+        Ok(())
+    }
+
+    fn check_blocks(
+        &self,
+        game: &GameState,
+        blockers: impl Iterator<Item = ObjectId> + Clone,
+    ) -> Result<(), CombatError> {
+        for limit in &self.blocks {
+            let mut counts = HashMap::new();
+            for blocker in blockers.clone() {
+                if game.object_is_within_range(limit.controller, blocker, Some(limit.source))
+                    && let Some(player) = game.controller_of_id(blocker)
+                {
+                    // Separate declarations under CR 802.4b, one team declaration under 805.10d.
+                    *counts
+                        .entry(game.team_turn_representative(player))
+                        .or_insert(0usize) += 1;
+                }
+            }
+            if let Some(provided) = counts.into_values().max().filter(|&n| n > limit.maximum) {
+                return Err(CombatError::TooManyBlockingCreatures {
+                    maximum: limit.maximum,
+                    provided,
+                });
+            }
+        }
+        Ok(())
+    }
 }
 
 /// Declares attackers for combat.
@@ -755,44 +792,8 @@ pub fn declare_attackers(
         }
     }
 
-    if let Some(max_attackers) = max_creatures_can_attack_each_combat(game)
-        && declarations.len() > max_attackers
-    {
-        return Err(CombatError::TooManyAttackers {
-            maximum: max_attackers,
-            provided: declarations.len(),
-        });
-    }
-
-    let mut attackers_per_defender: HashMap<PlayerId, usize> = HashMap::new();
-    for (_attacker, target) in &declarations {
-        let defending_player = match target {
-            AttackTarget::Player(player_id) => *player_id,
-            AttackTarget::Planeswalker(pw_id) => {
-                let pw = game
-                    .object(*pw_id)
-                    .ok_or_else(|| CombatError::InvalidAttackTarget(target.clone()))?;
-                game.controller_of(pw)
-            }
-            AttackTarget::Battle(battle_id) => game
-                .battle_protector(*battle_id)
-                .ok_or_else(|| CombatError::InvalidAttackTarget(target.clone()))?,
-            AttackTarget::Nothing { .. } => {
-                return Err(CombatError::InvalidAttackTarget(target.clone()));
-            }
-        };
-        *attackers_per_defender.entry(defending_player).or_insert(0) += 1;
-    }
-
-    for (defending_player, provided) in attackers_per_defender {
-        if let Some(maximum) =
-            max_creatures_can_attack_defending_player_each_combat(game, defending_player)
-            && provided > maximum
-        {
-            return Err(CombatError::TooManyAttackers { maximum, provided });
-        }
-    }
-    planeswalker_attack_caps_hold(game, declarations.iter().map(|(_, target)| target))?;
+    CombatLimits::from_battlefield(game)
+        .check_attacks(game, declarations.iter().map(|(id, target)| (*id, target)))?;
 
     // The game-loop declaration owner stages taps before costs, freezes
     // vigilance and attack requirements, restores failed payments, and owns
@@ -1006,8 +1007,6 @@ fn declare_blockers_internal(
             .push(*attacker_id);
     }
 
-    propagate_banding_blocks(combat, &mut blockers_by_attacker);
-
     // CR 802.4b: a defending player's blocks are judged ignoring blocking
     // creatures controlled by other players (the declaration being validated
     // also carries earlier defenders' blocks so the combat state stays whole).
@@ -1023,54 +1022,33 @@ fn declare_blockers_internal(
             })
         })
         .collect::<Vec<_>>();
-    // "can't block unless ... also blocks" (Okk, Orcish Conscripts): judged
-    // against this defending player's whole blocker declaration.
+    let mut groups = HashMap::<PlayerId, Vec<ObjectId>>::new();
     for &blocker in &own_blockers {
-        let abilities = static_abilities_for_object(game, blocker, &all_effects);
-        for ability in &abilities {
-            if let Some(can_block) =
-                ability.can_block_with_blocking_group(game, blocker, &own_blockers)
-                && !can_block
-            {
-                let attacker = attackers_by_blocker
-                    .get(&blocker)
-                    .and_then(|attackers| attackers.first())
-                    .copied()
-                    .unwrap_or(blocker);
-                return Err(CombatError::CreatureCannotBlock { blocker, attacker });
+        if let Some(controller) = game.controller_of_id(blocker) {
+            groups.entry(game.team_turn_representative(controller)).or_default().push(blocker);
+        }
+    }
+    for group in groups.values() {
+        for &blocker in group {
+            let blocked_alone = group.len() == 1 && !game.can_block_alone(blocker);
+            let violates_group_restriction = static_abilities_for_object(game, blocker, &all_effects)
+                .iter().any(|ability| {
+                    ability.can_block_with_blocking_group(game, blocker, group) == Some(false)
+                });
+            if blocked_alone || violates_group_restriction {
+                return Err(CombatError::CreatureCannotBlock {
+                    blocker,
+                    attacker: attackers_by_blocker[&blocker][0],
+                });
             }
         }
     }
-    let blocking_creature_count = own_blockers.len();
-    if blocking_creature_count == 1
-        && let Some(&blocker) = own_blockers.first()
-        && !game.can_block_alone(blocker)
-    {
-        let attacker = attackers_by_blocker
-            .get(&blocker)
-            .and_then(|attackers| attackers.first())
-            .copied()
-            .unwrap_or(blocker);
-        return Err(CombatError::CreatureCannotBlock { blocker, attacker });
-    }
-    // With no declared blockers, every global "at most N creatures can
-    // block" restriction is vacuously satisfied. Avoid deriving the static
-    // abilities of the whole battlefield just to rediscover that fact.
-    let mut blocking_counts = std::collections::HashMap::new();
-    for &blocker in &own_blockers {
-        if let Some(object) = game.object(blocker) {
-            *blocking_counts.entry(game.controller_of(object)).or_insert(0usize) += 1;
-        }
-    }
-    for (player, count) in blocking_counts {
-        if let Some(maximum) = max_creatures_can_block_each_combat(game, player)
-            && count > maximum {
-            return Err(CombatError::TooManyBlockingCreatures { maximum, provided: count });
-        }
+    if !own_blockers.is_empty() {
+        CombatLimits::from_battlefield(game).check_blocks(game, own_blockers.iter().copied())?;
     }
     // "[player] can't block with more than N creatures" (Mirri, Weatherlight
     // Duelist) caps that player's own blocking creatures (CR 509.1c).
-    if blocking_creature_count > 0 {
+    if !own_blockers.is_empty() {
         let mut by_controller = std::collections::HashMap::<PlayerId, usize>::new();
         for &blocker in &own_blockers {
             if let Some(object) = game.object(blocker) {
@@ -1100,6 +1078,21 @@ fn declare_blockers_internal(
             });
         }
 
+        if game.current_has_static_ability_id(
+            *attacker_id, crate::static_abilities::StaticAbilityId::CantBeBlockedUnlessAllDefendingCreaturesBlock,
+        ) && let Some(defender) = defending_player_for_attacker(game, combat, *attacker_id) {
+            let view = crate::derived_view::DerivedGameView::new(game);
+            let required = crate::rules::combat::defending_creatures_for_block_restriction(
+                attacker, defender, &view,
+            );
+            let provided = required.iter().filter(|id| blocker_list.contains(id)).count();
+            if provided < required.len() {
+                return Err(CombatError::NotEnoughBlockers {
+                    attacker: *attacker_id, required: required.len(), provided,
+                });
+            }
+        }
+
         if let Some(max_blockers) = maximum_blockers(attacker, game)
             && blocker_list.len() > max_blockers
         {
@@ -1110,6 +1103,9 @@ fn declare_blockers_internal(
             });
         }
     }
+
+    // CR 702.22h: band members become blocked after the declared blocks are legal.
+    propagate_banding_blocks(combat, &mut blockers_by_attacker);
 
     if enforce_requirements {
         let requirements = blocking_requirements(game, combat, &all_effects, &blockers_by_attacker)
@@ -1499,17 +1495,7 @@ fn block_cost_abilities(
             continue;
         };
         let controller = game.controller_of(object);
-        let statics = match game.calculated_characteristics_with_effects(source, effects) {
-            Some(calc) => calc.static_abilities.to_vec(),
-            None => object
-                .abilities
-                .iter()
-                .filter_map(|ability| match &ability.kind {
-                    crate::ability::AbilityKind::Static(ability) => Some(ability.clone()),
-                    _ => None,
-                })
-                .collect(),
-        };
+        let statics = static_abilities_for_object(game, source, effects);
         abilities.extend(
             statics
                 .into_iter()
@@ -1615,6 +1601,7 @@ fn block_declaration_obeying_more_requirements_exists(
         combat: &CombatState,
         effects: &[crate::continuous::ContinuousEffect],
         requirements: &[BlockingRequirement],
+        limits: &CombatLimits,
         candidates: &[(ObjectId, ObjectId)],
         index: usize,
         declarations: &mut Vec<(ObjectId, ObjectId)>,
@@ -1666,27 +1653,15 @@ fn block_declaration_obeying_more_requirements_exists(
         let (blocker, attacker) = candidates[index];
         let blocker_count = attackers_by_blocker.get(&blocker).map_or(0, Vec::len);
         let attacker_count = blockers_by_attacker.get(&attacker).map_or(0, Vec::len);
-        let controller = game.object(blocker).map(|object| game.controller_of(object));
-        let distinct_blockers = attackers_by_blocker.keys().filter(|id|
-            game.object(**id).is_some_and(|o| Some(game.controller_of(o)) == controller)).count();
         let introduces_blocker = !attackers_by_blocker.contains_key(&blocker);
-        let within_global_cap = controller.and_then(|player| max_creatures_can_block_each_combat(game, player))
-            .is_none_or(|maximum| distinct_blockers + usize::from(introduces_blocker) <= maximum)
-            && (!introduces_blocker
-                || game.object(blocker).is_none_or(|object| {
-                    let controller = game.controller_of(object);
-                    game.max_blocking_creatures_for_player(controller).is_none_or(|maximum| {
-                        let declared = attackers_by_blocker
-                            .keys()
-                            .filter(|declared| {
-                                game.object(**declared).is_some_and(|declared| {
-                                    game.controller_of(declared) == controller
-                                })
-                            })
-                            .count();
-                        declared < maximum
-                    })
-                }));
+        let within_global_cap = !introduces_blocker || (
+            limits.check_blocks(game, attackers_by_blocker.keys().copied().chain(std::iter::once(blocker))).is_ok()
+            && game.controller_of_id(blocker).is_none_or(|controller| {
+                game.max_blocking_creatures_for_player(controller).is_none_or(|maximum| {
+                    attackers_by_blocker.keys().filter(|id| game.controller_of_id(**id) == Some(controller)).count() < maximum
+                })
+            })
+        );
         let within_blocker_capacity =
             blocker_count < max_attackers_this_blocker_can_block(game, blocker, effects);
         let within_attacker_capacity = game
@@ -1701,6 +1676,7 @@ fn block_declaration_obeying_more_requirements_exists(
                 combat,
                 effects,
                 requirements,
+                limits,
                 candidates,
                 index + 1,
                 declarations,
@@ -1716,6 +1692,7 @@ fn block_declaration_obeying_more_requirements_exists(
             combat,
             effects,
             requirements,
+            limits,
             candidates,
             index + 1,
             declarations,
@@ -1728,6 +1705,7 @@ fn block_declaration_obeying_more_requirements_exists(
         combat,
         effects,
         requirements,
+        &CombatLimits::from_battlefield(game),
         &candidates,
         0,
         &mut Vec::new(),
@@ -1961,6 +1939,32 @@ fn group_contains_bands_with_other_pair(game: &GameState, members: &[ObjectId]) 
     })
 }
 
+fn player_assigns_combat_damage_of_creatures_attacking_them(
+    game: &GameState,
+    player: PlayerId,
+    attacker: ObjectId,
+) -> bool {
+    let all_effects = game.all_continuous_effects_arc();
+    for &source_id in &game.battlefield {
+        let Some(source) = game.object(source_id) else {
+            continue;
+        };
+        if game.controller_of(source) != player
+            || !game.object_is_within_range(player, attacker, Some(source_id))
+        {
+            continue;
+        }
+        for ability in static_abilities_for_object(game, source_id, &all_effects) {
+            if ability.id()
+                == crate::static_abilities::StaticAbilityId::YouAssignCombatDamageOfCreaturesAttackingYou
+            {
+                return true;
+            }
+        }
+    }
+    false
+}
+
 /// Return the player who chooses a combat-damage division for `source`.
 ///
 /// Rules 702.22j-k reverse the normal chooser when the recipients include a
@@ -1971,6 +1975,11 @@ pub fn combat_damage_assignment_player(
     source: ObjectId,
 ) -> Option<PlayerId> {
     if is_attacking(combat, source) {
+        if let Some(AttackTarget::Player(defender)) = get_attack_target(combat, source)
+            && player_assigns_combat_damage_of_creatures_attacking_them(game, *defender, source)
+        {
+            return Some(*defender);
+        }
         let blockers = combat.blockers.get(&source).cloned().unwrap_or_default();
         if blockers
             .iter()

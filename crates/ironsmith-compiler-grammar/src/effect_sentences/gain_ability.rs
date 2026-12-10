@@ -137,12 +137,11 @@ fn display_text_for_tokens(tokens: &[OwnedLexToken]) -> String {
     });
     // "[−8]: ..." keeps its loyalty cost rather than reading "8" as mana.
     let mut in_loyalty_cost = false;
+    // Adjacent mana symbols form one cost or one mana amount ("{G}{G}").
+    let mut last_rendered_as_mana_symbol = false;
 
     for (token_idx, token) in tokens.iter().enumerate() {
         if let Some(word) = token.as_word() {
-            if needs_space && !text.is_empty() {
-                text.push(' ');
-            }
             let numeric_like = word
                 .chars()
                 .all(|ch| ch.is_ascii_digit() || matches!(ch, 'x' | 'X' | '+' | '-' | '/'));
@@ -150,24 +149,35 @@ fn display_text_for_tokens(tokens: &[OwnedLexToken]) -> String {
             let counts_life = tokens
                 .get(token_idx + 1)
                 .is_some_and(|next| next.is_word("life"));
-            let rendered = match word {
-                "t" => "{T}".to_string(),
-                "q" => "{Q}".to_string(),
+            let (rendered, rendered_as_mana_symbol) = match word {
+                "t" => ("{T}".to_string(), true),
+                "q" => ("{Q}".to_string(), true),
                 _ if (in_loyalty_cost || in_effect_text || counts_life) && numeric_like => {
-                    word.to_string()
+                    (word.to_string(), false)
                 }
-                _ => parse_mana_symbol(word)
-                    .map(|symbol| ManaCost::from_symbols(vec![symbol]).to_oracle())
-                    .unwrap_or_else(|_| word.to_ascii_lowercase()),
+                _ => match parse_mana_symbol(word) {
+                    Ok(symbol) => (ManaCost::from_symbols(vec![symbol]).to_oracle(), true),
+                    Err(_) => (word.to_ascii_lowercase(), false),
+                },
             };
+            if needs_space
+                && !text.is_empty()
+                && !(rendered_as_mana_symbol && last_rendered_as_mana_symbol)
+            {
+                text.push(' ');
+            }
             text.push_str(&rendered);
             needs_space = true;
+            last_rendered_as_mana_symbol = rendered_as_mana_symbol;
+            continue;
         } else if token.kind == TokenKind::ManaGroup {
-            if needs_space && !text.is_empty() {
+            if needs_space && !text.is_empty() && !last_rendered_as_mana_symbol {
                 text.push(' ');
             }
             text.push_str(token.slice.as_str());
             needs_space = true;
+            last_rendered_as_mana_symbol = true;
+            continue;
         } else if token.is_colon() {
             text.push(':');
             needs_space = true;
@@ -199,6 +209,7 @@ fn display_text_for_tokens(tokens: &[OwnedLexToken]) -> String {
             text.push('-');
             needs_space = false;
         }
+        last_rendered_as_mana_symbol = false;
     }
 
     text

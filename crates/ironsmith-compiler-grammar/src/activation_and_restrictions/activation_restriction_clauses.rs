@@ -2310,9 +2310,13 @@ pub fn parse_subject_object_filter(
             return Ok(Some(ObjectFilter::source()));
         }
         Some(restriction_grammar::RestrictionSubjectSurface::TaggedObjectPronoun) => {
-            return Ok(Some(ObjectFilter::tagged(
-                crate::tag::CompilerReferenceTag::It.bind(),
-            )));
+            let mut filter = ObjectFilter::tagged(crate::tag::CompilerReferenceTag::It.bind());
+            // "They don't untap ..." (Joven's Ferrets): the plural pronoun
+            // names the whole referenced set.
+            if matches!(normalized_words.as_slice(), ["they" | "them" | "themselves"]) {
+                filter.set_plural_pronoun_reference_surface(true);
+            }
+            return Ok(Some(filter));
         }
         Some(restriction_grammar::RestrictionSubjectSurface::Player) | None => {}
     }

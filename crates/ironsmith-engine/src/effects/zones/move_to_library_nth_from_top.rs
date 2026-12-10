@@ -45,6 +45,8 @@ impl EffectExecutor for MoveToLibraryNthFromTopEffect {
                         ObjectSnapshot::from_object_id(game, *id).map(|snapshot| (*id, snapshot))
                     })
                     .collect::<std::collections::HashMap<_, _>>();
+                let visibility: std::collections::HashMap<_, _> = snapshots.iter().map(|(&id, snapshot)|
+                    (id, super::LibraryArrivalVisibility::capture(game, snapshot))).collect();
                 let moves = object_ids
                     .into_iter()
                     .filter_map(|id| {
@@ -71,6 +73,7 @@ impl EffectExecutor for MoveToLibraryNthFromTopEffect {
                                         position,
                                     ),
                                     snapshot.clone(),
+                                    visibility[id].clone(),
                                 ),
                             )
                         })

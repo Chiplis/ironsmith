@@ -100,10 +100,7 @@ mod named_source_resolution_case_tests {
     }
 }
 
-fn rewrite_removed_counter_type_surface(
-    mut effects: String,
-    costs: &[crate::costs::Cost],
-) -> String {
+fn rewrite_removed_counter_type_surface(mut effects: String) -> String {
     // "Add {B}, then add {B} for each charge counter removed this way": the
     // second, per-counter grant of the same mana is an additional amount on
     // top of the fixed first grant (Mana Batteries).
@@ -120,23 +117,6 @@ fn rewrite_removed_counter_type_surface(
     if let Some(additional) = additional {
         effects = additional;
     }
-    let Some(count_phrase) = removed_counters_this_way_x_phrase(costs) else {
-        return effects;
-    };
-    let Some(counter_phrase) = count_phrase
-        .strip_prefix("the number of ")
-        .and_then(|phrase| phrase.strip_suffix(" removed this way"))
-    else {
-        return effects;
-    };
-    let singular = counter_phrase
-        .strip_suffix(" counters")
-        .map(|prefix| format!("{prefix} counter"))
-        .unwrap_or_else(|| counter_phrase.to_string());
-    effects = effects.replace(
-        "for each counter removed this way",
-        &format!("for each {singular} removed this way"),
-    );
     effects
 }
 
@@ -878,54 +858,13 @@ fn describe_spell_cast_copy_while_source_has_quest_counters(
     {
         return None;
     }
-    let resolution = describe_triggered_resolution_text(triggered, "this enchantment", false)?;
+    let resolution = describe_triggered_resolution_text(triggered, "this enchantment")?;
     if resolution != "You may copy that spell. You may choose new targets for the copy" {
         return None;
     }
     Some(format!(
         "Whenever you cast an instant or sorcery spell while this enchantment has two or more quest counters on it, {resolution}"
     ))
-}
-
-/// Preserve an authored third-person self reference carried by the typed
-/// damage source. The general permanent-ability pass normally expands
-/// `It deals` to `This creature deals`, but that would erase an explicit
-/// `it` surface retained by `ExecuteWithSourceEffect`.
-fn activated_resolution_has_explicit_it_damage_source(
-    activated: &crate::ability::ActivatedAbility,
-) -> bool {
-    fn effect_has_explicit_it_damage_source(effect: &Effect) -> bool {
-        if let Some(execute) = effect.downcast_ref::<crate::effects::ExecuteWithSourceEffect>()
-            && matches!(
-                execute.source.source_reference_surface(),
-                Some(SourceReferenceSurface::ThisPermanentType(surface))
-                    if surface.trim().eq_ignore_ascii_case("it")
-            )
-            && execute
-                .effect
-                .downcast_ref::<crate::effects::DealDamageEffect>()
-                .is_some()
-        {
-            return true;
-        }
-        let mut found = false;
-        effect.visit_child_effects(&mut |child| {
-            if !found {
-                found = effect_has_explicit_it_damage_source(child);
-            }
-        });
-        found
-    }
-
-    if super::ast_render::resolution_uses_named_artifacts_damage_replacement(&activated.effects) {
-        return true;
-    }
-    activated
-        .effects
-        .segments
-        .iter()
-        .flat_map(|segment| &segment.default_effects)
-        .any(effect_has_explicit_it_damage_source)
 }
 
 /// "Put Derevi onto the battlefield from the command zone" / "Put your
@@ -1006,68 +945,6 @@ fn graveyard_self_exile_damage_uses_it_subject(
     };
     describe_player_or_planeswalker_damage_then_controlled_creature_damage(pair[0], pair[1])
         .is_some()
-}
-
-fn sacrifice_cost_copy_reference_noun(
-    activated: &crate::ability::ActivatedAbility,
-    target: &ChooseSpec,
-) -> Option<&'static str> {
-    let costs = activated.mana_cost.as_all()?;
-    costs.iter().find_map(|cost| {
-        let cost_effect = cost.downcast_ref::<crate::costs::CostEffect>()?;
-        let tagged = cost_effect
-            .effect()
-            .downcast_ref::<crate::effects::TaggedEffect>()?;
-        if !choose_spec_references_exact_tag(target, &tagged.tag) {
-            return None;
-        }
-        let sacrifice = tagged
-            .effect
-            .downcast_ref::<crate::effects::SacrificeEffect>()?;
-        if sacrifice.player != PlayerFilter::You || sacrifice.count != Value::Fixed(1) {
-            return None;
-        }
-        if sacrifice.filter.card_types.contains(&CardType::Creature)
-            || sacrifice
-                .filter
-                .subtypes
-                .iter()
-                .any(crate::types::Subtype::is_creature_type)
-        {
-            Some("creature")
-        } else if sacrifice.filter.card_types == [CardType::Artifact] {
-            Some("artifact")
-        } else if sacrifice.filter.card_types == [CardType::Land] {
-            Some("land")
-        } else {
-            None
-        }
-    })
-}
-
-fn rewrite_sacrifice_cost_token_copy_reference(
-    mut rendered: String,
-    activated: &crate::ability::ActivatedAbility,
-) -> String {
-    let [effect] = activated.effects.flattened_default_effects() else {
-        return rendered;
-    };
-    let Some(copy) = structural_unwrap_render_wrappers(effect)
-        .downcast_ref::<crate::effects::CreateTokenCopyEffect>()
-    else {
-        return rendered;
-    };
-    let Some(noun) = sacrifice_cost_copy_reference_noun(activated, &copy.target) else {
-        return rendered;
-    };
-    rendered = rendered.replace(
-        "tokens that are copies of it",
-        &format!("tokens that are copies of the sacrificed {noun}"),
-    );
-    rendered.replace(
-        "token that's a copy of it",
-        &format!("token that's a copy of the sacrificed {noun}"),
-    )
 }
 
 fn describe_exiled_last_time_counter_creatures_unblockable(ability: &Ability) -> Option<String> {
@@ -1154,7 +1031,9 @@ pub(crate) fn describe_ability(
         }
         bare
     });
-    let mut rendered = describe_ability_in_zone(index, bare.as_ref().unwrap_or(ability), subject, rewrite_it_deals);
+    let mut rendered = super::with_graveyard_named_by_condition(sole_graveyard_creature_gate(ability), || {
+        describe_ability_in_zone(index, bare.as_ref().unwrap_or(ability), subject, rewrite_it_deals)
+    });
     if protected {
         if let Some(last) = rendered.last_mut() {
             if !last.ends_with('.') { last.push('.'); }
@@ -1477,6 +1356,24 @@ fn describe_ability_in_zone(
             vec![format!("Static ability {index}: {rendered}")]
         }
         AbilityKind::Triggered(triggered) => {
+            // "Whenever an Aura you control becomes attached to ... with mana
+            // value less than or equal to that Aura's mana value, gain control
+            // of that permanent for as long as that Aura is attached to it."
+            // (Eriette): the trigger's attachment participant is named by its
+            // one subtype.
+            let _attachment_noun = triggered
+                .trigger
+                .downcast_ref::<crate::triggers::AttachmentChangedTrigger>()
+                .and_then(|trigger| match trigger.attachment.subtypes.as_slice() {
+                    [subtype] => Some(subtype.to_string()),
+                    _ => None,
+                })
+                .map(|noun| {
+                    ironsmith_core::filter_model::TaggedObjectNounScope::install(
+                        ironsmith_core::tag::TRIGGER_ATTACHMENT_TAG,
+                        noun,
+                    )
+                });
             if let Some(rendered) =
                 describe_spell_cast_copy_while_source_has_quest_counters(triggered)
             {
@@ -1597,21 +1494,12 @@ fn describe_ability_in_zone(
                 triggered,
                 describe_trigger_surface_with_frequency(triggered, trigger_frequency, subject),
             );
-            if triggered_deals_same_damage_to_each_other_opponent(triggered) {
-                trigger_surface = trigger_surface
-                    .replace("combat damage to a player", "combat damage to an opponent");
-            }
             if triggered.presentation_label.is_none()
                 && trigger_surface
                     .starts_with("Whenever you cast a spell that targets this creature")
             {
                 trigger_surface = format!("Heroic — {trigger_surface}");
             }
-            apply_attacks_while_most_life_surface(
-                triggered,
-                &mut trigger_surface,
-                &mut intervening_condition,
-            );
             fold_first_time_your_turn_frequency(
                 &mut trigger_surface,
                 trigger_frequency,
@@ -1680,9 +1568,32 @@ fn describe_ability_in_zone(
                     .join(", ");
                 clauses.push(format!("choose {choices}"));
             }
+            // A trigger that functions only from the graveyard resolves
+            // with its source still a card there ("If you do, this card
+            // deals 5 damage to each creature", Kozilek's Return). A trigger
+            // on the source's own zone change already names the source, and
+            // its resolution keeps that reference.
+            let self_zone_change = triggered
+                .trigger
+                .downcast_ref::<crate::triggers::ZoneChangeTrigger>()
+                .is_some_and(|zone_change| zone_change.this_object || zone_change.object_filter.source);
+            let resolution_subject = if ability.functional_zones.as_slice() == [Zone::Graveyard]
+                && !self_zone_change
+            {
+                "this card"
+            } else {
+                subject
+            };
+            let render_resolution =
+                || describe_triggered_resolution_text(triggered, resolution_subject);
             if !keyword_label_replaces_resolution
-                && let Some(effects) =
-                    describe_triggered_resolution_text(triggered, subject, rewrite_it_deals)
+                && let Some(effects) = if intervening_count_token_create(triggered) {
+                    crate::compiled_text::normalize_common::with_they_token_ability_subject(
+                        render_resolution,
+                    )
+                } else {
+                    render_resolution()
+                }
             {
                 let effects =
                     rewrite_died_object_return_against_other_object_condition(triggered, effects);
@@ -1734,23 +1645,6 @@ fn describe_ability_in_zone(
                     line.push_str(&clauses.join(": "));
                 }
             }
-            if triggered_has_you_difference_draw(triggered) {
-                line = line.replace(
-                    "you draw cards equal to the difference",
-                    "draw cards equal to the difference",
-                );
-            }
-            let line_lower = line.to_ascii_lowercase();
-            if line_lower.contains("whenever an opponent loses life")
-                && line_lower
-                    .contains("you may cast target instant or sorcery card from your graveyard")
-            {
-                line = line.replacen(
-                    "Whenever an opponent loses life",
-                    "Whenever one or more opponents lose life",
-                    1,
-                );
-            }
             match trigger_frequency {
                 Some(TriggerFrequencySurface::AbilityMaxTriggersPerObject(max)) => {
                     line.push_str(&if max == 1 { ". This ability triggers only once".to_string() } else { format!(". This ability triggers only {max} times") });
@@ -1800,20 +1694,6 @@ fn describe_ability_in_zone(
             line = normalize_graveyard_source_return_surface(&line, ability);
             line = normalize_ability_self_reference_surface(&line, subject);
             line = deduplicate_triggered_presentation_label(triggered, line);
-            line = name_trigger_attachment_references(triggered, line);
-            // "If this creature's sneak cost was paid" (Turncoat Kunoichi): a
-            // permanent's own triggered ability names the permanent, not the
-            // spell it was.
-            if !subject.is_empty() && subject != "this spell" {
-                line = line.replace(
-                    "this spell's sneak cost was paid",
-                    &format!("{subject}'s sneak cost was paid"),
-                );
-                line = line.replace(
-                    "this spell's emerge cost was paid",
-                    &format!("{subject}'s emerge cost was paid"),
-                );
-            }
             vec![line]
         }
         AbilityKind::Activated(activated) if activated.is_mana_ability() => {
@@ -1875,23 +1755,16 @@ fn describe_ability_in_zone(
                 } else {
                     line.push_str(": ");
                 }
-                let effects =
+                let effects = {
+                    let _damage_subject =
+                        ironsmith_core::filter_model::SourceDamageSubjectScope::install(subject);
                     super::ast_render::describe_mana_ability_resolution_program(&activated.effects)
                         .unwrap_or_else(|| {
                             super::ast_render::describe_resolution_program(&activated.effects)
-                        });
-                let mut effects = rewrite_damage_phrases_for_permanent_abilities(
-                    &effects,
-                    subject,
-                    rewrite_it_deals,
-                );
-                let flat_costs = activated.mana_cost.as_all().unwrap_or(&[]);
-                effects = rewrite_cost_bound_x_phrases(effects, flat_costs);
-                effects = rewrite_removed_counter_type_surface(effects, flat_costs);
-                effects = rewrite_sacrifice_cost_token_copy_reference(effects, activated);
-                if subject != "This spell" {
-                    effects = replace_this_spell_self_reference(effects, subject);
-                }
+                        })
+                };
+                let mut effects = effects;
+                effects = rewrite_removed_counter_type_surface(effects);
                 // The effect after the cost colon begins its own sentence.
                 line.push_str(&capitalize_first(&effects));
             }
@@ -2000,17 +1873,13 @@ fn describe_ability_in_zone(
                     );
                 } else if !activated.effects.is_empty() {
                     line.push(' ');
-                    let effects =
-                        super::ast_render::describe_resolution_program(&activated.effects);
-                    let mut effects = rewrite_damage_phrases_for_permanent_abilities(
-                        &effects,
-                        subject,
-                        rewrite_it_deals
-                            && !activated_resolution_has_explicit_it_damage_source(activated),
-                    );
-                    let flat_costs = activated.mana_cost.as_all().unwrap_or(&[]);
-                    effects = rewrite_cost_bound_x_phrases(effects, flat_costs);
-                    effects = rewrite_removed_counter_type_surface(effects, flat_costs);
+                    let effects = {
+                        let _damage_subject =
+                            ironsmith_core::filter_model::SourceDamageSubjectScope::install(subject);
+                        super::ast_render::describe_resolution_program(&activated.effects)
+                    };
+                    let mut effects = effects;
+                    effects = rewrite_removed_counter_type_surface(effects);
                     line.push_str(&effects);
                 }
                 if let Some(condition) = activation_condition_without_presentation_label(activated)
@@ -2097,30 +1966,22 @@ fn describe_ability_in_zone(
                 if !line.is_empty() {
                     line.push_str(": ");
                 }
-                let effects = keyword_cost_choice
-                    .and_then(describe_keyword_cost_choice_body)
-                    .unwrap_or_else(|| {
-                        super::ast_render::describe_resolution_program(&activated.effects)
-                    });
-                let mut effects = if graveyard_self_exile_damage_uses_it_subject(ability, activated)
-                    && let Some(rest) = effects.strip_prefix("Deal ")
-                {
-                    format!("It deals {rest}")
-                } else {
-                    rewrite_damage_phrases_for_permanent_abilities(
-                        &effects,
-                        subject,
-                        rewrite_it_deals
-                            && !activated_resolution_has_explicit_it_damage_source(activated),
-                    )
+                // A graveyard ability that exiles its own source names the
+                // exiled card "it" ("Exile this card from your graveyard: It
+                // deals 2 damage ...").
+                let exiled_source_is_it = graveyard_self_exile_damage_uses_it_subject(ability, activated);
+                let damage_subject = if exiled_source_is_it { "it" } else { subject };
+                let effects = {
+                    let _damage_subject =
+                        ironsmith_core::filter_model::SourceDamageSubjectScope::install(damage_subject);
+                    keyword_cost_choice
+                        .and_then(describe_keyword_cost_choice_body)
+                        .unwrap_or_else(|| {
+                            super::ast_render::describe_resolution_program(&activated.effects)
+                        })
                 };
-                let flat_costs = activated.mana_cost.as_all().unwrap_or(&[]);
-                effects = rewrite_cost_bound_x_phrases(effects, flat_costs);
-                effects = rewrite_removed_counter_type_surface(effects, flat_costs);
-                effects = rewrite_sacrifice_cost_token_copy_reference(effects, activated);
-                if subject != "This spell" {
-                    effects = replace_this_spell_self_reference(effects, subject);
-                }
+                let mut effects = effects;
+                effects = rewrite_removed_counter_type_surface(effects);
                 effects = restore_command_zone_origin(effects, ability, activated);
                 // The effect after the cost colon begins its own sentence.
                 line.push_str(&capitalize_first(&effects));
@@ -2554,7 +2415,6 @@ pub(crate) fn normalize_ability_self_reference_surface(line: &str, subject: &str
     } else {
         normalized
     };
-    let normalized = normalize_source_owned_quoted_ability_references(&normalized, subject);
     let normalized = if let Some(source_type) = subject.strip_prefix("this ") {
         let typed_object = with_indefinite_article(source_type);
         normalized
@@ -2577,31 +2437,7 @@ pub(crate) fn normalize_ability_self_reference_surface(line: &str, subject: &str
         "Exile this creature and target creature without flying that's attacking you",
     );
 
-    // A proven inline no-regeneration rider inside the failed-payment branch
-    // is authored as one coordinated instruction. The executable
-    // DestroyNoRegeneration effect deliberately renders the reusable default
-    // as two sentences, so rejoin only this exact conditional surface.
-    if (normalized.contains("If you don't, destroy ")
-        || normalized.contains(", then destroy that creature. It can't be regenerated"))
-        && normalized.ends_with(". It can't be regenerated")
-    {
-        return normalized.replacen(
-            ". It can't be regenerated",
-            " and it can't be regenerated",
-            1,
-        );
-    }
-
-    if line.contains("Sacrifice this permanent when that token leaves the battlefield")
-        && normalized.contains("Sacrifice it when that token leaves the battlefield")
-    {
-        normalized.replace(
-            "Sacrifice it when that token leaves the battlefield",
-            "Sacrifice this permanent when that token leaves the battlefield",
-        )
-    } else {
-        normalized
-    }
+    normalized
 }
 
 /// Source-reference normalization belongs to the ability that owns `line`.
@@ -2631,50 +2467,6 @@ fn replace_ability_source_reference_outside_quotes(input: &str, from: &str, to: 
     output
 }
 
-fn quote_is_granted_to_subject(prefix: &str, subject: &str) -> bool {
-    let prefix = prefix.to_ascii_lowercase();
-    let subject = subject.to_ascii_lowercase();
-    [" gains ", " gain ", " has ", " have "]
-        .iter()
-        .filter_map(|verb| prefix.rfind(verb))
-        .max()
-        .is_some_and(|index| prefix[..index].trim_end().ends_with(&subject))
-}
-
-fn normalize_source_owned_quoted_ability_references(input: &str, subject: &str) -> String {
-    let mut output = String::with_capacity(input.len());
-    let mut remainder = input;
-    let capitalized = capitalize_first(subject);
-
-    while let Some(open) = remainder.find('"') {
-        let before_quote = &remainder[..open];
-        output.push_str(before_quote);
-        let quote_is_source_owned = quote_is_granted_to_subject(&output, subject);
-        output.push('"');
-        let after_open = &remainder[open + 1..];
-        let Some(close) = after_open.find('"') else {
-            output.push_str(after_open);
-            return output;
-        };
-        let quoted = &after_open[..close];
-        if quote_is_source_owned {
-            output.push_str(
-                &quoted
-                    .replace("this source", subject)
-                    .replace("This source", &capitalized)
-                    .replace("this permanent", subject)
-                    .replace("This permanent", &capitalized),
-            );
-        } else {
-            output.push_str(quoted);
-        }
-        output.push('"');
-        remainder = &after_open[close + 1..];
-    }
-    output.push_str(remainder);
-    output
-}
-
 #[cfg(test)]
 #[test]
 fn outer_source_normalization_preserves_nested_granted_ability_identity() {
@@ -2684,18 +2476,6 @@ fn outer_source_normalization_preserves_nested_granted_ability_identity() {
             "this creature",
         ),
         "This creature copies a spell and gains \"At the beginning of the end step, sacrifice this permanent.\"",
-    );
-}
-
-#[cfg(test)]
-#[test]
-fn source_owned_granted_trigger_uses_the_vehicle_subject() {
-    assert_eq!(
-        normalize_ability_self_reference_surface(
-            "Whenever this permanent becomes crewed for the first time each turn, until end of turn, this permanent gains \"Whenever this permanent deals combat damage to a player, draw two cards.\"",
-            "this Vehicle",
-        ),
-        "Whenever this Vehicle becomes crewed for the first time each turn, until end of turn, this Vehicle gains \"Whenever this Vehicle deals combat damage to a player, draw two cards.\"",
     );
 }
 
@@ -2725,7 +2505,14 @@ pub(super) fn normalize_graveyard_source_return_surface(line: &str, ability: &Ab
             );
         }
     }
-    let sole_creature_gate = matches!(
+    normalized
+}
+
+/// "if this card is the only creature card in your graveyard" (Nether
+/// Spirit): the condition names the graveyard the ability returns this card
+/// from.
+fn sole_graveyard_creature_gate(ability: &Ability) -> bool {
+    ability.functional_zones.contains(&Zone::Graveyard) && matches!(
         &ability.kind,
         AbilityKind::Triggered(triggered)
             if matches!(
@@ -2740,150 +2527,7 @@ pub(super) fn normalize_graveyard_source_return_surface(line: &str, ability: &Ab
                         && filter.card_types.as_slice() == [CardType::Creature])
                     && matches!(right.unhinted(), Value::Fixed(1))
             )
-    );
-    if sole_creature_gate {
-        normalized = normalized.replace(
-            "return this card from your graveyard to the battlefield",
-            "return this card to the battlefield",
-        );
-    }
-    normalized
-}
-
-pub(crate) fn rewrite_damage_phrases_for_permanent_abilities(
-    effect_text: &str,
-    subject: &str,
-    rewrite_it_deals: bool,
-) -> String {
-    let capitalized_subject = capitalize_first(subject);
-    let mut out = if let Some(rest) = effect_text.strip_prefix("Deal ") {
-        format!("{subject} deals {rest}")
-    } else if let Some(rest) = effect_text.strip_prefix("deal ") {
-        format!("{subject} deals {rest}")
-    } else if rewrite_it_deals {
-        if let Some(rest) = effect_text.strip_prefix("It deals ") {
-            format!("{subject} deals {rest}")
-        } else if let Some(rest) = effect_text.strip_prefix("it deals ") {
-            format!("{subject} deals {rest}")
-        } else {
-            effect_text.to_string()
-        }
-    } else {
-        effect_text.to_string()
-    };
-    const CONDITIONAL_DEAL_MARKER: &str = "__ironsmith_keep_conditional_deal__";
-    // Spell-resolution text sometimes intentionally keeps an imperative
-    // negative branch. Permanent abilities, however, need their typed source
-    // restored before the later pass contracts this phrase to `Otherwise`.
-    if !subject.to_ascii_lowercase().starts_with("this ") {
-        out = out
-            .replace(
-                "If that doesn't happen, Deal ",
-                &format!("If that doesn't happen, {CONDITIONAL_DEAL_MARKER}"),
-            )
-            .replace(
-                "If that doesn't happen, deal ",
-                &format!("If that doesn't happen, {CONDITIONAL_DEAL_MARKER}"),
-            );
-    }
-    out = out
-        .replace(
-            ". Otherwise, Deal ",
-            &format!(". Otherwise, {capitalized_subject} deals "),
-        )
-        .replace(
-            ". Otherwise, deal ",
-            &format!(". Otherwise, {subject} deals "),
-        )
-        .replace(
-            " Otherwise, Deal ",
-            &format!(" Otherwise, {capitalized_subject} deals "),
-        )
-        .replace(
-            " Otherwise, deal ",
-            &format!(" Otherwise, {subject} deals "),
-        )
-        .replace(
-            " otherwise, Deal ",
-            &format!(" otherwise, {subject} deals "),
-        )
-        .replace(
-            " otherwise, deal ",
-            &format!(" otherwise, {subject} deals "),
-        )
-        .replace(". Then Deal ", &format!(". Then {subject} deals "))
-        .replace(". Then deal ", &format!(". Then {subject} deals "))
-        .replace(". Deal ", &format!(". {capitalized_subject} deals "))
-        .replace(". deal ", &format!(". {subject} deals "))
-        .replace("| Deal ", &format!("| {capitalized_subject} deals "))
-        .replace("| deal ", &format!("| {subject} deals "))
-        .replace(", then Deal ", &format!(", then {subject} deals "))
-        .replace(", then deal ", &format!(", then {subject} deals "))
-        .replace(", Deal ", &format!(", {subject} deals "))
-        .replace(", deal ", &format!(", {subject} deals "))
-        .replace(" and Deal ", &format!(" and {subject} deals "))
-        .replace(" and deal ", &format!(" and {subject} deals "));
-    // "deals X damage to each creature with flying and 1 damage to each blue
-    // creature" (Tropical Storm): a second damage clause joined to the same
-    // subject's damage clause in one sentence does not restate the subject.
-    for repeated_subject in [format!(" and {subject} deals "), " and this deals ".to_string()] {
-    if out.contains(&repeated_subject) {
-        let mut rebuilt = String::with_capacity(out.len());
-        let mut rest = out.as_str();
-        while let Some(at) = rest.find(&repeated_subject) {
-            let before = &rest[..at];
-            let sentence = before.rsplit_once(". ").map_or(before, |(_, tail)| tail);
-            rebuilt.push_str(before);
-            if sentence.contains(" deals ")
-                && sentence.contains(" damage to ")
-                && !sentence.contains(", then ")
-                && rest[at + repeated_subject.len()..]
-                    .split_once(' ')
-                    .is_some_and(|(_, after)| after.starts_with("damage to "))
-            {
-                rebuilt.push_str(" and ");
-            } else {
-                rebuilt.push_str(&repeated_subject);
-            }
-            rest = &rest[at + repeated_subject.len()..];
-        }
-        rebuilt.push_str(rest);
-        out = rebuilt;
-    }
-    }
-    // "it gets +2/+2 until end of turn and deals 2 damage to each opponent"
-    // (The Howling Abomination): one subject governs both predicates.
-    for joined in [
-        " until end of turn and it deals ".to_string(),
-        format!(" until end of turn and {subject} deals "),
-    ] {
-        if let Some(at) = out.find(joined.as_str()) {
-            let before = &out[..at];
-            let sentence = before.rsplit_once(". ").map_or(before, |(_, tail)| tail);
-            let clause = sentence.rsplit_once(", ").map_or(sentence, |(_, tail)| tail);
-            if clause.starts_with("it gets ") && !clause.contains(" and ") {
-                out = format!(
-                    "{before} until end of turn and deals {}",
-                    &out[at + joined.len()..]
-                );
-                break;
-            }
-        }
-    }
-    if rewrite_it_deals {
-        out = out
-            .replace(". It deals ", &format!(". {capitalized_subject} deals "))
-            .replace(". it deals ", &format!(". {subject} deals "));
-    }
-
-    // Common oracle phrasing: "you may have this creature deal ..."
-    out = out.replace("You may Deal ", &format!("You may have {subject} deal "));
-    out = out.replace("you may Deal ", &format!("you may have {subject} deal "));
-    out = out.replace("You may deal ", &format!("You may have {subject} deal "));
-    out = out.replace("you may deal ", &format!("you may have {subject} deal "));
-    out = out.replace(" has this source deal ", &format!(" has {subject} deal "));
-    out = out.replace(CONDITIONAL_DEAL_MARKER, "deal ");
-    out
+    )
 }
 
 pub(super) fn describe_damage_amount_with_revealed_count_where_x(
@@ -3230,12 +2874,6 @@ pub(crate) fn describe_additional_costs(costs: &[crate::costs::Cost]) -> String 
         } else {
             text
         };
-        if text.contains("exile ") {
-            text = text
-                .replace(" cards in your graveyard", " cards from your graveyard")
-                .replace(" card in your graveyard", " card from your graveyard");
-        }
-        text = text.replace("a untapped ", "an untapped ");
         if let Some(rest) = text.strip_prefix("you may Blight ") {
             text = format!("you may blight {rest}");
         }
@@ -3784,10 +3422,7 @@ pub(crate) fn describe_optional_cost_line(cost: &crate::cost::OptionalCost) -> S
     if matches!(cost.kind, OptionalCostKind::Conspire) {
         let reminder_cost = cost_text
             .trim()
-            .trim_end_matches('.')
-            .replacen("Tap ", "tap ", 1)
-            .replace(" that each share", " that share")
-            .replace("this spell", "it");
+            .trim_end_matches('.');
         format!(
             "Conspire (As you cast this spell, you may {reminder_cost}. When you do, copy it and you may choose a new target for the copy.)"
         )
@@ -3961,53 +3596,6 @@ mod activation_condition_surface_tests {
             "Activate only during your turn and only once each turn"
         );
     }
-
-    #[test]
-    fn token_copy_uses_the_exact_tagged_sacrifice_cost_antecedent() {
-        let sacrificed = TagKey::from("sacrifice_cost_0");
-        let sacrifice = crate::costs::Cost::try_effect(
-            Effect::sacrifice(
-                ObjectFilter::default().with_subtype(crate::types::Subtype::Zombie),
-                1,
-            )
-            .tag(sacrificed.clone()),
-        )
-        .expect("tagged sacrifice remains a cost");
-        let copy = Effect::new(crate::effects::CreateTokenCopyEffect::new(
-            ChooseSpec::Tagged(sacrificed),
-            2,
-            PlayerFilter::You,
-        ));
-        let ability = Ability::activated(crate::cost::TotalCost::from_cost(sacrifice), vec![copy]);
-        let AbilityKind::Activated(activated) = &ability.kind else {
-            unreachable!("fixture is activated")
-        };
-
-        assert_eq!(
-            rewrite_sacrifice_cost_token_copy_reference(
-                "Create two tokens that are copies of it".to_string(),
-                activated,
-            ),
-            "Create two tokens that are copies of the sacrificed creature"
-        );
-
-        let unrelated_copy = Effect::new(crate::effects::CreateTokenCopyEffect::new(
-            ChooseSpec::Tagged(TagKey::from("other")),
-            2,
-            PlayerFilter::You,
-        ));
-        let unrelated = Ability::activated(activated.mana_cost.clone(), vec![unrelated_copy]);
-        let AbilityKind::Activated(unrelated) = &unrelated.kind else {
-            unreachable!("fixture is activated")
-        };
-        assert_eq!(
-            rewrite_sacrifice_cost_token_copy_reference(
-                "Create two tokens that are copies of it".to_string(),
-                unrelated,
-            ),
-            "Create two tokens that are copies of it"
-        );
-    }
 }
 
 #[cfg(test)]
@@ -4096,34 +3684,6 @@ mod conditional_source_type_surface_tests {
     }
 }
 
-/// "Whenever an Aura you control becomes attached to a nonland permanent ...
-/// with mana value less than or equal to that Aura's mana value, gain control
-/// of that permanent for as long as that Aura is attached to it." (Eriette):
-/// references to the trigger's attachment participant name its one subtype.
-fn name_trigger_attachment_references(
-    triggered: &crate::ability::TriggeredAbility,
-    line: String,
-) -> String {
-    let Some(trigger) = triggered
-        .trigger
-        .downcast_ref::<crate::triggers::AttachmentChangedTrigger>()
-    else {
-        return line;
-    };
-    let [subtype] = trigger.attachment.subtypes.as_slice() else {
-        return line;
-    };
-    let noun = subtype.to_string();
-    line.replace(
-        "with mana value less than or equal to its mana value",
-        &format!("with mana value less than or equal to that {noun}'s mana value"),
-    )
-    .replace(
-        "for as long as that object is attached to it",
-        &format!("for as long as that {noun} is attached to it"),
-    )
-}
-
 /// The modal activation whose modes are one instruction read once per
 /// keyword chosen as the activation cost (Phyrexian Splicer).
 fn keyword_cost_choice_modes(
@@ -4154,13 +3714,6 @@ fn describe_keyword_cost_choice_body(
     let keyword = choose_mode.cost_choice_keywords.first()?.to_ascii_lowercase();
     let text = describe_effect_list(&first.effects);
     let text = text.trim().trim_end_matches('.');
-    // A leading "Until end of turn," already scopes every clause of the
-    // instruction; the per-effect duration is not restated.
-    let text = match text.strip_prefix("Until end of turn, ") {
-        Some(rest) => format!("Until end of turn, {}", rest.replace(" until end of turn", "")),
-        None => text.to_string(),
-    };
-    let text = text.as_str();
     if text.is_empty() || !text.to_ascii_lowercase().contains(&keyword) {
         return None;
     }

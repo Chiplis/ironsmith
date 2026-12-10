@@ -36,6 +36,7 @@ pub(super) fn encode_text_changed_native_effect(effect: &Effect)
             filter: None, target: Some(model.spec.clone()),
             creature_destroyed_this_way_surface: model.creature_destroyed_this_way_surface,
             definite_noun_rider_surface: model.definite_noun_rider_surface,
+            coordinated_rider_surface: model.coordinated_rider_surface,
         });
     }
     if let Some(model) = effect.downcast_ref::<LoseLifeEffect>() {

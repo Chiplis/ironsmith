@@ -1002,7 +1002,7 @@
             },
             {
               "name": "Hopeless Lanonshee",
-              "executable_text": "Type: Creature — Faerie Artificer\nPower/Toughness: 1/1\nWhen you attain Hopeless Lanonshee, create two 1/1 black Construct artifact creature tokens.\nWhenever a creature dies, each opponent loses 1 life and you gain 1 life.",
+              "executable_text": "Type: Creature — Faerie Artificer\nPower/Toughness: 1/1\nWhen this permanent transforms caused by its attain activated ability you activated, create two 1/1 black Construct artifact creature tokens.\nWhenever a creature dies, each opponent loses 1 life and you gain 1 life.",
               "custom_keyword_identities": [],
               "custom_keyword_payments": [],
               "supplied_card_definitions": [],
@@ -1208,7 +1208,7 @@
             },
             {
               "name": "Unfallen Angel",
-              "executable_text": "Type: Creature — Angel Demon\nPower/Toughness: 4/4\nFlying, vigilance\nWhen you attain Unfallen Angel, target opponent discards a card.",
+              "executable_text": "Type: Creature — Angel Demon\nPower/Toughness: 4/4\nFlying, vigilance\nWhen this permanent transforms caused by its attain activated ability you activated, target opponent discards a card.",
               "custom_keyword_identities": [],
               "custom_keyword_payments": [],
               "supplied_card_definitions": [],

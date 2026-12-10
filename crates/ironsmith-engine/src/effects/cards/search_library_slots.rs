@@ -9,7 +9,6 @@ use crate::effect::EffectOutcome;
 use crate::effects::EffectExecutor;
 use crate::effects::cards::search_overrides::{LibrarySearchRequest, execute_library_search_scope};
 use crate::effects::context::ObjectSelectionProgress;
-use crate::effects::helpers::view_hidden_candidate_objects;
 use crate::effects::{ExecutionContext, ExecutionError};
 use crate::game_state::GameState;
 use crate::ids::ObjectId;
@@ -160,27 +159,11 @@ impl SlotSearch<'_> {
                             ctx.set_tagged_objects(self.progress_tag.clone(), chosen.clone());
                         }
 
-                        // Reopen the accepted selection's presentation on resume.
-                        // This is not another semantic Reveal action.
-                        if self.reveal && !chosen.is_empty() {
-                            let ids = chosen
-                                .iter()
-                                .map(|snapshot| snapshot.object_id)
-                                .collect::<Vec<_>>();
-                            view_hidden_candidate_objects(
-                                game,
-                                ctx,
-                                search_viewer,
-                                &ids,
-                                "Reveal searched card",
-                                true,
-                            );
-                        }
-
                         for (slot_index, slot) in self.slots.iter().enumerate().skip(next_request) {
                             let filter_ctx = ctx.filter_context(game);
                             let already_chosen: HashSet<ObjectId> =
                                 chosen.iter().map(|snapshot| snapshot.object_id).collect();
+                            let searches_library = search.library_access && slot.filter.zone != Some(Zone::Graveyard);
                             let matching_cards: Vec<ObjectId> = game
                                 .player(player_id)
                                 .map(|player| {
@@ -199,13 +182,15 @@ impl SlotSearch<'_> {
                                         .filter(|id| {
                                             game.object(*id).is_some_and(|obj| {
                                                 slot.filter.matches(obj, &filter_ctx, game)
+                                                    || (obj.zone == Zone::Library && game.is_hidden_card_placeholder(*id))
                                             })
                                         })
                                         .collect()
                                 })
                                 .unwrap_or_default();
 
-                            if matching_cards.is_empty() {
+                            let private_choice = searches_library && !search.library_cards.is_empty();
+                            if matching_cards.is_empty() && !private_choice {
                                 next_request = slot_index + 1;
                                 continue;
                             }
@@ -214,13 +199,17 @@ impl SlotSearch<'_> {
                             let has_public_match = matching_cards.iter().any(|id| {
                                 game.object(*id).is_some_and(|obj| !obj.zone.is_hidden())
                             });
-                            let may_decline = slot.optional && !has_public_match;
+                            let may_decline = !has_public_match && (slot.optional
+                                || matching_cards.is_empty()
+                                || (searches_library && slot.filter.has_search_stated_quality()));
+                            // Reveal the group after all its members are chosen.
+                            // An intermediate slot is still a private search.
                             let (mut spec, fallback) = if may_decline {
                                 (
                                     SearchSpec::new(
                                         ctx.source,
                                         matching_cards.clone(),
-                                        self.reveal,
+                                        false,
                                     ),
                                     FallbackStrategy::Decline,
                                 )
@@ -229,11 +218,14 @@ impl SlotSearch<'_> {
                                     SearchSpec::mandatory(
                                         ctx.source,
                                         matching_cards.clone(),
-                                        self.reveal,
+                                        false,
                                     ),
                                     FallbackStrategy::FirstOption,
                                 )
                             };
+                            if searches_library {
+                                spec = spec.with_viewed_cards(search.library_cards.clone());
+                            }
                             if let SlotResult::Choose(choice) = self.result {
                                 let mut slot_choice = choice.clone();
                                 slot_choice.filter = slot.filter.clone();
@@ -275,16 +267,6 @@ impl SlotSearch<'_> {
                                 continue;
                             };
                             chosen.push(snapshot);
-                            if self.reveal {
-                                view_hidden_candidate_objects(
-                                    game,
-                                    ctx,
-                                    search_viewer,
-                                    &[card_id],
-                                    "Reveal searched card",
-                                    true,
-                                );
-                            }
                             ctx.set_tagged_objects(self.progress_tag.clone(), chosen.clone());
                         }
                         // Later entry, replacement and shuffle choices may also suspend.

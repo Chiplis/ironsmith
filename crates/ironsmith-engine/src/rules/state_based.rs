@@ -11,144 +11,61 @@ use crate::object::AttachmentTarget;
 use crate::object::CounterType;
 use crate::snapshot::ObjectSnapshot;
 use crate::static_abilities::StaticAbilityId;
-use crate::targeting::has_protection_from_source;
 use crate::triggers::TriggerQueue;
 use crate::types::{CardType, Subtype, Supertype};
 use crate::zone::Zone;
 use std::collections::{HashMap, HashSet};
 
-fn controlled_existing_attachment_is_preserved_by_protection_grant(
+/// Check each protection on the host independently. A grant can exempt an
+/// existing attachment only from the protection that grant supplies.
+fn protection_removes_attachment(
     game: &GameState,
     view: &crate::derived_view::DerivedGameView<'_>,
-    protected: ObjectId,
+    host: ObjectId,
     attachment: ObjectId,
+    is_aura: bool,
 ) -> bool {
-    let attachment_subtypes = view.calculated_subtypes(attachment);
-    let attachment_is_aura_or_equipment = (view
-        .object_has_card_type(attachment, CardType::Enchantment)
-        && attachment_subtypes.contains(&Subtype::Aura))
-        || (view.object_has_card_type(attachment, CardType::Artifact)
-            && attachment_subtypes.contains(&Subtype::Equipment));
-    if !attachment_is_aura_or_equipment {
-        return false;
-    }
-    let Some(protected_object) = game.object(protected) else {
+    let Some(object) = game.object(attachment) else {
         return false;
     };
-
-    protected_object
-        .attachments
-        .iter()
-        .copied()
-        .any(|grant_source| {
-            if game.controller_of_id(grant_source) != game.controller_of_id(attachment) {
+    crate::targeting::has_applicable_protection(
+        game,
+        host,
+        crate::filter::ObjectSubject::Live(object),
+        view,
+        |effect| {
+            let grant = effect.source();
+            if !game.object(grant).is_some_and(|source| {
+                source.attached_to == Some(AttachmentTarget::Object(host))
+            }) {
                 return false;
             }
-            // CR 702.16p: only Auras and Equipment that were already attached
-            // when the protection began are exempt; later attachments aren't.
-            let attachment_time = |id: ObjectId| {
-                let timestamps = &game.effect_store.continuous_effects;
-                timestamps
-                    .get_attachment_timestamp(id)
-                    .or_else(|| timestamps.get_entry_timestamp(id))
-            };
-            if let (Some(attached), Some(granted)) =
-                (attachment_time(attachment), attachment_time(grant_source))
-                && attached > granted
+            if is_aura
+                && (view.object_has_static_ability_id(grant, StaticAbilityId::ProtectionDoesntRemoveAuras)
+                    || grant == attachment && view.object_has_static_ability_id(grant, StaticAbilityId::ProtectionDoesntRemoveThisAura))
+            {
+                return true;
+            }
+            let effects = &game.effect_store.continuous_effects;
+            if (!is_aura && !view.calculated_subtypes(attachment).contains(&Subtype::Equipment))
+                || game.controller_of_id(grant) != game.controller_of_id(attachment)
+                || effects.attachment_moment(attachment) > effects.attachment_moment(grant)
             {
                 return false;
             }
-            let Some(source) = game.object(grant_source) else {
-                return false;
-            };
-            source.abilities.iter().any(|ability| {
-                let crate::ability::AbilityKind::Static(static_ability) = &ability.kind else {
-                    return false;
-                };
-                let Some(model) = static_ability.compiled_model() else {
-                    return false;
-                };
-                let ironsmith_core::StaticAbilityPayload::AttachedAbilityGrant(grant) =
-                    &model.payload
-                else {
-                    return false;
-                };
-                if !grant.protection_does_not_remove_controlled_attachments {
-                    return false;
-                }
-                let ironsmith_core::AbilityKind::Static(granted) = &grant.ability.kind else {
-                    return false;
-                };
-                if !matches!(
-                    &granted.payload,
-                    ironsmith_core::StaticAbilityPayload::Protection(
-                        ironsmith_core::ProtectionFrom::ChosenColor
-                    )
-                ) {
-                    return false;
-                }
-                game.chosen_color(grant_source)
-                    .is_some_and(|color| view.object_colors(attachment).contains(color))
+            // The engine may already have bound "chosen color" to a specific
+            // color. The originating ability identifies this grant either way.
+            view.static_abilities_rc(grant).is_some_and(|abilities| {
+                abilities.iter().any(|ability| {
+                    Some(ability.instance_id()) == effect.static_ability()
+                        && ability.compiled_model().is_some_and(|model| matches!(
+                            &model.payload,
+                            ironsmith_core::StaticAbilityPayload::AttachedAbilityGrant(grant)
+                                if grant.protection_does_not_remove_controlled_attachments
+                        ))
+                })
             })
-        })
-}
-
-/// CR 702.16n: an Aura that grants protection and says "this effect doesn't
-/// remove this Aura" (or "... doesn't remove Auras") isn't put into its
-/// owner's graveyard because of the protection *that Aura grants*. The
-/// exemption doesn't cover the same protection from another source (White
-/// Ward still falls off if protection from white also comes from Mother of
-/// Runes), so the protected permanent's characteristics are recomputed
-/// without the continuous effects of the exempting Auras and the Aura stays
-/// only if none of the remaining protection covers it.
-fn aura_is_preserved_by_protection_grant(
-    game: &GameState,
-    view: &crate::derived_view::DerivedGameView<'_>,
-    protected: ObjectId,
-    aura: ObjectId,
-) -> bool {
-    let has_retention = |object: ObjectId, id: StaticAbilityId| {
-        view.static_abilities_rc(object)
-            .is_some_and(|abilities| abilities.iter().any(|ability| ability.id() == id))
-    };
-    let Some(protected_object) = game.object(protected) else {
-        return false;
-    };
-    // The sources whose protection doesn't remove this Aura: the Aura itself
-    // ("this Aura"), and any Aura on the permanent that doesn't remove Auras.
-    let mut exempting_sources = Vec::new();
-    if has_retention(aura, StaticAbilityId::ProtectionDoesntRemoveThisAura) {
-        exempting_sources.push(aura);
-    }
-    for &attachment in &protected_object.attachments {
-        if game
-            .object(attachment)
-            .is_some_and(|object| object.attached_to == Some(AttachmentTarget::Object(protected)))
-            && has_retention(attachment, StaticAbilityId::ProtectionDoesntRemoveAuras)
-            && !exempting_sources.contains(&attachment)
-        {
-            exempting_sources.push(attachment);
-        }
-    }
-    if exempting_sources.is_empty() {
-        return false;
-    }
-    let effects = game
-        .all_continuous_effects_arc()
-        .iter()
-        .filter(|effect| !exempting_sources.contains(&effect.source))
-        .cloned()
-        .collect::<Vec<_>>();
-    let Some(without_exempt) = game.calculated_characteristics_with_effects(protected, &effects)
-    else {
-        return false;
-    };
-    !crate::targeting::protection_among_abilities_from_source(
-        game,
-        protected,
-        aura,
-        &without_exempt.static_abilities,
-        view,
+        },
     )
 }
 
@@ -1527,19 +1444,7 @@ fn check_permanent_sbas_for_ids(
                     || matches!(
                         attached_target,
                         AttachmentTarget::Object(attached_id)
-                            if has_protection_from_source(game, attached_id, obj_id)
-                                && !controlled_existing_attachment_is_preserved_by_protection_grant(
-                                    game,
-                                    view,
-                                    attached_id,
-                                    obj_id,
-                                )
-                                && !aura_is_preserved_by_protection_grant(
-                                    game,
-                                    view,
-                                    attached_id,
-                                    obj_id,
-                                )
+                            if protection_removes_attachment(game, view, attached_id, obj_id, true)
                     )
                 {
                     if obj.is_bestow_overlay_active() {
@@ -1557,13 +1462,7 @@ fn check_permanent_sbas_for_ids(
                     && matches!(
                         attached_target,
                         AttachmentTarget::Object(attached_id)
-                            if has_protection_from_source(game, attached_id, obj_id)
-                                && !controlled_existing_attachment_is_preserved_by_protection_grant(
-                                    game,
-                                    view,
-                                    attached_id,
-                                    obj_id,
-                                )
+                            if protection_removes_attachment(game, view, attached_id, obj_id, false)
                     );
                 if !attachment_can_attach_to_target(game, obj_id, attached_target)
                     || protection_makes_attachment_illegal
@@ -1990,9 +1889,6 @@ fn check_legend_rule_with_view(
         if game.is_phased_out(obj_id) {
             continue;
         }
-        if view.object_has_static_ability_id(obj_id, StaticAbilityId::LegendRuleDoesntApply) {
-            return;
-        }
         let Some(object) = game.object(obj_id) else {
             continue;
         };
@@ -2002,7 +1898,8 @@ fn check_legend_rule_with_view(
                 ability.is_active(game, obj_id)
                     && matches!(
                         ability.id(),
-                        StaticAbilityId::LegendRuleDoesntApplyToController
+                        StaticAbilityId::LegendRuleDoesntApply
+                            | StaticAbilityId::LegendRuleDoesntApplyToController
                             | StaticAbilityId::LegendRuleDoesntApplyToControllerTokens
                             | StaticAbilityId::LegendRuleDoesntApplyToMatching
                     )
@@ -2018,7 +1915,7 @@ fn check_legend_rule_with_view(
                 // A cross-controller exemption covers every controller's
                 // group; the others cover only the source controller's.
                 let any_controller =
-                    ability.id() == StaticAbilityId::LegendRuleDoesntApplyToMatching;
+                    matches!(ability.id(), StaticAbilityId::LegendRuleDoesntApply | StaticAbilityId::LegendRuleDoesntApplyToMatching);
                 controller_exemptions.push((
                     controller,
                     obj_id,
@@ -2057,6 +1954,7 @@ fn check_legend_rule_with_view(
             .iter()
             .any(|(controller, source, filter, any_controller)| {
                 (*any_controller || *controller == chars.controller)
+                    && game.object_is_within_range(*controller, obj_id, Some(*source))
                     && game.object(obj_id).is_some_and(|candidate| {
                         filter.matches(
                             candidate,
@@ -2357,6 +2255,10 @@ fn prepare_and_apply_state_based_actions(
             .collect()
     };
 
+    // All decisions about whether these permanents can be destroyed use the
+    // same pre-SBA battlefield, even if another dying permanent removes or
+    // grants indestructible (CR 704.3).
+    let before_destruction = (!damage_destroyed_object_ids.is_empty()).then(|| game.clone());
     let mut any_applied = !legend_plans.is_empty();
     let mut processed_player_losses = HashSet::new();
     // CR 704.3 / 800.4a: every SBA of one check happens at once, and a losing
@@ -2538,6 +2440,7 @@ fn prepare_and_apply_state_based_actions(
                 action,
                 &pre_captured_snapshots,
                 &damage_destroyed_object_ids,
+                before_destruction.as_ref(),
                 &simultaneous_zone_changes,
                 decision_maker,
                 &mut prepared_zones,
@@ -3026,6 +2929,7 @@ fn apply_single_sba_with_snapshots(
     action: StateBasedAction,
     pre_captured_snapshots: &std::collections::HashMap<ObjectId, ObjectSnapshot>,
     damage_destroyed_object_ids: &HashSet<ObjectId>,
+    before_destruction: Option<&GameState>,
     simultaneous_zone_changes: &HashMap<ObjectId, Zone>,
     decision_maker: &mut dyn crate::decision::DecisionMaker,
     prepared_zones: &mut SbaPreparedZones,
@@ -3052,12 +2956,13 @@ fn apply_single_sba_with_snapshots(
                 let mut ctx =
                     crate::effects::ExecutionContext::new(obj_id, controller, decision_maker)
                         .with_cause(crate::events::cause::EventCause::from_sba());
-                if let Some(receipt) = crate::events::processing::process_destroy_scoped(
+                if let Some(receipt) = crate::events::processing::process_destroy_scoped_with_batch(
                     game,
                     obj_id,
                     None,
                     &mut ctx,
                     pre_captured_snapshots.get(&obj_id).cloned(),
+                    before_destruction,
                 )? {
                     destroy_receipts.push(receipt);
                 }

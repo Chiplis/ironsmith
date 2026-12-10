@@ -1,7 +1,9 @@
 //! Move to zone effect implementation.
 
 use crate::combat_state::AttackTarget;
-use crate::decisions::context::{OrderContext, SelectOptionsContext, SelectableOption};
+#[cfg(test)]
+use crate::decisions::context::OrderContext;
+use crate::decisions::context::{ SelectOptionsContext, SelectableOption};
 use crate::effect::EffectOutcome;
 use crate::effects::helpers::resolve_player_filter;
 use crate::effects::{CostExecutableEffect, CostValidationError, EffectExecutor};
@@ -30,30 +32,14 @@ pub type LibraryPlacementOrder = ironsmith_core::LibraryPlacementOrder;
 pub type MoveToZoneAttackTargetMode = ironsmith_core::MoveToZoneAttackTargetMode;
 pub type MoveToZoneEffect = ironsmith_core::MoveToZoneEffect<crate::continuous::Modification>;
 
-fn normalize_order_response(
-    response: Vec<crate::ids::ObjectId>,
-    original: &[crate::ids::ObjectId],
-) -> Vec<crate::ids::ObjectId> {
-    let mut remaining = original.to_vec();
-    let mut ordered = Vec::with_capacity(original.len());
-    for object_id in response {
-        if let Some(position) = remaining
-            .iter()
-            .position(|candidate| *candidate == object_id)
-        {
-            ordered.push(remaining.remove(position));
-        }
-    }
-    ordered.extend(remaining);
-    ordered
-}
-
 fn order_library_move_objects(
     game: &GameState,
     ctx: &mut ExecutionContext,
     object_ids: Vec<crate::ids::ObjectId>,
     order: &LibraryPlacementOrder,
     to_top: bool,
+    topmost_first: bool,
+    visibility: &std::collections::HashMap<crate::ids::ObjectId, &super::LibraryArrivalVisibility>,
 ) -> Result<Vec<crate::ids::ObjectId>, ExecutionError> {
     if object_ids.len() <= 1 {
         return Ok(object_ids);
@@ -80,6 +66,8 @@ fn order_library_move_objects(
                     owned,
                     &LibraryPlacementOrder::ChosenBy(crate::target::PlayerFilter::Specific(owner)),
                     to_top,
+                    topmost_first,
+                    visibility,
                 )?);
                 if ctx.decision_maker.awaiting_choice() {
                     return Ok(Vec::new());
@@ -96,29 +84,16 @@ fn order_library_move_objects(
             let chooser =
                 crate::effects::helpers::resolve_player_filter_as_chooser(game, player, ctx)?;
             let position = if to_top { "top" } else { "bottom" };
-            let edge = if to_top { "topmost" } else { "bottom-most" };
-            let items = object_ids
-                .iter()
-                .map(|object_id| {
-                    let name = game
-                        .object(*object_id)
-                        .map(|object| object.name.to_string())
-                        .unwrap_or_else(|| "Unknown".to_string());
-                    (*object_id, name)
-                })
-                .collect();
-            let order_ctx = OrderContext::new(
-                chooser,
-                Some(ctx.source),
-                format!(
-                    "Order the selected cards for the {position} of the library. The first option becomes the {edge} card."
-                ),
-                items,
+            let edge = if to_top || topmost_first { "topmost" } else { "bottom-most" };
+            let mut ordered = crate::effects::cards::order_library_cards_with_hidden_labels(
+                game, ctx, chooser,
+                &format!("Order the selected cards for the {position} of the library. The first option becomes the {edge} card."),
+                &object_ids, |id| visibility.get(&id).and_then(|v| v.hidden_label_for(chooser)),
             );
-            Ok(normalize_order_response(
-                ctx.decision_maker.decide_order(game, &order_ctx),
-                &object_ids,
-            ))
+            if !to_top && topmost_first {
+                ordered.reverse(); // apply_library_placement_order consumes bottommost first.
+            }
+            Ok(ordered)
         }
     }
 }
@@ -1149,12 +1124,21 @@ impl SharedLookbackExecute for MoveToZoneEffect {
                 ).with_execution_fact(crate::effect::ExecutionFact::OriginalZoneMoveObjects(Vec::new())))
             };
         }
-        let orders_library = self.zone == Zone::Library && self.library_order.is_some();
+        // CR 401.4 supplies the owner choice even when the printed instruction
+        // does not mention ordering. Only cards that actually arrive participate.
+        let owner_orders = matches!(self.library_order, None | Some(LibraryPlacementOrder::Owners));
+        let orders_library = self.zone == Zone::Library;
         if let Some(order) = self.library_order.as_ref()
+            && !owner_orders
             && prepared.is_none()
             && self.zone == Zone::Library
         {
-            object_ids = order_library_move_objects(game, ctx, object_ids, order, self.to_top)?;
+            let before: std::collections::HashMap<_, _> = object_ids.iter().filter_map(|&id| {
+                let snapshot = ObjectSnapshot::from_object_id(game, id)?;
+                Some((id, super::LibraryArrivalVisibility::capture(game, &snapshot)))
+            }).collect();
+            let visibility = before.iter().map(|(&id, entry)| (id, entry)).collect();
+            object_ids = order_library_move_objects(game, ctx, object_ids, order, self.to_top, false, &visibility)?;
             if ctx.decision_maker.awaiting_choice() {
                 return Ok(EffectOutcome::count(0));
             }
@@ -1255,6 +1239,11 @@ impl SharedLookbackExecute for MoveToZoneEffect {
                 })
                 .collect::<Result<std::collections::HashMap<_, _>, ExecutionError>>()?,
         };
+        let original_visibility: std::collections::HashMap<_, _> = if orders_library {
+            original_snapshots.iter().map(|(&id, snapshot)| {
+                (id, super::LibraryArrivalVisibility::capture(game, snapshot))
+            }).collect()
+        } else { Default::default() };
         let destinations = if let Some(prepared) = &prepared {
             prepared.destinations.clone()
         } else {
@@ -1559,7 +1548,7 @@ impl SharedLookbackExecute for MoveToZoneEffect {
                                         object_id,
                                         change.new_object_ids.clone(),
                                     );
-                                    if orders_library && change.final_zone == Zone::Library {
+                                    if orders_library && !owner_orders && change.final_zone == Zone::Library {
                                         ordered_library_results
                                             .extend(change.new_object_ids.iter().copied());
                                     }
@@ -1682,13 +1671,15 @@ impl SharedLookbackExecute for MoveToZoneEffect {
                                 }
                             }
                             if final_zone == Zone::Library && from_zone == Zone::Battlefield {
-                                maybe_prompt_for_split_result_order(
-                                    game,
-                                    &mut ctx.decision_maker,
-                                    final_zone,
-                                    &ctx.cause,
-                                    &mut result,
-                                );
+                                if !orders_library || !owner_orders {
+                                    maybe_prompt_for_split_result_order(
+                                        game,
+                                        &mut ctx.decision_maker,
+                                        final_zone,
+                                        &ctx.cause,
+                                        &mut result,
+                                    );
+                                }
                                 if ctx.decision_maker.awaiting_choice() {
                                     return Ok(());
                                 }
@@ -1728,7 +1719,7 @@ impl SharedLookbackExecute for MoveToZoneEffect {
                                 object_id,
                                 result.new_object_ids.clone(),
                             );
-                            if orders_library && result.final_zone == Zone::Library {
+                            if orders_library && !owner_orders && result.final_zone == Zone::Library {
                                 ordered_library_results
                                     .extend(result.new_object_ids.iter().copied());
                             }
@@ -1927,6 +1918,43 @@ impl SharedLookbackExecute for MoveToZoneEffect {
             }
         }
 
+        let mut arrival_visibility = std::collections::HashMap::new();
+        for (id, receipt) in &zone_receipts {
+            if let Some(visibility) = original_visibility.get(id) {
+                arrival_visibility.insert(*id, visibility);
+                if let EventOutcome::Proceed(result) = &receipt.original {
+                    for new_id in &result.new_object_ids {
+                        arrival_visibility.insert(*new_id, visibility);
+                    }
+                }
+            }
+        }
+        if owner_orders && orders_library {
+            ordered_library_results.retain(|id| game.object(*id).is_some_and(|o| {
+                o.zone == Zone::Library && o.kind == crate::object::ObjectKind::Card
+            }));
+            ordered_library_results = order_library_move_objects(
+                game, ctx, ordered_library_results, &LibraryPlacementOrder::Owners, self.to_top,
+                self.library_order.is_none(), &arrival_visibility,
+            )?;
+            if ctx.decision_maker.awaiting_choice() {
+                crate::effects::helpers::end_simultaneous_zone_change_lookback(game, pinned_lookback);
+                game.close_simultaneous_action(opened_batch);
+                return Ok(EffectOutcome::count(0));
+            }
+        }
+        if !ordered_library_results.is_empty() {
+            apply_library_placement_order(game, &ordered_library_results, self.to_top);
+        }
+
+        if owner_orders && orders_library {
+            for (id, receipt) in &mut zone_receipts {
+                if let EventOutcome::Proceed(result) = &mut receipt.original {
+                    super::record_library_component_order(game, *id, result, &mut moved_ids);
+                }
+            }
+        }
+
         if (moves_source || self.transfer_exiled_with_source_links)
             && let Some(new_source_id) = moved_ids.first().copied()
         {
@@ -1947,10 +1975,6 @@ impl SharedLookbackExecute for MoveToZoneEffect {
         if let Some(snapshot) = moved_source_lki {
             ctx.refresh_source_snapshot(snapshot);
         }
-        if !ordered_library_results.is_empty() {
-            apply_library_placement_order(game, &ordered_library_results, self.to_top);
-        }
-
         if self.zone == Zone::Library {
             let chooser = match &self.library_order {
                 Some(LibraryPlacementOrder::ChosenBy(filter)) =>
@@ -1959,23 +1983,21 @@ impl SharedLookbackExecute for MoveToZoneEffect {
             };
             let mut arrivals = std::collections::BTreeMap::<PlayerId, Vec<_>>::new();
             for id in moved_ids.iter().chain(&ordered_library_results) {
-                if let Some(object) = game.object(*id).filter(|o| o.zone == Zone::Library) {
+                if let Some(object) = game.object(*id).filter(|o| {
+                    o.zone == Zone::Library && o.kind == crate::object::ObjectKind::Card
+                }) {
                     let group = arrivals.entry(object.owner).or_default();
                     if !group.contains(id) { group.push(*id); }
                 }
             }
             for (owner, ids) in arrivals {
-                let sources: Vec<_> = original_snapshots.values().filter(|s| s.owner == owner).collect();
-                let public = !sources.is_empty() && sources.iter().all(|s| !s.zone.is_hidden() && !s.face_down);
-                let from_own_hand = sources.iter().all(|s| s.zone == Zone::Hand);
-                let orderer = chooser.or(matches!(self.library_order, Some(LibraryPlacementOrder::Owners)).then_some(owner));
+                let orderer = chooser.or((owner_orders && ids.len() > 1).then_some(owner));
                 for viewer in game.players.iter().map(|p| p.id).collect::<Vec<_>>() {
-                    let chose = orderer == Some(viewer);
-                    if public || chose || (viewer == owner && from_own_hand) {
-                        let unordered = matches!(self.library_order, Some(LibraryPlacementOrder::Random))
-                            || (orderer.is_some() && !chose);
-                        game.remember_library_group(viewer, owner, &ids, unordered);
-                    }
+                    let unordered = matches!(self.library_order, Some(LibraryPlacementOrder::Random))
+                        || orderer.is_some_and(|player| player != viewer);
+                    let known = ids.iter().copied().filter(|id|
+                        arrival_visibility.get(id).is_some_and(|v| v.viewers.contains(&viewer))).collect::<Vec<_>>();
+                    game.remember_known_library_group(viewer, owner, &ids, &known, unordered);
                 }
             }
         }

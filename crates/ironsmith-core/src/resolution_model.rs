@@ -127,6 +127,12 @@ pub struct SelfReplacementBranch<E> {
     /// it semantically replaces the effects in the preceding segment.
     /// Presentation only; resolution behavior is unchanged.
     pub starts_new_source_line: bool,
+    /// The replacement repeats the default's duration before "instead":
+    /// "It gets -4/-0 until end of turn instead if ..." (Take the Fall), as
+    /// opposed to "That creature gets -4/-4 instead if ..." (Festering Newt).
+    /// Presentation only; the duration itself lives on the effects.
+    #[cfg_attr(feature = "serde", serde(default, skip_serializing_if = "is_false"))]
+    pub repeated_duration_surface: bool,
 }
 
 fn is_false(value: &bool) -> bool { !*value }
@@ -473,6 +479,7 @@ impl<E> SelfReplacementBranch<E> {
             condition_after_replacement: self.condition_after_replacement,
             leading_instead_surface: self.leading_instead_surface,
             starts_new_source_line: self.starts_new_source_line,
+            repeated_duration_surface: self.repeated_duration_surface,
         })
     }
 }
@@ -503,6 +510,7 @@ impl<E> SelfReplacementBranch<E> {
             condition_after_replacement: false,
             leading_instead_surface: false,
             starts_new_source_line: false,
+            repeated_duration_surface: false,
         }
     }
 
@@ -516,6 +524,11 @@ impl<E> SelfReplacementBranch<E> {
 
     pub fn with_leading_instead_surface(mut self, leading_instead_surface: bool) -> Self {
         self.leading_instead_surface = leading_instead_surface;
+        self
+    }
+
+    pub fn with_repeated_duration_surface(mut self, repeated_duration_surface: bool) -> Self {
+        self.repeated_duration_surface = repeated_duration_surface;
         self
     }
 
