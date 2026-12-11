@@ -143,7 +143,7 @@ use super::grammar::abilities::{
     is_effect_discard_to_library_replacement_line_lexed,
     is_enchanted_land_is_chosen_type_line_lexed,
     is_if_source_you_control_with_mana_value_double_instead_marker_line_lexed,
-    is_krrik_black_mana_life_payment_line_lexed,
+    parse_mana_life_payment_line_lexed,
     is_lands_dont_untap_during_their_controllers_untap_steps_line_lexed,
     is_lethal_damage_to_creatures_you_control_uses_power_line_lexed,
     is_mana_group_slash_marker_line_lexed, is_may_assign_damage_as_unblocked_line_lexed,

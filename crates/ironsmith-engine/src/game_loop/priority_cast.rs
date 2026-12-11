@@ -5380,12 +5380,12 @@ pub(super) fn spell_mana_payment_request(
         locked_cost,
     )
     .with_spend_policy(spend_policy);
-    request.allow_black_life = crate::decision::mana_cost_has_black_symbol(&request.cost)
-        && game.player_can_pay_black_with_life_for_reason(
-            pending.caster,
-            Some(pending.spell_id),
-            crate::costs::PaymentReason::CastSpell,
-        );
+    request.life_payments = game.player_mana_life_payments_for_cost(
+        pending.caster,
+        Some(pending.spell_id),
+        crate::costs::PaymentReason::CastSpell,
+        &request.cost,
+    );
     if let Some(existing) = pending.pending_mana_payment.as_ref() {
         request.preferences = existing.request.preferences.clone();
     }
@@ -5610,12 +5610,12 @@ pub(super) fn activation_mana_payment_request(
         locked_cost,
     )
     .with_spend_policy(spend_policy);
-    request.allow_black_life = crate::decision::mana_cost_has_black_symbol(&request.cost)
-        && game.player_can_pay_black_with_life_for_reason(
-            pending.activator,
-            Some(pending.source),
-            pending.payment_reason,
-        );
+    request.life_payments = game.player_mana_life_payments_for_cost(
+        pending.activator,
+        Some(pending.source),
+        pending.payment_reason,
+        &request.cost,
+    );
     if let Some(existing) = pending.pending_mana_payment.as_ref() {
         request.preferences = existing.request.preferences.clone();
     }

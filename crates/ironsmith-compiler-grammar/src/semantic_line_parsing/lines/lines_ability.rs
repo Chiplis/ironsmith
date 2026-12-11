@@ -235,14 +235,13 @@ pub(super) fn parse_static_line_impl(
         );
     }
     let special_shape = semantic_grammar::parse_static_special_line_tokens(parse_tokens);
-    if matches!(
-        special_shape,
-        Some(semantic_grammar::StaticSpecialLineShape::BlackManaMayBePaidWithLife)
-    ) {
+    if let Some(semantic_grammar::StaticSpecialLineShape::ManaMayBePaidWithLife { symbol, life }) =
+        special_shape
+    {
         // An exact whole-line shape.
         crate::word_claims::claim_tokens(parse_tokens);
         return wrap_chosen_option_static_chunk(
-            LineAst::StaticAbility(StaticAbility::krrik_black_mana_may_be_paid_with_life().into()),
+            LineAst::StaticAbility(StaticAbility::mana_may_be_paid_with_life(symbol, life).into()),
             chosen_option,
         );
     }

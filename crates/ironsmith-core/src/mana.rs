@@ -4,6 +4,8 @@ use crate::color::{Color, ColorSet};
 mod x_payment;
 mod payment_budget;
 pub use payment_budget::ManaPaymentBudget;
+mod life_payments;
+pub use life_payments::ManaLifePayments;
 mod waterbend;
 pub use waterbend::{WaterbendCapacity, WaterbendObligation, WaterbendPaymentScope, TapPaymentMethod};
 pub use x_payment::{XPaymentScope, XManaAllocation, ActualManaAllocation};

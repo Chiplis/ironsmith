@@ -621,7 +621,7 @@ pub(crate) fn mana_cost_is_obviously_unpayable(
     potential: &crate::player::ManaPool,
     cost: &crate::mana::ManaCost,
     allow_any_color: bool,
-    allow_black_life: bool,
+    life_payments: crate::mana::ManaLifePayments,
 ) -> bool {
     use crate::mana::ManaSymbol;
 
@@ -640,8 +640,8 @@ pub(crate) fn mana_cost_is_obviously_unpayable(
         for symbol in pip {
             let mana_needed = match symbol {
                 ManaSymbol::Life(_) => Some(0),
-                // K'rrik: each {B} may be paid with 2 life instead of mana.
-                ManaSymbol::Black if allow_black_life => Some(0),
+                // K'rrik: a life-payable symbol may be paid with life instead.
+                symbol if life_payments.life_for(*symbol).is_some() => Some(0),
                 ManaSymbol::White
                 | ManaSymbol::Blue
                 | ManaSymbol::Black
@@ -665,11 +665,11 @@ pub(crate) fn mana_cost_is_obviously_unpayable(
             minimum_total = minimum_total.saturating_add(minimum_for_pip.unwrap_or(0));
         }
 
-        if pip.len() == 1 {
+        if pip.len() == 1 && life_payments.life_for(pip[0]).is_none() {
             match pip[0] {
                 ManaSymbol::White => required_white += 1,
                 ManaSymbol::Blue => required_blue += 1,
-                ManaSymbol::Black if !allow_black_life => required_black += 1,
+                ManaSymbol::Black => required_black += 1,
                 ManaSymbol::Red => required_red += 1,
                 ManaSymbol::Green => required_green += 1,
                 ManaSymbol::Colorless => required_colorless += 1,

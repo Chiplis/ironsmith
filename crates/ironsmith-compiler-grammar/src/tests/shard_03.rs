@@ -1187,26 +1187,39 @@ pub(super) fn rewrite_cast_restriction_keeps_multiword_no_permanents_named_card_
 
 #[test]
 pub(super) fn rewrite_grammar_krrik_life_payment_probe_matches_static_line() {
-    let tokens = lex_line(
-        "For each {B} in a cost, you may pay 2 life rather than pay that mana.",
-        0,
-    )
-    .expect("rewrite lexer should classify Krrik static line");
+    use crate::mana::ManaSymbol;
+    for (line, symbol, life) in [
+        ("For each {B} in a cost, you may pay 2 life rather than pay that mana.", ManaSymbol::Black, 2),
+        ("For each {R} in a cost, you may pay 3 life rather than pay that mana.", ManaSymbol::Red, 3),
+        ("For each {C} in a cost, you may pay 1 life rather than pay that mana.", ManaSymbol::Colorless, 1),
+    ] {
+        let tokens = lex_line(line, 0).expect("rewrite lexer should classify the life-payment line");
 
-    assert!(
-        super::super::grammar::abilities::is_krrik_black_mana_life_payment_line_lexed(&tokens),
-        "grammar-owned Krrik probe should match the static line"
+        assert_eq!(
+            super::super::grammar::abilities::parse_mana_life_payment_line_lexed(&tokens),
+            Some((symbol, life)),
+            "grammar-owned probe should read the symbol and life price of {line}"
+        );
+
+        let parsed = super::super::keyword_static::parse_static_ability_ast_line_lexed(&tokens)
+            .expect("life-payment static line should parse")
+            .expect("life-payment static line should produce abilities");
+
+        assert!(matches!(
+            parsed.as_slice(),
+            [crate::cards::builders::StaticAbilityAst::Static(ability)]
+                if ability.id() == crate::static_abilities::StaticAbilityId::ManaMayBePaidWithLife
+                    && ability.mana_life_payment() == Some((symbol, life))
+        ));
+    }
+
+    let generic = lex_line("For each {2} in a cost, you may pay 2 life rather than pay that mana.", 0)
+        .expect("generic line should lex");
+    assert_eq!(
+        super::super::grammar::abilities::parse_mana_life_payment_line_lexed(&generic),
+        None,
+        "generic mana has no per-symbol life alternative"
     );
-
-    let parsed = super::super::keyword_static::parse_static_ability_ast_line_lexed(&tokens)
-        .expect("Krrik static line should parse")
-        .expect("Krrik static line should produce abilities");
-
-    assert!(matches!(
-        parsed.as_slice(),
-        [crate::cards::builders::StaticAbilityAst::Static(ability)]
-            if ability.id() == crate::static_abilities::StaticAbilityId::BlackManaMayBePaidWithLife
-    ));
 }
 
 #[test]

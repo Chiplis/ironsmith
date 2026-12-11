@@ -250,9 +250,6 @@ impl StaticAbility {
             Some(StaticAbilityId::LethalDamageToCreaturesYouControlUsesPower) => {
                 Self::lethal_damage_to_creatures_you_control_uses_power()
             }
-            Some(StaticAbilityId::BlackManaMayBePaidWithLife) => {
-                Self::krrik_black_mana_may_be_paid_with_life()
-            }
             Some(StaticAbilityId::CantPayLifeOrSacrificeNonlandForCastOrActivate) => {
                 Self::cant_pay_life_or_sacrifice_nonland_for_cast_or_activate()
             }

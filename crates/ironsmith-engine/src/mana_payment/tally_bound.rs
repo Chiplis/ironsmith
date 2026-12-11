@@ -324,7 +324,7 @@ fn rules_out_payment_inner(
 ) -> Option<bool> {
     LAST_BAIL.with(|last| last.set(""));
     if request.spend_policy != crate::player::ManaSpendPolicy::default()
-        || request.allow_black_life
+        || !request.life_payments.is_empty()
         || !request.cost.spending_restrictions().is_empty()
     {
         return bail("site1");

@@ -483,20 +483,34 @@ impl StaticAbilityKind for CascadeLandDrop {
 }
 
 /// "For each {B} in a cost, you may pay 2 life rather than pay that mana."
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct BlackManaMayBePaidWithLife;
+/// (K'rrik, Son of Yawgmoth), for any one colored or colorless symbol.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ManaMayBePaidWithLife {
+    symbol: crate::mana::ManaSymbol,
+    life: u8,
+}
 
-impl StaticAbilityKind for BlackManaMayBePaidWithLife {
+impl ManaMayBePaidWithLife {
+    pub fn new(symbol: crate::mana::ManaSymbol, life: u8) -> Self {
+        Self { symbol, life }
+    }
+}
+
+impl StaticAbilityKind for ManaMayBePaidWithLife {
     fn id(&self) -> StaticAbilityId {
-        StaticAbilityId::BlackManaMayBePaidWithLife
+        StaticAbilityId::ManaMayBePaidWithLife
     }
 
     fn display(&self) -> String {
-        "For each {B} in a cost, you may pay 2 life rather than pay that mana".to_string()
+        format!(
+            "For each {} in a cost, you may pay {} life rather than pay that mana",
+            crate::mana::ManaCost::from_symbols(vec![self.symbol]).to_oracle(),
+            self.life
+        )
     }
 
-    fn black_mana_may_be_paid_with_life(&self) -> bool {
-        true
+    fn mana_life_payment(&self) -> Option<(crate::mana::ManaSymbol, u8)> {
+        Some((self.symbol, self.life))
     }
 }
 

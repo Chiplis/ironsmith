@@ -108,7 +108,7 @@ fn i006_available_mana_sources_require_a_snow_source_for_snow_pips() {
         0,
         crate::costs::PaymentReason::CastSpell,
         &policy,
-        false,
+        crate::mana::ManaLifePayments::NONE,
         &view,
     ));
     assert!(!view.can_potentially_pay_with_reason(
@@ -135,7 +135,7 @@ fn i006_available_mana_sources_require_a_snow_source_for_snow_pips() {
         0,
         crate::costs::PaymentReason::CastSpell,
         &policy,
-        false,
+        crate::mana::ManaLifePayments::NONE,
         &view,
     ));
     assert!(view.can_potentially_pay_with_reason(
@@ -148,16 +148,19 @@ fn i006_available_mana_sources_require_a_snow_source_for_snow_pips() {
 }
 
 #[test]
-fn black_life_permission_scan_is_needed_only_for_costs_with_a_black_symbol() {
+fn life_permission_scan_is_needed_only_for_costs_with_a_colored_or_colorless_symbol() {
+    use crate::mana::ManaLifePayments;
     let plain_black = ManaCost::from_pips(vec![vec![ManaSymbol::Black]]);
     let hybrid_black = ManaCost::from_pips(vec![vec![ManaSymbol::Generic(2), ManaSymbol::Black]]);
     let phyrexian_black = ManaCost::from_pips(vec![vec![ManaSymbol::Black, ManaSymbol::Life(2)]]);
-    let nonblack_x = ManaCost::from_pips(vec![vec![ManaSymbol::X], vec![ManaSymbol::Green]]);
+    let red_x = ManaCost::from_pips(vec![vec![ManaSymbol::X], vec![ManaSymbol::Red]]);
+    let generic_x = ManaCost::from_pips(vec![vec![ManaSymbol::X], vec![ManaSymbol::Generic(2)]]);
 
-    assert!(mana_cost_has_black_symbol(&plain_black));
-    assert!(mana_cost_has_black_symbol(&hybrid_black));
-    assert!(mana_cost_has_black_symbol(&phyrexian_black));
-    assert!(!mana_cost_has_black_symbol(&nonblack_x));
+    assert!(ManaLifePayments::cost_may_use(&plain_black));
+    assert!(ManaLifePayments::cost_may_use(&hybrid_black));
+    assert!(ManaLifePayments::cost_may_use(&phyrexian_black));
+    assert!(ManaLifePayments::cost_may_use(&red_x));
+    assert!(!ManaLifePayments::cost_may_use(&generic_x));
 }
 
 #[test]
@@ -531,7 +534,11 @@ fn payment_pips_keep_bound_x_and_stable_payment_order() {
 
     // Payment uses the component's declaration and pays constrained pips first.
     assert_eq!(
-        GameState::expanded_payment_pips(&cost, 0, true),
+        GameState::expanded_payment_pips(
+            &cost,
+            0,
+            crate::mana::ManaLifePayments::single(Black, 2),
+        ),
         [
             vec![Snow],
             vec![Black, Life(2)],
@@ -542,7 +549,7 @@ fn payment_pips_keep_bound_x_and_stable_payment_order() {
     );
     // The affordability solver supplies its own X and orders the result itself.
     assert_eq!(
-        crate::mana::unit_payment_pips(&cost, 0, false),
+        crate::mana::unit_payment_pips(&cost, 0, crate::mana::ManaLifePayments::NONE),
         [vec![Black], vec![Generic(2), Red], vec![Snow]],
     );
 }

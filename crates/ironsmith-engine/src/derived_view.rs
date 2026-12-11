@@ -56,7 +56,7 @@ pub(crate) struct DerivedGameView<'a> {
     battlefield_opponent_creatures: RefCell<FxMap<PlayerId, Vec<ObjectId>>>,
     potential_mana: RefCell<FxMap<PlayerId, ManaPool>>,
     potential_mana_compute_ms: RefCell<f64>,
-    black_mana_life_permission: RefCell<FxMap<PlayerId, bool>>,
+    mana_life_payments: RefCell<FxMap<PlayerId, crate::mana::ManaLifePayments>>,
     pay_life_cast_or_activate_restriction: RefCell<FxMap<PlayerId, bool>>,
     granted_alternative_casts:
         RefCell<FxMap<(ObjectId, Zone, PlayerId), Vec<GrantedAlternativeCast>>>,
@@ -462,7 +462,7 @@ impl<'a> DerivedGameView<'a> {
             battlefield_opponent_creatures: RefCell::new(FxMap::default()),
             potential_mana: RefCell::new(FxMap::default()),
             potential_mana_compute_ms: RefCell::new(0.0),
-            black_mana_life_permission: RefCell::new(FxMap::default()),
+            mana_life_payments: RefCell::new(FxMap::default()),
             pay_life_cast_or_activate_restriction: RefCell::new(FxMap::default()),
             granted_alternative_casts: RefCell::new(FxMap::default()),
             granted_play_from: RefCell::new(FxMap::default()),
@@ -512,7 +512,7 @@ impl<'a> DerivedGameView<'a> {
             battlefield_opponent_creatures: RefCell::new(FxMap::default()),
             potential_mana: RefCell::new(FxMap::default()),
             potential_mana_compute_ms: RefCell::new(0.0),
-            black_mana_life_permission: RefCell::new(FxMap::default()),
+            mana_life_payments: RefCell::new(FxMap::default()),
             pay_life_cast_or_activate_restriction: RefCell::new(FxMap::default()),
             granted_alternative_casts: RefCell::new(FxMap::default()),
             granted_play_from: RefCell::new(FxMap::default()),
@@ -551,7 +551,7 @@ impl<'a> DerivedGameView<'a> {
         self.battlefield_opponents.borrow_mut().clear();
         self.battlefield_opponent_creatures.borrow_mut().clear();
         self.potential_mana.borrow_mut().clear();
-        self.black_mana_life_permission.borrow_mut().clear();
+        self.mana_life_payments.borrow_mut().clear();
         self.pay_life_cast_or_activate_restriction
             .borrow_mut()
             .clear();
@@ -1163,8 +1163,7 @@ impl<'a> DerivedGameView<'a> {
     ) -> bool {
         self.ensure_memo_context();
         let mana_spend_policy = self.game.mana_spend_policy_with_reason(player, source, reason);
-        let allow_black_life = crate::decision::mana_cost_has_black_symbol(cost)
-            && self.player_can_pay_black_with_life_for_reason(player, reason);
+        let life_payments = self.player_mana_life_payments_for_cost(player, reason, cost);
         crate::decision::can_pay_mana_cost_with_available_sources(
             self.game,
             player,
@@ -1173,43 +1172,66 @@ impl<'a> DerivedGameView<'a> {
             x_value,
             reason,
             &mana_spend_policy,
-            allow_black_life,
+            life_payments,
             self,
         )
     }
 
-    pub(crate) fn player_can_pay_black_with_life_for_reason(
+    pub(crate) fn player_mana_life_payments_for_reason(
         &self,
         payer: PlayerId,
         reason: crate::costs::PaymentReason,
-    ) -> bool {
+    ) -> crate::mana::ManaLifePayments {
         self.ensure_memo_context();
-        self.player_can_pay_black_with_life(payer)
-            && (!reason.is_cast_or_ability_payment()
-                || !self.player_cant_pay_life_to_cast_or_activate(payer)
-                || (reason.is_mana_ability()
-                    && !self.game.player_cant_pay_life_for_mana_abilities(payer)))
+        let can_pay_life = !reason.is_cast_or_ability_payment()
+            || !self.player_cant_pay_life_to_cast_or_activate(payer)
+            || (reason.is_mana_ability()
+                && !self.game.player_cant_pay_life_for_mana_abilities(payer));
+        if !can_pay_life {
+            return crate::mana::ManaLifePayments::NONE;
+        }
+        self.player_mana_life_payments(payer)
     }
 
-    fn player_can_pay_black_with_life(&self, payer: PlayerId) -> bool {
+    /// [`Self::player_mana_life_payments_for_reason`] limited to the symbols
+    /// `cost` names; a cost without such a symbol skips the permission scan.
+    pub(crate) fn player_mana_life_payments_for_cost(
+        &self,
+        payer: PlayerId,
+        reason: crate::costs::PaymentReason,
+        cost: &ManaCost,
+    ) -> crate::mana::ManaLifePayments {
+        if !crate::mana::ManaLifePayments::cost_may_use(cost) {
+            return crate::mana::ManaLifePayments::NONE;
+        }
+        self.player_mana_life_payments_for_reason(payer, reason)
+            .restricted_to(cost)
+    }
+
+    fn player_mana_life_payments(&self, payer: PlayerId) -> crate::mana::ManaLifePayments {
         self.ensure_memo_context();
-        if let Some(cached) = self.black_mana_life_permission.borrow().get(&payer) {
+        if let Some(cached) = self.mana_life_payments.borrow().get(&payer) {
             return *cached;
         }
 
         self.prewarm_characteristics(&self.game.battlefield);
-        let result = self.game.battlefield.iter().copied().any(|perm_id| {
-            self.current_controller(perm_id) == Some(payer)
-                && self.static_abilities_rc(perm_id).is_some_and(|abilities| {
-                    abilities.iter().any(|ability| {
-                        ability.black_mana_may_be_paid_with_life()
-                            && ability.is_active(self.game, perm_id)
-                    })
-                })
-        });
-        self.black_mana_life_permission
-            .borrow_mut()
-            .insert(payer, result);
+        let mut result = crate::mana::ManaLifePayments::NONE;
+        for perm_id in self.game.battlefield.iter().copied() {
+            if self.current_controller(perm_id) != Some(payer) {
+                continue;
+            }
+            let Some(abilities) = self.static_abilities_rc(perm_id) else {
+                continue;
+            };
+            for ability in abilities.iter() {
+                if let Some((symbol, life)) = ability.mana_life_payment()
+                    && ability.is_active(self.game, perm_id)
+                {
+                    result.grant(symbol, life);
+                }
+            }
+        }
+        self.mana_life_payments.borrow_mut().insert(payer, result);
         result
     }
 

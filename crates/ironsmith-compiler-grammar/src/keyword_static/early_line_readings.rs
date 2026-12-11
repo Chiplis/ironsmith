@@ -187,10 +187,10 @@ const READINGS: &[Reading] = &[
         read: |input| input.outcome(read_players_cant_pay_life_or_sacrifice_line(input)),
     },
     Reading {
-        id: RuleId::new("krrik-black-mana-life-payment-line"),
+        id: RuleId::new("mana-life-payment-line"),
         head: HeadDiscriminator::Any,
         admits: |_| true,
-        read: |input| input.outcome(read_krrik_black_mana_life_payment_line(input)),
+        read: |input| input.outcome(read_mana_life_payment_line(input)),
     },
     Reading {
         id: RuleId::new("cycling-cost-alternative-line"),
@@ -782,16 +782,12 @@ fn read_players_cant_pay_life_or_sacrifice_line(
     }
     Ok(None)
 }
-fn read_krrik_black_mana_life_payment_line(
+fn read_mana_life_payment_line(
     input: &EarlyLine<'_>,
 ) -> Result<Option<Vec<StaticAbilityAst>>, CardTextError> {
-    let tokens = input.tokens;
-    if is_krrik_black_mana_life_payment_line_lexed(tokens) {
-        return Ok(Some(vec![
-            StaticAbility::krrik_black_mana_may_be_paid_with_life().into(),
-        ]));
-    }
-    Ok(None)
+    Ok(parse_mana_life_payment_line_lexed(input.tokens).map(|(symbol, life)| {
+        vec![StaticAbility::mana_may_be_paid_with_life(symbol, life).into()]
+    }))
 }
 fn read_cycling_cost_alternative_line(
     input: &EarlyLine<'_>,

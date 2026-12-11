@@ -14,7 +14,7 @@ fn krrik_keeps_black_spell_costs_as_black_pips() {
         .expect("helper permanent should exist")
         .abilities_mut()
         .push(Ability::static_ability(StaticAbility::from_model(
-            CompiledStaticAbility::krrik_black_mana_may_be_paid_with_life(),
+            CompiledStaticAbility::mana_may_be_paid_with_life(crate::mana::ManaSymbol::Black, 2),
         )));
 
     let spell = CardBuilder::new(CardId::from_raw(7001), "Black Cost Probe")
@@ -81,7 +81,7 @@ fn trinisphere_counts_krrik_life_paid_black_pips_toward_floor() {
         .expect("krrik helper should exist")
         .abilities_mut()
         .push(Ability::static_ability(StaticAbility::from_model(
-            CompiledStaticAbility::krrik_black_mana_may_be_paid_with_life(),
+            CompiledStaticAbility::mana_may_be_paid_with_life(crate::mana::ManaSymbol::Black, 2),
         )));
 
     let trini = CardBuilder::new(CardId::from_raw(7005), "Trinisphere Helper")
@@ -142,7 +142,7 @@ fn yasharn_blocks_krrik_life_payment_without_rewriting_spell_costs() {
         .expect("krrik helper should exist")
         .abilities_mut()
         .push(Ability::static_ability(StaticAbility::from_model(
-            CompiledStaticAbility::krrik_black_mana_may_be_paid_with_life(),
+            CompiledStaticAbility::mana_may_be_paid_with_life(crate::mana::ManaSymbol::Black, 2),
         )));
 
     let yasharn = CardBuilder::new(CardId::from_raw(7008), "Yasharn Cost Helper")

@@ -490,7 +490,7 @@ fn commit_confirmed_mana_spending(
         payment.request.reason,
         &payment.request.spend_policy,
         payment.request.allow_life_payment,
-        payment.request.allow_black_life,
+        payment.request.life_payments,
         payment.request.preferences.prefer_life,
         decision_maker,
         None,
@@ -751,12 +751,12 @@ pub(super) fn prompt_pending_mana_ability_payment(
         request.reserved_tap_sources.push(pending.source);
     }
     request.preferences.normalize();
-    request.allow_black_life = crate::decision::mana_cost_has_black_symbol(&request.cost)
-        && game.player_can_pay_black_with_life_for_reason(
-            pending.activator,
-            Some(pending.source),
-            pending.payment_reason,
-        );
+    request.life_payments = game.player_mana_life_payments_for_cost(
+        pending.activator,
+        Some(pending.source),
+        pending.payment_reason,
+        &request.cost,
+    );
     let plan_result =
         crate::mana_payment::plan_prompt_mana_payment(game, &request, !refining_existing_plan);
     let plan_result = plan_result.or_else(|failure| {

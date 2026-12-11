@@ -240,7 +240,7 @@ fn speculative_exact_payment_accepts_wide_history_without_mutating_the_original(
             crate::costs::PaymentReason::CastSpell,
             &crate::player::ManaSpendPolicy::default(),
             true,
-            false,
+            crate::mana::ManaLifePayments::NONE,
             true,
             |_, _| true,
         )
@@ -795,7 +795,7 @@ fn rejected_continuation_does_not_permute_identical_pool_units() {
     let result = game.mana_cost_with_payable_continuation(
         A, Some(source), &ManaCost::from_symbols(vec![ManaSymbol::Generic(5)]), 0,
         crate::costs::PaymentReason::CastSpell, &crate::player::ManaSpendPolicy::default(),
-        false, false, false, |_, _| { attempts += 1; false },
+        false, crate::mana::ManaLifePayments::NONE, false, |_, _| { attempts += 1; false },
     ).unwrap();
     assert!(result.is_none());
     assert_eq!(attempts, 1, "indistinguishable mana has only one resulting payment state");
@@ -811,7 +811,7 @@ fn continuation_can_reject_one_color_and_accept_another() {
     let result = game.mana_cost_with_payable_continuation(
         A, Some(source), &ManaCost::from_symbols(vec![ManaSymbol::Generic(1)]), 0,
         crate::costs::PaymentReason::CastSpell, &crate::player::ManaSpendPolicy::default(),
-        false, false, false, |after, _| {
+        false, crate::mana::ManaLifePayments::NONE, false, |after, _| {
             attempts += 1;
             after.player(A).unwrap().mana_pool.blue == 1
         },

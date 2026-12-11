@@ -24,7 +24,7 @@ fn compiled_krrik_plans_and_commits_life_without_changing_black_cost() {
     let mut game = GameState::new(vec!["Alice".into(), "Bob".into()], 20);
     permanent(
         &mut game,
-        CompiledStaticAbility::krrik_black_mana_may_be_paid_with_life(),
+        CompiledStaticAbility::mana_may_be_paid_with_life(crate::mana::ManaSymbol::Black, 2),
     );
     let alice = PlayerId(0);
     let source = game.new_object_id();
@@ -34,9 +34,12 @@ fn compiled_krrik_plans_and_commits_life_without_changing_black_cost() {
         crate::costs::PaymentReason::CastSpell,
         ManaCost::from_symbols(vec![ManaSymbol::Black, ManaSymbol::Black]),
     );
-    request.allow_black_life = game.player_can_pay_black_with_life(alice, Some(source));
-    assert!(request.allow_black_life);
-    assert!(!game.player_can_pay_black_with_life(PlayerId(1), Some(source)));
+    request.life_payments = game.player_mana_life_payments(alice, Some(source));
+    assert_eq!(
+        request.life_payments,
+        crate::mana::ManaLifePayments::single(ManaSymbol::Black, 2)
+    );
+    assert!(game.player_mana_life_payments(PlayerId(1), Some(source)).is_empty());
     assert_eq!(
         mana_payment_life_options(&game, &request),
         vec![(ManaPipId(0), 2), (ManaPipId(1), 2)]
@@ -69,7 +72,7 @@ fn compiled_krrik_respects_life_restrictions_and_explicit_pip_selection() {
     let mut game = GameState::new(vec!["Alice".into(), "Bob".into()], 20);
     permanent(
         &mut game,
-        CompiledStaticAbility::krrik_black_mana_may_be_paid_with_life(),
+        CompiledStaticAbility::mana_may_be_paid_with_life(crate::mana::ManaSymbol::Black, 2),
     );
     let alice = PlayerId(0);
     let source = game.new_object_id();
@@ -79,7 +82,7 @@ fn compiled_krrik_respects_life_restrictions_and_explicit_pip_selection() {
         crate::costs::PaymentReason::CastSpell,
         ManaCost::from_symbols(vec![ManaSymbol::Black]),
     );
-    request.allow_black_life = true;
+    request.life_payments = crate::mana::ManaLifePayments::single(ManaSymbol::Black, 2);
     game.player_mut(alice).unwrap().mana_pool.black = 1;
     assert_eq!(
         plan_first_mana_payment(&game, &request)

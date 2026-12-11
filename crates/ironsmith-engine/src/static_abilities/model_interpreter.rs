@@ -1918,6 +1918,9 @@ impl StaticAbilityModelInterpreter {
             ironsmith_core::StaticAbilityPayload::MinimumSpellTotalMana(amount) => {
                 StaticAbility::minimum_spell_total_mana(*amount)
             }
+            ironsmith_core::StaticAbilityPayload::ManaMayBePaidWithLife { symbol, life } => {
+                StaticAbility::mana_may_be_paid_with_life(*symbol, *life)
+            }
             ironsmith_core::StaticAbilityPayload::BuybackCostReduction(amount) => {
                 StaticAbility::buyback_cost_reduction(*amount)
             }
@@ -2780,9 +2783,9 @@ impl StaticAbilityKind for StaticAbilityModelInterpreter {
         Some(&self.model)
     }
 
-    fn black_mana_may_be_paid_with_life(&self) -> bool {
+    fn mana_life_payment(&self) -> Option<(crate::mana::ManaSymbol, u8)> {
         self.leaf_static_ability()
-            .is_some_and(StaticAbility::black_mana_may_be_paid_with_life)
+            .and_then(StaticAbility::mana_life_payment)
     }
 
     fn cant_be_countered(&self) -> bool {

@@ -105,18 +105,30 @@ pub fn last_mana_payment_perf() -> ManaPaymentPerfMetrics {
     LAST_MANA_PAYMENT_PERF.with(|slot| *slot.borrow())
 }
 
+/// The request's life-for-mana symbols the payer still holds a permission for.
+fn requested_life_payments(
+    game: &GameState,
+    request: &ManaPaymentRequest,
+) -> crate::mana::ManaLifePayments {
+    if request.life_payments.is_empty() {
+        return request.life_payments;
+    }
+    game.player_mana_life_payments_for_cost(
+        request.payer,
+        Some(request.source),
+        request.reason,
+        &request.cost,
+    )
+    .intersect(request.life_payments)
+}
+
 /// Expanded, ordered pips shared by allocation IDs and the payment editor.
 pub fn mana_payment_expanded_pips(
     game: &GameState,
     request: &ManaPaymentRequest,
 ) -> Vec<Vec<ManaSymbol>> {
-    let black_life = request.allow_black_life
-        && game.player_can_pay_black_with_life_for_reason(
-            request.payer,
-            Some(request.source),
-            request.reason,
-        );
-    GameState::expanded_payment_pips(&request.cost, request.x_value, black_life)
+    let life_payments = requested_life_payments(game, request);
+    GameState::expanded_payment_pips(&request.cost, request.x_value, life_payments)
 }
 
 /// Individually selectable life alternatives, identified in the expanded cost.
@@ -709,7 +721,7 @@ fn useful_manual_mana_abilities_with_resolved(
             request.reason,
             &request.spend_policy,
             false,
-            false,
+            crate::mana::ManaLifePayments::NONE,
             false,
         )
         .is_some();
@@ -1088,7 +1100,7 @@ fn execute_mana_payment_plan_inner_with_outputs(
             request.reason,
             &request.spend_policy,
             request.allow_life_payment,
-            request.allow_black_life,
+            request.life_payments,
             request.preferences.prefer_life,
             decision_maker,
             Some(&payment_execution),
@@ -1377,7 +1389,7 @@ fn remaining_mana_is_unpayable(game: &GameState, request: &ManaPaymentRequest) -
         request.x_value,
         request.reason,
         &request.spend_policy,
-        request.allow_black_life,
+        request.life_payments,
         &view,
         &reserved,
     );
@@ -1534,7 +1546,7 @@ fn finite_fixed_production_is_insufficient(
             .filter_map(|symbol| match symbol {
                 // Ignore life availability/permissions in this upper-bound proof.
                 ManaSymbol::Life(_) => Some(0),
-                ManaSymbol::Black if request.allow_black_life => Some(0),
+                symbol if request.life_payments.life_for(*symbol).is_some() => Some(0),
                 ManaSymbol::Generic(amount) => Some(u64::from(*amount)),
                 ManaSymbol::X => None,
                 _ => Some(1),
@@ -2366,7 +2378,7 @@ fn fixed_outputs_cannot_cover_quantities(game: &GameState, request: &ManaPayment
             request.reason,
             &request.spend_policy,
             request.allow_life_payment,
-            request.allow_black_life,
+            request.life_payments,
             false,
         )
         .is_none()
@@ -3521,14 +3533,9 @@ fn alternative_payment_selections(
     game: &GameState,
     request: &ManaPaymentRequest,
 ) -> AlternativeSelectionStream {
-    let actual_black_life = request.allow_black_life
-        && game.player_can_pay_black_with_life_for_reason(
-            request.payer,
-            Some(request.source),
-            request.reason,
-        );
+    let actual_life_payments = requested_life_payments(game, request);
     let mut pips =
-        GameState::expanded_payment_pips(&request.cost, request.x_value, actual_black_life)
+        GameState::expanded_payment_pips(&request.cost, request.x_value, actual_life_payments)
             .into_iter()
             .enumerate()
             .map(|(index, alternatives)| PaymentPipSlot {
@@ -4561,8 +4568,10 @@ fn mana_types_a_payment_can_tell_apart(
             }
         }
     }
-    if request.allow_black_life && !asked.contains(&ManaSymbol::Black) {
-        asked.push(ManaSymbol::Black);
+    for (symbol, _) in request.life_payments.iter() {
+        if !asked.contains(&symbol) {
+            asked.push(symbol);
+        }
     }
     let analysis = view.simple_battlefield_mana_analysis(request.payer);
     for &source in analysis.mana_source_ids() {
@@ -4785,7 +4794,7 @@ fn payable_assignment_cost(
                 request.reason,
                 &request.spend_policy,
                 request.allow_life_payment,
-                request.allow_black_life,
+                request.life_payments,
                 request.preferences.prefer_life,
                 |after, paid| {
                     let mut completion = completion.clone();
@@ -4813,7 +4822,7 @@ fn payable_assignment_cost(
         request.reason,
         &request.spend_policy,
         request.allow_life_payment,
-        request.allow_black_life,
+        request.life_payments,
         request.preferences.prefer_life,
     )
     .then(|| cost.clone())
@@ -4828,7 +4837,7 @@ fn preview_life_to_pay(game: &GameState, request: &ManaPaymentRequest) -> u32 {
         request.reason,
         &request.spend_policy,
         request.allow_life_payment,
-        request.allow_black_life,
+        request.life_payments,
         request.preferences.prefer_life,
     )
     .map(|(_, life)| life)
@@ -4850,7 +4859,7 @@ fn search_candidate_score(
             request.reason,
             &request.spend_policy,
             request.allow_life_payment,
-            request.allow_black_life,
+            request.life_payments,
             request.preferences.prefer_life,
         )
         .unwrap_or_else(|error| {
@@ -4910,7 +4919,7 @@ fn build_plan(
         payment_request.reason,
         &payment_request.spend_policy,
         payment_request.allow_life_payment,
-        payment_request.allow_black_life,
+        payment_request.life_payments,
         payment_request.preferences.prefer_life,
     )?;
     let mut allocations = selection.allocations.clone();
@@ -4933,7 +4942,7 @@ fn build_plan(
             payment_request.reason,
             &payment_request.spend_policy,
             payment_request.allow_life_payment,
-            payment_request.allow_black_life,
+            payment_request.life_payments,
             payment_request.preferences.prefer_life,
         )
         .unwrap_or_else(|error| {
@@ -5011,7 +5020,7 @@ fn build_plan(
         payment_request.reason,
         &payment_request.spend_policy,
         payment_request.allow_life_payment,
-        payment_request.allow_black_life,
+        payment_request.life_payments,
         payment_request.preferences.prefer_life,
     )?;
     let payment_cost = payment_request
@@ -5115,7 +5124,7 @@ fn request_hash(request: &ManaPaymentRequest) -> u64 {
     request.reserved_graveyard_sources.hash(&mut hasher);
     request.reserved_permanent_sources.hash(&mut hasher);
     request.allow_life_payment.hash(&mut hasher);
-    request.allow_black_life.hash(&mut hasher);
+    request.life_payments.hash(&mut hasher);
     format!("{:?}", request.spend_policy).hash(&mut hasher);
     request.preferences.required_sources.hash(&mut hasher);
     request.preferences.required_activations.hash(&mut hasher);

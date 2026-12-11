@@ -11,7 +11,12 @@ use super::{
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StaticSpecialLineShape {
-    BlackManaMayBePaidWithLife,
+    /// "For each {B} in a cost, you may pay 2 life rather than pay that
+    /// mana." (K'rrik), for any one colored or colorless symbol.
+    ManaMayBePaidWithLife {
+        symbol: crate::mana::ManaSymbol,
+        life: u8,
+    },
     BoastTwice,
     /// Oath of Teferi.
     LoyaltyTwice,
@@ -49,16 +54,6 @@ pub struct AbilityWordMarker;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LevelUpIntro;
-
-fn is_black_mana_life_payment(words: &[&str]) -> bool {
-    phrase_is_exact(
-        words,
-        &[
-            "for", "each", "b", "in", "a", "cost", "you", "may", "pay", "2", "life", "rather",
-            "than", "pay", "that", "mana",
-        ],
-    )
-}
 
 fn is_boast_twice(words: &[&str]) -> bool {
     phrase_is_exact(
@@ -273,7 +268,7 @@ pub fn parse_static_special_line_tokens(
     // These shapes are complete fixed lines, matched word for word.
     if matches!(
         shape,
-        StaticSpecialLineShape::BlackManaMayBePaidWithLife
+        StaticSpecialLineShape::ManaMayBePaidWithLife { .. }
             | StaticSpecialLineShape::BoastTwice
             | StaticSpecialLineShape::LoyaltyTwice
             | StaticSpecialLineShape::EquipAtInstantSpeed
@@ -292,8 +287,10 @@ fn parse_static_special_line_words(
     words: &[&str],
 ) -> Option<StaticSpecialLineShape> {
     let words = words.to_vec();
-    if is_black_mana_life_payment(&words) {
-        Some(StaticSpecialLineShape::BlackManaMayBePaidWithLife)
+    if let Some((symbol, life)) =
+        crate::grammar::abilities::parse_mana_life_payment_line_lexed(tokens)
+    {
+        Some(StaticSpecialLineShape::ManaMayBePaidWithLife { symbol, life })
     } else if is_boast_twice(&words) {
         Some(StaticSpecialLineShape::BoastTwice)
     } else if phrase_is_exact(

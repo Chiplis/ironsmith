@@ -2778,7 +2778,7 @@ fn can_suspend(game: &GameState, player: PlayerId, card_id: ObjectId) -> Result<
     };
     if let Some(minimum) = time.minimum_x() {
         let cost = crate::mana::ManaCost::from_pips(GameState::expanded_payment_pips(
-            &cost, minimum, false,
+            &cost, minimum, crate::mana::ManaLifePayments::NONE,
         ));
         check_special_action_payment(
             game,
@@ -5523,7 +5523,7 @@ fn pay_component_without_execution_context_with_outputs(
             let adjusted_cost = adjusted_cost.with_pips(GameState::expanded_payment_pips(
                 &adjusted_cost,
                 cost_ctx.x_value.unwrap_or(0),
-                false,
+                crate::mana::ManaLifePayments::NONE,
             ));
             return crate::mana_payment::pay_mana_interactively_in_context_with_outputs(
                 game,
@@ -7105,7 +7105,7 @@ mod tests {
             &mut game,
             alice,
             "Krrik Morph Helper",
-            StaticAbility::krrik_black_mana_may_be_paid_with_life(),
+            StaticAbility::mana_may_be_paid_with_life(crate::mana::ManaSymbol::Black, 2),
         );
         add_payment_replacement_permanent(
             &mut game,
@@ -7533,7 +7533,7 @@ mod tests {
             &mut game,
             alice,
             "Krrik Mana Helper",
-            StaticAbility::krrik_black_mana_may_be_paid_with_life(),
+            StaticAbility::mana_may_be_paid_with_life(crate::mana::ManaSymbol::Black, 2),
         );
 
         let celebrant_id =

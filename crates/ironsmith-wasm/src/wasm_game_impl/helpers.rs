@@ -365,10 +365,11 @@ fn activation_mana_payment_available(
                 )
                 .with_x(minimum_x)
                 .with_spend_policy(game.mana_spend_policy_for_reason(payer, Some(source), reason));
-                request.allow_black_life = game.player_can_pay_black_with_life_for_reason(
+                request.life_payments = game.player_mana_life_payments_for_cost(
                     payer,
                     Some(source),
                     request.reason,
+                    &request.cost,
                 );
                 if costs.iter().any(|cost| cost.requires_tap()) {
                     request.preferences.excluded_sources.push(source);

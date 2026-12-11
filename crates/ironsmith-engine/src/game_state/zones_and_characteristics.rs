@@ -8743,7 +8743,7 @@ retain_original_types: false, retain_original_name: false,
                 | StaticAbilityId::Delve
                 | StaticAbilityId::Convoke
                 | StaticAbilityId::Improvise
-                | StaticAbilityId::BlackManaMayBePaidWithLife
+                | StaticAbilityId::ManaMayBePaidWithLife
                 | StaticAbilityId::MinimumSpellTotalMana
                 | StaticAbilityId::SpellManaSpendingRestriction
                 // Replacement-only and inert provenance statics: no

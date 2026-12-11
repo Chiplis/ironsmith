@@ -1601,25 +1601,53 @@ impl GameState {
         None
     }
 
-    pub fn player_can_pay_black_with_life(
+    /// Mana symbols `payer` may pay with life (K'rrik, Son of Yawgmoth),
+    /// from every active permission they control.
+    pub fn player_mana_life_payments(
         &self,
         payer: PlayerId,
         _source: Option<ObjectId>,
-    ) -> bool {
+    ) -> crate::mana::ManaLifePayments {
+        let mut payments = crate::mana::ManaLifePayments::NONE;
         self.with_active_battlefield_static_abilities(|_, controller, ability| {
-            (controller == payer && ability.black_mana_may_be_paid_with_life()).then_some(true)
-        })
-        .unwrap_or(false)
+            if controller == payer
+                && let Some((symbol, life)) = ability.mana_life_payment()
+            {
+                payments.grant(symbol, life);
+            }
+            None::<()>
+        });
+        payments
     }
 
-    pub fn player_can_pay_black_with_life_for_reason(
+    /// [`Self::player_mana_life_payments`] for one payment, empty when the
+    /// payer can't pay life for it.
+    pub fn player_mana_life_payments_for_reason(
         &self,
         payer: PlayerId,
         source: Option<ObjectId>,
         reason: crate::costs::PaymentReason,
-    ) -> bool {
-        self.player_can_pay_black_with_life(payer, source)
-            && !self.player_cant_pay_life_for_payment_reason(payer, reason)
+    ) -> crate::mana::ManaLifePayments {
+        if self.player_cant_pay_life_for_payment_reason(payer, reason) {
+            return crate::mana::ManaLifePayments::NONE;
+        }
+        self.player_mana_life_payments(payer, source)
+    }
+
+    /// [`Self::player_mana_life_payments_for_reason`] limited to the symbols
+    /// `cost` names; a cost without such a symbol skips the permission scan.
+    pub fn player_mana_life_payments_for_cost(
+        &self,
+        payer: PlayerId,
+        source: Option<ObjectId>,
+        reason: crate::costs::PaymentReason,
+        cost: &crate::mana::ManaCost,
+    ) -> crate::mana::ManaLifePayments {
+        if !crate::mana::ManaLifePayments::cost_may_use(cost) {
+            return crate::mana::ManaLifePayments::NONE;
+        }
+        self.player_mana_life_payments_for_reason(payer, source, reason)
+            .restricted_to(cost)
     }
 
     pub fn minimum_total_spell_mana_payment(&self) -> Option<u32> {
@@ -3160,7 +3188,8 @@ impl GameState {
         &self,
         request: &crate::mana_payment::ManaPaymentRequest,
     ) -> Vec<(Vec<crate::mana::ManaSymbol>, bool)> {
-        let mut pips: Vec<_> = Self::expanded_payment_pips(&request.cost, request.x_value, false)
+        let no_life = crate::mana::ManaLifePayments::NONE;
+        let mut pips: Vec<_> = Self::expanded_payment_pips(&request.cost, request.x_value, no_life)
             .into_iter()
             .flat_map(|pip| {
                 let units = pip
@@ -3257,7 +3286,7 @@ impl GameState {
     /// Most units one payment of `cost` can spend (at least the
     /// materialization bound, so ordinary pools are offered unit by unit).
     fn payment_unit_bound(cost: &crate::mana::ManaCost, x_value: u32) -> usize {
-        Self::expanded_payment_pips(cost, x_value, false)
+        Self::expanded_payment_pips(cost, x_value, crate::mana::ManaLifePayments::NONE)
             .iter()
             .map(|pip| {
                 pip.iter()
@@ -3275,12 +3304,12 @@ impl GameState {
     pub(crate) fn expanded_payment_pips(
         cost: &crate::mana::ManaCost,
         x_value: u32,
-        allow_black_life: bool,
+        life_payments: crate::mana::ManaLifePayments,
     ) -> Vec<Vec<crate::mana::ManaSymbol>> {
         use crate::mana::ManaSymbol;
 
         let mut pips =
-            crate::mana::unit_payment_pips(cost, cost.payment_x_value(x_value), allow_black_life);
+            crate::mana::unit_payment_pips(cost, cost.payment_x_value(x_value), life_payments);
         pips.sort_by_key(|pip| {
             if pip.iter().any(|symbol| matches!(symbol, ManaSymbol::Snow)) {
                 0u8
@@ -3589,7 +3618,7 @@ impl GameState {
         x_value: u32,
         reason: crate::costs::PaymentReason,
         policy_override: Option<&crate::player::ManaSpendPolicy>,
-        life_options: Option<(bool, bool, bool)>,
+        life_options: Option<(bool, bool, crate::mana::ManaLifePayments)>,
     ) -> Option<(Vec<PayableManaUnit>, ManaPaymentPlan)> {
         self.mana_payment_plan_matching(
             payer,
@@ -3611,7 +3640,7 @@ impl GameState {
         x_value: u32,
         reason: crate::costs::PaymentReason,
         policy_override: Option<&crate::player::ManaSpendPolicy>,
-        life_options: Option<(bool, bool, bool)>,
+        life_options: Option<(bool, bool, crate::mana::ManaLifePayments)>,
         accept: &mut dyn FnMut(&[PayableManaUnit], &ManaPaymentPlan) -> bool,
     ) -> Option<(Vec<PayableManaUnit>, ManaPaymentPlan)> {
         let default_policy = match self.try_mana_spend_policy_for_reason(payer, source, reason) {
@@ -3622,15 +3651,15 @@ impl GameState {
             }
         };
         let policy = policy_override.unwrap_or(&default_policy);
-        let engine_allows_black_life = crate::decision::mana_cost_has_black_symbol(cost)
-            && self.player_can_pay_black_with_life_for_reason(payer, source, reason);
-        let (allow_life_payment, prefer_life_payment, requested_black_life) =
-            life_options.unwrap_or((true, false, engine_allows_black_life));
-        let allow_black_life = requested_black_life && engine_allows_black_life;
+        let engine_life_payments =
+            self.player_mana_life_payments_for_cost(payer, source, reason, cost);
+        let (allow_life_payment, prefer_life_payment, requested_life_payments) =
+            life_options.unwrap_or((true, false, engine_life_payments));
+        let life_payments = engine_life_payments.intersect(requested_life_payments);
         let required_symbol = source
             .and_then(|source| self.chosen_color_activation_mana_restriction(source, cost, reason));
         let units = self.payable_mana_units(payer, source, reason, cost, required_symbol, x_value);
-        let pips = Self::expanded_payment_pips(cost, x_value, allow_black_life);
+        let pips = Self::expanded_payment_pips(cost, x_value, life_payments);
         let minimum_mana_units = pips
             .iter()
             .filter(|pip| {
@@ -3701,7 +3730,7 @@ impl GameState {
         reason: crate::costs::PaymentReason,
         policy: &crate::player::ManaSpendPolicy,
         allow_life_payment: bool,
-        allow_black_life: bool,
+        life_payments: crate::mana::ManaLifePayments,
         prefer_life_payment: bool,
     ) -> bool {
         self.mana_payment_plan(
@@ -3711,7 +3740,7 @@ impl GameState {
             x_value,
             reason,
             Some(policy),
-            Some((allow_life_payment, prefer_life_payment, allow_black_life)),
+            Some((allow_life_payment, prefer_life_payment, life_payments)),
         )
         .is_some()
     }
@@ -3727,7 +3756,7 @@ impl GameState {
         reason: crate::costs::PaymentReason,
         policy: &crate::player::ManaSpendPolicy,
         allow_life_payment: bool,
-        allow_black_life: bool,
+        life_payments: crate::mana::ManaLifePayments,
         prefer_life_payment: bool,
     ) -> Option<(
         Vec<(
@@ -3736,10 +3765,13 @@ impl GameState {
         )>,
         u32,
     )> {
-        let actual_black_life = allow_black_life
-            && crate::decision::mana_cost_has_black_symbol(cost)
-            && self.player_can_pay_black_with_life_for_reason(payer, source, reason);
-        let pips = Self::expanded_payment_pips(cost, x_value, actual_black_life);
+        let actual_life_payments = if life_payments.is_empty() {
+            life_payments
+        } else {
+            self.player_mana_life_payments_for_cost(payer, source, reason, cost)
+                .intersect(life_payments)
+        };
+        let pips = Self::expanded_payment_pips(cost, x_value, actual_life_payments);
         let (units, plan) = self.mana_payment_plan(
             payer,
             source,
@@ -3747,7 +3779,7 @@ impl GameState {
             x_value,
             reason,
             Some(policy),
-            Some((allow_life_payment, prefer_life_payment, allow_black_life)),
+            Some((allow_life_payment, prefer_life_payment, life_payments)),
         )?;
         if pips.len() != plan.pip_payments.len() {
             return None;
@@ -3783,7 +3815,7 @@ impl GameState {
         reason: crate::costs::PaymentReason,
         policy: &crate::player::ManaSpendPolicy,
         allow_life_payment: bool,
-        allow_black_life: bool,
+        life_payments: crate::mana::ManaLifePayments,
         prefer_life_payment: bool,
     ) -> Option<Option<ironsmith_core::mana::XManaAllocation>> {
         self.mana_payment_plan(
@@ -3793,7 +3825,7 @@ impl GameState {
             x_value,
             reason,
             Some(policy),
-            Some((allow_life_payment, prefer_life_payment, allow_black_life)),
+            Some((allow_life_payment, prefer_life_payment, life_payments)),
         )
         .map(|(_, plan)| plan.x_allocation)
     }
@@ -3811,7 +3843,7 @@ impl GameState {
         reason: crate::costs::PaymentReason,
         policy: &crate::player::ManaSpendPolicy,
         allow_life_payment: bool,
-        allow_black_life: bool,
+        life_payments: crate::mana::ManaLifePayments,
         prefer_life_payment: bool,
         mut continuation: impl FnMut(&GameState, ironsmith_core::mana::ActualManaAllocation) -> bool,
     ) -> Result<Option<crate::mana::ManaCost>, crate::effects::ExecutionError> {
@@ -3824,7 +3856,7 @@ impl GameState {
             x_value,
             reason,
             Some(policy),
-            Some((allow_life_payment, prefer_life_payment, allow_black_life)),
+            Some((allow_life_payment, prefer_life_payment, life_payments)),
             &mut |units, plan| {
                 let Some(actual) = ironsmith_core::mana::ActualManaAllocation::from_symbols(
                     plan.pip_payments
@@ -3960,7 +3992,7 @@ impl GameState {
             reason,
             &policy,
             true,
-            true,
+            crate::mana::ManaLifePayments::ALL_REQUESTED,
             false,
             decision_maker,
             None,
@@ -3979,7 +4011,15 @@ impl GameState {
         policy: &crate::player::ManaSpendPolicy,
     ) -> Result<bool, crate::effects::ExecutionError> {
         self.try_pay_mana_cost_with_payment_options(
-            payer, source, cost, x_value, reason, policy, true, true, false,
+            payer,
+            source,
+            cost,
+            x_value,
+            reason,
+            policy,
+            true,
+            crate::mana::ManaLifePayments::ALL_REQUESTED,
+            false,
         )
     }
 
@@ -3994,7 +4034,7 @@ impl GameState {
         reason: crate::costs::PaymentReason,
         policy: &crate::player::ManaSpendPolicy,
         allow_life_payment: bool,
-        allow_black_life: bool,
+        life_payments: crate::mana::ManaLifePayments,
         prefer_life_payment: bool,
     ) -> Result<bool, crate::effects::ExecutionError> {
         self.try_pay_mana_cost_with_payment_options_and_dm(
@@ -4005,7 +4045,7 @@ impl GameState {
             reason,
             policy,
             allow_life_payment,
-            allow_black_life,
+            life_payments,
             prefer_life_payment,
             &mut crate::decision::SelectFirstDecisionMaker,
         )
@@ -4020,7 +4060,7 @@ impl GameState {
         reason: crate::costs::PaymentReason,
         policy: &crate::player::ManaSpendPolicy,
         allow_life_payment: bool,
-        allow_black_life: bool,
+        life_payments: crate::mana::ManaLifePayments,
         prefer_life_payment: bool,
         decision_maker: &mut dyn crate::decision::DecisionMaker,
     ) -> Result<bool, crate::effects::ExecutionError> {
@@ -4032,7 +4072,7 @@ impl GameState {
             reason,
             policy,
             allow_life_payment,
-            allow_black_life,
+            life_payments,
             prefer_life_payment,
             decision_maker,
             None,
@@ -4048,7 +4088,7 @@ impl GameState {
         reason: crate::costs::PaymentReason,
         policy: &crate::player::ManaSpendPolicy,
         allow_life_payment: bool,
-        allow_black_life: bool,
+        life_payments: crate::mana::ManaLifePayments,
         prefer_life_payment: bool,
         decision_maker: &mut dyn crate::decision::DecisionMaker,
         execution: Option<&crate::effects::ExecutionContextCheckpoint>,
@@ -4061,7 +4101,7 @@ impl GameState {
             reason,
             policy,
             allow_life_payment,
-            allow_black_life,
+            life_payments,
             prefer_life_payment,
             decision_maker,
             execution,
@@ -4079,7 +4119,7 @@ impl GameState {
         reason: crate::costs::PaymentReason,
         policy: &crate::player::ManaSpendPolicy,
         allow_life_payment: bool,
-        allow_black_life: bool,
+        life_payments: crate::mana::ManaLifePayments,
         prefer_life_payment: bool,
         decision_maker: &mut dyn crate::decision::DecisionMaker,
         execution: Option<&crate::effects::ExecutionContextCheckpoint>,
@@ -4093,7 +4133,7 @@ impl GameState {
             reason,
             policy,
             allow_life_payment,
-            allow_black_life,
+            life_payments,
             prefer_life_payment,
             decision_maker,
             execution,
@@ -4111,7 +4151,7 @@ impl GameState {
         reason: crate::costs::PaymentReason,
         policy: &crate::player::ManaSpendPolicy,
         allow_life_payment: bool,
-        allow_black_life: bool,
+        life_payments: crate::mana::ManaLifePayments,
         prefer_life_payment: bool,
         decision_maker: &mut dyn crate::decision::DecisionMaker,
         execution: Option<&crate::effects::ExecutionContextCheckpoint>,
@@ -4138,7 +4178,7 @@ impl GameState {
                 x_value,
                 reason,
                 Some(policy),
-                Some((allow_life_payment, prefer_life_payment, allow_black_life)),
+                Some((allow_life_payment, prefer_life_payment, life_payments)),
             ) else {
                 return Ok(None);
             };

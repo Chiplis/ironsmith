@@ -154,7 +154,9 @@ pub struct ManaPaymentRequest {
     pub reserved_permanent_sources: Vec<ObjectId>,
     pub allow_mana_abilities: bool,
     pub allow_life_payment: bool,
-    pub allow_black_life: bool,
+    /// Mana symbols this payment may pay with life (K'rrik, Son of Yawgmoth).
+    #[cfg_attr(feature = "serialization", serde(default))]
+    pub life_payments: crate::mana::ManaLifePayments,
     pub obligation: PaymentObligation,
     pub preferences: ManaPaymentPreferences,
     /// Assist's actual payment must leave this independently priced caster
@@ -185,7 +187,7 @@ impl ManaPaymentRequest {
             reserved_permanent_sources: Vec::new(),
             allow_mana_abilities: true,
             allow_life_payment: true,
-            allow_black_life: false,
+            life_payments: crate::mana::ManaLifePayments::NONE,
             obligation: PaymentObligation::Required,
             preferences: ManaPaymentPreferences::default(),
             assist_completion: None,

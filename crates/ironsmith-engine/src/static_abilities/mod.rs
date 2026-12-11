@@ -1208,9 +1208,10 @@ pub trait StaticAbilityKind: std::fmt::Debug + Send + Sync + StaticAbilityKindCl
         false
     }
 
-    /// Returns true if this ability lets its controller pay {B} with 2 life.
-    fn black_mana_may_be_paid_with_life(&self) -> bool {
-        false
+    /// The mana symbol this ability lets its controller pay with life, and
+    /// the life each one costs (K'rrik, Son of Yawgmoth).
+    fn mana_life_payment(&self) -> Option<(crate::mana::ManaSymbol, u8)> {
+        None
     }
 
     /// Returns the minimum total mana value a spell must cost to cast.
@@ -2835,8 +2836,8 @@ impl StaticAbility {
         self.0.modifies_costs()
     }
 
-    pub fn black_mana_may_be_paid_with_life(&self) -> bool {
-        self.0.black_mana_may_be_paid_with_life()
+    pub fn mana_life_payment(&self) -> Option<(crate::mana::ManaSymbol, u8)> {
+        self.0.mana_life_payment()
     }
 
     pub fn minimum_total_spell_mana(&self) -> Option<u32> {
@@ -4079,8 +4080,8 @@ impl StaticAbility {
         )
     }
 
-    pub fn krrik_black_mana_may_be_paid_with_life() -> Self {
-        Self::new(BlackManaMayBePaidWithLife)
+    pub fn mana_may_be_paid_with_life(symbol: crate::mana::ManaSymbol, life: u8) -> Self {
+        Self::new(ManaMayBePaidWithLife::new(symbol, life))
     }
 
     pub fn minimum_spell_total_mana(amount: u32) -> Self {

@@ -163,7 +163,7 @@ impl From<bool> for PoolSpending<'_> {
 enum PoolPaymentPass {
     ManaFirst,
     LifeFirst,
-    // The affordability probe can use implicit black life after trying the
+    // The affordability probe can use implicit symbol life after trying the
     // printed alternatives, without accumulating a life charge.
     CheckOnly,
 }
@@ -278,25 +278,30 @@ impl ManaPool {
         x_value: u32,
         allow_any_color: bool,
     ) -> bool {
-        self.can_pay_with_any_color_and_black_life(cost, x_value, allow_any_color, false)
+        self.can_pay_with_any_color_and_life_payments(
+            cost,
+            x_value,
+            allow_any_color,
+            crate::mana::ManaLifePayments::NONE,
+        )
     }
 
     /// Check if this pool can pay a mana cost with X=x_value, optionally
     /// allowing mana to be spent as though it were any color and singleton
-    /// black pips to be paid with 2 life (for effects like K'rrik).
-    pub fn can_pay_with_any_color_and_black_life(
+    /// life-payable pips to be paid with life (for effects like K'rrik).
+    pub fn can_pay_with_any_color_and_life_payments(
         &self,
         cost: &crate::mana::ManaCost,
         x_value: u32,
         allow_any_color: bool,
-        allow_black_life: bool,
+        life_payments: crate::mana::ManaLifePayments,
     ) -> bool {
         self.clone()
             .pay_from_pool(
                 &Self::ordered_payment_pips(cost),
                 x_value,
                 allow_any_color.into(),
-                allow_black_life,
+                life_payments,
                 PoolPaymentPass::AFFORDABILITY,
             )
             .0
@@ -336,29 +341,29 @@ impl ManaPool {
         x_value: u32,
         allow_any_color: bool,
     ) -> (bool, u32) {
-        self.try_pay_tracking_life_with_any_color_and_black_life(
+        self.try_pay_tracking_life_with_any_color_and_life_payments(
             cost,
             x_value,
             allow_any_color,
-            false,
+            crate::mana::ManaLifePayments::NONE,
         )
     }
 
     /// Try to pay a mana cost with X=x_value, tracking life payment and optionally
-    /// allowing mana to be spent as though it were any color and singleton black
-    /// pips to be paid with 2 life.
-    pub fn try_pay_tracking_life_with_any_color_and_black_life(
+    /// allowing mana to be spent as though it were any color and singleton
+    /// life-payable pips to be paid with life.
+    pub fn try_pay_tracking_life_with_any_color_and_life_payments(
         &mut self,
         cost: &crate::mana::ManaCost,
         x_value: u32,
         allow_any_color: bool,
-        allow_black_life: bool,
+        life_payments: crate::mana::ManaLifePayments,
     ) -> (bool, u32) {
         self.pay_from_pool(
             &Self::ordered_payment_pips(cost),
             x_value,
             allow_any_color.into(),
-            allow_black_life,
+            life_payments,
             PoolPaymentPass::TRACKED,
         )
     }
@@ -370,48 +375,53 @@ impl ManaPool {
         x_value: u32,
         allow_any_color: bool,
     ) -> bool {
-        self.try_pay_with_any_color_and_black_life(cost, x_value, allow_any_color, false)
+        self.try_pay_with_any_color_and_life_payments(
+            cost,
+            x_value,
+            allow_any_color,
+            crate::mana::ManaLifePayments::NONE,
+        )
     }
 
     /// Try to pay a mana cost with X=x_value, optionally allowing any color spending
-    /// and singleton black pips to be paid with 2 life.
-    pub fn try_pay_with_any_color_and_black_life(
+    /// and singleton life-payable pips to be paid with life.
+    pub fn try_pay_with_any_color_and_life_payments(
         &mut self,
         cost: &crate::mana::ManaCost,
         x_value: u32,
         allow_any_color: bool,
-        allow_black_life: bool,
+        life_payments: crate::mana::ManaLifePayments,
     ) -> bool {
-        self.try_pay_tracking_life_with_any_color_and_black_life(
+        self.try_pay_tracking_life_with_any_color_and_life_payments(
             cost,
             x_value,
             allow_any_color,
-            allow_black_life,
+            life_payments,
         )
         .0
     }
 
-    pub fn try_pay_tracking_life_with_mana_spend_policy_and_black_life(
+    pub fn try_pay_tracking_life_with_mana_spend_policy_and_life_payments(
         &mut self,
         cost: &crate::mana::ManaCost,
         x_value: u32,
         policy: &ManaSpendPolicy,
-        allow_black_life: bool,
+        life_payments: crate::mana::ManaLifePayments,
     ) -> (bool, u32) {
         self.pay_from_pool(
             &Self::ordered_payment_pips(cost),
             x_value,
             PoolSpending::Policy(policy),
-            allow_black_life,
+            life_payments,
             PoolPaymentPass::TRACKED,
         )
     }
 
-    pub fn max_x_for_cost_with_mana_spend_policy_and_black_life(
+    pub fn max_x_for_cost_with_mana_spend_policy_and_life_payments(
         &self,
         cost: &crate::mana::ManaCost,
         policy: &ManaSpendPolicy,
-        allow_black_life: bool,
+        life_payments: crate::mana::ManaLifePayments,
     ) -> u32 {
         let x_pip_count = cost.x_pip_count();
         let search_divisor = x_pip_count as u32;
@@ -426,7 +436,7 @@ impl ManaPool {
                 &pips,
                 x,
                 PoolSpending::Policy(policy),
-                allow_black_life,
+                life_payments,
                 passes,
             )
             .0
@@ -479,7 +489,7 @@ impl ManaPool {
         pips: &[&[ManaSymbol]],
         x_value: u32,
         spending: PoolSpending<'_>,
-        allow_black_life: bool,
+        life_payments: crate::mana::ManaLifePayments,
         passes: &[PoolPaymentPass],
     ) -> (bool, u32) {
         let original = self.clone();
@@ -488,7 +498,7 @@ impl ManaPool {
                 *self = original.clone();
             }
             let life = pips.iter().try_fold(0u32, |total, pip| {
-                let life = self.pay_pip(pip, x_value, spending, allow_black_life, pass)?;
+                let life = self.pay_pip(pip, x_value, spending, life_payments, pass)?;
                 Some(if pass == PoolPaymentPass::CheckOnly {
                     0
                 } else {
@@ -508,13 +518,17 @@ impl ManaPool {
         pip: &[ManaSymbol],
         x_value: u32,
         spending: PoolSpending<'_>,
-        allow_black_life: bool,
+        life_payments: crate::mana::ManaLifePayments,
         pass: PoolPaymentPass,
     ) -> Option<u32> {
-        let black_life = allow_black_life && pip == [ManaSymbol::Black];
+        // K'rrik: a singleton symbol the payer may pay with life.
+        let symbol_life = match pip {
+            [symbol] => life_payments.life_for(*symbol).map(u32::from),
+            _ => None,
+        };
         if pass == PoolPaymentPass::LifeFirst {
-            if black_life {
-                return Some(2);
+            if let Some(life) = symbol_life {
+                return Some(life);
             }
             if let Some(life) = pip.iter().find_map(|s| match s {
                 ManaSymbol::Life(n) => Some(u32::from(*n)),
@@ -538,10 +552,10 @@ impl ManaPool {
             }
         }
         // The ordinary any-color payer retries from the original pool before
-        // substituting life for a singleton black pip.
-        (black_life
-            && !(matches!(spending, PoolSpending::AnyColor) && pass == PoolPaymentPass::ManaFirst))
-            .then_some(2)
+        // substituting life for a singleton life-payable pip.
+        symbol_life.filter(|_| {
+            !(matches!(spending, PoolSpending::AnyColor) && pass == PoolPaymentPass::ManaFirst)
+        })
     }
 
     fn pay_typed_mana(&mut self, required: ManaSymbol, spending: PoolSpending<'_>) -> bool {
@@ -603,20 +617,24 @@ impl ManaPool {
         cost: &crate::mana::ManaCost,
         allow_any_color: bool,
     ) -> u32 {
-        self.max_x_for_cost_with_any_color_and_black_life(cost, allow_any_color, false)
+        self.max_x_for_cost_with_any_color_and_life_payments(
+            cost,
+            allow_any_color,
+            crate::mana::ManaLifePayments::NONE,
+        )
     }
 
     /// Calculate the maximum X value that can be paid given a mana cost,
-    /// optionally allowing any-color spending and singleton black pips to be
-    /// paid with 2 life.
-    pub fn max_x_for_cost_with_any_color_and_black_life(
+    /// optionally allowing any-color spending and singleton life-payable pips
+    /// to be paid with life.
+    pub fn max_x_for_cost_with_any_color_and_life_payments(
         &self,
         cost: &crate::mana::ManaCost,
         allow_any_color: bool,
-        allow_black_life: bool,
+        life_payments: crate::mana::ManaLifePayments,
     ) -> u32 {
         let policy = ManaSpendPolicy::from_any_color(allow_any_color);
-        self.max_x_for_cost_with_mana_spend_policy_and_black_life(cost, &policy, allow_black_life)
+        self.max_x_for_cost_with_mana_spend_policy_and_life_payments(cost, &policy, life_payments)
     }
 }
 
@@ -1323,8 +1341,12 @@ mod tests {
         let cost = ManaCost::from_symbols(vec![ManaSymbol::Black]);
 
         let mut pool = ManaPool::new();
-        let (success, life_to_pay) =
-            pool.try_pay_tracking_life_with_any_color_and_black_life(&cost, 0, false, true);
+        let (success, life_to_pay) = pool.try_pay_tracking_life_with_any_color_and_life_payments(
+            &cost,
+            0,
+            false,
+            crate::mana::ManaLifePayments::single(ManaSymbol::Black, 2),
+        );
         assert!(
             success,
             "Krrik-style life payment should cover a plain {{B}} pip"
@@ -1344,11 +1366,11 @@ mod tests {
         assert!(ordinary.try_pay_with_any_color(&cost, 0, true));
         assert_eq!((ordinary.white, ordinary.colorless), (1, 0));
         assert_eq!(
-            policy.try_pay_tracking_life_with_mana_spend_policy_and_black_life(
+            policy.try_pay_tracking_life_with_mana_spend_policy_and_life_payments(
                 &cost,
                 0,
                 &ManaSpendPolicy::from_any_color(true),
-                false,
+                crate::mana::ManaLifePayments::NONE,
             ),
             (true, 0),
         );
@@ -1365,16 +1387,21 @@ mod tests {
         };
         let mut policy = ordinary.clone();
         assert_eq!(
-            ordinary.try_pay_tracking_life_with_any_color_and_black_life(&cost, 0, true, true),
+            ordinary.try_pay_tracking_life_with_any_color_and_life_payments(
+                &cost,
+                0,
+                true,
+                crate::mana::ManaLifePayments::single(ManaSymbol::Black, 2),
+            ),
             (true, 4),
         );
         assert_eq!(ordinary.red, 1);
         assert_eq!(
-            policy.try_pay_tracking_life_with_mana_spend_policy_and_black_life(
+            policy.try_pay_tracking_life_with_mana_spend_policy_and_life_payments(
                 &cost,
                 0,
                 &ManaSpendPolicy::from_any_color(true),
-                true,
+                crate::mana::ManaLifePayments::single(ManaSymbol::Black, 2),
             ),
             (true, 2),
         );
@@ -1477,7 +1504,11 @@ mod tests {
         pool.add(ManaSymbol::Black, 1);
         pool.add(ManaSymbol::Red, 1);
 
-        let max_x = pool.max_x_for_cost_with_any_color_and_black_life(&cost, false, true);
+        let max_x = pool.max_x_for_cost_with_any_color_and_life_payments(
+            &cost,
+            false,
+            crate::mana::ManaLifePayments::single(ManaSymbol::Black, 2),
+        );
         assert_eq!(
             max_x, 2,
             "Krrik-style payment should preserve both mana for X"

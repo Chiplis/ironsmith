@@ -721,6 +721,7 @@ pub(crate) fn rewrite_static_model_words(
         | P::CostIncreasePerTargetBeyondFirst(_) | P::CostIncreaseManaCostPerTargetBeyondFirst(_)
         | P::AdditionalLifeCostPerTarget(_) | P::CommanderTaxLifeSubstitution { .. }
         | P::MinimumSpellTotalMana(_) | P::BuybackCostReduction(_)
+        | P::ManaMayBePaidWithLife { .. }
         | P::NoteLifeTotalAsEnters(_) | P::DiscardHandAsEnters(_)
         | P::ChooseCardNameAsEnters { .. } | P::ChooseCreatureTypeAsEnters(_)
         | P::DoubleDamageFromSourcesYouControlOfChosenType(_) | P::AdditionalLandPlays(_)

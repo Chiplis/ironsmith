@@ -73,7 +73,11 @@ fn try_candidates_inner(
         return None;
     }
 
-    let slots = crate::mana::unit_payment_pips(&request.cost, request.x_value, false);
+    let slots = crate::mana::unit_payment_pips(
+        &request.cost,
+        request.x_value,
+        crate::mana::ManaLifePayments::NONE,
+    );
     if slots.is_empty() {
         crate::perf::tier("analytic", "none:no-slots");
         return None;
@@ -133,10 +137,10 @@ fn request_shape_is_supported(request: &ManaPaymentRequest) -> bool {
     }) {
         return false;
     }
-    // A black-for-life permission can also introduce an unprinted life alternative.
+    // A life-for-mana permission can also introduce an unprinted life alternative.
     if request.preferences.prefer_life
         || request.spend_policy.has_any_color_spending()
-        || (request.allow_black_life && crate::decision::mana_cost_has_black_symbol(&request.cost))
+        || !request.life_payments.restricted_to(&request.cost).is_empty()
     {
         return false;
     }

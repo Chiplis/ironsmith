@@ -197,7 +197,7 @@ pub enum StaticAbilityId {
     PlayersSkipUntapStep,
     PlayersSkipExtraTurns,
     DamageNotRemovedDuringCleanup,
-    BlackManaMayBePaidWithLife,
+    ManaMayBePaidWithLife,
     DieRollResultAdjustment,
     MinimumSpellTotalMana,
     CantPayLifeOrSacrificeNonlandForCastOrActivate,
@@ -856,7 +856,7 @@ impl StaticAbilityId {
             | PlayersSkipUntapStep
             | PlayersSkipExtraTurns
             | DamageNotRemovedDuringCleanup
-            | BlackManaMayBePaidWithLife
+            | ManaMayBePaidWithLife
             | DieRollResultAdjustment
             | MinimumSpellTotalMana
             | CantPayLifeOrSacrificeNonlandForCastOrActivate

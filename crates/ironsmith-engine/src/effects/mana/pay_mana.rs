@@ -35,8 +35,12 @@ fn planner_request(
     let mut request = crate::mana_payment::ManaPaymentRequest::new(player_id, source, reason, cost)
         .with_x(x_value)
         .with_spend_policy(game.mana_spend_policy_for_reason(player_id, Some(source), reason));
-    request.allow_black_life = crate::decision::mana_cost_has_black_symbol(&request.cost)
-        && game.player_can_pay_black_with_life_for_reason(player_id, Some(source), reason);
+    request.life_payments = game.player_mana_life_payments_for_cost(
+        player_id,
+        Some(source),
+        reason,
+        &request.cost,
+    );
     request
 }
 
@@ -846,7 +850,7 @@ mod tests {
             &mut game,
             alice,
             "Krrik Effect Helper",
-            StaticAbility::krrik_black_mana_may_be_paid_with_life(),
+            StaticAbility::mana_may_be_paid_with_life(crate::mana::ManaSymbol::Black, 2),
         );
 
         let source = game.new_object_id();
@@ -877,7 +881,7 @@ mod tests {
             &mut game,
             alice,
             "Krrik Effect Helper",
-            StaticAbility::krrik_black_mana_may_be_paid_with_life(),
+            StaticAbility::mana_may_be_paid_with_life(crate::mana::ManaSymbol::Black, 2),
         );
         add_payment_replacement_permanent(
             &mut game,

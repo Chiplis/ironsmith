@@ -774,15 +774,14 @@ pub(super) fn recognize_static_line(
     }
     if matches!(
         normalized,
-        "for each {B} in a cost, you may pay 2 life rather than pay that mana."
-            | "for each {b} in a cost, you may pay 2 life rather than pay that mana."
-            | "as long as trinisphere is untapped, each spell that would cost less than three mana to cast costs three mana to cast."
+        "as long as trinisphere is untapped, each spell that would cost less than three mana to cast costs three mana to cast."
             | "as long as this is untapped, each spell that would cost less than three mana to cast costs three mana to cast."
             | "players can't pay life or sacrifice nonland permanents to cast spells or activate abilities."
             | "creatures you control can boast twice during each of your turns rather than once."
             | "you may activate equip abilities any time you could cast an instant."
             | "during your turn, you may activate equip abilities any time you could cast an instant."
-    ) || keyword_static_lines::parse_additional_vote_tokens(lexed).is_some()
+    ) || crate::grammar::abilities::parse_mana_life_payment_line_lexed(lexed).is_some()
+        || keyword_static_lines::parse_additional_vote_tokens(lexed).is_some()
         || is_additional_land_play_static_line(lexed)
         || is_can_block_additional_creatures_static_line(lexed)
         || matches!(

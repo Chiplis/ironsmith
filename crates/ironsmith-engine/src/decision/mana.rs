@@ -34,12 +34,6 @@ pub(crate) fn check_scoped_mana_payment_result(
     resumable::check_payment_result(game, request)
 }
 
-pub(crate) fn mana_cost_has_black_symbol(cost: &crate::mana::ManaCost) -> bool {
-    cost.pips()
-        .iter()
-        .any(|pip| pip.contains(&crate::mana::ManaSymbol::Black))
-}
-
 fn other_players_in_turn_order(game: &GameState, player: PlayerId) -> Vec<PlayerId> {
     game.turn_store
         .turn_order
@@ -1225,8 +1219,12 @@ fn maximum_x_for_activation_cost_in_query(
     if !mana.has_x() { return Ok(None); }
     let x_pips = mana.x_pip_count() as u32;
     let policy = game.mana_spend_policy_with_reason(activator, Some(source), facts.payment_reason());
-    let allow_black_life = mana_cost_has_black_symbol(mana)
-        && game.player_can_pay_black_with_life_for_reason(activator, Some(source), facts.payment_reason());
+    let life_payments = game.player_mana_life_payments_for_cost(
+        activator,
+        Some(source),
+        facts.payment_reason(),
+        mana,
+    );
     let potential = if components.iter().any(|cost| cost.requires_tap()) {
         // A tapped resource cannot finance the activation that reserves its tap.
         let mut funding = game.clone();
@@ -1253,8 +1251,8 @@ fn maximum_x_for_activation_cost_in_query(
             })?)
         } else { price.mana_cost().cloned() };
         let affordable = fixed.as_ref().is_none_or(|mana| {
-            potential.clone().try_pay_tracking_life_with_mana_spend_policy_and_black_life(
-                mana, 0, &policy, allow_black_life).0
+            potential.clone().try_pay_tracking_life_with_mana_spend_policy_and_life_payments(
+                mana, 0, &policy, life_payments).0
         });
         if affordable { low = middle; } else { high = middle - 1; }
     }
@@ -2029,15 +2027,15 @@ where
             .map(|cost| {
                 let potential = hypothetical_view.potential_mana(player);
                 let mana_spend_policy = crate::alternative_cast::play_permission::casting_spend_policy(hypothetical, player, &proposal, casting_method);
-                let allow_black_life = mana_cost_has_black_symbol(cost)
-                    && hypothetical_view.player_can_pay_black_with_life_for_reason(
-                        player,
-                        crate::costs::PaymentReason::CastSpell,
-                    );
-                let caster_only = potential.max_x_for_cost_with_mana_spend_policy_and_black_life(
+                let life_payments = hypothetical_view.player_mana_life_payments_for_cost(
+                    player,
+                    crate::costs::PaymentReason::CastSpell,
+                    cost,
+                );
+                let caster_only = potential.max_x_for_cost_with_mana_spend_policy_and_life_payments(
                     cost,
                     &mana_spend_policy,
-                    allow_black_life,
+                    life_payments,
                 );
                 max_x_payable_with_payment_resources(hypothetical, player, proposal.id, cost)
                     .unwrap_or(caster_only)
@@ -3986,11 +3984,11 @@ fn mana_cost_can_be_paid_with_view_at_x(
         request.x_value = x_value;
         // K'rrik's "pay 2 life rather than {B}" applies to this proof as it
         // does to the real cast request (priority_cast).
-        request.allow_black_life = mana_cost_has_black_symbol(cost)
-            && view.player_can_pay_black_with_life_for_reason(
-                player,
-                crate::costs::PaymentReason::CastSpell,
-            );
+        request.life_payments = view.player_mana_life_payments_for_cost(
+            player,
+            crate::costs::PaymentReason::CastSpell,
+            cost,
+        );
         // A menu bound overestimates spending permissions anyway, so it needs
         // no proposal on the stack and therefore no copy of the game. Not
         // when a source's mana is restricted ("Spend this mana only to cast
@@ -4033,16 +4031,16 @@ fn mana_cost_can_be_paid_with_view_at_x(
     let potential = view.potential_mana(player);
     let mana_spend_policy = game.mana_spend_policy_for_cast(player, Some(spell_id));
     let allow_any_color_for_obvious = mana_spend_policy.has_any_color_spending();
-    let allow_black_life = mana_cost_has_black_symbol(cost)
-        && view.player_can_pay_black_with_life_for_reason(
-            player,
-            crate::costs::PaymentReason::CastSpell,
-        );
+    let life_payments = view.player_mana_life_payments_for_cost(
+        player,
+        crate::costs::PaymentReason::CastSpell,
+        cost,
+    );
     !mana_cost_is_obviously_unpayable(
         &potential,
         cost,
         allow_any_color_for_obvious,
-        allow_black_life,
+        life_payments,
     ) && can_pay_mana_cost_with_available_sources(
         game,
         player,
@@ -4051,7 +4049,7 @@ fn mana_cost_can_be_paid_with_view_at_x(
         x_value,
         crate::costs::PaymentReason::CastSpell,
         &mana_spend_policy,
-        allow_black_life,
+        life_payments,
         view,
     )
 }
@@ -8738,7 +8736,7 @@ pub(crate) fn can_pay_mana_cost_with_available_sources(
     x_value: u32,
     reason: crate::costs::PaymentReason,
     mana_spend_policy: &crate::player::ManaSpendPolicy,
-    allow_black_life: bool,
+    life_payments: crate::mana::ManaLifePayments,
     view: &DerivedGameView<'_>,
 ) -> bool {
     can_pay_mana_cost_with_available_sources_except(
@@ -8749,7 +8747,7 @@ pub(crate) fn can_pay_mana_cost_with_available_sources(
         x_value,
         reason,
         mana_spend_policy,
-        allow_black_life,
+        life_payments,
         view,
         &[],
     )
@@ -8766,7 +8764,7 @@ pub(crate) fn can_pay_mana_cost_with_available_sources_except(
     x_value: u32,
     reason: crate::costs::PaymentReason,
     mana_spend_policy: &crate::player::ManaSpendPolicy,
-    allow_black_life: bool,
+    life_payments: crate::mana::ManaLifePayments,
     view: &DerivedGameView<'_>,
     reserved: &[ObjectId],
 ) -> bool {
@@ -8791,7 +8789,7 @@ pub(crate) fn can_pay_mana_cost_with_available_sources_except(
             crate::mana_payment::ManaPaymentRequest::new(player, source, reason, cost.clone())
                 .with_x(x_value)
                 .with_spend_policy(mana_spend_policy.clone());
-        request.allow_black_life = allow_black_life;
+        request.life_payments = life_payments;
         request.reserved_tap_sources = reserved.to_vec();
         if resumable::bounding_payments() && !source_filtered_spending {
             return resumable::check_payment(game, &request);
@@ -8823,7 +8821,7 @@ pub(crate) fn can_pay_mana_cost_with_available_sources_except(
         return false;
     };
 
-    let mut pips = crate::mana::unit_payment_pips(cost, x_value, allow_black_life);
+    let mut pips = crate::mana::unit_payment_pips(cost, x_value, life_payments);
     pips.sort_by_key(|pip| pip_payment_sort_key(pip));
     let has_life_payment_option = pips
         .iter()

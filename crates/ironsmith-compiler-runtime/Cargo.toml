@@ -292,6 +292,10 @@ name = "custom_revolution_late"
 path = "tests/custom_revolution_late.rs"
 
 [[test]]
+name = "custom_mana_life_payment"
+path = "tests/custom_mana_life_payment.rs"
+
+[[test]]
 name = "custom_revolution_triggered_grants"
 path = "tests/custom_revolution_triggered_grants.rs"
 

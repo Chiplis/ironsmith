@@ -3362,7 +3362,7 @@ mod live_action_rollback_tests {
         let helper = CardDefinitionBuilder::new(CardId::new(), "Compiled life permission")
             .card_types(vec![CardType::Enchantment])
             .with_ability(Ability::static_ability(StaticAbility::from_model(
-                ironsmith::static_abilities::CompiledStaticAbility::krrik_black_mana_may_be_paid_with_life(),
+                ironsmith::static_abilities::CompiledStaticAbility::mana_may_be_paid_with_life(ManaSymbol::Black, 2),
             )))
             .build();
         wasm.game

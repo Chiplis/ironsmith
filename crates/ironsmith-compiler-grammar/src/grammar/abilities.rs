@@ -129,34 +129,47 @@ pub struct IfThisSpellCostsSplitSpec<'a> {
 }
 
 const WHENEVER_WORD: &str = "whenever";
-fn black_mana_group<'a>(input: &mut LexStream<'a>) -> Result<ManaSymbol, ErrMode<ContextError>> {
+/// One colored or colorless mana symbol ({W}, {U}, {B}, {R}, {G}, {C}).
+fn life_payable_mana_group<'a>(
+    input: &mut LexStream<'a>,
+) -> Result<ManaSymbol, ErrMode<ContextError>> {
     super::leaf::parse_leaf_mana_group_token
-        .verify(|group: &Vec<ManaSymbol>| matches!(group.as_slice(), [ManaSymbol::Black]))
-        .map(|_| ManaSymbol::Black)
-        .context(StrContext::Label("black mana group"))
-        .context(StrContext::Expected(StrContextValue::Description("{B}")))
+        .verify_map(|group: Vec<ManaSymbol>| match group.as_slice() {
+            [symbol] if ironsmith_core::mana::ManaLifePayments::supports_symbol(*symbol) => Some(*symbol),
+            _ => None,
+        })
+        .context(StrContext::Label("life-payable mana group"))
+        .context(StrContext::Expected(StrContextValue::Description(
+            "a colored or colorless mana symbol",
+        )))
         .parse_next(input)
 }
 
-fn parse_krrik_black_mana_life_payment_line<'a>(
+/// "For each {B} in a cost, you may pay 2 life rather than pay that mana."
+/// (K'rrik, Son of Yawgmoth), with any single colored or colorless symbol
+/// and any life price.
+fn parse_mana_life_payment_line<'a>(
     input: &mut LexStream<'a>,
-) -> Result<(), ErrMode<ContextError>> {
+) -> Result<(ManaSymbol, u8), ErrMode<ContextError>> {
     (
         primitives::phrase(&["for", "each"]),
-        black_mana_group,
+        life_payable_mana_group,
         primitives::phrase(&["in", "a", "cost"]),
         opt(primitives::comma()),
-        primitives::phrase(&[
-            "you", "may", "pay", "2", "life", "rather", "than", "pay", "that", "mana",
-        ]),
+        primitives::phrase(&["you", "may", "pay"]),
+        primitives::number_token
+            .verify_map(|life| u8::try_from(life).ok().filter(|life| *life > 0)),
+        primitives::phrase(&["life", "rather", "than", "pay", "that", "mana"]),
         primitives::sentence_end(),
     )
-        .void()
+        .map(|(_, symbol, _, _, _, life, _, _)| (symbol, life))
         .parse_next(input)
 }
 
-pub fn is_krrik_black_mana_life_payment_line_lexed(tokens: &[OwnedLexToken]) -> bool {
-    primitives::parse_prefix(tokens, parse_krrik_black_mana_life_payment_line).is_some()
+/// The symbol and life price of a whole "for each {X} in a cost, you may pay
+/// N life rather than pay that mana" line.
+pub fn parse_mana_life_payment_line_lexed(tokens: &[OwnedLexToken]) -> Option<(ManaSymbol, u8)> {
+    primitives::parse_prefix(tokens, parse_mana_life_payment_line).map(|(parsed, _)| parsed)
 }
 
 fn parse_each_other_players_untap_step_suffix<'a>(

@@ -135,12 +135,12 @@ pub(super) fn check_special_action_payment(
                 Some(payment.source),
                 payment.reason,
             ));
-            request.allow_black_life = crate::decision::mana_cost_has_black_symbol(&request.cost)
-                && game.player_can_pay_black_with_life_for_reason(
-                    player,
-                    Some(payment.source),
-                    payment.reason,
-                );
+            request.life_payments = game.player_mana_life_payments_for_cost(
+                player,
+                Some(payment.source),
+                payment.reason,
+                &request.cost,
+            );
             return crate::decision::check_scoped_mana_payment_result(game, &request).map_err(|error| {
                 match error {
                     crate::mana_payment::ManaPaymentFailure::EffectExecutionFailed(error) => {
@@ -289,15 +289,15 @@ pub(super) fn special_action_payment_max_x(
         return None;
     }
     let policy = game.mana_spend_policy(player, Some(payment.source));
-    let allow_black_life = crate::decision::mana_cost_has_black_symbol(cost)
-        && game.player_can_pay_black_with_life_for_reason(
-            player,
-            Some(payment.source),
-            payment.reason,
-        );
+    let life_payments = game.player_mana_life_payments_for_cost(
+        player,
+        Some(payment.source),
+        payment.reason,
+        cost,
+    );
     Some(
         crate::decision::compute_potential_mana(game, player)
-            .max_x_for_cost_with_mana_spend_policy_and_black_life(cost, &policy, allow_black_life),
+            .max_x_for_cost_with_mana_spend_policy_and_life_payments(cost, &policy, life_payments),
     )
 }
 

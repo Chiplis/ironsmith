@@ -526,7 +526,7 @@ fn agatha_payment_planner_report() {
                 0,
                 crate::costs::PaymentReason::ActivateAbility,
                 &crate::player::ManaSpendPolicy::default(),
-                false,
+                crate::mana::ManaLifePayments::NONE,
                 &view,
             );
             let solver_ms = started.elapsed().as_secs_f64() * 1000.0;

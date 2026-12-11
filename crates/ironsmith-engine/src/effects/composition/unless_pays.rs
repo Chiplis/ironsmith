@@ -1049,7 +1049,7 @@ mod tests {
             &mut game,
             alice,
             "Krrik Effect Helper",
-            StaticAbility::krrik_black_mana_may_be_paid_with_life(),
+            StaticAbility::mana_may_be_paid_with_life(crate::mana::ManaSymbol::Black, 2),
         );
         add_payment_replacement_permanent(
             &mut game,

@@ -255,8 +255,12 @@ fn pay_mana_interactively_inner(
     }
     let mut request = ManaPaymentRequest::new(payer, source, reason, cost)
         .with_spend_policy(game.mana_spend_policy_for_reason(payer, Some(source), reason));
-    request.allow_black_life = crate::decision::mana_cost_has_black_symbol(&request.cost)
-        && game.player_can_pay_black_with_life_for_reason(payer, Some(source), request.reason);
+    request.life_payments = game.player_mana_life_payments_for_cost(
+        payer,
+        Some(source),
+        request.reason,
+        &request.cost,
+    );
     request.activation_excluded_sources.extend(exclusions);
     request.activation_excluded_sources.sort_unstable();
     request.activation_excluded_sources.dedup();

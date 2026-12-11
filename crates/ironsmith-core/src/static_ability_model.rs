@@ -1878,6 +1878,12 @@ pub enum StaticAbilityPayload<T, E, C, Cond, ICond = Condition> {
         life_per_previous_cast: u32,
     },
     MinimumSpellTotalMana(u32),
+    /// "For each {B} in a cost, you may pay 2 life rather than pay that mana"
+    /// (K'rrik, Son of Yawgmoth), for any one colored or colorless symbol.
+    ManaMayBePaidWithLife {
+        symbol: crate::mana::ManaSymbol,
+        life: u8,
+    },
     /// "Buyback costs cost {N} less" (Memory Crystal): reduces the generic
     /// mana of a paid buyback cost, never below zero (CR 601.2f, 702.27).
     BuybackCostReduction(u32),
@@ -4317,6 +4323,9 @@ where
             }
             StaticAbilityPayload::BuybackCostReduction(amount) => {
                 StaticAbilityPayload::BuybackCostReduction(amount)
+            }
+            StaticAbilityPayload::ManaMayBePaidWithLife { symbol, life } => {
+                StaticAbilityPayload::ManaMayBePaidWithLife { symbol, life }
             }
             StaticAbilityPayload::ActivatedAbilityCostReduction {
                 optional,
@@ -7059,11 +7068,21 @@ impl<
             payload: StaticAbilityPayload::Tribute(amount),
         }
     }
-    pub fn krrik_black_mana_may_be_paid_with_life() -> Self {
+    pub fn mana_may_be_paid_with_life(symbol: crate::mana::ManaSymbol, life: u8) -> Self {
         Self {
-            id: Some(StaticAbilityId::BlackManaMayBePaidWithLife),
-            label: "krrik".into(),
-            payload: StaticAbilityPayload::None,
+            id: Some(StaticAbilityId::ManaMayBePaidWithLife),
+            label: format!(
+                "For each {} in a cost, you may pay {life} life rather than pay that mana",
+                crate::mana::ManaCost::from_symbols(vec![symbol]).to_oracle()
+            ),
+            payload: StaticAbilityPayload::ManaMayBePaidWithLife { symbol, life },
+        }
+    }
+    /// The life-for-mana permission this ability grants, if any.
+    pub fn mana_life_payment(&self) -> Option<(crate::mana::ManaSymbol, u8)> {
+        match &self.payload {
+            StaticAbilityPayload::ManaMayBePaidWithLife { symbol, life } => Some((*symbol, *life)),
+            _ => None,
         }
     }
     pub fn spell_mana_spending_rule(&self) -> Option<&crate::mana::ManaSpendingRestriction> {
