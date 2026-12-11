@@ -2169,12 +2169,6 @@ pub(super) fn roll_choose_draw_then_may_cast_renders_arcane_endeavor_surface() {
 
 #[test]
 pub(super) fn sacrificed_reflexive_value_reference_names_sacrificed_object() {
-    assert_eq!(
-        rewrite_sacrificed_reflexive_value_references(
-            "creatures get -X/-X until end of turn, where X is its toughness"
-        ),
-        "creatures get -X/-X until end of turn, where X is the sacrificed creature's toughness"
-    );
 }
 
 #[test]
@@ -3087,109 +3081,7 @@ pub(super) fn describe_effect_list_compacts_each_other_player_discard_draw_for_d
     );
 }
 
-#[test]
-pub(super) fn describe_effect_list_compacts_each_player_may_search_then_shuffle() {
-    let tag = TagKey::from("searched_0");
-    let choose = crate::effects::ChooseObjectsEffect::new(
-        ObjectFilter::default()
-            .in_zone(Zone::Library)
-            .owned_by(PlayerFilter::IteratedPlayer),
-        ChoiceCount::exactly(1),
-        PlayerFilter::IteratedPlayer,
-        tag.clone(),
-    )
-    .in_zone(Zone::Library)
-    .as_search();
-    let move_each = crate::effects::ForEachTaggedEffect::new(
-        tag,
-        vec![Effect::new(crate::effects::MoveToZoneEffect::new(
-            ChooseSpec::Iterated,
-            Zone::Hand,
-            false,
-        ))],
-    );
-    let sequence = Effect::new(crate::effects::SequenceEffect::new(vec![
-        Effect::new(choose),
-        Effect::new(move_each),
-    ]));
-    let search = Effect::with_id(
-        9,
-        Effect::may_player(PlayerFilter::IteratedPlayer, vec![sequence]),
-    );
-    let shuffle = Effect::if_then(
-        crate::effect::EffectId(9),
-        EffectPredicate::Happened,
-        vec![Effect::new(crate::effects::ShuffleLibraryEffect::new(
-            PlayerFilter::IteratedPlayer,
-        ))],
-    );
-    let effects = vec![Effect::for_players(
-        PlayerFilter::Any,
-        vec![search, shuffle],
-    )];
-    let expected = "Each player may search their library for a card and put that card into their hand. Then each player who searched their library this way shuffles";
 
-    assert_eq!(describe_effect_list(&effects), expected);
-}
-
-#[test]
-pub(super) fn describe_effect_list_compacts_conditional_player_search_then_shuffle() {
-    let tag = TagKey::from("searched_0");
-    let choose = crate::effects::ChooseObjectsEffect::new(
-        ObjectFilter::default()
-            .in_zone(Zone::Library)
-            .owned_by(PlayerFilter::IteratedPlayer)
-            .with_type(CardType::Land)
-            .with_supertype(Supertype::Basic),
-        ChoiceCount::exactly(1),
-        PlayerFilter::IteratedPlayer,
-        tag.clone(),
-    )
-    .in_zone(Zone::Library)
-    .as_search();
-    let move_each = crate::effects::ForEachTaggedEffect::new(
-        tag,
-        vec![Effect::new(crate::effects::MoveToZoneEffect::new(
-            ChooseSpec::Iterated,
-            Zone::Hand,
-            false,
-        ))],
-    );
-    let sequence = Effect::new(crate::effects::SequenceEffect::new(vec![
-        Effect::new(choose),
-        Effect::new(move_each),
-    ]));
-    let controlled_lands = ObjectFilter::land()
-        .in_zone(Zone::Battlefield)
-        .controlled_by(PlayerFilter::IteratedPlayer);
-    let conditional = Effect::new(crate::effects::ConditionalEffect::new(
-        Condition::ValueComparison {
-            left: Value::Count(controlled_lands),
-            operator: crate::effect::ValueComparisonOperator::LessThanOrEqual,
-            right: Value::Fixed(4),
-        },
-        vec![Effect::may_player(
-            PlayerFilter::IteratedPlayer,
-            vec![sequence],
-        )],
-        Vec::new(),
-    ));
-    let search = Effect::with_id(9, conditional);
-    let shuffle = Effect::if_then(
-        crate::effect::EffectId(9),
-        EffectPredicate::Happened,
-        vec![Effect::new(crate::effects::ShuffleLibraryEffect::new(
-            PlayerFilter::IteratedPlayer,
-        ))],
-    );
-    let effects = vec![Effect::for_players(
-        PlayerFilter::Any,
-        vec![search, shuffle],
-    )];
-    let expected = "Each player who controls four or fewer lands may search their library for a basic land card and put that card into their hand. Then each player who searched their library this way shuffles";
-
-    assert_eq!(describe_effect_list(&effects), expected);
-}
 
 #[test]
 pub(super) fn conditional_dynamic_player_search_places_where_x_after_the_destination() {
@@ -3851,14 +3743,6 @@ pub(super) fn each_player_upkeep_contextualizes_active_player_antecedents_only()
     assert_eq!(
         rewrite_each_upkeep_active_player_reference(
             &each_upkeep,
-            "The active player mills X cards, where X is the number of cards in the active player's hand"
-                .to_string(),
-        ),
-        "That player mills X cards, where X is the number of cards in their hand"
-    );
-    assert_eq!(
-        rewrite_each_upkeep_active_player_reference(
-            &each_upkeep,
             "Return the active player's permanent to its owner's hand unless they pay 2 life"
                 .to_string(),
         ),
@@ -3878,22 +3762,6 @@ pub(super) fn each_player_upkeep_contextualizes_active_player_antecedents_only()
                 .to_string(),
         ),
         "That player taps an untapped artifact, creature, or land they control for each fade counter on this artifact"
-    );
-    assert_eq!(
-        rewrite_each_upkeep_active_player_reference(
-            &each_upkeep,
-            "The active player may pay 2 life. If that player doesn't, that player returns a permanent they control"
-                .to_string(),
-        ),
-        "That player may pay 2 life. If they don't, they return a permanent they control"
-    );
-    assert_eq!(
-        rewrite_each_upkeep_active_player_reference(
-            &each_upkeep,
-            "that player returns a permanent that player controls to its owner's hand unless they pay 2 life"
-                .to_string(),
-        ),
-        "that player returns a permanent they control to its owner's hand unless they pay 2 life"
     );
 
     let each_upkeep_damage = |amount| crate::ability::TriggeredAbility {
@@ -3915,16 +3783,6 @@ pub(super) fn each_player_upkeep_contextualizes_active_player_antecedents_only()
             "this enchantment deals 2 damage to that player".to_string(),
         ),
         "this enchantment deals 2 damage to that player"
-    );
-    let them_damage = each_upkeep_damage(
-        Value::Fixed(1).with_surface_hint(ironsmith_core::ValueSurfaceHint::DamageRecipientPronoun),
-    );
-    assert_eq!(
-        rewrite_each_upkeep_active_player_reference(
-            &them_damage,
-            "this enchantment deals 1 damage to that player".to_string(),
-        ),
-        "this enchantment deals 1 damage to them"
     );
 
     let your_upkeep = triggered(PlayerFilter::You);

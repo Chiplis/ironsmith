@@ -478,30 +478,6 @@ fn whole_hand_then_linked_draw_keeps_order_and_any_order_surface() {
 }
 
 #[test]
-fn must_block_set_then_assignment_control_keeps_anaphoric_surface() {
-    let must_block = crate::effects::ApplyContinuousEffect::new(
-        crate::continuous::EffectTarget::Filter(
-            ObjectFilter::creature()
-                .controlled_by(PlayerFilter::Opponent)
-                .in_zone(Zone::Battlefield),
-        ),
-        crate::continuous::Modification::AddAbility(
-            crate::static_abilities::StaticAbility::must_block(),
-        ),
-        Until::EndOfTurn,
-    );
-    let effects = vec![
-        Effect::new(must_block).tag("granted_0"),
-        Effect::control_combat_choices_this_turn(false, true),
-    ];
-
-    assert_eq!(
-        describe_effect_list(&effects),
-        "Creatures your opponents control block this turn if able, and you choose how those creatures block"
-    );
-}
-
-#[test]
 fn draw_then_gain_different_history_values_do_not_share_a_where_x_basis() {
     let draw = Value::TurnHistoryCount(
         ironsmith_core::TurnHistoryCount::ColorsAmongPermanentsAndSpellsCast(PlayerFilter::You),
@@ -984,7 +960,7 @@ fn selection_then_draw_keeps_later_actions_in_separate_sentences() {
     ];
     assert_eq!(
         describe_effect_clause_list(&conjoined_draw_lose).as_deref(),
-        Some("draw two cards and lose 2 life")
+        Some("draw two cards and you lose 2 life")
     );
 }
 

@@ -26,7 +26,7 @@ fn protection_chain_classifies_chosen_color_surfaces() {
     let tokens = lex_line("Protection from the last chosen color", 0).unwrap();
     let parsed = parse_protection_chain_tokens(&tokens).unwrap();
     assert_eq!(parsed.targets.len(), 1);
-    assert_eq!(parsed.targets[0].kind, ProtectionTargetKind::ChosenColor);
+    assert_eq!(parsed.targets[0].kind, ProtectionTargetKind::LastChosenColor);
 }
 
 #[test]

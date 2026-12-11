@@ -924,7 +924,7 @@ mod tests {
         assert!(
             dm.prompts
                 .iter()
-                .any(|prompt| prompt.contains("top card among them")),
+                .any(|prompt| prompt.contains("becomes the topmost card")),
             "moving a melded permanent into a library should prompt for library order",
         );
     }

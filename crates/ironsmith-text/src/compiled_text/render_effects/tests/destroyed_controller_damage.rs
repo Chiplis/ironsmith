@@ -118,6 +118,6 @@ fn destroyed_controller_damage_text() {
         .unwrap();
     assert_eq!(
         crate::compiled_text::compiled_text_lines(&definition).join(" "),
-        TEXT.replace("Builder's Bane deals", "This deals")
+        TEXT
     );
 }

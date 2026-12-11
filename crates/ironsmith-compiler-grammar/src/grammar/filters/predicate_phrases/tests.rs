@@ -3854,9 +3854,13 @@ fn parse_predicate_source_counters_use_shared_capture_parser() -> Result<(), Car
 
 #[test]
 fn parse_predicate_source_power_uses_shared_capture_parser() -> Result<(), CardTextError> {
-    for (text, expected_count) in [
-        ("If this has power 7 or greater", 7),
-        ("If this creature's power is 1 or more", 1),
+    for (text, expected_count, surface) in [
+        ("If this has power 7 or greater", 7, crate::SourcePowerThresholdSurface::Has),
+        (
+            "If this creature's power is 1 or more",
+            1,
+            crate::SourcePowerThresholdSurface::PossessiveOrMore,
+        ),
     ] {
         let tokens = lex_line(text, 0)?;
         let predicate_tokens = predicate_tokens_after_if(&tokens);
@@ -3865,7 +3869,7 @@ fn parse_predicate_source_power_uses_shared_capture_parser() -> Result<(), CardT
 
         assert_eq!(
             parsed,
-            PredicateAst::Source(SourcePredicateAst::SourcePowerAtLeast(expected_count)),
+            PredicateAst::Source(SourcePredicateAst::SourcePowerAtLeast(expected_count, surface)),
             "{text}"
         );
     }

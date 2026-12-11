@@ -120,7 +120,7 @@ fn parses_generic_mana_source_spent_to_cast_counts() {
         source_filter,
         include_source_noun,
         reference,
-    } = artifact_value
+    } = artifact_value.unhinted().clone()
     else {
         panic!("expected a typed mana-source count");
     };

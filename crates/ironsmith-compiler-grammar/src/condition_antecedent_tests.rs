@@ -271,6 +271,7 @@ mod tests {
                 condition: None,
                 set_quantifier_surface: None,
                 only_if_absent: false,
+                leading_duration: Default::default(),
             },
         ))];
 
@@ -432,6 +433,7 @@ mod tests {
                     condition: None,
                     set_quantifier_surface: None,
                     only_if_absent: false,
+                    leading_duration: Default::default(),
                 },
             )),
         ];
@@ -521,6 +523,7 @@ mod tests {
                     condition: None,
                     set_quantifier_surface: None,
                     only_if_absent: false,
+                    leading_duration: Default::default(),
                 },
             )),
         ];
@@ -550,6 +553,7 @@ mod tests {
                     condition: None,
                     set_quantifier_surface: None,
                     only_if_absent: false,
+                    leading_duration: Default::default(),
                 },
             ))
         };

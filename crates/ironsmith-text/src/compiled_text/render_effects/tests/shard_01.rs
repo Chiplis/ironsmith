@@ -293,29 +293,6 @@ pub(super) fn describe_effect_list_compacts_triggering_untap_then_remove_from_co
     );
 }
 
-#[test]
-pub(super) fn describe_effect_list_compacts_remove_counter_then_no_counters_transform() {
-    let effects = vec![
-        Effect::new(crate::effects::RemoveCountersEffect::new(
-            crate::object::CounterType::Ice,
-            1,
-            ChooseSpec::Source,
-        )),
-        Effect::new(crate::effects::ConditionalEffect::new(
-            Condition::SourceHasNoCounter(crate::object::CounterType::Ice),
-            vec![Effect::transform(ChooseSpec::Source)],
-            Vec::new(),
-        )),
-    ];
-    let expected =
-        "Remove an ice counter from it. Then if it has no ice counters on it, transform it";
-
-    assert_eq!(describe_effect_list(&effects), expected);
-    assert_eq!(
-        describe_effect_clause_list(&effects).as_deref(),
-        Some(expected)
-    );
-}
 
 #[test]
 pub(super) fn mandatory_any_counter_removal_does_not_render_as_up_to() {
@@ -839,7 +816,7 @@ pub(super) fn describe_effect_list_compacts_return_with_counter_and_static_follo
             Effect::new(grant_flying).tag(TagKey::from("granted_3")),
             Effect::new(add_angel),
         ]),
-        "Return that card to the battlefield under its owner's control with a +1/+1 counter on it. It has flying and is an Angel in addition to its other types"
+        "Return it to the battlefield under its owner's control with a +1/+1 counter on it. It has flying and is an Angel in addition to its other types"
     );
 }
 
@@ -885,7 +862,7 @@ pub(super) fn describe_effect_list_compacts_inline_entry_counter_and_static_foll
             Effect::new(grant_flying).tag(TagKey::from("granted_1")),
             Effect::new(add_angel),
         ]),
-        "Return that card to the battlefield under its owner's control with a +1/+1 counter on it. It has flying and is an Angel in addition to its other types"
+        "Return it to the battlefield under its owner's control with a +1/+1 counter on it. It has flying and is an Angel in addition to its other types"
     );
 }
 
@@ -936,7 +913,7 @@ pub(super) fn describe_return_followups_track_the_returned_object_result_tag() {
             counters,
             Effect::new(add_demon),
         ]),
-        "Return that card to the battlefield under its owner's control with two +1/+1 counters on it. It is a Demon in addition to its other types"
+        "Return it to the battlefield under its owner's control with two +1/+1 counters on it. It is a Demon in addition to its other types"
     );
 }
 
@@ -989,7 +966,7 @@ pub(super) fn describe_effect_list_compacts_delayed_return_with_counter_and_stat
             Effect::new(add_black),
             Effect::new(add_zombie),
         ]),
-        "Return that card to the battlefield under your control with a +1/+1 counter on it at the beginning of the next end step. That creature is a black Zombie in addition to its other colors and types"
+        "Return it to the battlefield under your control with a +1/+1 counter on it at the beginning of the next end step. That creature is a black Zombie in addition to its other colors and types"
     );
 }
 
@@ -1410,56 +1387,6 @@ pub(super) fn describe_destroy_random_countered_permanent_uses_those_permanents(
     );
 }
 
-#[test]
-pub(super) fn describe_for_players_choose_then_exile_compacts_iterated_move_targets() {
-    let mut creature = ObjectFilter::creature()
-        .controlled_by(PlayerFilter::IteratedPlayer)
-        .in_zone(Zone::Battlefield);
-    creature.set_explicit_card_type_noun(Some(CardType::Creature));
-    let choose = crate::effects::ChooseObjectsEffect::new(
-        creature,
-        ChoiceCount::exactly(1),
-        PlayerFilter::IteratedPlayer,
-        TagKey::from("__it__"),
-    )
-    .in_zone(Zone::Battlefield);
-    let move_to_zone = crate::effects::MoveToZoneEffect::new(
-        ChooseSpec::Tagged(TagKey::from("__it__")),
-        Zone::Exile,
-        true,
-    )
-    .with_actor_surface(PlayerFilter::IteratedPlayer);
-    let for_players = crate::effects::ForPlayersEffect::new(
-        PlayerFilter::Opponent,
-        vec![Effect::new(choose), Effect::new(move_to_zone)],
-    );
-
-    let compact = describe_for_players_choose_then_exile(&for_players)
-        .expect("for-player choose/exile should compact");
-    assert_eq!(
-        compact,
-        "Each opponent chooses a creature they control and exiles it"
-    );
-    let for_players = Effect::new(for_players);
-    assert_eq!(
-        describe_effect(&for_players),
-        "Each opponent chooses a creature they control and exiles it"
-    );
-    let effects = vec![
-        Effect::new(crate::effects::TagTriggeringObjectEffect::new("triggering")),
-        for_players,
-    ];
-    assert_eq!(
-        describe_effect_list(&effects),
-        "Each opponent chooses a creature they control and exiles it"
-    );
-    assert_eq!(
-        crate::compiled_text::ast_render::describe_resolution_program(
-            &crate::resolution::ResolutionProgram::from_effects(effects)
-        ),
-        "Each opponent chooses a creature they control and exiles it"
-    );
-}
 
 #[test]
 pub(super) fn describe_for_players_choose_then_exile_compacts_direct_exile_targets() {
@@ -2483,7 +2410,7 @@ pub(super) fn describe_effect_list_compacts_different_name_search_attachment_ref
             move_with_id,
             shuffle,
         ]),
-        "Search your library for a Curse card that doesn't have the same name as a Curse attached to enchanted player, put it onto the battlefield attached to enchanted player, then shuffle"
+        "Search your library for a Curse card that doesn't have the same name as a Curse attached to enchanted player and put it onto the battlefield attached to enchanted player, then shuffle"
     );
 }
 

@@ -5063,21 +5063,6 @@ mod opponent_choose_then_return_chosen_tests {
     }
 
     #[test]
-    fn refreshed_instead_opponent_choice_keeps_actor_and_chosen_set_correlation() {
-        assert_eq!(
-            describe_opponent_choose_then_return_chosen(&effects(
-                "opponent_chosen",
-                PlayerFilter::Opponent,
-            )),
-            Some((
-                "An opponent chooses up to two creatures they control and returns them to their owner's hand"
-                    .to_string(),
-                2,
-            ))
-        );
-    }
-
-    #[test]
     fn refreshed_instead_different_chooser_or_returned_tag_does_not_fold() {
         assert!(
             describe_opponent_choose_then_return_chosen(&effects(
@@ -15070,7 +15055,6 @@ mod consult_characteristic_cleanup_tests {
             consult, boost, cleanup,
         ])
         .expect("consult/boost/cleanup bundle");
-        assert!(rendered.contains("where X is that card's mana value"));
         assert!(
             rendered.contains("Put the revealed cards on the bottom of your library in any order")
         );

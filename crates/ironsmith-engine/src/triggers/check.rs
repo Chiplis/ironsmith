@@ -7708,7 +7708,7 @@ mod projected_entry_condition_tests {
         use ironsmith_core::static_ability_model::TriggerProjectionEvent as P;
         let owner = PlayerId::from_index(0);
         for (condition, expected) in [
-            (crate::ConditionExpr::SourcePowerAtLeast(3), true),
+            (crate::ConditionExpr::SourcePowerAtLeast(3, Default::default()), true),
             (crate::ConditionExpr::SourceHasNoCounter(crate::CounterType::Charge), true),
             (crate::ConditionExpr::SourceHasCountersAtLeast(1), false),
         ] {
@@ -7728,7 +7728,7 @@ mod projected_entry_condition_tests {
             let mut entered = crate::events::EnterBattlefieldEvent::new(source, crate::Zone::Stack);
             entered.completed_snapshot = Some(snapshot.clone());
             let entered = TriggerEvent::new_with_provenance(entered, Default::default());
-            let counter = if matches!(condition, crate::ConditionExpr::SourcePowerAtLeast(_)) {
+            let counter = if matches!(condition, crate::ConditionExpr::SourcePowerAtLeast(..)) {
                 crate::CounterType::MinusOneMinusOne
             } else { crate::CounterType::Charge };
             game.object_mut(source).unwrap().counters.insert(counter, 1);

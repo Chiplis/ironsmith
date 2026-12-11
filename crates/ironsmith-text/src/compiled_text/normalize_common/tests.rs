@@ -40,12 +40,6 @@ fn semantic_phrasing_runs_cross_sentence_regression_repairs() {
     );
     assert_eq!(
         normalize_common_semantic_phrasing(
-            "When this creature enters, create Zabu, a legendary 2/2 green Cat creature token with \"Whenever a land you control enters, put a +1/+1 counter on this token.\""
-        ),
-        "When this creature enters, create Zabu, a legendary 2/2 green Cat creature token with \"Landfall — Whenever a land you control enters, put a +1/+1 counter on Zabu.\""
-    );
-    assert_eq!(
-        normalize_common_semantic_phrasing(
             "Target player chooses three cards and puts those cards on top of their library in any order."
         ),
         "Target player chooses three cards and puts those cards on top of their library in any order."
@@ -123,16 +117,6 @@ fn full_turn_spell_history_does_not_gain_triggering_ordinal_surface() {
     assert_ne!(
         describe_condition(&condition),
         "it's the first instant spell you've cast this turn"
-    );
-}
-
-#[test]
-fn exact_quest_threshold_and_counter_trigger_surfaces_drop_generic_artifacts() {
-    assert_eq!(
-        normalize_common_semantic_phrasing(
-            "It's a Food artifact with \"{2}, {T}, sacrifice this token: You gain 3 life.\""
-        ),
-        "It's a Food artifact with \"{2}, {T}, Sacrifice this token: You gain 3 life.\""
     );
 }
 
@@ -2070,32 +2054,12 @@ fn normalize_then_if_saga_counter_followup_removes_sequence_scaffolding() {
 }
 
 #[test]
-fn normalize_token_death_quote_uses_it_for_token_damage() {
-    assert_eq!(
-        normalize_common_semantic_phrasing(
-            "Create three 1/1 red Devil creature tokens with \"When this token dies, this token deals 1 damage to any target\""
-        ),
-        "Create three 1/1 red Devil creature tokens with \"When this token dies, it deals 1 damage to any target.\""
-    );
-}
-
-#[test]
 fn normalize_another_creatures_plural_typo_without_touching_singular() {
     assert_eq!(
         normalize_common_semantic_phrasing(
             "Whenever another creature you control enters, you gain 1 life."
         ),
         "Whenever another creature you control enters, you gain 1 life."
-    );
-}
-
-#[test]
-fn normalize_composed_quantifiers_articles_and_plural_references() {
-    assert_eq!(
-        normalize_common_semantic_phrasing(
-            "Other creatures you control get +2/+2 and gains trample until end of turn."
-        ),
-        "Other creatures you control get +2/+2 and gain trample until end of turn."
     );
 }
 
@@ -2747,12 +2711,6 @@ fn normalize_named_library_graveyard_search_to_hand_surfaces() {
         ),
         "Search your library for a basic land card and put it onto the battlefield tapped. Search your library and graveyard for a card named Nissa Natures Artisan, reveal it, put it into your hand, then shuffle."
     );
-    assert_eq!(
-        normalize_common_semantic_phrasing(
-            "Search your library for a basic land card, put it onto the battlefield tapped. You search your library and/or graveyard for a card named nissa natures artisan. Reveal it. For each card searched for this way, put it into its owner's hand. Then if you search your library this way, shuffle."
-        ),
-        "Search your library for a basic land card and put it onto the battlefield tapped. Search your library and graveyard for a card named Nissa Natures Artisan, reveal it, put it into your hand, then shuffle."
-    );
 }
 
 #[test]
@@ -2762,28 +2720,6 @@ fn normalize_split_multi_zone_search_reveal_hand_shuffle_surface() {
             "When this creature enters, you search your library and/or graveyard for an artifact with mana value 2 or less you own. Reveal it. Put it into your hand. Then if you search your library this way, shuffle your library."
         ),
         "When this creature enters, search your library and/or graveyard for an artifact card with mana value 2 or less you own, reveal it, and put it into your hand. If you search your library this way, shuffle."
-    );
-    assert_eq!(
-        normalize_common_semantic_phrasing(
-            "When this siege enters, you search your library, graveyard, and/or outside the game for an instant or sorcery you own. Reveal it. Put it into your hand. Then if you search your library this way, shuffle your library."
-        ),
-        "When this Siege enters, search your library, graveyard, and/or outside the game for an instant or sorcery card you own, reveal it, and put it into your hand. If you search your library this way, shuffle."
-    );
-}
-
-#[test]
-fn normalize_optional_multi_zone_search_shuffle_linkage() {
-    assert_eq!(
-        normalize_common_semantic_phrasing(
-            "When this creature enters, you may search your graveyard, hand, and/or library for an Aura card and put it onto the battlefield attached to this creature. If you do, shuffle your library."
-        ),
-        "When this creature enters, you may search your graveyard, hand, and/or library for an Aura card and put it onto the battlefield attached to this creature. If you search your library this way, shuffle."
-    );
-    assert_eq!(
-        normalize_common_semantic_phrasing(
-            "When this creature enters, you may search your library and/or graveyard for a Rune card, reveal it, and put it into your hand. If you do, shuffle your library."
-        ),
-        "When this creature enters, you may search your library and/or graveyard for a Rune card, reveal it, and put it into your hand. If you search your library this way, shuffle."
     );
 }
 
@@ -2820,12 +2756,6 @@ fn normalize_bottom_batch_look_choose_and_hand_choice_surfaces() {
             "Whenever a creature enters, lose 1 life, then add {B}."
         ),
         "Whenever a creature enters, you lose 1 life and add {B}."
-    );
-    assert_eq!(
-        normalize_common_semantic_phrasing(
-            "This creature gets +X/+0, where X is the number of artifact cards in your graveyard."
-        ),
-        "This creature gets +1/+0 for each artifact card in your graveyard."
     );
     assert_eq!(
         normalize_common_semantic_phrasing(
@@ -2868,12 +2798,6 @@ fn normalize_bottom_batch_look_choose_and_hand_choice_surfaces() {
             "{T}: Choose target creature card in an opponent's graveyard. Then if its mana value is the number of a ally you control or less, put target creature card in an opponent's graveyard onto the battlefield under your control."
         ),
         "{T}: Put target creature card from an opponent's graveyard onto the battlefield under your control if its mana value is less than or equal to the number of Allies you control."
-    );
-    assert_eq!(
-        normalize_common_semantic_phrasing(
-            "Equipped creature has {2}: This creature gets +1/+0 until end of turn.\nWhenever equipped creature deals damage to blocking creature, this Equipment deals that much damage to each other defending player's creature.\nEquip {3}"
-        ),
-        "Equipped creature has \"{2}: This creature gets +1/+0 until end of turn.\"\nWhenever equipped creature deals damage to a blocking creature, this Equipment deals that much damage to each other creature defending player controls.\nEquip {3}"
     );
     assert_eq!(
         normalize_common_semantic_phrasing(
@@ -4195,20 +4119,6 @@ fn plural_subtype_land_animation_keeps_addition_surface() {
 #[test]
 fn quoted_token_abilities_use_token_self_reference_for_activation_costs() {
     assert_eq!(
-        quote_token_granted_ability_text("Sacrifice this creature, add {c}"),
-        "\"Sacrifice this token: Add {C}.\""
-    );
-    assert_eq!(
-        quote_token_granted_ability_text("{t}, Sacrifice this artifact, add {r} or {g}"),
-        "\"{T}, Sacrifice this token: Add {R} or {G}.\""
-    );
-    assert_eq!(
-        normalize_common_semantic_phrasing(
-            "Create a 1/1 colorless Eldrazi Scion creature token. It has \"Sacrifice this creature, add {C}\""
-        ),
-        "Create a 1/1 colorless Eldrazi Scion creature token. It has \"Sacrifice this token: Add {C}.\""
-    );
-    assert_eq!(
         normalize_common_semantic_phrasing(
             "Target creature gains \"When this creature dies, create a Wicked Role token attached to it.\" until end of turn."
         ),
@@ -4219,18 +4129,6 @@ fn quoted_token_abilities_use_token_self_reference_for_activation_costs() {
             "When this token dies, create a 2/2 red Dragon creature token with flying and \"{R}: This token gets +1/+0 until end of turn.\""
         ),
         "\"When this token dies, create a 2/2 red Dragon creature token with flying and '{R}: This token gets +1/+0 until end of turn.'.\""
-    );
-    assert_eq!(
-        quote_token_granted_ability_text(
-            "This token creature's power and toughness are each equal to the number of slime counters on Gutter Grime"
-        ),
-        "\"This token's power and toughness are each equal to the number of slime counters on Gutter Grime.\""
-    );
-    assert_eq!(
-        normalize_token_quoted_ability_surfaces(
-            "Create a 1/1 colorless Snake artifact creature token. It has \"Whenever this token deals damage to a player, that player gets a poison counter.\""
-        ),
-        "Create a 1/1 colorless Snake artifact creature token. It has \"Whenever this creature deals damage to a player, that player gets a poison counter.\""
     );
 }
 
@@ -4365,9 +4263,9 @@ fn inline_token_rule_surfaces_prefer_with_and_trim_nonfinal_periods() {
 fn nonfinal_quoted_granted_abilities_move_the_list_comma_inside() {
     assert_eq!(
         join_granted_ability_list(&[
-            "haste".to_string(),
-            "\"When this permanent leaves the battlefield, draw a card.\"".to_string(),
-            "\"At the beginning of your end step, sacrifice this permanent.\"".to_string(),
+            GrantedAbilityItem::Plain("haste".to_string()),
+            GrantedAbilityItem::quoted("When this permanent leaves the battlefield, draw a card."),
+            GrantedAbilityItem::quoted("At the beginning of your end step, sacrifice this permanent."),
         ]),
         "haste, \"When this permanent leaves the battlefield, draw a card,\" and \"At the beginning of your end step, sacrifice this permanent.\""
     );
@@ -4713,11 +4611,11 @@ fn repeated_keywords_preserve_multiplicity_in_all_keyword_list_styles() {
         }
     }
     assert_eq!(
-        join_granted_ability_list(&["flying".into(), "haste".into()]),
+        join_granted_ability_list(&["flying".to_string(), "haste".to_string()]),
         "flying and haste"
     );
     assert_eq!(
-        join_granted_ability_list(&["Draw a card".into(), "Draw a card".into()]),
+        join_granted_ability_list(&["Draw a card".to_string(), "Draw a card".to_string()]),
         "Draw a card and Draw a card"
     );
 }

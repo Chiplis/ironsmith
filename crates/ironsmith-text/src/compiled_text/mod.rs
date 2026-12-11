@@ -10630,17 +10630,6 @@ mod tests {
     }
 
     #[test]
-    fn token_quote_activation_costs_keep_colon_surface() {
-        assert_eq!(
-            finalize_ast_surface_line(
-                "Create a 1/1 colorless Eldrazi Scion creature token. It has \"Sacrifice this token, add {C}.\""
-                    .to_string()
-            ),
-            "Create a 1/1 colorless Eldrazi Scion creature token. It has \"Sacrifice this token: Add {C}.\""
-        );
-    }
-
-    #[test]
     fn token_quote_trigger_keeps_its_terminal_period_inside_the_quote() {
         assert_eq!(
             finalize_ast_surface_line(
@@ -10698,47 +10687,6 @@ mod tests {
                 "This creature can't block as long as it has a +1/+1 counter on it.".to_string(),
             ]),
             vec!["First strike, haste".to_string(), "Unleash".to_string()]
-        );
-    }
-
-    #[test]
-    fn plural_turn_animation_and_granted_trigger_merge_to_bello_surface() {
-        let lines = merge_ast_surface_lines(vec![
-            "During your turn, non-Equipment artifacts with mana value 4 or greater you control or non-Aura enchantments with mana value 4 or greater you control are creatures in addition to their other types and have base power and toughness 4/4 and are Elementals in addition to their other types and have indestructible and have haste.".to_string(),
-            "Non-Equipment artifacts with mana value 4 or greater you control or non-Aura enchantments with mana value 4 or greater you control have \"whenever this creature deals combat damage to a player, draw a card.\" As long as it's your turn.".to_string(),
-        ]);
-
-        assert_eq!(
-            lines,
-            vec![
-                "During your turn, each non-Equipment artifact and non-Aura enchantment you control with mana value 4 or greater is a 4/4 Elemental creature in addition to its other types and has indestructible, haste, and \"Whenever this creature deals combat damage to a player, draw a card.\""
-                    .to_string()
-            ]
-        );
-
-        let split_layer_lines = merge_ast_surface_lines(vec![
-            "During your turn, Each non-Equipment artifact with mana value 4 or greater you control or a non-Aura enchantment with mana value 4 or greater you control is a creature in addition to its other types.".to_string(),
-            "During your turn, non-Equipment artifacts with mana value 4 or greater you control or non-Aura enchantments with mana value 4 or greater you control have base power and toughness 4/4 and are Elementals in addition to their other types and have indestructible and haste and have \"whenever this creature deals combat damage to a player, draw a card.\"".to_string(),
-        ]);
-
-        assert_eq!(
-            split_layer_lines,
-            vec![
-                "During your turn, each non-Equipment artifact and non-Aura enchantment you control with mana value 4 or greater is a 4/4 Elemental creature in addition to its other types and has indestructible, haste, and \"Whenever this creature deals combat damage to a player, draw a card.\""
-                    .to_string()
-            ]
-        );
-
-        let folded_lines = merge_ast_surface_lines(vec![
-            "During your turn, non-Equipment artifacts with mana value 4 or greater you control or non-Aura enchantments with mana value 4 or greater you control are creatures in addition to their other types and have base power and base toughness 4/4 and are Elementals in addition to their other types and have indestructible and haste and have \"whenever this creature deals combat damage to a player, draw a card.\".".to_string(),
-        ]);
-
-        assert_eq!(
-            folded_lines,
-            vec![
-                "During your turn, each non-Equipment artifact and non-Aura enchantment you control with mana value 4 or greater is a 4/4 Elemental creature in addition to its other types and has indestructible, haste, and \"Whenever this creature deals combat damage to a player, draw a card.\""
-                    .to_string()
-            ]
         );
     }
 

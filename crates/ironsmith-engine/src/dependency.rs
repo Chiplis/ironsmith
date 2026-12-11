@@ -4737,7 +4737,7 @@ mod tests {
             &C::YourTurn,
             &Modification::AddCardTypes(vec![CardType::Artifact])
         ));
-        let power = C::SourcePowerAtLeast(3);
+        let power = C::SourcePowerAtLeast(3, Default::default());
         assert!(condition_could_be_affected_by(
             &power,
             &Modification::ModifyPowerToughness {

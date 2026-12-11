@@ -259,8 +259,8 @@ fn shared_source_predicates_are_available_even_at_cast_time() {
     // fallback match. Consolidation must not resurrect that fallback's false.
     for (condition, expected) in [
         (Condition::SourceMatches(ObjectFilter::creature()), true),
-        (Condition::SourcePowerAtLeast(3), true),
-        (Condition::SourcePowerAtLeast(4), false),
+        (Condition::SourcePowerAtLeast(3, Default::default()), true),
+        (Condition::SourcePowerAtLeast(4, Default::default()), false),
         (Condition::SourceIsInZone(Zone::Battlefield), true),
     ] {
         assert_eq!(

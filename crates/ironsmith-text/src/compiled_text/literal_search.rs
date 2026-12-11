@@ -1,6 +1,6 @@
 //! Literal substring search for the surface normalizers.
 //!
-//! `str::find`, `contains`, `replace`, and `split_once` build a Two-Way
+//! `str::find`, `contains`, and `split_once` build a Two-Way
 //! searcher for every call. The normalizers probe each rendered line with
 //! hundreds of fixed phrases, so that setup dominated card rendering. Lines
 //! are short, so a byte scan anchored on the needle's first byte is cheaper.
@@ -9,7 +9,6 @@
 pub(crate) trait LiteralStr {
     fn find_lit(&self, needle: &str) -> Option<usize>;
     fn contains_lit(&self, needle: &str) -> bool;
-    fn replace_lit(&self, from: &str, to: &str) -> String;
     fn split_once_lit<'a>(&'a self, delimiter: &str) -> Option<(&'a str, &'a str)>;
 }
 
@@ -36,21 +35,6 @@ impl LiteralStr for str {
 
     fn contains_lit(&self, needle: &str) -> bool {
         self.find_lit(needle).is_some()
-    }
-
-    fn replace_lit(&self, from: &str, to: &str) -> String {
-        if from.is_empty() {
-            return self.replace(from, to);
-        }
-        let mut result = String::with_capacity(self.len());
-        let mut rest = self;
-        while let Some(at) = rest.find_lit(from) {
-            result.push_str(&rest[..at]);
-            result.push_str(to);
-            rest = &rest[at + from.len()..];
-        }
-        result.push_str(rest);
-        result
     }
 
     fn split_once_lit<'a>(&'a self, delimiter: &str) -> Option<(&'a str, &'a str)> {
@@ -83,8 +67,6 @@ mod tests {
                 assert_eq!(haystack.find_lit(needle), haystack.find(needle), "{haystack:?} {needle:?}");
                 assert_eq!(haystack.contains_lit(needle), haystack.contains(needle));
                 assert_eq!(haystack.split_once_lit(needle), haystack.split_once(needle));
-                assert_eq!(haystack.replace_lit(needle, "<>"), haystack.replace(needle, "<>"));
-                assert_eq!(haystack.replace_lit(needle, ""), haystack.replace(needle, ""));
             }
         }
     }

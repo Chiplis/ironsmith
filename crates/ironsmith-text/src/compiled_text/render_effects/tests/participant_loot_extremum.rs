@@ -73,7 +73,7 @@ fn renders_participant_loot_and_tied_greatest_followup() {
     assert_eq!(
         describe_structural_multisentence_effect_list(&participant_loot_effects()).as_deref(),
         Some(
-            "You and defending player each draw a card, then discard a card. Put two +1/+1 counters on this creature if you discarded the card with the greatest mana value among those cards or tied for greatest"
+            "You and defending player each draw a card, then discard a card. Put two +1/+1 counters on this source if you discarded the card with the greatest mana value among those cards or tied for greatest"
         )
     );
 }

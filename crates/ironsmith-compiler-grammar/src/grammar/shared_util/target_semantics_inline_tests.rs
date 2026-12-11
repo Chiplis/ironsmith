@@ -375,7 +375,7 @@ fn qualified_typed_demonstrative_target_keeps_prior_object_identity() {
     assert_eq!(
         filter.source_surface,
         Some(SourceReferenceSurface::ThisPermanentType(
-            "that non-wall creature".to_string()
+            "that non-Wall creature".to_string()
         ))
     );
 }
