@@ -54,6 +54,9 @@ fn place(g: &mut GameState, name: &str, zone: Zone) -> ObjectId {
         "Bonesplitter" => {
             "Mana cost: {1}\nType: Artifact — Equipment\nEquipped creature gets +2/+0.\nEquip {1}"
         }
+        "Thorin, Mountain-king" => {
+            "Mana cost: {3}{R}\nType: Legendary Creature — Dwarf Noble\nPower/Toughness: 3/4\nTrample\nWhen Thorin enters, attach any number of target Equipment you control to target creature you control. When one or more Equipment become attached to that creature this way, that creature deals damage equal to its power to up to one target creature."
+        }
         "Leonin Shikari" => {
             "Mana cost: {1}{W}\nType: Creature — Cat Soldier\nPower/Toughness: 2/2\nYou may activate equip abilities any time you could cast an instant."
         }
@@ -128,6 +131,80 @@ fn resolve(g: &mut GameState, name: &str, x: u32, slots: &[&[ObjectId]]) {
     }
     g.push_to_stack(entry);
     ironsmith::game_loop::resolve_stack_entry_with(g, &mut SelectFirstDecisionMaker).unwrap();
+}
+
+#[test]
+fn thorin_offers_one_optional_damage_target_only_after_equipment_attaches() {
+    use ironsmith::decisions::context::TargetsContext;
+    use ironsmith::game_loop::{put_triggers_on_stack_with_dm, resolve_stack_entry_with};
+    use ironsmith::object::AttachmentTarget;
+
+    struct Choices {
+        entry_targets: Vec<Target>,
+        victim: ObjectId,
+        deal_damage: bool,
+        prompts: usize,
+    }
+    impl ironsmith::DecisionMaker for Choices {
+        fn decide_targets(&mut self, _: &GameState, ctx: &TargetsContext) -> Vec<Target> {
+            self.prompts += 1;
+            if self.prompts == 1 {
+                assert_eq!(ctx.requirements.len(), 2);
+                return self.entry_targets.clone();
+            }
+            let [damage] = ctx.requirements.as_slice() else {
+                panic!("expected one damage target requirement");
+            };
+            assert_eq!((damage.min_targets, damage.max_targets), (0, Some(1)));
+            let target = Target::Object(self.victim);
+            assert!(damage.legal_targets.contains(&target));
+            self.deal_damage.then_some(target).into_iter().collect()
+        }
+    }
+
+    for (count, deal_damage, expected_damage) in [(0, true, 0), (1, false, 0), (2, true, 5)] {
+        let mut g = game();
+        let host = place(&mut g, "Fugitive Wizard", Zone::Battlefield);
+        let victim = super::put(&mut g, "colossal-dreadmaw", PlayerId(1), Zone::Battlefield);
+        let equipment = [
+            place(&mut g, "Bonesplitter", Zone::Battlefield),
+            place(&mut g, "Bonesplitter", Zone::Battlefield),
+        ];
+        g.take_pending_trigger_events();
+        let mut dm = Choices {
+            entry_targets: equipment[..count]
+                .iter()
+                .copied()
+                .chain([host])
+                .map(Target::Object)
+                .collect(),
+            victim,
+            deal_damage,
+            prompts: 0,
+        };
+        let mut queue = ironsmith::TriggerQueue::new();
+        let thorin = place(&mut g, "Thorin, Mountain-king", Zone::Stack);
+        g.push_to_stack(StackEntry::new(thorin, A));
+        resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+        put_triggers_on_stack_with_dm(&mut g, &mut queue, &mut dm).unwrap();
+        assert_eq!(dm.prompts, 1);
+        resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+        assert_eq!(dm.prompts, 1, "damage targets wait until the next trigger");
+        for (index, id) in equipment.into_iter().enumerate() {
+            assert_eq!(
+                g.object(id).unwrap().attached_to,
+                (index < count).then_some(AttachmentTarget::Object(host))
+            );
+        }
+        put_triggers_on_stack_with_dm(&mut g, &mut queue, &mut dm).unwrap();
+        assert_eq!(dm.prompts, if count == 0 { 1 } else { 2 });
+        if count > 0 {
+            assert_eq!(g.damage_on(victim), 0);
+            resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+        }
+        assert!(g.stack.is_empty());
+        assert_eq!(g.damage_on(victim), expected_damage);
+    }
 }
 
 #[test]

@@ -381,10 +381,9 @@ pub(crate) fn effect_references_prior_object_targets(effect: &Effect) -> bool {
     effect
         .downcast_ref::<crate::effects::FightEffect>()
         .is_some()
-        // "Attach target Aura you control to target creature" (Aura
-        // Finesse): the attached object is a target announced by an earlier
-        // declaration even when the host is read through a tag.
-        || effect
+        // Keep the earlier Equipment or Aura targets even when the host is
+        // tagged and a reflexive trigger needs the attachment's result.
+        || unwrapped
             .downcast_ref::<crate::effects::AttachObjectsEffect>()
             .is_some_and(|attach| attach.objects.is_target())
         || effect
