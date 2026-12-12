@@ -1900,6 +1900,10 @@ pub(crate) fn describe_with_id_if_clause(
         } else {
             "If you do".to_string()
         }
+    } else if let EffectPredicate::ExcessDamageDealtToObjectMatching(filter) = &if_effect.predicate
+        && *filter == ObjectFilter::permanent()
+    {
+        "If excess damage was dealt to a permanent this way".to_string()
     } else if let Some(target) = excess_damage_condition_target_from_effect(&with_id.effect)
         && matches!(
             if_effect.predicate,

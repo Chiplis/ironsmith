@@ -1,0 +1,175 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { WasmGame, castWithOmniscience, passPriority, registerCatalogCards } from './fixtures/rules-audit-game.mjs';
+import { finishPuzzlePregame, passToFirstMain } from './fixtures/native-game-setup.mjs';
+
+const object = object => ({ kind: 'object', object });
+
+function scenario(label, cards, run) {
+  test(label, () => {
+    const game = new WasmGame();
+    try {
+      registerCatalogCards(game, [...new Set(['Mountain', 'Omniscience', ...cards])]);
+      game.resetEmpty(['Alice', 'Bob', 'Carol'], 20, 5);
+      const add = (name, seat = 0, zone = 'battlefield') => Number(game.addCardToZone(seat, name, zone, true));
+      add('Omniscience');
+      let state;
+      const start = () => {
+        finishPuzzlePregame(game, { players: 3, librarySize: 20 });
+        state = passToFirstMain(game);
+      };
+      const advance = condition => {
+        for (let i = 0; i < 40; i++) {
+          if (condition(state)) return state;
+          assert.equal(state.decision.kind, 'priority');
+          state = passPriority(game);
+        }
+        assert.fail('did not reach expected game state');
+      };
+      const cast = id => { state = castWithOmniscience(game, state, id); };
+      const targets = (...targets) => {
+        advance(s => s.decision.kind === 'targets');
+        state = game.dispatch({ type: 'select_targets', targets });
+        assert.deepEqual(state.stack_objects.at(-1).targets.map(t => t.object ?? t.player),
+          targets.map(t => t.object ?? t.player));
+      };
+      const choose = pattern => {
+        advance(s => s.decision.kind === 'select_options' || s.decision.kind === 'modes');
+        const option = state.decision.options.find(o => o.legal && pattern.test(o.description));
+        assert.ok(option, `Missing option matching ${pattern}`);
+        state = game.dispatch({ type: 'select_options', option_indices: [option.index] });
+      };
+      const finish = () => advance(s => s.decision.kind === 'priority' && !s.stack_objects.length);
+      const attachedTo = id => game.exportPublicAuditCheckpoint().objects
+        .find(o => Number(o.id) === id).attachedTo?.object ?? null;
+      run({ add, start, cast, advance, choose, targets, finish, attachedTo });
+    } finally { game.free(); }
+  });
+}
+
+for (const [source, spell] of [
+  ['Kor Outfitter', 'Kor Outfitter'],
+  ['Halvar, God of Battle', 'Magnetic Theft'],
+  ['Noctis, Heir Apparent', 'Spectral Sailor'],
+]) {
+  scenario(source + ' moves the selected Equipment after Yes', [source, spell, 'Grizzly Bears', 'Bonesplitter', 'Hill Giant'],
+    ({ add, start, cast, advance, choose, targets, finish, attachedTo }) => {
+      const first = add('Grizzly Bears'), equipment = add('Bonesplitter'), host = add('Hill Giant');
+      const id = add(spell, 0, 'hand');
+      if (source !== spell) add(source);
+      start();
+      if (spell === 'Spectral Sailor') advance(s => /combat/i.test(s.phase) && s.decision.player === 0);
+      cast(id);
+      if (spell === 'Magnetic Theft') {
+        targets(object(equipment), object(first));
+        finish();
+        assert.equal(attachedTo(equipment), first);
+      }
+      targets(object(equipment), object(host));
+      choose(/^Yes$/);
+      finish();
+      assert.equal(attachedTo(equipment), host, 'Equipment should be on Hill Giant');
+    });
+}
+
+scenario('Kor Outfitter can decline after both targets were chosen', ['Kor Outfitter', 'Bonesplitter', 'Hill Giant'],
+  ({ add, start, cast, choose, targets, finish, attachedTo }) => {
+    const equipment = add('Bonesplitter'), host = add('Hill Giant'), spell = add('Kor Outfitter', 0, 'hand');
+    start();
+    cast(spell);
+    targets(object(equipment), object(host));
+    choose(/^No$/);
+    finish();
+    assert.equal(attachedTo(equipment), null);
+  });
+
+for (const dealDamage of [false, true]) {
+  scenario('Thorin allows ' + (dealDamage ? 'one target' : 'zero targets') + ' after attaching',
+    ['Thorin, Mountain-king', 'Grizzly Bears', 'Bonesplitter', 'Hill Giant'],
+    ({ add, start, cast, advance, targets, finish, attachedTo }) => {
+      const equipment = add('Bonesplitter'), host = add('Grizzly Bears'), victim = add('Hill Giant', 1);
+      const spell = add('Thorin, Mountain-king', 0, 'hand');
+      start();
+      cast(spell);
+      targets(object(equipment), object(host));
+      const { decision } = advance(s => s.decision.kind === 'targets');
+      assert.equal(attachedTo(equipment), host);
+      assert.deepEqual(decision.requirements.map(r => [r.min_targets, r.max_targets]), [[0, 1]]);
+      targets(...(dealDamage ? [object(victim)] : []));
+      assert.equal(finish().players[1].battlefield.length, dealDamage ? 0 : 1);
+    });
+}
+
+for (const [attacker, mana] of [['Grizzly Bears', 1], ['Hill Giant', 2], ['Colossal Dreadmaw', 5]]) {
+  scenario('The Last Agni Kai adds only excess mana for ' + attacker, ['The Last Agni Kai', attacker, 'Fugitive Wizard'],
+    ({ add, start, cast, targets, finish }) => {
+      const a = add(attacker), b = add('Fugitive Wizard', 1), spell = add('The Last Agni Kai', 0, 'hand');
+      start();
+      cast(spell);
+      targets(object(a), object(b));
+      const state = finish();
+      assert.equal(state.players[1].battlefield.length, 0);
+      assert.equal(state.players[0].mana_pool.red, mana);
+    });
+}
+
+scenario('The Last Agni Kai ignores excess dealt back to your creature', ['The Last Agni Kai', 'Fugitive Wizard', 'Hill Giant'],
+  ({ add, start, cast, targets, finish }) => {
+    const mine = add('Fugitive Wizard'), theirs = add('Hill Giant', 1), spell = add('The Last Agni Kai', 0, 'hand');
+    start();
+    cast(spell);
+    targets(object(mine), object(theirs));
+    const state = finish();
+    assert.ok(!state.players[0].battlefield.some(p => p.name === 'Fugitive Wizard'));
+    assert.equal(state.players[0].mana_pool.red, 0);
+  });
+
+for (const seat of [1, 2]) {
+  scenario('Rules of Acquisition, 3rd Rule gives cards to the former controller in seat ' + seat, ['Rules of Acquisition', 'Hill Giant'],
+    ({ add, start, cast, advance, choose, targets, finish }) => {
+      const giant = add('Hill Giant', seat), spell = add('Rules of Acquisition', 0, 'hand');
+      start();
+      cast(spell);
+      choose(/3rd Rule/);
+      targets(object(giant));
+      const before = advance(s => s.decision.kind === 'priority').players.map(p => p.hand_size);
+      const state = finish();
+      assert.ok(state.players[0].battlefield.some(p => p.name === 'Hill Giant'));
+      assert.deepEqual(state.players.map((p, i) => p.hand_size - before[i]), [0, seat === 1 ? 3 : 0, seat === 2 ? 3 : 0]);
+    });
+}
+
+scenario('Rules of Acquisition, 98th Rule gives the caster three cards', ['Rules of Acquisition', 'Hill Giant'],
+  ({ add, start, cast, advance, choose, targets, finish }) => {
+    const giant = add('Hill Giant'), spell = add('Rules of Acquisition', 0, 'hand');
+    start();
+    cast(spell);
+    choose(/98th Rule/);
+    targets({ kind: 'player', player: 2 }, object(giant));
+    const before = advance(s => s.decision.kind === 'priority').players.map(p => p.hand_size);
+    const state = finish();
+    assert.ok(state.players[2].battlefield.some(p => p.name === 'Hill Giant'));
+    assert.deepEqual(state.players.map((p, i) => p.hand_size - before[i]), [3, 0, 0]);
+  });
+
+scenario('Bottle-Cap Blast creates one tapped Treasure per excess damage', ['Bottle-Cap Blast', 'Grizzly Bears'],
+  ({ add, start, cast, targets, finish }) => {
+    const bear = add('Grizzly Bears', 1), spell = add('Bottle-Cap Blast', 0, 'hand');
+    start();
+    cast(spell);
+    targets(object(bear));
+    const treasures = finish().players[0].battlefield.filter(p => p.name === 'Treasure Token');
+    assert.equal(treasures.reduce((total, p) => total + p.count, 0), 3);
+    assert.ok(treasures.every(p => p.tapped));
+  });
+
+test('excess-damage amounts retain their wording in the catalog', () => {
+  const game = new WasmGame();
+  try {
+    const text = route => JSON.parse(game.getEmbeddedCardSourceJson(route)).artifacts[0].payload.canonicalText;
+    assert.match(text('the-last-agni-kai'), /add that much \{R\}/i);
+    assert.match(text('bottle-cap-blast'), /to a permanent this way, create that many tapped Treasure tokens/i);
+  } finally {
+    game.free();
+  }
+});

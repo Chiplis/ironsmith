@@ -54,6 +54,9 @@ fn place(g: &mut GameState, name: &str, zone: Zone) -> ObjectId {
         "Bonesplitter" => {
             "Mana cost: {1}\nType: Artifact — Equipment\nEquipped creature gets +2/+0.\nEquip {1}"
         }
+        "The Last Agni Kai" => {
+            "Mana cost: {1}{R}\nType: Instant\nTarget creature you control fights target creature an opponent controls. If the creature the opponent controls is dealt excess damage this way, add that much {R}.\nUntil end of turn, you don't lose unspent red mana as steps and phases end."
+        }
         "Thorin, Mountain-king" => {
             "Mana cost: {3}{R}\nType: Legendary Creature — Dwarf Noble\nPower/Toughness: 3/4\nTrample\nWhen Thorin enters, attach any number of target Equipment you control to target creature you control. When one or more Equipment become attached to that creature this way, that creature deals damage equal to its power to up to one target creature."
         }
@@ -131,6 +134,16 @@ fn resolve(g: &mut GameState, name: &str, x: u32, slots: &[&[ObjectId]]) {
     }
     g.push_to_stack(entry);
     ironsmith::game_loop::resolve_stack_entry_with(g, &mut SelectFirstDecisionMaker).unwrap();
+}
+
+#[test]
+fn fight_rewards_only_excess_dealt_to_the_opposing_creature() {
+    let mut g = game();
+    let mine = super::creature(&mut g, "Fighter", 6, 1);
+    let theirs = super::put(&mut g, "grizzly-bears", PlayerId(1), Zone::Battlefield);
+    resolve(&mut g, "The Last Agni Kai", 0, &[&[mine], &[theirs]]);
+    // Both fighters take excess damage. Only the four dealt to the Bears count.
+    assert_eq!(g.player(A).unwrap().mana_pool.red, 4);
 }
 
 #[test]

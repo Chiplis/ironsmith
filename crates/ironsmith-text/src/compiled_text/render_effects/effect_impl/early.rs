@@ -8922,7 +8922,9 @@ if filter.zone == Some(Zone::Hand)
                 describe_add_mana_destination_suffix(&add_scaled.player)
             );
         }
-        if is_effect_count_reference(amount, None) {
+        if is_effect_count_reference(amount, None)
+            || add_scaled.amount.has_surface_hint(ValueSurfaceHint::ThatMany)
+        {
             return format!(
                 "Add that much {}{}",
                 mana_text,

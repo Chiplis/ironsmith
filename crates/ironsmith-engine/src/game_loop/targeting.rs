@@ -2393,6 +2393,29 @@ fn retain_targets_allowed_by_cast_target_restrictions(
     });
 }
 
+// Legality, announcement, resolution and revalidation must walk the same
+// targets. In "you may attach target Equipment to target creature" the May
+// profile alone exposes only the first of the two declarations.
+fn sequential_target_steps(effect: &Effect) -> Option<&[Effect]> {
+    if let Some(sequence) = effect.downcast_ref::<crate::effects::SequenceEffect>()
+        && matches!(
+            sequence.surface,
+            ironsmith_core::SequenceSurface::SentenceLeadingThen
+                | ironsmith_core::SequenceSurface::CommaThen
+        )
+    {
+        return Some(&sequence.effects);
+    }
+    let optional = effect.downcast_ref::<crate::effects::MayEffect>()?;
+    let [declaration, action] = optional.effects.as_slice() else {
+        return None;
+    };
+    let declaration = declaration.downcast_ref::<crate::effects::TargetOnlyEffect>()?;
+    let attach = action.downcast_ref::<crate::effects::AttachObjectsEffect>()?;
+    (declaration.target == attach.objects && attach.objects.is_target() && attach.target.is_target())
+        .then_some(&optional.effects)
+}
+
 fn spell_effect_has_legal_targets_internal_with_preview_mode_selection(
     game: &GameState,
     effect: &Effect,
@@ -2417,14 +2440,8 @@ fn spell_effect_has_legal_targets_internal_with_preview_mode_selection(
             view,
         );
     }
-    if let Some(sequence) = effect.downcast_ref::<crate::effects::SequenceEffect>()
-        && matches!(
-            sequence.surface,
-            ironsmith_core::SequenceSurface::SentenceLeadingThen
-                | ironsmith_core::SequenceSurface::CommaThen
-        )
-    {
-        for inner in &sequence.effects {
+    if let Some(steps) = sequential_target_steps(effect) {
+        for inner in steps {
             if !spell_effect_has_legal_targets_internal_with_preview_mode_selection(
                 game,
                 inner,
@@ -2668,14 +2685,8 @@ pub(super) fn extract_target_requirements_from_effect_internal(
         );
         return;
     }
-    if let Some(sequence) = effect.downcast_ref::<crate::effects::SequenceEffect>()
-        && matches!(
-            sequence.surface,
-            ironsmith_core::SequenceSurface::SentenceLeadingThen
-                | ironsmith_core::SequenceSurface::CommaThen
-        )
-    {
-        for inner in &sequence.effects {
+    if let Some(steps) = sequential_target_steps(effect) {
+        for inner in steps {
             extract_target_requirements_from_effect_internal(
                 game,
                 inner,
@@ -3829,15 +3840,8 @@ fn count_target_selection_slots_from_effect_internal(
             declared_targets,
         );
     }
-    if let Some(sequence) = effect.downcast_ref::<crate::effects::SequenceEffect>()
-        && matches!(
-            sequence.surface,
-            ironsmith_core::SequenceSurface::SentenceLeadingThen
-                | ironsmith_core::SequenceSurface::CommaThen
-        )
-    {
-        return sequence
-            .effects
+    if let Some(steps) = sequential_target_steps(effect) {
+        return steps
             .iter()
             .map(|inner| {
                 count_target_selection_slots_from_effect_internal(
@@ -4891,14 +4895,8 @@ pub(super) fn collect_validation_target_specs_from_effect(
     declared_targets: &mut Vec<DeclaredTarget>,
     specs: &mut Vec<ChooseSpec>,
 ) {
-    if let Some(sequence) = effect.downcast_ref::<crate::effects::SequenceEffect>()
-        && matches!(
-            sequence.surface,
-            ironsmith_core::SequenceSurface::SentenceLeadingThen
-                | ironsmith_core::SequenceSurface::CommaThen
-        )
-    {
-        for inner in &sequence.effects {
+    if let Some(steps) = sequential_target_steps(effect) {
+        for inner in steps {
             collect_validation_target_specs_from_effect(
                 inner,
                 chosen_modes,

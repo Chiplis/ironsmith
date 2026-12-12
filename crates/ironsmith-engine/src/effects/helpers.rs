@@ -2677,6 +2677,18 @@ pub fn resolve_player_filter(
                     "TaggedPlayer requires a tagged player for '{tag}'"
                 ))
             }),
+        // "That opponent" refers to the player identified by the legal
+        // target at resolution, even if the first instruction takes control.
+        // "Its controller" still follows the live permanent below.
+        PlayerFilter::AliasedControllerOf(object_ref @ ObjectRef::Tagged(tag)) => {
+            if let Some(target) = ctx.get_tagged(tag)
+                && let Some(original) = ctx.target_snapshots.get(&target.object_id)
+            {
+                Ok(original.controller)
+            } else {
+                resolve_controller_of(game, ctx, object_ref)
+            }
+        }
         PlayerFilter::ControllerOf(object_ref) | PlayerFilter::AliasedControllerOf(object_ref) => {
             resolve_controller_of(game, ctx, object_ref)
         }
@@ -5337,8 +5349,8 @@ pub(crate) fn resolve_player_filter_to_list(
             base_players.retain(|id| !excluded_players.contains(id));
             Ok(base_players)
         }
-        PlayerFilter::ControllerOf(object_ref) | PlayerFilter::AliasedControllerOf(object_ref) => {
-            Ok(vec![resolve_controller_of(game, ctx, object_ref)?])
+        PlayerFilter::ControllerOf(_) | PlayerFilter::AliasedControllerOf(_) => {
+            Ok(vec![resolve_player_filter(game, filter, ctx)?])
         }
         PlayerFilter::OwnerOf(object_ref) | PlayerFilter::AliasedOwnerOf(object_ref) => {
             Ok(vec![resolve_owner_of(game, ctx, object_ref)?])

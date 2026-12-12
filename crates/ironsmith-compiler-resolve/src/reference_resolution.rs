@@ -107,6 +107,9 @@ struct EffectReferenceResolutionState<'a> {
     /// an intervening action (for example, tapping targets) from becoming the
     /// numeric producer for a later sibling (for example, drawing cards).
     pinned_effect_metric_id: Option<EffectId>,
+    /// "That much" inside an excess-damage clause refers to the excess,
+    /// even when the producer also reports total damage (e.g. a fight).
+    excess_damage_result: Option<EffectId>,
     last_library_search_effect_id: Option<EffectId>,
     counter_removal_cost: Option<crate::model::reference_state::CounterRemovalCostReference>,
     /// Index of the object-set tag exported by a sacrifice activation cost.
@@ -4589,6 +4592,7 @@ fn effect_reference_resolution_state(env: &ReferenceEnv) -> EffectReferenceResol
         },
         last_effect_id: env.last_effect_id.clone().into_option(),
         pinned_effect_metric_id: None,
+        excess_damage_result: None,
         last_library_search_effect_id: env.last_library_search_effect_id.clone().into_option(),
             counter_removal_cost: env.counter_removal_cost,
         last_sacrifice_cost_tag_index: cost_tag_index_from_env(env, "sacrifice_cost_"),
@@ -6734,18 +6738,23 @@ fn target_references_pending_effect_metric(target: &TargetAst) -> bool {
     }
 }
 
+fn is_excess_damage_result(predicate: &IfResultPredicate) -> bool {
+    matches!(
+        predicate,
+        IfResultPredicate::ExcessDamageDealt
+            | IfResultPredicate::ExcessDamageDealtToCreature
+            | IfResultPredicate::ExcessDamageDealtToObjectMatching(_)
+    )
+}
+
 fn typed_result_branch_pinned_metric_id(
     predicate: &IfResultPredicate,
     effects: &[EffectAst],
     condition: EffectId,
 ) -> Option<EffectId> {
-    (matches!(
-        predicate,
-        IfResultPredicate::PriorEffectResult(_)
-            | IfResultPredicate::ExcessDamageDealt
-            | IfResultPredicate::ExcessDamageDealtToCreature
-            | IfResultPredicate::ExcessDamageDealtToObjectMatching(_)
-    ) && effects.iter().any(effect_references_pending_effect_metric))
+    ((matches!(predicate, IfResultPredicate::PriorEffectResult(_))
+        || is_excess_damage_result(predicate))
+        && effects.iter().any(effect_references_pending_effect_metric))
     .then_some(condition)
 }
 
@@ -7385,6 +7394,7 @@ fn resolve_effect_references_in_effect(
             id_gen,
             EffectReferenceResolutionState {
                 last_effect_id: Some(condition),
+                excess_damage_result: is_excess_damage_result(&predicate).then_some(condition),
                 pinned_effect_metric_id: typed_result_branch_pinned_metric_id(
                     &predicate, &effects, condition,
                 ),
@@ -7431,6 +7441,7 @@ fn resolve_effect_references_in_effect(
             id_gen,
             EffectReferenceResolutionState {
                 last_effect_id: Some(condition),
+                excess_damage_result: is_excess_damage_result(&predicate).then_some(condition),
                 pinned_effect_metric_id: typed_result_branch_pinned_metric_id(
                     &predicate, &effects, condition,
                 ),
@@ -7506,6 +7517,7 @@ fn resolve_effect_references_in_effect(
         let nested_state = EffectReferenceResolutionState {
             last_effect_id: None,
             pinned_effect_metric_id: None,
+            excess_damage_result: None,
             last_library_search_effect_id: state.last_library_search_effect_id,
             counter_removal_cost: state.counter_removal_cost,
             last_value_comparison: state.last_value_comparison,
@@ -7549,6 +7561,7 @@ fn resolve_effect_references_in_effect(
         let nested_state = EffectReferenceResolutionState {
             last_effect_id: state.last_effect_id,
             pinned_effect_metric_id: state.pinned_effect_metric_id,
+            excess_damage_result: state.excess_damage_result,
             last_library_search_effect_id: state.last_library_search_effect_id,
             counter_removal_cost: state.counter_removal_cost,
             last_value_comparison: state.last_value_comparison,
@@ -8574,6 +8587,19 @@ fn resolve_effect_result_values_in_cost_component(
     Ok(())
 }
 
+fn prior_result_amount(state: EffectReferenceResolutionState, id: EffectId) -> Value {
+    if state.excess_damage_result == Some(id) {
+        Value::EffectMetric {
+            effect_id: id,
+            source: EffectMetricSource::Outcome,
+            metric: EffectMetric::ExcessDamage,
+        }
+        .with_surface_hint(ValueSurfaceHint::ThatMany)
+    } else {
+        Value::EffectValue(id)
+    }
+}
+
 fn resolve_effect_result_value(
     value: &mut Value,
     state: EffectReferenceResolutionState,
@@ -8605,7 +8631,7 @@ fn resolve_effect_result_value(
                 .ok_or_else(|| {
                     CardTextError::ParseError("missing prior effect for X binding".to_string())
                 })?;
-            *value = Value::EffectValue(id);
+            *value = prior_result_amount(state, id);
         }
         Value::Add(left, right) | Value::Min(left, right) => {
             resolve_effect_result_value(left, state)?;
@@ -8642,7 +8668,7 @@ fn resolve_effect_result_value(
                 && matches!(value.unhinted(), Value::EventValue(EventValueSpec::Amount))
             {
                 if let Some(id) = state.pinned_effect_metric_id.or(state.last_effect_id) {
-                    **value = Value::EffectValue(id);
+                    **value = prior_result_amount(state, id);
                 } else if let Some(grouped) = state.dice_event_grouped {
                     **value = Value::EventValue(if grouped {
                         EventValueSpec::DieBatchTotal
@@ -8937,7 +8963,7 @@ fn resolve_effect_result_value(
                             .to_string(),
                     )
                 })?;
-            *value = Value::EffectValue(id);
+            *value = prior_result_amount(state, id);
         }
         Value::EventValue(EventValueSpec::LifeAmount) if !state.allow_life_event_value => {
             let id = state
@@ -11480,6 +11506,7 @@ mod tests {
                 last_value_comparison: None,
                 last_effect_id: Some(EffectId(7)),
                 pinned_effect_metric_id: None,
+                excess_damage_result: None,
                 last_library_search_effect_id: None,
                 counter_removal_cost: None,
                 last_sacrifice_cost_tag_index: None,
@@ -11519,6 +11546,7 @@ mod tests {
                 last_value_comparison: None,
                 last_effect_id: None,
                 pinned_effect_metric_id: None,
+                excess_damage_result: None,
                 last_library_search_effect_id: None,
                 counter_removal_cost: None,
                 last_sacrifice_cost_tag_index: None,
@@ -11559,6 +11587,7 @@ mod tests {
                 last_value_comparison: None,
                 last_effect_id: Some(EffectId(7)),
                 pinned_effect_metric_id: None,
+                excess_damage_result: None,
                 last_library_search_effect_id: None,
                 counter_removal_cost: None,
                 last_sacrifice_cost_tag_index: None,
@@ -13345,6 +13374,7 @@ mod excess_damage_binding_tests {
             last_value_comparison: None,
             last_effect_id: None,
             pinned_effect_metric_id: None,
+            excess_damage_result: None,
             last_library_search_effect_id: None,
                 counter_removal_cost: None,
             last_sacrifice_cost_tag_index: None,

@@ -470,6 +470,11 @@ pub(crate) fn describe_effect_count_backref(value: &Value) -> Option<String> {
         {
             None
         }
+        Value::SurfaceHinted { hints, .. }
+            if hints.contains(&ironsmith_core::ValueSurfaceHint::ThatMany) =>
+        {
+            Some("that many".to_string())
+        }
         Value::SurfaceHinted { value, .. } => describe_effect_count_backref(value),
         Value::EffectValue(_) => paid_x_backref(value).or_else(|| Some("that many".to_string())),
         Value::Scaled(value, multiplier) if *multiplier > 0 => {
