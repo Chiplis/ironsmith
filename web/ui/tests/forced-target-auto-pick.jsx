@@ -18,6 +18,28 @@ const scenario = params.get("scenario") || "forced-opponent";
 const allowHoverFallback = params.get("hoverFallback") === "1";
 
 const REQUIREMENTS = {
+  "independent-forced": ["first", "second"].map(description => ({
+    description, min_targets: 1, max_targets: 1,
+    legal_targets: [{ kind: "player", player: 1, name: "Bob" }],
+  })),
+  "distinct-chain": [[1, 2, 3], [1, 2], [1, 2]].map((players, index) => ({
+    description: "player " + index, min_targets: 1, max_targets: 1, distinct_player_group: 0,
+    legal_targets: players.map(player => ({ kind: "player", player, name: ["Alice", "Bob", "Carol", "Dan"][player] })),
+  })),
+  "same-type": [{
+    description: "two targets that share a type", min_targets: 2, max_targets: 2,
+    legal_targets: ["Bear", "Giant", "Equipment", "Construct"].map((name, index) =>
+      ({ kind: "object", object: 100 + index, name })),
+    legal_target_sets: [[0, 1, 3], [2, 3]],
+  }],
+  "dependent-targets": [
+    { description: "first", min_targets: 1, max_targets: 1, distinct_player_group: 0,
+      legal_targets: [{ kind: "player", player: 1, name: "Bob" }, { kind: "player", player: 2, name: "Carol" }] },
+    { description: "second", min_targets: 0, max_targets: 1, distinct_player_group: 0,
+      legal_targets: [{ kind: "player", player: 2, name: "Carol" }, { kind: "player", player: 1, name: "Bob" },
+        { kind: "player", player: 3, name: "Dan" }],
+      pair_constraint: { prior_requirement: 0, allowed_pairs: [[0, 0], [0, 1], [1, 2]] } },
+  ],
   "optional-two": [{
     description: "up to two target players",
     min_targets: 0,

@@ -57,6 +57,25 @@ fn place(g: &mut GameState, name: &str, zone: Zone) -> ObjectId {
         "Chandra's Ignition" => {
             "Mana cost: {3}{R}{R}\nType: Sorcery\nTarget creature you control deals damage equal to its power to each other creature and each opponent."
         }
+        "Role Reversal" => {
+            "Mana cost: {U}{U}{R}\nType: Sorcery\nExchange control of two target permanents that share a permanent type."
+        }
+        "Shifting Loyalties" => {
+            "Mana cost: {5}{U}\nType: Sorcery\nExchange control of two target permanents that share a card type. (Artifact, creature, enchantment, land, and planeswalker are card types.)"
+        }
+        "Legerdemain" => {
+            "Mana cost: {2}{U}{U}\nType: Sorcery\nExchange control of target artifact or creature and another target permanent that shares one of those types with it. (This effect lasts indefinitely.)"
+        }
+        "Trade the Helm" => {
+            "Mana cost: {4}{U}\nType: Sorcery\nExchange control of target artifact or creature you control and target artifact or creature an opponent controls.\nCycling {2} ({2}, Discard this card: Draw a card.)"
+        }
+        "Shrewd Negotiation" => {
+            "Mana cost: {4}{U}\nType: Sorcery\nExchange control of target artifact you control and target artifact or creature you don't control."
+        }
+        "Political Trickery" => {
+            "Mana cost: {2}{U}\nType: Sorcery\nExchange control of target land you control and target land an opponent controls. (This effect lasts indefinitely.)"
+        }
+        "Seat of the Synod" => "Type: Artifact Land\n{T}: Add {U}.",
         "Puca's Mischief" => {
             "Mana cost: {3}{U}\nType: Enchantment\nAt the beginning of your upkeep, you may exchange control of target nonland permanent you control and target nonland permanent an opponent controls with equal or lesser mana value."
         }
@@ -163,6 +182,71 @@ fn ignition_uses_one_source_for_the_whole_table() {
     for opponent in [PlayerId(1), PlayerId(2)] {
         assert_eq!(g.player(opponent).unwrap().life, 18);
     }
+}
+
+#[test]
+fn exchange_spells_require_a_complete_pair_before_casting() {
+    let opponent = PlayerId(1);
+    for name in [
+        "Role Reversal",
+        "Shifting Loyalties",
+        "Legerdemain",
+        "Political Trickery",
+        "Trade the Helm",
+        "Shrewd Negotiation",
+    ] {
+        let mut g = game();
+        super::put(&mut g, "grizzly-bears", A, Zone::Battlefield);
+        super::put(&mut g, "sol-ring", A, Zone::Battlefield);
+        super::put(&mut g, "mountain", A, Zone::Battlefield);
+        let spell = place(&mut g, name, Zone::Hand);
+        let program = g.object(spell).unwrap().spell_effect.clone().unwrap();
+        let can_cast = |game: &GameState| {
+            ironsmith::game_loop::spell_has_legal_targets(
+                game,
+                program.flattened_default_effects(),
+                A,
+                Some(spell),
+            )
+        };
+        assert!(!can_cast(&g), "{name} needs a second legal target");
+        let partner = if name == "Political Trickery" {
+            "mountain"
+        } else {
+            "hill-giant"
+        };
+        super::put(&mut g, partner, opponent, Zone::Battlefield);
+        assert!(can_cast(&g), "{name} has a legal pair");
+    }
+}
+
+#[test]
+fn legerdemain_only_counts_the_types_named_in_its_first_clause() {
+    let mut g = game();
+    let opponent = PlayerId(1);
+    let seat = place(&mut g, "Seat of the Synod", Zone::Battlefield);
+    let mountain = super::put(&mut g, "mountain", opponent, Zone::Battlefield);
+    let ring = super::put(&mut g, "sol-ring", opponent, Zone::Battlefield);
+    let spell = place(&mut g, "Legerdemain", Zone::Hand);
+    let requirements = ironsmith::game_loop::extract_target_requirements_from_program_with_modes(
+        &g,
+        g.object(spell).unwrap().spell_effect.as_deref().unwrap(),
+        A,
+        Some(spell),
+        None,
+    );
+    assert_eq!(requirements.len(), 2);
+    let pairs = &requirements[1]
+        .shared_player_group
+        .as_ref()
+        .unwrap()
+        .pair_constraint
+        .as_ref()
+        .unwrap()
+        .allowed_pairs;
+    assert!(pairs.contains(&(Target::Object(seat), Target::Object(ring))));
+    assert!(!pairs.contains(&(Target::Object(seat), Target::Object(mountain))));
+    assert!(!pairs.contains(&(Target::Object(seat), Target::Object(seat))));
 }
 
 #[test]

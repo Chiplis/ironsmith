@@ -2359,3 +2359,6 @@ mod library_placement;
 
 #[path = "november_2026_rules/search_choices.rs"]
 mod search_choices;
+
+#[path = "november_2026_rules/target_plan.rs"]
+mod target_plan;

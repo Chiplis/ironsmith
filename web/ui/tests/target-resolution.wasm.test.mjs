@@ -46,7 +46,8 @@ function scenario(label, cards, run) {
       const finish = () => advance(s => s.decision.kind === 'priority' && !s.stack_objects.length);
       const attachedTo = id => game.exportPublicAuditCheckpoint().objects
         .find(o => Number(o.id) === id).attachedTo?.object ?? null;
-      run({ add, start, cast, advance, choose, targets, selectTargets, finish, attachedTo });
+      const dispatch = action => (state = game.dispatch(action));
+      run({ add, start, cast, advance, choose, targets, selectTargets, finish, attachedTo, dispatch });
     } finally { game.free(); }
   });
 }
@@ -229,4 +230,143 @@ scenario('Spawnbroker offers only creatures with legal exchange partners',
     const { players } = finish();
     assert.ok(players[0].battlefield.some(p => p.name === 'Silvercoat Lion'));
     assert.ok(players[1].battlefield.some(p => p.name === 'Grizzly Bears'));
+  });
+
+for (const name of ['Role Reversal', 'Shifting Loyalties', 'Legerdemain']) {
+  scenario(name + ' rejects mismatched types and accepts an artifact creature as a partner',
+    [name, 'Grizzly Bears', 'Bonesplitter', 'Ornithopter', 'Hill Giant'],
+    ({ add, start, cast, advance, targets, finish }) => {
+      const bear = add('Grizzly Bears'), axe = add('Bonesplitter', 1);
+      const thopter = add('Ornithopter', 2);
+      add('Hill Giant', 1);
+      const spell = add(name, 0, 'hand');
+      start();
+      cast(spell);
+      const { requirements } = advance(s => s.decision.kind === 'targets').decision;
+      if (name === 'Legerdemain') {
+        const [first, second] = requirements;
+        assert.equal(second.pair_constraint.prior_requirement, 0);
+        const pairs = second.pair_constraint.allowed_pairs.map(([i, j]) =>
+          [first.legal_targets[i].object, second.legal_targets[j].object]);
+        assert.ok(pairs.some(([a, b]) => a === bear && b === thopter));
+        assert.ok(!pairs.some(([a, b]) => a === bear && (b === bear || b === axe)));
+      } else {
+        const [slot] = requirements;
+        const groups = slot.legal_target_sets.map(set => set.map(i => slot.legal_targets[i].object));
+        assert.ok(groups.some(group => group.includes(bear) && group.includes(thopter)));
+        assert.ok(groups.some(group => group.includes(axe) && group.includes(thopter)));
+        assert.ok(!groups.some(group => group.includes(bear) && group.includes(axe)));
+      }
+      assert.throws(() => targets(object(bear), object(axe)), /targeting requirements/);
+      targets(object(bear), object(thopter));
+      const { players } = finish();
+      assert.ok(players[0].battlefield.some(p => p.name === 'Ornithopter'));
+      assert.ok(players[2].battlefield.some(p => p.name === 'Grizzly Bears'));
+    });
+}
+
+for (const useSecond of [false, true]) {
+  scenario('Friendly Rivalry uses ' + (useSecond ? 'two different sources' : 'just the first source'),
+    ['Friendly Rivalry', 'Isamaru, Hound of Konda', 'Grizzly Bears', 'Hill Giant'],
+    ({ add, start, cast, advance, targets, finish }) => {
+      const legend = add('Isamaru, Hound of Konda'), bear = add('Grizzly Bears');
+      const giant = add('Hill Giant', 1), spell = add('Friendly Rivalry', 0, 'hand');
+      start();
+      cast(spell);
+      const [first, second] = advance(s => s.decision.kind === 'targets').decision.requirements;
+      assert.notEqual(first.distinct_player_group, undefined);
+      assert.equal(second.distinct_player_group, first.distinct_player_group);
+      assert.throws(() => targets(object(legend), object(legend), object(giant)), /targeting requirements/);
+      if (useSecond) targets(object(bear), object(legend), object(giant));
+      else targets(object(legend), object(giant));
+      const { players } = finish();
+      assert.equal(players[1].battlefield.length, useSecond ? 0 : 1);
+      if (!useSecond) assert.equal(players[1].battlefield[0].damage, 2);
+    });
+}
+
+scenario('Graceful Takedown cannot count an enchanted creature again as its other source',
+  ['Graceful Takedown', 'Rancor', 'Grizzly Bears', 'Silvercoat Lion', 'Colossal Dreadmaw'],
+  ({ add, start, cast, targets, finish }) => {
+    const bear = add('Grizzly Bears'), lion = add('Silvercoat Lion');
+    const dino = add('Colossal Dreadmaw', 1), aura = add('Rancor', 0, 'hand');
+    const spell = add('Graceful Takedown', 0, 'hand');
+    start();
+    cast(aura);
+    targets(object(bear));
+    finish();
+    cast(spell);
+    assert.throws(() => targets(object(bear), object(bear), object(dino)), /targeting requirements/);
+    targets(object(bear), object(lion), object(dino));
+    assert.equal(finish().players[1].battlefield.length, 0);
+  });
+
+scenario('an exchange spell without a complete pair is unavailable before casting',
+  ['Role Reversal', 'Legerdemain', 'Shifting Loyalties', 'Shrewd Negotiation', 'Political Trickery',
+    'Trade the Helm', 'Grizzly Bears', 'Bonesplitter'],
+  ({ add, start, advance }) => {
+    // One creature, artifact, land and enchantment, all under Alice's control.
+    add('Grizzly Bears');
+    add('Bonesplitter');
+    add('Mountain');
+    const spells = ['Role Reversal', 'Legerdemain', 'Shifting Loyalties', 'Shrewd Negotiation',
+      'Political Trickery', 'Trade the Helm'].map(name => [name, add(name, 0, 'hand')]);
+    const control = add('Grizzly Bears', 0, 'hand');
+    start();
+    const { decision } = advance(s => s.decision.kind === 'priority');
+    const canCast = id => decision.actions.some(({ action_ref: ref }) =>
+      ref.kind === 'cast_spell' && Number(ref.spell_id) === id);
+    assert.ok(canCast(control));
+    for (const [name, id] of spells) assert.equal(canCast(id), false, name);
+  });
+
+scenario('Gauntlets of Chaos binds two endpoints even with a declaration before the exchange',
+  ['Gauntlets of Chaos', 'Grizzly Bears', 'Hill Giant', 'Island'],
+  ({ add, start, advance, dispatch, selectTargets, finish }) => {
+    for (let i = 0; i < 5; i++) add('Mountain');
+    const source = add('Gauntlets of Chaos'), bear = add('Grizzly Bears');
+    const giant = add('Hill Giant', 1), island = add('Island', 1);
+    start();
+    const { decision } = advance(s => s.decision.kind === 'priority');
+    const action = decision.actions.find(({ action_ref: ref }) =>
+      ref.kind === 'activate_ability' && Number(ref.source) === source);
+    const prompt = dispatch({ type: 'priority_action', action_ref: action.action_ref });
+    assert.equal(prompt.decision.requirements.length, 2);
+    assert.throws(() => selectTargets(object(bear), object(island)), /targeting requirements/);
+    const payment = selectTargets(object(bear), object(giant)).decision;
+    assert.equal(payment.kind, 'mana_payment');
+    const state = dispatch({ type: 'mana_payment', response: {
+      action: 'confirm', plan_id: payment.plan_id, request_hash: payment.request_hash,
+    } });
+    assert.deepEqual(state.stack_objects.at(-1).targets.map(t => t.object), [bear, giant]);
+    const { players } = finish();
+    assert.ok(players[0].battlefield.some(p => p.name === 'Hill Giant'));
+    assert.ok(players[1].battlefield.some(p => p.name === 'Grizzly Bears'));
+  });
+
+scenario("The Trickster-God's Heist retains chapter II's shared-type requirement",
+  ["The Trickster-God's Heist", 'Grizzly Bears', 'Hill Giant', 'Bonesplitter', 'Sol Ring', 'Glorious Anthem'],
+  ({ add, start, cast, advance, dispatch, targets, choose, finish }) => {
+    const saga = add("The Trickster-God's Heist", 0, 'hand');
+    const bear = add('Grizzly Bears'), giant = add('Hill Giant', 1);
+    const axe = add('Bonesplitter'), ring = add('Sol Ring', 1), anthem = add('Glorious Anthem', 1);
+    start();
+    cast(saga);
+    targets(object(bear), object(giant));
+    choose(/^No$/);
+    finish();
+    for (let i = 0; i < 12; i++) {
+      const { decision } = advance(s => s.decision.kind !== 'priority');
+      if (decision.kind === 'targets') break;
+      assert.match(decision.kind, /^(attackers|blockers)$/);
+      dispatch({ type: 'declare_' + decision.kind, declarations: [] });
+    }
+    const [slot] = advance(s => s.decision.kind === 'targets').decision.requirements;
+    assert.ok(slot.legal_target_sets.length >= 2);
+    assert.throws(() => targets(object(axe), object(anthem)), /targeting requirements/);
+    targets(object(axe), object(ring));
+    choose(/^Yes$/);
+    const { players } = finish();
+    assert.ok(players[0].battlefield.some(p => p.name === 'Sol Ring'));
+    assert.ok(players[1].battlefield.some(p => p.name === 'Bonesplitter'));
   });

@@ -4309,6 +4309,15 @@ fn specialize_target_requirement_for_chooser(
     references: Option<&crate::cost::prospective_references::CostReferenceBindings>,
     declaration: Option<crate::cost::CounterRemovalDeclaration>,
 ) {
+    // A projected domain already accounts for the referenced slot. A
+    // standalone filter cannot evaluate a relation to an unbound first slot.
+    if requirement.chooser.is_none()
+        && (requirement.shared_player_group.as_ref().is_some_and(|g| g.pair_constraint.is_some())
+            || !requirement.legal_target_sets.is_empty()
+            || requirement.distinct_player_group.is_some())
+    {
+        return;
+    }
     requirement.spec =
         super::targeting::specialize_iterated_player_choose_spec(&requirement.spec, chooser);
     // A player relation to an earlier target is enforced by the shared-player

@@ -14,25 +14,37 @@ const TEMP_IT_TAG: &str = "__it__";
 pub use ironsmith_core::SharedTypeConstraint;
 pub type ExchangeControlEffect = ironsmith_core::ExchangeControlEffect;
 
+// "Shares one of those types" refers to the first target's printed list.
+// An artifact land and a basic land can't be exchanged as two artifacts.
+pub(crate) fn exchange_type_allowed(
+    exchange: &ExchangeControlEffect,
+    ty: crate::types::CardType,
+) -> bool {
+    if matches!(exchange.shared_type, Some(SharedTypeConstraint::PermanentType))
+        && !ty.is_permanent_type()
+    {
+        return false;
+    }
+    !matches!(exchange.permanent1.base(), ChooseSpec::Object(filter)
+        if !filter.card_types.is_empty() && !filter.card_types.contains(&ty))
+}
+
 pub(crate) fn exchange_types_match(
     game: &GameState,
-    constraint: Option<SharedTypeConstraint>,
+    exchange: &ExchangeControlEffect,
     first: ObjectId,
     second: ObjectId,
 ) -> bool {
-    let Some(constraint) = constraint else {
+    if exchange.shared_type.is_none() {
         return true;
-    };
+    }
     let (Some(left), Some(right)) = (
         game.current_card_types(first),
         game.current_card_types(second),
     ) else {
         return false;
     };
-    left.iter().any(|ty| {
-        right.contains(ty)
-            && (matches!(constraint, SharedTypeConstraint::CardType) || ty.is_permanent_type())
-    })
+    left.iter().any(|ty| right.contains(ty) && exchange_type_allowed(exchange, *ty))
 }
 
 fn fallback_second_selected_target(
@@ -129,7 +141,7 @@ impl EffectExecutor for ExchangeControlEffect {
             return Ok(EffectOutcome::target_invalid());
         }
 
-        if !exchange_types_match(game, self.shared_type, perm1_id, perm2_id) {
+        if !exchange_types_match(game, self, perm1_id, perm2_id) {
             return Ok(EffectOutcome::target_invalid());
         }
 

@@ -297,3 +297,49 @@ test("a spectator does not auto-submit forced targets", { timeout: 120000 }, asy
     assert.equal(await page.evaluate(() => window.__dispatched), null);
   }, "&canAct=0");
 });
+
+test("a shared type limits the second target and removing the first restores options", async () => {
+  await withFixture("same-type", async page => {
+    const pick = name => page.locator(".decision-option-row").filter({ hasText: name });
+    await pick("Bear").click();
+    assert.equal(await pick("Equipment").isDisabled(), true);
+    assert.equal(await pick("Construct").isEnabled(), true);
+    assert.equal(await pick("Giant").isEnabled(), true);
+    await pick("Bear").click();
+    await pick("Equipment").click();
+    assert.equal(await pick("Giant").isDisabled(), true);
+    await pick("Construct").click();
+    await submitButton(page).click();
+    assert.deepEqual(await page.evaluate(() => window.__dispatched.targets),
+      [{ kind: "object", object: 102 }, { kind: "object", object: 103 }]);
+  });
+});
+
+test("an optional target respects distinctness and the allowed pairs", async () => {
+  await withFixture("dependent-targets", async page => {
+    const pick = name => page.locator(".decision-option-row").filter({ hasText: name });
+    await pick("Bob").click();
+    await pick("Dan").waitFor();
+    assert.equal(await pick("Dan").isDisabled(), true);
+    assert.equal(await pick("Bob").isDisabled(), true);
+    assert.equal(await pick("Carol").isEnabled(), true);
+    assert.equal(await submitButton(page).isEnabled(), true, "the second target remains optional");
+  });
+});
+
+test("two independent forced slots can both name Bob", async () => {
+  await withFixture("independent-forced", async page => {
+    await page.waitForFunction(() => window.__dispatches.length === 1);
+    assert.deepEqual(await page.evaluate(() => window.__dispatched.targets),
+      [{ kind: "player", player: 1 }, { kind: "player", player: 1 }]);
+  });
+});
+
+test("a first pick must leave enough distinct players for both later slots", async () => {
+  await withFixture("distinct-chain", async page => {
+    const pick = name => page.locator(".decision-option-row").filter({ hasText: name });
+    assert.equal(await pick("Bob").isDisabled(), true);
+    assert.equal(await pick("Carol").isDisabled(), true);
+    assert.equal(await pick("Dan").isEnabled(), true);
+  });
+});

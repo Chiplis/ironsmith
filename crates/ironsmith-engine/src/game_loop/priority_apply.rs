@@ -18,7 +18,9 @@ pub(super) fn stage_after_activation_announcements(pending: &PendingActivation) 
     super::priority_cast::activation_stage_after_announcements(pending)
 }
 
-fn build_target_assignments(
+/// Bind a validated flat selection to stable requirement positions, including
+/// empty ranges. The offset accounts for earlier choosers on this stack entry.
+pub fn build_target_assignments(
     requirements: &[TargetRequirement],
     targets: &[Target],
     offset: usize,

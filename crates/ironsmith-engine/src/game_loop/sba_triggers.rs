@@ -1900,7 +1900,7 @@ fn refresh_trigger_program_target_requirements(
         .and_then(|attacker| game.object(attacker))
         .map(|attacker| game.controller_of(attacker));
 
-    for requirement in requirements {
+    for requirement in requirements.iter_mut() {
         if requirement.spec.count().is_dynamic_x()
             && let Some(value) = trigger
                 .ability
@@ -1966,6 +1966,11 @@ fn refresh_trigger_program_target_requirements(
             requirement.aggregate_constraint.as_ref(),
         );
         requirement.spec = spec;
+    }
+    if let Some(exchange) = super::target_plan::for_effects(trigger.ability.effects.flattened_default_effects())
+        .and_then(|plan| plan.exchange())
+    {
+        super::target_plan::apply_exchange(game, entry, exchange, requirements, &view);
     }
 }
 
@@ -2165,11 +2170,10 @@ fn choose_trigger_targets(
         return Some((Vec::new(), Vec::new()));
     }
 
-    let exchange =
-        super::targeting::optional_exchange(trigger.ability.effects.flattened_default_effects());
-    if requirements.iter().enumerate().any(|(index, requirement)| {
-        !(exchange.is_some() && index == 1)
-            && !trigger_target_depends_on_selected_player(&requirement.spec)
+    let sequential_pair = requirements.iter().any(|r| r.shared_player_group.as_ref()
+        .is_some_and(|group| group.pair_constraint.is_some()));
+    if requirements.iter().any(|requirement| {
+        !trigger_target_depends_on_selected_player(&requirement.spec)
             && requirement.legal_targets.len() < requirement.min_targets
     }) {
         return None;
@@ -2182,7 +2186,7 @@ fn choose_trigger_targets(
         })
         .collect::<Option<Vec<_>>>()?;
     let first_chooser = *choosers.first()?;
-    if exchange.is_none()
+    if !sequential_pair
         && choosers.iter().all(|chooser| *chooser == first_chooser)
         && !requirements
             .iter()
@@ -2207,24 +2211,12 @@ fn choose_trigger_targets(
         let mut requirement_ctx =
             trigger_target_requirement_contexts(std::slice::from_ref(requirement));
         let context = requirement_ctx.first_mut()?;
-        if let Some(exchange) = exchange {
-            let view = crate::derived_view::DerivedGameView::from_refreshed_state(game);
-            // Never offer a first permanent with no legal partner. Once
-            // chosen, bind it before computing the second target's legal options.
-            if let Some(first) = selected_targets.first() {
-                context.legal_targets =
-                    super::targeting::exchange_partners(game, entry, exchange, *first, &view);
-            } else {
-                context.legal_targets.retain(|first| {
-                    !super::targeting::exchange_partners(game, entry, exchange, *first, &view)
-                        .is_empty()
-                });
-            }
-            context.legal_target_sets = crate::targeting::legal_target_sets_for_spec(
-                game,
-                &requirement.spec,
-                &context.legal_targets,
-            );
+        if let Some(pair) = context.shared_player_group.as_ref().and_then(|g| g.pair_constraint.as_ref()) {
+            let previous: &crate::game_state::TargetAssignment = assignments.get(pair.prior_requirement)?;
+            let left = selected_targets.get(previous.range.clone())?.first()?;
+            context.legal_targets.retain(|right| pair.allowed_pairs.contains(&(*left, *right)));
+            // The anchor belongs to the preceding prompt.
+            context.shared_player_group = None;
         } else if trigger_target_depends_on_selected_player(&requirement.spec) {
             let mut fallback = crate::decision::SelectFirstDecisionMaker;
             let mut execution = crate::effects::ExecutionContext::new(

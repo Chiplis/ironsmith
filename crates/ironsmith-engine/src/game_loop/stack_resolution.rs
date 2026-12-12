@@ -946,6 +946,7 @@ fn execute_resolution_program_inner(
         return Ok(ResolutionProgramOutputs::default());
     }
 
+    let target_plan = super::target_plan::for_effects(program.flattened_default_effects());
     let initial_subgame_depth = game.subgame_depth();
     let mut all_events = Vec::new();
     let mut outputs: Vec<crate::effects::CompletedEffectOutputs> = Vec::new();
@@ -1044,56 +1045,62 @@ fn execute_resolution_program_inner(
         let mut previous_entry_outcome: Option<crate::effect::EffectOutcome> = None;
         for (effect_index, effect) in selected_effects.iter().enumerate() {
             let is_modal_effect = effect.modal_effect_spec().is_some();
-            let assignment_start = assignment_cursor;
-            let effect_target_assignments = active_target_assignments_for_effect(
-                effect,
-                chosen_modes,
-                &mut consumed_modal_selection,
-                &mut declared_targets,
-                valid_target_assignments,
-                &mut assignment_cursor,
-            );
-            if is_modal_effect {
-                active_scope = None;
-            } else if !effect_target_assignments.is_empty()
-                || effect_references_prior_target_player(effect)
-                || effect_references_prior_object_targets(effect)
-                || effect_references_prior_declared_targets(effect)
-            {
-                let scope_assignments = if effect_references_prior_declared_targets(effect) {
-                    let mut assignments = valid_target_assignments
-                        [..assignment_start.min(valid_target_assignments.len())]
-                        .to_vec();
-                    assignments.extend(effect_target_assignments.clone());
-                    assignments
-                } else if effect_references_prior_target_player(effect) {
-                    let previous_assignment_end =
-                        if assignment_start == 0 && effect_target_assignments.is_empty() {
-                            valid_target_assignments.len()
-                        } else {
-                            assignment_start
-                        };
-                    let mut assignments = previous_player_target_assignments(
-                        &ctx.targets,
-                        valid_target_assignments,
-                        previous_assignment_end,
-                    );
-                    assignments.extend(effect_target_assignments.clone());
-                    assignments
-                } else if effect_references_prior_object_targets(effect) {
-                    let mut assignments = previous_object_target_assignments(
-                        &ctx.targets,
-                        valid_target_assignments,
-                        assignment_start,
-                    );
-                    assignments.extend(effect_target_assignments.clone());
-                    assignments
-                } else {
-                    effect_target_assignments.clone()
-                };
-                let (effect_targets, effect_target_assignments) =
-                    rebase_target_scope(&ctx.targets, &scope_assignments);
-                active_scope = Some((effect_targets, effect_target_assignments));
+            if let Some(bound) = target_plan.and_then(|plan| plan.scope(effect, valid_target_assignments)) {
+                if !bound.is_empty() {
+                    active_scope = Some(rebase_target_scope(&ctx.targets, &bound));
+                }
+            } else {
+                let assignment_start = assignment_cursor;
+                let effect_target_assignments = active_target_assignments_for_effect(
+                    effect,
+                    chosen_modes,
+                    &mut consumed_modal_selection,
+                    &mut declared_targets,
+                    valid_target_assignments,
+                    &mut assignment_cursor,
+                );
+                if is_modal_effect {
+                    active_scope = None;
+                } else if !effect_target_assignments.is_empty()
+                    || effect_references_prior_target_player(effect)
+                    || effect_references_prior_object_targets(effect)
+                    || effect_references_prior_declared_targets(effect)
+                {
+                    let scope_assignments = if effect_references_prior_declared_targets(effect) {
+                        let mut assignments = valid_target_assignments
+                            [..assignment_start.min(valid_target_assignments.len())]
+                            .to_vec();
+                        assignments.extend(effect_target_assignments.clone());
+                        assignments
+                    } else if effect_references_prior_target_player(effect) {
+                        let previous_assignment_end =
+                            if assignment_start == 0 && effect_target_assignments.is_empty() {
+                                valid_target_assignments.len()
+                            } else {
+                                assignment_start
+                            };
+                        let mut assignments = previous_player_target_assignments(
+                            &ctx.targets,
+                            valid_target_assignments,
+                            previous_assignment_end,
+                        );
+                        assignments.extend(effect_target_assignments.clone());
+                        assignments
+                    } else if effect_references_prior_object_targets(effect) {
+                        let mut assignments = previous_object_target_assignments(
+                            &ctx.targets,
+                            valid_target_assignments,
+                            assignment_start,
+                        );
+                        assignments.extend(effect_target_assignments.clone());
+                        assignments
+                    } else {
+                        effect_target_assignments.clone()
+                    };
+                    let (effect_targets, effect_target_assignments) =
+                        rebase_target_scope(&ctx.targets, &scope_assignments);
+                    active_scope = Some((effect_targets, effect_target_assignments));
+                }
             }
             let previous_search_reveal = std::mem::replace(
                 &mut ctx.public_search_reveal_tag,

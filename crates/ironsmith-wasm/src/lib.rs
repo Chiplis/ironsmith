@@ -2991,6 +2991,20 @@ struct TargetRequirementView {
     max_targets: Option<usize>,
     additional_target_budget: usize,
     legal_targets: Vec<TargetChoiceView>,
+    // Reference the presented candidates by index. Never expose underlying
+    // object IDs for hidden cards through targeting constraints.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    legal_target_sets: Vec<Vec<usize>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    distinct_player_group: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pair_constraint: Option<TargetPairView>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct TargetPairView {
+    prior_requirement: usize,
+    allowed_pairs: Vec<(usize, usize)>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -3984,6 +3998,26 @@ impl DecisionView {
                         min_targets: req.min_targets,
                         max_targets: req.max_targets,
                         additional_target_budget: req.additional_target_budget,
+                        distinct_player_group: req.distinct_player_group,
+                        legal_target_sets: req.legal_target_sets.iter().map(|set| {
+                            set.iter().filter_map(|target| {
+                                req.legal_targets.iter().position(|item| item == target)
+                            }).collect()
+                        }).collect(),
+                        pair_constraint: req.shared_player_group.as_ref()
+                            .and_then(|group| group.pair_constraint.as_ref())
+                            .and_then(|pair| {
+                                let prior = targets.requirements.get(pair.prior_requirement)?;
+                                Some(TargetPairView {
+                                    prior_requirement: pair.prior_requirement,
+                                    allowed_pairs: pair.allowed_pairs.iter().filter_map(|(a, b)| {
+                                        Some((
+                                            prior.legal_targets.iter().position(|item| item == a)?,
+                                            req.legal_targets.iter().position(|item| item == b)?,
+                                        ))
+                                    }).collect(),
+                                })
+                            }),
                         legal_targets: req
                             .legal_targets
                             .iter()

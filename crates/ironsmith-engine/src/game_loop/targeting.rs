@@ -1,3 +1,4 @@
+pub(crate) mod plan;
 use super::*;
 use crate::filter::PlayerFilterExt;
 use crate::target::PlayerFilter;
@@ -1515,6 +1516,17 @@ fn is_source_attachment_target(effect: &Effect) -> bool {
 }
 
 fn target_announcement_tags(effect: &Effect) -> Vec<crate::tag::TagKey> {
+    let (tags, operation) = target_producer_tags(effect);
+    // Resolution outputs identify the slot at compile time, but only
+    // explicit declarations publish their objects during announcement.
+    if operation.downcast_ref::<crate::effects::TargetOnlyEffect>().is_some() {
+        tags
+    } else {
+        Vec::new()
+    }
+}
+
+fn target_producer_tags(effect: &Effect) -> (Vec<crate::tag::TagKey>, &Effect) {
     let mut tags = Vec::new();
     let mut operation = effect;
     loop {
@@ -1524,12 +1536,7 @@ fn target_announcement_tags(effect: &Effect) -> Vec<crate::tag::TagKey> {
         let Some(child) = operation.transparent_child_effect() else { break; };
         operation = child;
     }
-    // Only a declaration establishes its chosen object before resolution.
-    // A tagged destroy/return instruction has not acted yet.
-    if operation.downcast_ref::<crate::effects::TargetOnlyEffect>().is_none() {
-        tags.clear();
-    }
-    tags
+    (tags, operation)
 }
 
 pub(super) fn retain_targets_satisfying_enchant_restrictions(
@@ -1618,33 +1625,6 @@ pub(super) fn counter_transfer_target_bindings(
     Some(roles)
 }
 
-// The prelude declares the second endpoint of an optional exchange.
-// It isn't a third target, and its restrictions may depend on the first.
-pub(super) fn optional_exchange(
-    effects: &[Effect],
-) -> Option<&crate::effects::ExchangeControlEffect> {
-    let [prelude, action] = effects else {
-        return None;
-    };
-    let declaration = prelude.downcast_ref::<crate::effects::TargetOnlyEffect>()?;
-    let optional = action.downcast_ref::<crate::effects::MayEffect>()?;
-    let [inner] = optional.effects.as_slice() else {
-        return None;
-    };
-    let mut operation = inner;
-    while let Some(child) = operation.transparent_child_effect() {
-        operation = child;
-    }
-    let exchange = operation.downcast_ref::<crate::effects::ExchangeControlEffect>()?;
-    (declaration.target == exchange.permanent2
-        && exchange.permanent1 != exchange.permanent2
-        && exchange.permanent1.is_target()
-        && exchange.permanent2.is_target()
-        && exchange_target_bounds(&exchange.permanent1) == (1, Some(1))
-        && exchange_target_bounds(&exchange.permanent2) == (1, Some(1)))
-        .then_some(exchange)
-}
-
 pub(super) fn exchange_partners(
     game: &GameState,
     entry: &StackEntry,
@@ -1676,9 +1656,35 @@ pub(super) fn exchange_partners(
     );
     partners.retain(|target| {
         matches!(target, Target::Object(other) if id != *other
-            && crate::effects::control::exchange_types_match(game, exchange.shared_type, id, *other))
+            && crate::effects::control::exchange_types_match(game, exchange, id, *other))
     });
     partners
+}
+
+// One group per qualifying type, in first-seen order. A multitype
+// permanent may have several groups, but cannot be its own partner.
+fn exchange_type_groups(
+    exchange: &crate::effects::ExchangeControlEffect,
+    targets: &[Target],
+    view: &crate::derived_view::DerivedGameView<'_>,
+) -> Vec<Vec<Target>> {
+    let mut groups = Vec::<(crate::types::CardType, Vec<Target>)>::new();
+    for &target in targets {
+        let Target::Object(id) = target else { continue };
+        let Some(chars) = view.current_characteristics_arc(id) else { continue };
+        for &ty in &chars.card_types {
+            if !crate::effects::control::exchange_type_allowed(exchange, ty) {
+                continue;
+            }
+            if let Some((_, members)) = groups.iter_mut().find(|(key, _)| *key == ty) {
+                members.push(target);
+            } else {
+                groups.push((ty, vec![target]));
+            }
+        }
+    }
+    groups.into_iter().map(|(_, members)| members)
+        .filter(|members| members.len() >= 2).collect()
 }
 
 fn exchange_control_target_specs(effect: &Effect) -> Option<(ChooseSpec, ChooseSpec)> {
@@ -3400,6 +3406,18 @@ fn prior_relative_target_requirement(
     spec: &ChooseSpec,
     requirements: &[TargetRequirement],
 ) -> Option<usize> {
+    // An explicit "other" can be relative to a tagged subject rather
+    // than the nearest preceding object (Friendly Rivalry).
+    if let ChooseSpec::Object(filter) = spec.base()
+        && filter.other
+        && let Some(excluded) = filter.tagged_constraints.iter().find(|constraint| {
+            constraint.relation == crate::filter::TaggedOpbjectRelation::IsNotTaggedObject
+        })
+    {
+        return requirements.iter().rposition(|requirement| {
+            requirement.announcement_tags.contains(&excluded.tag)
+        });
+    }
     match spec.base() {
         ChooseSpec::Player(filter) => {
             relative_target_player_exclusion_base(filter)?;
@@ -3437,6 +3455,10 @@ fn link_relative_target_to_prior_requirement(
     requirements: &mut [TargetRequirement],
 ) -> Option<usize> {
     let prior_index = prior_relative_target_requirement(spec, requirements)?;
+    Some(link_distinct_group(prior_index, requirements))
+}
+
+fn link_distinct_group(prior_index: usize, requirements: &mut [TargetRequirement]) -> usize {
     let next_group = requirements
         .iter()
         .filter_map(|requirement| requirement.distinct_player_group)
@@ -3446,7 +3468,7 @@ fn link_relative_target_to_prior_requirement(
         .distinct_player_group
         .unwrap_or(next_group);
     requirements[prior_index].distinct_player_group = Some(group);
-    Some(group)
+    group
 }
 
 /// "For each opponent who has three or more poison counters as you cast
@@ -4150,6 +4172,11 @@ fn cast_time_selected_effects_from_program(
         .filter(|object|object.spell_effect.as_deref().is_some_and(|base|base==program))
         .and_then(|_|game.current_spell_program(source_id).ok());
     let program=fragment_program.as_ref().unwrap_or(program);
+    // Expanding a conditional here would throw away its linked instruction
+    // and turn references in its children back into declarations.
+    if plan::for_effects(program.flattened_default_effects()).is_some() {
+        return program.flattened_default_effects().to_vec();
+    }
     let mut selected = Vec::new();
     for segment in &program.segments {
         let applicable = segment
@@ -4344,35 +4371,6 @@ pub fn extract_target_requirements_from_program_with_modes(
     chosen_modes: Option<&[usize]>,
 ) -> Vec<TargetRequirement> {
     let selected = cast_time_selected_effects_from_program(game, program, caster, source_id);
-    if let Some(exchange) = optional_exchange(&selected) {
-        // A preview has no chosen first endpoint yet. Show the projections
-        // of legal pairs, keeping both printed specs for announcement.
-        let entry = StackEntry::new(source_id.unwrap_or(ObjectId::from_raw(0)), caster);
-        let view = crate::derived_view::DerivedGameView::new(game);
-        let mut first = compute_legal_targets_with_source_snapshot_and_view(
-            game,
-            &exchange.permanent1,
-            caster,
-            source_id,
-            None,
-            None,
-            &view,
-        );
-        let mut second = Vec::new();
-        let mut seen = HashSet::new();
-        first.retain(|target| {
-            let partners = exchange_partners(game, &entry, exchange, *target, &view);
-            if partners.is_empty() {
-                return false;
-            }
-            second.extend(partners.into_iter().filter(|target| seen.insert(*target)));
-            true
-        });
-        return vec![
-            TargetRequirement::single(exchange.permanent1.clone(), first, "target".into()),
-            TargetRequirement::single(exchange.permanent2.clone(), second, "target".into()),
-        ];
-    }
     extract_target_requirements_with_modes(game, &selected, caster, source_id, chosen_modes)
 }
 
@@ -4422,6 +4420,12 @@ pub(crate) fn extract_target_requirements_with_modes_and_announcements(
     references: Option<&crate::cost::prospective_references::CostReferenceBindings>,
     declaration: Option<crate::cost::CounterRemovalDeclaration>,
 ) -> Vec<TargetRequirement> {
+    if let Some(plan) = plan::for_effects(effects) {
+        let view = crate::derived_view::DerivedGameView::new(game)
+            .with_target_reference_bindings(references.cloned().unwrap_or_default())
+            .with_counter_removal_declaration(declaration);
+        return plan.requirements(game, caster, source_id, &view, references);
+    }
     let mut requirements = Vec::new();
     let mut consumed_modal_selection = false;
     let mut declared_targets = Vec::new();
@@ -4528,6 +4532,9 @@ pub(crate) fn spell_has_legal_targets_with_mode_preview_and_view(
     chosen_modes: &[usize],
     view: &crate::derived_view::DerivedGameView<'_>,
 ) -> bool {
+    if let Some(plan) = plan::for_effects(effects) {
+        return plan.can_select(game, caster, source_id, view);
+    }
     let mut consumed_modal_selection = false;
     let mut declared_targets = Vec::new();
     for effect in effects {
@@ -4665,6 +4672,9 @@ pub(crate) fn spell_has_legal_targets_with_modes_and_view(
     chosen_modes: Option<&[usize]>,
     view: &crate::derived_view::DerivedGameView<'_>,
 ) -> bool {
+    if let Some(plan) = plan::for_effects(effects) {
+        return plan.can_select(game, caster, source_id, view);
+    }
     if let Some(options) =
         creature_type_announcement_options(game, effects, caster, source_id, chosen_modes)
     {
@@ -5194,6 +5204,9 @@ pub(super) fn stack_entry_validation_target_specs(
         crate::resolution::ResolutionProgram::default()
     };
 
+    if let Some(plan) = plan::for_effects(effects.flattened_default_effects()) {
+        return Ok(plan.specs());
+    }
     let mut specs = Vec::new();
     let mut consumed_modal_selection = false;
     let mut declared_targets = Vec::new();
@@ -5209,7 +5222,8 @@ pub(super) fn stack_entry_validation_target_specs(
     Ok(specs)
 }
 
-pub(super) fn validate_stack_entry_targets(
+/// Revalidate announced bindings against the current game without executing effects.
+pub fn validate_stack_entry_targets(
     game: &GameState,
     entry: &StackEntry,
 ) -> Result<
@@ -6048,11 +6062,16 @@ fn validate_current_stack_entry_targets_with_view(
         let mut invalid_count = 0usize;
         let mut slot_legality = vec![false; entry.targets.len()];
         let mut covered_slots = vec![false; entry.targets.len()];
-        let exchange = entry
-            .ability_effects
-            .as_ref()
-            .and_then(|program| optional_exchange(program.flattened_default_effects()));
-        let exchange_specs = if exchange.is_some() {
+        let program = if let Some(program) = &entry.ability_effects {
+            Some(program.clone())
+        } else if let Some(obj) = game.object(entry.object_id) {
+            Some(get_effects_for_stack_entry(game, entry, obj)?)
+        } else {
+            None
+        };
+        let plan = program.as_ref().and_then(|p| plan::for_effects(p.flattened_default_effects()));
+        let exchange = plan.and_then(|p| p.exchange());
+        let exchange_specs = if plan.is_some() {
             Vec::new()
         } else {
             stack_entry_exchange_control_specs(game, entry)?
@@ -6068,6 +6087,13 @@ fn validate_current_stack_entry_targets_with_view(
             // Recheck the actual pairing with current characteristics. A
             // relaxed match against either endpoint cannot prove legality.
             let legal_targets = if let Some(exchange) = exchange
+                && exchange.shared_type.is_some()
+                && exchange.permanent1 == exchange.permanent2
+                && let [Target::Object(a), Target::Object(b)] = entry.targets.as_slice()
+                && (a == b || !crate::effects::control::exchange_types_match(game, exchange, *a, *b))
+            {
+                Vec::new()
+            } else if let Some(exchange) = exchange
                 && assignment_index == 1
                 && let Some(first) = entry.targets.first()
             {
@@ -6075,6 +6101,9 @@ fn validate_current_stack_entry_targets_with_view(
             } else {
                 legal_targets
             };
+            let prior_binding = plan.and_then(|p| p.distinct_from(assignment_index))
+                .and_then(|id| entry.target_assignments.get(id))
+                .and_then(|prior| entry.targets.get(prior.range.clone()));
             let start = valid_targets.len();
             let assigned = entry.targets.get(assignment.range.clone()).ok_or_else(|| {
                 crate::effects::ExecutionError::InternalError(
@@ -6120,7 +6149,10 @@ fn validate_current_stack_entry_targets_with_view(
                     matches!(target, Target::Object(id) if view.current_controller(*id) == Some(controller))
                 });
                 if bound_controller_legal && ((legal_targets.contains(target)
-                    && (!relative_object_target || !prior_object_targets.contains(target)))
+                    && prior_binding.map_or_else(
+                        || !relative_object_target || !prior_object_targets.contains(target),
+                        |prior| !prior.contains(target),
+                    ))
                     || (!exchange_specs.is_empty()
                         && exchange_control_target_still_targetable(
                             game,

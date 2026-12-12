@@ -2865,6 +2865,7 @@ pub struct Effect(
     pub Arc<dyn EffectExecutor>,
     Option<RetainedEffectModel>,
     Arc<TextChangeCache>,
+    Option<Arc<crate::game_loop::target_plan::Instruction>>,
 );
 
 /// Immutable transformed executors are memoized by original executor and
@@ -2901,7 +2902,7 @@ impl std::fmt::Debug for Effect {
 
 impl Clone for Effect {
     fn clone(&self) -> Self {
-        Effect(Arc::clone(&self.0), self.1.clone(), Arc::clone(&self.2))
+        Effect(Arc::clone(&self.0), self.1.clone(), Arc::clone(&self.2), self.3.clone())
     }
 }
 
@@ -2959,6 +2960,15 @@ impl Effect {
         ))
     }
 
+    pub(crate) fn bind_targets(&mut self, binding: crate::game_loop::target_plan::Instruction) {
+        self.3 = Some(Arc::new(binding));
+    }
+
+    pub(crate) fn target_instruction(&self) -> Option<&crate::game_loop::target_plan::Instruction> {
+        let instruction = self.3.as_deref()?;
+        self.2.executor.ptr_eq(&Arc::downgrade(&self.0)).then_some(instruction)
+    }
+
     /// Create a new effect from an EffectExecutor implementation.
     pub fn new<E: EffectExecutor + 'static>(executor: E) -> Self {
         let executor: Arc<dyn EffectExecutor> = Arc::new(executor);
@@ -2967,7 +2977,7 @@ impl Effect {
             values: std::sync::Mutex::new(std::collections::HashMap::new()),
             unaffected: std::sync::Mutex::new(Vec::new()),
         };
-        Effect(executor, None, Arc::new(cache))
+        Effect(executor, None, Arc::new(cache), None)
     }
 
     /// Rewrite this immutable definition through typed native owners. A
@@ -3049,7 +3059,7 @@ impl Effect {
             values: std::sync::Mutex::new(std::collections::HashMap::new()),
             unaffected: std::sync::Mutex::new(Vec::new()),
         };
-        Effect(executor, None, Arc::new(cache))
+        Effect(executor, None, Arc::new(cache), None)
     }
 
     /// Retain the canonical model encoded by the compiler/artifact service.

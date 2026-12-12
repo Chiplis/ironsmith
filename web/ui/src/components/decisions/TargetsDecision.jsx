@@ -70,6 +70,55 @@ function targetsMatch(left, right) {
   return Number(targetObjectId(left)) === Number(targetObjectId(right));
 }
 
+// Sets and pairs refer to indices in each requirement's original legal_targets.
+// Check partial selections in either order, including a later forced pick.
+function compatibleTargets(requirements, selections) {
+  if (!withinAdditionalTargetBudget(requirements, selections)) return false;
+  const indices = selections.map((targets, index) => targets.map(target =>
+    requirements[index].legal_targets.findIndex(candidate => targetsMatch(candidate, target))
+  ));
+  const valid = requirements.every((req, index) => {
+    const picks = indices[index];
+    if (picks.includes(-1) || new Set(picks).size !== picks.length) return false;
+    if (req.legal_target_sets?.length && !req.legal_target_sets.some(set =>
+      set.length >= req.min_targets && picks.every(pick => set.includes(pick))
+    )) return false;
+
+    const pair = req.pair_constraint;
+    if (pair) {
+      const anchors = indices[pair.prior_requirement];
+      if (!anchors || (picks.length && !anchors.length && !requirements[pair.prior_requirement].min_targets)) return false;
+      const canPair = (left, right) => pair.allowed_pairs.some(([a, b]) =>
+        (left == null || left === a) && (right == null || right === b)
+      );
+      if (picks.some(pick => !canPair(anchors[0], pick))) return false;
+      if (req.min_targets > 0 && anchors.length && !canPair(anchors[0], null)) return false;
+    }
+
+    return req.distinct_player_group == null || !selections[index].some(target =>
+      requirements.some((other, prior) => prior < index
+        && other.distinct_player_group === req.distinct_player_group
+        && selections[prior].some(previous => targetsMatch(previous, target)))
+    );
+  });
+  if (!valid) return false;
+
+  // A pick can be locally legal but take the only remaining partner for
+  // another required slot. Search just the linked slots, stopping as soon
+  // as one completion satisfies the constraints projected by the engine.
+  const pending = requirements.findIndex((req, i) =>
+    selections[i].length < (req.min_targets ?? 1)
+      && (req.distinct_player_group != null || req.pair_constraint
+        || requirements.some(other => other.pair_constraint?.prior_requirement === i))
+  );
+  if (pending < 0) return true;
+  return requirements[pending].legal_targets.some((target, candidate) =>
+    !indices[pending].includes(candidate)
+      && compatibleTargets(requirements, selections.map((slot, i) =>
+        i === pending ? [...slot, target] : slot))
+  );
+}
+
 function toDispatchTarget(target) {
   if (target.kind === "player") {
     return { kind: "player", player: Number(target.player) };
@@ -228,7 +277,7 @@ function ActiveRequirementTargets({
   optionsMaxHeight = 360,
   canAct,
   isActive,
-  canSelectMore,
+  canSelectTarget,
   selectedTargets = [],
   hoveredObjectId,
   hoverCard,
@@ -341,7 +390,7 @@ function ActiveRequirementTargets({
     const isSelected = selectedTargets.some((selection) => targetsMatch(selection, target));
     const isHoveredTarget =
       hoveredObjectId != null && listKey === `object:${String(hoveredObjectId)}`;
-    const isUnavailable = !isSelected && (!isActive || !canSelectMore);
+    const isUnavailable = !isSelected && (!isActive || !canSelectTarget(target));
     const label =
       target.kind === "player"
         ? target.name || `Player ${target.player}`
@@ -641,7 +690,6 @@ export default function TargetsDecision({
   const forcedTargetsByReq = useMemo(() => {
     if (requirements.length === 0) return null;
     const forced = requirements.map(() => []);
-    const claimCounts = new Map();
     let forcedAny = false;
 
     requirements.forEach((req, reqIdx) => {
@@ -652,24 +700,14 @@ export default function TargetsDecision({
         const targetInput = toDispatchTarget(candidate);
         if (targetInput.kind === "player" && !Number.isFinite(targetInput.player)) return;
         if (targetInput.kind === "object" && !Number.isFinite(targetInput.object)) return;
-        const key = targetListKey(targetInput);
-        claimCounts.set(key, (claimCounts.get(key) || 0) + 1);
       }
       forced[reqIdx] = legalTargets;
       forcedAny = true;
     });
 
-    if (!forcedAny) return null;
-
-    // Two requirements forced onto the same target is not a forced decision,
-    // it is an illegal one. Hand those back to the player.
-    return forced.map((reqTargets) => (
-      reqTargets.some((candidate) => (
-        (claimCounts.get(targetListKey(toDispatchTarget(candidate))) || 0) > 1
-      ))
-        ? []
-        : reqTargets
-    ));
+    // Two independent occurrences may legally name the same object.
+    // Only the declared relationships can rule out a forced combination.
+    return forcedAny && compatibleTargets(requirements, forced) ? forced : null;
   }, [requirements]);
   const autoPlacedRef = useRef(false);
   const forcedSubmittedRef = useRef(false);
@@ -691,7 +729,7 @@ export default function TargetsDecision({
   );
 
   // Advancing past a requirement does not satisfy its minimum.
-  const canSubmit = allMinsMet && withinAdditionalTargetBudget(requirements, selectionsByReq);
+  const canSubmit = allMinsMet && compatibleTargets(requirements, selectionsByReq);
   const optionsMaxHeight = useMemo(() => {
     const oracleHeight = Number(inspectorOracleTextHeight);
     if (!Number.isFinite(oracleHeight) || oracleHeight <= 0) return 360;
@@ -742,7 +780,7 @@ export default function TargetsDecision({
         const reqMax = req?.max_targets ?? req?.legal_targets?.length ?? 1;
         if ((next[reqIdx] || []).length >= reqMax) return false;
         const proposed = next.map((selected,index) => index === reqIdx ? [...selected,targetInput] : selected);
-        return withinAdditionalTargetBudget(requirements, proposed);
+        return compatibleTargets(requirements, proposed);
       };
 
       let reqIdx = preferredReqIdx;
@@ -977,11 +1015,10 @@ export default function TargetsDecision({
     }
   };
 
-  const handleSubmit = useCallback(() => {
+  const submitSelections = useCallback(() => {
     if (!canAct || !canSubmit) return;
     clearTimeout(gestureSubmitTimerRef.current);
     gestureSubmitTimerRef.current = null;
-    setAutoSubmitTarget(null);
     // Target-mode field hovers are allowed to open previews, but that hover
     // must not survive the decision transition and become a regular inspector
     // request when the target decision disappears.
@@ -993,6 +1030,11 @@ export default function TargetsDecision({
     );
   }, [dispatch, allSelections, canAct, canSubmit, clearHover, clearAnchoredCardPreview]);
 
+  const handleSubmit = useCallback(() => {
+    setAutoSubmitTarget(null);
+    submitSelections();
+  }, [submitSelections]);
+
   const handleSubmitTarget = (target, reqIdx) => {
     if (!canAct) return;
     const req = requirements[reqIdx];
@@ -1003,7 +1045,7 @@ export default function TargetsDecision({
     if (!req.legal_targets?.some((entry) => targetsMatch(entry, target))) return;
     const next = selectionsByReq.map((entries, idx) => idx === reqIdx ? [...entries, target] : entries);
     if (!requirements.every((entry, idx) => next[idx].length >= (entry.min_targets ?? 1))) return;
-    if (!withinAdditionalTargetBudget(requirements,next)) return;
+    if (!compatibleTargets(requirements, next)) return;
     clearTimeout(gestureSubmitTimerRef.current);
     gestureSubmitTimerRef.current = null;
     setAutoSubmitTarget(null);
@@ -1042,8 +1084,8 @@ export default function TargetsDecision({
     });
     if (!fullyForced) return;
     forcedSubmittedRef.current = true;
-    handleSubmit();
-  }, [canAct, canSubmit, forcedTargetsByReq, selectionsByReq, requirements, handleSubmit]);
+    submitSelections();
+  }, [canAct, canSubmit, forcedTargetsByReq, selectionsByReq, requirements, submitSelections]);
 
   // Dragging only requests auto-submit. Submit the committed selection through
   // the same handler as the menu, and cancel if selection or legality changes.
@@ -1104,7 +1146,10 @@ export default function TargetsDecision({
             const reqMin = req.min_targets ?? 1;
             const reqMax = req.max_targets ?? req.legal_targets?.length ?? 1;
             const isOptional = reqMin === 0;
-            const canSelectMore = reqSelections.length < reqMax && withinAdditionalTargetBudget(requirements,selectionsByReq.map((selected,index)=>index===reqIdx?[...selected,null]:selected));
+            const canSelectTarget = target => reqSelections.length < reqMax
+              && compatibleTargets(requirements, selectionsByReq.map((selected, index) =>
+                index === reqIdx ? [...selected, target] : selected
+              ));
             const showCompletedOptions = allDone && reqSelections.length > 0;
             const shouldShowSelectedChips = reqSelections.length > 0 && !isActive && !showCompletedOptions;
             const shouldShowTargetOptions = isActive || showCompletedOptions;
@@ -1204,7 +1249,7 @@ export default function TargetsDecision({
                     optionsMaxHeight={optionsMaxHeight}
                     canAct={canAct}
                     isActive={isActive}
-                    canSelectMore={canSelectMore}
+                    canSelectTarget={canSelectTarget}
                     selectedTargets={reqSelections}
                     hoveredObjectId={hoveredObjectId}
                     hoverCard={hoverCard}

@@ -104,6 +104,7 @@ pub(crate) use targeting::{
     stack_entry_assignment_legal_targets, try_queue_triggers_from_reported_events,
 };
 mod targeting;
+pub(crate) use targeting::plan as target_plan;
 pub(crate) use targeting::targets_commit_crime;
 #[cfg(all(test, feature = "engine-integration-tests"))]
 mod tests;
@@ -128,7 +129,9 @@ pub use self::attractions::*;
 pub use self::combat_damage::*;
 pub(crate) use self::combat_damage::prepare_combat_damage_assigners;
 pub use self::combat_decisions::*;
-pub use self::priority_apply::apply_priority_response_with_dm;
+pub use self::priority_apply::{apply_priority_response_with_dm, build_target_assignments};
+pub use self::targeting::validate_stack_entry_targets;
+pub use self::targeting::plan::{TargetPlan, for_effects as compiled_target_plan};
 pub(crate) use self::loop_shortcut::LoopShortcutTracker;
 pub use self::loop_shortcut::detect_loop_shortcut;
 pub use self::loop_shortcut::{

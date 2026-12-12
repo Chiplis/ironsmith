@@ -37,9 +37,12 @@ impl ReflexiveTriggerEffect {
     pub fn new(
         condition: EffectId,
         predicate: EffectPredicate,
-        effects: Vec<Effect>,
+        mut effects: Vec<Effect>,
         choices: Vec<ChooseSpec>,
     ) -> Self {
+        crate::game_loop::target_plan::compile(
+            effects.iter_mut(), crate::game_loop::target_plan::Timing::Reflexive, &choices,
+        );
         Self {
             condition,
             predicate,
@@ -549,7 +552,10 @@ pub(crate) fn reflexive_trigger_stack_entry(
     ctx.event_value_amount = pending.event_value_amount;
     ctx.optional_costs_paid = pending.optional_costs_paid.clone();
     ctx.source_snapshot = pending.source_snapshot.clone();
-    let selection = choose_reflexive_targets(game, &mut ctx, &pending.choices);
+    let planned = crate::game_loop::target_plan::for_effects(&pending.effects)
+        .filter(|plan| plan.timing == crate::game_loop::target_plan::Timing::Reflexive)
+        .map(|plan| plan.specs());
+    let selection = choose_reflexive_targets(game, &mut ctx, planned.as_deref().unwrap_or(&pending.choices));
     if ctx.decision_maker.awaiting_choice() {
         return Some(None);
     }

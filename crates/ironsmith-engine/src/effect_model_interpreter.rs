@@ -2437,6 +2437,13 @@ pub fn prune_redundant_target_only_effects_in_program(
     crate::effects::cards::search_group::bind_target_library_shuffles(
         segments.iter_mut().flat_map(|segment| segment.default_effects.iter_mut()),
     );
+    if segments.iter().all(|segment| segment.self_replacements.is_empty()) {
+        crate::game_loop::target_plan::compile(
+            segments.iter_mut().flat_map(|segment| segment.default_effects.iter_mut()),
+            crate::game_loop::target_plan::Timing::Announcement,
+            &[],
+        );
+    }
     program.replace_segments(segments);
 }
 
