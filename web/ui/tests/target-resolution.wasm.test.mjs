@@ -370,3 +370,20 @@ scenario("The Trickster-God's Heist retains chapter II's shared-type requirement
     assert.ok(players[0].battlefield.some(p => p.name === 'Sol Ring'));
     assert.ok(players[1].battlefield.some(p => p.name === 'Bonesplitter'));
   });
+
+for (const name of ['Deadshot', 'Tandem Takedown', 'Venom Blast', 'Bionic Blow']) {
+  scenario(name + ' keeps the damage recipient distinct from the earlier action’s target',
+    [name, 'Grizzly Bears', 'Fugitive Wizard'],
+    ({ add, start, cast, targets, finish, dispatch }) => {
+      const bear = add('Grizzly Bears'), wizard = add('Fugitive Wizard', 1);
+      const spell = add(name, 0, 'hand');
+      start();
+      cast(spell);
+      if (name === 'Bionic Blow') dispatch({ type: 'number_choice', value: 0 });
+      assert.throws(() => targets(object(bear), object(bear)), /targeting requirements/);
+      targets(object(bear), object(wizard));
+      const { players } = finish();
+      assert.ok(players[0].battlefield.some(p => p.name === 'Grizzly Bears'));
+      assert.equal(players[1].battlefield.length, 0);
+    });
+}
