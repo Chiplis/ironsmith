@@ -1618,6 +1618,69 @@ pub(super) fn counter_transfer_target_bindings(
     Some(roles)
 }
 
+// The prelude declares the second endpoint of an optional exchange.
+// It isn't a third target, and its restrictions may depend on the first.
+pub(super) fn optional_exchange(
+    effects: &[Effect],
+) -> Option<&crate::effects::ExchangeControlEffect> {
+    let [prelude, action] = effects else {
+        return None;
+    };
+    let declaration = prelude.downcast_ref::<crate::effects::TargetOnlyEffect>()?;
+    let optional = action.downcast_ref::<crate::effects::MayEffect>()?;
+    let [inner] = optional.effects.as_slice() else {
+        return None;
+    };
+    let mut operation = inner;
+    while let Some(child) = operation.transparent_child_effect() {
+        operation = child;
+    }
+    let exchange = operation.downcast_ref::<crate::effects::ExchangeControlEffect>()?;
+    (declaration.target == exchange.permanent2
+        && exchange.permanent1 != exchange.permanent2
+        && exchange.permanent1.is_target()
+        && exchange.permanent2.is_target()
+        && exchange_target_bounds(&exchange.permanent1) == (1, Some(1))
+        && exchange_target_bounds(&exchange.permanent2) == (1, Some(1)))
+        .then_some(exchange)
+}
+
+pub(super) fn exchange_partners(
+    game: &GameState,
+    entry: &StackEntry,
+    exchange: &crate::effects::ExchangeControlEffect,
+    first: Target,
+    view: &crate::derived_view::DerivedGameView<'_>,
+) -> Vec<Target> {
+    let Target::Object(id) = first else {
+        return Vec::new();
+    };
+    let mut tags = entry.tagged_objects.clone();
+    if let Some(tag) = &exchange.permanent1_reference_tag {
+        let Some(snapshot) = game
+            .object(id)
+            .and_then(|obj| ObjectSnapshot::capture_for_execution(obj, game))
+        else {
+            return Vec::new();
+        };
+        tags.insert(tag.clone(), vec![snapshot]);
+    }
+    let mut partners = compute_legal_targets_with_source_snapshot_and_view(
+        game,
+        &exchange.permanent2,
+        entry.controller,
+        Some(entry.object_id),
+        entry.source_snapshot.as_ref(),
+        Some(&tags),
+        view,
+    );
+    partners.retain(|target| {
+        matches!(target, Target::Object(other) if id != *other
+            && crate::effects::control::exchange_types_match(game, exchange.shared_type, id, *other))
+    });
+    partners
+}
+
 fn exchange_control_target_specs(effect: &Effect) -> Option<(ChooseSpec, ChooseSpec)> {
     if let Some(exchange) = effect.downcast_ref::<crate::effects::ExchangeControlEffect>()
         && exchange.permanent1 != exchange.permanent2
@@ -2411,9 +2474,20 @@ fn sequential_target_steps(effect: &Effect) -> Option<&[Effect]> {
         return None;
     };
     let declaration = declaration.downcast_ref::<crate::effects::TargetOnlyEffect>()?;
-    let attach = action.downcast_ref::<crate::effects::AttachObjectsEffect>()?;
-    (declaration.target == attach.objects && attach.objects.is_target() && attach.target.is_target())
-        .then_some(&optional.effects)
+    if !declaration.target.is_target() {
+        return None;
+    }
+    if let Some(attach) = action.downcast_ref::<crate::effects::AttachObjectsEffect>() {
+        return (declaration.target == attach.objects && attach.target.is_target())
+            .then_some(&optional.effects);
+    }
+    // "You may have target opponent gain control of target permanent..."
+    // uses the player inside a modifier, separately from the action's object.
+    let target = extract_target_spec(action)?.spec;
+    (matches!(declaration.target.base(), ChooseSpec::Player(_))
+        && target.is_target()
+        && matches!(target.base(), ChooseSpec::Object(_)))
+    .then_some(&optional.effects)
 }
 
 fn spell_effect_has_legal_targets_internal_with_preview_mode_selection(
@@ -3432,8 +3506,26 @@ fn extract_for_players_target_requirements(
         })
         .collect::<Vec<_>>();
 
+    // A repeated damage instruction can carry a copy of the source
+    // declaration made outside the loop (Chandra's Ignition). Only skip
+    // that prelude, never a target chosen separately for each player.
+    let mut steps = for_players.effects.as_slice();
+    if let [prelude, action] = steps
+        && let Some(source) = action.downcast_ref::<crate::effects::ExecuteWithSourceEffect>()
+        && let Some(profile) = extract_target_spec(prelude)
+        && matches!(
+            profile.reuse_policy,
+            crate::effects::TargetReusePolicy::SyntheticPrelude
+        )
+        && *profile.spec == source.source
+        && declared_targets
+            .iter()
+            .any(|prior| prior.synthetic_prelude && prior.spec == source.source)
+    {
+        steps = &steps[1..];
+    }
     for player in players {
-        for inner in &for_players.effects {
+        for inner in steps {
             extract_target_requirements_from_iterated_effect(
                 game,
                 inner,
@@ -4252,6 +4344,35 @@ pub fn extract_target_requirements_from_program_with_modes(
     chosen_modes: Option<&[usize]>,
 ) -> Vec<TargetRequirement> {
     let selected = cast_time_selected_effects_from_program(game, program, caster, source_id);
+    if let Some(exchange) = optional_exchange(&selected) {
+        // A preview has no chosen first endpoint yet. Show the projections
+        // of legal pairs, keeping both printed specs for announcement.
+        let entry = StackEntry::new(source_id.unwrap_or(ObjectId::from_raw(0)), caster);
+        let view = crate::derived_view::DerivedGameView::new(game);
+        let mut first = compute_legal_targets_with_source_snapshot_and_view(
+            game,
+            &exchange.permanent1,
+            caster,
+            source_id,
+            None,
+            None,
+            &view,
+        );
+        let mut second = Vec::new();
+        let mut seen = HashSet::new();
+        first.retain(|target| {
+            let partners = exchange_partners(game, &entry, exchange, *target, &view);
+            if partners.is_empty() {
+                return false;
+            }
+            second.extend(partners.into_iter().filter(|target| seen.insert(*target)));
+            true
+        });
+        return vec![
+            TargetRequirement::single(exchange.permanent1.clone(), first, "target".into()),
+            TargetRequirement::single(exchange.permanent2.clone(), second, "target".into()),
+        ];
+    }
     extract_target_requirements_with_modes(game, &selected, caster, source_id, chosen_modes)
 }
 
@@ -5927,7 +6048,15 @@ fn validate_current_stack_entry_targets_with_view(
         let mut invalid_count = 0usize;
         let mut slot_legality = vec![false; entry.targets.len()];
         let mut covered_slots = vec![false; entry.targets.len()];
-        let exchange_specs = stack_entry_exchange_control_specs(game, entry)?;
+        let exchange = entry
+            .ability_effects
+            .as_ref()
+            .and_then(|program| optional_exchange(program.flattened_default_effects()));
+        let exchange_specs = if exchange.is_some() {
+            Vec::new()
+        } else {
+            stack_entry_exchange_control_specs(game, entry)?
+        };
 
         for (assignment_index, assignment) in entry.target_assignments.iter().enumerate() {
             let AssignmentLegalTargets {
@@ -5936,6 +6065,16 @@ fn validate_current_stack_entry_targets_with_view(
                 prior_object_targets,
             } = stack_entry_current_assignment_legal_targets(game, entry, assignment_index, view);
 
+            // Recheck the actual pairing with current characteristics. A
+            // relaxed match against either endpoint cannot prove legality.
+            let legal_targets = if let Some(exchange) = exchange
+                && assignment_index == 1
+                && let Some(first) = entry.targets.first()
+            {
+                exchange_partners(game, entry, exchange, *first, view)
+            } else {
+                legal_targets
+            };
             let start = valid_targets.len();
             let assigned = entry.targets.get(assignment.range.clone()).ok_or_else(|| {
                 crate::effects::ExecutionError::InternalError(

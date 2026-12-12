@@ -5,15 +5,35 @@ use crate::effects::EffectExecutor;
 use crate::effects::helpers::{resolve_objects_for_effect, resolve_single_object_for_effect};
 use crate::effects::{ExecutionContext, ExecutionError};
 use crate::game_state::GameState;
+use crate::ids::ObjectId;
 use crate::snapshot::ObjectSnapshot;
 use crate::target::ChooseSpec;
-use crate::types::CardType;
-use std::collections::HashSet;
 
 const TEMP_IT_TAG: &str = "__it__";
 
 pub use ironsmith_core::SharedTypeConstraint;
 pub type ExchangeControlEffect = ironsmith_core::ExchangeControlEffect;
+
+pub(crate) fn exchange_types_match(
+    game: &GameState,
+    constraint: Option<SharedTypeConstraint>,
+    first: ObjectId,
+    second: ObjectId,
+) -> bool {
+    let Some(constraint) = constraint else {
+        return true;
+    };
+    let (Some(left), Some(right)) = (
+        game.current_card_types(first),
+        game.current_card_types(second),
+    ) else {
+        return false;
+    };
+    left.iter().any(|ty| {
+        right.contains(ty)
+            && (matches!(constraint, SharedTypeConstraint::CardType) || ty.is_permanent_type())
+    })
+}
 
 fn fallback_second_selected_target(
     game: &GameState,
@@ -109,43 +129,8 @@ impl EffectExecutor for ExchangeControlEffect {
             return Ok(EffectOutcome::target_invalid());
         }
 
-        if let Some(constraint) = self.shared_type {
-            let Some(current_types1) = game.current_card_types(perm1_id) else {
-                return Ok(EffectOutcome::target_invalid());
-            };
-            let Some(current_types2) = game.current_card_types(perm2_id) else {
-                return Ok(EffectOutcome::target_invalid());
-            };
-
-            let relevant = |ty: CardType| -> bool {
-                match constraint {
-                    SharedTypeConstraint::CardType => true,
-                    SharedTypeConstraint::PermanentType => matches!(
-                        ty,
-                        CardType::Artifact
-                            | CardType::Creature
-                            | CardType::Enchantment
-                            | CardType::Land
-                            | CardType::Planeswalker
-                            | CardType::Battle
-                    ),
-                }
-            };
-
-            let types1: HashSet<CardType> = current_types1
-                .iter()
-                .copied()
-                .filter(|ty| relevant(*ty))
-                .collect();
-            let shares_type = current_types2
-                .iter()
-                .copied()
-                .filter(|ty| relevant(*ty))
-                .any(|ty| types1.contains(&ty));
-
-            if !shares_type {
-                return Ok(EffectOutcome::target_invalid());
-            }
+        if !exchange_types_match(game, self.shared_type, perm1_id, perm2_id) {
+            return Ok(EffectOutcome::target_invalid());
         }
 
         // Get current controllers

@@ -27,9 +27,13 @@ function scenario(label, cards, run) {
         assert.fail('did not reach expected game state');
       };
       const cast = id => { state = castWithOmniscience(game, state, id); };
-      const targets = (...targets) => {
+      const selectTargets = (...targets) => {
         advance(s => s.decision.kind === 'targets');
         state = game.dispatch({ type: 'select_targets', targets });
+        return state;
+      };
+      const targets = (...targets) => {
+        selectTargets(...targets);
         assert.deepEqual(state.stack_objects.at(-1).targets.map(t => t.object ?? t.player),
           targets.map(t => t.object ?? t.player));
       };
@@ -42,7 +46,7 @@ function scenario(label, cards, run) {
       const finish = () => advance(s => s.decision.kind === 'priority' && !s.stack_objects.length);
       const attachedTo = id => game.exportPublicAuditCheckpoint().objects
         .find(o => Number(o.id) === id).attachedTo?.object ?? null;
-      run({ add, start, cast, advance, choose, targets, finish, attachedTo });
+      run({ add, start, cast, advance, choose, targets, selectTargets, finish, attachedTo });
     } finally { game.free(); }
   });
 }
@@ -173,3 +177,56 @@ test('excess-damage amounts retain their wording in the catalog', () => {
     game.free();
   }
 });
+
+for (const accept of [false, true]) {
+  scenario('Iroh ' + (accept ? 'transfers the permanent and makes an Ally' : 'can decline the transfer'),
+    ['Iroh, Tea Master', 'Grizzly Bears'],
+    ({ add, start, targets, choose, finish }) => {
+      add('Iroh, Tea Master');
+      const bear = add('Grizzly Bears');
+      start();
+      targets({ kind: 'player', player: 2 }, object(bear));
+      choose(accept ? /^Yes$/ : /^No$/);
+      const { players } = finish();
+      assert.ok(players[accept ? 2 : 0].battlefield.some(p => p.name === 'Grizzly Bears'));
+      const allies = players[0].battlefield.filter(p => p.name === 'Ally Token');
+      assert.equal(allies.length, accept ? 1 : 0);
+      if (accept) assert.equal(allies[0].power_toughness, '2/2');
+    });
+}
+
+scenario("Chandra's Ignition uses one creature for all opponents",
+  ["Chandra's Ignition", 'Grizzly Bears', 'Fugitive Wizard'],
+  ({ add, start, cast, targets, finish }) => {
+    const bear = add('Grizzly Bears'), spell = add("Chandra's Ignition", 0, 'hand');
+    add('Fugitive Wizard', 1);
+    start();
+    cast(spell);
+    targets(object(bear));
+    const { players } = finish();
+    assert.deepEqual(players.map(p => p.life), [20, 18, 18]);
+    assert.equal(players[1].battlefield.length, 0);
+    assert.ok(players[0].battlefield.some(p => p.name === 'Grizzly Bears'));
+  });
+
+scenario('Spawnbroker offers only creatures with legal exchange partners',
+  ['Spawnbroker', 'Grizzly Bears', 'Silvercoat Lion', 'Hill Giant'],
+  ({ add, start, cast, advance, selectTargets, choose, finish }) => {
+    const bear = add('Grizzly Bears'), lion = add('Silvercoat Lion', 1);
+    add('Hill Giant', 2);
+    const spell = add('Spawnbroker', 0, 'hand');
+    start();
+    cast(spell);
+    const first = advance(s => s.decision.kind === 'targets').decision;
+    // Spawnbroker itself is too small to exchange for either opponent's creature.
+    assert.deepEqual(first.requirements.map(r => r.legal_targets.map(t => t.object)), [[bear]]);
+    const { decision } = selectTargets(object(bear));
+    assert.equal(decision.kind, 'targets');
+    assert.deepEqual(decision.requirements.map(r => r.legal_targets.map(t => t.object)), [[lion]]);
+    const { stack_objects } = selectTargets(object(lion));
+    assert.deepEqual(stack_objects.at(-1).targets.map(t => t.object), [bear, lion]);
+    choose(/^Yes$/);
+    const { players } = finish();
+    assert.ok(players[0].battlefield.some(p => p.name === 'Silvercoat Lion'));
+    assert.ok(players[1].battlefield.some(p => p.name === 'Grizzly Bears'));
+  });

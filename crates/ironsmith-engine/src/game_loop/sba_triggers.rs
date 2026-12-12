@@ -2165,8 +2165,11 @@ fn choose_trigger_targets(
         return Some((Vec::new(), Vec::new()));
     }
 
-    if requirements.iter().any(|requirement| {
-        !trigger_target_depends_on_selected_player(&requirement.spec)
+    let exchange =
+        super::targeting::optional_exchange(trigger.ability.effects.flattened_default_effects());
+    if requirements.iter().enumerate().any(|(index, requirement)| {
+        !(exchange.is_some() && index == 1)
+            && !trigger_target_depends_on_selected_player(&requirement.spec)
             && requirement.legal_targets.len() < requirement.min_targets
     }) {
         return None;
@@ -2179,7 +2182,8 @@ fn choose_trigger_targets(
         })
         .collect::<Option<Vec<_>>>()?;
     let first_chooser = *choosers.first()?;
-    if choosers.iter().all(|chooser| *chooser == first_chooser)
+    if exchange.is_none()
+        && choosers.iter().all(|chooser| *chooser == first_chooser)
         && !requirements
             .iter()
             .any(|r| trigger_target_depends_on_selected_player(&r.spec))
@@ -2203,7 +2207,25 @@ fn choose_trigger_targets(
         let mut requirement_ctx =
             trigger_target_requirement_contexts(std::slice::from_ref(requirement));
         let context = requirement_ctx.first_mut()?;
-        if trigger_target_depends_on_selected_player(&requirement.spec) {
+        if let Some(exchange) = exchange {
+            let view = crate::derived_view::DerivedGameView::from_refreshed_state(game);
+            // Never offer a first permanent with no legal partner. Once
+            // chosen, bind it before computing the second target's legal options.
+            if let Some(first) = selected_targets.first() {
+                context.legal_targets =
+                    super::targeting::exchange_partners(game, entry, exchange, *first, &view);
+            } else {
+                context.legal_targets.retain(|first| {
+                    !super::targeting::exchange_partners(game, entry, exchange, *first, &view)
+                        .is_empty()
+                });
+            }
+            context.legal_target_sets = crate::targeting::legal_target_sets_for_spec(
+                game,
+                &requirement.spec,
+                &context.legal_targets,
+            );
+        } else if trigger_target_depends_on_selected_player(&requirement.spec) {
             let mut fallback = crate::decision::SelectFirstDecisionMaker;
             let mut execution = crate::effects::ExecutionContext::new(
                 trigger.source,

@@ -54,6 +54,21 @@ fn place(g: &mut GameState, name: &str, zone: Zone) -> ObjectId {
         "Bonesplitter" => {
             "Mana cost: {1}\nType: Artifact — Equipment\nEquipped creature gets +2/+0.\nEquip {1}"
         }
+        "Chandra's Ignition" => {
+            "Mana cost: {3}{R}{R}\nType: Sorcery\nTarget creature you control deals damage equal to its power to each other creature and each opponent."
+        }
+        "Puca's Mischief" => {
+            "Mana cost: {3}{U}\nType: Enchantment\nAt the beginning of your upkeep, you may exchange control of target nonland permanent you control and target nonland permanent an opponent controls with equal or lesser mana value."
+        }
+        "Daring Thief" => {
+            "Mana cost: {2}{U}\nType: Creature — Human Rogue\nPower/Toughness: 2/3\nInspired — Whenever this creature becomes untapped, you may exchange control of target nonland permanent you control and target permanent an opponent controls that shares a card type with it."
+        }
+        "Chromeshell Crab" => {
+            "Mana cost: {4}{U}\nType: Creature — Crab Beast\nPower/Toughness: 3/3\nMorph {4}{U} (You may cast this card face down as a 2/2 creature for {3}. Turn it face up any time for its morph cost.)\nWhen this creature is turned face up, you may exchange control of target creature you control and target creature an opponent controls."
+        }
+        "Spawnbroker" => {
+            "Mana cost: {2}{U}\nType: Creature — Human Wizard\nPower/Toughness: 1/1\nWhen this creature enters, you may exchange control of target creature you control and target creature with power less than or equal to that creature's power an opponent controls."
+        }
         "The Last Agni Kai" => {
             "Mana cost: {1}{R}\nType: Instant\nTarget creature you control fights target creature an opponent controls. If the creature the opponent controls is dealt excess damage this way, add that much {R}.\nUntil end of turn, you don't lose unspent red mana as steps and phases end."
         }
@@ -134,6 +149,137 @@ fn resolve(g: &mut GameState, name: &str, x: u32, slots: &[&[ObjectId]]) {
     }
     g.push_to_stack(entry);
     ironsmith::game_loop::resolve_stack_entry_with(g, &mut SelectFirstDecisionMaker).unwrap();
+}
+
+#[test]
+fn ignition_uses_one_source_for_the_whole_table() {
+    let mut g = GameState::new(vec!["A".into(), "B".into(), "C".into()], 20);
+    let source = super::creature(&mut g, "Source", 2, 2);
+    let other = super::creature(&mut g, "Other", 3, 3);
+    resolve(&mut g, "Chandra's Ignition", 0, &[&[source]]);
+    assert_eq!(g.damage_on(source), 0);
+    assert_eq!(g.damage_on(other), 2);
+    assert_eq!(g.player(A).unwrap().life, 20);
+    for opponent in [PlayerId(1), PlayerId(2)] {
+        assert_eq!(g.player(opponent).unwrap().life, 18);
+    }
+}
+
+#[test]
+fn optional_exchanges_bind_two_legal_endpoints_and_recheck_the_pair() {
+    use ironsmith::decisions::context::{BooleanContext, TargetsContext};
+    use ironsmith::events::{BeginningOfUpkeepEvent, PermanentUntappedEvent, TurnedFaceUpEvent};
+    use ironsmith::game_loop::{put_triggers_on_stack_with_dm, resolve_stack_entry_with};
+    use ironsmith::triggers::{TriggerEvent, TriggerQueue, check_triggers};
+
+    struct Exchange {
+        mine: ObjectId,
+        theirs: ObjectId,
+        partners: Vec<Target>,
+        prompts: usize,
+    }
+
+    impl ironsmith::DecisionMaker for Exchange {
+        fn decide_boolean(&mut self, _: &GameState, _: &BooleanContext) -> bool {
+            true
+        }
+
+        fn decide_targets(&mut self, _: &GameState, ctx: &TargetsContext) -> Vec<Target> {
+            let [slot] = ctx.requirements.as_slice() else {
+                panic!("choose each endpoint once, in order");
+            };
+            self.prompts += 1;
+            if self.prompts == 1 {
+                assert!(slot.legal_targets.contains(&Target::Object(self.mine)));
+                vec![Target::Object(self.mine)]
+            } else {
+                assert_eq!(self.prompts, 2);
+                assert_eq!(slot.legal_targets, self.partners);
+                vec![Target::Object(self.theirs)]
+            }
+        }
+    }
+
+    let opponent = PlayerId(1);
+    for (name, pump) in [
+        ("Spawnbroker", false),
+        ("Spawnbroker", true),
+        ("Puca's Mischief", false),
+        ("Daring Thief", false),
+        ("Chromeshell Crab", false),
+    ] {
+        let mut g = game();
+        let mine = super::put(&mut g, "grizzly-bears", A, Zone::Battlefield);
+        let theirs = super::put(&mut g, "grizzly-bears", opponent, Zone::Battlefield);
+        let giant = super::put(&mut g, "hill-giant", opponent, Zone::Battlefield);
+        let ring = super::put(&mut g, "sol-ring", opponent, Zone::Battlefield);
+        let mut queue = TriggerQueue::new();
+        g.take_pending_trigger_events();
+        if name == "Spawnbroker" {
+            let spell = place(&mut g, name, Zone::Stack);
+            g.push_to_stack(StackEntry::new(spell, A));
+            resolve_stack_entry_with(&mut g, &mut SelectFirstDecisionMaker).unwrap();
+        } else {
+            let source = place(&mut g, name, Zone::Battlefield);
+            let event = match name {
+                "Daring Thief" => {
+                    TriggerEvent::new(PermanentUntappedEvent::new(source), Default::default())
+                }
+                "Chromeshell Crab" => {
+                    TriggerEvent::new(TurnedFaceUpEvent::new(source, A), Default::default())
+                }
+                _ => TriggerEvent::new(BeginningOfUpkeepEvent::new(A), Default::default()),
+            };
+            for trigger in check_triggers(&g, &event) {
+                queue.add(trigger);
+            }
+        }
+        let mut partners = vec![Target::Object(theirs)];
+        if matches!(name, "Daring Thief" | "Chromeshell Crab") {
+            partners.push(Target::Object(giant));
+        }
+        if name == "Puca's Mischief" {
+            partners.push(Target::Object(ring));
+        }
+        let mut dm = Exchange {
+            mine,
+            theirs,
+            partners,
+            prompts: 0,
+        };
+        put_triggers_on_stack_with_dm(&mut g, &mut queue, &mut dm).unwrap();
+        assert_eq!(dm.prompts, 2, "{name}");
+        assert_eq!(
+            g.stack.last().unwrap().targets,
+            [Target::Object(mine), Target::Object(theirs)]
+        );
+        let entry = g.stack.last().unwrap();
+        let preview = ironsmith::game_loop::extract_target_requirements_from_program_with_modes(
+            &g,
+            entry.ability_effects.as_ref().unwrap(),
+            A,
+            Some(entry.object_id),
+            None,
+        );
+        assert_eq!(preview.len(), 2, "{name}");
+        for (slot, target) in preview.iter().zip(&entry.targets) {
+            assert!(slot.legal_targets.contains(target), "{name}");
+        }
+        if pump {
+            g.add_counters(theirs, CounterType::PlusOnePlusOne, 1);
+        }
+        resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+        assert_eq!(
+            g.controller_of_id(mine),
+            Some(if pump { A } else { opponent }),
+            "{name}"
+        );
+        assert_eq!(
+            g.controller_of_id(theirs),
+            Some(if pump { opponent } else { A }),
+            "{name}"
+        );
+    }
 }
 
 #[test]
