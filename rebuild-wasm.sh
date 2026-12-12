@@ -778,6 +778,28 @@ stop_background_builds() {
   done
 }
 
+bind_split_wasm() {
+  local input="$1" name="$2" wasm_opt="$3" diagnostics
+  local args=(--target web --out-dir "$PKG_DIR" --out-name "$name")
+  if diagnostics="$(wasm-bindgen "$input" "${args[@]}" 2>&1)"; then
+    if [[ -n "$diagnostics" ]]; then printf '%s\n' "$diagnostics" >&2; fi
+    return 0
+  fi
+  if [[ "$diagnostics" != *"too many locals"* ]]; then
+    printf '%s\n' "$diagnostics" >&2
+    return 1
+  fi
+
+  # Unoptimized generated deserializers can exceed wasm-bindgen's per-function
+  # local limit. Remove redundant locals before binding, keeping the Cargo output
+  # intact and leaving the usual post-bindgen optimization in place.
+  echo "[INFO] simplifying excess locals in $name before retrying wasm-bindgen"
+  local reduced="$PKG_DIR/.$name.reduced.wasm"
+  "$wasm_opt" --strip-dwarf --simplify-locals --vacuum --reorder-locals "$input" -o "$reduced" || return 1
+  wasm-bindgen "$reduced" "${args[@]}" || return 1
+  rm -f -- "$reduced"
+}
+
 package_split_wasm() {
   local wasm_opt
   local raw_wasm_files
@@ -800,20 +822,6 @@ package_split_wasm() {
     [[ -f "$artifact" ]] || { echo "[ERROR] missing split wasm artifact: $artifact" >&2; return 1; }
   done
 
-  rm -rf -- "$PKG_DIR"
-  mkdir -p "$PKG_DIR"
-  for ((index = 0; index < ${#raw_wasm_files[@]}; index += 1)); do
-    wasm-bindgen "${raw_wasm_files[$index]}" \
-      --target web \
-      --out-dir "$PKG_DIR" \
-      --out-name "${artifact_names[$index]}"
-  done
-
-  generated_wasm=()
-  for artifact_name in "${artifact_names[@]}"; do
-    generated_wasm+=("$PKG_DIR/${artifact_name}_bg.wasm")
-  done
-
   load_wasm_opt_library || return 1
   wasm_opt="$(resolve_wasm_opt)" || {
     echo "[ERROR] browser packaging requires the pinned Binaryen $IRONSMITH_BINARYEN_VERSION wasm-opt (or IRONSMITH_WASM_OPT)" >&2
@@ -822,6 +830,18 @@ package_split_wasm() {
   if ! wasm_opt_matches_pin "$wasm_opt"; then
     echo "[WARN] wasm-opt override reports '$("$wasm_opt" --version 2>/dev/null)'; the pinned optimizer is Binaryen $IRONSMITH_BINARYEN_VERSION" >&2
   fi
+
+  rm -rf -- "$PKG_DIR"
+  mkdir -p "$PKG_DIR"
+  for ((index = 0; index < ${#raw_wasm_files[@]}; index += 1)); do
+    bind_split_wasm "${raw_wasm_files[$index]}" "${artifact_names[$index]}" "$wasm_opt" || return 1
+  done
+
+  generated_wasm=()
+  for artifact_name in "${artifact_names[@]}"; do
+    generated_wasm+=("$PKG_DIR/${artifact_name}_bg.wasm")
+  done
+
   if [[ "$OPTIMIZE_WASM" -eq 1 ]]; then
     echo "[INFO] optimizing split artifacts with $("$wasm_opt" --version) at $WASM_OPT_LEVEL and at most two wasm-opt processes"
     "$wasm_opt" "$WASM_OPT_LEVEL" "${generated_wasm[0]}" -o "${generated_wasm[0]}.optimized" &
