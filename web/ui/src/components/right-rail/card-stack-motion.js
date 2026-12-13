@@ -136,6 +136,10 @@ async function planArrival({ entry, state, inspectId, owner, pileNode }) {
 
   const cast = stackTransitions(state, entry, "in");
   const fromZone = zoneName(cast?.from_zone);
+  if (entry.__targetPoint) {
+    const origin = await castOrigin(entry.name, { targetPoint: entry.__targetPoint });
+    return { from: origin.point, style: "star", accentRgb: ZONE_ACCENTS[fromZone || "hand"] };
+  }
   if (fromZone && fromZone !== "hand" && fromZone !== "stack") {
     // Flashback, foretell, cascade, a commander: from that zone, in its light.
     return { from: zoneRect(state, cast.owner ?? owner, fromZone), style: "star", accentRgb: ZONE_ACCENTS[fromZone] };

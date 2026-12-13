@@ -101,7 +101,7 @@ test('pre-game hand hover resumes after clicking outside the fan', { timeout: 30
   } finally { await browser.close(); await vite.close(); }
 });
 
-test('hovered hand cards show live text before their image URL and art arrive', { timeout: 60000 }, async () => {
+test('hand cards transition from live text to CardGlint as art arrives without leaving hover', { timeout: 60000 }, async () => {
   const vite = await createServer({ server: { host: '127.0.0.1', port: 0 }, logLevel: 'silent' });
   await vite.listen();
   const browser = await chromium.launch();
@@ -109,7 +109,7 @@ test('hovered hand cards show live text before their image URL and art arrive', 
   const lookupGate = new Promise(resolve => { releaseLookup = resolve; });
   const artGate = new Promise(resolve => { releaseArt = resolve; });
   try {
-    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'no-preference' });
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.route('**/cards/myr-moonvessel.json', async route => {
@@ -132,8 +132,26 @@ test('hovered hand cards show live text before their image URL and art arrive', 
     releaseLookup();
     await page.waitForFunction(() => Boolean(document.querySelector('.hand-card.hovered')?.dataset.cardImageUrl));
     assert.equal(await frame.isVisible(), true, 'frame remains while the actual image downloads');
+    await frame.locator('.card-frame-fallback').waitFor();
+    // Observe the first ready paint even if the short animation finishes between polls.
+    await card.evaluate(node => {
+      const canvas = node.querySelector('[data-card-glint-frame]');
+      const observer = new MutationObserver(() => {
+        if (canvas.dataset.cardGlintFrame !== 'ready') return;
+        window.handReveal = {
+          hovered: node.classList.contains('hovered'),
+          moving: Boolean(node.querySelector('.card-frame-text-motion')),
+        };
+        observer.disconnect();
+      });
+      observer.observe(canvas, { attributes: true, attributeFilter: ['data-card-glint-frame'] });
+    });
     releaseArt();
     await card.locator('[data-card-glint-frame="ready"]').waitFor();
+    assert.deepEqual(await page.evaluate(() => window.handReveal), { hovered: true, moving: true });
+    await frame.locator('.card-frame-text-motion').waitFor({ state: 'detached' });
+    assert.equal(await frame.locator('.card-frame-fallback, .card-frame-old-paper').count(), 0);
+    assert.ok(await card.evaluate(node => node.classList.contains('hovered')));
     assert.equal(await frame.isVisible(), true, "local frame remains after artwork arrives");
     assert.equal(await card.locator(".game-card-surface > img").count(), 0, "no full printing scan is mounted");
     assert.deepEqual(errors, []);

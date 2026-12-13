@@ -17,7 +17,10 @@ test('face selection follows the displayed back image or live name without split
   const card={name:'Back',layout:'transform',card_faces:[{name:'Front'},{name:'Back'}]};
   assert.equal(cardFrameFaceIndex(card),1);
   assert.equal(cardFrameFaceIndex({...card,name:'Front'},'https://cards.scryfall.io/normal/back/a/b/id.jpg'),1);
-  assert.equal(cardFrameFaceIndex({...card,layout:'adventure'}),0);
+  assert.equal(cardFrameFaceIndex({...card,layout:'modal_dfc'}),1);
+  for (const layout of ['adventure','omen','split','aftermath','prepare','room','flip']) {
+    assert.equal(cardFrameFaceIndex({...card,layout}),0);
+  }
 });
 
 test('presentation snapshots keep a land\'s live intrinsic mana for its frame color',()=>{

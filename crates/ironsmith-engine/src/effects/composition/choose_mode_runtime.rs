@@ -654,6 +654,7 @@ pub(super) fn execute_selected_mode_program_with_outputs(
 }
 
 struct ModalProgramChild {
+    mode_range: Option<std::ops::Range<usize>>,
     group: usize,
     effect: crate::effect::Effect,
     label: Option<String>,
@@ -662,6 +663,7 @@ struct ModalProgramChild {
 
 struct SelectedModalCursor {
     children: Vec<ModalProgramChild>,
+    effects: Vec<crate::effect::Effect>,
     next: usize,
     chosen_indices: Vec<usize>,
     no_action: bool,
@@ -700,6 +702,7 @@ pub(super) fn selected_mode_cursor(
         } => {
             if let Some(player) = random_mode_player {
                 children.push(ModalProgramChild {
+                    mode_range: None,
                     group: 0,
                     effect: crate::effect::Effect::new(
                         super::emit_keyword_action::PublishKeywordActionCompletion(
@@ -717,6 +720,7 @@ pub(super) fn selected_mode_cursor(
             }
             if let Some(player) = dilemma_player {
                 children.push(ModalProgramChild {
+                    mode_range: None,
                     group: 0,
                     effect: crate::effect::Effect::new(
                         super::emit_keyword_action::PublishKeywordActionCompletion(
@@ -735,6 +739,7 @@ pub(super) fn selected_mode_cursor(
             if include_common_prefix {
                 for (index, child) in effect.common_prefix_effects.iter().enumerate() {
                     children.push(ModalProgramChild {
+                        mode_range: None,
                         group: 0,
                         effect: child.clone(),
                         label: None,
@@ -744,11 +749,13 @@ pub(super) fn selected_mode_cursor(
             }
             for (occurrence, &mode_index) in chosen_indices.iter().enumerate() {
                 if let Some(mode) = effect.modes.get(mode_index) {
+                    let range = children.len()..children.len() + mode.effects.len();
                     for (index, child) in mode.effects.iter().enumerate() {
                         children.push(ModalProgramChild {
+                            mode_range: Some(range.clone()),
                             group: occurrence + 1,
                             effect: child.clone(),
-                            label: use_target_scopes.then(|| mode.source_text.clone()),
+                            label: Some(mode.source_text.clone()),
                             identity: vec![1, occurrence, mode_index, index],
                         });
                     }
@@ -771,6 +778,7 @@ pub(super) fn selected_mode_cursor(
     .collect();
     Box::new(SelectedModalCursor {
         children,
+        effects,
         next: 0,
         chosen_indices,
         no_action,
@@ -802,7 +810,7 @@ impl crate::effects::ActionProgramCursor for SelectedModalCursor {
         if self.active_group != Some(child.group) {
             self.active_group = Some(child.group);
             self.active_scope = None;
-            self.mode_source = child.label.as_ref().map(|_| ctx.source);
+            self.mode_source = self.use_target_scopes.then_some(ctx.source);
         }
         if self.use_target_scopes {
             let assignment_start = self.assignment_cursor;
@@ -832,12 +840,19 @@ impl crate::effects::ActionProgramCursor for SelectedModalCursor {
                 self.active_scope = Some(rebase_target_scope(&ctx.targets, &assignments));
             }
         }
+        // A preceding look or pick can establish the pool for this mode.
+        let active_choice = child.mode_range.as_ref().and_then(|range| {
+            crate::runtime_display::effect_sentences::choices::active_choice(
+                game, ctx, &self.effects[range.clone()], self.next - range.start, child.label.as_deref(),
+            )
+        });
         self.next += 1;
         Ok(Some(crate::effects::ProgramAction {
             native: None,
             effect: child.effect.clone(),
             scope: crate::effects::ProgramActionScope {
                 targets: self.active_scope.clone(),
+                active_choice,
                 mode_label: self.mode_source.zip(child.label.clone()),
                 ..Default::default()
             },

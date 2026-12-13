@@ -13,7 +13,8 @@ import { permanentManaColors } from "@/lib/land-mana-colors";
 import BattlefieldGroupBadge from "./BattlefieldGroupBadge";
 import useUiText from "@/i18n/useUiText";
 import { translateUiText as ui } from "@/i18n/catalog";
-import { useCastTargeting, useCastObjectHovered } from "@/context/DragContext";
+import { cardFrameFaceIndex } from "@/lib/card-frame-snapshot.mjs";
+import { useCastTargeting, useCastObjectHovered, useDragFrameSource } from "@/context/DragContext";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useGame } from "@/context/GameContext";
 import KeywordAura from "./KeywordAura";
@@ -771,15 +772,20 @@ export default function GameCard({
       const face = action.action_ref?.back_face
         ? source.card_faces[1]
         : source.card_faces.find(face => matchesName(face.name));
-      if (face) setHandFace({id:card.id, sourceName:card.name, face});
+      if (!face) return;
+      // Keep a physical reverse face attached to its printing. The renderer
+      // needs both sides to select the correct colors, art and security stamp.
+      const selected = cardFrameFaceIndex({ ...source, name: face.name }) > 0
+        ? { ...face, layout: source.layout, card_faces: source.card_faces, printing: card.printing ?? source.printing }
+        : face;
+      setHandFace({id:card.id, sourceName:card.name, face:selected});
     };
     window.addEventListener("ironsmith:hand-action-hover", onActionHover);
     return () => { request++; window.removeEventListener("ironsmith:hand-action-hover", onActionHover); };
   }, [card, variant]);
   const shownHandFace = variant === "hand" && handFace?.id === card.id && handFace.sourceName === card.name ? handFace.face : null;
-  const shownCard = shownHandFace ? {...shownHandFace, id:card.id} : card;
+  const shownCard = shownHandFace ? {...shownHandFace, id:card.id, stable_id:card.stable_id} : card;
   const presentationCard = variant === "hand" ? handManaCostPresentation(shownCard, state) : shownCard;
-  const displayedHandManaCost = presentationCard.display_mana_cost ?? presentationCard.card_faces?.[0]?.display_mana_cost ?? presentationCard.mana_cost;
   const name = presentationCard.name || "";
   // English name stays the lookup key everywhere (art, mana parsing, DOM
   // attributes); only user-facing labels use the localized name.
@@ -821,6 +827,12 @@ export default function GameCard({
     : officialSource?.name === name || officialSource?.card_faces?.some(face => face.name === name) ? officialSource : null;
   const englishFrameCard = useHandFrame ? withOfficialOracleText(presentationCard, handOracleSource) : presentationCard;
   const frameCard = useLocalizedHandFrameCard(englishFrameCard, useHandFrame && !customPrint);
+  const faceIndex = cardFrameFaceIndex(presentationCard, frameArtUrl);
+  const displayedFace = presentationCard.card_faces?.[faceIndex] ?? presentationCard;
+  const displayedHandManaCost = displayedFace.display_mana_cost ?? presentationCard.display_mana_cost
+    ?? displayedFace.mana_cost ?? presentationCard.mana_cost;
+  const frame = { card: frameCard, imageUrl: frameArtUrl, pending: !frameArtUrl && !artResolved, faceIndex };
+  useDragFrameSource(isDragging && !faceDownPermanent && (useHandFrame || usePortraitBattlefield) ? card.id : null, frame);
   const imageLoading = variant === "hand" ? "eager" : "lazy";
   const imageFetchPriority = variant === "hand" ? "high" : "auto";
   const [repairedHandArt, setRepairedHandArt] = useState(null);
@@ -1507,7 +1519,6 @@ export default function GameCard({
         showCircuitAnimation && "card-circuit-active",
         replaceGlowWithCircuit && "card-circuit-replaces-glow",
         (isHovered || isCastTargetHovered) && "hovered",
-        isDragging && "dragging",
         isInspected && "inspected",
         chosenObjectId != null && "card-chosen",
         className,
@@ -1680,9 +1691,7 @@ export default function GameCard({
           </span>
         )}
         {(usePortraitBattlefield || useHandFrame) && (
-          <MiniatureCardFrame card={frameCard} imageUrl={frameArtUrl} pending={!frameArtUrl && !artResolved}
-            deferUpgrade={isHovered || isCastTargetHovered || isDragging}
-            keywordHelpers={variant === "hand" && isHovered && !isDragging} />
+          <MiniatureCardFrame {...frame} keywordHelpers={useHandFrame && isHovered && !isDragging} />
         )}
         {(showActionBorder || isLegalTarget) && !useTokenBattlefield && (
           <span className="card-action-border" aria-hidden="true" />

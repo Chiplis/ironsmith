@@ -5897,6 +5897,15 @@ retain_original_types: false, retain_original_name: false,
             .map(|effects| effects.as_ref().clone())
     }
 
+    /// Numeric validation runs on the registered slice followed by the
+    /// generated effects. A sorted read can adopt those results only if it
+    /// uses that same slice in that same order (including timestamp ties).
+    pub(super) fn registered_effect_order_matches(&self, sorted: &[&ContinuousEffect]) -> bool {
+        let registered = self.effect_store.continuous_effects.effects();
+        registered.len() == sorted.len()
+            && registered.iter().zip(sorted).all(|(left, right)| std::ptr::eq(left, *right))
+    }
+
     /// Fallible shared snapshot: the same checked revision/error contract as
     /// the owned query, without cloning every effect merely to validate it.
     pub(crate) fn try_all_continuous_effects_arc(
@@ -5947,11 +5956,7 @@ retain_original_types: false, retain_original_name: false,
         // That is the list built here whenever sorting moves nothing, and
         // then those characteristics are the ones a read of this state
         // derives (a batch answers each object as its single read does).
-        let registered = self.effect_store.continuous_effects.effects();
-        let validated = validated.filter(|_| {
-            registered.len() == sorted.len()
-                && registered.iter().zip(&sorted).all(|(registered, sorted)| registered.id == sorted.id)
-        });
+        let validated = validated.filter(|_| self.registered_effect_order_matches(&sorted));
         let mut effects = sorted.into_iter().cloned().collect::<Vec<_>>();
         effects.extend(statics.iter().cloned());
         let effects = Arc::new(effects);
@@ -6343,9 +6348,7 @@ retain_original_types: false, retain_original_name: false,
             .work_counters
             .add_effects_considered(all_effects.len() as u64);
         let marker = crate::continuous::provisional_condition_marker();
-        if all_effects.is_empty()
-            && let Some(chars) = self.single_effect_free_characteristics(id)
-        {
+        if let Some(chars) = self.independent_characteristics(id, &all_effects) {
             if !crate::continuous::computed_provisionally(marker) && key == self.dirty_state_key() {
                 let mut memo = self.runtime_cache.dirty_characteristics_memo.borrow_mut();
                 if memo.key == Some(key) {
@@ -6704,12 +6707,6 @@ retain_original_types: false, retain_original_name: false,
             .then_some(entry)
     }
 
-    /// A read-only handle on the effect-free baseline for per-source indexes
-    /// (replacement, static-effect and cant scans). It exists only when the
-    /// continuous-effect list is empty and the baseline's game-wide gate and
-    /// fingerprint hold, so an object's served `Arc` is its current
-    /// characteristics: an index entry keyed by that `Arc` (held `Weak`)
-    /// stays valid exactly while the object's calculation would be reused.
     pub(crate) fn has_merged_permanents(&self) -> bool {
         !self.commander_tracking.merged_permanents.is_empty()
     }
@@ -6718,14 +6715,24 @@ retain_original_types: false, retain_original_name: false,
         &self.runtime_cache.source_indexes
     }
 
-    pub(crate) fn effect_free_view(&self, effects_empty: bool) -> Option<EffectFreeView<'_>> {
-        if !effects_empty
-            || EFFECT_FREE_SHADOWING.with(std::cell::Cell::get)
+    /// Only untouched sources can use the printed baseline. A locked
+    /// instruction cannot change the activity of a constant static on an
+    /// unrelated source. Recipients still register their actual layered
+    /// replacements, including damage prevention from protection.
+    pub(crate) fn effect_free_view<'a>(
+        &'a self,
+        effects: &'a [ContinuousEffect],
+    ) -> Option<EffectFreeView<'a>> {
+        if EFFECT_FREE_SHADOWING.with(std::cell::Cell::get)
             || !self.effect_free_gate_open()
+            || (!effects.is_empty()
+                && (!crate::continuous::independent_layers(effects)
+                    || crate::continuous::characteristic_memo_context(self).is_some()))
         {
             return None;
         }
-        self.effect_free_fingerprint_matches().then_some(EffectFreeView { game: self })
+        self.effect_free_fingerprint_matches()
+            .then_some(EffectFreeView { game: self, effects })
     }
 
     fn effect_free_fingerprint_matches(&self) -> bool {
@@ -6745,29 +6752,140 @@ retain_original_types: false, retain_original_name: false,
             let fingerprint = self.effect_free_fingerprint();
             let mut baseline = self.runtime_cache.effect_free_baseline.borrow_mut();
             baseline.entries = Default::default();
+            baseline.isolated = None;
             baseline.fingerprint = Some(Arc::new(fingerprint));
         }
     }
 
-    // Keep a single read in the same shared representation as the baseline
-    // and both revision caches. A miss uses exactly the batch calculation.
-    fn single_effect_free_characteristics(
+    /// If no layer can start on this object, no later part of a group
+    /// can carry over to it either (CR 613.6). Still exclude objects that
+    /// can observe the result on another object through a static, a granted
+    /// ability or an attachment. The baseline checks the object's own edits,
+    /// timestamps, designations, and the remaining intrinsic dependencies.
+    fn outside_effect_targets(&self, id: ObjectId, effects: &[ContinuousEffect]) -> bool {
+        let Some(object) = self.object(id) else {
+            return false;
+        };
+        object.zone == Zone::Battlefield
+            && effects.iter().all(|effect| {
+                crate::continuous::effect_target_definitely_excludes_object(
+                    effect,
+                    object,
+                    self.objects_map(),
+                )
+            })
+            && object.attachments.is_empty()
+            && object.attached_to.is_none()
+            && !object.counters.has_ability_occurrences()
+            && !object.subtypes.contains(&Subtype::Room)
+            && !crate::continuous::shared_printed_abilities_include_static(object, self)
+            && crate::continuous::characteristic_memo_context(self).is_none()
+    }
+
+    /// The recipient must not depend on a partial layer frame, a dynamic
+    /// ability, equipment or the text of a different face. The caller also
+    /// checks the ordinary baseline exclusions (level abilities, temporary
+    /// grants, merges, phasing and control restrictions).
+    fn local_layer_inputs(&self, id: ObjectId) -> bool {
+        self.object(id).is_some_and(|object| {
+            object.face_down_cast_state.is_none()
+                && object.linked_face_layout != crate::card::LinkedFaceLayout::Split
+                && object.attached_to.is_none()
+                && !object.counters.has_ability_occurrences()
+                && !object.subtypes.contains(&Subtype::Room)
+                && object.abilities.iter().all(|ability| match &ability.kind {
+                    crate::ability::AbilityKind::Static(ability) => ability.activity_is_constant(),
+                    _ => true,
+                })
+        })
+    }
+
+    /// Key by both live allocations. A sibling branch can have the same
+    /// effect revision with a different locked target or modification.
+    fn isolated_recipient_characteristics(
         &self,
         id: ObjectId,
+        effects: &Arc<Vec<ContinuousEffect>>,
+    ) -> Option<Arc<CalculatedCharacteristics>> {
+        let object = self.object_store.shared_object(id)?;
+        let timestamps = crate::continuous::effect_free_object_timestamps(object, self);
+        if let Some(held) = &self.runtime_cache.effect_free_baseline.borrow().isolated
+            && std::ptr::eq(held.object.as_ptr(), Arc::as_ptr(object))
+            && std::ptr::eq(held.effects.as_ptr(), Arc::as_ptr(effects))
+            && held.timestamps == timestamps
+        {
+            return Some(held.characteristics.clone());
+        }
+        let marker = crate::continuous::provisional_condition_marker();
+        let characteristics = Arc::new(crate::continuous::calculate_isolated_recipient(
+            object, effects, self,
+        ));
+        if !crate::continuous::computed_provisionally(marker) {
+            let entry = IsolatedRecipient {
+                object: Arc::downgrade(object),
+                effects: Arc::downgrade(effects),
+                timestamps,
+                characteristics: characteristics.clone(),
+            };
+            self.runtime_cache.effect_free_baseline.borrow_mut().isolated = Some(Arc::new(entry));
+        }
+        Some(characteristics)
+    }
+
+    // Keep a single read in the same shared representation as the baseline
+    // and both revision caches. A miss uses exactly the batch calculation.
+    fn independent_characteristics(
+        &self,
+        id: ObjectId,
+        effects: &Arc<Vec<ContinuousEffect>>,
     ) -> Option<Arc<crate::continuous::CalculatedCharacteristics>> {
         if EFFECT_FREE_SHADOWING.with(std::cell::Cell::get)
             || !self.effect_free_gate_open()
             || self.effect_free_object_excluded(id)
-            || self.characteristicless_face_down_characteristics(id).is_some()
+            || self
+                .characteristicless_face_down_characteristics(id)
+                .is_some()
         {
             return None;
         }
+        let local = if effects.is_empty() || self.outside_effect_targets(id, effects) {
+            false
+        } else {
+            if !crate::continuous::independent_layers(effects)
+                || crate::continuous::characteristic_memo_context(self).is_some()
+                || !self.local_layer_inputs(id)
+            {
+                return None;
+            }
+            // A card outside the battlefield may also be untargeted.
+            // Keep zone applicability identical to the full layer matcher.
+            let object = self.object(id)?;
+            effects.iter().any(|effect| {
+                !crate::continuous::effect_target_definitely_excludes_object(
+                    effect, object, self.objects_map(),
+                )
+            })
+        };
+        self.prepare_effect_free_baseline();
+        let chars = if local {
+            self.isolated_recipient_characteristics(id, effects)?
+        } else {
+            self.effect_free_entry_or_calculate(id)?
+        };
         #[cfg(debug_assertions)]
         if std::env::var_os("IRONSMITH_EFFECT_FREE_SHADOW").is_some() {
-            return None;
+            use crate::game_state::without_instance_ids;
+            EFFECT_FREE_SHADOWING.with(|flag| flag.set(true));
+            let expected = self.calculated_characteristics_batch_with_effects(&[id], effects);
+            EFFECT_FREE_SHADOWING.with(|flag| flag.set(false));
+            assert_eq!(
+                without_instance_ids(format!("{chars:?}")),
+                without_instance_ids(format!("{:?}", expected[&id])),
+                "independent characteristics diverged for object #{}",
+                id.0,
+            );
         }
-        self.prepare_effect_free_baseline();
-        self.effect_free_entry_or_calculate(id)
+        Some(chars)
     }
 
     // Caller has checked the baseline gate, object exclusion and fingerprint.
@@ -6951,24 +7069,57 @@ retain_original_types: false, retain_original_name: false,
         self.prewarm_missing(&missing, &effects, effects_revision);
     }
 
-    fn prewarm_missing(&self, ids: &[ObjectId], effects: &[ContinuousEffect], revision: u64) {
+    fn prewarm_missing(
+        &self,
+        ids: &[ObjectId],
+        effects: &Arc<Vec<ContinuousEffect>>,
+        revision: u64,
+    ) {
         let marker = crate::continuous::provisional_condition_marker();
         let cache = &self.runtime_cache.characteristics_cache;
-        if effects.is_empty()
+        if (effects.is_empty()
+            || (ids
+                .iter()
+                .all(|&id| self.outside_effect_targets(id, effects))
+                && !cfg!(feature = "shadow-continuous")))
             && let Some(mut shared) = self.map_effect_free_batch(
-                ids, &self.objects, &self.battlefield, self.commander_objects(), std::convert::identity,
+                ids,
+                &self.objects,
+                &self.battlefield,
+                self.commander_objects(),
+                std::convert::identity,
             )
         {
-            if crate::continuous::computed_provisionally(marker) || !self.continuous_state_is_clean() {
+            if crate::continuous::computed_provisionally(marker)
+                || !self.continuous_state_is_clean()
+            {
                 return;
             }
             for &id in ids {
-                let chars = self.characteristicless_face_down_characteristics(id)
+                let chars = self
+                    .characteristicless_face_down_characteristics(id)
                     .map(Arc::new)
                     .or_else(|| shared.remove(&id));
                 // A repeated id was already consumed on its first appearance.
                 if chars.is_some() || !cache.contains_valid_entry(id, revision) {
                     cache.insert_arc(id, revision, chars);
+                }
+            }
+            return;
+        }
+        // A mixed batch can include both a locked recipient and unrelated
+        // replacement sources. Do not publish a partial batch on fallback.
+        if crate::continuous::independent_layers(effects)
+            && let Some(values) = ids
+                .iter()
+                .map(|&id| self.independent_characteristics(id, effects))
+                .collect::<Option<Vec<_>>>()
+        {
+            if !crate::continuous::computed_provisionally(marker)
+                && self.continuous_state_is_clean()
+            {
+                for (&id, chars) in ids.iter().zip(values) {
+                    cache.insert_arc(id, revision, Some(chars));
                 }
             }
             return;
@@ -7112,9 +7263,7 @@ retain_original_types: false, retain_original_name: false,
             .add_effects_considered(all_effects.len() as u64);
         if self.continuous_state_is_clean() {
             let marker = crate::continuous::provisional_condition_marker();
-            if all_effects.is_empty()
-                && let Some(chars) = self.single_effect_free_characteristics(id)
-            {
+            if let Some(chars) = self.independent_characteristics(id, &all_effects) {
                 if crate::continuous::computed_provisionally(marker) {
                     return Some(chars);
                 }
@@ -8654,6 +8803,24 @@ retain_original_types: false, retain_original_name: false,
                     .any(crate::triggers::class_event_choice::static_is_class_event_choice)
                 || live_grants.iter().any(crate::triggers::class_event_choice::static_is_class_event_choice),
             triggers_on_any_kind,
+            off_board_trigger: object.zone != Zone::Battlefield
+                && (uncertain || object.counters.has_ability_occurrences()
+                    || unmodified.iter().any(|ability| {
+                        matches!(ability.kind, AbilityKind::Triggered(_))
+                            && ability.functions_in(&object.zone)
+                    })),
+            token_or_copy: matches!(object.kind, crate::object::ObjectKind::Token | crate::object::ObjectKind::SpellCopy),
+            // Use the same predicates as the full view. Include printed
+            // siblings even if an overlay has hidden them, and keep dynamic
+            // activity checks on the normal path.
+            payment_modifier: uncertain || (matches!(object.zone, Zone::Battlefield | Zone::Command)
+                && object.abilities.iter().chain(unmodified.iter())
+                    .chain(object.counters.occurrence_abilities())
+                    .any(crate::derived_view::may_modify_payment)),
+            restricted_mana: uncertain || object.abilities.iter().chain(unmodified.iter())
+                .chain(object.counters.occurrence_abilities())
+                .any(|ability| matches!(&ability.kind, AbilityKind::Activated(active)
+                    if !active.mana_usage_restrictions.is_empty())),
             mana_trigger,
             state_trigger,
             off_board_activation: uncertain || unmodified.iter()
@@ -8766,8 +8933,11 @@ retain_original_types: false, retain_original_name: false,
             }
             indexes.board_summary.clone()
         };
+        // Only temporary grants read the turn. A new grant will be in the
+        // object journal, so a grant-free baseline can cross a turn boundary.
         let counts = match previous {
-            Some((at, at_turn, mut counts, _)) if at_turn == turn => match self.object_store.changes.since(&at) {
+            Some((at, at_turn, mut counts, combined))
+                if at_turn == turn || !combined.grant_holder => match self.object_store.changes.since(&at) {
                 Some(changed) => {
                     let mut changed = changed;
                     changed.sort_unstable();
@@ -9581,9 +9751,23 @@ thread_local! {
 /// See [`GameState::effect_free_view`].
 pub(crate) struct EffectFreeView<'a> {
     game: &'a GameState,
+    effects: &'a [ContinuousEffect],
 }
 
 impl EffectFreeView<'_> {
+    /// Check even on a journal hit: a grant can arrive or expire without
+    /// changing the recipient's allocation or its entry timestamp.
+    pub(crate) fn covers(&self, object: &crate::object::Object) -> bool {
+        self.effects.is_empty()
+            || (self.game.local_layer_inputs(object.id)
+                && !self.game.effect_free_object_excluded(object.id)
+                && self.effects.iter().all(|effect| {
+                    crate::continuous::effect_target_definitely_excludes_object(
+                        effect, object, self.game.objects_map(),
+                    )
+                }))
+    }
+
     /// The view has already compared the stored fingerprint with this
     /// immutable game. Reuse the same inputs for the replacement index.
     pub(crate) fn fingerprint(&self) -> Arc<crate::game_state::EffectFreeFingerprint> {

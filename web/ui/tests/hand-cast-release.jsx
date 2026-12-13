@@ -93,7 +93,7 @@ if (lighting) {
 const targetsDecision = {
   kind: "targets",
   player: 0,
-  source_id: 5,
+  source_id: 90,
   description: "Choose targets for Unsummon",
   requirements: [{
     description: "target creature",
@@ -159,12 +159,12 @@ export function Fixture() {
     stack_objects: decision.kind === "targets"
       ? [{
         id: 90,
-        stable_id: 90,
+        stable_id: 5,
         name: "Unsummon",
         controller: 0,
         source_stable_id: 5,
         inspect_object_id: 90,
-        ability_kind: "Spell",
+        ability_kind: null,
         source_ability_text: "Return target creature to its owner's hand.",
         targets: [],
       }]

@@ -20,7 +20,7 @@ import { isObjectChosen, requestObjectSelection } from "@/lib/object-selection";
 import { Button } from "@/components/ui/button";
 import SurrenderConfirmation from "@/components/decisions/SurrenderConfirmation";
 import DecisionRouter from "@/components/decisions/DecisionRouter";
-import DecisionSummary from "@/components/decisions/DecisionSummary";
+import { choiceStepKey } from "@/lib/decision-key";
 import { useTranslatedDecisionText } from "@/i18n/useTranslatedDecisionText";
 import { DECISION_REASON_KEYS } from "@/i18n/decisionPhrases";
 import { useI18n } from "@/i18n/I18nContext";
@@ -142,6 +142,14 @@ function conciseDecisionSummary(value) {
   return summary
     .replace(/^(?:choose|select)\s+(?:the\s+)?targets?\s*:\s*/i, "")
     .trim();
+}
+
+function decisionSummaryText(decision, localize) {
+  // A scoped quote already names the instruction. The legacy summary picker
+  // can jump to a different clause just because it contains the word target.
+  if (decision?.choice_step?.text) return localize(decision.choice_step.text);
+  return conciseDecisionSummary(localize(decision?.description))
+    || conciseDecisionSummary(localize(decision?.context_text));
 }
 
 function decisionStageLabel(decision, t) {
@@ -940,6 +948,18 @@ function PriorityActionStrip({
 
 function resolveDecisionTitle(decision, t) {
   if (!decision) return t("decision.title.default");
+  const step = decision.choice_step;
+  if (step?.total > 1) {
+    return t("decision.choiceStep", { current: step.current, total: step.total });
+  }
+  if (step?.text && decision.kind === "select_objects" && decision.max != null) {
+    if (decision.min === 0 || decision.allow_partial_completion) {
+      return t("decision.chooseUpTo", { max: decision.max });
+    }
+    if (decision.min === decision.max) {
+      return t("decision.chooseCount", { count: decision.max });
+    }
+  }
   // Reasons come from a closed vocabulary the wasm bridge composes.
   if (decision.reason) {
     const key = DECISION_REASON_KEYS[decision.reason];
@@ -1689,6 +1709,7 @@ function MobileBattleDecisionLayer({
     decision?.source_name || "",
     decision?.reason || "",
     decision?.description || "",
+    ...choiceStepKey(decision),
     decision?.context_text || "",
     decision?.consequence_text || "",
     decision?.plan_id || "",
@@ -1822,15 +1843,7 @@ function MobileBattleDecisionLayer({
     }
     return decision?.source_name || "";
   })();
-  const toolbarDecisionSummary = useMemo(() => {
-    const parts = [
-      decision?.description,
-      decision?.context_text,
-    ]
-      .map((value) => conciseDecisionSummary(localizeDecisionText(value)))
-      .filter(Boolean);
-    return parts[0] || "";
-  }, [decision?.context_text, decision?.description, localizeDecisionText]);
+  const toolbarDecisionSummary = decisionSummaryText(decision, localizeDecisionText);
   const mobileDockSubtitle = useMemo(() => {
     if (toolbarDecisionSummary) return toolbarDecisionSummary;
     if (hasCustomPassLabel) return "";
@@ -2083,7 +2096,9 @@ function MobileBattleDecisionLayer({
   }
 
   if (decision.kind === "select_options") {
-    const optionSummary = buildMobileSelectOptionsSummary(decision);
+    const optionSummary = decision.choice_step?.text
+      ? toolbarDecisionSummary
+      : buildMobileSelectOptionsSummary(decision);
     const optionHeaderDetails = (
       optionSummary || effectiveSubmitAction
     ) ? (
@@ -2172,8 +2187,8 @@ function MobileBattleDecisionLayer({
     return renderMobileBattlePortal(
       <>
         <MobileDecisionDock
-          title={ui(canAct ? "Your Action" : "Opponent Action")}
-          subtitle={ui(boardSelectionSubtitle)}
+          title={decision.choice_step ? resolveDecisionTitle(decision, t) : ui(canAct ? "Your Action" : "Opponent Action")}
+          subtitle={decision.choice_step ? toolbarDecisionSummary : ui(boardSelectionSubtitle)}
           primaryLabel={effectiveSubmitAction?.label || t("decision.submitPlain")}
           primaryDisabled={!canSubmitFocused}
           onPrimary={() => effectiveSubmitAction?.onSubmit?.()}
@@ -2554,6 +2569,7 @@ function PriorityBar({
     decision?.source_name || "",
     decision?.reason || "",
     decision?.description || "",
+    ...choiceStepKey(decision),
     decision?.context_text || "",
     decision?.consequence_text || "",
   ].join("|");
@@ -2580,15 +2596,7 @@ function PriorityBar({
     decision?.kind === "targets"
     && !effectOrderingDecision
   );
-  const toolbarDecisionSummary = useMemo(() => {
-    const parts = [
-      decision?.description,
-      decision?.context_text,
-    ]
-      .map((value) => conciseDecisionSummary(localizeDecisionText(value)))
-      .filter(Boolean);
-    return parts[0] || "";
-  }, [decision?.context_text, decision?.description, localizeDecisionText]);
+  const toolbarDecisionSummary = decisionSummaryText(decision, localizeDecisionText);
   const viewedCardEntries = useMemo(
     () => {
       if (Array.isArray(viewedCards?.cards) && viewedCards.cards.length > 0) {
@@ -3231,7 +3239,11 @@ function PriorityBar({
                           <SymbolText text={resolveDecisionTitle(decision, t)} style={{ whiteSpace: "inherit" }} />
                         </div>
                         {toolbarDecisionSummary && (
-                          <div className="action-strip-decision-inline-summary truncate text-[11px]">
+                          <div
+                            className="action-strip-decision-inline-summary truncate text-[11px]"
+                            aria-live="polite"
+                            title={toolbarDecisionSummary}
+                          >
                             <SymbolText text={ui(toolbarDecisionSummary)} style={{ whiteSpace: "inherit" }} />
                           </div>
                         )}

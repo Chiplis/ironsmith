@@ -168,21 +168,23 @@ export default function KeyboardShortcutsOverlay() {
     <div ref={rootRef} className="keyboard-shortcuts-panel" role="dialog" aria-modal="true"
       aria-labelledby="keyboard-shortcuts-title" tabIndex={-1}>
       <header className="keyboard-shortcuts-header">
-        <h2 id="keyboard-shortcuts-title"><Keyboard size={26} aria-hidden="true" />{ui("Keyboard shortcuts")}</h2>
-        <button type="button" className="keyboard-shortcuts-close" aria-label={ui("Close keyboard shortcuts")}
-          onClick={close}>
-          <X size={20} aria-hidden="true" />
-        </button>
-        <TutorialAction close={close} />
+        <div className="keyboard-shortcuts-titlebar">
+          <h2 id="keyboard-shortcuts-title"><Keyboard size={26} aria-hidden="true" />{ui("Welcome to IronSmith")}</h2>
+          <button type="button" className="keyboard-shortcuts-close" aria-label={ui("Close keyboard shortcuts")}
+            onClick={close}>
+            <X size={20} aria-hidden="true" />
+          </button>
+          <TutorialAction close={close} />
+        </div>
+        <div className="keyboard-shortcuts-preference">
+          <label>
+            <Checkbox checked={!showOnStart} onCheckedChange={(value) => setShowOnStart(!value)} />
+            {ui("Don't show this when a game starts")}
+          </label>
+          <span>{ui("You can change this in Settings, or press ? any time.")}</span>
+        </div>
       </header>
       <ShortcutGroups />
-      <footer className="keyboard-shortcuts-footer">
-        <label>
-          <Checkbox checked={!showOnStart} onCheckedChange={(value) => setShowOnStart(!value)} />
-          {ui("Don't show this when a game starts")}
-        </label>
-        <span>{ui("You can change this in Settings, or press ? any time.")}</span>
-      </footer>
     </div>
   );
 }

@@ -397,7 +397,7 @@ fn rules_out_payment_inner(
         let mut counted: Vec<String> = Vec::new();
         let mut skipped_object_count_condition = false;
         let mut skipped_other_condition = false;
-        for object in game.objects_map().values() {
+        for object in super::color_reachability::bound_sources(game, view) {
             let Some(abilities) = view.abilities_rc(object.id) else { return bail("abilities"); };
             let controller = game.controller_of(object);
             let mut tap_group: Vec<u8> = Vec::new();

@@ -464,33 +464,40 @@ impl CostExecutableEffect for TapEffect {
         source: crate::ids::ObjectId,
         _controller: crate::ids::PlayerId,
     ) -> Result<(), crate::effects::CostValidationError> {
-        use crate::effects::CostValidationError;
-
         // Only check for Source selection (tap source as cost)
         if !matches!(self.target, ChooseSpec::Source) {
             return Ok(());
         }
 
-        // Check if source is already tapped
-        if game.is_tapped(source) {
-            return Err(CostValidationError::AlreadyTapped);
-        }
-
-        // Check summoning sickness for creatures
-        if game.object(source).is_some()
-            && game.current_is_creature(source)
-            && game.is_summoning_sick(source)
-            && !game.current_has_static_ability_id(
-                source,
-                crate::static_abilities::StaticAbilityId::Haste,
-            )
-            && !game.activates_abilities_as_though_haste(source)
-        {
-            return Err(CostValidationError::SummoningSickness);
-        }
-
-        Ok(())
+        tap_source_is_payable(game, source)
     }
+}
+
+pub(crate) fn tap_source_is_payable(
+    game: &GameState,
+    source: crate::ids::ObjectId,
+) -> Result<(), crate::effects::CostValidationError> {
+    use crate::effects::CostValidationError;
+
+    // Check if source is already tapped
+    if game.is_tapped(source) {
+        return Err(CostValidationError::AlreadyTapped);
+    }
+
+    // Check summoning sickness for creatures
+    if game.object(source).is_some()
+        && game.current_is_creature(source)
+        && game.is_summoning_sick(source)
+        && !game.current_has_static_ability_id(
+            source,
+            crate::static_abilities::StaticAbilityId::Haste,
+        )
+        && !game.activates_abilities_as_though_haste(source)
+    {
+        return Err(CostValidationError::SummoningSickness);
+    }
+
+    Ok(())
 }
 
 #[cfg(test)]

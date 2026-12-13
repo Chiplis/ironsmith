@@ -24,6 +24,7 @@ import { getVisibleStackObjects } from "@/lib/stack-targets";
 import { canHoverInspectorObject, objectExistsInState, resolveStackInspectObjectId } from "@/lib/inspector-selection";
 
 import { requestInspectorDetails } from "@/lib/inspector-details-cache";
+import { useStackCast } from "@/context/StackCastContext";
 import { stackFramePreview, visibleFrameCards } from "@/lib/stack-frame-preview";
 import useCardStackMode from "@/hooks/useCardStackMode";
 import { ComicTooltipHostVisible } from "@/components/ui/comic-tooltip";
@@ -338,9 +339,10 @@ function CardPreviewSurface({
   // The desktop layouts’ card pile already shows every stack entry at
   // full frame size: no second frame opens for one.
   const cardStackMode = useCardStackMode();
+  const { waiting } = useStackCast();
   const automaticPreview = useMemo(
-    () => (!automaticOnly || cardStackMode ? null : stackFramePreview(state, rememberedCards)),
-    [automaticOnly, cardStackMode, state, rememberedCards],
+    () => (!automaticOnly || cardStackMode ? null : stackFramePreview(state, rememberedCards, waiting)),
+    [automaticOnly, cardStackMode, state, rememberedCards, waiting],
   );
   useEffect(() => {
     if (!automaticOnly) return;

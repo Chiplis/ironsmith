@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 import { useGame } from "@/context/GameContext";
 import InspectorStackTimeline from "./InspectorStackTimeline";
 import { cn } from "@/lib/utils";
-import { getVisibleStackObjects } from "@/lib/stack-targets";
+import { usePresentedStackObjects, useStackCast } from "@/context/StackCastContext";
 import { isEffectOrderingDecision } from "@/lib/effect-ordering";
 import { samePlayerId } from "@/lib/player-display";
 import useCardStackMode from "@/hooks/useCardStackMode";
@@ -31,9 +31,10 @@ export default function StackTimelineRail({
   const { state } = useGame();
   const decision = state?.decision || null;
   const canAct = !!decision && samePlayerId(decision.player, state?.perspective);
-  const stackObjects = getVisibleStackObjects(state);
+  const stackObjects = usePresentedStackObjects(state);
+  const { waiting } = useStackCast();
   const displayedStackObjects = useStackPresence(stackObjects);
-  const stackPreview = state?.stack_preview || [];
+  const stackPreview = waiting ? stackObjects.map(entry => entry.name) : state?.stack_preview || [];
   const rawStackEntryCount = Math.max(stackObjects.length, stackPreview.length);
   const orderingEntryCount = useMemo(
     () =>

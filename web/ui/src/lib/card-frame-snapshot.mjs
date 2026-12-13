@@ -27,7 +27,7 @@ export function cardFrameSnapshot(card) {
 
 export function cardFrameFaceIndex(card, imageUrl) {
   const faces=card?.card_faces;
-  if(!Array.isArray(faces)||faces.length<2||['split','aftermath','adventure','prepare','room','flip'].includes(card.layout))return 0;
+  if(!Array.isArray(faces)||faces.length<2||['split','aftermath','adventure','omen','prepare','room','flip'].includes(card.layout))return 0;
   if(/\/back\//.test(String(imageUrl)))return 1;
   const index=faces.findIndex(face=>face.name===card.name);
   return Math.max(0,index);

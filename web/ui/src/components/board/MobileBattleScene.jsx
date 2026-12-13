@@ -15,7 +15,7 @@ import {
   MOBILE_HAND_PEEK_HEIGHT_PX,
   MOBILE_STACK_RAIL_WIDTH_PX,
 } from "@/lib/mobile-battle-layout";
-import { getVisibleStackObjects } from "@/lib/stack-targets";
+import { usePresentedStackObjects } from "@/context/StackCastContext";
 import { sameActionRef } from "@/lib/sync-commands";
 import { partitionArenaBattlefield } from "@/lib/mobile-arena";
 import { usePointerClickGuard } from "@/lib/usePointerClickGuard";
@@ -138,7 +138,7 @@ export default function MobileBattleScene({
     ? opponents[(safeIndex + 1) % opponentCount]
     : null;
 
-  const visibleStackObjects = useMemo(() => getVisibleStackObjects(state), [state]);
+  const visibleStackObjects = usePresentedStackObjects(state);
   const stackVisible = visibleStackObjects.length > 0;
   const opponentRows = useMemo(
     () => partitionArenaBattlefield(activeOpponent?.battlefield || []),

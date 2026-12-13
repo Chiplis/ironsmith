@@ -1,3 +1,4 @@
+use std::sync::{Arc, LazyLock};
 use crate::tag::TagKeyWalk;
 
 use crate::color::{Color, ColorSet};
@@ -235,9 +236,51 @@ impl ManaSpendingRestriction {
 /// - `{W/U}` (hybrid) = `[[White, Blue]]`
 /// - `{2/W}` (twobrid) = `[[Generic(2), White]]`
 /// - `{W/P}` (phyrexian) = `[[White, Life(2)]]`
+///
+/// A proposed payment, a rules snapshot and the printed card can share one
+/// price. Keep the pips and their allocation constraints together so a change
+/// to either detaches the whole price from the other branches.
+#[derive(Clone, PartialEq, Eq, TagKeyWalk, Hash)]
+pub struct ManaCost(Arc<ManaCostData>);
+
+impl Default for ManaCost {
+    fn default() -> Self {
+        static EMPTY: LazyLock<Arc<ManaCostData>> = LazyLock::new(Arc::default);
+        Self(Arc::clone(&EMPTY))
+    }
+}
+
+#[cfg(feature = "serde")]
+impl serde::Serialize for ManaCost {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.0.as_ref().serialize(serializer)
+    }
+}
+
+#[cfg(feature = "serde")]
+impl<'de> serde::Deserialize<'de> for ManaCost {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        ManaCostData::deserialize(deserializer).map(|data| Self(Arc::new(data)))
+    }
+}
+
+impl std::fmt::Debug for ManaCost {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ManaCost")
+            .field("pips", &self.0.pips)
+            .field("spending_restrictions", &self.0.spending_restrictions)
+            .field("x_payment_scope", &self.0.x_payment_scope)
+            .field("required_actual_payment", &self.0.required_actual_payment)
+            .field("waterbend_payment_scope", &self.0.waterbend_payment_scope)
+            .field("priced_from_x", &self.0.priced_from_x)
+            .finish()
+    }
+}
+
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, Eq, Default, TagKeyWalk, Hash)]
-pub struct ManaCost {
+#[cfg_attr(feature = "serde", serde(rename = "ManaCost"))]
+#[derive(Clone, PartialEq, Eq, Default, TagKeyWalk, Hash)]
+struct ManaCostData {
     pips: Vec<Vec<ManaSymbol>>,
     /// Kept on the priced cost, so taxes, alternative payments, planner roots,
     /// and resumed transactions cannot silently discard a spending condition.
@@ -301,15 +344,25 @@ fn symbol_combinations<P: AsRef<[ManaSymbol]>>(
 }
 
 impl ManaCost {
+    fn make_mut(&mut self) -> &mut ManaCostData {
+        Arc::make_mut(&mut self.0)
+    }
+
     /// Creates an empty mana cost.
     pub fn new() -> Self {
-        Self { pips: Vec::new(), waterbend_payment_scope: None, spending_restrictions: Vec::new(), x_payment_scope: None, required_actual_payment: None, priced_from_x: false }
+        Self::default()
     }
 
     /// Creates a mana cost from a list of pips, where each pip is a list of
     /// alternative payment options.
     pub fn from_pips(pips: Vec<Vec<ManaSymbol>>) -> Self {
-        Self { pips, waterbend_payment_scope: None, spending_restrictions: Vec::new(), x_payment_scope: None, required_actual_payment: None, priced_from_x: false }
+        if pips.is_empty() {
+            return Self::default();
+        }
+        Self(Arc::new(ManaCostData {
+            pips,
+            ..Default::default()
+        }))
     }
 
     pub fn from_generic(amount: u32) -> Self {
@@ -318,20 +371,16 @@ impl ManaCost {
 
     /// Creates a mana cost from a simple list of symbols (each becomes one pip).
     pub fn from_symbols(symbols: Vec<ManaSymbol>) -> Self {
-        Self {
-            pips: symbols.into_iter().map(|s| vec![s]).collect(),
-            waterbend_payment_scope: None,
-            spending_restrictions: Vec::new(),
-            x_payment_scope: None,
-            required_actual_payment: None,
-            priced_from_x: false,
-        }
+        Self::from_pips(symbols.into_iter().map(|s| vec![s]).collect())
     }
 
     /// Bind a retained activation's history before payment is locked. Other
     /// spending restrictions and all payment-allocation metadata survive.
     pub fn resolve_activation_history_colors(mut self, allowed: ColorSet) -> Self {
-        for rule in &mut self.spending_restrictions {
+        if self.0.spending_restrictions.is_empty() {
+            return self;
+        }
+        for rule in &mut self.make_mut().spending_restrictions {
             if matches!(rule, ManaSpendingRestriction::UnspentActivationColors) {
                 *rule = ManaSpendingRestriction::Colors(allowed);
             }
@@ -342,47 +391,73 @@ impl ManaCost {
     /// A designated activation permission removes this rule alone. Preserve
     /// snow/source restrictions, X allocations, exact payment and every pip.
     pub fn without_minimum_color_requirement(mut self) -> Self {
-        self.spending_restrictions.retain(|rule| !matches!(rule, ManaSpendingRestriction::AtLeastColors(_)));
+        if self.0.spending_restrictions.is_empty() {
+            return self;
+        }
+        self.make_mut()
+            .spending_restrictions
+            .retain(|rule| !matches!(rule, ManaSpendingRestriction::AtLeastColors(_)));
         self
     }
 
     pub fn spending_restrictions(&self) -> &[ManaSpendingRestriction] {
-        &self.spending_restrictions
+        &self.0.spending_restrictions
     }
 
     pub fn with_spending_restriction(mut self, restriction: ManaSpendingRestriction) -> Self {
-        if matches!(restriction, ManaSpendingRestriction::OnX { .. }) && self.x_payment_scope.is_none() {
-            self.x_payment_scope = Some(XPaymentScope {
+        if matches!(restriction, ManaSpendingRestriction::OnX { .. })
+            && self.0.x_payment_scope.is_none()
+        {
+            self.make_mut().x_payment_scope = Some(XPaymentScope {
                 symbols: self.x_pip_count() as u32,
                 announced_x: None,
                 ordinary_generic: self.generic_mana_total(),
-                prepaid_generic: Vec::new(), required: None, incompatible: false,
+                prepaid_generic: Vec::new(),
+                required: None,
+                incompatible: false,
             });
         }
-        if !self.spending_restrictions.contains(&restriction) {
-            self.spending_restrictions.push(restriction);
+        if !self.0.spending_restrictions.contains(&restriction) {
+            self.make_mut().spending_restrictions.push(restriction);
         }
         self
     }
 
     /// Rewrite the price while retaining transaction-wide spending rules.
     pub fn with_pips(&self, pips: Vec<Vec<ManaSymbol>>) -> Self {
-        let mut result = Self { pips, waterbend_payment_scope: self.waterbend_payment_scope.clone(), spending_restrictions: self.spending_restrictions.clone(),
-            x_payment_scope: self.x_payment_scope.clone(), required_actual_payment: self.required_actual_payment,
-            priced_from_x: self.priced_from_x || self.has_x() };
+        let mut result = ManaCostData {
+            pips,
+            waterbend_payment_scope: self.0.waterbend_payment_scope.clone(),
+            spending_restrictions: self.0.spending_restrictions.clone(),
+            x_payment_scope: self.0.x_payment_scope.clone(),
+            required_actual_payment: self.0.required_actual_payment,
+            priced_from_x: self.0.priced_from_x || self.has_x(),
+        };
         if let Some(scope) = result.x_payment_scope.as_mut() {
             let old_x = self.x_pip_count() as u32;
             let new_x = x_pips(&result.pips).count() as u32;
             let added_x = new_x.saturating_sub(old_x);
             scope.symbols = scope.symbols.saturating_add(added_x);
             let value = scope.announced_x.unwrap_or(0);
-            let before = self.generic_mana_total().saturating_add(old_x.saturating_mul(value));
-            let after = result.pips.iter().filter_map(|pip| match pip.as_slice() {
-                [ManaSymbol::Generic(n)] => Some(u32::from(*n)), _ => None,
-            }).sum::<u32>().saturating_add(new_x.saturating_mul(value));
+            let before = self
+                .generic_mana_total()
+                .saturating_add(old_x.saturating_mul(value));
+            let after = result
+                .pips
+                .iter()
+                .filter_map(|pip| match pip.as_slice() {
+                    [ManaSymbol::Generic(n)] => Some(u32::from(*n)),
+                    _ => None,
+                })
+                .sum::<u32>()
+                .saturating_add(new_x.saturating_mul(value));
             scope.ordinary_generic = scope.ordinary_generic.saturating_add(
-                after.saturating_sub(before).saturating_sub(added_x.saturating_mul(value)));
+                after
+                    .saturating_sub(before)
+                    .saturating_sub(added_x.saturating_mul(value)),
+            );
         }
+        let mut result = Self(Arc::new(result));
         result.reprice_waterbend_from(self);
         result
     }
@@ -391,17 +466,33 @@ impl ManaCost {
     /// keeping X-allocation rules. Renderers use it to print the rule once
     /// as the ability's rider instead of inside the price.
     pub fn without_unit_spending_restrictions(mut self) -> Self {
-        self.spending_restrictions
-            .retain(|rule| matches!(rule, ManaSpendingRestriction::OnX { .. } | ManaSpendingRestriction::AtLeastColors(_) | ManaSpendingRestriction::GenericManaByMinusOneCounters));
+        if self.0.spending_restrictions.is_empty() {
+            return self;
+        }
+        self.make_mut().spending_restrictions.retain(|rule| {
+            matches!(
+                rule,
+                ManaSpendingRestriction::OnX { .. }
+                    | ManaSpendingRestriction::AtLeastColors(_)
+                    | ManaSpendingRestriction::GenericManaByMinusOneCounters
+            )
+        });
         self
     }
 
     /// A renderer may print every consumer rider separately from the nominal
     /// price. Only its display clone may erase all riders; payment keeps them.
     pub fn without_spending_restrictions_for_display(mut self) -> Self {
-        self.spending_restrictions.clear();
-        self.x_payment_scope = None;
-        self.required_actual_payment = None;
+        if self.0.spending_restrictions.is_empty()
+            && self.0.x_payment_scope.is_none()
+            && self.0.required_actual_payment.is_none()
+        {
+            return self;
+        }
+        let data = self.make_mut();
+        data.spending_restrictions.clear();
+        data.x_payment_scope = None;
+        data.required_actual_payment = None;
         self
     }
 
@@ -416,7 +507,7 @@ impl ManaCost {
     ///
     /// For each pip, uses the maximum mana value among its alternatives.
     pub fn mana_value(&self) -> u32 {
-        self.pips
+        self.0.pips
             .iter()
             .map(|pip| pip.iter().map(|s| s.mana_value()).max().unwrap_or(0))
             .sum()
@@ -427,7 +518,7 @@ impl ManaCost {
     /// Outside the stack, X contributes zero. On the stack, each X symbol
     /// contributes the value chosen for X (CR 202.3e).
     pub fn mana_value_with_x(&self, x_value: u32) -> u32 {
-        self.pips
+        self.0.pips
             .iter()
             .map(|pip| {
                 pip.iter()
@@ -443,7 +534,7 @@ impl ManaCost {
 
     /// Returns the pips in this mana cost.
     pub fn pips(&self) -> &[Vec<ManaSymbol>] {
-        &self.pips
+        &self.0.pips
     }
 
     /// The generic total and multiset of other printed symbols (CR 202.1,
@@ -452,7 +543,7 @@ impl ManaCost {
     pub fn printed_symbol_key(&self) -> (u64, Vec<Vec<ManaSymbol>>) {
         let mut generic = 0u64;
         let mut symbols = Vec::new();
-        for pip in &self.pips {
+        for pip in &self.0.pips {
             if let [ManaSymbol::Generic(amount)] = pip.as_slice() {
                 generic += u64::from(*amount);
             } else {
@@ -466,7 +557,7 @@ impl ManaCost {
     }
 
     pub fn has_same_printed_symbols(&self, other: &Self) -> bool {
-        self.pips == other.pips || self.printed_symbol_key() == other.printed_symbol_key()
+        self.0.pips == other.0.pips || self.printed_symbol_key() == other.printed_symbol_key()
     }
 
     /// Format the mana cost in oracle-style syntax (e.g., "{2}{W}{W}").
@@ -487,7 +578,7 @@ impl ManaCost {
         }
 
         let mut out = String::new();
-        for pip in &self.pips {
+        for pip in &self.0.pips {
             let mut parts = Vec::new();
             for symbol in pip {
                 parts.push(symbol_text(*symbol));
@@ -506,10 +597,17 @@ impl ManaCost {
 
     /// Adds a pip with multiple alternative payment options.
     pub fn push_alternatives(&mut self, alternatives: Vec<ManaSymbol>) {
+        if self.0.x_payment_scope.is_none() && self.0.waterbend_payment_scope.is_none() {
+            let priced_from_x = self.contains_x_in_total_cost();
+            let data = self.make_mut();
+            data.priced_from_x = priced_from_x;
+            data.pips.push(alternatives);
+            return;
+        }
         let base = if self.has_waterbend_obligation() {
             self.with_pips(self.pips_with_bound_x_expanded())
         } else { self.clone() };
-        let mut pips = base.pips.clone();
+        let mut pips = base.0.pips.clone();
         pips.push(alternatives);
         *self = base.with_pips(pips);
     }
@@ -517,30 +615,30 @@ impl ManaCost {
     /// No mana pips or transaction spending obligations remain. A zero-pip
     /// cost with a spending requirement still needs authoritative validation.
     pub fn is_empty(&self) -> bool {
-        self.pips.is_empty() && !self.has_waterbend_obligation()
-            && self.spending_restrictions.is_empty()
+        self.0.pips.is_empty() && !self.has_waterbend_obligation()
+            && self.0.spending_restrictions.is_empty()
     }
 
     /// Returns the number of pips in this mana cost.
     pub fn pip_count(&self) -> usize {
-        self.pips.len()
+        self.0.pips.len()
     }
 
     /// Returns true if this mana cost contains X.
     pub fn has_x(&self) -> bool {
-        x_pips(&self.pips).next().is_some()
+        x_pips(&self.0.pips).next().is_some()
     }
 
     /// True when this cost contains `{X}` or was priced from a cost that did
     /// (its X pips rewritten to the announced value). "Spend this mana only
     /// on costs that contain {X}" asks this of the whole total cost.
     pub fn contains_x_in_total_cost(&self) -> bool {
-        self.priced_from_x || self.has_x()
+        self.0.priced_from_x || self.has_x()
     }
 
     /// Count each pip offering X once, including pips with other payment options.
     pub fn x_pip_count(&self) -> usize {
-        x_pips(&self.pips).count()
+        x_pips(&self.0.pips).count()
     }
 
     /// Generic mana plus the declared value of each pip offering X.
@@ -551,7 +649,7 @@ impl ManaCost {
 
     /// Returns the total generic mana cost (sum of all Generic(n) pips).
     pub fn generic_mana_total(&self) -> u32 {
-        self.pips
+        self.0.pips
             .iter()
             .filter_map(|pip| {
                 // Only count pips where the only option is Generic
@@ -570,10 +668,20 @@ impl ManaCost {
     ///
     /// This is used for abilities like Affinity that reduce generic mana costs.
     pub fn reduce_generic(&self, reduction: u32) -> ManaCost {
+        // Rewriting X and waterbend also updates their allocation scopes.
+        // Even a zero reduction removes explicit single-option {0} pips.
+        if reduction == 0
+            && self.0.x_payment_scope.is_none()
+            && self.0.waterbend_payment_scope.is_none()
+            && !self.has_x()
+            && !self.0.pips.iter().any(|pip| pip.as_slice() == [ManaSymbol::Generic(0)])
+        {
+            return self.clone();
+        }
         let mut remaining_reduction = reduction;
         let mut new_pips = Vec::new();
 
-        for pip in &self.pips {
+        for pip in &self.0.pips {
             // Check if this is a pure Generic pip (single option that is Generic)
             if pip.len() == 1
                 && let ManaSymbol::Generic(n) = pip[0]
@@ -728,7 +836,7 @@ impl ManaCost {
             return self.clone();
         }
 
-        let mut new_pips = self.pips.clone();
+        let mut new_pips = self.0.pips.clone();
         new_pips.extend(generic_mana_pips(increase));
         self.with_pips(new_pips)
     }
@@ -737,6 +845,59 @@ impl ManaCost {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cloned_prices_detach_on_payment_changes() {
+        let original = ManaCost::from_symbols(vec![ManaSymbol::X]).with_waterbend();
+        let branch = original.clone();
+        assert!(Arc::ptr_eq(&original.0, &branch.0));
+        let mut bound = branch.bind_x_payment(4);
+        bound.push(ManaSymbol::Blue);
+        assert_eq!(bound.waterbend_capacity(2), 4);
+        assert_eq!(original.waterbend_capacity(2), 2);
+        assert_eq!(original.to_oracle(), "{X}");
+        assert_eq!(bound.to_oracle(), "{4}{U}");
+        let ordinary = ManaCost::from_generic(2);
+        let unchanged = ordinary
+            .clone()
+            .bind_x_payment_if_unbound(3)
+            .reduce_generic(0);
+        assert!(Arc::ptr_eq(&ordinary.0, &unchanged.0));
+        assert!(
+            ManaCost::from_symbols(vec![ManaSymbol::Generic(0)])
+                .reduce_generic(0)
+                .is_empty()
+        );
+        let restricted = ManaCost::new().with_spending_restriction(ManaSpendingRestriction::Snow);
+        assert_eq!(
+            restricted.spending_restrictions(),
+            &[ManaSpendingRestriction::Snow]
+        );
+        let mut added = ordinary.clone();
+        added.push(ManaSymbol::X);
+        assert_eq!(ordinary.to_oracle(), "{2}");
+        assert_eq!(added, ordinary.with_pips(added.pips().to_vec()));
+        added.push(ManaSymbol::Red);
+        assert!(added.0.priced_from_x);
+        assert!(ManaCost::new().is_empty());
+    }
+
+    #[cfg(feature = "serde")]
+    #[test]
+    fn shared_prices_preserve_the_saved_cost_format() {
+        let price = ManaCost::from_symbols(vec![ManaSymbol::Blue]);
+        assert_eq!(
+            serde_json::to_string(&price).unwrap(),
+            r#"{"pips":[["Blue"]]}"#
+        );
+        let scoped = price
+            .with_waterbend()
+            .with_spending_restriction(ManaSpendingRestriction::Snow);
+        let json = serde_json::to_string(&scoped).unwrap();
+        let restored: ManaCost = serde_json::from_str(&json).unwrap();
+        assert_eq!(restored, scoped);
+        assert_eq!(serde_json::to_string(&restored).unwrap(), json);
+    }
 
     #[test]
     fn source_spending_rules_survive_price_transformations() {

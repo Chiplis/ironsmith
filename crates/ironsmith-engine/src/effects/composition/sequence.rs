@@ -114,27 +114,38 @@ impl<'effects> OrderedProgramCursor<'effects> {
 impl crate::effects::ActionProgramCursor for OrderedProgramCursor<'_> {
     fn next_action(
         &mut self,
-        _game: &mut GameState,
+        game: &mut GameState,
         ctx: &mut ExecutionContext,
     ) -> Result<Option<crate::effects::ProgramAction>, ExecutionError> {
         // Only the owned declaration crosses a staged boundary. Synchronous
         // execution below borrows the actual definition instead of cloning it.
         // Empty identity explicitly provides no shared-action grouping proof.
+        let choice = crate::runtime_display::effect_sentences::choices::active_choice(
+            game, ctx, &self.effects, self.next, None,
+        );
         Ok(self
             .select_effect(ctx)?
             .cloned()
-            .map(crate::effects::ProgramAction::new))
+            .map(|effect| {
+                let mut action = crate::effects::ProgramAction::new(effect);
+                action.scope.active_choice = choice;
+                action
+            }))
     }
 
     fn select_execution_instruction(
         &mut self,
-        _game: &mut GameState,
+        game: &mut GameState,
         ctx: &mut ExecutionContext,
     ) -> Result<crate::effects::ProgramInstructionSelection<'_>, ExecutionError> {
         let dispatch_while_pending = !self.skip_pending_entry;
+        let choice = crate::runtime_display::effect_sentences::choices::active_choice(
+            game, ctx, &self.effects, self.next, None,
+        );
         let instruction = self.select_effect(ctx)?;
         Ok(crate::effects::ProgramInstructionSelection::borrowed(
             instruction,
+            choice,
             dispatch_while_pending,
         ))
     }
@@ -828,6 +839,9 @@ impl crate::effects::ActionProgramCursor for SequenceCursor {
             identity: vec![index],
             scope: crate::effects::ProgramActionScope {
                 targets: self.active_scope.clone(),
+                active_choice: crate::runtime_display::effect_sentences::choices::active_choice(
+                    game, ctx, &self.effects, index, None,
+                ),
                 public_search_reveal_tag: Some(super::choose_objects_runtime::revealed_search_tag(
                     &effect,
                     self.effects.get(index + 1),

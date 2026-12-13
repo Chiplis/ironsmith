@@ -48,3 +48,13 @@ test("select_objects decisions with same candidates but different descriptions g
     decisionKey({ ...base, description: "Search your library" }),
   );
 });
+
+test("ordered choices reset selections even when the legal pool and wording repeat", () => {
+  const decision = {
+    kind: "select_objects", source_id: 8, player: 0, min: 0, max: 1,
+    description: "Choose up to 1 card", candidates: [{ id: 82 }],
+  };
+  const step = current => ({ ...decision, choice_step: { current, total: 2, text: "Choose a card." } });
+  assert.equal(decisionKey(step(1)), decisionKey(step(1)));
+  assert.notEqual(decisionKey(step(1)), decisionKey(step(2)));
+});

@@ -76,7 +76,8 @@ export default function DecisionSummary({
   const stripLayout = layout === "strip";
   const tabLayout = layout === "tab";
   const shouldHideSummary = !decision || (stripLayout && hideDescription);
-  const description = hideDescription ? "" : localize(normalizeLine(decision?.description));
+  const instruction = decision?.choice_step?.text;
+  const description = hideDescription ? "" : localize(normalizeLine(instruction || decision?.description));
   const topStackObject = getVisibleTopStackObject(state);
   const resolvingStackContextText = (() => {
     if (!decision || !stackObjectMatchesDecisionSource(topStackObject, decision)) return "";
@@ -95,7 +96,9 @@ export default function DecisionSummary({
     }
     return `${stackPrefix}: ${rawStackText}`;
   })();
-  const contextText = localize(normalizeLine(decision?.context_text)) || resolvingStackContextText;
+  const contextText = instruction
+    ? ""
+    : localize(normalizeLine(decision?.context_text)) || resolvingStackContextText;
   const consequenceText = localize(normalizeLine(decision?.consequence_text));
 
   const lines = useMemo(() => {

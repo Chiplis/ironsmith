@@ -9,6 +9,161 @@ struct PayableManaUnit {
     from_snow_source: bool,
 }
 
+/// The maximum matching of available mana to expanded pips. A manual source
+/// preview only asks whether one more pip can be covered. Append a temporary
+/// production, try augmenting paths, then undo even a successful reassignment.
+pub(crate) struct ManaCoverage<'a> {
+    game: &'a GameState,
+    request: &'a crate::mana_payment::ManaPaymentRequest,
+    pips: Vec<Vec<crate::mana::ManaSymbol>>,
+    edges: Vec<Vec<usize>>,
+    owners: Vec<Option<usize>>,
+    seen: Vec<bool>,
+}
+
+impl ManaCoverage<'_> {
+    pub(crate) fn count(&self) -> usize {
+        self.owners.iter().flatten().count()
+    }
+
+    fn append(&mut self, unit: &PayableManaUnit) -> bool {
+        let index = self.edges.len();
+        self.edges.push(
+            self.pips
+                .iter()
+                .enumerate()
+                .filter_map(|(i, pip)| {
+                    pip.iter()
+                        .any(|&symbol| {
+                            self.game.mana_unit_can_pay(
+                                self.request.payer,
+                                Some(self.request.source),
+                                &self.request.spend_policy,
+                                unit,
+                                symbol,
+                            )
+                        })
+                        .then_some(i)
+                })
+                .collect(),
+        );
+        self.seen.fill(false);
+        Self::assign(index, &self.edges, &mut self.owners, &mut self.seen)
+    }
+
+    fn assign(
+        unit: usize,
+        edges: &[Vec<usize>],
+        owners: &mut [Option<usize>],
+        seen: &mut [bool],
+    ) -> bool {
+        // A free pip ends the path at once; only otherwise search for an
+        // augmenting path, so large interchangeable pools stay linear.
+        if let Some(&pip) = edges[unit]
+            .iter()
+            .find(|&&pip| owners[pip].is_none() && !seen[pip])
+        {
+            seen[pip] = true;
+            owners[pip] = Some(unit);
+            return true;
+        }
+        for &pip in &edges[unit] {
+            if seen[pip] {
+                continue;
+            }
+            seen[pip] = true;
+            if owners[pip].is_none_or(|previous| Self::assign(previous, edges, owners, seen)) {
+                owners[pip] = Some(unit);
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Only called for reviewed tap-only activations with stable derived
+    /// state. Without restrictions or spend grants, the old matching stays
+    /// valid. A successful augmentation is sufficient, even for a bundle.
+    pub(crate) fn improves_with(
+        &mut self,
+        credits: &[crate::mana_payment::resources::ManaCredit],
+    ) -> Option<bool> {
+        use crate::mana::ManaSymbol::*;
+        let request = self.request;
+        let player = self.game.player(request.payer)?;
+        if !request.cost.spending_restrictions().is_empty()
+            || !self
+                .game
+                .effect_store
+                .mana_spend_effects
+                .permissions
+                .is_empty()
+            || !player.restricted_mana.is_empty()
+            || player
+                .mana_source_provenance
+                .iter()
+                .any(|unit| unit.restricted)
+            || self
+                .game
+                .chosen_color_activation_mana_restriction(
+                    request.source,
+                    &request.cost,
+                    request.reason,
+                )
+                .is_some()
+            || !self.game.try_all_continuous_effects_arc().ok()?.is_empty()
+        {
+            return None;
+        }
+        // Stale provenance could otherwise acquire a unit from new production.
+        let mut pool = player.mana_pool.clone();
+        for record in &player.mana_source_provenance {
+            if pool.amount_wide(record.symbol) < record.count {
+                return None;
+            }
+            pool.remove_wide(record.symbol, record.count);
+        }
+        pool = player.mana_pool.clone();
+        for credit in credits {
+            let event = &credit.event;
+            if event.player != request.payer
+                || event.mana_multiplier != 1
+                || !credit.context.restrictions.is_empty()
+                || event.snapshot.is_none()
+            {
+                return None;
+            }
+            for &symbol in &event.mana {
+                if !matches!(symbol, White | Blue | Black | Red | Green | Colorless)
+                    || pool.amount_wide(symbol) == u64::MAX
+                {
+                    return None;
+                }
+                pool.add_wide(symbol, 1);
+            }
+        }
+        let checkpoint = self.edges.len();
+        let owners = self.owners.clone();
+        let improved = credits.iter().any(|credit| {
+            let event = &credit.event;
+            let snow = event.snapshot.as_ref().is_some_and(|snapshot| {
+                snapshot.supertypes.contains(&crate::types::Supertype::Snow)
+            });
+            event.mana.iter().any(|&symbol| {
+                self.append(&PayableManaUnit {
+                    symbol,
+                    source: Some(event.source),
+                    provenance_index: None,
+                    restricted_index: None,
+                    from_snow_source: snow,
+                })
+            })
+        });
+        self.edges.truncate(checkpoint);
+        self.owners = owners;
+        Some(improved)
+    }
+}
+
 #[derive(Debug, Clone)]
 struct ManaPaymentPlan {
     pip_payments: Vec<ManaPipCommit>,
@@ -69,15 +224,31 @@ impl GameState {
             .then(|| self.dirty_memo_checked_statics())
             .flatten();
         let (effects, derived) = match memoized {
-            Some((statics, derived)) => {
-                (statics.as_ref().clone(), derived)
+            Some((statics, derived)) => (statics.as_ref().clone(), derived),
+            None => {
+                // A direct refresh can miss the dirty-query memo and still
+                // have derived every final characteristic for range checking.
+                // Publish only a completed, unchanged outer calculation with
+                // exactly the same registration order as the clean snapshot.
+                let key = self.dirty_state_key_for_query_snapshot();
+                let marker = crate::continuous::provisional_condition_marker();
+                let (effects, validated) = crate::static_ability_processor::
+                    try_generate_continuous_effects_and_final_characteristics(self, limits)?;
+                let derived = validated
+                    .filter(|_| {
+                        key.is_some()
+                            && key == self.dirty_state_key_for_query_snapshot()
+                            && !crate::continuous::computed_provisionally(marker)
+                            && self.registered_effect_order_matches(
+                                &self.effect_store.continuous_effects.effects_sorted(),
+                            )
+                    })
+                    .into_iter()
+                    .flatten()
+                    .map(|(id, chars)| (id, Some(Arc::new(chars))))
+                    .collect();
+                (effects, derived)
             }
-            None => (
-                crate::static_ability_processor::try_generate_continuous_effects_from_static_abilities(
-                    self, limits,
-                )?,
-                Vec::new(),
-            ),
         };
         self.effect_store
             .continuous_effects
@@ -127,7 +298,9 @@ impl GameState {
         if groups.is_empty()
             && self.effect_store.replacement_effects.static_ability_effects().next().is_none()
         {
-            self.source_indexes().borrow_mut().replacement_publication = None;
+            if self.source_indexes().borrow().replacement_publication.is_some() {
+                self.source_indexes().borrow_mut().replacement_publication = None;
+            }
             #[cfg(debug_assertions)]
             if std::env::var_os("IRONSMITH_EFFECT_FREE_SHADOW").is_some() {
                 self.assert_static_replacements_match_full_publication();
@@ -673,14 +846,93 @@ impl GameState {
     /// none of those can happen and no draw or duration choice is pending.
     pub(crate) fn trigger_stack_pass_is_empty(&self) -> bool {
         !self.effect_store.has_pending_trigger_work()
-            && self.auxiliary_tracking.pending_hidden_draw_reveals.is_empty()
-            && self.auxiliary_tracking.pending_hidden_automatic_draw_reveals.is_empty()
+            && self
+                .auxiliary_tracking
+                .pending_hidden_draw_reveals
+                .is_empty()
+            && self
+                .auxiliary_tracking
+                .pending_hidden_automatic_draw_reveals
+                .is_empty()
             && !self.has_pending_duration_end_returns()
             && self.continuous_state_is_refreshed_fixed_point()
             && !self.control_transition_boundary_is_held()
             && self.control_baseline_is_current()
             && self.effect_store.grant_registry.grants.is_empty()
-            && self.stack_entries_across_lanes().all(|entry| entry.is_ability)
+            && self.stack_entries_across_lanes().all(|entry| {
+                // The refresh synchronizes spell controllers across all
+                // lanes. A matching spell with no layer-two dependency
+                // cannot cause a stack or cast-history write.
+                entry.is_ability
+                    || (self.effect_store.continuous_effects.effects().is_empty()
+                        && self
+                            .effect_store
+                            .continuous_effects
+                            .static_ability_effects()
+                            .is_empty()
+                        && self.current_controller(entry.object_id) == Some(entry.controller))
+            })
+    }
+
+    /// A nonfinal priority pass changes the priority player. With no
+    /// outstanding cleanup the empty SBA pass writes only its zone-view
+    /// journal. A nonempty pass takes a full backup before its first action.
+    pub(crate) fn priority_pass_undo(&self) -> Option<impl FnOnce(&mut Self, bool) + use<>> {
+        if !self.can_lend_legality_root()
+            || !self.trigger_stack_pass_is_empty()
+            || !self.effect_store.continuous_effects.effects().is_empty()
+            || !self
+                .effect_store
+                .continuous_effects
+                .static_ability_effects()
+                .is_empty()
+            || !self.effect_store.active_state_trigger_conditions.is_empty()
+            || self
+                .auxiliary_tracking
+                .pending_sector_designations
+                .is_some()
+            || !self
+                .auxiliary_tracking
+                .delayed_trigger_alternatives
+                .is_empty()
+            || !self
+                .battlefield_flags
+                .dealt_deathtouch_damage_since_sba
+                .is_empty()
+            || self
+                .players
+                .iter()
+                .any(|p| p.attempted_draw_from_empty_library)
+            || self
+                .players
+                .iter()
+                .filter(|p| p.is_in_game())
+                .take(2)
+                .count()
+                != 2
+            || self.sole_surviving_team_winners().is_some()
+            || self.mandatory_loop_draw_pending()
+            || self.is_subgame()
+            || self.grand_melee().is_some()
+            || crate::derived_view::DerivedGameView::settled_ability_scan_summary(self)
+                .is_none_or(|s| s.state_trigger)
+        {
+            return None;
+        }
+        let player = self.turn.priority_player;
+        let journal = self.zone_view_changes.clone();
+        Some(move |game: &mut Self, incomplete: bool| {
+            game.turn.priority_player = player;
+            if incomplete
+                && game
+                    .auxiliary_tracking
+                    .pending_decision_controllers
+                    .is_some()
+            {
+                game.clear_pending_decision_controllers();
+            }
+            game.zone_view_changes = journal;
+        })
     }
 
     /// Prepare a complete read-only query view without performing game rules
@@ -700,6 +952,62 @@ impl GameState {
             return Ok(std::borrow::Cow::Borrowed(self));
         }
         self.continuous_query_snapshot().map(std::borrow::Cow::Owned)
+    }
+
+    /// A top-level menu may read the published board. Reentrant queries,
+    /// replay queues, mana holds and nested layer calculations need the
+    /// independent state and read tracking of a real checkpoint.
+    pub(crate) fn can_lend_legality_root(&self) -> bool {
+        self.runtime_cache.token_creation_meter.borrow().is_none()
+            && self.runtime_cache.replay.get().is_none()
+            && !self.runtime_cache.continuous_state_hold.get()
+            && self.runtime_cache.derived_tap_read_depth.get() == 0
+            && crate::continuous::characteristic_memo_context(self).is_none()
+    }
+
+    /// The board is immutable but query predicates can draw random values
+    /// and report incomplete work. Clones made inside this window inherit
+    /// the query's meter. Restore the caller even if a predicate unwinds.
+    pub(crate) fn lend_legality_root(
+        &self,
+        meter: crate::effects::tokens::resources::SharedTokenCreationMeter,
+    ) -> impl Drop + '_ {
+        struct Restore<'a> {
+            cache: &'a RuntimeCacheState,
+            random: u64,
+            irreversible: u64,
+            audit_len: usize,
+        }
+        impl Drop for Restore<'_> {
+            fn drop(&mut self) {
+                self.cache.token_creation_meter.take();
+                self.cache.random_state.set(self.random);
+                self.cache.irreversible_random_count.set(self.irreversible);
+                // The replay queue was absent at entry. External hooks may
+                // enqueue transcript data through a shared reference.
+                if let Some(inputs) = self.cache.replay.get() {
+                    inputs.transcript_random_seeds.take();
+                    inputs.transcript_library_shuffle_orders.take();
+                    inputs.verified_hidden_library_epochs.take();
+                    inputs.verified_hidden_library_epoch_error.take();
+                    inputs.verified_hidden_replay_openings.take();
+                }
+                let mut audit = self.cache.hidden_info_audit_log.borrow_mut();
+                while audit.len() > self.audit_len {
+                    audit.pop_back();
+                }
+            }
+        }
+        let cache = &self.runtime_cache;
+        let restore = Restore {
+            cache,
+            random: cache.random_state.get(),
+            irreversible: cache.irreversible_random_count.get(),
+            audit_len: self.crypto_audit_checkpoint(),
+        };
+        debug_assert!(self.can_lend_legality_root());
+        cache.token_creation_meter.replace(Some(meter));
+        restore
     }
 
     pub fn continuous_query_snapshot(
@@ -787,6 +1095,23 @@ impl GameState {
     pub fn refresh_continuous_state(
         &mut self,
     ) -> Result<(), crate::static_ability_processor::StaticEffectDiscoveryError> {
+        self.refresh_continuous_state_inner(true)
+    }
+
+    /// Use only inside an existing rollback boundary, or on a speculative
+    /// world that is discarded on error. The caller must propagate failure
+    /// immediately. A second checkpoint would fork every register written
+    /// by the refresh even on success.
+    pub(crate) fn refresh_in_transaction(
+        &mut self,
+    ) -> Result<(), crate::static_ability_processor::StaticEffectDiscoveryError> {
+        self.refresh_continuous_state_inner(false)
+    }
+
+    fn refresh_continuous_state_inner(
+        &mut self,
+        own_checkpoint: bool,
+    ) -> Result<(), crate::static_ability_processor::StaticEffectDiscoveryError> {
         crate::static_ability_processor::validate_mana_scalar_domain(self)?;
         if self.continuous_state_is_refreshed_fixed_point() {
             crate::perf::work(crate::perf::Work::RefreshFixedPoint);
@@ -797,7 +1122,7 @@ impl GameState {
             return Ok(());
         }
         crate::perf::work(crate::perf::Work::RefreshFull);
-        let checkpoint = self.clone();
+        let checkpoint = own_checkpoint.then(|| self.clone());
         // Everything published below is retained until the next invalidation;
         // record what it reads (tapped state, mana, the stack).
         self.enter_derived_tap_reads();
@@ -865,7 +1190,7 @@ impl GameState {
                 && !self.turn_store.leave_game_in_progress
                 && self.remove_objects_controlled_by_departed_players(None)
             {
-                self.refresh_continuous_state()?;
+                self.refresh_in_transaction()?;
             }
             self.publish_completed_control_transitions();
             let revision = self.effect_store.continuous_effects.revision();
@@ -878,7 +1203,7 @@ impl GameState {
         self.exit_derived_tap_reads();
         if result.is_ok() {
             self.synchronize_spell_controllers();
-        } else {
+        } else if let Some(checkpoint) = checkpoint {
             self.restore_execution_checkpoint(checkpoint, false);
         }
         result
@@ -941,10 +1266,23 @@ impl GameState {
         // Most refreshes leave every controller unchanged. In that case
         // keep the published map and still reconcile combat and designations.
         let previous = &self.battlefield_flags.controller_at_last_refresh;
-        let unchanged = previous.len() == self.battlefield.len()
-            && self.battlefield.iter().all(|id| {
+        let inputs = self.independent_control_inputs();
+        let retained = inputs.is_some()
+            && self
+                .runtime_cache
+                .reconciled_controllers
+                .is_some_and(|prior| prior.still_valid(self, |_| false));
+        let same_controllers = || {
+            self.battlefield.iter().all(|id| {
                 previous.get(id).is_some_and(|old| self.current_controller(*id) == Some(*old))
-            });
+            })
+        };
+        let unchanged = previous.len() == self.battlefield.len() && (retained || same_controllers());
+        #[cfg(feature = "paranoid-invariants")]
+        if unchanged && retained {
+            assert!(same_controllers());
+        }
+        self.runtime_cache.reconciled_controllers = inputs;
         let mut previous_controllers = HashMap::new();
         let updated = (!unchanged).then(|| {
             self.battlefield.iter().copied().filter_map(|id| {
@@ -2641,9 +2979,19 @@ impl GameState {
     ) -> crate::mana::ManaCost {
         use crate::mana::ManaSymbol;
 
+        let restrict_life = self.player_cant_pay_life_for_payment_reason(payer, reason);
+        // Rewriting an X or scoped price can also bind allocation metadata.
+        // A plain price needs no rewrite when all choices are still legal.
+        if !cost.has_x()
+            && cost.x_payment_scope().is_none()
+            && cost.waterbend_payment_scope().is_none()
+            && (!restrict_life
+                || !cost.pips().iter().flatten().any(|s| matches!(s, ManaSymbol::Life(_))))
+        {
+            return cost.clone();
+        }
         let mut pips = cost.pips().to_vec();
-
-        if self.player_cant_pay_life_for_payment_reason(payer, reason) {
+        if restrict_life {
             for pip in &mut pips {
                 pip.retain(|symbol| !matches!(symbol, ManaSymbol::Life(_)));
             }
@@ -3243,6 +3591,16 @@ impl GameState {
         &self,
         request: &crate::mana_payment::ManaPaymentRequest,
     ) -> Vec<(Vec<crate::mana::ManaSymbol>, bool)> {
+        let coverage = self.mana_coverage(request);
+        coverage.pips.into_iter().zip(coverage.owners)
+            .map(|(pip, owner)| (pip, owner.is_some()))
+            .collect()
+    }
+
+    pub(crate) fn mana_coverage<'a>(
+        &'a self,
+        request: &'a crate::mana_payment::ManaPaymentRequest,
+    ) -> ManaCoverage<'a> {
         let no_life = crate::mana::ManaLifePayments::NONE;
         let mut pips: Vec<_> = Self::expanded_payment_pips(&request.cost, request.x_value, no_life)
             .into_iter()
@@ -3279,63 +3637,18 @@ impl GameState {
             ),
             request.x_value,
         );
-        let edges: Vec<Vec<usize>> = units
-            .iter()
-            .map(|unit| {
-                pips.iter()
-                    .enumerate()
-                    .filter_map(|(index, pip)| {
-                        pip.iter()
-                            .any(|symbol| {
-                                self.mana_unit_can_pay(
-                                    request.payer,
-                                    Some(request.source),
-                                    &request.spend_policy,
-                                    unit,
-                                    *symbol,
-                                )
-                            })
-                            .then_some(index)
-                    })
-                    .collect()
-            })
-            .collect();
-        fn assign(
-            unit: usize,
-            edges: &[Vec<usize>],
-            owners: &mut [Option<usize>],
-            seen: &mut [bool],
-        ) -> bool {
-            // A free pip ends the path at once; only otherwise search for an
-            // augmenting path, so large interchangeable pools stay linear.
-            if let Some(&pip) = edges[unit]
-                .iter()
-                .find(|&&pip| owners[pip].is_none() && !seen[pip])
-            {
-                seen[pip] = true;
-                owners[pip] = Some(unit);
-                return true;
-            }
-            for &pip in &edges[unit] {
-                if seen[pip] {
-                    continue;
-                }
-                seen[pip] = true;
-                if owners[pip].is_none_or(|previous| assign(previous, edges, owners, seen)) {
-                    owners[pip] = Some(unit);
-                    return true;
-                }
-            }
-            false
+        let mut coverage = ManaCoverage {
+            game: self,
+            request,
+            owners: vec![None; pips.len()],
+            seen: vec![false; pips.len()],
+            edges: Vec::with_capacity(units.len() + 1),
+            pips,
+        };
+        for unit in units {
+            coverage.append(&unit);
         }
-        let mut owners = vec![None; pips.len()];
-        for unit in 0..units.len() {
-            assign(unit, &edges, &mut owners, &mut vec![false; pips.len()]);
-        }
-        pips.into_iter()
-            .zip(owners)
-            .map(|(pip, owner)| (pip, owner.is_some()))
-            .collect()
+        coverage
     }
 
     /// Most units one payment of `cost` can spend (at least the
@@ -3820,6 +4133,33 @@ impl GameState {
         )>,
         u32,
     )> {
+        self.preview_payment_assignment(
+            payer, source, cost, x_value, reason, policy, allow_life_payment,
+            life_payments, prefer_life_payment,
+        ).map(|(allocations, life, _)| (allocations, life))
+    }
+
+    /// Keep the X evidence from the same assignment as the pip choices.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn preview_payment_assignment(
+        &self,
+        payer: PlayerId,
+        source: Option<ObjectId>,
+        cost: &crate::mana::ManaCost,
+        x_value: u32,
+        reason: crate::costs::PaymentReason,
+        policy: &crate::player::ManaSpendPolicy,
+        allow_life_payment: bool,
+        life_payments: crate::mana::ManaLifePayments,
+        prefer_life_payment: bool,
+    ) -> Option<(
+        Vec<(
+            Vec<crate::mana::ManaSymbol>,
+            crate::mana_payment::PlannedPipPayment,
+        )>,
+        u32,
+        Option<ironsmith_core::mana::XManaAllocation>,
+    )> {
         let actual_life_payments = if life_payments.is_empty() {
             life_payments
         } else {
@@ -3854,35 +4194,7 @@ impl GameState {
                 Some((alternatives, payment))
             })
             .collect::<Option<Vec<_>>>()?;
-        Some((allocations, plan.life_to_pay))
-    }
-
-    /// The same exact assignment used by preview and final payment. Keeping
-    /// this on the bulk payer prevents a planner from attributing fixed black
-    /// pips to X or applying an as-though permission to actual color evidence.
-    #[allow(clippy::too_many_arguments)]
-    pub(crate) fn preview_x_mana_allocation(
-        &self,
-        payer: PlayerId,
-        source: Option<ObjectId>,
-        cost: &crate::mana::ManaCost,
-        x_value: u32,
-        reason: crate::costs::PaymentReason,
-        policy: &crate::player::ManaSpendPolicy,
-        allow_life_payment: bool,
-        life_payments: crate::mana::ManaLifePayments,
-        prefer_life_payment: bool,
-    ) -> Option<Option<ironsmith_core::mana::XManaAllocation>> {
-        self.mana_payment_plan(
-            payer,
-            source,
-            cost,
-            x_value,
-            reason,
-            Some(policy),
-            Some((allow_life_payment, prefer_life_payment, life_payments)),
-        )
-        .map(|(_, plan)| plan.x_allocation)
+        Some((allocations, plan.life_to_pay, plan.x_allocation))
     }
 
     /// Find an actual payment whose committed speculative state satisfies a
@@ -4235,7 +4547,11 @@ impl GameState {
             ) else {
                 return Ok(None);
             };
-            self.commit_mana_payment_plan_with_dm_and_outputs(
+            // The enclosing transaction already owns the checkpoint, including
+            // the refresh above. Do not duplicate it for the same commit.
+            self.refresh_continuous_state()
+                .map_err(crate::effects::ExecutionError::ContinuousDiscovery)?;
+            self.commit_mana_payment_plan_inner_with_outputs(
                 payer,
                 source,
                 reason,
@@ -4253,6 +4569,77 @@ impl GameState {
             );
         }
         result
+    }
+
+    /// Plan scoring observes only the remaining pool. Run the same policy
+    /// checks, refresh and assignment as payment, on a disposable world.
+    /// Ordinary units only debit their actual symbol. Life payment and
+    /// restricted mana can run additional programs and need a full commit.
+    pub(crate) fn preview_paid_pool(
+        &self,
+        request: &crate::mana_payment::ManaPaymentRequest,
+    ) -> Result<Option<crate::player::ManaPool>, crate::effects::ExecutionError> {
+        let payer = request.payer;
+        let source = Some(request.source);
+        let reason = request.reason;
+        self.try_mana_spend_policy_for_reason(payer, source, reason)?;
+        let mut staged = self.clone();
+        staged
+            .refresh_continuous_state()
+            .map_err(crate::effects::ExecutionError::ContinuousDiscovery)?;
+        let Some((units, plan)) = staged.mana_payment_plan(
+            payer,
+            source,
+            &request.cost,
+            request.x_value,
+            reason,
+            Some(&request.spend_policy),
+            Some((
+                request.allow_life_payment,
+                request.preferences.prefer_life,
+                request.life_payments,
+            )),
+        ) else {
+            return Ok(None);
+        };
+        staged
+            .refresh_continuous_state()
+            .map_err(crate::effects::ExecutionError::ContinuousDiscovery)?;
+        if plan.life_to_pay == 0 && let Some(player) = staged.player(payer)
+            && player.restricted_mana.is_empty()
+            && plan.pip_payments.iter().all(|payment| matches!(payment,
+                ManaPipCommit::ManaUnit { index, .. } if units.get(*index).is_some_and(|unit| unit.restricted_index.is_none())))
+        {
+            let mut pool = player.mana_pool.clone();
+            for payment in &plan.pip_payments {
+                if let ManaPipCommit::ManaUnit { index, .. } = payment
+                    && !pool.remove(units[*index].symbol, 1)
+                {
+                    return Ok(None);
+                }
+            }
+            #[cfg(feature = "paranoid-invariants")]
+            {
+                let paid = staged.commit_mana_payment_plan_inner_with_outputs(
+                    payer, source, reason, &units, &plan, &mut crate::decision::SelectFirstDecisionMaker,
+                    None, None,
+                )?;
+                assert!(paid.is_some());
+                assert_eq!(staged.player(payer).unwrap().mana_pool, pool);
+            }
+            return Ok(Some(pool));
+        }
+        let committed = staged.commit_mana_payment_plan_inner_with_outputs(
+            payer,
+            source,
+            reason,
+            &units,
+            &plan,
+            &mut crate::decision::SelectFirstDecisionMaker,
+            None,
+            None,
+        )?;
+        Ok(committed.and_then(|_| staged.player(payer).map(|player| player.mana_pool.clone())))
     }
 
     fn commit_mana_payment_plan(
@@ -5633,6 +6020,48 @@ impl GameState {
         ids
     }
 
+    /// Add every possible recipient of identity-bound effects, including
+    /// earlier parts of the same group (CR 613.6). Re-read the target IDs
+    /// on every query. A broad filter requires the normal board scan.
+    fn with_effect_recipients(
+        &self,
+        mut ids: Arc<Vec<ObjectId>>,
+        effects: &[ContinuousEffect],
+        hidden_only: bool,
+    ) -> Option<Arc<Vec<ObjectId>>> {
+        use crate::continuous::{EffectSourceType, EffectTarget};
+        for effect in effects {
+            if hidden_only && crate::continuous::excludes_inert_zones(effect, &self.objects) {
+                continue;
+            }
+            let candidates = match (&effect.source_type, &effect.applies_to) {
+                (EffectSourceType::Resolution { locked_targets }, _) => locked_targets.as_slice(),
+                (_, EffectTarget::Specific(id)) => std::slice::from_ref(id),
+                (_, EffectTarget::Source) => std::slice::from_ref(&effect.source),
+                (_, EffectTarget::Filter(filter)) if filter.source => {
+                    std::slice::from_ref(&effect.source)
+                }
+                (_, EffectTarget::Filter(filter)) => {
+                    std::slice::from_ref(filter.specific.as_ref()?)
+                }
+                _ => return None,
+            };
+            for &id in candidates {
+                if let Err(index) = ids.binary_search(&id)
+                    && let Some(object) = self.object(id)
+                    && !crate::continuous::effect_target_definitely_excludes_object(
+                        effect,
+                        object,
+                        &self.objects,
+                    )
+                {
+                    Arc::make_mut(&mut ids).insert(index, id);
+                }
+            }
+        }
+        Some(ids)
+    }
+
     /// Shared by numeric validation and replacement discovery. Without
     /// effects, merged objects, or face-down / pending-draw information,
     /// inertness depends only on the object. Recheck just the journal delta.
@@ -5641,26 +6070,90 @@ impl GameState {
             !crate::continuous::is_inert_hidden_card(self, object, effects));
         let full = || self.object_ids_in_deterministic_order().into_iter()
             .filter(|&id| relevant(id)).collect::<Vec<_>>();
-        // Reuse the effect-free membership index for effects that
-        // provably miss every potentially inert card. A new target or
-        // zone change is checked against this exact object map each time.
-        if !effects.is_empty() {
-            if effects.iter().all(|effect| crate::continuous::excludes_inert_zones(effect, &self.objects)) {
-                let ids = self.non_inert_object_ids(&[]);
-                #[cfg(feature = "paranoid-invariants")]
-                assert_eq!(ids.as_slice(), full(), "effects reached an omitted layer source");
-                return ids;
-            }
-            return Arc::new(full());
-        }
         if !self.effect_free_gate_open()
-            || self.conspiracy.is_some() || !self.runtime_cache.library_top_announcements.is_empty()
+            || self.conspiracy.is_some() || self.has_deferred_announcement_draws()
         {
             return Arc::new(full());
         }
+        if !effects.is_empty() {
+            let Some(ids) = self.with_effect_recipients(self.non_inert_object_ids(&[]), effects, true)
+                else { return Arc::new(full()); };
+            #[cfg(feature = "paranoid-invariants")]
+            assert_eq!(ids.as_slice(), full(), "effects reached an omitted layer source");
+            return ids;
+        }
+        self.indexed_source_ids(false, relevant)
+    }
 
+    /// With no layer editing abilities, replacement registration reads only
+    /// functioning static abilities and stack-exit riders. The printed scan
+    /// includes intrinsic starting counters and optional text. Keep all
+    /// candidates with text from another face, counters or temporary grants.
+    /// These exclusions depend only on the object, never on the result of
+    /// evaluating a static condition in this world.
+    pub(crate) fn replacement_source_ids(
+        &self,
+        effects: &[ContinuousEffect],
+    ) -> Arc<Vec<ObjectId>> {
+        if !self.effect_free_gate_open()
+            || self.conspiracy.is_some()
+            || self.has_deferred_announcement_draws()
+            || crate::continuous::characteristic_memo_context(self).is_some()
+        {
+            return self.non_inert_object_ids(effects);
+        }
+        if !effects.is_empty() {
+            // An ability grant can turn an otherwise irrelevant object into
+            // a source. Include its exact recipients even in hidden zones.
+            return self.with_effect_recipients(self.replacement_source_ids(&[]), effects, false)
+                .unwrap_or_else(|| self.non_inert_object_ids(effects));
+        }
+        self.indexed_source_ids(true, |id| {
+            self.object(id).is_some_and(|object| {
+                if crate::continuous::is_inert_hidden_card(self, object, &[]) {
+                    return false;
+                }
+                // An ordinary spell has no stack-exit rider. Intrinsic
+                // riders are functioning statics, checked below.
+                (object.zone == Zone::Stack && object.cast_alternative_method.is_some())
+                    || object.face_down_cast_state.is_some()
+                    || object.linked_face_layout == crate::card::LinkedFaceLayout::Split
+                    || object.subtypes.contains(&Subtype::Room)
+                    || !object.temporary_static_ability_grants.is_empty()
+                    // Counter arithmetic (including hone) can fail even
+                    // without a printed replacement. Keep range validation.
+                    || !object.counters.counts().is_empty()
+                    || !object.attachments.is_empty()
+                    || object.counters.has_ability_occurrences()
+                    || crate::continuous::shared_printed_abilities_include_static(object, self)
+            })
+        })
+    }
+
+    /// Journal cursors identify a branch as well as a position. Missing
+    /// history falls back to a sorted scan. Never hold the index borrow
+    /// while inspecting an object, which can itself request derived state.
+    fn indexed_source_ids(
+        &self,
+        replacements_only: bool,
+        relevant: impl Fn(ObjectId) -> bool,
+    ) -> Arc<Vec<ObjectId>> {
         let cursor = self.changes.cursor();
-        let previous = self.source_indexes().borrow().layer_sources.clone();
+        let previous = {
+            let cache = self.source_indexes().borrow();
+            if replacements_only {
+                cache.replacement_sources.clone()
+            } else {
+                cache.layer_sources.clone()
+            }
+        };
+        let previous_cursor = previous.as_ref().map(|(at, _)| *at);
+        let full = || {
+            self.object_ids_in_deterministic_order()
+                .into_iter()
+                .filter(|&id| relevant(id))
+                .collect::<Vec<_>>()
+        };
         let ids = if let Some((before, mut ids)) = previous
             && let Some(mut changed) = self.changes.since(&before)
         {
@@ -5668,7 +6161,9 @@ impl GameState {
             changed.dedup();
             for id in changed {
                 match (ids.binary_search(&id), relevant(id)) {
-                    (Ok(index), false) => { Arc::make_mut(&mut ids).remove(index); }
+                    (Ok(index), false) => {
+                        Arc::make_mut(&mut ids).remove(index);
+                    }
                     (Err(index), true) => Arc::make_mut(&mut ids).insert(index, id),
                     _ => {}
                 }
@@ -5678,11 +6173,15 @@ impl GameState {
             Arc::new(full())
         };
         #[cfg(feature = "paranoid-invariants")]
-        assert_eq!(ids.as_slice(), full(), "stale layer source membership");
-        if self.source_indexes().borrow().layer_sources.as_ref()
-            .is_none_or(|(at, _)| *at != cursor)
-        {
-            self.source_indexes().borrow_mut().layer_sources = Some((cursor, ids.clone()));
+        assert_eq!(ids.as_slice(), full(), "stale source membership");
+        if previous_cursor != Some(cursor) {
+            let mut cache = self.source_indexes().borrow_mut();
+            let slot = if replacements_only {
+                &mut cache.replacement_sources
+            } else {
+                &mut cache.layer_sources
+            };
+            *slot = Some((cursor, ids.clone()));
         }
         ids
     }

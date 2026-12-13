@@ -2,14 +2,14 @@ import usePrioritySettings from "@/hooks/usePrioritySettings";
 import useUiText from '@/i18n/useUiText';
 import { Hand, Settings2, Pause, X } from 'lucide-react';
 import { useGame } from '@/context/GameContext';
-import { yieldDescription, STACK_PRIORITY_MODES, STACK_PRIORITY_LABELS } from '@/lib/priority-policy.js';
+import { yieldDescription, DEFAULT_STACK_PRIORITY_MODE, STACK_PRIORITY_MODES, STACK_PRIORITY_LABELS } from '@/lib/priority-policy.js';
 export default function PriorityHoldControl({ compact = false, battlefield = false }) {
   const { state, priorityPolicy, clearPriorityYields } = useGame();
   const priorityStatus = usePrioritySettings();
   const ui = useUiText();
   if (compact) return null;
   const status = priorityStatus || { fullControl: false };
-  const mode = status.stackMode || 'hold';
+  const mode = status.stackMode || DEFAULT_STACK_PRIORITY_MODE;
   return <>
     <button type="button" className="priority-stack-mode" aria-label={ui('Stack priority: {0}', { 0: ui(STACK_PRIORITY_LABELS[mode]) })}
       title={ui('Stack priority: {0}. H: Hold; C: Countdown (two seconds); P: Pass immediately. Click to change.', { 0: ui(STACK_PRIORITY_LABELS[mode]) })}

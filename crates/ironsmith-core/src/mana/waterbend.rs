@@ -84,11 +84,11 @@ impl ManaCost {
     pub fn with_waterbend(mut self) -> Self {
         let amount = WaterbendObligation {
             fixed: self.generic_mana_total(),
-            x_symbols: self.pips.iter().filter(|pip| pip.as_slice() == [ManaSymbol::X]).count() as u32,
+            x_symbols: self.0.pips.iter().filter(|pip| pip.as_slice() == [ManaSymbol::X]).count() as u32,
             announced_x: None,
             descriptive: false,
         };
-        self.waterbend_payment_scope = Some(WaterbendPaymentScope {
+        self.make_mut().waterbend_payment_scope = Some(WaterbendPaymentScope {
             obligations: vec![amount.clone()], capacity: WaterbendCapacity::Amount(amount), x_pip_binding: None,
             creatures_only: false, artifacts_only: false, tap_payment_methods: Vec::new(), native_tap_permission: true, native_capacity: None,
         });
@@ -100,7 +100,7 @@ impl ManaCost {
     /// Waterbend's scoped tap-payment owner without being a waterbend.
     pub fn with_artifact_creature_tap_payment(self) -> Self {
         let mut cost = self.with_waterbend();
-        if let Some(scope) = cost.waterbend_payment_scope.as_mut() {
+        if let Some(scope) = cost.make_mut().waterbend_payment_scope.as_mut() {
             for obligation in &mut scope.obligations { obligation.descriptive = true; }
         }
         cost
@@ -109,19 +109,19 @@ impl ManaCost {
     /// Untapped artifacts may pay generic mana in the final total cost.
     pub fn with_artifact_tap_payment(self) -> Self {
         let mut cost = self.with_waterbend();
-        if let Some(scope) = cost.waterbend_payment_scope.as_mut() {
+        if let Some(scope) = cost.make_mut().waterbend_payment_scope.as_mut() {
             scope.artifacts_only = true;
             for obligation in &mut scope.obligations { obligation.descriptive = true; }
         }
         cost
     }
     pub fn has_artifact_tap_payment(&self) -> bool {
-        self.waterbend_payment_scope.as_ref().is_some_and(|scope| scope.artifacts_only)
+        self.0.waterbend_payment_scope.as_ref().is_some_and(|scope| scope.artifacts_only)
     }
 
     pub fn with_creature_tap_payment(self) -> Self {
         let mut cost = self.with_waterbend();
-        if let Some(scope) = cost.waterbend_payment_scope.as_mut() {
+        if let Some(scope) = cost.make_mut().waterbend_payment_scope.as_mut() {
             scope.creatures_only = true;
             for obligation in &mut scope.obligations { obligation.descriptive = true; }
         }
@@ -129,13 +129,13 @@ impl ManaCost {
     }
 
     pub fn with_creature_tap_payment_methods(mut self, methods: Vec<TapPaymentMethod>) -> Self {
-        if self.waterbend_payment_scope.is_none() {
+        if self.0.waterbend_payment_scope.is_none() {
             self=self.with_creature_tap_payment();
             // The descriptive shell exposes supplemental methods to the same
             // planner, but grants no independent unnamed payment permission.
-            self.waterbend_payment_scope.as_mut().unwrap().native_tap_permission=false;
+            self.make_mut().waterbend_payment_scope.as_mut().unwrap().native_tap_permission=false;
         }
-        if let Some(scope)=self.waterbend_payment_scope.as_mut(){
+        if let Some(scope)=self.make_mut().waterbend_payment_scope.as_mut(){
             for method in methods{if !scope.tap_payment_methods.contains(&method){scope.tap_payment_methods.push(method);}}
         }
         self
@@ -144,7 +144,7 @@ impl ManaCost {
     /// Whether the scoped tap payment admits only creatures and is not a
     /// waterbend keyword action.
     pub fn has_creature_tap_payment(&self) -> bool {
-        self.waterbend_payment_scope
+        self.0.waterbend_payment_scope
             .as_ref()
             .is_some_and(|scope| scope.creatures_only)
     }
@@ -152,7 +152,7 @@ impl ManaCost {
     /// A typed cost surface. The ordinary mana remainder is kept separate from
     /// each Waterbend component, including mixed `{T}` activation costs.
     pub fn payment_surface(&self) -> String {
-        let Some(scope) = &self.waterbend_payment_scope else { return self.to_oracle(); };
+        let Some(scope) = &self.0.waterbend_payment_scope else { return self.to_oracle(); };
         // The creature tap payment is a rider on the ordinary price, not a
         // printed Waterbend component.
         if scope.creatures_only || scope.artifacts_only { return self.to_oracle(); }
@@ -187,11 +187,11 @@ impl ManaCost {
     }
 
     pub fn waterbend_payment_scope(&self) -> Option<&WaterbendPaymentScope> {
-        self.waterbend_payment_scope.as_ref()
+        self.0.waterbend_payment_scope.as_ref()
     }
 
     pub fn has_waterbend_obligation(&self) -> bool {
-        self.waterbend_payment_scope.is_some()
+        self.0.waterbend_payment_scope.is_some()
     }
 
     /// Convenience for already validated prices. Checked payment boundaries
@@ -202,12 +202,12 @@ impl ManaCost {
 
     pub fn waterbend_capacity_checked(&self, x: u32) -> Option<u32> {
         let native=self.native_waterbend_capacity_checked(x)?;
-        let supplemental=self.waterbend_payment_scope.as_ref().is_some_and(|scope|!scope.tap_payment_methods.is_empty());
+        let supplemental=self.0.waterbend_payment_scope.as_ref().is_some_and(|scope|!scope.tap_payment_methods.is_empty());
         Some(if supplemental {native.max(self.generic_payment_amount(x))} else {native})
     }
     pub fn native_waterbend_capacity(&self,x:u32)->u32{self.native_waterbend_capacity_checked(x).unwrap_or(0)}
     fn native_waterbend_capacity_checked(&self, x: u32) -> Option<u32> {
-        let Some(scope) = &self.waterbend_payment_scope else { return Some(0); };
+        let Some(scope) = &self.0.waterbend_payment_scope else { return Some(0); };
         if scope.obligations.is_empty() { return None; }
         let original = scope.obligations.iter().try_fold(0u32, |total, part| total.checked_add(part.amount(x)?))?;
         let capacity=scope.native_capacity.as_ref().unwrap_or(&scope.capacity).amount(x)?.min(original).min(self.generic_payment_amount(x));
@@ -217,12 +217,12 @@ impl ManaCost {
     /// A still-unexpanded bound component keeps its own declaration when a
     /// public payer has no new X choice. Ordinary costs retain caller X.
     pub fn payment_x_value(&self, fallback: u32) -> u32 {
-        self.waterbend_payment_scope.as_ref().and_then(|scope| scope.x_pip_binding).unwrap_or(fallback)
+        self.0.waterbend_payment_scope.as_ref().and_then(|scope| scope.x_pip_binding).unwrap_or(fallback)
     }
 
     pub(super) fn generic_payment_amount(&self, x: u32) -> u32 {
         let x = self.payment_x_value(x);
-        self.pips.iter().filter_map(|pip| match pip.as_slice() {
+        self.0.pips.iter().filter_map(|pip| match pip.as_slice() {
             [ManaSymbol::Generic(amount)] => Some(u32::from(*amount)),
             [ManaSymbol::X] => Some(x),
             _ => None,
@@ -230,15 +230,16 @@ impl ManaCost {
     }
 
     pub(super) fn reprice_waterbend_from(&mut self, previous: &Self) {
-        let Some(scope) = self.waterbend_payment_scope.as_mut() else { return; };
+        let data = self.make_mut();
+        let Some(scope) = data.waterbend_payment_scope.as_mut() else { return; };
         let old_x = previous.x_pip_count();
-        let new_x = super::x_pips(&self.pips).count();
+        let new_x = super::x_pips(&data.pips).count();
         if new_x == 0 || new_x > old_x { scope.x_pip_binding = None; }
         let amount = WaterbendObligation {
-            fixed: self.pips.iter().filter_map(|pip| match pip.as_slice() {
+            fixed: data.pips.iter().filter_map(|pip| match pip.as_slice() {
                 [ManaSymbol::Generic(amount)] => Some(u32::from(*amount)), _ => None,
             }).fold(0, u32::saturating_add),
-            x_symbols: self.pips.iter().filter(|pip| pip.as_slice() == [ManaSymbol::X]).count() as u32,
+            x_symbols: data.pips.iter().filter(|pip| pip.as_slice() == [ManaSymbol::X]).count() as u32,
             announced_x: scope.x_pip_binding,
             descriptive: false,
         };
@@ -249,13 +250,13 @@ impl ManaCost {
     /// Expand each independently declared component before joining it to
     /// another price. One later request X cannot stand for two declarations.
     pub(super) fn pips_with_bound_x_expanded(&self) -> Vec<Vec<ManaSymbol>> {
-        let binding = match &self.waterbend_payment_scope {
+        let binding = match &self.0.waterbend_payment_scope {
             Some(scope) => scope.x_pip_binding,
-            None => self.x_payment_scope.as_ref().and_then(|scope| scope.announced_x),
+            None => self.0.x_payment_scope.as_ref().and_then(|scope| scope.announced_x),
         };
-        let Some(x) = binding else { return self.pips.clone(); };
+        let Some(x) = binding else { return self.0.pips.clone(); };
         let mut pips = Vec::new();
-        for pip in &self.pips {
+        for pip in &self.0.pips {
             if pip.as_slice() == [ManaSymbol::X] {
                 pips.extend(super::generic_mana_pips(x));
             } else { pips.push(pip.clone()); }
@@ -264,16 +265,16 @@ impl ManaCost {
     }
 
     pub(super) fn combine_waterbend_from(&mut self, left: &Self, right: &Self) {
-        match (&left.waterbend_payment_scope, &right.waterbend_payment_scope) {
+        match (&left.0.waterbend_payment_scope, &right.0.waterbend_payment_scope) {
             (None, None) => {},
             (Some(scope), None) | (None, Some(scope)) => {
                 let mut scope = scope.clone(); scope.x_pip_binding = None;
-                self.waterbend_payment_scope = Some(scope);
+                self.make_mut().waterbend_payment_scope = Some(scope);
             },
             (Some(a), Some(b)) => {
                 let mut obligations = a.obligations.clone();
                 obligations.extend(b.obligations.clone());
-                self.waterbend_payment_scope = Some(WaterbendPaymentScope { obligations,
+                self.make_mut().waterbend_payment_scope = Some(WaterbendPaymentScope { obligations,
                     capacity: WaterbendCapacity::Sum(Box::new(a.capacity.clone()), Box::new(b.capacity.clone())),
                     x_pip_binding: None,
                     creatures_only: match (a.native_tap_permission,b.native_tap_permission) {(true,false)=>a.creatures_only,(false,true)=>b.creatures_only,_=>a.creatures_only&&b.creatures_only},

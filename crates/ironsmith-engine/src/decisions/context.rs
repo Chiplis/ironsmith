@@ -13,7 +13,16 @@ use crate::runtime_display::unprocessed_compiled_lines;
 use crate::zone::Zone;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ChoiceStep {
+    /// One-based position among the player prompts in this sequence.
+    pub current: usize,
+    pub total: usize,
+    pub text: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct DecisionUiHints {
+    pub choice_step: Option<ChoiceStep>,
     pub context_text: Option<String>,
     pub consequence_text: Option<String>,
     pub hidden_card_views: Vec<DecisionHiddenCardView>,
@@ -2278,6 +2287,9 @@ pub fn enrich_display_hints(
 fn add_display_hints(game: &crate::game_state::GameState, ctx: DecisionContext) -> DecisionContext {
     let mut ctx = ctx;
     scrub_compiled_structure(&mut ctx);
+    if let Some(choice) = game.resolving_choice() {
+        choice.annotate(&mut ctx);
+    }
     if let Some(text) = ctx.source().and_then(|source| game.resolving_mode_context(source))
         .filter(|text| !text.trim().is_empty())
     {

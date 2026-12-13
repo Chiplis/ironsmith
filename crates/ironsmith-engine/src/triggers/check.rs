@@ -3628,18 +3628,31 @@ fn check_triggers_with_view_and_registry(
         }
     }
 
-    // Check objects in all public non-battlefield zones.
-    for_each_public_nonbattlefield_trigger_object_id(game, |obj_id| {
-        check_triggers_in_zone(game, obj_id, trigger_event, view, &mut triggered);
-    });
+    // Battlefield subscribers and lookback snapshots above are independent
+    // of ordinary off-board subscriptions. Projected occurrences below can
+    // ignore functional zones and must always get their own pass.
+    let no_off_board = game.effect_free_gate_open()
+        && view.ability_scan_summary().is_some_and(|summary| !summary.off_board_trigger);
+    if !no_off_board || cfg!(feature = "paranoid-invariants") {
+        #[cfg(feature = "paranoid-invariants")]
+        let before = triggered.len();
+        // Check objects in all public non-battlefield zones.
+        for_each_public_nonbattlefield_trigger_object_id(game, |obj_id| {
+            check_triggers_in_zone(game, obj_id, trigger_event, view, &mut triggered);
+        });
 
-    // Explicit functional zones can include hand, library or outside the game.
-    // Hand mechanics such as Miracle are the common case.
-    // Cards backed by a cryptographic hidden slot are skipped on every peer so
-    // the owner (real card) and other peers (placeholder) emit the same list.
-    for_each_hidden_trigger_object_id(game, |obj_id| {
-        check_triggers_in_zone(game, obj_id, trigger_event, view, &mut triggered);
-    });
+        // Explicit functional zones can include hand, library or outside the game.
+        // Hand mechanics such as Miracle are the common case.
+        // Cards backed by a cryptographic hidden slot are skipped on every peer so
+        // the owner (real card) and other peers (placeholder) emit the same list.
+        for_each_hidden_trigger_object_id(game, |obj_id| {
+            check_triggers_in_zone(game, obj_id, trigger_event, view, &mut triggered);
+        });
+        #[cfg(feature = "paranoid-invariants")]
+        if no_off_board {
+            assert_eq!(before, triggered.len(), "missed off-board trigger");
+        }
+    }
 
     // The original draw/reveal owner pins each accepted linked instance before
     // additions can remove its granter or the drawn source itself.
@@ -4207,7 +4220,7 @@ pub fn check_state_triggers(
     }
     let view = crate::derived_view::DerivedGameView::new(game);
     // Retire stale active keys even when the last trigger has gone away.
-    let no_state_triggers = view.unmodified_ability_summary().is_some_and(|summary| !summary.state_trigger);
+    let no_state_triggers = view.ability_scan_summary().is_some_and(|summary| !summary.state_trigger);
     if no_state_triggers && !cfg!(feature = "paranoid-invariants") {
         return (Vec::new(), HashSet::new());
     }
@@ -5535,6 +5548,7 @@ mod tests {
             compute_trigger_identity(triggered)
         };
         let baseline = expected(&game);
+        assert!(game.board_static_summary().off_board_trigger);
         assert_eq!(identities(&game), vec![baseline]);
         assert_eq!(identities(&game), vec![baseline]);
         let mut branch = game.clone();
@@ -5548,8 +5562,12 @@ mod tests {
         assert_eq!(identities(&branch), vec![expected(&branch)]);
         assert_eq!(identities(&game), vec![baseline]);
         branch.object_mut(source).unwrap().abilities_mut()[0].functional_zones = vec![Zone::Hand];
+        assert!(!branch.board_static_summary().off_board_trigger);
         assert!(identities(&branch).is_empty());
         assert_eq!(identities(&game), vec![baseline]);
+        branch.object_mut(spell).unwrap().abilities_mut()[0].functional_zones = vec![Zone::Hand];
+        assert!(branch.board_static_summary().off_board_trigger);
+        assert!(check_triggers(&branch, &event).iter().any(|entry| entry.source == spell));
     }
 
     #[test]

@@ -354,6 +354,23 @@ impl MandatoryProcedureSignature {
     }
 }
 
+/// A historical priority window is immutable. Cloning a continuation
+/// should never recursively clone all earlier worlds. GameState has
+/// interior-mutable caches, so fork a private query only when a repeated
+/// suffix actually needs this window (CR 732.5).
+#[derive(Debug, Clone)]
+struct HistoricalWindow(std::sync::Arc<std::sync::Mutex<GameState>>);
+
+impl HistoricalWindow {
+    fn capture(game: &GameState) -> Self {
+        Self(std::sync::Arc::new(std::sync::Mutex::new(game.clone())))
+    }
+
+    fn query(&self) -> GameState {
+        self.0.lock().expect("historical priority window").clone()
+    }
+}
+
 /// Tracks the mandatory rules-procedure sequence within one priority epoch.
 ///
 /// Any player-visible alternative action invalidates the candidate sequence.
@@ -366,8 +383,8 @@ pub(super) struct MandatoryLoopTracker {
     actions: Vec<MandatoryProcedureSignature>,
     life_history: Vec<Vec<i32>>,
     optional_action_seen: bool,
-    pending_windows: Vec<GameState>,
-    history_windows: Vec<Vec<GameState>>,
+    pending_windows: Vec<HistoricalWindow>,
+    history_windows: Vec<Vec<HistoricalWindow>>,
 }
 
 impl MandatoryLoopTracker {
@@ -388,7 +405,7 @@ impl MandatoryLoopTracker {
     pub(super) fn observe_priority_snapshot(&mut self, game: &GameState) {
         // Empty-stack passes cannot participate in a mandatory resolution loop.
         if !game.stack.is_empty() && !self.optional_action_seen {
-            self.pending_windows.push(game.clone());
+            self.pending_windows.push(HistoricalWindow::capture(game));
         }
     }
 
@@ -452,7 +469,8 @@ impl MandatoryLoopTracker {
         let mut last_optional = None;
         for (index, windows) in self.history_windows.iter().enumerate() {
             let mut optional = false;
-            for game in windows {
+            for window in windows {
+                let game = &window.query();
                 for player in game.priority_team_players() {
                     if crate::decision::compute_legal_actions(game, player)?
                         .into_iter().chain(crate::decision::compute_commander_actions(game, player)?)
@@ -577,6 +595,28 @@ mod tests {
     }
 
     #[test]
+    fn historical_window_shares_only_the_frozen_position() {
+        let mut game = GameState::new(vec!["Alice".into(), "Bob".into()], 20);
+        let alice = PlayerId::from_index(0);
+        let bob = PlayerId::from_index(1);
+        game.turn.priority_player = Some(alice);
+        let mut tracker = MandatoryLoopTracker::default();
+        tracker.pending_windows.push(HistoricalWindow::capture(&game));
+        let fork = tracker.clone();
+        assert!(std::sync::Arc::ptr_eq(
+            &tracker.pending_windows[0].0,
+            &fork.pending_windows[0].0
+        ));
+        game.turn.priority_player = Some(bob);
+        let mut query = fork.pending_windows[0].query();
+        assert_eq!(query.turn.priority_player, Some(alice));
+        query.turn.priority_player = None;
+        assert_eq!(tracker.pending_windows[0].query().turn.priority_player, Some(alice));
+        tracker.reset();
+        assert_eq!(fork.pending_windows[0].query().turn.priority_player, Some(alice));
+    }
+
+    #[test]
     fn deferred_windows_preserve_optional_action_breaks_in_historical_state() {
         let alice = PlayerId::from_index(0);
         let mut game = GameState::new(vec!["Alice".into(), "Bob".into()], 20);
@@ -591,7 +631,7 @@ mod tests {
         let id = game.create_object_from_card(&land, alice, crate::zone::Zone::Hand);
         let action = observation(1, 11);
         let mut deferred = MandatoryLoopTracker::default();
-        deferred.pending_windows.push(game.clone());
+        deferred.pending_windows.push(HistoricalWindow::capture(&game));
         assert!(
             deferred
                 .observe_resolution(Some(action.clone()), [action.clone()]).expect("fixture has complete replacement state")
@@ -603,13 +643,13 @@ mod tests {
             crate::zone::Zone::Graveyard,
             crate::events::cause::EventCause::effect(),
         );
-        deferred.pending_windows.push(game.clone());
+        deferred.pending_windows.push(HistoricalWindow::capture(&game));
         assert!(
             deferred
                 .observe_resolution(Some(action.clone()), [action.clone()]).expect("fixture has complete replacement state")
                 .is_none()
         );
-        deferred.pending_windows.push(game);
+        deferred.pending_windows.push(HistoricalWindow::capture(&game));
         assert!(
             deferred
                 .observe_resolution(Some(action.clone()), [action]).expect("fixture has complete replacement state")

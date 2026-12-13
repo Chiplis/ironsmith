@@ -956,6 +956,11 @@ fn execute_resolution_program_inner(
     let mut consumed_modal_selection = false;
     let mut assignment_cursor = 0usize;
     let mut declared_targets = Vec::new();
+    // In a straight-line program a new printed line need not start a new
+    // sequence of choices. A replacement instead owns its selected branch.
+    let linear = program.segments.len() > 1
+        && program.segments.iter().all(|segment| segment.self_replacements.is_empty());
+    let mut segment_offset = 0;
     for segment in &program.segments {
         ctx.cause.resolving_ability_designations = segment.ability_designations.clone();
         let (selected_effects, selected_self_replacement) = if segment.self_replacements.is_empty()
@@ -1044,6 +1049,12 @@ fn execute_resolution_program_inner(
             Vec<crate::effects::ResolvedTarget>,
             Vec<crate::game_state::TargetAssignment>,
         )> = None;
+        let (instructions, offset) = if linear {
+            (program.flattened_default_effects(), segment_offset)
+        } else {
+            (selected_effects.as_slice(), 0)
+        };
+        segment_offset += selected_effects.len();
         let mut previous_entry_outcome: Option<crate::effect::EffectOutcome> = None;
         for (effect_index, effect) in selected_effects.iter().enumerate() {
             let is_modal_effect = effect.modal_effect_spec().is_some();
@@ -1132,17 +1143,22 @@ fn execute_resolution_program_inner(
                     selected_effects.get(effect_index + 1),
                 ),
             );
-            let outcome = if !is_modal_effect
-                && let Some((effect_targets, effect_target_assignments)) = &active_scope
-            {
-                ctx.with_temp_targets(effect_targets.clone(), |ctx| {
-                    ctx.with_temp_target_assignments(effect_target_assignments.clone(), |ctx| {
-                        crate::effects::execute_effect_with_outputs(game, effect, ctx)
+            let choice = crate::runtime_display::effect_sentences::choices::active_choice(
+                game, ctx, instructions, offset + effect_index, None,
+            );
+            let outcome = game.with_resolving_choice(choice, |game| {
+                if !is_modal_effect
+                    && let Some((effect_targets, effect_target_assignments)) = &active_scope
+                {
+                    ctx.with_temp_targets(effect_targets.clone(), |ctx| {
+                        ctx.with_temp_target_assignments(effect_target_assignments.clone(), |ctx| {
+                            crate::effects::execute_effect_with_outputs(game, effect, ctx)
+                        })
                     })
-                })
-            } else {
-                crate::effects::execute_effect_with_outputs(game, effect, ctx)
-            };
+                } else {
+                    crate::effects::execute_effect_with_outputs(game, effect, ctx)
+                }
+            });
             ctx.public_search_reveal_tag = previous_search_reveal;
             ctx.pending_entry_attachment = previous_entry_attachment;
             ctx.entry_attachment_receipts = previous_entry_receipts;

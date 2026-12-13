@@ -71,6 +71,12 @@ export function rectBoundaryPointToward(rect, startX, startY, targetX, targetY) 
   };
 }
 
+// A modal cast may need a target once its mode is chosen. Wait for the
+// engine's requirements before playing the release animation in either case.
+export function castMayNeedTargets(action) {
+  return action?.kind === "cast_spell" && (action.drag_requires_targets || action.drag_requires_modes);
+}
+
 export function shouldBeginTargetCastIntent(actions) {
   if (!Array.isArray(actions) || actions.length === 0) return false;
   return actions.every((action) => (

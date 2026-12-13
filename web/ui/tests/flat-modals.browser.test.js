@@ -111,13 +111,18 @@ test('shortcuts fit the viewport and launch the practice table with the current 
     const page = await browser.newPage();
     await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/tests/flat-modals.html`);
     await page.locator('[data-open="shortcuts"]').click();
-    const panel = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+    const panel = page.getByRole('dialog', { name: 'Welcome to IronSmith' });
     await panel.waitFor();
     await page.evaluate(() => document.fonts.ready);
+    const hideOnStart = panel.locator('header').getByRole('checkbox', { name: "Don't show this when a game starts" });
+    assert.equal(await hideOnStart.isChecked(), true);
+    await hideOnStart.click();
+    assert.equal(await page.evaluate(() => localStorage.getItem('ironsmith.showShortcutsOnStart')), 'true');
     const start = panel.getByRole('button', { name: 'Start tutorial' });
     for (const [width, height] of [[1440, 900], [1280, 720], [1024, 600], [390, 844], [812, 375]]) {
       await page.setViewportSize({ width, height });
       assert.deepEqual(await panel.boundingBox(), { x: 0, y: 0, width, height });
+      assert.ok(await hideOnStart.isVisible());
       const picker = panel.locator('.keyboard-shortcuts-picker button');
       const compact = width < 960;
       assert.equal(await picker.first().isVisible(), compact);
@@ -137,6 +142,7 @@ test('shortcuts fit the viewport and launch the practice table with the current 
     await panel.waitFor({ state: 'detached' });
     await page.keyboard.press('?');
     await panel.waitFor();
+    assert.equal(await hideOnStart.isChecked(), false);
     await page.evaluate(async () => {
       const { setTutorialLoader } = await import('/src/lib/tutorial.js');
       window.practiceGames = [];

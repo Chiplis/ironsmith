@@ -86,7 +86,9 @@ pub struct TurnEventRecords {
     occurrences: OccurrenceIndex,
     /// Record slots by event provenance (non-default only), for
     /// `remove_staged_event`, which otherwise scanned the turn per event.
-    provenances: ProvenanceIndex,
+    /// Only histories that remove by provenance need this index. Committed
+    /// records normally append for a whole turn without using it once.
+    provenances: Option<ProvenanceIndex>,
 }
 
 type ProvenanceIndex = SlotIndex<ProvNodeId>;
@@ -98,7 +100,9 @@ enum SlotIndex<K: Clone + Eq + std::hash::Hash> {
     #[default]
     Empty,
     Single(K, RecordSlots),
-    Short(Arc<Vec<(K, RecordSlots)>>),
+    // Most keys have exactly one occurrence. Copy a flat list on a
+    // speculative append until the first alias or a longer history.
+    Short(Arc<Vec<(K, usize)>>),
     Table(crate::game_state::PersistentMap<K, RecordSlots>),
 }
 
@@ -113,13 +117,13 @@ impl<K: Clone + Eq + std::hash::Hash> SlotIndex<K> {
         }
     }
 
-    fn get(&self, key: &K) -> Option<&RecordSlots> {
+    fn get(&self, key: &K) -> Option<&[usize]> {
         match self {
             Self::Empty => None,
-            Self::Single(held, slots) => (held == key).then_some(slots),
+            Self::Single(held, slots) => (held == key).then_some(slots.as_slice()),
             Self::Short(entries) => entries.iter()
-                .find_map(|(held, slots)| (held == key).then_some(slots)),
-            Self::Table(index) => index.get(key),
+                .find_map(|(held, slot)| (held == key).then_some(std::slice::from_ref(slot))),
+            Self::Table(index) => index.get(key).map(RecordSlots::as_slice),
         }
     }
 
@@ -128,24 +132,32 @@ impl<K: Clone + Eq + std::hash::Hash> SlotIndex<K> {
             Self::Empty => *self = Self::Single(key, slots),
             Self::Single(held, existing) if *held == key => *existing = slots,
             Self::Single(held, existing) => {
-                *self = Self::Short(Arc::new(vec![(held.clone(), existing.clone()), (key, slots)]));
+                if let (RecordSlots::One(first), RecordSlots::One(second)) = (&*existing, &slots) {
+                    *self = Self::Short(Arc::new(vec![(held.clone(), *first), (key, *second)]));
+                } else {
+                    let mut index = crate::game_state::PersistentMap::default();
+                    index.insert(held.clone(), existing.clone());
+                    index.insert(key, slots);
+                    *self = Self::Table(index);
+                }
             }
             Self::Short(entries) => {
-                if let Some(at) = entries.iter().position(|(held, _)| held == &key) {
-                    Arc::make_mut(entries)[at].1 = slots;
-                } else if entries.len() < 12 {
-                    if let Some(unique) = Arc::get_mut(entries) {
-                        unique.push((key, slots));
+                // Bound linear scans and checkpoint copies to 64 pairs
+                // (1 KiB for the occurrence index on a 64-bit host).
+                if let RecordSlots::One(slot) = &slots && entries.len() < 64 {
+                    if let Some(at) = entries.iter().position(|(held, _)| held == &key) {
+                        Arc::make_mut(entries)[at].1 = *slot;
+                    } else if let Some(unique) = Arc::get_mut(entries) {
+                        unique.push((key, *slot));
                     } else {
-                        // Reserve the incoming slot before copying a checkpoint.
                         let mut next = Vec::with_capacity(entries.len() + 1);
                         next.extend_from_slice(entries);
-                        next.push((key, slots));
+                        next.push((key, *slot));
                         *entries = Arc::new(next);
                     }
                 } else {
                     let mut index = crate::game_state::PersistentMap::default();
-                    index.extend(entries.iter().cloned());
+                    index.extend(entries.iter().map(|(k,slot)| (k.clone(), RecordSlots::One(*slot))));
                     index.insert(key, slots);
                     *self = Self::Table(index);
                 }
@@ -208,7 +220,7 @@ fn index_slot<K: std::hash::Hash + Eq + Clone>(index: &mut SlotIndex<K>, key: K,
         index.insert(key, RecordSlots::One(slot));
         return;
     };
-    let mut slots = existing.as_slice().to_vec();
+    let mut slots = existing.to_vec();
     let at = slots.partition_point(|&p| p < slot);
     slots.insert(at, slot);
     index.insert(key, RecordSlots::Many(slots.into()));
@@ -216,13 +228,13 @@ fn index_slot<K: std::hash::Hash + Eq + Clone>(index: &mut SlotIndex<K>, key: K,
 
 fn unindex_slot<K: std::hash::Hash + Eq + Clone>(index: &mut SlotIndex<K>, key: K, slot: usize) {
     let Some(existing) = index.get(&key) else { return };
-    if let RecordSlots::One(held) = existing {
+    if let [held] = existing {
         if *held == slot {
             index.remove(&key);
         }
         return;
     }
-    let mut slots = existing.as_slice().to_vec();
+    let mut slots = existing.to_vec();
     slots.retain(|&p| p != slot);
     if slots.is_empty() {
         index.remove(&key);
@@ -335,15 +347,22 @@ impl TurnEventRecords {
         }
         self.occurrences =
             index.into_iter().map(|(key, slots)| (key, RecordSlots::from_vec(slots))).collect();
+        if self.provenances.is_some() {
+            self.reindex_provenances();
+        }
+    }
+
+    fn reindex_provenances(&mut self) {
         let mut index: std::collections::HashMap<ProvNodeId, Vec<usize>> = Default::default();
         for (slot, record) in self.slots.iter().enumerate() {
             if let Some(provenance) = record.as_deref().and_then(record_provenance) {
                 index.entry(provenance).or_default().push(slot);
             }
         }
-        self.provenances =
-            index.into_iter().map(|(key, slots)| (key, RecordSlots::from_vec(slots))).collect();
+        self.provenances = Some(index.into_iter()
+            .map(|(key, slots)| (key, RecordSlots::from_vec(slots))).collect());
     }
+
     /// Drop empty slots once they outnumber records (amortized constant per
     /// removal); every slot index changes, so the occurrence index is rebuilt.
     fn compact_if_sparse(&mut self) {
@@ -357,18 +376,26 @@ impl TurnEventRecords {
     /// Index `record`, now in `slot`, by occurrence and provenance.
     fn index_record(&mut self, record: &TurnEventRecord, slot: usize) {
         index_slot(&mut self.occurrences, record.event.occurrence_key(), slot);
-        if let Some(provenance) = record_provenance(record) {
-            index_slot(&mut self.provenances, provenance, slot);
+        if let Some(index) = &mut self.provenances
+            && let Some(provenance) = record_provenance(record)
+        {
+            index_slot(index, provenance, slot);
         }
     }
     fn unindex_record(&mut self, record: &TurnEventRecord, slot: usize) {
         unindex_slot(&mut self.occurrences, record.event.occurrence_key(), slot);
-        if let Some(provenance) = record_provenance(record) {
-            unindex_slot(&mut self.provenances, provenance, slot);
+        if let Some(index) = &mut self.provenances
+            && let Some(provenance) = record_provenance(record)
+        {
+            unindex_slot(index, provenance, slot);
         }
     }
     /// Slots of the records with one (non-default) provenance, in record order.
-    fn provenance_slots(&self, provenance: ProvNodeId) -> &[usize] {
+    fn provenance_slots(&mut self, provenance: ProvNodeId) -> &[usize] {
+        if self.provenances.is_none() {
+            self.reindex_provenances();
+        }
+        let index = self.provenances.as_ref().expect("initialized above");
         #[cfg(feature = "paranoid-invariants")]
         {
             let scanned: Vec<usize> = self
@@ -382,11 +409,11 @@ impl TurnEventRecords {
                 .collect();
             assert_eq!(
                 scanned.as_slice(),
-                self.provenances.get(&provenance).map_or(&[][..], |p| p.as_slice()),
+                index.get(&provenance).unwrap_or(&[]),
                 "provenance index diverged from the turn's records"
             );
         }
-        self.provenances.get(&provenance).map_or(&[], |slots| slots.as_slice())
+        index.get(&provenance).unwrap_or(&[])
     }
     /// Slots of the records of one occurrence, in record order.
     fn occurrence_slots(&self, key: usize) -> &[usize] {
@@ -403,11 +430,11 @@ impl TurnEventRecords {
                 .collect();
             assert_eq!(
                 scanned.as_slice(),
-                self.occurrences.get(&key).map_or(&[][..], |p| p.as_slice()),
+                self.occurrences.get(&key).unwrap_or(&[]),
                 "occurrence index diverged from the turn's records"
             );
         }
-        self.occurrences.get(&key).map_or(&[], |slots| slots.as_slice())
+        self.occurrences.get(&key).unwrap_or(&[])
     }
     pub(crate) fn contains_occurrence(&self, key: usize) -> bool {
         !self.occurrence_slots(key).is_empty()
@@ -415,12 +442,13 @@ impl TurnEventRecords {
     fn first_occurrence(&self, event: &TriggerEvent) -> Option<usize> {
         self.occurrence_slots(event.occurrence_key()).first().copied()
     }
-    /// Replace the record in `slot`; the spell index is rebuilt only when
-    /// either record is a spell cast.
+    /// Rebuild the spell index only when this slot's contribution changes.
     fn set_record(&mut self, slot: usize, record: Arc<TurnEventRecord>) {
         let previous = self.slot(slot).clone();
-        let touches_cast =
-            record_cast_spell(&previous).is_some() || record_cast_spell(&record).is_some();
+        if Arc::ptr_eq(&previous, &record) {
+            return;
+        }
+        let touches_cast = record_cast_spell(&previous) != record_cast_spell(&record);
         let reindex = previous.event.occurrence_key() != record.event.occurrence_key()
             || record_provenance(&previous) != record_provenance(&record);
         if reindex {
@@ -448,12 +476,15 @@ impl TurnEventRecords {
         self.set_record(slot, record);
         true
     }
-    pub(crate) fn retain_trigger_capture_receipt(
-        &mut self,
-        event: &TriggerEvent,
-    ) -> Option<Arc<TurnEventRecord>> {
-        let slot = self.first_occurrence(event)?;
+    /// Capture only changes proof bits. The occurrence, spell and provenance
+    /// indexes are unchanged, including for duplicate spell observations.
+    fn capture_at(&mut self, slot: usize, event: &TriggerEvent) -> Arc<TurnEventRecord> {
         let previous = self.slot(slot);
+        if (!event.ordinary_triggers_captured() || previous.event.ordinary_triggers_captured())
+            && (!event.delayed_triggers_captured() || previous.event.delayed_triggers_captured())
+        {
+            return previous.clone();
+        }
         let mut observation = previous.event.clone();
         observation.inherit_trigger_capture(event);
         let record = Arc::new(TurnEventRecord {
@@ -461,8 +492,8 @@ impl TurnEventRecords {
             object_snapshot: previous.object_snapshot.clone(),
             source_snapshot: previous.source_snapshot.clone(),
         });
-        self.set_record(slot, record.clone());
-        Some(record)
+        self.slots.set(slot, Some(record.clone()));
+        record
     }
 
     /// Enrich an already ingested occurrence without incrementing its counters
@@ -515,7 +546,7 @@ impl TurnEventRecords {
         self.live = 0;
         self.spells.clear();
         self.occurrences = SlotIndex::Empty;
-        self.provenances = SlotIndex::Empty;
+        self.provenances = None;
     }
     /// Keep the first `len` records.
     pub fn truncate(&mut self, len: usize) {
@@ -583,11 +614,13 @@ impl TurnEventRecords {
     /// `retain(|record| record.event.provenance() != provenance)` for a
     /// non-default provenance, visiting only its slots through the index.
     pub(crate) fn remove_provenance(&mut self, provenance: ProvNodeId) {
+        let live = self.live;
         let slots = self.provenance_slots(provenance);
-        if !slots.is_empty() && slots.len() == self.live {
+        if !slots.is_empty() && slots.len() == live {
             self.clear();
         } else if !slots.is_empty() {
-            self.remove_slots(slots.to_vec());
+            let removed = slots.to_vec();
+            self.remove_slots(removed);
         }
     }
     fn remove_slots(&mut self, removed: Vec<usize>) {
@@ -860,16 +893,37 @@ impl TurnHistory {
             .chain(self.staged_event_records.iter())
     }
 
-    pub(crate) fn retain_trigger_capture_receipt(&mut self, event: &TriggerEvent) -> bool {
-        let committed = self.event_records.retain_trigger_capture_receipt(event);
-        let staged = self
-            .staged_event_records
-            .retain_trigger_capture_receipt(event);
-        let retained = committed.is_some() || staged.is_some();
-        if let Some(record) = committed.or(staged) {
-            self.retain_draw_occurrence(record, false);
+    pub(crate) fn retain_trigger_capture_receipt(
+        &mut self,
+        event: &TriggerEvent,
+        archive: &mut TurnEventRecords,
+    ) -> bool {
+        let committed = self.event_records.first_occurrence(event);
+        let archived = archive.first_occurrence(event);
+        // Only identical immutable records may share the enriched receipt.
+        // Aliases of an occurrence can carry different snapshots or bindings.
+        let shared = committed.zip(archived).is_some_and(|(current, past)| {
+            Arc::ptr_eq(self.event_records.slot(current), archive.slot(past))
+        });
+        let record = committed.map(|slot| self.event_records.capture_at(slot, event));
+        if let Some(slot) = archived {
+            if shared {
+                let updated = record.as_ref().expect("shared committed receipt");
+                if !Arc::ptr_eq(archive.slot(slot), updated) {
+                    archive.slots.set(slot, Some(updated.clone()));
+                }
+            } else {
+                archive.capture_at(slot, event);
+            }
         }
-        retained
+        let staged = self.staged_event_records.first_occurrence(event)
+            .map(|slot| self.staged_event_records.capture_at(slot, event));
+        if let Some(record) = record.or(staged) {
+            self.retain_draw_occurrence(record, false);
+            true
+        } else {
+            archived.is_some()
+        }
     }
 
     /// Compose the immutable collection's receipt enrichment without recounting.
@@ -3605,10 +3659,10 @@ mod tests {
         let mut fork = index.clone();
         index_slot(&mut fork, 1, 0);
         index_slot(&mut fork, 3, 1);
-        assert_eq!(fork.get(&1).unwrap().as_slice(), &[0, 2]);
-        assert_eq!(fork.get(&3).unwrap().as_slice(), &[1]);
+        assert_eq!(fork.get(&1).unwrap(), &[0, 2]);
+        assert_eq!(fork.get(&3).unwrap(), &[1]);
         unindex_slot(&mut fork, 1, 0);
-        assert_eq!(fork.get(&1).unwrap().as_slice(), &[2]);
+        assert_eq!(fork.get(&1).unwrap(), &[2]);
         assert!(index.get(&3).is_none());
         unindex_slot(&mut index, 1, 2);
         assert!(index.get(&1).is_none());
@@ -3627,11 +3681,11 @@ mod tests {
             index_slot(&mut index, slot, slot);
         }
         assert!(index.get(&4).is_none());
-        assert_eq!(index.get(&2).unwrap().as_slice(), &[2, 7]);
+        assert_eq!(index.get(&2).unwrap(), &[2, 7]);
         unindex_slot(&mut index, 2, 2);
-        assert_eq!(index.get(&2).unwrap().as_slice(), &[7]);
-        assert_eq!(checkpoint.get(&4).unwrap().as_slice(), &[4]);
-        assert_eq!(checkpoint.get(&2).unwrap().as_slice(), &[2, 7]);
+        assert_eq!(index.get(&2).unwrap(), &[7]);
+        assert_eq!(checkpoint.get(&4).unwrap(), &[4]);
+        assert_eq!(checkpoint.get(&2).unwrap(), &[2, 7]);
         assert!(checkpoint.get(&8).is_none());
     }
 
@@ -3644,12 +3698,49 @@ mod tests {
         let original = index.clone();
         unindex_slot(&mut index, 23, 1);
         unindex_slot(&mut index, 23, 7);
-        assert_eq!(index.get(&23).unwrap().as_slice(), &[4]);
+        assert_eq!(index.get(&23).unwrap(), &[4]);
         unindex_slot(&mut index, 23, 7);
-        assert_eq!(index.get(&23).unwrap().as_slice(), &[4]);
+        assert_eq!(index.get(&23).unwrap(), &[4]);
         unindex_slot(&mut index, 23, 4);
         assert!(index.is_empty());
-        assert_eq!(original.get(&23).unwrap().as_slice(), &[1, 4, 7]);
+        assert_eq!(original.get(&23).unwrap(), &[1, 4, 7]);
+    }
+
+    #[test]
+    fn capture_shares_only_identical_receipts_and_preserves_checkpoint() {
+        let mut game = GameState::new(vec!["Alice".into()], 20);
+        let alice = PlayerId::from_index(0);
+        let card = CardDefinitionBuilder::new(CardId::new(), "Spell")
+            .card_types(vec![CardType::Sorcery])
+            .build();
+        let spell = game.create_object_from_definition(&card, alice, Zone::Stack);
+        let mut event = cast_event(&game, spell, alice);
+        let mut history = TurnHistory::default();
+        history.record_event(&event, None, None);
+        let mut archive = history.event_records.clone();
+        let original = archive.clone();
+
+        event.mark_ordinary_triggers_captured();
+        assert!(history.retain_trigger_capture_receipt(&event, &mut archive));
+        let current = history.event_records.slot(0).clone();
+        assert!(Arc::ptr_eq(&current, archive.slot(0)));
+        assert!(current.event.ordinary_triggers_captured());
+        assert!(!original[0].event.ordinary_triggers_captured());
+        assert!(history.retain_trigger_capture_receipt(&event, &mut archive));
+        assert!(Arc::ptr_eq(&current, archive.slot(0)));
+        assert!(Arc::ptr_eq(&current, history.event_records.slot(0)));
+
+        // Same occurrence, different accumulated proof in the archive.
+        let mut archive = original.clone();
+        let mut delayed = original[0].event.clone();
+        delayed.mark_delayed_triggers_captured();
+        assert!(history.retain_trigger_capture_receipt(&delayed, &mut archive));
+        assert!(history.event_records[0].event.triggers_captured());
+        assert!(!archive[0].event.ordinary_triggers_captured());
+        assert!(archive[0].event.delayed_triggers_captured());
+        assert!(!original[0].event.delayed_triggers_captured());
+        assert_eq!(archive.cast_spells().len(), 1);
+        assert_eq!(archive.cast_spells()[0], spell);
     }
 
     #[test]
@@ -3704,6 +3795,14 @@ mod tests {
         assert_eq!(mark, None);
         assert_eq!(history.simultaneous_batch_start, Some(130));
         assert_eq!(branch.simultaneous_batch_start, None);
+        assert!(history.event_records.provenances.is_none());
+        let mut speculative = history.event_records.clone();
+        let removed = speculative[10].event.provenance();
+        speculative.remove_provenance(removed);
+        assert_eq!(speculative.len(), 129);
+        assert!(speculative.iter().all(|record| record.event.provenance() != removed));
+        assert!(history.event_records.provenances.is_none());
+        assert_eq!(history.event_records[10].event.provenance(), removed);
         let staged_id = provenance.alloc_root_event(EventKind::LifeLoss);
         let staged =
             TriggerEvent::new_with_provenance(LifeLossEvent::from_effect(alice, 2), staged_id);

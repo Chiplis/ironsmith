@@ -3206,10 +3206,25 @@ fn printed_abilities_include_static(object: &Object) -> bool {
     })
 }
 
-fn shared_printed_abilities_include_static(
+pub(crate) fn shared_printed_abilities_include_static(
     object: &Object,
     game: &crate::game_state::GameState,
 ) -> bool {
+    // A basic land can acquire mana activations, but those are never
+    // statics. Keep the full materialization for extra text, level grants,
+    // intrinsic starting counters and static color variants.
+    if object.temporary_static_ability_grants.is_empty()
+        && object.aura_attach_filter.is_none()
+        && object.split_combined_active().is_none()
+        && !object.subtypes.contains(&Subtype::Saga)
+        && !object.card_types.contains(&CardType::Planeswalker)
+        && !object.card_types.contains(&CardType::Battle)
+        && !object.abilities.iter().any(|ability| matches!(ability.kind, AbilityKind::Static(_)))
+    {
+        #[cfg(feature = "paranoid-invariants")]
+        assert!(!printed_abilities_include_static(object));
+        return false;
+    }
     let address = object as *const Object;
     let held = OBJECT_PRINTED_STATIC.with(|memo| {
         memo.borrow()
@@ -4075,6 +4090,63 @@ pub(crate) fn calculate_effect_free_direct(
         &[],
         battlefield,
         commanders,
+        game,
+        DependencySortMode::Baseline,
+        true,
+    )
+}
+
+/// CR 611.2c. These instructions cannot change another instruction's
+/// targets, source, activation or values. Pass the entire list through the
+/// ordinary layer sorter, including when two instructions share a recipient.
+/// Exclude multi-part effects whose earlier layers can start a group.
+pub(crate) fn independent_layers(effects: &[ContinuousEffect]) -> bool {
+    !effects.is_empty() && effects.iter().all(|effect| isolated_target(effect).is_some())
+}
+
+fn isolated_target(effect: &ContinuousEffect) -> Option<ObjectId> {
+    let EffectSourceType::Resolution { locked_targets } = &effect.source_type else {
+        return None;
+    };
+    let [id] = locked_targets.as_slice() else {
+        return None;
+    };
+    if effect.group.is_some()
+        || effect.linked_exile_self_grant_owner.is_some()
+        || effect.condition.is_some()
+        || effect.originating_static_ability.is_some()
+        || effect.originating_ability.is_some()
+        || effect.live_copy_source.is_some()
+        || effect.has_source_controller_context()
+        || !matches!(effect.duration, Until::EndOfTurn | Until::Forever)
+        || !matches!(effect.applies_to, EffectTarget::Specific(target) if target == *id)
+            && !matches!(effect.applies_to, EffectTarget::AllPermanents)
+    {
+        return None;
+    }
+    match &effect.modification {
+        Modification::AddAbility(ability) if ability.activity_is_constant() => Some(*id),
+        Modification::ModifyPowerToughness { .. } => Some(*id),
+        _ => None,
+    }
+}
+
+/// Same layers, counters, timestamps and ability origins as a board
+/// calculation, evaluated only for the independent recipient.
+pub(crate) fn calculate_isolated_recipient(
+    object: &Object,
+    effects: &[ContinuousEffect],
+    game: &crate::game_state::GameState,
+) -> CalculatedCharacteristics {
+    debug_assert!(independent_layers(effects));
+    debug_assert!(effects.iter().any(|effect| isolated_target(effect) == Some(object.id)));
+    crate::perf::work(crate::perf::Work::SingleCharacteristic);
+    calculate_with_layers_direct_internal(
+        object,
+        game.objects_map(),
+        effects,
+        &game.battlefield,
+        game.commander_objects(),
         game,
         DependencySortMode::Baseline,
         true,

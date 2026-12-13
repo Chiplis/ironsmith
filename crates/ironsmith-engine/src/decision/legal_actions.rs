@@ -1943,6 +1943,19 @@ fn add_battlefield_actions(
         if !requested_action_source(perm_id) {
             continue;
         }
+        // A complete simple menu already validated these slots against
+        // this view. Preserve their published order and avoid a second
+        // object/ability lookup. Partial menus use the full checks below.
+        let mana = simple_mana_analysis.mana_ability_indices_for(perm_id);
+        if !mana.is_empty() && mana == simple_mana_analysis.activatable_indices_for(perm_id)
+            && simple_mana_analysis.activated_ability_indices_for(perm_id).is_empty()
+        {
+            actions.extend(mana.iter().map(|&ability_index| LegalAction::ActivateManaAbility {
+                source: perm_id,
+                ability_index,
+            }));
+            continue;
+        }
         if let Some(perm) = game.object(perm_id) {
             let cached_abilities = view.abilities_rc(perm_id);
             let abilities = cached_abilities.as_deref().unwrap_or(&perm.abilities);
@@ -2171,20 +2184,30 @@ pub(crate) fn with_complete_legality_query<T>(
     game: &GameState,
     compute: impl FnOnce(&GameState) -> Result<T, crate::effects::ExecutionError>,
 ) -> Result<T, crate::effects::ExecutionError> {
-    let mut checked = game
-        .continuous_query_snapshot()
-        .map_err(crate::effects::ExecutionError::ContinuousDiscovery)?;
+    use std::borrow::Cow;
+    let mut checked = if game.can_lend_legality_root() && super::mana::can_lend_checked_root(game) {
+        game.continuous_query_view()
+    } else {
+        game.continuous_query_snapshot().map(Cow::Owned)
+    }
+    .map_err(crate::effects::ExecutionError::ContinuousDiscovery)?;
     // Legality is a read-only query, including when entered during an actual
     // payment. Its simulated token work must not consume the real operation's
     // allowance. The owned latch retains failures discarded by boolean cost
     // predicates until this Result-bearing boundary can surface them.
     let scope =
         crate::effects::tokens::resources::TokenQueryScope::new(game.token_creation_limits());
-    checked.bind_token_query_meter(scope.meter());
+    let borrowed = match &mut checked {
+        Cow::Borrowed(_) => Some(game.lend_legality_root(scope.meter())),
+        Cow::Owned(snapshot) => {
+            snapshot.bind_token_query_meter(scope.meter());
+            None
+        }
+    };
     let result = super::mana::with_checked_query(game, &checked, || compute(&checked));
-    if let Some(error) =
-        super::mana::analysis_failure().or_else(|| checked.token_resource_failure())
-    {
+    let failure = super::mana::analysis_failure().or_else(|| checked.token_resource_failure());
+    drop(borrowed);
+    if let Some(error) = failure {
         game.record_token_resource_failure(&error);
         return Err(error);
     }
@@ -2286,7 +2309,7 @@ fn compute_legal_actions_checked(
     // intrinsic abilities, including split cards. All copied Rooms,
     // face-down cards and partial queries retain the full scan.
     let summary = game.effect_free_gate_open()
-        .then(|| view.unmodified_ability_summary()).flatten();
+        .then(|| view.ability_scan_summary()).flatten();
     let scan_specials = summary.is_none_or(|s| s.battlefield_special_action);
     let controlled_battlefield = scan_specials.then(|| {
         let mut ids = collect_controlled_battlefield(game, player);

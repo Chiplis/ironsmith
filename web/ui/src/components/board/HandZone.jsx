@@ -1863,6 +1863,7 @@ export default function HandZone({
             bumpDirection={bumpDir}
             handCircuitMode="full"
             suppressTooltip={isMobileFan}
+            isDragging={isDragSource}
             isHovered={isHovered}
             isInspected={isInspected}
             onClick={isPlayable ? undefined : (event) => handleCardClick(event, card)}
@@ -1925,6 +1926,7 @@ export default function HandZone({
           pseudoHandZone={extra.fromZone}
           handCircuitMode="full"
           suppressTooltip={isMobileFan}
+          isDragging={isDragSource}
           isHovered={isHovered}
           isInspected={isInspected}
           onClick={isPlayable ? undefined : (event) => handleCardClick(event, card)}
@@ -2021,6 +2023,7 @@ export default function HandZone({
               isNew={isNew}
               handCircuitMode={isExpanded ? "full" : "top"}
               suppressTooltip={isMobileFan}
+              isDragging={isDragSource && isPrimaryCycle}
               isHovered={isHovered}
               isInspected={isInspected}
               onClick={isPlayable ? undefined : (e) => handleCardClick(e, card)}
@@ -2099,6 +2102,7 @@ export default function HandZone({
             isNew={isPrimaryCycle}
             handCircuitMode={isExpanded ? "full" : "top"}
             suppressTooltip={isMobileFan}
+            isDragging={isDragSource && isPrimaryCycle}
             isHovered={isHovered}
             isInspected={isInspected}
             onClick={isPlayable ? undefined : (e) => handleCardClick(e, card)}

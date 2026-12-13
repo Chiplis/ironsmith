@@ -109,7 +109,10 @@ export default function SelectObjectsDecision({
   const submitRangeLabel = allowPartialCompletion
     ? `0-${max}`
     : (min === max ? min : `${min}-${max}`);
-  const submitLabel = t("decision.submit", { progress: `${selected.length}/${submitRangeLabel}` });
+  const optionalSingle = decision.choice_step?.text && min === 0 && max === 1;
+  const submitLabel = optionalSingle && canSubmit
+    ? t(selected.length === 0 ? "decision.chooseNone" : "decision.submitPlain")
+    : t("decision.submit", { progress: `${selected.length}/${submitRangeLabel}` });
   const handleSubmit = useCallback(() => {
     dispatch(
       { type: "select_objects", object_ids: selectedIds },

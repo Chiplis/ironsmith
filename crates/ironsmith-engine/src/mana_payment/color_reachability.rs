@@ -59,6 +59,57 @@ fn production(game: &GameState, controller: crate::ids::PlayerId,
     Some(())
 }
 
+/// The negative bounds inspect only functioning activations and mana
+/// triggers. A journal-backed absence proof lets both skip the other
+/// zones. The layer index includes every battlefield object, even staged
+/// permanents outside the battlefield sequence. These set and matching
+/// proofs are order independent and never enumerate actions.
+pub(super) fn bound_sources<'a>(
+    game: &'a GameState,
+    view: &DerivedGameView<'_>,
+) -> impl Iterator<Item = &'a std::sync::Arc<crate::object::Object>> + use<'a> {
+    let battlefield_only = game.effect_free_gate_open()
+        && std::ptr::eq(game, view.game_state())
+        && view
+            .ability_scan_summary()
+            .is_some_and(|summary| !summary.off_board_activation && !summary.off_board_trigger);
+    #[cfg(feature = "paranoid-invariants")]
+    if battlefield_only {
+        for object in game
+            .objects_map()
+            .values()
+            .filter(|o| o.zone != Zone::Battlefield)
+        {
+            let abilities = view.abilities_rc(object.id).expect("off-board abilities");
+            assert!(
+                !abilities.iter().any(|ability| {
+                    ability.functions_in(&object.zone)
+                        && matches!(
+                            ability.kind,
+                            AbilityKind::Activated(_) | AbilityKind::Triggered(_)
+                        )
+                }),
+                "off-board payment source omitted: {:?}",
+                object.id
+            );
+        }
+    }
+    let indexed = battlefield_only.then(|| game.non_inert_object_ids(&[]));
+    let mut all = game.objects_map().values();
+    let mut next = 0;
+    std::iter::from_fn(move || {
+        let Some(ids) = &indexed else { return all.next() };
+        loop {
+            let id = ids.get(next)?;
+            next += 1;
+            let object = &game.objects_map()[id];
+            if object.zone == Zone::Battlefield {
+                return Some(object);
+            }
+        }
+    })
+}
+
 pub(super) fn stable_characteristics(game: &GameState, view: &DerivedGameView<'_>) -> bool {
     // Explicit object targets and fixed scalar modifications cannot change from
     // paying mana, tapping, or recording a chosen color. Unknown descriptors are
@@ -76,13 +127,35 @@ pub(super) fn stable_characteristics(game: &GameState, view: &DerivedGameView<'_
                 _ => false,
             }
     }) { return false; }
-    game.objects_map().values().all(|object| {
+    let stable = |object: &crate::object::Object| {
         let Some(abilities) = view.abilities_rc(object.id) else { return false; };
         object.abilities.iter().chain(abilities.iter()).all(|ability| {
             !ability.functions_in(&object.zone) || !matches!(&ability.kind,
                 AbilityKind::Static(ability) if ability.may_generate_continuous_effects())
         })
-    })
+    };
+    // Without layers, the replacement index covers every object with
+    // functioning static text, even when it generates no replacement.
+    // It includes optional text, counters, split faces and temporary grants.
+    if view.effects().is_empty()
+        && std::ptr::eq(game, view.game_state())
+        && view.answers_as_the_game_alone()
+        && game.effect_free_gate_open()
+        && crate::continuous::characteristic_memo_context(game).is_none()
+    {
+        // The proof checks raw text too. A printed emitter could have
+        // disappeared during materialization (e.g. a color variant).
+        if game.board_static_summary().may_emit {
+            return game.objects_map().values().all(|object| stable(object));
+        }
+        let eligible = game.replacement_source_ids(&[]);
+        let result = eligible.iter().all(|&id| game.object(id).is_some_and(stable));
+        #[cfg(feature = "paranoid-invariants")]
+        assert_eq!(result, game.objects_map().values().all(|object| stable(object)),
+            "mana closure lost a static source");
+        return result;
+    }
+    game.objects_map().values().all(|object| stable(object))
 }
 
 // A reduction bound to an inactive/non-mana ability of its own source cannot
@@ -131,7 +204,7 @@ fn reachable_colors(game: &GameState, request: &ManaPaymentRequest,
     // Scan every active ability, rather than only currently affordable ones:
     // another activation may fund an input cost. Other recipients and untapped
     // requirements are ignored to enlarge, never shrink, the reachable set.
-    for object in game.objects_map().values() {
+    for object in bound_sources(game, view) {
         let abilities = view.abilities_rc(object.id)?;
         for ability in abilities.iter().filter(|ability| ability.functions_in(&object.zone)) {
             match &ability.kind {
@@ -202,6 +275,59 @@ pub(super) fn rules_out_payment(game: &GameState, request: &ManaPaymentRequest,
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn payment_bounds_follow_functional_zones_across_forks() {
+        use crate::{costs::PaymentReason, ids::PlayerId, mana::ManaCost};
+        let mut game = crate::tests::test_helpers::setup_two_player_game();
+        let alice = PlayerId::from_index(0);
+        let definition =
+            crate::cards::CardDefinitionBuilder::new(crate::ids::CardId::new(), "Mana card")
+                .card_types(vec![crate::types::CardType::Creature])
+                .power_toughness(crate::card::PowerToughness::fixed(1, 1))
+                .with_ability(crate::Ability::mana(
+                    crate::TotalCost::free(),
+                    vec![ManaSymbol::Blue],
+                ))
+                .build();
+        let source = game.create_object_from_definition(&definition, alice, Zone::Hand);
+        game.refresh_continuous_state().unwrap();
+        let request = ManaPaymentRequest::new(
+            alice,
+            source,
+            PaymentReason::CastSpell,
+            ManaCost::from_pips(vec![vec![ManaSymbol::Blue]]),
+        );
+        let check = |game: &GameState, active: bool| {
+            let view = DerivedGameView::new(game);
+            assert_eq!(
+                bound_sources(game, &view).any(|object| object.id == source),
+                active
+            );
+            assert_eq!(rules_out_payment(game, &request, &view), !active);
+            assert_eq!(
+                super::super::tally_bound::rules_out_payment(game, &request, &view),
+                !active
+            );
+        };
+        check(&game, false);
+        let mut branch = game.clone();
+        branch.object_mut(source).unwrap().abilities_mut()[0].functional_zones = vec![Zone::Hand];
+        branch.refresh_continuous_state().unwrap();
+        check(&branch, true);
+        check(&game, false);
+        branch.object_mut(source).unwrap().abilities_mut()[0].functional_zones =
+            vec![Zone::Battlefield];
+        branch.refresh_continuous_state().unwrap();
+        check(&branch, false);
+
+        // Zone membership can change before insertion into battlefield order.
+        branch.object_mut(source).unwrap().zone = Zone::Battlefield;
+        assert!(!branch.battlefield.contains(&source));
+        let view = DerivedGameView::new(&branch);
+        assert!(bound_sources(&branch, &view).any(|object| object.id == source));
+        check(&game, false);
+    }
 
     #[test]
     fn source_scoped_inactive_cost_modifier_does_not_block_color_proof() {

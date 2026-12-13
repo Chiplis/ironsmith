@@ -111,10 +111,10 @@ impl ManaCost {
     /// provenance from their already-expanded generic pips.
     pub fn combined_with(&self, other: &Self) -> Self {
         let scoped_waterbend = self.has_waterbend_obligation() || other.has_waterbend_obligation();
-        let mut pips = if scoped_waterbend { self.pips_with_bound_x_expanded() } else { self.pips.clone() };
-        pips.extend(if scoped_waterbend { other.pips_with_bound_x_expanded() } else { other.pips.clone() });
+        let mut pips = if scoped_waterbend { self.pips_with_bound_x_expanded() } else { self.0.pips.clone() };
+        pips.extend(if scoped_waterbend { other.pips_with_bound_x_expanded() } else { other.0.pips.clone() });
         let mut result = Self::from_pips(pips);
-        result.priced_from_x = self.contains_x_in_total_cost() || other.contains_x_in_total_cost();
+        result.make_mut().priced_from_x = self.contains_x_in_total_cost() || other.contains_x_in_total_cost();
         for rule in self
             .spending_restrictions()
             .iter()
@@ -124,11 +124,11 @@ impl ManaCost {
         }
         if result.has_x_spending_restriction() {
             let scope = |cost: &Self| {
-                cost.x_payment_scope
+                cost.0.x_payment_scope
                     .clone()
                     .unwrap_or_else(|| XPaymentScope {
                         symbols: cost.x_pip_count() as u32,
-                        announced_x: cost.waterbend_payment_scope.as_ref().and_then(|scope| scope.x_pip_binding),
+                        announced_x: cost.0.waterbend_payment_scope.as_ref().and_then(|scope| scope.x_pip_binding),
                         ordinary_generic: cost.generic_mana_total(),
                         prepaid_generic: Vec::new(),
                         required: None,
@@ -176,11 +176,11 @@ impl ManaCost {
                 }
                 (None, None) => None,
             };
-            result.x_payment_scope = Some(left);
+            result.make_mut().x_payment_scope = Some(left);
         }
         result.combine_waterbend_from(self, other);
-        result.required_actual_payment =
-            match (self.required_actual_payment, other.required_actual_payment) {
+        result.make_mut().required_actual_payment =
+            match (self.0.required_actual_payment, other.0.required_actual_payment) {
                 (Some(a), Some(b)) => Some(ActualManaAllocation(std::array::from_fn(|index| {
                     a.0[index].saturating_add(b.0[index])
                 }))),
@@ -191,19 +191,25 @@ impl ManaCost {
 
     /// Rendering an ability's body separately from its typed cost rider.
     pub fn without_x_spending_restrictions(mut self) -> Self {
-        self.spending_restrictions
+        if self.0.x_payment_scope.is_none() && !self.has_x_spending_restriction() {
+            return self;
+        }
+        let data = self.make_mut();
+        data.spending_restrictions
             .retain(|rule| !matches!(rule, ManaSpendingRestriction::OnX { .. }));
-        self.x_payment_scope = None;
+        data.x_payment_scope = None;
         self
     }
     pub fn required_actual_payment(&self) -> Option<ActualManaAllocation> {
-        self.required_actual_payment
+        self.0.required_actual_payment
     }
     pub fn with_required_actual_payment(
         mut self,
         allocation: Option<ActualManaAllocation>,
     ) -> Self {
-        self.required_actual_payment = allocation;
+        if self.0.required_actual_payment != allocation {
+            self.make_mut().required_actual_payment = allocation;
+        }
         self
     }
     /// Assist's own price is generic. Whole-transaction producer conditions
@@ -218,44 +224,69 @@ impl ManaCost {
         self
     }
     pub fn x_payment_scope(&self) -> Option<&XPaymentScope> {
-        self.x_payment_scope.as_ref()
+        self.0.x_payment_scope.as_ref()
     }
     pub fn has_x_spending_restriction(&self) -> bool {
-        self.spending_restrictions
+        self.0.spending_restrictions
             .iter()
             .any(|rule| matches!(rule, ManaSpendingRestriction::OnX { .. }))
     }
     /// Bind before expanding X or reducing its generic price. Rebinding an
     /// already priced cost is deliberately not performed by a request's X=0.
     pub fn bind_x_payment(mut self, x: u32) -> Self {
-        if let Some(scope) = self.waterbend_payment_scope.as_mut() {
-            for obligation in &mut scope.obligations { obligation.announced_x = Some(x); }
-            scope.capacity.bind(x);
-            if let Some(capacity) = scope.native_capacity.as_mut() { capacity.bind(x); }
-            if self.pips.iter().any(|pip| pip.contains(&ManaSymbol::X)) { scope.x_pip_binding = Some(x); }
+        if self.0.x_payment_scope.is_none() && self.0.waterbend_payment_scope.is_none() {
+            return self;
         }
-        if let Some(scope) = self.x_payment_scope.as_mut() {
+        let data = self.make_mut();
+        if let Some(scope) = data.waterbend_payment_scope.as_mut() {
+            for obligation in &mut scope.obligations {
+                obligation.announced_x = Some(x);
+            }
+            scope.capacity.bind(x);
+            if let Some(capacity) = scope.native_capacity.as_mut() {
+                capacity.bind(x);
+            }
+            if data.pips.iter().any(|pip| pip.contains(&ManaSymbol::X)) {
+                scope.x_pip_binding = Some(x);
+            }
+        }
+        if let Some(scope) = data.x_payment_scope.as_mut() {
             scope.announced_x = Some(x);
         }
         self
     }
     pub fn bind_x_payment_if_unbound(mut self, x: u32) -> Self {
-        if let Some(scope) = self.x_payment_scope.as_mut() { scope.announced_x.get_or_insert(x); }
-        if let Some(scope) = self.waterbend_payment_scope.as_mut() {
-            for obligation in &mut scope.obligations { obligation.announced_x.get_or_insert(x); }
+        if self.0.x_payment_scope.is_none() && self.0.waterbend_payment_scope.is_none() {
+            return self;
+        }
+        let data = self.make_mut();
+        if let Some(scope) = data.x_payment_scope.as_mut() {
+            scope.announced_x.get_or_insert(x);
+        }
+        if let Some(scope) = data.waterbend_payment_scope.as_mut() {
+            for obligation in &mut scope.obligations {
+                obligation.announced_x.get_or_insert(x);
+            }
             scope.capacity.bind_if_unbound(x);
-            if let Some(capacity) = scope.native_capacity.as_mut() { capacity.bind_if_unbound(x); }
-            if self.pips.iter().any(|pip| pip.contains(&ManaSymbol::X)) { scope.x_pip_binding.get_or_insert(x); }
+            if let Some(capacity) = scope.native_capacity.as_mut() {
+                capacity.bind_if_unbound(x);
+            }
+            if data.pips.iter().any(|pip| pip.contains(&ManaSymbol::X)) {
+                scope.x_pip_binding.get_or_insert(x);
+            }
         }
         self
     }
+
     pub fn required_x_allocation(&self) -> Option<XManaAllocation> {
-        self.x_payment_scope
+        self.0.x_payment_scope
             .as_ref()
             .and_then(|scope| scope.required)
     }
     pub fn with_required_x_allocation(mut self, required: Option<XManaAllocation>) -> Self {
-        if let Some(scope) = self.x_payment_scope.as_mut() {
+        if self.0.x_payment_scope.is_some()
+            && let Some(scope) = self.make_mut().x_payment_scope.as_mut()
+        {
             scope.required = required;
         }
         self
@@ -264,13 +295,15 @@ impl ManaCost {
     /// that payment as a generic reduction. All units supplied here must be
     /// receipts of the helper's actual successful payment.
     pub fn with_prepaid_generic(mut self, actual: Vec<ManaSymbol>) -> Self {
-        if let Some(scope) = self.x_payment_scope.as_mut() {
+        if self.0.x_payment_scope.is_some()
+            && let Some(scope) = self.make_mut().x_payment_scope.as_mut()
+        {
             scope.prepaid_generic = actual;
         }
         self
     }
     pub fn x_payment_is_bound(&self) -> bool {
-        self.x_payment_scope
+        self.0.x_payment_scope
             .as_ref()
             .is_none_or(|scope| scope.announced_x.is_some())
     }
@@ -285,7 +318,7 @@ impl ManaCost {
         remaining: usize,
         x: u32,
     ) -> bool {
-        let Some(scope) = self.x_payment_scope.as_ref() else {
+        let Some(scope) = self.0.x_payment_scope.as_ref() else {
             return !self.has_x_spending_restriction();
         };
         let total = paid
@@ -345,7 +378,7 @@ impl ManaCost {
         actual_generic: &[ManaSymbol],
         x: u32,
     ) -> Option<Option<XManaAllocation>> {
-        let Some(scope) = &self.x_payment_scope else {
+        let Some(scope) = &self.0.x_payment_scope else {
             return (!self.has_x_spending_restriction()).then_some(None);
         };
         if scope.incompatible {
@@ -353,7 +386,7 @@ impl ManaCost {
         }
         let mut allowed = Color::ALL.into_iter().collect::<ColorSet>();
         let mut per_color = u32::MAX;
-        for rule in &self.spending_restrictions {
+        for rule in &self.0.spending_restrictions {
             if let ManaSpendingRestriction::OnX {
                 colors,
                 maximum_per_color,

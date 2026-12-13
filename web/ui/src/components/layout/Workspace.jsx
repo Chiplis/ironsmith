@@ -1,10 +1,12 @@
 import useGameSounds from "@/hooks/useGameSounds";
 import useUiText from "@/i18n/useUiText";
 import { zoneHasLegalTargets } from "@/lib/zone-piles";
+import { createFrameStore } from "@/lib/frame-store";
 import { createCardVisualSnapshotCache } from "@/lib/card-visual-snapshot";
 import { objectExistsInState } from "@/lib/inspector-selection";
 import { startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useGame } from "@/context/GameContext";
+import { useStackCast } from "@/context/StackCastContext";
 import { useCombatArrows } from "@/context/useCombatArrows";
 import { useDragActions, useDragSession, usePlacementActions } from "@/context/DragContext";
 import { useHoverActions, useHoveredObjectId } from "@/context/HoverContext";
@@ -48,6 +50,7 @@ import {
   dropTargetCandidateFromElements,
   legalTargetForDropCandidates,
   castIntentSourcePoint,
+  castMayNeedTargets,
   plainRect,
   pointIsOutsideRect,
   shouldBeginTargetCastIntent,
@@ -752,6 +755,7 @@ export default function Workspace({
   const [pinnedInspectorObjectId, setPinnedInspectorObjectId] = useState(null);
   const [suppressFallbackInspector, setSuppressFallbackInspector] = useState(false);
   const [handActionMenu, setHandActionMenu] = useState(null);
+  const { setHandAim } = useStackCast();
   const [pendingCastTargetDrop, setPendingCastTargetDrop] = useState(null);
   const [zoneActivityByPlayer, setZoneActivityByPlayer] = useState({});
   const [transientInspectorPreviews, setTransientInspectorPreviews] = useState([]);
@@ -1477,7 +1481,9 @@ export default function Workspace({
       card
       && (liveAction.kind === "cast_spell" || liveAction.kind === "play_land")
     ) {
-      finishRelease = settleHeldCard(card.id, liveAction.kind === "play_land" && graphicsQuality !== "off");
+      if (!castMayNeedTargets(liveAction)) {
+        finishRelease = settleHeldCard(card.id, liveAction.kind === "play_land" && graphicsQuality !== "off");
+      }
       if (placementSlot && !placementSlot.automatic) commitPlacementSlot(card, placementSlot);
     }
 
@@ -1668,6 +1674,7 @@ export default function Workspace({
           target,
           submitIfComplete: true,
           fromHandDrag: true,
+          point: { x: pendingCastTargetDrop.x, y: pendingCastTargetDrop.y },
         },
       }));
     });
@@ -1684,6 +1691,16 @@ export default function Workspace({
       noteCastRelease(ds.cardName, e.clientX, e.clientY);
       const el = document.elementFromPoint(e.clientX, e.clientY);
       if (ds.castIntent) {
+        if (ds.actions.length === 1 && (decision?.kind === "targets" || decision?.kind === "priority")) {
+          setHandAim({
+            decision,
+            objectId: ds.objectId,
+            stableId: ds.card?.stable_id ?? ds.objectId,
+            sourcePoint: ds.castIntent.sourcePoint,
+            motion: createFrameStore(),
+            point: { x: e.clientX, y: e.clientY },
+          });
+        }
         const candidate = dropTargetCandidateAtPoint(e.clientX, e.clientY);
         const targetDecision = state?.decision?.kind === "targets"
           ? state.decision
@@ -1777,7 +1794,7 @@ export default function Workspace({
         if (!Number.isFinite(dx) || !Number.isFinite(dy) || ((dx * dx) + (dy * dy)) < SINGLE_ACTION_AUTO_DROP_MIN_DISTANCE_SQ) {
           return;
         }
-        window.__castParticles?.(e.clientX, e.clientY, ds.glowKind || "spell");
+        if (!castMayNeedTargets(onlyAction)) window.__castParticles?.(e.clientX, e.clientY, ds.glowKind || "spell");
         triggerPriorityCardAction(onlyAction, ds.card, placementSlot);
         return;
       }
@@ -1792,7 +1809,7 @@ export default function Workspace({
           return;
         }
         if (liveActions.length === 1) {
-          window.__castParticles?.(e.clientX, e.clientY, ds.glowKind || "spell");
+          if (!castMayNeedTargets(liveActions[0])) window.__castParticles?.(e.clientX, e.clientY, ds.glowKind || "spell");
           triggerPriorityCardAction(liveActions[0], ds.card, placementSlot);
           clearHover();
           return;
@@ -1853,7 +1870,9 @@ export default function Workspace({
     };
   }, [
     clearHover,
+    decision,
     endDrag,
+    setHandAim,
     nonDesktopViewport,
     requestHandCardAction,
     resumeDrag,

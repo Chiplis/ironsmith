@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useStackCast } from "@/context/StackCastContext";
 import { useCombatArrows } from "@/context/useCombatArrows";
 import { cancelMotion } from "@/lib/motion/anime";
 import { animateEffect as animate } from "@/lib/motion/native-effects";
@@ -235,7 +236,11 @@ export default function ArrowOverlay() {
   const pathRefs = useRef(new Map());
   const pathAnimationsRef = useRef(new Map());
   const animatedKeysRef = useRef(new Set());
-  const overlayActive = arrows.length > 0 || !!dragArrow;
+  // DragOverlay keeps the hand arrow mounted while the target decision
+  // drives its tip. Only draw a second live path for ordinary decisions.
+  const { handAim } = useStackCast();
+  const showLive = Boolean(dragArrow && !handAim);
+  const overlayActive = arrows.length > 0 || showLive;
   const paths = arrows.map((arrow) => ({ ...arrow, d: "", color: arrow.color || "#ff3b30" }));
   const pathKeys = useMemo(() => arrows.map((arrow) => arrow.key), [arrows]);
 
@@ -312,7 +317,7 @@ export default function ArrowOverlay() {
     };
   }, [pathKeys]);
 
-  const dragPath = dragArrow ? { d: "", color: dragArrow.color || "#ff3b30" } : null;
+  const dragPath = showLive ? { d: "", color: dragArrow.color || "#ff3b30" } : null;
 
   if (paths.length === 0 && !dragPath) return null;
 

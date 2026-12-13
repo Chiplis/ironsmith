@@ -3190,6 +3190,7 @@ export default function BattlefieldRow({
             isPlayable={isInteractable}
             hasAvailableAction={isActivatable || isCombatCandidate}
             glowKind={appliedGlowKind}
+            isDragging={isBattlefieldMoveSource && !isLayoutHold}
             isHovered={isCombatHoverTarget || isActionLinkedHover || isPaymentOptionHover}
             isNew={isNew}
             isBumped={isBumped}

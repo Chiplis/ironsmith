@@ -244,6 +244,31 @@ fn describe_choose_from_filter(
 ) -> String {
     let cards = !zones.is_empty()
         && zones.iter().all(|zone| !matches!(zone, Zone::Battlefield | Zone::Stack));
+    let noun = if !filter.any_of.is_empty()
+        && filter.card_types.is_empty()
+        && filter.subtypes.is_empty()
+        && filter.excluded_card_types.is_empty()
+        && filter.any_of.iter().all(|branch| {
+            !branch.card_types.is_empty() || !branch.subtypes.is_empty()
+        })
+    {
+        filter.any_of.iter()
+            .map(|branch| choice_noun(branch, cards, max))
+            .collect::<Vec<_>>().join(" or ")
+    } else {
+        choice_noun(filter, cards, max)
+    };
+    let count = if min == max {
+        format!("exactly {max}")
+    } else if min == 0 {
+        format!("up to {max}")
+    } else {
+        format!("between {min} and {max}")
+    };
+    capitalize_first(&format!("{verb} {count} {noun}"))
+}
+
+fn choice_noun(filter: &ObjectFilter, cards: bool, max: usize) -> String {
     let type_word = if filter.card_types.is_empty() {
         match (cards, max == 1) {
             (true, true) => "card",
@@ -266,18 +291,10 @@ fn describe_choose_from_filter(
         parts.push(format!("non{}", card_type.name()));
     }
     for subtype in &filter.subtypes {
-        parts.push(format!("{subtype:?}"));
+        parts.push(subtype.display_name());
     }
     parts.push(type_word);
-    let noun = parts.join(" ");
-    let count = if min == max {
-        format!("exactly {max}")
-    } else if min == 0 {
-        format!("up to {max}")
-    } else {
-        format!("between {min} and {max}")
-    };
-    capitalize_first(&format!("{verb} {count} {noun}"))
+    parts.join(" ")
 }
 
 fn capitalize_first(s: &str) -> String {
@@ -892,6 +909,40 @@ fn compute_choice_bounds(count: ChoiceCount, candidate_count: usize) -> (usize, 
     let min = count.min.min(candidate_count);
     let max = count.max.unwrap_or(candidate_count).min(candidate_count);
     (min, max)
+}
+
+/// Count only candidates the chooser can already see. Never inspect a future
+/// search, or infer a forced answer from a peer's view of a private pool.
+pub(crate) fn known_choice_size(
+    effect: &ChooseObjectsEffect,
+    game: &GameState,
+    ctx: &ExecutionContext,
+) -> Option<usize> {
+    if effect.is_search || effect.chooser != PlayerFilter::You
+        || effect.aggregate_constraint.is_some() || effect.optional_search_zones
+        || effect.top_only || effect.bottom_only || !effect.additional_zones.is_empty()
+        || !ctx.replacement.entry_reserved_objects.is_empty()
+    {
+        return None;
+    }
+    let chooser = ctx.controller;
+    if hidden_hand_choice(effect, game, ctx, chooser).ok()?
+        || hidden_library_pool_choice(effect, game, ctx, chooser).ok()?
+    {
+        return None;
+    }
+    let candidates = collect_candidates(effect, game, ctx, chooser, None).ok()?;
+    // Earlier picks may already have moved. A changed pool cannot prove
+    // that a previous prompt was forced.
+    if ctx.get_tagged_all(effect.tag.as_str()).is_some_and(|picks| {
+        picks.iter().any(|picked| !candidates.contains(&picked.object_id))
+    }) {
+        return None;
+    }
+    if candidates.iter().any(|id| game.hidden_card_info(*id).is_some()) {
+        return None;
+    }
+    Some(candidates.len())
 }
 
 fn compute_search_required_count(mode: SearchSelectionMode, max: usize) -> usize {

@@ -168,6 +168,16 @@ impl GameState {
         if retained { self.mark_continuous_state_dirty(); }
     }
 
+    /// Only an actual deferred draw (CR 121.8) can hide an object's
+    /// characteristics without changing that object's journal entry.
+    /// Visibility of the library top itself retains its separate boundary.
+    pub(super) fn has_deferred_announcement_draws(&self) -> bool {
+        self.runtime_cache
+            .library_top_announcements
+            .values()
+            .any(|boundary| !boundary.drawn_cards.is_empty())
+    }
+
     pub(crate) fn drawn_card_waits_for_announcement(&self, card: ObjectId) -> bool {
         self.runtime_cache.library_top_announcements.values()
             .any(|boundary| boundary.drawn_cards.contains(&card))
@@ -231,14 +241,23 @@ mod deferred_draw_tests {
         let cast = LibraryTopAnnouncement::Cast(ObjectId(900));
         let child = LibraryTopAnnouncement::Cast(ObjectId(901));
         game.begin_library_top_announcement(cast);
+        let indexed = game.replacement_source_ids(&[]);
         game.begin_library_top_announcement(child);
+        assert!(!game.has_deferred_announcement_draws());
+        assert!(Arc::ptr_eq(&indexed, &game.replacement_source_ids(&[])));
         let drawn = game.draw_cards(player, 1)[0];
+        assert!(game.has_deferred_announcement_draws());
+        assert!(game.non_inert_object_ids(&[]).contains(&drawn));
         game.finish_library_top_announcement(child);
         assert!(game.is_face_down(drawn));
         assert!(game.current_characteristics(drawn).unwrap().card_types.is_empty());
         assert!(game.try_current_characteristics(drawn).unwrap().unwrap().name.is_empty());
         let mut fork = game.clone();
         game.finish_library_top_announcement(cast);
+        assert!(!game.has_deferred_announcement_draws());
+        assert!(fork.has_deferred_announcement_draws());
+        assert!(!game.non_inert_object_ids(&[]).contains(&drawn));
+        assert!(fork.non_inert_object_ids(&[]).contains(&drawn));
         assert!(!game.is_face_down(drawn));
         assert_eq!(game.current_name(drawn).as_deref(), Some("Drawn creature"));
         assert!(fork.current_characteristics(drawn).unwrap().card_types.is_empty());

@@ -2,10 +2,11 @@ import { withinAdditionalTargetBudget } from "@/lib/additional-target-budget";
 import DecisionObjectLabel from "./DecisionObjectLabel";
 import { SymbolText } from "@/lib/mana-symbols";
 import useUiText from "@/i18n/useUiText";
-import { useState, useMemo, useEffect, useRef, useCallback } from "react";
+import { useState, useMemo, useEffect, useLayoutEffect, useRef, useCallback } from "react";
 import { useGame } from "@/context/GameContext";
 import { useHover } from "@/context/HoverContext";
 import { useCombatArrows } from "@/context/useCombatArrows";
+import { useStackCast } from "@/context/StackCastContext";
 import { useDragSession } from "@/context/DragContext";
 import { Button } from "@/components/ui/button";
 import { deadZoneAimPoint } from "@/lib/aim-dead-zone";
@@ -586,6 +587,7 @@ export default function TargetsDecision({
     endDragArrow,
   } = useCombatArrows();
   const { registerPointerDown, shouldHandleClick } = usePointerClickGuard();
+  const { waiting, completeTargets, handAim, setHandAim } = useStackCast();
   const handDragState = useDragSession();
   const handCastTargetGestureActive = Boolean(handDragState?.castIntent);
   const stripLayout = layout === "strip";
@@ -603,6 +605,7 @@ export default function TargetsDecision({
       || button.getBoundingClientRect();
     const point = centerOf(rect);
     updateDragArrow(point.x, point.y);
+    handAim?.motion.set(point);
     if (objectId != null) {
       hoverCard(objectId);
       showAnchoredCardPreview(objectId, rect);
@@ -610,7 +613,7 @@ export default function TargetsDecision({
       clearHover();
       clearAnchoredCardPreview();
     }
-  }, [clearAnchoredCardPreview, clearHover, hoverCard, showAnchoredCardPreview, updateDragArrow]);
+  }, [clearAnchoredCardPreview, clearHover, handAim, hoverCard, showAnchoredCardPreview, updateDragArrow]);
   useEffect(() => {
     if (!canAct || handCastTargetGestureActive) return undefined;
     const onKeyDown = event => {
@@ -730,6 +733,26 @@ export default function TargetsDecision({
 
   // Advancing past a requirement does not satisfy its minimum.
   const canSubmit = allMinsMet && compatibleTargets(requirements, selectionsByReq);
+  const targetPoint = useRef(null);
+  // Board, player and menu picks reach us through different handlers. Capture
+  // the press before any of them can commit a selection or quick-submit it.
+  useLayoutEffect(() => {
+    if (!waiting || !canAct) return;
+    const remember = event => {
+      if (event.button === 0) targetPoint.current = { x: event.clientX, y: event.clientY };
+    };
+    const clear = () => { targetPoint.current = null; };
+    document.addEventListener("pointerdown", remember, true);
+    document.addEventListener("keydown", clear, true);
+    return () => {
+      document.removeEventListener("pointerdown", remember, true);
+      document.removeEventListener("keydown", clear, true);
+    };
+  }, [waiting, canAct]);
+  useLayoutEffect(() => {
+    if (canAct && canSubmit) completeTargets?.(targetPoint.current);
+  }, [canAct, canSubmit, completeTargets]);
+
   const optionsMaxHeight = useMemo(() => {
     const oracleHeight = Number(inspectorOracleTextHeight);
     if (!Number.isFinite(oracleHeight) || oracleHeight <= 0) return 360;
@@ -850,6 +873,7 @@ export default function TargetsDecision({
       // be selected -- a lone legal spell is placed the moment the decision
       // opens -- and releasing on it confirms that pick rather than undoing it.
       const confirmsRelease = event?.detail?.submitIfComplete === true;
+      if (event.detail.fromHandDrag) targetPoint.current = event.detail.point;
       handleSelectTarget(target, currentReqIdx, { toggleExisting: !confirmsRelease });
       if (confirmsRelease) {
         setAutoSubmitTarget(target);
@@ -921,7 +945,7 @@ export default function TargetsDecision({
     state?.cancelable,
   ]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (
       handCastTargetGestureActive
       || !canAct
@@ -929,6 +953,7 @@ export default function TargetsDecision({
       || allDone
       || liveTargetSourceId == null
     ) {
+      if (handAim) setHandAim(null);
       endDragArrow();
       return undefined;
     }
@@ -938,14 +963,14 @@ export default function TargetsDecision({
       ? centerOf(sourceRect)
       : { x: window.innerWidth * 0.5, y: window.innerHeight * 0.5 };
 
-    // Aimed at its own source the arrow has no length to see, and aimed at a
-    // resting pointer it reads as a target already chosen. Start it in dead
-    // space; the first mouse move hands it to the player.
-    const aim = deadZoneAimPoint({ from: sourceCenter }) || sourceCenter;
+    // A fresh keyboard aim starts in dead space. A hand drag has already
+    // aimed somewhere, so its tip stays at the release until the next move.
+    const aim = handAim?.point || deadZoneAimPoint({ from: sourceCenter }) || sourceCenter;
     startDragArrow(liveTargetSourceId, aim.x, aim.y, liveTargetColor);
 
     const onPointerMove = (event) => {
       updateDragArrow(event.clientX, event.clientY);
+      handAim?.motion.set({ x: event.clientX, y: event.clientY });
     };
 
     document.addEventListener("pointermove", onPointerMove);
@@ -957,6 +982,8 @@ export default function TargetsDecision({
     allDone,
     canAct,
     endDragArrow,
+    handAim,
+    setHandAim,
     handCastTargetGestureActive,
     liveTargetColor,
     liveTargetSourceId,
@@ -1046,6 +1073,7 @@ export default function TargetsDecision({
     const next = selectionsByReq.map((entries, idx) => idx === reqIdx ? [...entries, target] : entries);
     if (!requirements.every((entry, idx) => next[idx].length >= (entry.min_targets ?? 1))) return;
     if (!compatibleTargets(requirements, next)) return;
+    completeTargets?.(targetPoint.current);
     clearTimeout(gestureSubmitTimerRef.current);
     gestureSubmitTimerRef.current = null;
     setAutoSubmitTarget(null);

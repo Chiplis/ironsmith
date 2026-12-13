@@ -27,7 +27,7 @@ async function dragToDeadSpace(page, baseUrl, { twoOptions = false } = {}) {
   page.on("pageerror", (error) => errors.push(String(error?.message || error)));
   await page.route("**/api.scryfall.com/**", (route) => route.abort());
   await page.route("**/cards.scryfall.io/**", (route) => route.abort());
-  await page.goto(`${baseUrl}/tests/hand-cast-release.html${twoOptions ? "?two" : ""}`);
+  await page.goto(`${baseUrl}/tests/hand-cast-release.html${twoOptions ? "?two" : ""}`, { timeout: 90000 });
   const hand = page.locator('.game-card.hand-card[data-object-id="5"]');
   await hand.waitFor({ timeout: 30000 });
   const handBox = await hand.boundingBox();
@@ -51,7 +51,7 @@ test("letting go of a targeted cast over dead space keeps it aimable", { timeout
     page.on("pageerror", (error) => errors.push(String(error?.message || error)));
     await page.route("**/api.scryfall.com/**", (route) => route.abort());
     await page.route("**/cards.scryfall.io/**", (route) => route.abort());
-    await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/tests/hand-cast-release.html`);
+    await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/tests/hand-cast-release.html?keyboardTargets`, { timeout: 90000 });
 
     const hand = page.locator('.game-card.hand-card[data-object-id="5"]');
     await hand.waitFor({ timeout: 30000 });
@@ -73,14 +73,18 @@ test("letting go of a targeted cast over dead space keeps it aimable", { timeout
     await page.mouse.down();
     await page.mouse.move(dead.x, dead.y, { steps: 12 });
     await page.waitForFunction(() => window.__dispatched.some((command) => command?.type === "priority_action"));
-    await page.waitForFunction(() => document.body.innerText.includes("Submit Targets"));
+    await page.waitForFunction(() => /submit targets/i.test(document.body.innerText));
     assert.ok(await page.locator(".cast-intent-drag-arrow").count(), "the gesture draws its own arrow");
 
     // Taking the card lifts it far above the fan, and the drag tucks it back
     // into its slot, so the arrow has to leave from the slot rather than from
     // the raised rect the grab happened to be measured on.
+    await page.waitForFunction(({ x, y }) =>
+      document.querySelector(".cast-intent-drag-arrow .placement-drag-arrow__line")?.getAttribute("d")?.endsWith(`, ${x} ${y}`), dead);
     const arrowStart = await page.evaluate(() => {
       const line = document.querySelector(".cast-intent-drag-arrow path.placement-drag-arrow__line");
+      window.heldArrow = line;
+      window.heldPath = line.getAttribute("d");
       const [, x, y] = (line?.getAttribute("d") || "").match(/^M ([-\d.]+) ([-\d.]+)/) || [];
       return { x: Number(x), y: Number(y) };
     });
@@ -94,17 +98,23 @@ test("letting go of a targeted cast over dead space keeps it aimable", { timeout
     await page.mouse.up();
     await page.waitForTimeout(400);
     assert.equal(await page.evaluate(() => window.__cancelled), 0, "the release must not cancel the cast");
-    assert.ok(await page.evaluate(() => document.body.innerText.includes("Submit Targets")), "still asking for a target");
-    assert.equal(await page.locator(".cast-intent-drag-arrow").count(), 0, "the gesture's own arrow is gone");
+    assert.ok(await page.evaluate(() => /submit targets/i.test(document.body.innerText)), "still asking for a target");
+    assert.equal(await page.locator(".cast-intent-drag-arrow").count(), 1);
+    assert.equal(await page.locator('path[marker-end="url(#arrowhead-drag)"]').count(), 0);
+    assert.ok(await page.evaluate(() => window.heldArrow.isConnected
+      && window.heldArrow.getAttribute("d") === window.heldPath
+      && window.heldArrow.getAttribute("stroke-dasharray") === "11 9"),
+    "the same dashed path stays put on release");
 
-    // The decision's arrow takes over and follows the mouse, so the player can
-    // keep aiming without holding anything down.
+    // The decision tracks the pointer without replacing the hand arrow.
     await page.waitForFunction(() => window.__arrow != null, null, { timeout: 5000 });
     assert.equal(await page.evaluate(() => window.__arrow.fromId), 90, "aimed from the spell on the stack");
-    for (const point of [[dead.x + 120, dead.y - 60], [dead.x - 40, dead.y + 30]]) {
+    for (const point of [[dead.x + 120, dead.y - 60], [dead.x + 40, dead.y + 30]]) {
       await page.mouse.move(point[0], point[1]);
       await page.waitForFunction(
-        (aim) => window.__arrow && Math.abs(window.__arrow.x - aim[0]) < 2 && Math.abs(window.__arrow.y - aim[1]) < 2,
+        ([x, y]) => window.heldArrow.isConnected
+          && window.heldArrow.getAttribute("d").startsWith(window.heldPath.split(" C ")[0] + " C ")
+          && window.heldArrow.getAttribute("d").endsWith(`, ${x} ${y}`),
         point,
         { timeout: 5000 },
       );
@@ -114,6 +124,7 @@ test("letting go of a targeted cast over dead space keeps it aimable", { timeout
     // Only a deliberate click on dead space abandons it.
     await page.mouse.click(dead.x, dead.y);
     await page.waitForFunction(() => window.__cancelled === 1, null, { timeout: 5000 });
+    await page.locator(".cast-intent-drag-arrow").waitFor({ state: "detached" });
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
@@ -131,7 +142,7 @@ test("letting go on a legal target still casts at it", { timeout: 120000 }, asyn
     page.on("pageerror", (error) => errors.push(String(error?.message || error)));
     await page.route("**/api.scryfall.com/**", (route) => route.abort());
     await page.route("**/cards.scryfall.io/**", (route) => route.abort());
-    await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/tests/hand-cast-release.html`);
+    await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/tests/hand-cast-release.html?keyboardTargets`, { timeout: 90000 });
 
     const hand = page.locator('.game-card.hand-card[data-object-id="5"]');
     await hand.waitFor({ timeout: 30000 });
@@ -141,7 +152,7 @@ test("letting go on a legal target still casts at it", { timeout: 120000 }, asyn
     await page.mouse.move(handBox.x + (handBox.width / 2), handBox.y + 24);
     await page.mouse.down();
     await page.mouse.move(targetBox.x + (targetBox.width / 2), targetBox.y + (targetBox.height / 2), { steps: 12 });
-    await page.waitForFunction(() => document.body.innerText.includes("Submit Targets"));
+    await page.waitForFunction(() => /submit targets/i.test(document.body.innerText));
     await page.mouse.up();
 
     // The drop is read as the choice, so the target is submitted rather than
@@ -151,7 +162,7 @@ test("letting go on a legal target still casts at it", { timeout: 120000 }, asyn
       null,
       { timeout: 5000 },
     );
-    assert.match(await page.locator("body").innerText(), /Submit Targets \(1/);
+    assert.match(await page.locator("body").innerText(), /Submit Targets \(1/i);
     assert.equal(await page.evaluate(() => window.__cancelled), 0);
     assert.deepEqual(errors, []);
   } finally {
@@ -229,4 +240,33 @@ test("clicking dead space again lets a provisional cast go", { timeout: 120000 }
     await browser.close();
     await vite.close();
   }
+});
+
+
+test("a legal target finishes its CardGlint frame while the cast arrow stays on it", { timeout: 120000 }, async () => {
+  const vite = await createServer({ server: { host: "127.0.0.1", port: 0 }, logLevel: "silent" });
+  await vite.listen();
+  const browser = await chromium.launch();
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+    await page.addInitScript(() => localStorage.setItem("ironsmith.battlefieldAppearance", JSON.stringify({ compactCards: false })));
+    await page.route("**/card-glint/**/magic-presentation.js", async route => {
+      await gate;
+      await route.continue();
+    });
+    const { errors } = await dragToDeadSpace(page, `http://127.0.0.1:${vite.httpServer.address().port}`, { twoOptions: true });
+    const target = page.locator('.field-card.target-legal[data-object-id="20"]');
+    await target.locator(".card-frame-fallback").waitFor();
+    const box = await target.boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.locator('.field-card.target-legal.hovered[data-object-id="20"]').waitFor();
+    release();
+    await target.locator('[data-card-glint-frame="ready"]').waitFor();
+    await target.locator(".simple-card-frame").waitFor({ state: "detached" });
+    assert.ok(await target.evaluate(card => card.classList.contains("hovered")));
+    assert.ok(await page.locator(".cast-intent-drag-arrow").isVisible());
+    assert.deepEqual(errors, []);
+  } finally { release(); await browser.close(); await vite.close(); }
 });

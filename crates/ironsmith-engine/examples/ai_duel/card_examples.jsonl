@@ -1,0 +1,32 @@
+{"name":"Study","text":"Mana cost: {2}{U}\nType: Sorcery\nDraw two cards."}
+{"name":"Spark","text":"Mana cost: {2}{R}\nType: Sorcery\nSpark deals 1 damage to any target."}
+{"name":"Boundless","text":"Mana cost: {X}{R}\nType: Sorcery\nBoundless deals X damage to any target."}
+{"name":"Break","text":"Mana cost: {1}{B}\nType: Instant\nDestroy target creature."}
+{"name":"Bronze Scout","text":"Mana cost: {3}\nType: Artifact Creature — Construct\nPower/Toughness: 2/3\nFlying\nWhen this creature enters, draw a card."}
+{"name":"Power Stone","text":"Mana cost: {2}\nType: Artifact\n{T}: Add {G}."}
+{"name":"Spring","text":"Mana cost: {1}{W}\nType: Enchantment\nAt the beginning of your upkeep, you gain 2 life."}
+{"name":"First Light","text":"Type: Basic Land — Plains"}
+{"name":"Spark Adept","text":"Mana cost: {2}{U}{U}\nType: Legendary Planeswalker — Jace\nLoyalty: 4\n+1: Draw a card."}
+{"name":"Siege","text":"Mana cost: {2}{R}\nType: Battle — Siege\nDefense: 5\nWhen this battle enters, draw a card."}
+{"name":"Kindle","text":"Mana cost: {1}{R}\nType: Kindred Instant — Goblin\nKindle deals 2 damage to target creature."}
+{"name":"Mirror","text":"Type: Plane — Ravnica"}
+{"name":"Glimpse","text":"Type: Phenomenon"}
+{"name":"Watcher","text":"Type: Vanguard"}
+{"name":"Design","text":"Type: Scheme"}
+{"name":"Plot","text":"Type: Conspiracy"}
+{"name":"Cellar","text":"Type: Dungeon"}
+{"name":"Slow Growth","text":"Mana cost: {G}\nType: Instant\nTarget creature gets +3/+3 until end of turn."}
+{"name":"Rift","text":"Mana cost: {1}{R}\nType: Instant\nRift deals 3 damage to target creature."}
+{"name":"Eject","text":"Mana cost: {1}{W}\nType: Instant\nExile target creature."}
+{"name":"Rebuttal","text":"Mana cost: {U}{U}\nType: Instant\nCounter target spell."}
+{"name":"Recall","text":"Mana cost: {U}\nType: Instant\nReturn target creature to its owner's hand."}
+{"name":"Hindsight","text":"Mana cost: {U}\nType: Sorcery\nScry 2. Draw a card."}
+{"name":"Reinforce","text":"Mana cost: {W}\nType: Instant\nPut two +1/+1 counters on target creature."}
+{"name":"Spirits","text":"Mana cost: {1}{W}\nType: Sorcery\nCreate two 1/1 white Soldier creature tokens."}
+{"name":"Hollow","text":"Mana cost: {1}{B}\nType: Sorcery\nTarget opponent discards two cards."}
+{"name":"Dwindle","text":"Mana cost: {1}{U}\nType: Sorcery\nTarget player mills three cards."}
+{"name":"Tax","text":"Mana cost: {1}{B}\nType: Sorcery\nTarget player loses 2 life and you gain 2 life."}
+{"name":"Iron Shield","text":"Mana cost: {1}\nType: Artifact — Equipment\nEquipped creature gets +1/+2.\nEquip {2}"}
+{"name":"Feather","text":"Mana cost: {U}\nType: Enchantment — Aura\nEnchant creature\nEnchanted creature has flying."}
+{"name":"Rally","text":"Mana cost: {2}{W}\nType: Enchantment\nCreatures you control get +1/+1."}
+{"name":"Forking Path","text":"Mana cost: {1}{U}\nType: Instant\nChoose one —\n• Draw a card.\n• Tap target creature."}

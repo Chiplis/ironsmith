@@ -14,7 +14,7 @@ mod exile_payment_preview;
 mod resumable;
 pub use resumable::ManaAnalysisSession;
 pub(super) use resumable::{
-    analysis_failure, with_assumed_mana_for_presentation, with_checked_query,
+    analysis_failure, can_lend_checked_root, with_assumed_mana_for_presentation, with_checked_query,
 };
 pub(crate) use resumable::{
     mana_payment_is_assumed, root_flag, root_simple_mana_analysis, with_bounded_payment_recheck,
@@ -1594,6 +1594,9 @@ pub(crate) fn optional_life_cost_reduction_costs_for_cast(
     let Some(spell) = game.object(spell_id) else {
         return Vec::new();
     };
+    if DerivedGameView::settled_ability_scan_summary(game).is_some_and(|s| !s.payment_modifier) {
+        return Vec::new();
+    }
     let view = DerivedGameView::new(game);
     let modifier_sources = view.battlefield_spell_cost_modifier_sources();
     if modifier_sources.is_empty() {
@@ -1890,6 +1893,74 @@ fn optional_cost_and_fragment_proposals(spell:&crate::object::Object)->Vec<(Vec<
     proposals
 }
 
+/// Preserve subset, branch and price order. The empty selection has
+/// exactly one price and needs no Cartesian products or cost vectors.
+fn visit_optional_prices(
+    spell: &crate::object::Object,
+    mut visit: impl FnMut(
+        &[usize],
+        Option<(usize, u64)>,
+        &[usize],
+        &[crate::cost::TotalCost],
+    ) -> std::ops::ControlFlow<bool>,
+) -> std::ops::ControlFlow<bool> {
+    if spell.optional_costs.is_empty()
+        && crate::continuous::optional_text_fragments::declared_plan(spell).is_none()
+    {
+        return visit(&[], None, &[], &[]);
+    }
+    for (selected, fragment_choice) in optional_cost_and_fragment_proposals(spell) {
+        if selected.is_empty() {
+            visit(&[], fragment_choice, &[], &[])?;
+            continue;
+        }
+        let mut selections = vec![Vec::new()];
+        for index in &selected {
+            let count = spell.optional_costs[*index]
+                .cost
+                .as_one_of()
+                .map_or(1, |branches| branches.len());
+            selections = selections
+                .into_iter()
+                .flat_map(|selection| {
+                    (0..count).map(move |branch| {
+                        let mut next = selection.clone();
+                        next.push(branch);
+                        next
+                    })
+                })
+                .collect();
+        }
+        for branches in selections {
+            let mut price_selections = vec![Vec::new()];
+            for (index, branch) in selected.iter().zip(&branches) {
+                let original = crate::cost::optional_cost_payment_branch(
+                    &spell.optional_costs[*index].cost,
+                    Some(*branch),
+                );
+                let alternatives = crate::cost::announced_mana_price::preview_cost_options(
+                    original,
+                    spell.x_value.unwrap_or(0),
+                );
+                price_selections = price_selections
+                    .into_iter()
+                    .flat_map(|prices| {
+                        alternatives.iter().map(move |price| {
+                            let mut next = prices.clone();
+                            next.push(price.clone());
+                            next
+                        })
+                    })
+                    .collect();
+            }
+            for selected_costs in price_selections {
+                visit(&selected, fragment_choice, &branches, &selected_costs)?;
+            }
+        }
+    }
+    std::ops::ControlFlow::Continue(())
+}
+
 /// Visit complete CR 601.2 proposals formed by the joint yes/no choices for
 /// optional costs. Ordinary repeatable costs need only zero- and one-payment
 /// hypotheses here: the legality predicates tested before casting begins are
@@ -1913,215 +1984,307 @@ where
     ) -> bool,
 {
     crate::granted_optional_spell_costs::with_cast_preview(game, spell, player, |game, spell| {
-    // Only an actual change to a slot needs a separate spell. The
-    // stack proposal below still receives its own payment record.
-    let priced_spell = crate::granted_spell_keywords::optional_cost_payment_alternatives(
-        game, spell.id, player,
-    ).map(|prices| {
-        let mut priced = spell.clone();
-        priced.optional_costs = prices.into();
-        priced
-    });
-    let spell = priced_spell.as_ref().unwrap_or(spell);
-    for (selected,fragment_choice) in optional_cost_and_fragment_proposals(spell) {
-        let mut selections=vec![Vec::new()];
-        for index in &selected {
-            let count=spell.optional_costs[*index].cost.as_one_of().map_or(1,|branches|branches.len());
-            selections=selections.into_iter().flat_map(|selection| (0..count).map(move |branch|{let mut next=selection.clone();next.push(branch);next})).collect();
-        }
-        for branches in selections {
-        let mut price_selections=vec![Vec::new()];
-        for(index,branch)in selected.iter().zip(&branches){
-            let original=crate::cost::optional_cost_payment_branch(&spell.optional_costs[*index].cost,Some(*branch));
-            let alternatives=crate::cost::announced_mana_price::preview_cost_options(original,spell.x_value.unwrap_or(0));
-            price_selections=price_selections.into_iter().flat_map(|prices|alternatives.iter().map(move|price|{let mut next=prices.clone();next.push(price.clone());next})).collect();
-        }
-        for selected_costs in price_selections {
-        let joint_non_mana=crate::cost::TotalCost::from_costs(selected_costs.iter().flat_map(|cost|cost.non_mana_costs().cloned()).collect());
-        if crate::cost::can_pay_cost_with_reason(game,spell.id,player,&joint_non_mana,crate::costs::PaymentReason::CastSpell).is_err(){continue;}
-        if selected_costs.iter().any(|cost| {
-            crate::cost::can_pay_cost_with_reason(
-                game,
-                spell.id,
-                player,
-                cost,
-                crate::costs::PaymentReason::CastSpell,
-            )
-            .is_err()
-        }) {
-            continue;
-        }
-
-        let mut hypothetical_storage = (!selected.is_empty() || fragment_choice.is_some()).then(|| game.clone());
-        if let Some(hypothetical) = hypothetical_storage.as_mut()
-            && let Some(hypothetical_spell) = hypothetical.object_mut(spell.id)
-        {
-            hypothetical_spell.optional_costs=spell.optional_costs.clone();
-            hypothetical_spell.optional_costs_paid =
-                crate::cost::OptionalCostsPaid::from_costs(&hypothetical_spell.optional_costs);
-            for (&index,&branch) in selected.iter().zip(&branches) {
-                let occurrence=hypothetical_spell.optional_costs_paid.times_paid(index);
-                hypothetical_spell.optional_costs_paid.pay_times(index,1);
-                hypothetical_spell.optional_costs_paid.set_payment_branch_choice(index,occurrence,branch);
-            }
-            if let Some((index,mask))=fragment_choice{hypothetical_spell.optional_costs_paid.set_text_fragment_choice(index,mask);}
-        }
-        if let Some(hypothetical) = hypothetical_storage.as_mut() {
-            if let Err(error) = hypothetical.refresh_continuous_state() {
-                game.record_token_resource_failure(&crate::effects::ExecutionError::ContinuousDiscovery(error));
-                return false;
-            }
-        }
-        let hypothetical = hypothetical_storage.as_ref().unwrap_or(game);
-
-        let mut proposal = spell.clone();
-        proposal.zone = Zone::Stack;
-        proposal.optional_costs_paid =
-            crate::cost::OptionalCostsPaid::from_costs(&proposal.optional_costs);
-        for (&index,&branch) in selected.iter().zip(&branches) {
-            let occurrence=proposal.optional_costs_paid.times_paid(index);
-            proposal.optional_costs_paid.pay_times(index,1);
-            proposal.optional_costs_paid.set_payment_branch_choice(index,occurrence,branch);
-        }
-        if let Some((index,mask))=fragment_choice{proposal.optional_costs_paid.set_text_fragment_choice(index,mask);}
-
-        let mut combined = base_mana_cost.cloned().unwrap_or_default();
-        for cost in &selected_costs {
-            if let Some(optional_mana_cost) = cost.mana_cost() {
-                combined = add_mana_cost(&combined, optional_mana_cost);
-            }
-        }
-        let combined_cost = (!combined.is_empty()).then_some(combined);
-        let hypothetical_view = DerivedGameView::new(hypothetical);
-        let mut unreduced_effective_cost = None;
-        let effective_cost = combined_cost.as_ref().map(|cost| {
-            let effective = calculate_effective_mana_cost_with_view_for_casting_method(
-                hypothetical,
-                player,
-                &proposal,
-                cost,
-                casting_method,
-                &hypothetical_view,
-            );
-            unreduced_effective_cost = Some(effective.clone());
-            // Target/restriction preflight also checks affordability. It must
-            // account for the sacrifices offered by this announced optional
-            // cost subset, before a full-price rejection hides the spell.
-            let mut reduction = max_cost_payment_sacrifice_reduction_for_selection(
-                hypothetical, player, &proposal, true,
-            );
-            // CR 702.180a, 702.119a: the stack-zoned proposal skips the
-            // resource preview, so add the best tap or sacrifice reduction here.
-            if spell.zone != Zone::Stack
-                && let Some(method) = alternative_method_for_casting_method(game, player, spell, casting_method)
-            {
-                if method.can_tap_creature_for_power_reduction() {
-                    reduction = reduction.saturating_add(get_convoke_creatures(game, player)
-                        .iter()
-                        .map(|(id, _)| game.current_power(*id).unwrap_or(0).max(0) as u32)
-                        .max()
-                        .unwrap_or(0));
-                } else {
-                    reduction = reduction.saturating_add(maximum_emerge_reduction(game, player, spell.id, &method));
-                }
-            }
-            apply_minimum_spell_total_mana_with_view(
-                &hypothetical_view, player, &effective.reduce_generic(reduction),
-            )
+        // Only an actual change to a slot needs a separate spell. The
+        // stack proposal below still receives its own payment record.
+        let priced_spell = crate::granted_spell_keywords::optional_cost_payment_alternatives(
+            game, spell.id, player,
+        )
+        .map(|prices| {
+            let mut priced = spell.clone();
+            priced.optional_costs = prices.into();
+            priced
         });
-        let max_x = effective_cost
-            .as_ref()
-            .filter(|cost| cost.has_x())
-            .map(|cost| {
-                let potential = hypothetical_view.potential_mana(player);
-                let mana_spend_policy = crate::alternative_cast::play_permission::casting_spend_policy(hypothetical, player, &proposal, casting_method);
-                let life_payments = hypothetical_view.player_mana_life_payments_for_cost(
-                    player,
-                    crate::costs::PaymentReason::CastSpell,
-                    cost,
-                );
-                let caster_only = potential.max_x_for_cost_with_mana_spend_policy_and_life_payments(
-                    cost,
-                    &mana_spend_policy,
-                    life_payments,
-                );
-                max_x_payable_with_payment_resources(hypothetical, player, proposal.id, cost)
-                    .unwrap_or(caster_only)
-            })
-            .unwrap_or(0);
+        let spell = priced_spell.as_ref().unwrap_or(spell);
 
-        for x_value in 0..=max_x {
-            // Paying a larger X never takes less mana, so X = 0 decides
-            // whether this proposal can be afforded at all. Larger values are
-            // still offered to the predicate (a target can depend on X) but
-            // are not searched for a payment: that search ran once per value
-            // and each one nearer the limit was the planner's hardest case.
-            // The exact maximum is settled when X is announced (CR 601.2b).
-            if x_value > 0 {
-            } else if effective_cost.as_ref().is_some_and(|cost| {
-                !payment_characteristic_preview::can_pay_scoped_tap(
-                    hypothetical, player, &proposal, casting_method,
-                    unreduced_effective_cost.as_ref().unwrap_or(cost), true, x_value,
-                ).unwrap_or_else(|| mana_cost_can_be_paid_by_caster_or_assist_with_view_at_x(
-                    hypothetical,
-                    player,
-                    spell.id,
-                    cost,
-                    x_value,
-                    &hypothetical_view,
-                    Some((&proposal, casting_method)),
-                ))
-                    // CR 601.2c, 601.2f: targets are chosen before the total
-                    // cost is locked, so a legal target that earns a "spells
-                    // that target <X> cost less" reduction (Accursed Witch)
-                    // witnesses this proposal's affordability as well.
-                    && !(!cost.has_x()
-                        && combined_cost.as_ref().is_some_and(|base| {
-                            affordable_with_target_dependent_reduction(
+        use std::ops::ControlFlow::{Break, Continue};
+        let outcome = visit_optional_prices(
+            spell,
+            |selected, fragment_choice, branches, selected_costs| {
+                if selected_costs.is_empty() {
+                    // This is the sole requirement of an empty TotalCost::All.
+                    if !game.player(player).is_some_and(|payer| payer.is_in_game()) {
+                        return Continue(());
+                    }
+                } else {
+                    let joint_non_mana = crate::cost::TotalCost::from_costs(
+                        selected_costs
+                            .iter()
+                            .flat_map(|cost| cost.non_mana_costs().cloned())
+                            .collect(),
+                    );
+                    if crate::cost::can_pay_cost_with_reason(
+                        game,
+                        spell.id,
+                        player,
+                        &joint_non_mana,
+                        crate::costs::PaymentReason::CastSpell,
+                    )
+                    .is_err()
+                    {
+                        return Continue(());
+                    }
+                    if selected_costs.iter().any(|cost| {
+                        crate::cost::can_pay_cost_with_reason(
+                            game,
+                            spell.id,
+                            player,
+                            cost,
+                            crate::costs::PaymentReason::CastSpell,
+                        )
+                        .is_err()
+                    }) {
+                        return Continue(());
+                    }
+                }
+                let mut hypothetical_storage =
+                    (!selected.is_empty() || fragment_choice.is_some()).then(|| game.clone());
+                if let Some(hypothetical) = hypothetical_storage.as_mut()
+                    && let Some(hypothetical_spell) = hypothetical.object_mut(spell.id)
+                {
+                    hypothetical_spell.optional_costs = spell.optional_costs.clone();
+                    hypothetical_spell.optional_costs_paid =
+                        crate::cost::OptionalCostsPaid::from_costs(
+                            &hypothetical_spell.optional_costs,
+                        );
+                    for (&index, &branch) in selected.iter().zip(branches) {
+                        let occurrence = hypothetical_spell.optional_costs_paid.times_paid(index);
+                        hypothetical_spell.optional_costs_paid.pay_times(index, 1);
+                        hypothetical_spell
+                            .optional_costs_paid
+                            .set_payment_branch_choice(index, occurrence, branch);
+                    }
+                    if let Some((index, mask)) = fragment_choice {
+                        hypothetical_spell
+                            .optional_costs_paid
+                            .set_text_fragment_choice(index, mask);
+                    }
+                }
+                if let Some(hypothetical) = hypothetical_storage.as_mut() {
+                    if let Err(error) = hypothetical.refresh_in_transaction() {
+                        game.record_token_resource_failure(
+                            &crate::effects::ExecutionError::ContinuousDiscovery(error),
+                        );
+                        return Break(false);
+                    }
+                }
+                let hypothetical = hypothetical_storage.as_ref().unwrap_or(game);
+
+                let mut proposal = spell.clone();
+                proposal.zone = Zone::Stack;
+                proposal.optional_costs_paid =
+                    crate::cost::OptionalCostsPaid::from_costs(&proposal.optional_costs);
+                for (&index, &branch) in selected.iter().zip(branches) {
+                    let occurrence = proposal.optional_costs_paid.times_paid(index);
+                    proposal.optional_costs_paid.pay_times(index, 1);
+                    proposal
+                        .optional_costs_paid
+                        .set_payment_branch_choice(index, occurrence, branch);
+                }
+                if let Some((index, mask)) = fragment_choice {
+                    proposal
+                        .optional_costs_paid
+                        .set_text_fragment_choice(index, mask);
+                }
+
+                let mut combined = base_mana_cost.map(std::borrow::Cow::Borrowed);
+                for cost in selected_costs {
+                    if let Some(extra) = cost.mana_cost() {
+                        let empty = crate::mana::ManaCost::default();
+                        combined = Some(std::borrow::Cow::Owned(add_mana_cost(
+                            combined.as_deref().unwrap_or(&empty),
+                            extra,
+                        )));
+                    }
+                }
+                let combined_cost = combined.as_deref().filter(|cost| !cost.is_empty());
+                let hypothetical_view = DerivedGameView::new(hypothetical);
+                let mut unreduced_effective_cost = None;
+                let effective_cost = combined_cost.map(|cost| {
+                    let effective = calculate_effective_mana_cost_with_view_for_casting_method(
+                        hypothetical,
+                        player,
+                        &proposal,
+                        cost,
+                        casting_method,
+                        &hypothetical_view,
+                    );
+
+                    // Target/restriction preflight also checks affordability. It must
+                    // account for the sacrifices offered by this announced optional
+                    // cost subset, before a full-price rejection hides the spell.
+                    let mut reduction = max_cost_payment_sacrifice_reduction_for_selection(
+                        hypothetical,
+                        player,
+                        &proposal,
+                        true,
+                    );
+                    // CR 702.180a, 702.119a: the stack-zoned proposal skips the
+                    // resource preview, so add the best tap or sacrifice reduction here.
+                    if spell.zone != Zone::Stack
+                        && let Some(method) = alternative_method_for_casting_method(
+                            game,
+                            player,
+                            spell,
+                            casting_method,
+                        )
+                    {
+                        if method.can_tap_creature_for_power_reduction() {
+                            reduction = reduction.saturating_add(
+                                get_convoke_creatures(game, player)
+                                    .iter()
+                                    .map(|(id, _)| {
+                                        game.current_power(*id).unwrap_or(0).max(0) as u32
+                                    })
+                                    .max()
+                                    .unwrap_or(0),
+                            );
+                        } else {
+                            reduction = reduction.saturating_add(maximum_emerge_reduction(
+                                game, player, spell.id, &method,
+                            ));
+                        }
+                    }
+                    let reduced = effective.reduce_generic(reduction);
+                    unreduced_effective_cost = Some(effective);
+                    apply_minimum_spell_total_mana_with_view(&hypothetical_view, player, &reduced)
+                });
+                let max_x = effective_cost
+                    .as_ref()
+                    .filter(|cost| cost.has_x())
+                    .map(|cost| {
+                        let potential = hypothetical_view.potential_mana(player);
+                        let mana_spend_policy =
+                            crate::alternative_cast::play_permission::casting_spend_policy(
                                 hypothetical,
                                 player,
                                 &proposal,
-                                base,
                                 casting_method,
-                                &hypothetical_view,
+                            );
+                        let life_payments = hypothetical_view.player_mana_life_payments_for_cost(
+                            player,
+                            crate::costs::PaymentReason::CastSpell,
+                            cost,
+                        );
+                        let caster_only = potential
+                            .max_x_for_cost_with_mana_spend_policy_and_life_payments(
+                                cost,
+                                &mana_spend_policy,
+                                life_payments,
+                            );
+                        max_x_payable_with_payment_resources(
+                            hypothetical,
+                            player,
+                            proposal.id,
+                            cost,
+                        )
+                        .unwrap_or(caster_only)
+                    })
+                    .unwrap_or(0);
+
+                for x_value in 0..=max_x {
+                    // Paying a larger X never takes less mana, so X = 0 decides
+                    // whether this proposal can be afforded at all. Larger values are
+                    // still offered to the predicate (a target can depend on X) but
+                    // are not searched for a payment: that search ran once per value
+                    // and each one nearer the limit was the planner's hardest case.
+                    // The exact maximum is settled when X is announced (CR 601.2b).
+                    if x_value == 0
+                        && effective_cost.as_ref().is_some_and(|cost| {
+                            let paid = payment_characteristic_preview::can_pay_scoped_tap(
+                                hypothetical,
+                                player,
+                                &proposal,
+                                casting_method,
+                                unreduced_effective_cost.as_ref().unwrap_or(cost),
+                                true,
+                                x_value,
                             )
-                        }))
-            }) {
-                break;
-            }
+                            .unwrap_or_else(|| {
+                                // The regular alternative builds its own stack face. If
+                                // this proposal only set the zone, that same lookup can
+                                // use the immutable card and its retained payment game.
+                                let face = if resumable::bound_only_recheck()
+                                    && matches!(casting_method, CastingMethod::Alternative(_))
+                                    && matches!(spell.kind, crate::object::ObjectKind::Card)
+                                    && hypothetical_storage.is_none()
+                                    && spell.optional_costs_paid == proposal.optional_costs_paid
+                                    && game
+                                        .object(spell.id)
+                                        .is_some_and(|card| std::ptr::eq(spell, card))
+                                    && alternative_method_for_casting_method(
+                                        game,
+                                        player,
+                                        spell,
+                                        casting_method,
+                                    )
+                                    .is_some_and(|method| !method.casts_transformed())
+                                {
+                                    spell
+                                } else {
+                                    &proposal
+                                };
+                                mana_cost_can_be_paid_by_caster_or_assist_with_view_at_x(
+                                    hypothetical,
+                                    player,
+                                    spell.id,
+                                    cost,
+                                    x_value,
+                                    &hypothetical_view,
+                                    Some((face, casting_method)),
+                                )
+                            });
+                            // CR 601.2c, 601.2f: a legal target can earn a reduction
+                            // before the total cost is locked.
+                            !paid
+                                && (cost.has_x()
+                                    || !combined_cost.is_some_and(|base| {
+                                        affordable_with_target_dependent_reduction(
+                                            hypothetical,
+                                            player,
+                                            &proposal,
+                                            base,
+                                            casting_method,
+                                            &hypothetical_view,
+                                        )
+                                    }))
+                        })
+                    {
+                        break;
+                    }
 
-            if !effective_cost.as_ref().is_some_and(|cost| cost.has_x()) {
-                if predicate(
-                    hypothetical,
-                    &proposal,
-                    effective_cost.as_ref(),
-                    &hypothetical_view,
-                ) {
-                    return true;
+                    if !effective_cost.as_ref().is_some_and(|cost| cost.has_x()) {
+                        if predicate(
+                            hypothetical,
+                            &proposal,
+                            effective_cost.as_ref(),
+                            &hypothetical_view,
+                        ) {
+                            return Break(true);
+                        }
+                        continue;
+                    }
+
+                    let mut x_game = hypothetical.clone();
+                    let mut x_proposal = proposal.clone();
+                    x_proposal.x_value = Some(x_value);
+                    if let Some(game_spell) = x_game.object_mut(spell.id) {
+                        game_spell.x_value = Some(x_value);
+                    }
+                    if let Err(error) = x_game.refresh_in_transaction() {
+                        game.record_token_resource_failure(
+                            &crate::effects::ExecutionError::ContinuousDiscovery(error),
+                        );
+                        return Break(false);
+                    }
+                    let x_view = DerivedGameView::new(&x_game);
+                    if predicate(&x_game, &x_proposal, effective_cost.as_ref(), &x_view) {
+                        return Break(true);
+                    }
                 }
-                continue;
-            }
-
-            let mut x_game = hypothetical.clone();
-            let mut x_proposal = proposal.clone();
-            x_proposal.x_value = Some(x_value);
-            if let Some(game_spell) = x_game.object_mut(spell.id) {
-                game_spell.x_value = Some(x_value);
-            }
-            if let Err(error) = x_game.refresh_continuous_state() {
-                game.record_token_resource_failure(&crate::effects::ExecutionError::ContinuousDiscovery(error));
-                return false;
-            }
-            let x_view = DerivedGameView::new(&x_game);
-            if predicate(&x_game, &x_proposal, effective_cost.as_ref(), &x_view) {
-                return true;
-            }
-        }
-        }
-    }
-
-        }
-    false
+                Continue(())
+            },
+        );
+        matches!(outcome, Break(true))
     })
 }
 
@@ -3927,9 +4090,8 @@ pub(crate) fn payment_requires_stateful_sources(game: &GameState, player: Player
     if game.has_uncontrolled_land_mana_permission(player) {
         return true;
     }
-    // The remaining question is about the payer's sources, independent
-    // of the spell and pips. Only share the result for the same checked
-    // root and payment context. A hypothetical view keeps its own answer.
+    // The inventory already inspected each relevant index. Reuse its
+    // structural result unless a grant can introduce another payment branch.
     let scan = || {
         let analysis = view.simple_battlefield_mana_analysis(player);
         analysis.mana_source_ids().iter().any(|&source| {
@@ -3962,8 +4124,11 @@ pub(crate) fn payment_requires_stateful_sources(game: &GameState, player: Player
             })
         })
     };
-    if view.answers_as_the_game_alone() && game.effect_store.activation_cost_alternatives.is_empty() {
-        resumable::root_flag(game, resumable::RootFlag::StatefulManaSources(player), scan)
+    if game.effect_store.activation_cost_alternatives.is_empty() {
+        let stateful = view.simple_battlefield_mana_analysis(player).stateful_cost;
+        #[cfg(feature = "paranoid-invariants")]
+        assert_eq!(stateful, scan(), "mana inventory diverged from source scan");
+        stateful
     } else {
         scan()
     }
@@ -3992,7 +4157,13 @@ fn mana_cost_can_be_paid_with_view_at_x(
             })
         })
     });
-    let restricted_mana_sources = if view.answers_as_the_game_alone() {
+    let restricted_mana_sources = if game.effect_free_gate_open()
+        && view.ability_scan_summary().is_some_and(|s| !s.restricted_mana)
+    {
+        #[cfg(feature = "paranoid-invariants")]
+        assert!(!scan(), "restricted source missing from ability summary");
+        false
+    } else if view.answers_as_the_game_alone() {
         resumable::root_flag(game, resumable::RootFlag::RestrictedManaSources, scan)
     } else {
         scan()
@@ -4222,7 +4393,7 @@ fn with_cast_payment_proposal(
             if matches!(method.origin_method(), CastingMethod::FaceDown | CastingMethod::FaceDownPlayFrom { .. }) {
                 proposed.set_face_down(spell_id);
             }
-            if let Err(error) = proposed.refresh_continuous_state() {
+            if let Err(error) = proposed.refresh_in_transaction() {
                 return resumable::failed_calculation(game, crate::effects::ExecutionError::ContinuousDiscovery(error));
             }
             match key {
@@ -4274,13 +4445,48 @@ fn mana_cost_can_be_paid_by_caster_or_assist_with_view_at_x(
     if let Some((spell, method)) = declaration
         && !menu_bound_skips_proposal(game, caster, method)
     {
-        return with_cast_payment_proposal(game, caster, spell_id, spell, method, true, |proposed| {
-            let proposed_view = DerivedGameView::new(proposed);
-            mana_cost_can_be_paid_by_caster_or_assist_with_view_at_x(
-                proposed, caster, spell_id, cost, x_value, &proposed_view, None,
-            )
-        });
+        let check_proposal = || {
+            with_cast_payment_proposal(game, caster, spell_id, spell, method, true, |proposed| {
+                let proposed_view = DerivedGameView::new(proposed);
+                mana_cost_can_be_paid_by_caster_or_assist_with_view_at_x(
+                    proposed, caster, spell_id, cost, x_value, &proposed_view, None,
+                )
+            })
+        };
+        // Repeated affordability and target checks for an unmodified
+        // alternative need neither a new origin snapshot nor a second
+        // derived view. Leave supplied faces and sliced proofs untouched.
+        if let CastingMethod::Alternative(index) = method
+            && resumable::bound_only_recheck()
+            && spell.zone != Zone::Stack
+            && game.object(spell_id).is_some_and(|card| std::ptr::eq(card, spell))
+            && std::ptr::eq(view.game_state(), game)
+            && view.answers_as_the_game_alone()
+        {
+            return resumable::menu_payment_for_route(
+                game, caster, spell_id, cost, x_value, Some(*index), check_proposal,
+            );
+        }
+        return check_proposal();
     }
+    let check = || caster_or_assist_can_pay(game, caster, spell_id, cost, x_value, view);
+    if declaration.is_some()
+        && std::ptr::eq(view.game_state(), game)
+        && view.answers_as_the_game_alone()
+    {
+        return resumable::menu_cast_payment(game, caster, spell_id, cost, x_value, check);
+    }
+    check()
+}
+
+fn caster_or_assist_can_pay(
+    game: &GameState,
+    caster: PlayerId,
+    spell_id: ObjectId,
+    cost: &crate::mana::ManaCost,
+    x_value: u32,
+    view: &DerivedGameView<'_>,
+) -> bool {
     if mana_cost_can_be_paid_with_view_at_x(game, caster, spell_id, cost, x_value, view) {
         return true;
     }
@@ -6770,7 +6976,6 @@ pub(crate) fn calculate_effective_mana_cost_options_with_targets_internal(
         cast_from_zone,
     );
     if let Some(method) = alternative_method_for_casting_method(game, player, spell, casting_method) {
-        let ctx = game.filter_context_for(player, Some(spell.id));
         // A card-copy price belongs to the original donor, including an
         // announcement-time condition about that exact graveyard incarnation.
         // Paying the donor move happens after this total-cost boundary.
@@ -6784,10 +6989,14 @@ pub(crate) fn calculate_effective_mana_cost_options_with_targets_internal(
                 totals.spilling_reduction_pips.extend(amount.pips().iter().cloned());
             }
         }
-        for (amount, filter) in &method.battlefield_instructions().generic_cost_reductions {
-            let count = game.objects_in_deterministic_order().into_iter()
-                .filter(|object| filter.matches(object, &ctx, game)).count() as u32;
-            totals.add_generic_reduction(amount.saturating_mul(count));
+        let reductions = &method.battlefield_instructions().generic_cost_reductions;
+        if !reductions.is_empty() {
+            let ctx = game.filter_context_for(player, Some(spell.id));
+            for (amount, filter) in reductions {
+                let count = game.objects_in_deterministic_order().into_iter()
+                    .filter(|object| filter.matches(object, &ctx, game)).count() as u32;
+                totals.add_generic_reduction(amount.saturating_mul(count));
+            }
         }
     }
     totals.add_generic_reduction(affinity_for_artifacts_reduction_with_view(
@@ -7102,6 +7311,9 @@ impl SpellCostModifierTotals {
             if !self.reduction_pips.is_empty() { steps.push(ManaReductionStep::Symbols {cost:ManaCost::from_pips(self.reduction_pips),spill:false}); }
             if !self.spilling_reduction_pips.is_empty() { steps.push(ManaReductionStep::Symbols {cost:ManaCost::from_pips(self.spilling_reduction_pips),spill:true}); }
         }
+        if steps.is_empty() || increased.is_empty() {
+            return vec![increased];
+        }
         let mut pending = vec![(increased, steps)];
         let mut visited = Vec::new();
         let mut completed = Vec::new();
@@ -7177,6 +7389,9 @@ pub(crate) fn affinity_for_artifacts_reduction_with_view(
         .filter(|grant| grant.ability == crate::static_abilities::StaticAbilityId::AffinityForArtifacts)
         .count();
     let granted = granted + rider;
+    if intrinsic == 0 && granted == 0 {
+        return 0;
+    }
     // Affinity is cumulative; unlike Convoke each instance reduces the total.
     count_artifacts_controlled_with_view(game, player, view)
         .saturating_mul((intrinsic + granted) as u32)
@@ -7446,14 +7661,16 @@ pub(crate) fn collect_spell_cost_modifiers(
             totals.increase_pips.extend(increase.pips().iter().cloned());
         }
     }
-    let ctx = with_source_exiled_tagged_objects(
-        game,
-        FilterContext::new(player)
-            .with_source(spell.id)
-            .with_active_player(game.turn.active_player)
-            .with_opponents(other_players_in_turn_order(game, player)),
-        spell.id,
-    );
+    let ctx = std::cell::LazyCell::new(|| {
+        with_source_exiled_tagged_objects(
+            game,
+            FilterContext::new(player)
+                .with_source(spell.id)
+                .with_active_player(game.turn.active_player)
+                .with_opponents(other_players_in_turn_order(game, player)),
+            spell.id,
+        )
+    });
 
     // Abilities granted to the spell ("spells you cast have ...") contribute
     // their this-spell reductions; their zone-functioning generic modifiers
@@ -8601,6 +8818,12 @@ pub(crate) fn spell_granted_cost_static_abilities(
     game: &GameState,
     spell: &crate::object::Object,
 ) -> Vec<crate::static_abilities::StaticAbility> {
+    if spell.temporary_static_ability_grants.is_empty()
+        && game.effect_store.temporary_spell_ability_grants.is_empty()
+        && DerivedGameView::settled_ability_scan_summary(game).is_some_and(|s| !s.filtered_ability_grant)
+    {
+        return Vec::new();
+    }
     let view = DerivedGameView::new(game);
     let mut granted = spell.temporary_static_ability_grants.iter()
         .filter(|grant|grant.expires_end_of_turn.is_none())
@@ -8611,7 +8834,7 @@ pub(crate) fn spell_granted_cost_static_abilities(
     // settled view with no ability-changing effects can rule it out from
     // the object summary, even before the prospective spell is on stack.
     let scan_permanents = !game.effect_free_gate_open()
-        || view.unmodified_ability_summary().is_none_or(|s| s.filtered_ability_grant);
+        || view.ability_scan_summary().is_none_or(|s| s.filtered_ability_grant);
     let has_pending_grants = !game.effect_store.temporary_spell_ability_grants.is_empty();
     if !scan_permanents && !has_pending_grants {
         return granted;

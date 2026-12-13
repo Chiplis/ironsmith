@@ -417,6 +417,17 @@ impl ManaAnalysisSession {
     }
 }
 
+/// A nested query from a bound cast proposal must not reuse that
+/// proposal's address as the identity of an independent checked view.
+pub(crate) fn can_lend_checked_root(game: &GameState) -> bool {
+    SESSION.with(|slot| {
+        slot.borrow().as_ref().is_none_or(|session| {
+            session.active_root != Some(game as *const GameState as usize)
+                || session.active_context == PaymentQueryContext::Root
+        })
+    })
+}
+
 /// The legal-action boundary has just successfully computed this exact
 /// continuous-query snapshot from the immutable root. Give that deterministic
 /// view its own cache namespace; no arbitrary hypothetical clone is admitted.
@@ -566,12 +577,110 @@ pub(crate) fn analysis_failure() -> Option<crate::effects::ExecutionError> {
 struct RootFacts {
     mana_trigger_objects: Option<bool>,
     restricted_mana_sources: Option<bool>,
-    stateful_mana_sources: Vec<(PlayerId, bool)>,
     optional_spell_cost_provider: Option<bool>,
     simple_mana_analysis:
         Vec<(PlayerId, std::sync::Arc<crate::derived_view::SimpleBattlefieldManaAnalysis>)>,
+    /// Complete caster-or-assist answers after selecting the spell's price.
+    cast_payments: Vec<CastPayment>,
     /// `payment_may_be_possible` per exact request.
     payment_bounds: Vec<(crate::mana_payment::ManaPaymentRequest, bool)>,
+}
+
+#[derive(Debug)]
+struct CastPayment {
+    // A printed alternative can change the proposed face even when two
+    // routes quote the same cost. None is the ordinary, unprojected query.
+    alternative: Option<usize>,
+    bound_only: bool,
+    caster: PlayerId,
+    spell: ObjectId,
+    cost: crate::mana::ManaCost,
+    x: u32,
+    payable: bool,
+}
+
+/// A normal menu cast can ask the same question for the hand card, the
+/// zero-optional-cost proposal and the target preflight. All three already
+/// computed their own price. Share only the payment proof on this exact
+/// root, after the caller has ruled out proposal-specific spending rules.
+pub(super) fn menu_cast_payment(
+    game: &GameState,
+    caster: PlayerId,
+    spell: ObjectId,
+    cost: &crate::mana::ManaCost,
+    x: u32,
+    compute: impl FnOnce() -> bool,
+) -> bool {
+    menu_payment_for_route(game, caster, spell, cost, x, None, compute)
+}
+
+/// An alternative index identifies a price and a deterministic stack face
+/// only for the exact physical card on this immutable root. The caller must
+/// keep independently supplied views on the full proposal path.
+pub(super) fn menu_payment_for_route(
+    game: &GameState,
+    caster: PlayerId,
+    spell: ObjectId,
+    cost: &crate::mana::ManaCost,
+    x: u32,
+    alternative: Option<usize>,
+    compute: impl FnOnce() -> bool,
+) -> bool {
+    // Bound-only answers are weaker than the proof a sliced menu asks
+    // for. A session can enter both modes, so keep those answers apart.
+    let bound_only = bound_only_recheck();
+    if mana_payment_is_assumed()
+        || !SESSION.with(|slot| {
+            slot.borrow()
+                .as_ref()
+                .is_some_and(|s| (bound_only || s.bound_payments) && s.remaining > 0 && !s.pending)
+        })
+        || game.token_resource_failure().is_some()
+    {
+        return compute();
+    }
+    let found = with_root_facts(game, |facts| {
+        facts
+            .cast_payments
+            .iter()
+            .rev()
+            .find(|p| {
+                p.bound_only == bound_only
+                    && p.alternative == alternative
+                    && p.caster == caster
+                    && p.spell == spell
+                    && p.x == x
+                    && &p.cost == cost
+            })
+            .map(|p| p.payable)
+    });
+    match found {
+        None => return compute(),
+        Some(Some(answer)) => return answer,
+        Some(None) => {}
+    }
+
+    // Unlike scalar root facts, recomputing a hit for diagnostics would
+    // spend this slice's search budget and could itself suspend.
+    let before = root_fact_guard(game);
+    let payable = compute();
+    if before.is_some()
+        && before == root_fact_guard(game)
+        && game.token_resource_failure().is_none()
+    {
+        with_root_facts(game, |facts| {
+            facts.cast_payments.push(CastPayment {
+                alternative,
+                bound_only,
+                caster,
+                spell,
+                x,
+                cost: cost.clone(),
+                payable,
+            })
+        });
+    }
+    payable
 }
 
 /// A yes/no fact about a session root, see `RootFacts`.
@@ -581,8 +690,6 @@ pub(crate) enum RootFlag {
     ManaTriggerObjects,
     /// At least one battlefield ability can produce restricted mana.
     RestrictedManaSources,
-    /// This payer's sources cannot be represented by the color-only solver.
-    StatefulManaSources(PlayerId),
     /// Some phased-in object grants an optional spell cost.
     OptionalSpellCostProvider,
 }
@@ -666,15 +773,12 @@ pub(crate) fn root_flag(game: &GameState, flag: RootFlag, compute: impl FnOnce()
         |facts| match flag {
             RootFlag::ManaTriggerObjects => facts.mana_trigger_objects,
             RootFlag::RestrictedManaSources => facts.restricted_mana_sources,
-            RootFlag::StatefulManaSources(player) => facts.stateful_mana_sources.iter()
-                .find_map(|&(payer, value)| (payer == player).then_some(value)),
             RootFlag::OptionalSpellCostProvider => facts.optional_spell_cost_provider,
         },
         compute,
         |facts, value| match flag {
             RootFlag::ManaTriggerObjects => facts.mana_trigger_objects = Some(value),
             RootFlag::RestrictedManaSources => facts.restricted_mana_sources = Some(value),
-            RootFlag::StatefulManaSources(player) => facts.stateful_mana_sources.push((player, value)),
             RootFlag::OptionalSpellCostProvider => {
                 facts.optional_spell_cost_provider = Some(value)
             }
@@ -723,8 +827,12 @@ pub(crate) fn with_bounded_payment_recheck<T>(bounded: bool, check: impl FnOnce(
 
 /// Whether a priority-menu session is running on this thread. Its
 /// affordability answers are upper bounds; every other caller stays exact.
+pub(super) fn bound_only_recheck() -> bool {
+    BOUNDED_RECHECK.with(std::cell::Cell::get)
+}
+
 pub(super) fn bounding_payments() -> bool {
-    BOUNDED_RECHECK.with(std::cell::Cell::get) || SESSION.with(|slot| {
+    bound_only_recheck() || SESSION.with(|slot| {
         slot.borrow()
             .as_ref()
             .is_some_and(|session| session.bound_payments && session.active_root.is_some())
@@ -1212,6 +1320,146 @@ mod tests {
             assert_eq!(game.player(alice).unwrap().life, 20);
             assert!(!game.is_tapped(source));
         }
+    }
+
+    #[test]
+    fn menu_cast_payment_matches_uncached_hand_and_graveyard_actions() {
+        use crate::decision::{LegalAction, compute_legal_actions};
+        let mut game = GameState::new(vec!["A".into(), "B".into()], 20);
+        let payer = PlayerId::from_index(0);
+        game.turn.active_player = payer;
+        game.turn.priority_player = Some(payer);
+        game.turn.phase = crate::game_state::Phase::FirstMain;
+        game.turn.step = None;
+        let blue = crate::mana::ManaCost::from_symbols(vec![ManaSymbol::Blue]);
+        let card =
+            crate::cards::CardDefinitionBuilder::new(crate::ids::CardId::new(), "Two routes")
+                .mana_cost(blue.clone())
+                .card_types(vec![crate::types::CardType::Instant])
+                .with_spell_effect(vec![crate::effect::Effect::gain_life(1)])
+                .flashback(blue.add_generic(1))
+                .build();
+        let hand = game.create_object_from_definition(&card, payer, Zone::Hand);
+        let graveyard = game.create_object_from_definition(&card, payer, Zone::Graveyard);
+        for available in 0..=2 {
+            game.player_mut(payer).unwrap().mana_pool.blue = available;
+            game.refresh_continuous_state().unwrap();
+            let uncached = compute_legal_actions(&game, payer).unwrap();
+            let mut session = ManaAnalysisSession::default();
+            let (actions, complete) = session.run_for_game(&game, usize::MAX, || {
+                with_bounded_payment_recheck(true, || compute_legal_actions(&game, payer).unwrap())
+            });
+            assert!(complete);
+            assert_eq!(actions, uncached);
+            let offered = |id| {
+                actions.iter().any(|a| {
+                    matches!(a,
+                LegalAction::CastSpell { spell_id, .. } if *spell_id == id)
+                })
+            };
+            assert_eq!(offered(hand), available >= 1);
+            assert_eq!(offered(graveyard), available >= 2);
+            assert_eq!(game.player(payer).unwrap().mana_pool.blue, available);
+        }
+    }
+
+    #[test]
+    fn menu_cast_payment_keeps_each_declared_route_separate() {
+        let game = GameState::new(vec!["A".into(), "B".into()], 20);
+        let caster = PlayerId::from_index(0);
+        let spell = ObjectId::from_raw(12);
+        let cost = crate::mana::ManaCost::from_symbols(vec![ManaSymbol::Blue]);
+        let mut session = ManaAnalysisSession::default();
+        let (_, complete) = session.run_for_game(&game, usize::MAX, || {
+            with_bounded_payment_recheck(true, || {
+                for route in [None, Some(0), Some(1)] {
+                    let payable = route == Some(0);
+                    assert_eq!(
+                        menu_payment_for_route(&game, caster, spell, &cost, 0, route, || payable),
+                        payable
+                    );
+                }
+                for route in [Some(1), Some(0), None] {
+                    assert_eq!(
+                        menu_payment_for_route(&game, caster, spell, &cost, 0, route, || panic!(
+                            "rechecked complete route"
+                        )),
+                        route == Some(0)
+                    );
+                }
+            })
+        });
+        assert!(complete);
+    }
+
+    #[test]
+    fn menu_cast_payment_separates_roots_prices_and_provisional_results() {
+        let game = GameState::new(vec!["A".into(), "B".into()], 20);
+        let other = game.clone();
+        let a = PlayerId::from_index(0);
+        let b = PlayerId::from_index(1);
+        let id = ObjectId::from_raw(12);
+        let free = crate::mana::ManaCost::new();
+        let one = crate::mana::ManaCost::new().add_generic(1);
+        let mut session = ManaAnalysisSession::menu_bound();
+        let (_, complete) = session.run_for_game(&game, 100, || {
+            assert!(menu_cast_payment(&game, a, id, &free, 0, || true));
+            assert!(menu_cast_payment(&game, a, id, &free, 0, || panic!(
+                "repeated proof"
+            )));
+            assert!(!menu_cast_payment(&other, a, id, &free, 0, || false));
+            assert!(!menu_cast_payment(&game, b, id, &free, 0, || false));
+            assert!(!menu_cast_payment(
+                &game,
+                a,
+                ObjectId::from_raw(13),
+                &free,
+                0,
+                || false
+            ));
+            assert!(!menu_cast_payment(&game, a, id, &free, 1, || false));
+            assert!(!menu_cast_payment(&game, a, id, &one, 0, || {
+                SESSION.with(|slot| {
+                    let mut slot = slot.borrow_mut();
+                    let s = slot.as_mut().unwrap();
+                    s.pending = true;
+                    s.suspensions += 1;
+                });
+                false
+            }));
+        });
+        assert!(!complete);
+        let (answer, complete) = session.run_for_game(&game, 100, || {
+            assert!(!with_bounded_payment_recheck(true, || menu_cast_payment(
+                &game,
+                a,
+                id,
+                &free,
+                0,
+                || false
+            )));
+            assert!(with_assumed_mana_for_presentation(|| menu_cast_payment(
+                &game,
+                b,
+                id,
+                &free,
+                0,
+                || true
+            )));
+            menu_cast_payment(&game, a, id, &one, 0, || true)
+        });
+        assert!(answer && complete);
+        let mut session = ManaAnalysisSession::default();
+        let (_, complete) = session.run_for_game(&game, usize::MAX, || {
+            with_bounded_payment_recheck(true, || {
+                assert!(!menu_cast_payment(&game, a, id, &one, 0, || false));
+                assert!(!menu_cast_payment(&game, a, id, &one, 0, || panic!(
+                    "repeat bound"
+                )));
+            });
+            assert!(menu_cast_payment(&game, a, id, &one, 0, || true));
+        });
+        assert!(complete);
     }
 
     #[test]

@@ -4,6 +4,7 @@ import useCardStackMode from "@/hooks/useCardStackMode";
 import TopbarUtilityControls from "../src/components/layout/TopbarUtilityControls";
 import React, { useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
+import { ObjectSelectionProvider } from "../src/context/ObjectSelectionContext";
 import { GameContext } from "../src/context/GameContext.shared";
 import { HoverProvider } from "../src/context/HoverContext";
 import { DragProvider } from "../src/context/DragContext";
@@ -68,6 +69,20 @@ function Fixture(){
  if (new URLSearchParams(location.search).has("decisionDock")) {
    state.decision = {kind:"targets",player:0,description:"Target player creates X 0/1 colorless Eldrazi Spawn creature tokens.",requirements:Array.from({length:2},(_,i)=>({description:i ? "Target player scries X, then draws a card." : "Target player creates X tokens.",min_targets:1,max_targets:1,legal_targets:Array.from({length:Number(new URLSearchParams(location.search).get("options") || 2)},(_,j)=>({kind:"player",player:j,name:players[j]?.name || `Player ${j}`}))}))};
  }
+ if (new URLSearchParams(location.search).has("choiceSteps")) {
+   state.players = players.slice(0, 2);
+   const steps = ["You may reveal a Dwarf card or Equipment card from among them and put it into your hand.",
+     "Put into your hand", "Put on top of your library"];
+   const cards = [{id: 7101, name: "Thorin Oakenshield", legal: true}, {id: 7102, name: "Chainsaw", legal: true},
+     {id: 7103, name: "Island", legal: true}];
+   state.decision = {
+     kind: "select_objects", player: 0, min: motionStep ? 1 : 0, max: 1, source_id: 9000,
+     description: motionStep ? "Choose 1 card" : "Choose up to 1 card",
+     context_text: motionStep ? "Put one of those cards into your hand, one on top of your library, and one on the bottom of your library." : steps[0],
+     choice_step: { current: motionStep || 1, total: motionStep ? 2 : 1, text: steps[motionStep] },
+     candidates: motionStep === 0 ? cards.slice(0, 2) : cards.slice(motionStep - 1),
+   };
+ }
  if (new URLSearchParams(location.search).has("objects")) {
    state.players = players.slice(0,2);
    state.decision = {kind:"select_objects",player:0,min:1,max:1,description:"Choose a permanent",candidates:Array.from({length:30},(_,i)=>({id:10000+i,name:`Permanent ${i+1}`,legal:true}))};
@@ -125,12 +140,12 @@ function Fixture(){
    state.players=state.players.map(player=>({...player,battlefield:player.battlefield.map((card,index)=>({...card,
      chosen_values:index===3?["Type: Human"]:index===4?["Choice: odd"]:index===5?["Color: blue","Number: 3"]:[]}))}));
  }
- return <I18nProvider><GameContext.Provider value={{state,priorityPolicy,loopShortcut:new URLSearchParams(location.search).has("loopControls") ? {startRecording:()=>{}} : null,matchClockStore:{subscribe:()=>()=>{},getSnapshot:()=>null},multiplayer,playerAccentOverrides:{},game:null,holdRule,setHoldRule,priorityStops:prioritySnapshot.stops,cyclePriorityStop:(key,player)=>priorityController.cycleStop(key,state,player),effectOrderingState:{order:[1,0]},dispatch:async(command)=>setResult(JSON.stringify(command)),dispatchInBackground:async()=>{}}}><HoverProvider><DragProvider><CombatArrowProvider><TooltipProvider>
- <main style={{height:"96vh"}}>{(new URLSearchParams(location.search).has("motion") || new URLSearchParams(location.search).has("stableDecisions") || new URLSearchParams(location.search).has("combatCycle")) && <button onClick={()=>setMotionStep(s=>(s+1)%4)}>Next decision</button>}<button onClick={()=>setAppearance("compactCards",!appearance.compactCards)}>Toggle battlefield style</button><button onClick={()=>setTargeting(true)}>Target graveyard cards</button><TableCore middleUtilityControls={new URLSearchParams(location.search).has("utilities") ? <TopbarUtilityControls playerNames={["Alice", "Bob"]} startingLife={20} /> : null} onChangePerspective={setPerspective} legalTargetObjectIds={targetLook ? new Set([7001,7002]) : targeting?new Set([1000,1001]):new Set()} onInspect={(id)=>setResult(String(id))} zoneViews={["battlefield"]} middleTopbar={<Topbar middleDocked />} zoneActionControls={<div className="table-zone-action-controls">{["Verify Match","Add Card","Compile Card","Load Decks","Puzzle Setup","Share Table","Create Lobby"].map(label=><button key={label} className="table-zone-action-button">{label}</button>)}</div>} /><output>{result}</output></main>
+ return <I18nProvider><GameContext.Provider value={{state,priorityPolicy,loopShortcut:new URLSearchParams(location.search).has("loopControls") ? {startRecording:()=>{}} : null,matchClockStore:{subscribe:()=>()=>{},getSnapshot:()=>null},multiplayer,playerAccentOverrides:{},game:null,holdRule,setHoldRule,priorityStops:prioritySnapshot.stops,cyclePriorityStop:(key,player)=>priorityController.cycleStop(key,state,player),effectOrderingState:{order:[1,0]},dispatch:async(command)=>setResult(JSON.stringify(command)),dispatchInBackground:async()=>{}}}><ObjectSelectionProvider><HoverProvider><DragProvider><CombatArrowProvider><TooltipProvider>
+ <main style={{height:"96vh"}}>{(new URLSearchParams(location.search).has("choiceSteps") || new URLSearchParams(location.search).has("motion") || new URLSearchParams(location.search).has("stableDecisions") || new URLSearchParams(location.search).has("combatCycle")) && <button onClick={()=>setMotionStep(s=>(s+1)%4)}>Next decision</button>}<button onClick={()=>setAppearance("compactCards",!appearance.compactCards)}>Toggle battlefield style</button><button onClick={()=>setTargeting(true)}>Target graveyard cards</button><TableCore middleUtilityControls={new URLSearchParams(location.search).has("utilities") ? <TopbarUtilityControls playerNames={["Alice", "Bob"]} startingLife={20} /> : null} onChangePerspective={setPerspective} legalTargetObjectIds={targetLook ? new Set([7001,7002]) : targeting?new Set([1000,1001]):new Set()} onInspect={(id)=>setResult(String(id))} zoneViews={["battlefield"]} middleTopbar={<Topbar middleDocked />} zoneActionControls={<div className="table-zone-action-controls">{["Verify Match","Add Card","Compile Card","Load Decks","Puzzle Setup","Share Table","Create Lobby"].map(label=><button key={label} className="table-zone-action-button">{label}</button>)}</div>} /><output>{result}</output></main>
  {new URLSearchParams(location.search).has("decisionDock") && <div data-bottom-dock style={{position:'fixed',left:0,right:0,bottom:8,height:96,pointerEvents:'none'}}><div className="hand-reveal-shell" data-open="false" style={{position:'absolute',left:'50%',bottom:0,height:96}}><div className="hand-reveal-body" style={{height:'100%'}}><HandZone player={players[0]} isExpanded={false} layout="mobile-fan" /></div></div></div>}
  <DragOverlay />
  <FloatingCardPreview />
  <FixtureStack onInspectObject={(id)=>setResult(String(id))} />
- </TooltipProvider></CombatArrowProvider></DragProvider></HoverProvider></GameContext.Provider></I18nProvider>;
+ </TooltipProvider></CombatArrowProvider></DragProvider></HoverProvider></ObjectSelectionProvider></GameContext.Provider></I18nProvider>;
 }
 createRoot(document.getElementById('root')).render(<Fixture/>);

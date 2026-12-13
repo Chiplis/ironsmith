@@ -29,7 +29,7 @@ const state = {
   },
 };
 
-async function harness(fixtureState = state) {
+async function harness(fixtureState = state, renderGate) {
   const vite = await createServer({ server: { host: "127.0.0.1", port: 0 }, logLevel: "silent" });
   await vite.listen();
   const browser = await chromium.launch();
@@ -38,6 +38,10 @@ async function harness(fixtureState = state) {
   page.on("pageerror", (error) => errors.push(String(error?.message || error)));
   await page.route("**/api.scryfall.com/**", (route) => route.abort());
   await page.route("**/cards.scryfall.io/**", (route) => route.abort());
+  if (renderGate) await page.route("**/card-glint/**/magic-presentation.js", async route => {
+    await renderGate;
+    await route.continue();
+  });
   await page.addInitScript((fixture) => { window.__actionPopoverHoverFixture = fixture; }, {
     state: fixtureState,
     actions: fixtureState.decision.actions,
@@ -101,16 +105,19 @@ test("a menu row previews its card once: in hand if the hand is showing it, othe
 });
 
 
-test("alternate-face menu hover turns the hand card and retains it after leaving", {timeout:120000}, async()=>{
-  const front={name:"Test Front",type_line:"Creature — Wizard",oracle_text:"Flying",power:"2",toughness:"2"};
-  const back={name:"Test Back",type_line:"Land",oracle_text:"{T}: Add {U}."};
-  const card={...front,id:9,layout:"modal_dfc",card_faces:[front,back]};
-  const actions=[
-    {index:0,kind:"cast_spell",object_id:9,label:"Cast Test Front",action_ref:{kind:"cast_spell",spell_id:9}},
-    {index:1,kind:"play_land",object_id:9,label:"Play Test Back",action_ref:{kind:"play_land",land_id:9,back_face:true}},
+function modalDoubleFacedHand() {
+  const front = {name:"Test Front", type_line:"Creature — Wizard", oracle_text:"Flying", mana_cost:"{U}"};
+  const back = {name:"Test Back", type_line:"Land", oracle_text:"{T}: Add {U}.", mana_cost:""};
+  const card = {...front, id:9, stable_id:99, layout:"modal_dfc", card_faces:[front, back]};
+  const actions = [
+    {index:0, kind:"cast_spell", object_id:9, label:"Cast Test Front", action_ref:{kind:"cast_spell", spell_id:9}},
+    {index:1, kind:"play_land", object_id:9, label:"Play Test Back", action_ref:{kind:"play_land", land_id:9, back_face:true}},
   ];
-  const fixture={...state,players:[{...state.players[0],hand_cards:[card]}],decision:{...state.decision,actions}};
-  const {page,hover,away,errors,close}=await harness(fixture);
+  return {...state, players:[{...state.players[0], hand_cards:[card]}], decision:{...state.decision, actions}};
+}
+
+test("alternate-face menu hover turns the hand card and retains it after leaving", {timeout:120000}, async()=>{
+  const {page,hover,away,errors,close}=await harness(modalDoubleFacedHand());
   try {
     const hand=page.locator('[data-hand-case] .game-card.hand-card');
     await hover(1);
@@ -125,6 +132,37 @@ test("alternate-face menu hover turns the hand card and retains it after leaving
   } finally {await close();}
 });
 
+
+test("a held MDFC finishes the same back face as the hand while the pointer is still down", {timeout:120000}, async () => {
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const {page, hover, away, errors, close} = await harness(modalDoubleFacedHand(), gate);
+  try {
+    await hover(1);
+    await away();
+    const hand = page.locator('.hand-card[data-card-name="Test Back"]');
+    const box = await hand.boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + 24);
+    await page.mouse.down();
+    await page.mouse.move(320, 300, {steps:5});
+    const held = page.locator('[data-held-card="9"]');
+    await held.locator('.card-frame-fallback [aria-label="Test Back"]').waitFor();
+    assert.equal(await held.locator("[data-displayed-mana-cost]").getAttribute("data-displayed-mana-cost"), "");
+    release();
+    const ready = '[data-card-glint-frame="ready"]';
+    await held.locator(ready).waitFor();
+    await hand.locator(ready).waitFor();
+    assert.match(await held.locator(ready).getAttribute("aria-label"), /Test Back: Land.*Add/);
+    assert.equal(await held.locator('.card-frame-fallback').count(), 0);
+    assert.ok(await page.evaluate(() => {
+      const held = document.querySelector('[data-held-card="9"] [data-card-glint-frame="ready"]');
+      const hand = document.querySelector('.hand-card [data-card-glint-frame="ready"]');
+      return held.toDataURL() === hand.toDataURL();
+    }), "the held and in-hand frames have identical pixels");
+    await page.mouse.up();
+    assert.deepEqual(errors, []);
+  } finally { release(); await close(); }
+});
 
 for (const embeddedFaces of [false,true]) {
   test(`Arkenstone Adventure hover persists with ${embeddedFaces ? 'embedded' : 'catalog'} faces`, {timeout:120000}, async()=>{

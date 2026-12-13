@@ -12,6 +12,8 @@
 //! against the words of each printed sentence, so a new card needs no entry
 //! here to get a readable prompt.
 
+pub(crate) mod choices;
+
 use crate::effect::Effect;
 use crate::game_state::GameState;
 use crate::ids::ObjectId;

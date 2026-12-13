@@ -25,6 +25,164 @@ fn setup_game() -> GameState {
 }
 
 #[test]
+fn reversible_pass_restores_pending_first_and_last_pass() {
+    use crate::decisions::context::{DecisionContext, PriorityContext};
+    struct Suspends;
+    impl DecisionMaker for Suspends {
+        fn awaiting_choice(&self) -> bool {
+            true
+        }
+    }
+    let mut game = setup_game();
+    let alice = PlayerId::from_index(0);
+    game.turn.priority_player = Some(alice);
+    game.refresh_continuous_state().unwrap();
+    let mut state = PriorityLoopState::new(2);
+    let mut queue = TriggerQueue::new();
+    let ctx = DecisionContext::Priority(
+        PriorityContext::new(&game, alice, vec![LegalAction::PassPriority]).unwrap(),
+    );
+    for passes in [0, 1] {
+        state.tracker.consecutive_passes = passes;
+        let before = format!("{state:?}");
+        let _ = apply_decision_context_unrecorded(
+            &mut game,
+            &mut queue,
+            &mut state,
+            &ctx,
+            &mut Suspends,
+        );
+        assert_eq!(format!("{state:?}"), before);
+        assert_eq!(game.turn.priority_player, Some(alice));
+        assert!(queue.entries.is_empty());
+    }
+    let result = apply_decision_context_unrecorded(
+        &mut game,
+        &mut queue,
+        &mut state,
+        &ctx,
+        &mut SelectFirstDecisionMaker,
+    )
+    .unwrap();
+    assert!(matches!(result, GameProgress::Continue));
+    assert!(state.tracker.all_passed());
+}
+
+#[test]
+fn reversible_pass_retains_legend_choices_and_the_original_priority() {
+    struct Ask(bool);
+    impl DecisionMaker for Ask {
+        fn awaiting_choice(&self) -> bool {
+            self.0
+        }
+        fn decide_objects(
+            &mut self,
+            _: &GameState,
+            _: &crate::decisions::context::SelectObjectsContext,
+        ) -> Vec<ObjectId> {
+            self.0 = true;
+            Vec::new()
+        }
+    }
+    let mut game = setup_game();
+    let alice = PlayerId::from_index(0);
+    game.turn.priority_player = Some(alice);
+    let legend = CardDefinitionBuilder::new(CardId::new(), "Duplicate")
+        .supertypes(vec![Supertype::Legendary])
+        .card_types(vec![CardType::Creature])
+        .power_toughness(crate::card::PowerToughness::fixed(2, 2))
+        .build();
+    let a = game.create_object_from_definition(&legend, alice, Zone::Battlefield);
+    let b = game.create_object_from_definition(&legend, alice, Zone::Battlefield);
+    game.refresh_continuous_state().unwrap();
+    let mut state = PriorityLoopState::new(2);
+    let mut queue = TriggerQueue::new();
+    assert!(game.priority_pass_undo().is_some());
+    let zone = game.zone_view_identity();
+    let mut dm = Ask(false);
+    let res = apply_reversible_pass(&mut game, &mut queue, &mut state, &mut dm).unwrap();
+    assert!(matches!(res, GameProgress::Suspended(_)));
+    assert!(dm.0);
+    assert_eq!(game.turn.priority_player, Some(alice));
+    assert_eq!(state.tracker.consecutive_passes, 0);
+    assert_eq!(zone, game.zone_view_identity());
+    assert!(queue.is_fully_empty());
+    assert!(game.battlefield.contains(&a) && game.battlefield.contains(&b));
+    apply_reversible_pass(
+        &mut game,
+        &mut queue,
+        &mut state,
+        &mut SelectFirstDecisionMaker,
+    )
+    .unwrap();
+    assert_ne!(game.battlefield.contains(&a), game.battlefield.contains(&b));
+    assert_eq!(game.turn.priority_player, Some(PlayerId::from_index(1)));
+}
+
+#[test]
+fn reversible_pass_uses_an_sba_backup_only_on_first_write() {
+    let mut game = setup_game();
+    let alice = PlayerId::from_index(0);
+    let bob = PlayerId::from_index(1);
+    game.turn.priority_player = Some(alice);
+    let spell = CardDefinitionBuilder::new(CardId::new(), "On stack")
+        .card_types(vec![CardType::Instant])
+        .build();
+    let id = game.create_object_from_definition(&spell, alice, Zone::Stack);
+    game.push_to_stack(StackEntry::new(id, alice));
+    // StackObjectAdded must be matched before this handoff can qualify.
+    assert!(game.priority_pass_undo().is_none());
+    let mut queue = TriggerQueue::new();
+    crate::game_loop::try_drain_pending_trigger_events(&mut game, &mut queue).unwrap();
+    game.refresh_continuous_state().unwrap();
+    assert!(game.trigger_stack_pass_is_empty());
+    assert!(game.priority_pass_undo().is_some());
+    let mut state = PriorityLoopState::new(2);
+    let mut checkpoint = None;
+    let res = apply_priority_pass(
+        &mut game,
+        &mut queue,
+        &mut state,
+        &mut SelectFirstDecisionMaker,
+        Some(&mut checkpoint),
+    )
+    .unwrap();
+    assert!(matches!(res, GameProgress::NeedsDecisionCtx(_)));
+    assert!(checkpoint.is_none());
+    assert_eq!(game.turn.priority_player, Some(bob));
+    game.stack[0].controller = bob;
+    assert!(game.priority_pass_undo().is_none());
+    game.refresh_continuous_state().unwrap();
+    assert_eq!(game.stack[0].controller, alice);
+
+    let frail = CardDefinitionBuilder::new(CardId::new(), "Frail")
+        .card_types(vec![CardType::Creature])
+        .power_toughness(crate::card::PowerToughness::fixed(1, 0))
+        .build();
+    let victim = game.create_object_from_definition(&frail, alice, Zone::Battlefield);
+    game.refresh_continuous_state().unwrap();
+    let mut state = PriorityLoopState::new(2);
+    let zone = game.zone_view_identity();
+    let undo = game.priority_pass_undo().unwrap();
+    apply_priority_pass(
+        &mut game,
+        &mut queue,
+        &mut state,
+        &mut SelectFirstDecisionMaker,
+        Some(&mut checkpoint),
+    )
+    .unwrap();
+    assert!(!game.battlefield.contains(&victim));
+    let (mut before, original_queue) = checkpoint.expect("first SBA needs rollback");
+    assert!(before.battlefield.contains(&victim));
+    assert_eq!(before.turn.priority_player, Some(alice));
+    undo(&mut before, true);
+    assert_eq!(before.turn.priority_player, Some(bob));
+    assert_eq!(before.zone_view_identity(), zone);
+    assert!(original_queue.is_fully_empty());
+}
+
+#[test]
 fn spell_payment_uses_one_authoritative_plan_and_commits_it_atomically() {
     let mut game = setup_game();
     let alice = PlayerId::from_index(0);

@@ -9,10 +9,11 @@ test("Submit follows the full alternative as cards are selected and removed", as
   try {
     const page=await browser.newPage();const errors=[];page.on("pageerror",e=>errors.push(e.message));
     await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/tests/combined-object-selection.html`,{waitUntil:"domcontentloaded"});
-    const submit=page.getByRole("button",{name:/Submit/});await submit.waitFor();
+    const submit=page.locator(".decision-submit-button");await submit.waitFor();
     const choose=async id=>{await page.evaluate(id=>window.dispatchEvent(new CustomEvent("ironsmith:select-object-choice",{detail:{objectId:id}})),id);};
     const enabled=async expected=>{await page.waitForFunction(expected=>{
-      const button=Array.from(document.querySelectorAll('button')).find(b=>b.textContent.includes('Submit'));
+      // Per-row quick submits can be enabled while the current selection is incomplete.
+      const button=document.querySelector('.decision-submit-button');
       return button && button.disabled !== expected;
     },expected);assert.equal(await submit.isEnabled(),expected);};
     await enabled(false);

@@ -1691,6 +1691,7 @@ impl Default for EffectStore {
 /// Persisted chosen values and modal selections keyed by source object.
 #[derive(Debug, Clone, Default)]
 pub struct ChoiceStore {
+    resolving_choice: Option<crate::runtime_display::effect_sentences::choices::ActiveChoice>,
     /// Display context scoped to the mode currently executing.
     pub(crate) resolving_mode_context: Option<(ObjectId, String)>,
     /// Tracks modal choices that were already selected for an activated ability.
@@ -1824,7 +1825,7 @@ struct RuntimeCacheState {
     pending_entries: crate::cow::CowArc<PendingEntries>,
     token_creation_limits: crate::effects::tokens::TokenCreationLimits,
     static_effect_discovery_limits: crate::static_ability_processor::StaticEffectDiscoveryLimits,
-    token_creation_meter: Option<crate::effects::tokens::resources::SharedTokenCreationMeter>,
+    token_creation_meter: RefCell<Option<crate::effects::tokens::resources::SharedTokenCreationMeter>>,
     observed_players: RefCell<Option<crate::incremental::ChangeCursor>>,
     observed_turn_store: RefCell<Option<crate::incremental::ChangeCursor>>,
     observed_stack: RefCell<Option<crate::incremental::ChangeCursor>>,
@@ -1910,6 +1911,7 @@ struct RuntimeCacheState {
     derived_stack_reads_before_dirty: Cell<bool>,
     effects_snapshot: RefCell<Option<(u64, Arc<Vec<ContinuousEffect>>)>>,
     controller_cache: RefCell<Option<ControllerCache>>,
+    reconciled_controllers: Option<control_transitions::ControlInputs>,
     payment_restriction_presence: Cell<Option<PaymentRestrictionPresenceCache>>,
     enter_as_copy_sources: RefCell<Option<EnterAsCopySourceCache>>,
     static_effects_cache: RefCell<crate::static_ability_processor::StaticEffectsCache>,
@@ -1988,6 +1990,7 @@ impl Clone for RuntimeCacheState {
             // and payloads are Arcs, so this is spine copies + refcount bumps.
             effects_snapshot: RefCell::new(self.effects_snapshot.borrow().clone()),
             controller_cache: RefCell::new(self.controller_cache.borrow().clone()),
+            reconciled_controllers: self.reconciled_controllers,
             payment_restriction_presence: Cell::new(self.payment_restriction_presence.get()),
             enter_as_copy_sources: RefCell::new(self.enter_as_copy_sources.borrow().clone()),
             static_effects_cache: RefCell::new(self.static_effects_cache.borrow().clone()),
@@ -2016,7 +2019,7 @@ impl RuntimeCacheState {
             pending_entries: Default::default(),
             token_creation_limits: Default::default(),
             static_effect_discovery_limits: Default::default(),
-            token_creation_meter: None,
+            token_creation_meter: RefCell::new(None),
             observed_players: RefCell::new(None),
             observed_turn_store: RefCell::new(None),
             observed_stack: RefCell::new(None),
@@ -2051,6 +2054,7 @@ impl RuntimeCacheState {
             continuous_context_revision: Cell::new(0),
             effects_snapshot: RefCell::new(None),
             controller_cache: RefCell::new(None),
+            reconciled_controllers: None,
             payment_restriction_presence: Cell::new(None),
             enter_as_copy_sources: RefCell::new(None),
             static_effects_cache: RefCell::new(
@@ -2114,6 +2118,17 @@ struct DirtyCharacteristicsMemo {
 pub(crate) struct EffectFreeBaseline {
     pub(crate) fingerprint: Option<Arc<EffectFreeFingerprint>>,
     pub(crate) entries: PersistentMap<ObjectId, Arc<EffectFreeEntry>>,
+    // Kept apart from the unmodified entries. Never serve a modified
+    // recipient as the printed baseline after expiration or rollback.
+    isolated: Option<Arc<IsolatedRecipient>>,
+}
+
+#[derive(Debug)]
+struct IsolatedRecipient {
+    effects: std::sync::Weak<Vec<ContinuousEffect>>,
+    object: std::sync::Weak<Object>,
+    timestamps: (Option<u64>, Option<u64>, Vec<(u64, crate::object::CounterType)>),
+    characteristics: Arc<crate::continuous::CalculatedCharacteristics>,
 }
 
 #[derive(Debug, Clone)]
@@ -2186,6 +2201,9 @@ pub(crate) struct ObjectStaticSummary {
     /// (split cards, grants and merged components).
     pub(crate) mana_trigger: bool,
     pub(crate) state_trigger: bool,
+    /// A trigger can function outside the battlefield, or that object's
+    /// ability list cannot be proved from its current printed text.
+    pub(crate) off_board_trigger: bool,
     /// An activation outside the battlefield or a static permission
     /// that can make another zone legal.
     pub(crate) off_board_activation: bool,
@@ -2200,19 +2218,28 @@ pub(crate) struct ObjectStaticSummary {
     pub(crate) filtered_ability_grant: bool,
     /// Optional casting costs can come from a static in any zone.
     pub(crate) optional_cost_provider: bool,
+    /// A current ability may change spell or activation prices, impose a
+    /// minimum, or allow substitution of life for mana.
+    pub(crate) payment_modifier: bool,
+    /// A battlefield activation might produce restricted mana.
+    pub(crate) restricted_mana: bool,
+    /// CR 704.5d-e candidates in any zone. Prepare copies also have
+    /// separate stable identities in the cast permission registry.
+    pub(crate) token_or_copy: bool,
     /// Bit `kind as u8` for each event kind a functioning triggered ability
     /// subscribes to (`may_have_triggered_abilities_for_event_kind`).
     pub(crate) trigger_kinds: u128,
 }
 
 impl ObjectStaticSummary {
-    fn flags(self) -> [bool; 21] {
+    fn flags(self) -> [bool; 25] {
         [self.may_emit, self.level_grants_emitter, self.pt_counters, self.requires_cant_update,
             self.history_designation, self.enter_as_copy, self.goad, self.grant_holder,
             self.class_event_choice, self.triggers_on_any_kind, self.permission_grantor,
-            self.hand_reveal_cast_grantor, self.mana_trigger, self.state_trigger, self.off_board_activation,
+            self.hand_reveal_cast_grantor, self.mana_trigger, self.state_trigger, self.off_board_trigger, self.off_board_activation,
             self.count_designation, self.day_night, self.intrinsic_action, self.filtered_ability_grant,
-            self.optional_cost_provider, self.battlefield_special_action]
+            self.optional_cost_provider, self.battlefield_special_action,
+            self.payment_modifier, self.restricted_mana, self.token_or_copy]
     }
 
     pub(crate) fn or(self, other: Self) -> Self {
@@ -2231,6 +2258,7 @@ impl ObjectStaticSummary {
             hand_reveal_cast_grantor: self.hand_reveal_cast_grantor || other.hand_reveal_cast_grantor,
             mana_trigger: self.mana_trigger || other.mana_trigger,
             state_trigger: self.state_trigger || other.state_trigger,
+            off_board_trigger: self.off_board_trigger || other.off_board_trigger,
             off_board_activation: self.off_board_activation || other.off_board_activation,
             count_designation: self.count_designation || other.count_designation,
             day_night: self.day_night || other.day_night,
@@ -2238,6 +2266,9 @@ impl ObjectStaticSummary {
             battlefield_special_action: self.battlefield_special_action || other.battlefield_special_action,
             filtered_ability_grant: self.filtered_ability_grant || other.filtered_ability_grant,
             optional_cost_provider: self.optional_cost_provider || other.optional_cost_provider,
+            payment_modifier: self.payment_modifier || other.payment_modifier,
+            restricted_mana: self.restricted_mana || other.restricted_mana,
+            token_or_copy: self.token_or_copy || other.token_or_copy,
             trigger_kinds: self.trigger_kinds | other.trigger_kinds,
         }
     }
@@ -2247,13 +2278,13 @@ impl ObjectStaticSummary {
 /// combined summary follows object changes without re-inspecting the rest.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct SummaryCounts {
-    flags: [u32; 21],
+    flags: [u32; 25],
     kinds: [u32; 128],
 }
 
 impl Default for SummaryCounts {
     fn default() -> Self {
-        Self { flags: [0; 21], kinds: [0; 128] }
+        Self { flags: [0; 25], kinds: [0; 128] }
     }
 }
 
@@ -2283,9 +2314,9 @@ impl SummaryCounts {
     pub(crate) fn combined(&self) -> ObjectStaticSummary {
         let [may_emit, level_grants_emitter, pt_counters, requires_cant_update, history_designation,
             enter_as_copy, goad, grant_holder, class_event_choice, triggers_on_any_kind,
-            permission_grantor, hand_reveal_cast_grantor, mana_trigger, state_trigger,
+            permission_grantor, hand_reveal_cast_grantor, mana_trigger, state_trigger, off_board_trigger,
             off_board_activation, count_designation, day_night, intrinsic_action, filtered_ability_grant,
-            optional_cost_provider, battlefield_special_action] = self.flags.map(|count| count != 0);
+            optional_cost_provider, battlefield_special_action, payment_modifier, restricted_mana, token_or_copy] = self.flags.map(|count| count != 0);
         let trigger_kinds = self.kinds.iter().enumerate()
             .filter(|(_, count)| **count != 0)
             .fold(0u128, |mask, (bit, _)| mask | (1 << bit));
@@ -2293,8 +2324,8 @@ impl SummaryCounts {
             may_emit, level_grants_emitter, pt_counters, requires_cant_update,
             history_designation, enter_as_copy, goad, grant_holder, class_event_choice,
             triggers_on_any_kind, permission_grantor, hand_reveal_cast_grantor,
-            mana_trigger, state_trigger, off_board_activation, count_designation, day_night, intrinsic_action,
-            filtered_ability_grant, optional_cost_provider, battlefield_special_action, trigger_kinds,
+            mana_trigger, state_trigger, off_board_trigger, off_board_activation, count_designation, day_night, intrinsic_action,
+            filtered_ability_grant, optional_cost_provider, battlefield_special_action, payment_modifier, restricted_mana, token_or_copy, trigger_kinds,
         }
     }
 }
@@ -2304,6 +2335,8 @@ pub(crate) struct SourceIndexes {
     /// Deterministically ordered objects that may require a layer check in
     /// the absence of continuous effects and concealed characteristics.
     layer_sources: Option<(crate::incremental::ChangeCursor, Arc<Vec<ObjectId>>)>,
+    /// Subset of layer sources whose own text can register replacements.
+    replacement_sources: Option<(crate::incremental::ChangeCursor, Arc<Vec<ObjectId>>)>,
     /// Each object's `ObjectStaticSummary`, for the object allocation it was
     /// computed from (`Arc::make_mut` gives a changed object a new one).
     /// While `board_summary` is set, holds exactly the objects it counts,
@@ -6571,6 +6604,24 @@ impl GameState {
     pub fn permanents_are_in_same_sector(&self, left: ObjectId, right: ObjectId) -> bool {
         self.sector_designation(left)
             .is_some_and(|sector| self.sector_designation(right) == Some(sector))
+    }
+
+    pub(crate) fn resolving_choice(&self) -> Option<&crate::runtime_display::effect_sentences::choices::ActiveChoice> {
+        self.choice_store.resolving_choice.as_ref()
+    }
+
+    pub(crate) fn with_resolving_choice<T>(
+        &mut self,
+        choice: Option<crate::runtime_display::effect_sentences::choices::ActiveChoice>,
+        run: impl FnOnce(&mut Self) -> T,
+    ) -> T {
+        if choice.is_none() && self.resolving_choice().is_none() {
+            return run(self);
+        }
+        let previous = std::mem::replace(&mut self.choice_store_mut().resolving_choice, choice);
+        let result = run(self);
+        self.choice_store_mut().resolving_choice = previous;
+        result
     }
 
     pub(crate) fn resolving_mode_context(&self, source: ObjectId) -> Option<&str> {
@@ -13599,16 +13650,17 @@ impl GameState {
         &mut self,
         meter: crate::effects::tokens::resources::SharedTokenCreationMeter,
     ) {
-        self.runtime_cache.token_creation_meter = Some(meter);
+        *self.runtime_cache.token_creation_meter.get_mut() = Some(meter);
     }
     pub(crate) fn record_token_resource_failure(&self, error: &crate::effects::ExecutionError) {
-        if let Some(meter) = &self.runtime_cache.token_creation_meter {
+        if let Some(meter) = self.runtime_cache.token_creation_meter.borrow().as_ref() {
             crate::effects::tokens::resources::record_failure(meter, error);
         }
     }
     pub(crate) fn token_resource_failure(&self) -> Option<crate::effects::ExecutionError> {
         self.runtime_cache
             .token_creation_meter
+            .borrow()
             .as_ref()
             .and_then(|meter| crate::effects::tokens::resources::failure(meter))
     }
@@ -13618,14 +13670,14 @@ impl GameState {
         bool,
         crate::effects::tokens::resources::SharedTokenCreationMeter,
     ) {
-        if let Some(meter) = &self.runtime_cache.token_creation_meter
+        if let Some(meter) = self.runtime_cache.token_creation_meter.get_mut().as_ref()
             && crate::effects::tokens::resources::meter_is_active(meter)
         {
             return (false, meter.clone());
         }
         let meter =
             crate::effects::tokens::resources::new_meter(self.runtime_cache.token_creation_limits);
-        self.runtime_cache.token_creation_meter = Some(meter.clone());
+        *self.runtime_cache.token_creation_meter.get_mut() = Some(meter.clone());
         (true, meter)
     }
     pub(crate) fn end_token_resource_scope(
@@ -13640,10 +13692,11 @@ impl GameState {
             if self
                 .runtime_cache
                 .token_creation_meter
+                .get_mut()
                 .as_ref()
                 .is_some_and(|active| std::sync::Arc::ptr_eq(active, meter))
             {
-                self.runtime_cache.token_creation_meter = None;
+                *self.runtime_cache.token_creation_meter.get_mut() = None;
             }
         }
     }
@@ -13651,7 +13704,7 @@ impl GameState {
         &mut self,
         requested: u128,
     ) -> Result<(), crate::effects::ExecutionError> {
-        let Some(meter) = &self.runtime_cache.token_creation_meter else {
+        let Some(meter) = self.runtime_cache.token_creation_meter.get_mut().as_ref() else {
             return Err(crate::effects::ExecutionError::InternalError(
                 "token creation has no resource scope".into(),
             ));
@@ -13665,7 +13718,7 @@ impl GameState {
     pub(crate) fn commit_token_resource_slot(
         &mut self,
     ) -> Result<(), crate::effects::ExecutionError> {
-        let Some(meter) = &self.runtime_cache.token_creation_meter else {
+        let Some(meter) = self.runtime_cache.token_creation_meter.get_mut().as_ref() else {
             return Err(crate::effects::ExecutionError::InternalError(
                 "token insertion has no resource scope".into(),
             ));
@@ -13679,7 +13732,8 @@ impl GameState {
         &self,
         count: usize,
     ) -> Result<(), crate::effects::ExecutionError> {
-        let Some(meter) = &self.runtime_cache.token_creation_meter else {
+        let meter = self.runtime_cache.token_creation_meter.borrow();
+        let Some(meter) = meter.as_ref() else {
             return Err(crate::effects::ExecutionError::InternalError(
                 "token repetitions have no resource scope".into(),
             ));

@@ -2,10 +2,38 @@
 import { startTransition, createContext, useLayoutEffect, useContext, useEffect, useState, useCallback, useMemo, useRef, useSyncExternalStore } from "react";
 import { castHoverTargetAtPoint } from "@/lib/hand-drag-intent";
 
+import { StackCastProvider } from "./StackCastContext";
 import { createFrameStore } from "@/lib/frame-store";
 import { castNavigationKeyAllowed, nextPlacementCell } from "@/lib/cast-keyboard-navigation";
 import { HAND_KEYBOARD_CAST_EVENT } from "@/lib/hand-cast-keyboard";
 import { battlefieldPlacementForDrag } from "@/lib/battlefield-layout";
+
+const DragFrameContext = createContext(null);
+const PublishDragFrameContext = createContext(null);
+
+// Only the active source publishes its prepared face. Keep pointer motion
+// independent of card preparation and scope the face to this table.
+function DragFrameProvider({ children }) {
+  const [frame, setFrame] = useState(null);
+  return <PublishDragFrameContext.Provider value={setFrame}>
+    <DragFrameContext.Provider value={frame}>{children}</DragFrameContext.Provider>
+  </PublishDragFrameContext.Provider>;
+}
+
+export function useDragFrameSource(objectId, { card, imageUrl, pending, faceIndex }) {
+  const publish = useContext(PublishDragFrameContext);
+  useLayoutEffect(() => {
+    if (!publish || objectId == null) return;
+    const frame = { objectId, props: { card, imageUrl, pending, faceIndex } };
+    publish(frame);
+    return () => publish(current => current === frame ? null : current);
+  }, [publish, objectId, card, imageUrl, pending, faceIndex]);
+}
+
+export function useDragFrame(objectId) {
+  const frame = useContext(DragFrameContext);
+  return frame && String(frame.objectId) === String(objectId) ? frame.props : null;
+}
 
 const DragMotionContext = createContext(null);
 const CastHoverContext = createContext(null);
@@ -262,7 +290,7 @@ export function DragProvider({ children }) {
               <PlacementActionsContext.Provider value={placementActions}>
                 <PendingPlacementContext.Provider value={pendingPlacement}>
                   <ReservedPlacementsContext.Provider value={reservationContext}>
-                    {children}
+                    <StackCastProvider><DragFrameProvider>{children}</DragFrameProvider></StackCastProvider>
                   </ReservedPlacementsContext.Provider>
                 </PendingPlacementContext.Provider>
               </PlacementActionsContext.Provider>

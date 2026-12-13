@@ -656,7 +656,7 @@ pub use link_permanents::LinkPermanentsEffect;
 pub(crate) use soulbond_pair::soulbond_pairing_possible;
 pub use suspect::{ClearSuspectedEffect, SuspectEffect};
 pub use tap::TapEffect;
-pub(crate) use tap::{TapAction, tap_cost_objects_with_outputs};
+pub(crate) use tap::{TapAction, tap_cost_objects_with_outputs, tap_source_is_payable};
 pub use transform::{ConvertEffect, TransformEffect};
 pub use turn_face_down::TurnFaceDownEffect;
 pub use turn_face_up::TurnFaceUpEffect;

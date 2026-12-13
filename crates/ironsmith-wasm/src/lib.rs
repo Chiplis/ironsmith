@@ -3123,6 +3123,13 @@ pub struct ObjectSelectionAlternativeView {
 }
 
 #[derive(Debug, Clone, Serialize)]
+struct ChoiceStepView {
+    current: usize,
+    total: usize,
+    text: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 enum DecisionView {
     Priority {
@@ -3146,6 +3153,8 @@ enum DecisionView {
     },
     Number {
         player: u8,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        choice_step: Option<ChoiceStepView>,
         description: String,
         min: u32,
         max: u32,
@@ -3159,6 +3168,8 @@ enum DecisionView {
     SelectOptions {
         choice_kind: &'static str,
         player: u8,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        choice_step: Option<ChoiceStepView>,
         description: String,
         min: usize,
         max: usize,
@@ -3183,6 +3194,8 @@ enum DecisionView {
     },
     SelectObjects {
         player: u8,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        choice_step: Option<ChoiceStepView>,
         description: String,
         min: usize,
         max: Option<usize>,
@@ -3474,6 +3487,16 @@ impl DecisionView {
         };
         let context_text = || ctx.context_text().map(str::to_string);
         let consequence_text = || ctx.consequence_text().map(str::to_string);
+        // Like the candidates, a scoped instruction belongs to the chooser.
+        // In particular a redacted private search never exports its prompt.
+        let choice_step = |hints: &ironsmith::decisions::context::DecisionUiHints| {
+            let step = hints.choice_step.as_ref()?;
+            (decision_player_for(ctx.player()) == perspective).then(|| ChoiceStepView {
+                current: step.current,
+                total: step.total,
+                text: step.text.clone(),
+            })
+        };
         let reason = decision_reason(ctx);
 
         match ctx {
@@ -3485,6 +3508,7 @@ impl DecisionView {
                 request_hash: payment.plan.request_hash.to_string(),
             },
             DecisionContext::Boolean(boolean) => DecisionView::SelectOptions {
+                choice_step: choice_step(&boolean.ui_hints),
                 choice_kind: option_choice_kind(ctx),
                 player: decision_player_for(boolean.player).0,
                 description: Self::text_with_visible_hidden_cards(
@@ -3592,6 +3616,7 @@ impl DecisionView {
                 reason: reason.clone(),
             },
             DecisionContext::Number(number) => DecisionView::Number {
+                choice_step: choice_step(&number.ui_hints),
                 player: decision_player_for(number.player).0,
                 description: Self::text_with_visible_hidden_cards(
                     game,
@@ -3609,6 +3634,7 @@ impl DecisionView {
                 reason: reason.clone(),
             },
             DecisionContext::SelectOptions(options) => DecisionView::SelectOptions {
+                choice_step: choice_step(&options.ui_hints),
                 choice_kind: option_choice_kind(ctx),
                 player: decision_player_for(options.player).0,
                 description: Self::text_with_visible_hidden_cards(
@@ -3682,6 +3708,7 @@ impl DecisionView {
                 reason: reason.clone(),
             },
             DecisionContext::Modes(modes) => DecisionView::SelectOptions {
+                choice_step: None,
                 choice_kind: option_choice_kind(ctx),
                 player: decision_player_for(modes.player).0,
                 description: format!("Choose mode for {}", modes.spell_name),
@@ -3714,6 +3741,7 @@ impl DecisionView {
                 reason: reason.clone(),
             },
             DecisionContext::HybridChoice(hybrid) => DecisionView::SelectOptions {
+                choice_step: None,
                 choice_kind: option_choice_kind(ctx),
                 player: decision_player_for(hybrid.player).0,
                 description: format!(
@@ -3745,6 +3773,7 @@ impl DecisionView {
                 reason: reason.clone(),
             },
             DecisionContext::Order(order) => DecisionView::SelectOptions {
+                choice_step: None,
                 choice_kind: option_choice_kind(ctx),
                 player: decision_player_for(order.player).0,
                 description: order.description.clone(),
@@ -3796,6 +3825,7 @@ impl DecisionView {
                 reason: reason.clone(),
             },
             DecisionContext::Distribute(distribute) => DecisionView::SelectOptions {
+                choice_step: None,
                 choice_kind: option_choice_kind(ctx),
                 player: decision_player_for(distribute.player).0,
                 description: format!(
@@ -3850,6 +3880,7 @@ impl DecisionView {
                 let choices = colors_for_context(colors);
                 let repeatable_colors = !colors.same_color && colors.count > 1;
                 DecisionView::SelectOptions {
+                    choice_step: None,
                     choice_kind: option_choice_kind(ctx),
                     player: decision_player_for(colors.player).0,
                     description: colors.description.clone(),
@@ -3917,6 +3948,7 @@ impl DecisionView {
                 reason: reason.clone(),
             },
             DecisionContext::Partition(partition) => DecisionView::SelectObjects {
+                choice_step: None,
                 player: decision_player_for(partition.player).0,
                 description: format!(
                     "{} \u{2014} select cards to put on {}",
@@ -3955,6 +3987,7 @@ impl DecisionView {
                 reason: reason.clone(),
             },
             DecisionContext::Proliferate(proliferate) => DecisionView::SelectOptions {
+                choice_step: None,
                 choice_kind: option_choice_kind(ctx),
                 player: decision_player_for(proliferate.player).0,
                 description: "Choose permanents and/or players to proliferate".to_string(),
@@ -4008,6 +4041,7 @@ impl DecisionView {
                 reason: reason.clone(),
             },
             DecisionContext::SelectObjects(objects) => DecisionView::SelectObjects {
+                choice_step: choice_step(&objects.ui_hints),
                 player: decision_player_for(objects.player).0,
                 description: objects.description.clone(),
                 min: objects.min,
@@ -7977,6 +8011,10 @@ mod combined_object_choice_view_tests {
         assert!(selection_alternatives.is_empty(), "eligibility must not reveal hidden card types to opponents");
     }
 }
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[path = "tests/choice_steps.rs"]
+mod choice_step_tests;
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
 #[path = "tests/highway_robbery.rs"]

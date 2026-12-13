@@ -4,6 +4,76 @@ use crate::ids::CardId;
 use crate::types::CardType;
 
 #[test]
+fn borrowed_legality_root_isolates_randomness_and_typed_simulation_failures() {
+    use crate::decision::with_complete_legality_query;
+    let mut game = GameState::new(vec!["A".into(), "B".into()], 20);
+    game.refresh_continuous_state().unwrap();
+    let next = game.clone().next_random_u64();
+    let result = with_complete_legality_query(&game, |checked| {
+        assert!(std::ptr::eq(checked, &game));
+        assert_eq!(checked.next_random_u64(), next);
+        let nested = with_complete_legality_query(checked, |inner| {
+            assert!(!std::ptr::eq(checked, inner));
+            let branch = inner.clone();
+            let error = crate::effects::tokens::resources::limit("simulated", 2, 1);
+            branch.record_token_resource_failure(&error);
+            Ok(())
+        });
+        assert!(nested.is_err());
+        assert!(checked.token_resource_failure().is_some());
+        Ok(())
+    });
+    assert!(matches!(
+        result,
+        Err(crate::effects::ExecutionError::ResourceLimitExceeded { .. })
+    ));
+    assert!(game.token_resource_failure().is_none());
+    assert!(game.can_lend_legality_root());
+    assert_eq!(game.next_random_u64(), next);
+    let (root, meter) = game.begin_token_resource_scope();
+    assert!(root);
+    with_complete_legality_query(&game, |inner| {
+        assert!(!std::ptr::eq(&game, inner));
+        Ok(())
+    })
+    .unwrap();
+    assert!(!game.begin_token_resource_scope().0);
+    game.end_token_resource_scope(root, &meter);
+}
+
+#[test]
+fn borrowed_legality_root_keeps_replay_queues_and_restores_on_unwind() {
+    use crate::decision::with_complete_legality_query;
+    let mut game = GameState::new(vec!["A".into(), "B".into()], 20);
+    game.refresh_continuous_state().unwrap();
+    let next = game.clone().next_random_u64();
+    let panic = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let _ = with_complete_legality_query::<()>(&game, |checked| {
+            checked.next_random_u64();
+            panic!("aborted menu");
+        });
+    }));
+    assert!(panic.is_err());
+    assert!(game.can_lend_legality_root());
+    assert_eq!(game.next_random_u64(), next);
+    let expected = game.clone().next_random_u64();
+    with_complete_legality_query(&game, |checked| {
+        checked.queue_transcript_random_seeds([999]);
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(game.next_random_u64(), expected);
+    game.queue_transcript_random_seeds([123]);
+    with_complete_legality_query(&game, |checked| {
+        assert!(!std::ptr::eq(&game, checked));
+        assert_eq!(checked.next_random_u64(), 123);
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(game.next_random_u64(), 123);
+}
+
+#[test]
 fn replay_inputs_and_designations_are_independent_across_checkpoints() {
     let mut game = GameState::new(vec!["Alice".into(), "Bob".into()], 20);
     let alice = PlayerId::from_index(0);
@@ -3224,6 +3294,227 @@ fn prewarming_duplicate_and_absent_ids_retains_the_valid_result() {
 }
 
 #[test]
+fn isolated_recipient_tracks_effect_identity_expiration_and_object_edits() {
+    use crate::continuous::{ContinuousEffect, EffectSourceType};
+    use crate::effect::Until;
+    use crate::static_abilities::{StaticAbility, StaticAbilityId};
+
+    let mut game = GameState::new(vec!["A".into(), "B".into()], 20);
+    let player = PlayerId::from_index(0);
+    let bear = CardDefinitionBuilder::new(CardId::new(), "Independent recipient")
+        .card_types(vec![CardType::Creature])
+        .power_toughness(crate::card::PowerToughness::fixed(2, 2))
+        .build();
+    let a = game.create_object_from_definition(&bear, player, Zone::Battlefield);
+    let b = game.create_object_from_definition(&bear, player, Zone::Battlefield);
+    game.refresh_continuous_state().unwrap();
+    let mut fork = game.clone();
+    let grant =
+        ContinuousEffect::grant_ability(a, player, b, StaticAbility::flying(), Until::EndOfTurn)
+            .with_source_type(EffectSourceType::Resolution {
+                locked_targets: vec![b],
+            });
+    let registration = game.effect_store.continuous_effects.add_effect(grant);
+    fork.effect_store
+        .continuous_effects
+        .add_effect(ContinuousEffect::pump(a, player, b, 2, 1, Until::EndOfTurn));
+    let check = |game: &mut GameState, power, flying| {
+        game.refresh_continuous_state().unwrap();
+        game.runtime_cache.characteristics_cache.clear();
+        game.prewarm_calculated_characteristics(&[a, b, b]);
+        let current = game.calculated_characteristics_arc(b).unwrap();
+        assert_eq!(current.power, Some(power));
+        assert_eq!(
+            current
+                .static_abilities
+                .iter()
+                .any(|ability| ability.id() == StaticAbilityId::Flying),
+            flying
+        );
+        let other = game.calculated_characteristics_arc(a).unwrap();
+        assert_eq!(other.power, Some(2));
+        assert!(
+            !other
+                .static_abilities
+                .iter()
+                .any(|ability| ability.id() == StaticAbilityId::Flying)
+        );
+        current
+    };
+    let granted = check(&mut game, 2, true);
+    assert!(
+        game.runtime_cache
+            .effect_free_baseline
+            .borrow()
+            .isolated
+            .is_some()
+    );
+    game.runtime_cache.characteristics_cache.clear();
+    assert!(Arc::ptr_eq(
+        &granted,
+        &game.calculated_characteristics_arc(b).unwrap()
+    ));
+    check(&mut fork, 4, false);
+    game.object_mut(b)
+        .unwrap()
+        .counters
+        .insert(crate::CounterType::PlusOnePlusOne, 1);
+    check(&mut game, 3, true);
+    game.effect_store
+        .continuous_effects
+        .remove_effect(registration);
+    check(&mut game, 3, false);
+    check(&mut fork, 4, false);
+    fork.effect_store
+        .continuous_effects
+        .add_effect(ContinuousEffect::pump(a, player, b, 3, 2, Until::EndOfTurn));
+    assert!(crate::continuous::independent_layers(&fork.all_continuous_effects()));
+    check(&mut fork, 7, false);
+}
+
+#[test]
+fn independent_layers_keep_replacements_and_off_board_cards_in_sync() {
+    use crate::ability::ProtectionFrom;
+    use crate::continuous::{ContinuousEffect, ContinuousEffectGroupId, EffectSourceType};
+    use crate::effect::Until;
+    use crate::static_abilities::StaticAbility;
+    let mut game = GameState::new(vec!["A".into(), "B".into()], 20);
+    let player = PlayerId::from_index(0);
+    let card = CardDefinitionBuilder::new(CardId::new(), "Observer")
+        .card_types(vec![CardType::Creature])
+        .power_toughness(crate::card::PowerToughness::fixed(2, 2))
+        .with_ability(crate::Ability::static_ability(
+            StaticAbility::enters_tapped_ability(),
+        ))
+        .build();
+    let a = game.create_object_from_definition(&card, player, Zone::Battlefield);
+    let b = game.create_object_from_definition(&card, player, Zone::Battlefield);
+    let c = game.create_object_from_definition(&card, player, Zone::Battlefield);
+    let hidden = game.create_object_from_definition(&card, player, Zone::Hand);
+    let grave = game.create_object_from_definition(&card, player, Zone::Graveyard);
+    let ids = [hidden, a, b, c, grave];
+    let check = |game: &mut GameState, protection: Option<ObjectId>, power: i32| {
+        game.refresh_continuous_state().unwrap();
+        game.update_replacement_effects().unwrap();
+        let effects = game.all_continuous_effects_arc();
+        assert!(crate::continuous::independent_layers(&effects));
+        let expected = game.calculated_characteristics_batch_with_effects(&ids, &effects);
+        game.runtime_cache.characteristics_cache.clear();
+        game.prewarm_calculated_characteristics(&ids);
+        for id in ids {
+            let actual = game.calculated_characteristics_arc(id).unwrap();
+            assert_eq!(format!("{actual:?}"), format!("{:?}", expected[&id]));
+            if id == hidden || id == grave {
+                let cache = game.runtime_cache.effect_free_baseline.borrow();
+                assert!(Arc::ptr_eq(&actual, &cache.entries[&id].characteristics));
+            }
+        }
+        assert_eq!(expected[&b].power, Some(power));
+        for id in [a, b, c] {
+            let count = game
+                .effect_store
+                .replacement_effects
+                .static_ability_effects()
+                .filter(|effect| effect.source == id)
+                .count();
+            assert_eq!(count, 1 + usize::from(Some(id) == protection));
+        }
+    };
+    game.refresh_continuous_state().unwrap();
+    game.update_replacement_effects().unwrap();
+    let grant = |target| {
+        ContinuousEffect::grant_ability(
+            c,
+            player,
+            target,
+            StaticAbility::protection(ProtectionFrom::Creatures),
+            Until::EndOfTurn,
+        )
+        .with_source_type(EffectSourceType::Resolution {
+            locked_targets: vec![target],
+        })
+    };
+    let pump = ContinuousEffect::pump(c, player, b, 2, 1, Until::EndOfTurn);
+    let pump_id = game
+        .effect_store
+        .continuous_effects
+        .add_effect(pump.clone());
+    let mut branch = game.clone();
+    let protection_id = game.effect_store.continuous_effects.add_effect(grant(a));
+    branch.effect_store.continuous_effects.add_effect(grant(b));
+    check(&mut game, Some(a), 4);
+    check(&mut branch, Some(b), 4);
+    game.effect_store
+        .continuous_effects
+        .remove_effect(protection_id);
+    check(&mut game, None, 4);
+    branch
+        .effect_store
+        .continuous_effects
+        .remove_effect(pump_id);
+    check(&mut branch, Some(b), 2);
+    let mut grouped = grant(b);
+    grouped.group = Some(ContinuousEffectGroupId(42));
+    assert!(!crate::continuous::independent_layers(&[pump, grouped]));
+}
+
+#[test]
+fn direct_refresh_reuses_checked_characteristics_only_in_publication_order() {
+    use crate::continuous::{ContinuousEffect, EffectTarget, Modification};
+    let mut game = GameState::new(vec!["Alice".into()], 20);
+    let player = PlayerId::from_index(0);
+    let bear = CardDefinitionBuilder::new(CardId::new(), "Range Bear")
+        .card_types(vec![CardType::Creature])
+        .power_toughness(crate::card::PowerToughness::fixed(2, 2))
+        .build();
+    let first = game.create_object_from_definition(&bear, player, Zone::Battlefield);
+    game.effect_store
+        .continuous_effects
+        .add_effect(ContinuousEffect::pump(
+            first,
+            player,
+            first,
+            3,
+            2,
+            crate::effect::Until::EndOfTurn,
+        ));
+    game.update_static_ability_effects().unwrap();
+    let revision = game.effect_store.continuous_effects.revision();
+    let cached = game
+        .clean_characteristics_hit(first, revision)
+        .unwrap()
+        .unwrap();
+    assert_eq!(cached.power, Some(5));
+    let mut sibling = game.clone();
+    sibling
+        .effect_store
+        .continuous_effects
+        .add_effect(ContinuousEffect::new(
+            first,
+            player,
+            EffectTarget::Specific(first),
+            Modification::SetPower {
+                value: crate::effect::Value::Fixed(4),
+                sublayer: crate::continuous::PtSublayer::Setting,
+            },
+        ));
+    assert!(!sibling.registered_effect_order_matches(
+        &sibling.effect_store.continuous_effects.effects_sorted(),
+    ));
+    sibling.update_static_ability_effects().unwrap();
+    let revision = sibling.effect_store.continuous_effects.revision();
+    assert!(sibling.clean_characteristics_hit(first, revision).is_none());
+    assert_eq!(
+        sibling.calculated_characteristics_arc(first).unwrap().power,
+        Some(7)
+    );
+    assert_eq!(
+        game.calculated_characteristics_arc(first).unwrap().power,
+        Some(5)
+    );
+}
+
+#[test]
 fn effect_free_reads_share_unchanged_objects_but_respect_new_layers() {
     use crate::continuous::{ContinuousEffect, EffectTarget, Modification};
 
@@ -3242,6 +3533,15 @@ fn effect_free_reads_share_unchanged_objects_but_respect_new_layers() {
     if std::env::var_os("IRONSMITH_EFFECT_FREE_SHADOW").is_none() {
         assert!(Arc::ptr_eq(&before, &after));
     }
+    let mut targeted = fork.clone();
+    targeted.effect_store.continuous_effects.add_effect(ContinuousEffect::pump(
+        first, player, second, 2, 1, crate::effect::Until::EndOfTurn,
+    ));
+    let untouched = targeted.calculated_characteristics_arc(first).unwrap();
+    assert!(Arc::ptr_eq(&untouched, &after));
+    assert_eq!(targeted.calculated_characteristics_arc(second).unwrap().power, Some(4));
+    assert_eq!(fork.calculated_characteristics_arc(second).unwrap().power, Some(2));
+
     fork.effect_store.continuous_effects.add_effect(ContinuousEffect::new(
         second, player, EffectTarget::AllCreatures,
         Modification::ModifyPowerToughness { power: 1, toughness: 1 },
@@ -3375,6 +3675,56 @@ fn day_night_summary_preserves_granted_and_printed_keywords_on_forks() {
     assert!(granted.is_night());
     assert!(!game.board_static_summary().day_night);
     assert!(!game.has_day_night());
+}
+
+#[test]
+fn replacement_sources_follow_text_changes_and_independent_forks() {
+    use crate::ability::Ability;
+    use crate::static_abilities::StaticAbility;
+
+    let mut game = GameState::new(vec!["Alice".into()], 20);
+    let player = PlayerId::from_index(0);
+    let card = crate::card::CardBuilder::new(CardId::new(), "Member").build();
+    let a = game.create_object_from_card(&card, player, Zone::Battlefield);
+    let b = game.create_object_from_card(&card, player, Zone::Battlefield);
+    assert!(game.replacement_source_ids(&[]).is_empty());
+
+    let locked = crate::continuous::ContinuousEffect::from_resolution(
+        a, player, vec![b, b], crate::continuous::Modification::ModifyPower(1),
+    );
+    assert_eq!(*game.replacement_source_ids(&[locked]), [b]);
+    assert!(game.replacement_source_ids(&[]).is_empty());
+    let mut fork = game.clone();
+    for id in [b, a] {
+        fork.object_mut(id)
+            .unwrap()
+            .abilities_mut()
+            .push(Ability::static_ability(
+                StaticAbility::enters_tapped_ability(),
+            ));
+    }
+    assert_eq!(*fork.replacement_source_ids(&[]), [a, b]);
+    fork.update_replacement_effects().unwrap();
+    assert_eq!(
+        fork.effect_store
+            .replacement_effects
+            .static_ability_effects()
+            .count(),
+        2
+    );
+    fork.object_mut(a).unwrap().abilities_mut().clear();
+    fork.remove_object(b);
+    fork.update_replacement_effects().unwrap();
+    assert!(fork.replacement_source_ids(&[]).is_empty());
+    assert_eq!(
+        fork.effect_store
+            .replacement_effects
+            .static_ability_effects()
+            .count(),
+        0
+    );
+    assert!(game.replacement_source_ids(&[]).is_empty());
+    assert_eq!(*game.non_inert_object_ids(&[]), [a, b]);
 }
 
 #[test]

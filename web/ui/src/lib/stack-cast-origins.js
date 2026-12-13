@@ -60,7 +60,14 @@ if (typeof document !== "undefined") {
  * Resolves with { point } or { rect } for the spell named `cardName`, or
  * null when nothing on screen launched it (an opponent's cast, a cascade).
  */
-export function castOrigin(cardName, { maxWaitMs = 30000 } = {}) {
+export function castOrigin(cardName, { targetPoint, maxWaitMs = 30000 } = {}) {
+  // A later target pick supersedes the initial press or release. Consume
+  // both so another copy of this spell cannot pick up a stale hand gesture.
+  if (targetPoint) {
+    if (sameName(lastRelease?.cardName, cardName)) lastRelease = null;
+    if (sameName(lastHandPress?.cardName, cardName)) lastHandPress = null;
+    return Promise.resolve({ point: targetPoint });
+  }
   const now = performance.now();
   if (activeDrag && sameName(activeDrag.cardName, cardName)) {
     return new Promise((resolve) => {

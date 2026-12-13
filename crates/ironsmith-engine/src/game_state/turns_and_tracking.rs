@@ -4058,7 +4058,9 @@ impl GameState {
         self.bump_mutation_revision();
         // The push itself is observed as a stack change: it invalidates the
         // continuous state exactly when a retained derivation read the stack.
-        if let Err(error) = self.refresh_continuous_state() {
+        // The announcement checkpoint above already owns rollback for
+        // both the new entry and everything its refresh publishes.
+        if let Err(error) = self.refresh_in_transaction() {
             self.restore_execution_checkpoint(checkpoint, false);
             return Err(error);
         }

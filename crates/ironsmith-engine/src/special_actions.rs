@@ -3988,10 +3988,25 @@ fn perform_mana_ability_with_cost_policy(
                 // announced before any cost is paid, so mana components with
                 // a choice of symbols are paid ahead of the others.
                 let total_cost = mana_choice_costs_first(total_cost);
-                let paid_cost =
-                    pay_total_cost_without_preflight_with_outputs(game, &total_cost, &mut cost_ctx)
-                        .map_err(|error| cost_error_to_action_error(error, permanent_id))?;
-                let x_value_from_costs = paid_cost.summary.x_value;
+                // The activation transaction restores the whole world on
+                // suspension or error, and this local context never escapes.
+                // A normal pending cost is a neutral suspension. Interactive
+                // funding and execution failures keep their exact errors.
+                let cost_outputs = match pay_total_cost_branch_without_execution_context(
+                    game, &total_cost, &mut cost_ctx,
+                ) {
+                    Ok(outputs) => outputs,
+                    Err(error) => {
+                        if cost_ctx.interactive_mana_exclusions.is_none()
+                            && cost_ctx.decision_maker.awaiting_choice()
+                            && !matches!(error, CostPaymentError::ExecutionFailed(_))
+                        {
+                            return Ok(CompletedManaActivation::default());
+                        }
+                        return Err(cost_error_to_action_error(error, permanent_id));
+                    }
+                };
+                let x_value_from_costs = cost_ctx.x_value;
                 let cost_effect_outcomes = std::mem::take(&mut cost_ctx.effect_outcomes);
                 let cost_tags = std::mem::take(&mut cost_ctx.tagged_objects);
                 drop(cost_ctx);
@@ -4010,14 +4025,14 @@ fn perform_mana_ability_with_cost_policy(
                         x_value_from_costs,
                         visibility_provenance,
                         payment_reason,
-                        &paid_cost.outputs,
+                        &cost_outputs,
                     )
                     .map_err(|error| ActionError::ExecutionFailure {
                         source: permanent_id,
                         error,
                     })?,
                 );
-                completion.outputs.extend(paid_cost.outputs);
+                completion.outputs.extend(cost_outputs);
                 game.finish_library_top_announcement(
                     crate::game_state::LibraryTopAnnouncement::Activation(visibility_provenance),
                 );

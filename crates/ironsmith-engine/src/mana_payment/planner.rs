@@ -725,7 +725,6 @@ fn useful_manual_mana_abilities_with_resolved(
             false,
         )
         .is_some();
-    let before = game.covered_mana_payment_pips(request);
     let mut result = Vec::new();
     let mut unconstrained = request.clone();
     if !request.reason.is_mana_ability() {
@@ -746,12 +745,15 @@ fn useful_manual_mana_abilities_with_resolved(
         }
         return result;
     }
+    let mut coverage = game.mana_coverage(request);
+    let before = coverage.count();
     let choices = if simulate_unknown {
-        collect_activation_choices_with_view(game, &unconstrained, false, &analysis.view)
+        collect_projected_choices(game, &unconstrained, false, &analysis, |choice, p| (choice, p))
     } else {
         collect_raw_activation_choices_with_view(game, &unconstrained, false, &analysis.view)
+            .into_iter().map(|choice| (choice, None)).collect()
     };
-    for choice in choices {
+    for (choice, projection) in choices {
         let key = (choice.source, choice.ability_index);
         if result.contains(&key) {
             continue;
@@ -767,7 +769,7 @@ fn useful_manual_mana_abilities_with_resolved(
             continue;
         }
         if allow_projection
-            && let Some(projected) = analysis.project(&choice)
+            && let Some(projected) = if simulate_unknown { projection } else { analysis.project(&choice) }
             && !projected.needs_choice
         {
             // CR 605.3a/605.2: an ability that currently makes no mana is
@@ -780,6 +782,21 @@ fn useful_manual_mana_abilities_with_resolved(
             // The reviewed projection includes every immediate mana trigger
             // and replacement, with the same restriction/snow provenance used
             // by execution. A source is still checked again when activated.
+            if let Some(improves) = coverage.improves_with(&projected.credits) {
+                #[cfg(feature = "paranoid-invariants")]
+                {
+                    let mut reference = game.clone();
+                    reference.tap(choice.source);
+                    for credit in &projected.credits {
+                        credit.commit(&mut reference).unwrap();
+                    }
+                    assert_eq!(improves, reference.covered_mana_payment_pips(request) > before);
+                }
+                if improves {
+                    result.push(key);
+                }
+                continue;
+            }
             let mut staged = game.clone();
             staged.tap(choice.source);
             if projected
@@ -1393,9 +1410,9 @@ fn remaining_mana_is_unpayable(game: &GameState, request: &ManaPaymentRequest) -
     // untap another source, change an ability, or expose a new resource. Only
     // veto costs when every currently legal activation has an exact projection.
     let analysis = super::sources::ManaSourceAnalysis::new(game);
-    if collect_activation_choices_with_view(game, request, false, &analysis.view)
-        .iter()
-        .any(|choice| analysis.project(choice).is_none())
+    if collect_projected_choices(game, request, false, &analysis, |_, projection| projection.is_none())
+        .into_iter()
+        .any(|unknown| unknown)
     {
         crate::perf::tier("neg", "decline:unprojected");
         return false;
@@ -1930,11 +1947,12 @@ impl ManaPaymentPlanner {
             return Err(ManaPaymentFailure::ConflictingPreferences);
         }
 
-        // Only on a fresh search: a resumed slice has already paid for this.
-        if self.outer.is_none()
+        // A selection with exactly the original price and reservations
+        // inherits this bound for the duration of this immutable call.
+        let checked_root = self.outer.is_none()
             && !self.skip_affordability_gate
-            && affordability_rules_out_payment(game, request)
-        {
+            && affordability_solver_sees_every_resource(game, request);
+        if checked_root && remaining_mana_is_unpayable(game, request) {
             note_plan_tier(1);
             crate::perf::tier("plan.step", "fresh-veto");
             return Err(ManaPaymentFailure::NoLegalPlan);
@@ -1978,7 +1996,6 @@ impl ManaPaymentPlanner {
                 }
                 // CR 601.2g precedes keyword payments in 601.2h. Reserve
                 // resources while searching, but do not tap/exile them early.
-                let staged = game.clone();
                 let mut payment_request = request.reserving_alternatives(&selection.allocations);
                 payment_request.cost = constrained_cost
                     .clone()
@@ -2005,17 +2022,18 @@ impl ManaPaymentPlanner {
                         .retain(|required| *required != source);
                 }
                 if !self.skip_affordability_gate
-                    && remaining_mana_is_unpayable(&staged, &payment_request)
+                    && !(checked_root && &payment_request == request)
+                    && remaining_mana_is_unpayable(game, &payment_request)
                 {
                     note_plan_tier(1);
                     crate::perf::tier("plan.step", "selection-veto");
                     continue;
                 }
-                let payable = can_pay_request(&staged, &payment_request);
+                let payable = can_pay_request(game, &payment_request);
                 let seek_zero_life = payment_request.allow_mana_abilities
                     && payable
                     && !payment_request.preferences.prefer_life
-                    && preview_life_to_pay(&staged, &payment_request) > 0;
+                    && preview_life_to_pay(game, &payment_request) > 0;
                 if payable
                     && payment_request.preferences.required_sources.is_empty()
                     && payment_request.preferences.required_activations.is_empty()
@@ -2023,13 +2041,13 @@ impl ManaPaymentPlanner {
                 {
                     note_plan_tier(2);
                     crate::perf::tier("plan.step", "pool-payable");
-                    let pool_after = staged
+                    let pool_after = game
                         .player(request.payer)
                         .ok_or(ManaPaymentFailure::MissingPlayer)?
                         .mana_pool
                         .clone();
                     cursor.plans.extend(build_plan(
-                        &staged,
+                        game,
                         request,
                         &payment_request,
                         &selection,
@@ -2061,9 +2079,9 @@ impl ManaPaymentPlanner {
                     // without the search's sibling orderings. Skipping it sent
                     // every priority-analysis affordability query straight to
                     // the cloning search.
-                    super::analytic::try_projected_candidates(&staged, &payment_request)
+                    super::analytic::try_projected_candidates(game, &payment_request)
                 } else {
-                    super::analytic::try_candidates(&staged, &payment_request)
+                    super::analytic::try_candidates(game, &payment_request)
                 };
                 if !deferred {
                     note_plan_tier(3);
@@ -2118,7 +2136,7 @@ impl ManaPaymentPlanner {
                 note_plan_tier(4);
                 crate::perf::tier("plan.step", "search-started");
                 let mut search = CandidateSearch::new(
-                    staged,
+                    game.clone(),
                     &payment_request,
                     depth_limit,
                     stop_after_first,
@@ -2514,7 +2532,7 @@ impl CandidateSearch {
                     if self.activations == 3000 && crate::perf::tiers_enabled() {
                         let game = &expansion.game;
                         let analysis = super::sources::ManaSourceAnalysis::new(game);
-                        let choices = collect_activation_choices_with_view(game, request, false, &analysis.view);
+                        let choices = collect_projected_choices(game, request, false, &analysis, |choice, _| choice);
                         let vetoed = remaining_mana_is_unpayable(game, request);
                         eprintln!(
                             "BIGSEARCH vetoed={vetoed} tally-bail={:?} counted=[{}] source={:?} cost={:?} x={} depth={} nodes={} pool={:?} choices=[{}]",
@@ -3100,7 +3118,7 @@ pub(super) fn prepare_owned_activation(
         debug_check_retained_state(&staged, choice.source);
     }
     if !retained {
-        if let Err(error) = staged.refresh_continuous_state() {
+        if let Err(error) = staged.refresh_in_transaction() {
             staged.record_token_resource_failure(
                 &crate::effects::ExecutionError::ContinuousDiscovery(error),
             );
@@ -4336,38 +4354,40 @@ fn collect_activation_choices_inner(
     request: &ManaPaymentRequest,
     collapse: bool,
 ) -> Vec<ActivationChoice> {
-    let view = DerivedGameView::new(game);
-    collect_activation_choices_with_view(game, request, collapse, &view)
+    let analysis = super::sources::ManaSourceAnalysis::new(game);
+    collect_projected_choices(game, request, collapse, &analysis, |choice, _| choice)
 }
 
-pub(super) fn collect_activation_choices_with_view(
+/// Compute each projection on the same immutable board as its inventory.
+/// A consumer that needs the production can retain it without constructing
+/// a second view and rerunning the tap and replacement program.
+pub(super) fn collect_projected_choices<T>(
     game: &GameState,
     request: &ManaPaymentRequest,
     collapse: bool,
-    view: &DerivedGameView<'_>,
-) -> Vec<ActivationChoice> {
-    let raw = collect_raw_activation_choices_with_view(game, request, collapse, view);
-    let analysis = super::sources::ManaSourceAnalysis::new(game);
-    raw.into_iter()
-        .flat_map(|choice| {
-            if analysis
-                .project(&choice)
-                .is_some_and(|projected| !projected.needs_choice)
-            {
-                return vec![choice];
-            }
-            let Some(branches) = analysis.branches(&choice) else {
-                return vec![choice];
-            };
-            branches
-                .iter()
-                .map(|branch| ActivationChoice {
+    analysis: &super::sources::ManaSourceAnalysis<'_>,
+    mut collect: impl FnMut(ActivationChoice, Option<super::sources::ProjectedMana>) -> T,
+) -> Vec<T> {
+    let raw = collect_raw_activation_choices_with_view(game, request, collapse, &analysis.view);
+    let mut choices = Vec::with_capacity(raw.len());
+    for choice in raw {
+        let projection = analysis.project(&choice);
+        if projection.as_ref().is_some_and(|p| !p.needs_choice) {
+            choices.push(collect(choice, projection));
+        } else if let Some(branches) = analysis.branches(&choice) {
+            for branch in branches.iter() {
+                let selected = ActivationChoice {
                     replacement_witnesses: Some(branch.witnesses.clone()),
                     ..choice.clone()
-                })
-                .collect()
-        })
-        .collect()
+                };
+                let projection = analysis.project(&selected);
+                choices.push(collect(selected, projection));
+            }
+        } else {
+            choices.push(collect(choice, projection));
+        }
+    }
+    choices
 }
 
 fn collect_raw_activation_choices_with_view(
@@ -4713,7 +4733,7 @@ pub(crate) fn expanded_pip_count(request: &ManaPaymentRequest) -> usize {
         .fold(0usize, usize::saturating_add)
 }
 
-fn positive_pool_delta(before: &ManaPool, after: &ManaPool) -> ManaPool {
+pub(super) fn positive_pool_delta(before: &ManaPool, after: &ManaPool) -> ManaPool {
     ManaPool {
         white: after.white.saturating_sub(before.white),
         blue: after.blue.saturating_sub(before.blue),
@@ -4917,10 +4937,18 @@ fn build_plan(
     steps: Vec<PlannedManaActivation>,
 ) -> Option<ManaPaymentPlan> {
     if !preview_counter_allocations(game, request, &selection.allocations) { return None; }
-    let mut qualified_request = payment_request.clone();
-    qualified_request.cost = payable_assignment_cost(game, payment_request, &payment_request.cost)?;
-    let payment_request = &qualified_request;
-    let (preview, life_to_pay) = game.preview_mana_cost_payment_with_options(
+    // Only a linked obligation can change the payable cost. For a normal
+    // payment preview_payment_assignment already checks the same assignment.
+    let qualified;
+    let payment_request = if payment_request.assist_completion.is_some() {
+        let mut linked = payment_request.clone();
+        linked.cost = payable_assignment_cost(game, payment_request, &payment_request.cost)?;
+        qualified = linked;
+        &qualified
+    } else {
+        payment_request
+    };
+    let (preview, life_to_pay, x_allocation) = game.preview_payment_assignment(
         payment_request.payer,
         Some(payment_request.source),
         &payment_request.cost,
@@ -4941,34 +4969,10 @@ fn build_plan(
         },
     ));
     allocations.sort_by_key(|allocation| allocation.pip);
-    let mut staged = game.clone();
-    let paid = staged
-        .try_pay_mana_cost_with_payment_options(
-            payment_request.payer,
-            Some(payment_request.source),
-            &payment_request.cost,
-            payment_request.x_value,
-            payment_request.reason,
-            &payment_request.spend_policy,
-            payment_request.allow_life_payment,
-            payment_request.life_payments,
-            payment_request.preferences.prefer_life,
-        )
-        .unwrap_or_else(|error| {
-            game.record_token_resource_failure(&error);
-            false
-        });
-    if !paid {
-        return None;
-    }
-    let pool_after_payment = if paid {
-        staged
-            .player(request.payer)
-            .map(|player| player.mana_pool.clone())
-            .unwrap_or_default()
-    } else {
-        pool_after_activations.clone()
-    };
+    let pool_after_payment = game.preview_paid_pool(payment_request).unwrap_or_else(|error| {
+        game.record_token_resource_failure(&error);
+        None
+    })?;
     let excess = pool_after_payment.total();
     let alternative_sources = selection
         .allocations
@@ -5021,17 +5025,6 @@ fn build_plan(
         warnings.push(ManaPaymentWarning::ProducesExcessMana(excess));
     }
 
-    let x_allocation = game.preview_x_mana_allocation(
-        payment_request.payer,
-        Some(payment_request.source),
-        &payment_request.cost,
-        payment_request.x_value,
-        payment_request.reason,
-        &payment_request.spend_policy,
-        payment_request.allow_life_payment,
-        payment_request.life_payments,
-        payment_request.preferences.prefer_life,
-    )?;
     let payment_cost = payment_request
         .cost
         .clone()
@@ -6285,6 +6278,32 @@ mod tests {
         assert_eq!(game.player(alice).unwrap().life, 20);
         assert_eq!(game.player(alice).unwrap().mana_pool.total(), 0);
         assert!(game.battlefield.iter().all(|id| !game.is_tapped(*id)));
+    }
+
+    #[test]
+    fn reversible_mana_trials_undo_hybrid_reassignments() {
+        use ManaSymbol::{Blue, Green, Red};
+        let (mut game, alice) = game();
+        let green = mana_land(&mut game, alice, "Green", &[vec![Green]], false, Some(false));
+        let red = mana_land(&mut game, alice, "Red", &[vec![Red]], false, Some(false));
+        game.player_mut(alice).unwrap().mana_pool.add(Blue, 1);
+        game.refresh_continuous_state().unwrap();
+        let source = game.new_object_id();
+        let request = request(
+            &game, alice, source,
+            ManaCost::from_pips(vec![vec![Blue, Green], vec![Blue, ManaSymbol::White]]),
+        );
+        let analysis = super::super::sources::ManaSourceAnalysis::new(&game);
+        let mut coverage = game.mana_coverage(&request);
+        for (id, expected) in [(green, true), (red, false), (green, true)] {
+            let projected = analysis.project(&preview_choice(id, 0)).unwrap();
+            assert_eq!(coverage.improves_with(&projected.credits), Some(expected));
+            assert_eq!(coverage.count(), 1);
+            assert!(!game.is_tapped(id));
+        }
+        assert_eq!(useful_manual_mana_abilities_inner(&game, &request, true),
+                   useful_manual_mana_abilities_inner(&game, &request, false));
+        assert_eq!(game.player(alice).unwrap().mana_pool.total(), 1);
     }
 
     #[test]

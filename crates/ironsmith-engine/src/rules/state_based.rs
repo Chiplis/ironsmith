@@ -296,6 +296,9 @@ pub(crate) struct SbaCandidateCache {
     cursor: Option<crate::incremental::ChangeCursor>,
     effects: Option<std::sync::Arc<Vec<crate::continuous::ContinuousEffect>>>,
     context_revision: Option<SbaContextKey>,
+    /// An unchanged, effect-free board of ordinary permanents need not be
+    /// reclassified when priority passes. A full rebuild starts a new proof.
+    timing_independent: bool,
     entries: crate::game_state::PersistentMap<ObjectId, (u128, u16)>,
     categories: [im::OrdMap<u128, ObjectId>; 12],
     permanent_actions: im::OrdMap<u128, Vec<StateBasedAction>>,
@@ -328,14 +331,29 @@ impl SbaCandidates {
             .as_ref()
             .and_then(|cursor| game.object_changes_since(cursor));
         let effects = view.effects_arc();
+        let key = sba_context_key(game);
+        // A change of window alone cannot change fixed stats or turn a
+        // plain permanent into an attachment. Keep all journal, revision,
+        // controller, turn and restriction checks. Player SBAs, trigger
+        // conditions and soulbond still have their own checks below.
+        let timing_only = cache.timing_independent
+            && membership.as_ref().is_some_and(Vec::is_empty)
+            && changes.as_ref().is_some_and(Vec::is_empty)
+            && cache.context_revision.is_some_and(|old| old.0 == key.0 && old.1 == key.1 && old.2 == key.2)
+            && effects.is_empty()
+            && game.effect_free_gate_open()
+            && view.answers_as_the_game_alone();
         let rebuild = membership.is_none()
             || changes.is_none()
-            || cache.context_revision != Some(sba_context_key(game))
+            || (cache.context_revision != Some(key) && !timing_only)
             || cache
                 .effects
                 .as_ref()
                 .is_none_or(|old| !std::sync::Arc::ptr_eq(old, &effects));
         let dirty: Vec<_> = if rebuild {
+            cache.timing_independent = effects.is_empty()
+                && game.effect_free_gate_open()
+                && view.answers_as_the_game_alone();
             cache.entries.clear();
             cache.permanent_actions.clear();
             for actions in &mut cache.counter_actions {
@@ -380,12 +398,15 @@ impl SbaCandidates {
                 continue;
             };
             if game.is_phased_out(id) {
+                cache.timing_independent = false;
                 continue;
             }
             let Some(object) = game.object(id) else {
+                cache.timing_independent = false;
                 continue;
             };
             let Some(chars) = view.calculated_characteristics_arc(id) else {
+                cache.timing_independent = false;
                 continue;
             };
             let flags = u16::from(!object.counters.is_empty())
@@ -433,6 +454,18 @@ impl SbaCandidates {
                 | (u16::from(chars.static_abilities.iter().any(|ability| {
                     ability.id() == StaticAbilityId::PlaneswalkersYouControlDontDieAtZeroLoyalty
                 })) << 11);
+            // Inspect the printed rules as well as the active result: an
+            // inactive conditional keyword may switch on in another window.
+            // Only counters, creatures and planeswalkers have local checks.
+            cache.timing_independent = cache.timing_independent
+                && flags & !(1 | (1 << 7) | (1 << 10)) == 0
+                && object.attachments.is_empty()
+                && object.temporary_static_ability_grants.is_empty()
+                && !object.counters.has_ability_occurrences()
+                && matches!(object.base_power, None | Some(ironsmith_core::PtValue::Fixed(_)))
+                && matches!(object.base_toughness, None | Some(ironsmith_core::PtValue::Fixed(_)))
+                && chars.static_abilities.is_empty()
+                && !object.abilities.iter().any(|ability| matches!(ability.kind, crate::ability::AbilityKind::Static(_)));
             changed_flags |= flags;
             cache.entries.insert(id, (label, flags));
             for (i, category) in cache.categories.iter_mut().enumerate() {
@@ -1741,6 +1774,12 @@ fn copy_ceases_outside_stack(game: &GameState, object: &crate::object::Object) -
 }
 
 fn check_token_cleanup_incremental(game: &GameState, actions: &mut Vec<StateBasedAction>) {
+    // Ordinary cards cannot cease to exist under CR 704.5d-e. Leave both
+    // object and zone cursors untouched so the next token sees every edit
+    // since the last scan (or rebuilds if that journal has expired).
+    if !game.may_have_token_or_copy() {
+        return;
+    }
     let mut cache = game.sba_candidate_cache();
     let cache = &mut cache.cleanup;
     let changed = cache
@@ -3399,6 +3438,14 @@ mod tests {
         let before = game.work_counters().objects_scanned_in_sba;
         assert!(incremental(&game).is_empty());
         assert_eq!(game.work_counters().objects_scanned_in_sba, before);
+        game.turn.priority_player = Some(PlayerId::from_index(1));
+        assert!(incremental(&game).is_empty());
+        game.turn.phase = crate::game_state::Phase::Combat;
+        assert!(incremental(&game).is_empty());
+        assert_eq!(
+            game.work_counters().objects_scanned_in_sba, before,
+            "a timing change alone cannot alter these creatures"
+        );
         game.mark_damage(ids[123], 2);
         assert_eq!(
             incremental(&game),
@@ -3514,6 +3561,45 @@ mod tests {
     }
 
     #[test]
+    fn incremental_sba_rechecks_inactive_static_on_priority_pass() {
+        #[derive(Debug, Clone)]
+        struct IndestructibleWithPriority;
+        impl crate::static_abilities::StaticAbilityKind for IndestructibleWithPriority {
+            fn id(&self) -> StaticAbilityId {
+                StaticAbilityId::Indestructible
+            }
+            fn display(&self) -> String {
+                "Indestructible while you have priority".into()
+            }
+            fn activity_is_constant(&self) -> bool {
+                false
+            }
+
+            fn is_active(&self, game: &GameState, source: ObjectId) -> bool {
+                game.controller_of_id(source) == game.turn.priority_player
+            }
+        }
+        let mut game = GameState::new(vec!["Alice".into(), "Bob".into()], 20);
+        let alice = PlayerId::from_index(0);
+        game.turn.priority_player = Some(alice);
+        let card = creature_card(9988, "Priority conditional creature", 2, 2);
+        let id = game.create_object_from_card(&card, alice, Zone::Battlefield);
+        game.object_mut(id)
+            .unwrap()
+            .abilities_mut()
+            .push(crate::ability::Ability::static_ability(
+                crate::static_abilities::StaticAbility::new(IndestructibleWithPriority),
+            ));
+        game.refresh_continuous_state().expect("test continuous state refresh succeeds");
+        game.mark_damage(id, 2);
+        assert!(!check_state_based_actions(&game).contains(&StateBasedAction::ObjectDies(id)));
+        game.turn.priority_player = Some(PlayerId::from_index(1));
+        assert!(check_state_based_actions(&game).contains(&StateBasedAction::ObjectDies(id)));
+        game.turn.priority_player = Some(alice);
+        assert!(!check_state_based_actions(&game).contains(&StateBasedAction::ObjectDies(id)));
+    }
+
+    #[test]
     fn direct_player_mutation_invalidates_dynamic_sba_characteristics() {
         use crate::continuous::{ContinuousEffect, EffectTarget, Modification, PtSublayer};
         let mut game = GameState::new(vec!["Alice".into(), "Bob".into()], 20);
@@ -3567,6 +3653,17 @@ mod tests {
             check_token_cleanup(game, &mut expected);
             assert_eq!(actual, expected);
         };
+        assert!(!game.may_have_token_or_copy());
+        let mut fork = game.clone();
+        fork.object_mut(ids[0]).unwrap().kind = crate::object::ObjectKind::Token;
+        compare(&fork);
+        fork.remove_object(ids[0]);
+        assert!(!fork.may_have_token_or_copy());
+        compare(&fork);
+        fork.players[0].hand.reverse();
+        fork.object_mut(ids[4]).unwrap().kind = crate::object::ObjectKind::Token;
+        compare(&fork);
+        assert!(!game.may_have_token_or_copy());
         compare(&game);
         for (index, id) in ids.iter().copied().enumerate() {
             game.object_mut(id).unwrap().kind = if index % 2 == 0 {

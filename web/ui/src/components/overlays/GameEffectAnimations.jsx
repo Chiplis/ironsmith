@@ -1,6 +1,7 @@
 import { launchComet, lightFlash } from "@/lib/motion/stack-fx";
 import { cardImpact, reserveImpact } from "@/lib/motion/card-impact";
 import { takeReleasedLand } from "@/lib/motion/held-card";
+import { useStackCast } from "@/context/StackCastContext";
 import { getVisibleStackObjects } from "@/lib/stack-targets";
 import useGraphicsQuality from '@/hooks/useGraphicsQuality';
 import { battlefieldKeywords, keywordGainEvents } from "@/lib/effect-palette";
@@ -1128,8 +1129,10 @@ function flightSpawn(event, spawned, { perspective, previousRectsByStableId, sta
   const sourcePlayer = ["battlefield", "stack"].includes(event.fromZone)
     ? (event.sourcePlayerKey ?? event.playerKey) : event.playerKey;
   const destinationPlayer = event.destinationPlayerKey ?? event.playerKey;
-  const fromRect = previousRectsByStableId.get(event.stableId)
-    || getZoneAnchorRect(sourcePlayer, event.fromZone, { isPerspective: String(perspective) === sourcePlayer });
+  const fromRect = event.targetPoint
+    ? new DOMRect(event.targetPoint.x, event.targetPoint.y, 0, 0)
+    : previousRectsByStableId.get(event.stableId)
+      || getZoneAnchorRect(sourcePlayer, event.fromZone, { isPerspective: String(perspective) === sourcePlayer });
   let toRect = null;
   // A flight onto the battlefield holds the arriving card hidden and lands in
   // its slot. The card may mount a frame after this spawn, so the flight looks
@@ -1440,6 +1443,8 @@ const EFFECT_COMPONENTS = {
 
 function GameEffectAnimationsContent({ suspended = false, quality, stackPile }) {
   const { state } = useGame();
+  const { waiting, ready } = useStackCast();
+  const pendingFlight = useRef(null);
   const [effects, setEffects] = useState([]);
   const previousVitalsRef = useRef(null);
   const previousKeywordsRef = useRef(new Map());
@@ -1477,6 +1482,23 @@ function GameEffectAnimationsContent({ suspended = false, quality, stackPile }) 
       previousViewedSignature: previousViewedSignatureRef.current,
       frameToken: String(state.snapshot_id ?? performance.now()),
     });
+    // The mobile rail uses a zone flight instead of the desktop comet.
+    // Retain just this cast's transition until its target picks are ready.
+    if (stackPile || suspended || reducedMotion) {
+      pendingFlight.current = null;
+    } else {
+      const held = pendingFlight.current;
+      if (held && waiting?.id !== held.id) {
+        pendingFlight.current = null;
+        if (state.stack_objects?.some(entry => !entry.ability_kind && String(entry.stable_id) === held.event.stableId)) {
+          events.push({ ...held.event, targetPoint: ready?.id === held.id ? ready.point : null });
+        }
+      }
+      if (waiting) {
+        const index = events.findIndex(event => event.toZone === "stack" && event.stableId === String(waiting.stable_id));
+        if (index >= 0) pendingFlight.current = { id: waiting.id, event: events.splice(index, 1)[0] };
+      }
+    }
     const keywords = battlefieldKeywords(state);
     events.push(...keywordGainEvents(previousKeywordsRef.current, keywords));
     previousKeywordsRef.current = keywords;
@@ -1510,7 +1532,7 @@ function GameEffectAnimationsContent({ suspended = false, quality, stackPile }) 
       previousRectsByStableId,
     }));
     return () => cancelAnimationFrame(rectFrame);
-  }, [addSpawnedEffects, reducedMotion, stackPile, state, suspended]);
+  }, [addSpawnedEffects, ready, reducedMotion, stackPile, state, suspended, waiting]);
 
   // Debug/E2E hook: inject raw events through the same spawn path, e.g.
   // window.dispatchEvent(new CustomEvent("ironsmith:game-effect-animations-debug",

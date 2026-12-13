@@ -1,3 +1,9 @@
+// Repeated instructions can have identical candidates, bounds and wording.
+export function choiceStepKey(decision) {
+  const step = decision?.choice_step;
+  return step ? [step.current, step.total, step.text || ""] : [];
+}
+
 export function decisionKey(decision) {
   const metaKey = [
     decision.kind || "",
@@ -7,6 +13,7 @@ export function decisionKey(decision) {
     decision.source_name || "",
     decision.reason || "",
     decision.description || "",
+    ...choiceStepKey(decision),
     decision.context_text || "",
     decision.consequence_text || "",
     decision.plan_id || "",

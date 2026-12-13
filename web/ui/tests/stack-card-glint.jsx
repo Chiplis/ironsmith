@@ -8,6 +8,9 @@ import { I18nProvider } from '../src/i18n/I18nContext';
 import { TooltipProvider } from '../src/components/ui/tooltip';
 import CardGlintZonePreparation from '../src/components/cards/CardGlintZonePreparation';
 import GameCard from '../src/components/cards/GameCard';
+import ArrowOverlay from '../src/components/overlays/ArrowOverlay';
+import GameEffectAnimations from '../src/components/overlays/GameEffectAnimations';
+import TargetsDecision from '../src/components/decisions/TargetsDecision';
 import CardStackPile from '../src/components/right-rail/CardStackPile';
 import { cardGlintPreparationCards, prepareCardGlintFace } from '../src/lib/card-glint/preparation.mjs';
 import { peekCardGlintFrame } from '../src/lib/card-glint/session.mjs';
@@ -19,11 +22,15 @@ window.showSnapshot = snapshot => {
   window.current = snapshot;
   const { state } = snapshot;
   const hand = state.players[0].hand_cards[0];
-  root.render(<I18nProvider><GameContext.Provider value={{ state, game, playerAccentOverrides: {} }}>
+  root.render(<I18nProvider><GameContext.Provider value={{ state, game, playerAccentOverrides: {}, dispatch: command => { window.submitted = command; } }}>
     <CardGlintZonePreparation />
     <HoverProvider><DragProvider><CombatArrowProvider><ObjectSelectionProvider><TooltipProvider>
       {hand && <GameCard variant="hand" card={hand} style={{ width: 190, height: 265 }} />}
-      <CardStackPile />
+      {state.decision?.kind === 'targets' && <>
+        <ArrowOverlay />
+        <div style={{width: 380}}><TargetsDecision decision={state.decision} canAct /></div>
+      </>}
+      {snapshot.mobile ? <GameEffectAnimations stackPile={false} /> : <CardStackPile onInspectObject={() => {}} />}
     </TooltipProvider></ObjectSelectionProvider></CombatArrowProvider></DragProvider></HoverProvider>
   </GameContext.Provider></I18nProvider>);
 };

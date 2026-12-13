@@ -618,6 +618,11 @@ impl GameState {
             })
     }
 
+    pub(crate) fn may_have_token_or_copy(&self) -> bool {
+        !self.cast_permission_flags.prepare_spell_copy_stables.is_empty()
+            || self.board_static_summary().token_or_copy
+    }
+
     /// Whether an object is (the current incarnation of) a prepare spell
     /// copy, a copy of a card (CR 722.3, 704.5e).
     pub(crate) fn is_prepare_spell_copy_object(&self, id: ObjectId) -> bool {
@@ -5405,7 +5410,19 @@ impl GameState {
             .unwrap_or_else(|| incoming.clone());
         self.retain_action_observation(&event);
         if event.completed_action_provenance().is_some() {
-            let (object_snapshot, source_snapshot) = self.projected_turn_event_snapshots(&event);
+            // A completed receipt freezes both snapshots (including their
+            // absence). Only a raw first observation can accept a projection.
+            let key = event.occurrence_key();
+            let previous = self.turn_store.turn_history.event_records
+                .occurrence_records(key).next()
+                .or_else(|| self.turn_store.action_history.occurrence_records(key).next());
+            let (object_snapshot, source_snapshot) = if previous.is_some_and(|record| {
+                record.event.completed_action_provenance().is_none()
+            }) {
+                self.projected_turn_event_snapshots(&event)
+            } else {
+                (None, None)
+            };
             let record = self
                 .history_for_publication()
                 .refresh_completed_action_record(
@@ -5624,15 +5641,8 @@ impl GameState {
             return;
         }
         let event = self.event_with_retained_trigger_capture(incoming);
-        let turn_retained = self
-            .history_for_publication()
-            .retain_trigger_capture_receipt(&event);
-        let archived = self
-            .turn_store.get_mut_for_derived_update()
-            .action_history
-            .retain_trigger_capture_receipt(&event)
-            .is_some();
-        if !turn_retained && !archived {
+        let store = self.turn_store.get_mut_for_derived_update();
+        if !store.turn_history.retain_trigger_capture_receipt(&event, &mut store.action_history) {
             let (object_snapshot, source_snapshot) = self.projected_turn_event_snapshots(&event);
             self.history_for_publication()
                 .stage_event(&event, object_snapshot, source_snapshot);

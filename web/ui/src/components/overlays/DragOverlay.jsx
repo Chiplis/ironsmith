@@ -1,10 +1,12 @@
-import { useLayoutEffect, useRef } from "react";
-import { copyPaintedFace, heldCardMotion } from "@/lib/motion/held-card";
+import { memo, useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import { heldCardMotion } from "@/lib/motion/held-card";
 import "./held-card.css";
 import GameCard from "@/components/cards/GameCard";
 import useBattlefieldAppearance from "@/hooks/useBattlefieldAppearance";
-import { useDragState } from "@/context/DragContext";
-import useScryfallImageUrl from "@/hooks/useScryfallImageUrl";
+import { useStackCast } from "@/context/StackCastContext";
+import { useDragFrame, useDragState } from "@/context/DragContext";
+import MiniatureCardFrame from "@/components/cards/MiniatureCardFrame";
+import { useScryfallImage } from "@/hooks/useScryfallImageUrl";
 import {
   battlefieldGridSlotAtPoint,
   battlefieldGridContentBounds,
@@ -75,49 +77,13 @@ function placementTargetAtPoint(x, y) {
   };
 }
 
-// The hand card's face is a frame it laid out and painted itself, so the ghost
-// copies that painted face rather than fetching a print of its own: it shows
-// on the first frame and looks like the card that was picked up. Canvases
-// clone blank, so their pixels are copied across.
-function cloneHandCardFace(objectId) {
-  const id = CSS.escape(String(objectId));
-  const frame = document.querySelector(
-    `.game-card.hand-card[data-object-id="${id}"] .game-card-surface > .battlefield-prepared-frame`
-  );
-  if (!frame) return null;
-  const clone = copyPaintedFace(frame);
-  clone.removeAttribute("inert");
-  return clone;
-}
-
-function HandCardFaceGhost({ objectId, width, height, fallback }) {
-  const host = useRef(null);
-  const fallbackHost = useRef(null);
-  useLayoutEffect(() => {
-    const element = host.current;
-    const fallbackElement = fallbackHost.current;
-    const clone = element ? cloneHandCardFace(objectId) : null;
-    if (!clone) return undefined;
-    element.replaceChildren(clone);
-    const composition = clone.querySelector(".battlefield-prepared-frame__composition");
-    if (composition) {
-      const scale = Math.min(width / composition.offsetWidth, height / composition.offsetHeight);
-      composition.style.transform = `translate(-50%, -50%) scale(${scale})`;
-      composition.style.visibility = "visible";
-    }
-    if (fallbackElement) fallbackElement.hidden = true;
-    return () => {
-      element.replaceChildren();
-      if (fallbackElement) fallbackElement.hidden = false;
-    };
-  }, [objectId, width, height]);
-  return (
-    <>
-      <div ref={host} className="absolute inset-0" />
-      <div ref={fallbackHost} className="h-full w-full">{fallback}</div>
-    </>
-  );
-}
+// Mount the same face as the source, joining its in-flight CardGlint render.
+// Pointer samples only move the wrapper. The face updates when its inputs do.
+const HeldCardFace = memo(function HeldCardFace({ objectId, card }) {
+  const frame = useDragFrame(objectId);
+  const image = useScryfallImage(frame ? "" : card.name);
+  return <MiniatureCardFrame {...(frame ?? { card, imageUrl: image.url, pending: !image.ready })} />;
+});
 
 function placementArrowPath(source, target) {
   const startX = source.x;
@@ -129,8 +95,19 @@ function placementArrowPath(source, target) {
   return `M ${startX} ${startY} C ${startX + bend} ${startY - rise}, ${endX - bend} ${endY + rise * 0.45}, ${endX} ${endY}`;
 }
 
+const noAim = () => null;
+const noSubscription = () => () => {};
+
 export default function DragOverlay() {
   const dragState = useDragState();
+  const { handAim } = useStackCast();
+  // Keep one SVG and its running dash animation across pointerup. Only the
+  // source of tip updates changes when the target decision takes over.
+  const tip = useSyncExternalStore(
+    handAim?.motion.subscribe ?? noSubscription,
+    handAim?.motion.getSnapshot ?? noAim,
+    noAim,
+  ) ?? handAim?.point;
   const [appearance] = useBattlefieldAppearance();
   const held = useRef(null);
   const motion = useRef(null);
@@ -147,11 +124,9 @@ export default function DragOverlay() {
   useLayoutEffect(() => {
     if (dragState) motion.current?.move(dragState.currentX, dragState.currentY);
   }, [dragState]);
-  const imageUrl = useScryfallImageUrl(dragState?.cardName || "", "normal");
-  if (!dragState) return null;
+  if (!dragState && !handAim) return null;
 
   const {
-    cardName,
     glowKind,
     currentX,
     currentY,
@@ -162,7 +137,11 @@ export default function DragOverlay() {
     startY,
     castIntent,
     keyboard,
-  } = dragState;
+  } = dragState || {
+    castIntent: handAim,
+    currentX: tip.x,
+    currentY: tip.y,
+  };
   const placementTarget = placement ? placementTargetAtPoint(currentX, currentY) : null;
   const color = castIntent ? "#67c7ff" : (GLOW_COLORS[glowKind] || "#c8d2dc");
   const sourcePoint = castIntent?.sourcePoint || hiddenSourcePoint || rectBoundaryPointToward(
@@ -261,21 +240,10 @@ export default function DragOverlay() {
           opacity: isBattlefieldMove ? 0.66 : 1,
         }}
       >
-        {compactMove ? (
+        {compactMove || dragState.card?.face_down ? (
           <GameCard card={dragState.card} suppressTooltip style={{width: "100%", height: "100%", "--bf-card-width": `${width}px`, "--bf-card-height": `${height}px`}} />
         ) : (
-          <HandCardFaceGhost
-            objectId={dragState.objectId}
-            width={width}
-            height={height}
-            fallback={imageUrl ? (
-              <img className="h-full w-full object-cover" src={imageUrl} alt={cardName} draggable="false" />
-            ) : (
-              <div className="flex h-full w-full items-start bg-[#0b1119] p-2 text-[12px] font-bold text-[#d8e8ff]">
-                {cardName}
-              </div>
-            )}
-          />
+          <HeldCardFace objectId={dragState.objectId} card={dragState.card ?? { name: dragState.cardName }} />
         )}
       </div>
     </div>

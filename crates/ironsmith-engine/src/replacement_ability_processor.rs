@@ -61,12 +61,15 @@ pub(crate) fn generate_replacement_effect_groups(
     // Validate discovery before allowing the shared layer cache to serve any
     // object. Every zone remains in scope, including hidden-zone replacements.
     let continuous = game.try_all_continuous_effects_arc()?;
-    let object_ids = game.non_inert_object_ids(&continuous);
+    let object_ids = game.replacement_source_ids(&continuous);
     // A source whose characteristics the effect-free baseline still serves
     // unchanged generates what it generated last time (see
     // `GameState::effect_free_view`); only the others are calculated.
-    let view = game.effect_free_view(continuous.is_empty());
-    if view.is_none() {
+    let view = game.effect_free_view(&continuous);
+    if view.is_none() && {
+        let indexes = game.source_indexes().borrow();
+        !indexes.replacements.is_empty() || indexes.replacement_delta.is_some()
+    } {
         // What is published now is not indexed; no entry may describe it.
         let mut indexes = game.source_indexes().borrow_mut();
         if !indexes.replacements.is_empty() {
@@ -98,7 +101,7 @@ pub(crate) fn generate_replacement_effect_groups(
     for &id in object_ids.iter() {
         let Some(object) = game.object(id) else { continue };
         let reused = view.as_ref().and_then(|view| {
-            if !source_output_is_indexable(object) || game.is_phased_out(id) {
+            if !source_output_is_indexable(object) || game.is_phased_out(id) || !view.covers(object) {
                 return None;
             }
             let entry = {
@@ -142,6 +145,7 @@ pub(crate) fn generate_replacement_effect_groups(
         push_source_replacement_effects(game, object_id, object, &chars, &mut effects);
         if let Some(view) = &view
             && source_output_is_indexable(object)
+            && view.covers(object)
             && effects.iter().all(replacement_output_is_indexable)
             && let Some(shared) = view.characteristics(object_id)
         {
@@ -162,7 +166,9 @@ pub(crate) fn generate_replacement_effect_groups(
         }
     }
 
-    if let Some(fingerprint) = fingerprint {
+    if let Some(fingerprint) = fingerprint
+        && !object_ids.is_empty()
+    {
         game.source_indexes().borrow_mut().replacement_delta = Some(crate::game_state::ReplacementDeltaMemo {
             objects: game.changes.cursor(),
             timestamps: game.effect_store.continuous_effects.timestamp_cursor(),

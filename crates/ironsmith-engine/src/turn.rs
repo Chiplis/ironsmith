@@ -459,14 +459,19 @@ pub fn priority_holder(game: &GameState) -> Option<PlayerId> {
     game.turn.priority_player
 }
 
-/// Passes priority for the current player.
-/// Returns the result indicating what should happen next.
-pub fn pass_priority(game: &mut GameState, tracker: &mut PriorityTracker) -> PriorityResult {
-    tracker.set_players_in_game(if game.grand_melee().is_some() {
+/// Count teams and Grand Melee priority holders exactly as pass_priority does.
+pub(crate) fn priority_pass_count(game: &GameState) -> usize {
+    if game.grand_melee().is_some() {
         game.priority_players_for_current_turn().len()
     } else {
         game.teams_in_game()
-    });
+    }
+}
+
+/// Passes priority for the current player.
+/// Returns the result indicating what should happen next.
+pub fn pass_priority(game: &mut GameState, tracker: &mut PriorityTracker) -> PriorityResult {
+    tracker.set_players_in_game(priority_pass_count(game));
     if tracker.record_pass() {
         // All players have passed
         if game.stack_is_empty() {

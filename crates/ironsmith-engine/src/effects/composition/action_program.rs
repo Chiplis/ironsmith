@@ -1,6 +1,7 @@
 //! Authored program cursors retain child actions across participant barriers.
 
 use crate::effect::{Effect, EffectOutcome, ExecutionFact};
+use crate::runtime_display::effect_sentences::choices::ActiveChoice;
 use crate::effects::{
     CompletedEffectOutputs, ExecutionContext, ExecutionContextCheckpoint, ExecutionError,
     SimultaneousEffectCommit, SimultaneousEffectCompletion, SimultaneousEffectProposal,
@@ -16,6 +17,7 @@ pub struct ProgramActionScope {
     /// every child phase. Absence inherits the enclosing execution purpose.
     pub(crate) payment: Option<crate::costs::PaymentScope>,
     pub(crate) targets: Option<(Vec<crate::effects::ResolvedTarget>, Vec<TargetAssignment>)>,
+    pub(crate) active_choice: Option<ActiveChoice>,
     pub(crate) mode_label: Option<(crate::ids::ObjectId, String)>,
     pub(crate) iterated_player: Option<Option<crate::ids::PlayerId>>,
     pub(crate) iterated_object: Option<Option<crate::ids::ObjectId>>,
@@ -59,6 +61,9 @@ impl ProgramActionScope {
             if effective.targets.is_none() {
                 effective.targets = current.targets.clone();
             }
+            if effective.active_choice.is_none() {
+                effective.active_choice = current.active_choice.clone();
+            }
             if effective.mode_label.is_none() {
                 effective.mode_label = current.mode_label.clone();
             }
@@ -85,7 +90,9 @@ impl ProgramActionScope {
             }
             scope = current.outer.as_deref();
         }
-        effective.run_local(game, ctx, body)
+        game.with_resolving_choice(effective.active_choice.take(), |game| {
+            effective.run_local(game, ctx, body)
+        })
     }
 
     pub(crate) fn execution_purpose(
@@ -469,7 +476,7 @@ pub struct ProgramInstructionSelection<'cursor> {
 
 enum ExecutableProgramInstruction<'cursor> {
     Selected(ProgramAction),
-    Borrowed(&'cursor Effect),
+    Borrowed(&'cursor Effect, Option<ActiveChoice>),
 }
 
 impl<'cursor> ProgramInstructionSelection<'cursor> {
@@ -483,10 +490,11 @@ impl<'cursor> ProgramInstructionSelection<'cursor> {
 
     pub(super) fn borrowed(
         instruction: Option<&'cursor Effect>,
+        choice: Option<ActiveChoice>,
         dispatch_while_pending: bool,
     ) -> Self {
         Self {
-            instruction: instruction.map(ExecutableProgramInstruction::Borrowed),
+            instruction: instruction.map(|effect| ExecutableProgramInstruction::Borrowed(effect, choice)),
             preparations: Vec::new(),
             dispatch_while_pending,
         }
@@ -511,9 +519,11 @@ impl ExecutableProgramInstruction<'_> {
                     action.execute_with_outputs(game, ctx, purpose),
                 )
             }
-            Self::Borrowed(effect) => (
+            Self::Borrowed(effect, choice) => (
                 purpose,
-                execute_program_child_with_outputs(effect, None, game, ctx, purpose),
+                game.with_resolving_choice(choice, |game| {
+                    execute_program_child_with_outputs(effect, None, game, ctx, purpose)
+                }),
             ),
         }
     }

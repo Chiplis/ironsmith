@@ -31,24 +31,47 @@ pub fn check_and_apply_sbas_with(
     trigger_queue: &mut TriggerQueue,
     decision_maker: &mut dyn DecisionMaker,
 ) -> Result<(), GameLoopError> {
+    check_and_apply_sbas_with_backup(game, trigger_queue, decision_maker, None)
+}
+
+/// A pass that has changed only the priority player can use the SBA
+/// transaction's first-write checkpoint for the rest of the advance.
+/// The pre-pass priority and zone cursor are restored by the pass owner.
+pub(super) fn check_and_apply_sbas_with_backup(
+    game: &mut GameState,
+    trigger_queue: &mut TriggerQueue,
+    decision_maker: &mut dyn DecisionMaker,
+    pass_backup: Option<&mut Option<(GameState, TriggerQueue)>>,
+) -> Result<(), GameLoopError> {
     if decision_maker.awaiting_choice() {
         return Ok(());
     }
     let (resource_root, resource_meter) = game.begin_token_resource_scope();
-    let checkpoint = game.clone();
-    let queue_checkpoint = trigger_queue.clone();
-    let mut result = check_and_apply_sbas_with_inner(game, trigger_queue, decision_maker);
+    let mut checkpoint = None;
+    let mut result =
+        check_and_apply_sbas_with_inner(game, trigger_queue, decision_maker, &mut checkpoint);
     if let Some(error) = game.token_resource_failure() {
         result = Err(GameLoopError::ExecutionFailed(error));
     }
     let pending = decision_maker.awaiting_choice();
-    // Sector answers are an uncommitted choice continuation, not sector state.
-    let pending_sectors = (pending && result.is_ok())
-        .then(|| game.take_pending_sector_designations())
-        .flatten();
-    if result.is_err() || pending {
-        *game = checkpoint;
-        *trigger_queue = queue_checkpoint;
+    if let Some(backup) = pass_backup {
+        // Only a failed or suspended operation needs both owners to
+        // restore. The common empty pass leaves both checkpoints absent.
+        *backup = if pending || result.is_err() {
+            checkpoint.clone()
+        } else {
+            checkpoint.take()
+        };
+    }
+    if (result.is_err() || pending)
+        && let Some((before, queue)) = checkpoint
+    {
+        // Sector answers are an uncommitted choice continuation, not sector state.
+        let pending_sectors = (pending && result.is_ok())
+            .then(|| game.take_pending_sector_designations())
+            .flatten();
+        *game = before;
+        *trigger_queue = queue;
         if let Some(choices) = pending_sectors {
             game.set_pending_sector_designations(choices);
         }
@@ -57,10 +80,30 @@ pub fn check_and_apply_sbas_with(
     result
 }
 
+/// At a completed boundary the first trigger and SBA scans can run
+/// before taking the rollback copy. Exclude all work that could move
+/// an object, change an overlay, ask a question or enqueue an event
+/// before those scans. A fixed point alone does not prove this.
+fn sba_scans_are_first(game: &GameState, queue: &TriggerQueue) -> bool {
+    queue.is_fully_empty()
+        && game.trigger_stack_pass_is_empty()
+        && game.effect_store.continuous_effects.effects().is_empty()
+        && game.turn_store.pending_day_night_as_transforms.is_empty()
+        && game
+            .players
+            .iter()
+            .all(|p| game.active_dungeon(p.id).is_none())
+        && game.battlefield.iter().all(|&id| {
+            game.object(id)
+                .is_none_or(|object| !object.is_bestow_overlay_active())
+        })
+}
+
 fn check_and_apply_sbas_with_inner(
     game: &mut GameState,
     trigger_queue: &mut TriggerQueue,
     decision_maker: &mut dyn DecisionMaker,
+    checkpoint: &mut Option<(GameState, TriggerQueue)>,
 ) -> Result<(), GameLoopError> {
     use crate::decisions::make_decision;
     use crate::rules::state_based::{
@@ -69,31 +112,50 @@ fn check_and_apply_sbas_with_inner(
         legend_rule_specs_from_actions,
     };
 
-    // CR 603.2, 603.10: events that already happened trigger against the game
-    // as it was when they happened. Match them before any state-based action
-    // (or the rule-driven changes below) changes it: a permanent that is about
-    // to be put into a graveyard still sees them (Chandra, Fire Artisan dealt
-    // lethal combat damage still triggers on her removed loyalty counters).
-    try_drain_pending_trigger_events(game, trigger_queue)?;
-    if !complete_trigger_class_choices_before_continuation(game,trigger_queue,decision_maker)? {return Ok(());}
-    // Between actions every zone move has redirected the effects that follow
-    // an object, so effects locked only to departed objects can go.
-    game.remove_effects_with_retired_locked_targets();
-    // Refresh continuous state (static ability effects and "can't" effect tracking)
-    // before checking SBAs. This ensures the layer system is up to date.
-    game.refresh_continuous_state().map_err(crate::effects::ExecutionError::ContinuousDiscovery)?;
-    // Day/night transformations happen outside any resolution; finish their
-    // "As this transforms" choices before anyone receives priority.
-    let awaiting_before = decision_maker.awaiting_choice();
-    game.apply_pending_day_night_as_transforms(decision_maker)?;
-    // Stop only for a choice those transforms just asked for.
-    if !awaiting_before && decision_maker.awaiting_choice() {
-        return Ok(());
+    let mut first_scan = sba_scans_are_first(game, trigger_queue);
+    if first_scan {
+        if let Some(error) = game.token_resource_failure() {
+            return Err(GameLoopError::ExecutionFailed(error));
+        }
+        // Preserve range checks and the fixed-point validation oracle.
+        game.refresh_continuous_state()
+            .map_err(crate::effects::ExecutionError::ContinuousDiscovery)?;
+    } else {
+        *checkpoint = Some((game.clone(), trigger_queue.clone()));
+        // CR 603.2, 603.10: events that already happened trigger against the game
+        // as it was when they happened. Match them before any state-based action
+        // (or the rule-driven changes below) changes it: a permanent that is about
+        // to be put into a graveyard still sees them (Chandra, Fire Artisan dealt
+        // lethal combat damage still triggers on her removed loyalty counters).
+        try_drain_pending_trigger_events(game, trigger_queue)?;
+        if !complete_trigger_class_choices_before_continuation(game, trigger_queue, decision_maker)?
+        {
+            return Ok(());
+        }
+        // Between actions every zone move has redirected the effects that follow
+        // an object, so effects locked only to departed objects can go.
+        game.remove_effects_with_retired_locked_targets();
+        // Refresh continuous state (static ability effects and "can't" effect tracking)
+        // before checking SBAs. This ensures the layer system is up to date.
+        game.refresh_in_transaction()
+            .map_err(crate::effects::ExecutionError::ContinuousDiscovery)?;
+        // Day/night transformations happen outside any resolution; finish their
+        // "As this transforms" choices before anyone receives priority.
+        let awaiting_before = decision_maker.awaiting_choice();
+        game.apply_pending_day_night_as_transforms(decision_maker)?;
+        // Stop only for a choice those transforms just asked for.
+        if !awaiting_before && decision_maker.awaiting_choice() {
+            return Ok(());
+        }
     }
     // CR 603.8: a state trigger triggers as soon as the game state matches
     // its condition, so it sees that state before state-based actions
     // (performed afterward) can change it.
     let (state_triggers, _) = crate::triggers::check_state_triggers(game, &trigger_queue.entries);
+    if !state_triggers.is_empty() {
+        first_scan = false;
+        checkpoint.get_or_insert_with(|| (game.clone(), trigger_queue.clone()));
+    }
     for trigger in state_triggers {
         trigger_queue.add(trigger);
     }
@@ -103,29 +165,45 @@ fn check_and_apply_sbas_with_inner(
     let mut first_round: Option<(GameState, String)> = None;
 
     loop {
-        if restore_unattached_bestow_creatures(game) {
-            game.refresh_continuous_state().map_err(crate::effects::ExecutionError::ContinuousDiscovery)?;
+        if !std::mem::take(&mut first_scan) {
+            if restore_unattached_bestow_creatures(game) {
+                game.refresh_in_transaction()
+                    .map_err(crate::effects::ExecutionError::ContinuousDiscovery)?;
+            }
+            // CR 704.5t: remove dungeons whose last room ability has left the stack.
+            crate::effects::player::complete_finished_dungeons(game, trigger_queue)?;
+            // Events since the previous check (the transforms above, sector
+            // choices, dungeon completion) are matched before this check's
+            // actions are performed (CR 603.2).
+            try_drain_pending_trigger_events(game, trigger_queue)?;
+            if !complete_trigger_class_choices_before_continuation(
+                game,
+                trigger_queue,
+                decision_maker,
+            )? {
+                return Ok(());
+            }
+            game.refresh_in_transaction()
+                .map_err(crate::effects::ExecutionError::ContinuousDiscovery)?;
         }
-        // CR 704.5t: remove dungeons whose last room ability has left the stack.
-        crate::effects::player::complete_finished_dungeons(game, trigger_queue)?;
-        // Events since the previous check (the transforms above, sector
-        // choices, dungeon completion) are matched before this check's
-        // actions are performed (CR 603.2).
-        try_drain_pending_trigger_events(game, trigger_queue)?;
-        if !complete_trigger_class_choices_before_continuation(game,trigger_queue,decision_maker)? {return Ok(());}
-        game.refresh_continuous_state().map_err(crate::effects::ExecutionError::ContinuousDiscovery)?;
         let view = crate::derived_view::DerivedGameView::from_refreshed_state(game);
         let context = StateBasedActionContext::from_trigger_queue(trigger_queue);
         let actions = check_state_based_actions_with_context(game, &view, &context);
         let all_effects = view.effects_arc();
         drop(view);
         if actions.is_empty() {
+            // These infallible clears commit the empty pass. No callback
+            // can suspend after them, so the common case needs no copy.
+            if let Some(error) = game.token_resource_failure() {
+                return Err(GameLoopError::ExecutionFailed(error));
+            }
             game.clear_pending_sector_designations();
             game.clear_empty_library_draw_attempts_since_sba();
             game.clear_deathtouch_damage_since_sba();
             break;
         }
 
+        checkpoint.get_or_insert_with(|| (game.clone(), trigger_queue.clone()));
         // CR 704.5u requires every sector choice to be made against the same
         // pre-commit game state. Keep partial asynchronous answers in GameState
         // so the native priority loop and external/WASM driver resume the same
@@ -206,7 +284,8 @@ fn check_and_apply_sbas_with_inner(
             first_round = Some((game.clone(), format!("{actions:?}")));
         } else {
             if let Some((first_game, first_actions)) = first_round.take() {
-                seen_mandatory_states.insert(sba_control_fingerprint_with(&first_game, &first_actions));
+                seen_mandatory_states
+                    .insert(sba_control_fingerprint_with(&first_game, &first_actions));
             }
             let fingerprint = sba_control_fingerprint(game, &actions);
             if !seen_mandatory_states.insert(fingerprint) {
@@ -370,7 +449,7 @@ fn put_triggers_on_stack_with_dm_inner(
     trigger_queue: &mut TriggerQueue,
     decision_maker: &mut dyn DecisionMaker,
 ) -> Result<(), GameLoopError> {
-    game.refresh_continuous_state().map_err(crate::effects::ExecutionError::ContinuousDiscovery)?;
+    game.refresh_in_transaction().map_err(crate::effects::ExecutionError::ContinuousDiscovery)?;
     let mut announced_counts = std::collections::HashMap::<
         (crate::ids::ObjectId, crate::triggers::TriggerIdentity),
         u32,
@@ -2904,6 +2983,31 @@ mod tests {
             self.object_prompts += 1;
             Vec::new()
         }
+    }
+
+    #[test]
+    fn settled_sba_defers_checkpoint_until_an_action_or_trigger() {
+        let mut game = crate::tests::test_helpers::setup_two_player_game();
+        let player = PlayerId::from_index(0);
+        let mut queue = TriggerQueue::new();
+        let mut dm = crate::decision::AutoPassDecisionMaker;
+        game.refresh_continuous_state().unwrap();
+        let mut checkpoint = None;
+        assert!(sba_scans_are_first(&game, &queue));
+        check_and_apply_sbas_with_inner(&mut game, &mut queue, &mut dm, &mut checkpoint).unwrap();
+        assert!(checkpoint.is_none());
+        let victim = crate::cards::CardDefinitionBuilder::new(crate::ids::CardId::new(), "Frail")
+            .card_types(vec![CardType::Creature])
+            .power_toughness(crate::card::PowerToughness::fixed(1, 0))
+            .build();
+        let id = game.create_object_from_definition(&victim, player, Zone::Battlefield);
+        game.refresh_continuous_state().unwrap();
+        assert!(sba_scans_are_first(&game, &queue));
+        check_and_apply_sbas_with_inner(&mut game, &mut queue, &mut dm, &mut checkpoint).unwrap();
+        let (before, original_queue) = checkpoint.expect("first action must save its inputs");
+        assert!(before.battlefield.contains(&id));
+        assert!(original_queue.is_fully_empty());
+        assert!(!game.battlefield.contains(&id));
     }
 
     #[test]

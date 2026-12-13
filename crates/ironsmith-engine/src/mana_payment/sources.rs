@@ -291,11 +291,8 @@ impl<'a> ManaSourceAnalysis<'a> {
         if !self.projection_safe || has_live_activation_alternatives(self.game,Some(choice.source)) {
             return None;
         }
-        let ability = self
-            .view
-            .abilities_rc(choice.source)?
-            .get(choice.ability_index)?
-            .clone();
+        let abilities = self.view.abilities_rc(choice.source)?;
+        let ability = abilities.get(choice.ability_index)?;
         let AbilityKind::Activated(activated) = &ability.kind else {
             return None;
         };
@@ -347,14 +344,13 @@ impl<'a> ManaSourceAnalysis<'a> {
             self.game,
             Some(&chars),
         );
-        let activation = crate::events::AbilityActivatedEvent::from_effective_ability(
-            choice.source,
-            controller,
-            true,
-            Some(ability.clone()),
-            Some(snapshot.clone()),
-        )
-        .with_activation_cost_has_tap(true);
+        // Creating the activation event retains the pre-tap snapshot.
+        // Only an event program can observe it. Without one we can mark
+        // this unique snapshot tapped without a copy of all its fields.
+        let activation = (self.has_mana_triggers || !self.replacements.as_ref()?.is_empty())
+            .then(|| crate::events::AbilityActivatedEvent::from_effective_ability(
+                choice.source, controller, true, Some(ability.clone()), Some(snapshot.clone()),
+            ).with_activation_cost_has_tap(true));
         snapshot.tapped = true;
         let credit_context =
             ManaCreditContext::from_activation(self.game, choice.source, activated, choice.ability_index);
@@ -368,7 +364,7 @@ impl<'a> ManaSourceAnalysis<'a> {
                     )
             })
             .collect::<Vec<_>>();
-        let credits = if self.has_mana_triggers || !self.replacements.as_ref()?.is_empty() {
+        let credits = if let Some(activation) = activation {
             let mut events = initial
                 .into_iter()
                 .map(|event| event.into_trigger_event())
@@ -436,7 +432,7 @@ pub(crate) fn has_potential_mana_triggers(game: &GameState, view: &DerivedGameVi
             }))
         })
     };
-    if view.unmodified_ability_summary().is_some_and(|summary| !summary.mana_trigger) {
+    if view.ability_scan_summary().is_some_and(|summary| !summary.mana_trigger) {
         #[cfg(feature = "paranoid-invariants")]
         assert!(!scan(), "mana trigger missing from object summary");
         return false;

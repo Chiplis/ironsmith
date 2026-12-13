@@ -7,7 +7,7 @@
   /* Above card previews and the table HUD, below tooltips and lobby chat. */
   z-index: 30500;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr);
   background: #08090a;
   color: #e7d9bc;
   font: 500 var(--flat-type-body, 15px)/1.35 var(--flat-font, system-ui, sans-serif);
@@ -16,16 +16,19 @@
   animation: keyboard-shortcuts-fade 160ms ease-out both;
 }
 
-.keyboard-shortcuts-header,
-.keyboard-shortcuts-footer {
+.keyboard-shortcuts-header {
+  display: grid;
+  gap: 10px;
+  padding: clamp(12px, 2.6vh, 30px) var(--inset);
+  background: #0e0f11;
+  border-bottom: var(--rule);
+}
+.keyboard-shortcuts-titlebar,
+.keyboard-shortcuts-preference {
   display: flex;
   align-items: center;
   gap: 20px;
-  padding: clamp(12px, 2.6vh, 30px) var(--inset);
-  background: #0e0f11;
 }
-
-.keyboard-shortcuts-header { border-bottom: var(--rule); }
 .keyboard-shortcuts-header h2,
 .keyboard-shortcuts-groups h3 {
   display: flex;
@@ -39,7 +42,6 @@
   margin-right: auto;
   font-size: var(--flat-type-title);
   letter-spacing: .04em;
-  text-transform: uppercase;
 }
 .keyboard-shortcuts-panel svg { flex: none; }
 .keyboard-shortcuts-panel button { cursor: pointer; }
@@ -139,13 +141,11 @@
   font-size: var(--flat-type-support);
   color: var(--flat-ink-mute);
 }
-.keyboard-shortcuts-footer {
-  justify-content: space-between;
-  border-top: var(--rule);
+.keyboard-shortcuts-preference {
   color: var(--flat-ink-mute);
   font-size: var(--flat-type-support);
 }
-.keyboard-shortcuts-footer label {
+.keyboard-shortcuts-preference label {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -156,7 +156,7 @@
 
 @media (max-height: 760px), (max-width: 1150px) {
   .keyboard-shortcuts-panel { --inset: 2.5vw; }
-  .keyboard-shortcuts-header, .keyboard-shortcuts-footer { padding-block: 12px; }
+  .keyboard-shortcuts-header { padding-block: 12px; }
   .keyboard-shortcuts-content { padding-block: 16px; }
   .keyboard-shortcuts-groups { column-gap: 2.5vw; }
   .keyboard-shortcuts-groups dl { grid-template-rows: repeat(7, auto); }
@@ -166,7 +166,7 @@
 
 @media (max-width: 959px), (max-height: 559px) {
   .keyboard-shortcuts-panel { --inset: max(16px, 3vw); }
-  .keyboard-shortcuts-header { gap: 10px; }
+  .keyboard-shortcuts-titlebar { gap: 10px; }
   .keyboard-shortcuts-content { grid-template-rows: auto 1fr; }
   .keyboard-shortcuts-picker { display: grid; grid-template-columns: repeat(3, 1fr); }
   .keyboard-shortcuts-picker button {
@@ -186,19 +186,19 @@
   .keyboard-shortcuts-groups h3, .keyboard-shortcuts-groups section[data-selected=false] { display: none; }
   .keyboard-shortcuts-groups section { grid-template-rows: 1fr auto; }
   .keyboard-shortcuts-groups p { min-height: 0; }
-  .keyboard-shortcuts-footer > span { display: none; }
+  .keyboard-shortcuts-preference > span { display: none; }
 }
 
 @media (max-width: 740px) {
-  .keyboard-shortcuts-header { display: grid; grid-template-columns: 1fr auto; }
+  .keyboard-shortcuts-titlebar { display: grid; grid-template-columns: 1fr auto; }
   .keyboard-shortcuts-tutorial { grid-column: 1 / -1; order: 2; flex-direction: row-reverse; justify-content: start; }
   .keyboard-shortcuts-tutorial button { padding-inline: 12px; }
   .keyboard-shortcuts-tutorial span { max-width: none; text-align: left; }
 }
 
 @media (max-height: 680px) {
-  .keyboard-shortcuts-header, .keyboard-shortcuts-footer { padding-block: 6px; }
-  .keyboard-shortcuts-header { gap: 4px; }
+  .keyboard-shortcuts-header { padding-block: 6px; gap: 4px; }
+  .keyboard-shortcuts-titlebar { gap: 4px; }
   .keyboard-shortcuts-tutorial { gap: 8px; line-height: 1.2; }
   .keyboard-shortcuts-content { padding-block: 6px; }
   .keyboard-shortcuts-picker button { padding-block: 4px; }
@@ -207,14 +207,14 @@
 }
 
 @media (max-height: 559px) and (min-width: 540px) {
-  .keyboard-shortcuts-header { display: flex; }
+  .keyboard-shortcuts-titlebar { display: flex; }
   .keyboard-shortcuts-header h2 { font-size: var(--flat-type-heading); }
   .keyboard-shortcuts-header h2 svg { display: none; }
   .keyboard-shortcuts-tutorial { order: 0; flex-direction: row; gap: 10px; }
   .keyboard-shortcuts-tutorial span { max-width: 22ch; text-align: right; }
   .keyboard-shortcuts-groups p { margin-top: 4px; }
   .keyboard-shortcuts-row { padding-block: 2px; }
-  .keyboard-shortcuts-header, .keyboard-shortcuts-footer { padding-block: 3px; }
+  .keyboard-shortcuts-header { padding-block: 3px; }
   .keyboard-shortcuts-content { padding-block: 3px; }
   .keyboard-shortcuts-tutorial button { min-height: 36px; }
   .keyboard-shortcuts-groups dl { grid-template-columns: 1fr 1fr; grid-template-rows: repeat(4, auto); grid-auto-flow: column; column-gap: 24px; }

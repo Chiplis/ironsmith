@@ -84,14 +84,23 @@ pub fn advance_priority_with_dm(
     trigger_queue: &mut TriggerQueue,
     decision_maker: &mut dyn DecisionMaker,
 ) -> Result<GameProgress, GameLoopError> {
+    advance_priority_with_backup(game, trigger_queue, decision_maker, None)
+}
+
+pub(super) fn advance_priority_with_backup(
+    game: &mut GameState,
+    trigger_queue: &mut TriggerQueue,
+    decision_maker: &mut dyn DecisionMaker,
+    pass_backup: Option<&mut Option<(GameState, TriggerQueue)>>,
+) -> Result<GameProgress, GameLoopError> {
     DecisionCapture::new(decision_maker).step(|decision_maker| {
         use super::loop_shortcut::{CallSpec, RecordingDm, begin, finish};
         let scope = begin(game, false, CallSpec::Advance);
         if !scope.recording() {
-            return advance_priority_unrecorded(game, trigger_queue, decision_maker);
+            return advance_priority_unrecorded(game, trigger_queue, decision_maker, pass_backup);
         }
         let mut recorder = RecordingDm::new(decision_maker, &scope);
-        let result = advance_priority_unrecorded(game, trigger_queue, &mut recorder);
+        let result = advance_priority_unrecorded(game, trigger_queue, &mut recorder, pass_backup);
         let awaiting = recorder.awaiting_choice();
         finish(game, trigger_queue, None, scope, result, awaiting)
     })
@@ -101,6 +110,7 @@ fn advance_priority_unrecorded(
     game: &mut GameState,
     trigger_queue: &mut TriggerQueue,
     decision_maker: &mut dyn DecisionMaker,
+    pass_backup: Option<&mut Option<(GameState, TriggerQueue)>>,
 ) -> Result<GameProgress, GameLoopError> {
     let total_started_at = PerfTimer::start();
     let mut perf = PriorityAdvancePerfMetrics::default();
@@ -133,7 +143,9 @@ fn advance_priority_unrecorded(
     if !decided_before_sbas {
         // Check and apply state-based actions
         let sba_started_at = PerfTimer::start();
-        if let Err(error) = check_and_apply_sbas_with(game, trigger_queue, decision_maker) {
+        if let Err(error) = super::sba_triggers::check_and_apply_sbas_with_backup(
+            game, trigger_queue, decision_maker, pass_backup,
+        ) {
             if matches!(error, GameLoopError::MandatoryLoopDraw) {
                 perf.state_based_actions_ms = sba_started_at.elapsed_ms();
                 perf.total_ms = total_started_at.elapsed_ms();
@@ -504,7 +516,7 @@ pub fn priority_context(
     game: &GameState,
     player: PlayerId,
 ) -> Result<crate::decisions::context::PriorityContext, GameLoopError> {
-    game.try_all_continuous_effects().map_err(crate::effects::ExecutionError::ContinuousDiscovery)?;
+    game.try_all_continuous_effects_arc().map_err(crate::effects::ExecutionError::ContinuousDiscovery)?;
     if priority_analysis_deferred() {
         let mut ctx = crate::decisions::context::PriorityContext::new(
             game, player,

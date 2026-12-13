@@ -864,62 +864,21 @@ pub(super) fn commit_prepared_spell_mana_payment(
     game: &mut GameState,
     trigger_queue: &mut TriggerQueue,
     state: &mut PriorityLoopState,
-    mut pending: PendingCast,
-    mut payment: crate::mana_payment::PendingManaPayment,
+    pending: PendingCast,
+    payment: crate::mana_payment::PendingManaPayment,
     decision_maker: &mut impl DecisionMaker,
 ) -> Result<GameProgress, GameLoopError> {
     let checkpoint = (game.clone(), trigger_queue.clone(), state.clone());
     let mut pending_checkpoint = pending.clone();
     pending_checkpoint.pending_mana_payment = Some(payment.clone());
-    let result = (|| -> Result<GameProgress, GameLoopError> {
-        if let Err(error) = refresh_prepared_spell_payment(game, &pending, &mut payment) {
-            state.rollback_action(game);
-            return Err(error);
-        }
-        match execute_planned_keyword_payments(game, trigger_queue, &mut pending, &payment, decision_maker) {
-            Ok(true) => {},
-            Ok(false) => return Ok(GameProgress::Continue),
-            Err(error) => { state.rollback_action(game); return Err(error); }
-        }
-        let Some(pool_before) = game
-            .player(pending.caster)
-            .map(|player| player.mana_pool.clone())
-        else {
-            state.rollback_action(game);
-            return Err(GameLoopError::InvalidState(
-                "spell payer is missing".to_string(),
-            ));
-        };
-        if !commit_confirmed_mana_spending(game, &mut payment, decision_maker, pending.provenance)
-            .map_err(|error| {
-            state.rollback_action(game);
-            GameLoopError::ExecutionFailed(error)
-        })? {
-            if decision_maker.awaiting_choice() {
-                return Ok(GameProgress::Continue);
-            }
-            state.rollback_action(game);
-            return Err(GameLoopError::ActionCancelled(
-                "spell payment failed validation and was rolled back".to_string(),
-            ));
-        }
-        record_confirmed_waterbend_completion(game, &mut payment).map_err(|error| {
-            state.rollback_action(game);
-            GameLoopError::ExecutionFailed(error)
-        })?;
-        let pool_after = game
-            .player(pending.caster)
-            .map(|player| player.mana_pool.clone())
-            .unwrap_or_default();
-        add_spent_pool_delta(&mut pending.mana_spent_to_cast, &pool_before, &pool_after);
-        pending.mana_cost_to_pay = None;
-        pending
-            .completed_outputs
-            .absorb(&mut payment.completed_outputs);
-        pending.pending_mana_payment = None;
-        pending.stage = spell_stage_after_targets(&pending);
-        continue_spell_next_cost_or_finalize(game, trigger_queue, state, pending, decision_maker)
-    })();
+    let result = commit_prepared_spell_mana_payment_in_transaction(
+        game,
+        trigger_queue,
+        state,
+        pending,
+        payment,
+        decision_maker,
+    );
     if decision_maker.awaiting_choice() {
         game.restore_execution_checkpoint(checkpoint.0, result.is_ok());
         *trigger_queue = checkpoint.1;
@@ -930,123 +889,96 @@ pub(super) fn commit_prepared_spell_mana_payment(
     result
 }
 
+// Direct callers above own a replay point at the start of this step.
+// A confirmed plan already rolls back to *before* its source activations
+// on suspension. Propagate its exact result so that the owner also retains
+// decision routing only on a successful suspension.
+fn commit_prepared_spell_mana_payment_in_transaction(
+    game: &mut GameState,
+    trigger_queue: &mut TriggerQueue,
+    state: &mut PriorityLoopState,
+    mut pending: PendingCast,
+    mut payment: crate::mana_payment::PendingManaPayment,
+    decision_maker: &mut impl DecisionMaker,
+) -> Result<GameProgress, GameLoopError> {
+    if let Err(error) = refresh_prepared_spell_payment(game, &pending, &mut payment) {
+        state.rollback_action(game);
+        return Err(error);
+    }
+    match execute_planned_keyword_payments(
+        game,
+        trigger_queue,
+        &mut pending,
+        &payment,
+        decision_maker,
+    ) {
+        Ok(true) => {}
+        Ok(false) => return Ok(GameProgress::Continue),
+        Err(error) => {
+            state.rollback_action(game);
+            return Err(error);
+        }
+    }
+    let Some(pool_before) = game
+        .player(pending.caster)
+        .map(|player| player.mana_pool.clone())
+    else {
+        state.rollback_action(game);
+        return Err(GameLoopError::InvalidState(
+            "spell payer is missing".to_string(),
+        ));
+    };
+    if !commit_confirmed_mana_spending(game, &mut payment, decision_maker, pending.provenance)
+        .map_err(|error| {
+            state.rollback_action(game);
+            GameLoopError::ExecutionFailed(error)
+        })?
+    {
+        if decision_maker.awaiting_choice() {
+            return Ok(GameProgress::Continue);
+        }
+        state.rollback_action(game);
+        return Err(GameLoopError::ActionCancelled(
+            "spell payment failed validation and was rolled back".to_string(),
+        ));
+    }
+    record_confirmed_waterbend_completion(game, &mut payment).map_err(|error| {
+        state.rollback_action(game);
+        GameLoopError::ExecutionFailed(error)
+    })?;
+    let pool_after = game
+        .player(pending.caster)
+        .map(|player| player.mana_pool.clone())
+        .unwrap_or_default();
+    add_spent_pool_delta(&mut pending.mana_spent_to_cast, &pool_before, &pool_after);
+    pending.mana_cost_to_pay = None;
+    pending
+        .completed_outputs
+        .absorb(&mut payment.completed_outputs);
+    pending.pending_mana_payment = None;
+    pending.stage = spell_stage_after_targets(&pending);
+    continue_spell_next_cost_or_finalize(game, trigger_queue, state, pending, decision_maker)
+}
+
 pub(super) fn commit_prepared_activation_mana_payment(
     game: &mut GameState,
     trigger_queue: &mut TriggerQueue,
     state: &mut PriorityLoopState,
-    mut pending: PendingActivation,
-    mut payment: crate::mana_payment::PendingManaPayment,
+    pending: PendingActivation,
+    payment: crate::mana_payment::PendingManaPayment,
     decision_maker: &mut impl DecisionMaker,
 ) -> Result<GameProgress, GameLoopError> {
     let checkpoint = (game.clone(), trigger_queue.clone(), state.clone());
     let mut pending_checkpoint = pending.clone();
     pending_checkpoint.pending_mana_payment = Some(payment.clone());
-    let result = (|| -> Result<GameProgress, GameLoopError> {
-        let mut request = match activation_mana_payment_request(game, &pending) {
-            Ok(request) => request,
-            Err(error) => {
-                state.rollback_action(game);
-                return Err(error);
-            }
-        };
-        request.allow_mana_abilities = false;
-        request.preferences = payment.request.preferences.clone();
-        for activated in &payment.plan.mana_ability_steps {
-            request
-                .preferences
-                .required_sources
-                .retain(|source| *source != activated.source);
-            if let Some(index) =
-                request
-                    .preferences
-                    .required_activations
-                    .iter()
-                    .position(|selected| {
-                        selected.source == activated.source
-                            && selected.ability_index == activated.ability_index
-                            && selected.color_restriction == activated.color_restriction
-                    })
-            {
-                request.preferences.required_activations.remove(index);
-            }
-        }
-        request.preferences.normalize();
-        let plan = match crate::mana_payment::plan_mana_payment(game, &request) {
-            Ok(plans) => plans.into_iter().next().ok_or_else(|| {
-                GameLoopError::InvalidState(
-                    "planner returned no prepared activation plan".to_string(),
-                )
-            })?,
-            Err(failure) => {
-                state.rollback_action(game);
-                if let crate::mana_payment::ManaPaymentFailure::EffectExecutionFailed(error) =
-                    failure
-                {
-                    return Err(GameLoopError::ExecutionFailed(error));
-                }
-                return Err(GameLoopError::ActionCancelled(format!(
-                    "the prepared activation payment can no longer pay the selected costs: {failure:?}"
-                )));
-            }
-        };
-        payment.request = request;
-        payment.plan = plan;
-        let Some(pool_before) = game
-            .player(pending.activator)
-            .map(|player| player.mana_pool.clone())
-        else {
-            state.rollback_action(game);
-            return Err(GameLoopError::InvalidState(
-                "activation payer is missing".to_string(),
-            ));
-        };
-        let physical_mana_before = game.player(pending.activator).cloned();
-        if !execute_planned_waterbend_taps(game, &mut payment, decision_maker)? {
-            return Ok(GameProgress::Continue);
-        }
-        if !commit_confirmed_mana_spending(game, &mut payment, decision_maker, pending.provenance)
-            .map_err(|error| {
-            state.rollback_action(game);
-            GameLoopError::ExecutionFailed(error)
-        })? {
-            if decision_maker.awaiting_choice() {
-                return Ok(GameProgress::Continue);
-            }
-            state.rollback_action(game);
-            return Err(GameLoopError::ActionCancelled(
-                "activation payment failed validation and was rolled back".to_string(),
-            ));
-        }
-        record_confirmed_waterbend_completion(game, &mut payment).map_err(|error| {
-            state.rollback_action(game);
-            GameLoopError::ExecutionFailed(error)
-        })?;
-        let pool_after = game
-            .player(pending.activator)
-            .map(|player| player.mana_pool.clone())
-            .unwrap_or_default();
-        add_spent_pool_delta(
-            &mut pending.mana_spent_on_activation,
-            &pool_before,
-            &pool_after,
-        );
-        if let (Some(before), Some(after)) = (physical_mana_before.as_ref(), game.player(pending.activator)) {
-            let spent = crate::player::activation_mana_budget_spent(before, after);
-            for index in 0..6 {
-                pending.activation_mana_budget.units[index] =
-                    pending.activation_mana_budget.units[index].saturating_add(spent.units[index]);
-                pending.activation_mana_budget.snow[index] =
-                    pending.activation_mana_budget.snow[index].saturating_add(spent.snow[index]);
-            }
-        }
-        pending.mana_cost_to_pay = None;
-        pending
-            .completed_outputs
-            .absorb(&mut payment.completed_outputs);
-        pending.pending_mana_payment = None;
-        pending.stage = activation_stage_after_targets(&pending);
-        continue_activation(game, trigger_queue, state, pending, decision_maker)
-    })();
+    let result = commit_prepared_activation_mana_payment_in_transaction(
+        game,
+        trigger_queue,
+        state,
+        pending,
+        payment,
+        decision_maker,
+    );
     if decision_maker.awaiting_choice() {
         game.restore_execution_checkpoint(checkpoint.0, result.is_ok());
         *trigger_queue = checkpoint.1;
@@ -1055,6 +987,123 @@ pub(super) fn commit_prepared_activation_mana_payment(
         return Ok(GameProgress::Continue);
     }
     result
+}
+
+// Direct callers above own a replay point at the start of this step.
+// A confirmed plan already rolls back to *before* its source activations
+// on suspension. Propagate its exact result so that the owner also retains
+// decision routing only on a successful suspension.
+fn commit_prepared_activation_mana_payment_in_transaction(
+    game: &mut GameState,
+    trigger_queue: &mut TriggerQueue,
+    state: &mut PriorityLoopState,
+    mut pending: PendingActivation,
+    mut payment: crate::mana_payment::PendingManaPayment,
+    decision_maker: &mut impl DecisionMaker,
+) -> Result<GameProgress, GameLoopError> {
+    let mut request = match activation_mana_payment_request(game, &pending) {
+        Ok(request) => request,
+        Err(error) => {
+            state.rollback_action(game);
+            return Err(error);
+        }
+    };
+    request.allow_mana_abilities = false;
+    request.preferences = payment.request.preferences.clone();
+    for activated in &payment.plan.mana_ability_steps {
+        request
+            .preferences
+            .required_sources
+            .retain(|source| *source != activated.source);
+        if let Some(index) = request
+            .preferences
+            .required_activations
+            .iter()
+            .position(|selected| {
+                selected.source == activated.source
+                    && selected.ability_index == activated.ability_index
+                    && selected.color_restriction == activated.color_restriction
+            })
+        {
+            request.preferences.required_activations.remove(index);
+        }
+    }
+    request.preferences.normalize();
+    let plan = match crate::mana_payment::plan_mana_payment(game, &request) {
+        Ok(plans) => plans.into_iter().next().ok_or_else(|| {
+            GameLoopError::InvalidState("planner returned no prepared activation plan".to_string())
+        })?,
+        Err(failure) => {
+            state.rollback_action(game);
+            if let crate::mana_payment::ManaPaymentFailure::EffectExecutionFailed(error) = failure {
+                return Err(GameLoopError::ExecutionFailed(error));
+            }
+            return Err(GameLoopError::ActionCancelled(format!(
+                "the prepared activation payment can no longer pay the selected costs: {failure:?}"
+            )));
+        }
+    };
+    payment.request = request;
+    payment.plan = plan;
+    let Some(pool_before) = game
+        .player(pending.activator)
+        .map(|player| player.mana_pool.clone())
+    else {
+        state.rollback_action(game);
+        return Err(GameLoopError::InvalidState(
+            "activation payer is missing".to_string(),
+        ));
+    };
+    let physical_mana_before = game.player(pending.activator).cloned();
+    if !execute_planned_waterbend_taps(game, &mut payment, decision_maker)? {
+        return Ok(GameProgress::Continue);
+    }
+    if !commit_confirmed_mana_spending(game, &mut payment, decision_maker, pending.provenance)
+        .map_err(|error| {
+            state.rollback_action(game);
+            GameLoopError::ExecutionFailed(error)
+        })?
+    {
+        if decision_maker.awaiting_choice() {
+            return Ok(GameProgress::Continue);
+        }
+        state.rollback_action(game);
+        return Err(GameLoopError::ActionCancelled(
+            "activation payment failed validation and was rolled back".to_string(),
+        ));
+    }
+    record_confirmed_waterbend_completion(game, &mut payment).map_err(|error| {
+        state.rollback_action(game);
+        GameLoopError::ExecutionFailed(error)
+    })?;
+    let pool_after = game
+        .player(pending.activator)
+        .map(|player| player.mana_pool.clone())
+        .unwrap_or_default();
+    add_spent_pool_delta(
+        &mut pending.mana_spent_on_activation,
+        &pool_before,
+        &pool_after,
+    );
+    if let (Some(before), Some(after)) = (
+        physical_mana_before.as_ref(),
+        game.player(pending.activator),
+    ) {
+        let spent = crate::player::activation_mana_budget_spent(before, after);
+        for index in 0..6 {
+            pending.activation_mana_budget.units[index] =
+                pending.activation_mana_budget.units[index].saturating_add(spent.units[index]);
+            pending.activation_mana_budget.snow[index] =
+                pending.activation_mana_budget.snow[index].saturating_add(spent.snow[index]);
+        }
+    }
+    pending.mana_cost_to_pay = None;
+    pending
+        .completed_outputs
+        .absorb(&mut payment.completed_outputs);
+    pending.pending_mana_payment = None;
+    pending.stage = activation_stage_after_targets(&pending);
+    continue_activation(game, trigger_queue, state, pending, decision_maker)
 }
 
 fn revalidate_authoritative_payment_plan(
@@ -1696,7 +1745,7 @@ fn apply_mana_payment_plan_response_inner(
             pending.stage = ActivationStage::ChoosingNextCost;
             return continue_activation(game, trigger_queue, state, pending, decision_maker);
         }
-        return commit_prepared_activation_mana_payment(
+        return commit_prepared_activation_mana_payment_in_transaction(
             game,
             trigger_queue,
             state,
@@ -1874,7 +1923,7 @@ fn apply_mana_payment_plan_response_inner(
             decision_maker,
         );
     }
-    commit_prepared_spell_mana_payment(game, trigger_queue, state, pending, payment, decision_maker)
+    commit_prepared_spell_mana_payment_in_transaction(game, trigger_queue, state, pending, payment, decision_maker)
 }
 
 /// One completed modal choice, irrespective of the number of selected modes.
@@ -5678,14 +5727,76 @@ fn apply_decision_context_unrecorded<D: DecisionMaker>(
     ctx: &crate::decisions::context::DecisionContext,
     decision_maker: &mut D,
 ) -> Result<GameProgress, GameLoopError> {
+    // Choosing an action only borrows the game. Delay the checkpoint until
+    // we know which state the chosen transaction can actually mutate.
+    let chosen = match ctx {
+        crate::decisions::context::DecisionContext::Priority(priority)
+            if !state
+                .pending_cast
+                .as_ref()
+                .is_some_and(|pending| pending.splice_reveal.is_some()) =>
+        {
+            let action = decision_maker.decide_priority(game, priority);
+            if matches!(action, LegalAction::PassPriority) {
+                return apply_reversible_pass(game, trigger_queue, state, decision_maker);
+            }
+            Some(action)
+        }
+        _ => None,
+    };
     let checkpoint = (game.clone(), trigger_queue.clone(), state.clone());
-    let result =
-        apply_decision_context_with_dm_inner(game, trigger_queue, state, ctx, decision_maker);
+    let result = if let Some(action) = chosen {
+        apply_priority_action_with_dm(game, trigger_queue, state, &action, decision_maker)
+    } else {
+        apply_decision_context_with_dm_inner(game, trigger_queue, state, ctx, decision_maker)
+    };
     let incomplete = matches!(&result, Err(GameLoopError::ExecutionFailed(error)) if error.is_incomplete_execution());
     if incomplete || decision_maker.awaiting_choice() {
         game.restore_execution_checkpoint(checkpoint.0, !incomplete);
         *trigger_queue = checkpoint.1;
         *state = checkpoint.2;
+    }
+    result
+}
+
+/// CR 117.4. The final pass either ends the phase or resolves the stack.
+/// On an ordinary handoff undo the priority change directly. If an SBA
+/// needs to act, its checkpoint covers all subsequent stack and game work.
+fn apply_reversible_pass(
+    game: &mut GameState,
+    trigger_queue: &mut TriggerQueue,
+    state: &mut PriorityLoopState,
+    decision_maker: &mut impl DecisionMaker,
+) -> Result<GameProgress, GameLoopError> {
+    let tracker = state.tracker.clone();
+    let empty = game.stack_is_empty();
+    let final_pass =
+        tracker.consecutive_passes.saturating_add(1) >= crate::turn::priority_pass_count(game);
+    let undo = (!final_pass).then(|| game.priority_pass_undo()).flatten();
+    let mut checkpoint =
+        (!(empty && final_pass) && undo.is_none()).then(|| (game.clone(), trigger_queue.clone()));
+    let observations = (!empty).then(|| state.mandatory_loop.clone());
+    let result = apply_priority_pass(
+        game,
+        trigger_queue,
+        state,
+        decision_maker,
+        undo.as_ref().map(|_| &mut checkpoint),
+    );
+    let incomplete = matches!(&result, Err(GameLoopError::ExecutionFailed(error))
+        if error.is_incomplete_execution());
+    if incomplete || decision_maker.awaiting_choice() {
+        if let Some((before, queue)) = checkpoint {
+            game.restore_execution_checkpoint(before, !incomplete);
+            *trigger_queue = queue;
+        }
+        if let Some(undo) = undo {
+            undo(game, incomplete);
+        }
+        if let Some(before) = observations {
+            state.mandatory_loop = before;
+        }
+        state.tracker = tracker;
     }
     result
 }
@@ -5711,10 +5822,7 @@ fn apply_decision_context_with_dm_inner<D: DecisionMaker>(
             let response = decision_maker.decide_mana_payment(game, payment_ctx);
             apply_mana_payment_plan_response(game, trigger_queue, state, &response, decision_maker)
         }
-        DecisionContext::Priority(priority_ctx) => {
-            let action = decision_maker.decide_priority(game, priority_ctx);
-            apply_priority_action_with_dm(game, trigger_queue, state, &action, decision_maker)
-        }
+        DecisionContext::Priority(_) => unreachable!("priority handled before full checkpoint"),
         DecisionContext::Number(number_ctx) => {
             let value = decision_maker.decide_number(game, number_ctx);
             apply_cast_number_response(game, trigger_queue, state, value, decision_maker)
@@ -6141,98 +6249,7 @@ pub(super) fn apply_priority_action_with_dm(
             super::loop_shortcut::execute(game, trigger_queue, state, decision_maker)
         }
         LegalAction::PassPriority => {
-            let total_started_at = PerfTimer::start();
-            state.mandatory_loop.observe_priority_snapshot(game);
-            let pass_started_at = PerfTimer::start();
-            let result = pass_priority(game, &mut state.tracker);
-            let mut perf = PriorityActionPerfMetrics {
-                action_kind: "pass_priority".to_string(),
-                pass_priority_ms: pass_started_at.elapsed_ms(),
-                ..PriorityActionPerfMetrics::default()
-            };
-
-            match result {
-                PriorityResult::Continue => {
-                    // Next player gets priority, advance again
-                    // Use decision maker for triggered ability targeting if available
-                    let advance_started_at = PerfTimer::start();
-                    let result = advance_priority_with_dm(game, trigger_queue, decision_maker);
-                    perf.advance_priority_ms = advance_started_at.elapsed_ms();
-                    perf.priority_result = "continue".to_string();
-                    perf.nested_priority_advance = crate::game_loop::last_priority_advance_perf();
-                    perf.total_ms = total_started_at.elapsed_ms();
-                    super::priority_apply::store_priority_action_perf(perf);
-                    result
-                }
-                PriorityResult::StackResolves => {
-                    // The loop proof reads these observations only while no
-                    // player has had a real choice; resolution cannot change that.
-                    let observes = state.mandatory_loop.observes_resolutions();
-                    let resolved_signature = observes.then(|| game.stack.last().and_then(|entry| {
-                        super::mandatory_loop::MandatoryProcedureObservation::from_stack_entry(
-                            game, entry,
-                        )
-                    })).flatten();
-                    let queued_before_resolution = trigger_queue.entries.len();
-                    // Resolve top of stack, passing decision maker for ETB replacements, choices, etc.
-                    let resolve_started_at = PerfTimer::start();
-                    match resolve_stack_entry_with_dm_and_triggers(game, decision_maker, trigger_queue)? {
-                        ExecutionProgress::Complete(()) => {}
-                        ExecutionProgress::GameOver(result) => return Ok(GameProgress::GameOver(result)),
-                        ExecutionProgress::Pending(prompt) => return Ok(GameProgress::Suspended(prompt)),
-                    }
-                    perf.resolve_stack_entry_ms = resolve_started_at.elapsed_ms();
-                    if game.turn_store.end_turn_procedure_pending
-                        || game.turn_store.end_combat_phase_procedure_pending
-                    {
-                        // CR 724.1/724.2: ending procedures grant no priority.
-                        // Yield to TurnRunner for the ordered scheduler work.
-                        perf.priority_result = "ending_procedure".to_string();
-                        perf.total_ms = total_started_at.elapsed_ms();
-                        super::priority_apply::store_priority_action_perf(perf);
-                        return Ok(GameProgress::Continue);
-                    }
-                    let queued_signatures = trigger_queue
-                        .entries
-                        .iter()
-                        .skip(if observes { queued_before_resolution } else { usize::MAX })
-                        .map(|entry| {
-                            super::mandatory_loop::MandatoryProcedureObservation::from_trigger_entry(
-                                game, entry,
-                            )
-                        })
-                        .collect::<Vec<_>>();
-                    if let Some(controllers) = state
-                        .mandatory_loop
-                        .observe_resolution(resolved_signature, queued_signatures)?
-                    {
-                        game.mark_mandatory_loop_draw_for(controllers);
-                        perf.priority_result = "game_over".to_string();
-                        perf.total_ms = total_started_at.elapsed_ms();
-                        super::priority_apply::store_priority_action_perf(perf);
-                        return super::priority_core::finish_mandatory_loop_draw(
-                            game,
-                            decision_maker,
-                        );
-                    }
-                    // Reset priority to active player
-                    let reset_started_at = PerfTimer::start();
-                    reset_priority(game, &mut state.tracker);
-                    perf.reset_priority_ms = reset_started_at.elapsed_ms();
-                    // Signal that stack resolved - outer loop will call advance_priority_with_dm
-                    // with the proper decision maker for trigger target selection
-                    perf.priority_result = "stack_resolves".to_string();
-                    perf.total_ms = total_started_at.elapsed_ms();
-                    super::priority_apply::store_priority_action_perf(perf);
-                    Ok(GameProgress::StackResolved)
-                }
-                PriorityResult::PhaseEnds => {
-                    perf.priority_result = "phase_ends".to_string();
-                    perf.total_ms = total_started_at.elapsed_ms();
-                    super::priority_apply::store_priority_action_perf(perf);
-                    Ok(GameProgress::Continue)
-                }
-            }
+            apply_priority_pass(game, trigger_queue, state, decision_maker, None)
         }
         _ => apply_priority_response_with_dm(
             game,
@@ -6241,6 +6258,117 @@ pub(super) fn apply_priority_action_with_dm(
             &PriorityResponse::PriorityAction(action.clone()),
             decision_maker,
         ),
+    }
+}
+
+fn apply_priority_pass(
+    game: &mut GameState,
+    trigger_queue: &mut TriggerQueue,
+    state: &mut PriorityLoopState,
+    decision_maker: &mut impl DecisionMaker,
+    pass_backup: Option<&mut Option<(GameState, TriggerQueue)>>,
+) -> Result<GameProgress, GameLoopError> {
+    let total_started_at = PerfTimer::start();
+    state.mandatory_loop.observe_priority_snapshot(game);
+    let pass_started_at = PerfTimer::start();
+    let result = pass_priority(game, &mut state.tracker);
+    let mut perf = PriorityActionPerfMetrics {
+        action_kind: "pass_priority".to_string(),
+        pass_priority_ms: pass_started_at.elapsed_ms(),
+        ..PriorityActionPerfMetrics::default()
+    };
+
+    match result {
+        PriorityResult::Continue => {
+            // Next player gets priority, advance again
+            // Use decision maker for triggered ability targeting if available
+            let advance_started_at = PerfTimer::start();
+            let result = super::priority_core::advance_priority_with_backup(
+                game,
+                trigger_queue,
+                decision_maker,
+                pass_backup,
+            );
+            perf.advance_priority_ms = advance_started_at.elapsed_ms();
+            perf.priority_result = "continue".to_string();
+            perf.nested_priority_advance = crate::game_loop::last_priority_advance_perf();
+            perf.total_ms = total_started_at.elapsed_ms();
+            super::priority_apply::store_priority_action_perf(perf);
+            result
+        }
+        PriorityResult::StackResolves => {
+            // The loop proof reads these observations only while no
+            // player has had a real choice; resolution cannot change that.
+            let observes = state.mandatory_loop.observes_resolutions();
+            let resolved_signature = observes
+                .then(|| {
+                    game.stack.last().and_then(|entry| {
+                        super::mandatory_loop::MandatoryProcedureObservation::from_stack_entry(
+                            game, entry,
+                        )
+                    })
+                })
+                .flatten();
+            let queued_before_resolution = trigger_queue.entries.len();
+            // Resolve top of stack, passing decision maker for ETB replacements, choices, etc.
+            let resolve_started_at = PerfTimer::start();
+            match resolve_stack_entry_with_dm_and_triggers(game, decision_maker, trigger_queue)? {
+                ExecutionProgress::Complete(()) => {}
+                ExecutionProgress::GameOver(result) => return Ok(GameProgress::GameOver(result)),
+                ExecutionProgress::Pending(prompt) => return Ok(GameProgress::Suspended(prompt)),
+            }
+            perf.resolve_stack_entry_ms = resolve_started_at.elapsed_ms();
+            if game.turn_store.end_turn_procedure_pending
+                || game.turn_store.end_combat_phase_procedure_pending
+            {
+                // CR 724.1/724.2: ending procedures grant no priority.
+                // Yield to TurnRunner for the ordered scheduler work.
+                perf.priority_result = "ending_procedure".to_string();
+                perf.total_ms = total_started_at.elapsed_ms();
+                super::priority_apply::store_priority_action_perf(perf);
+                return Ok(GameProgress::Continue);
+            }
+            let queued_signatures = trigger_queue
+                .entries
+                .iter()
+                .skip(if observes {
+                    queued_before_resolution
+                } else {
+                    usize::MAX
+                })
+                .map(|entry| {
+                    super::mandatory_loop::MandatoryProcedureObservation::from_trigger_entry(
+                        game, entry,
+                    )
+                })
+                .collect::<Vec<_>>();
+            if let Some(controllers) = state
+                .mandatory_loop
+                .observe_resolution(resolved_signature, queued_signatures)?
+            {
+                game.mark_mandatory_loop_draw_for(controllers);
+                perf.priority_result = "game_over".to_string();
+                perf.total_ms = total_started_at.elapsed_ms();
+                super::priority_apply::store_priority_action_perf(perf);
+                return super::priority_core::finish_mandatory_loop_draw(game, decision_maker);
+            }
+            // Reset priority to active player
+            let reset_started_at = PerfTimer::start();
+            reset_priority(game, &mut state.tracker);
+            perf.reset_priority_ms = reset_started_at.elapsed_ms();
+            // Signal that stack resolved - outer loop will call advance_priority_with_dm
+            // with the proper decision maker for trigger target selection
+            perf.priority_result = "stack_resolves".to_string();
+            perf.total_ms = total_started_at.elapsed_ms();
+            super::priority_apply::store_priority_action_perf(perf);
+            Ok(GameProgress::StackResolved)
+        }
+        PriorityResult::PhaseEnds => {
+            perf.priority_result = "phase_ends".to_string();
+            perf.total_ms = total_started_at.elapsed_ms();
+            super::priority_apply::store_priority_action_perf(perf);
+            Ok(GameProgress::Continue)
+        }
     }
 }
 

@@ -171,19 +171,18 @@ test('an explicit wait rule stops an own trigger and can be changed back to yiel
 });
 
 
-test('stack modes default to hold, and pass is explicit for either controller', () => {
+test('stack modes default to countdown, and pass is explicit for either controller', () => {
  const {policy}=setup();
- assert.equal(policy.status(base()).stackMode,'hold');
+ assert.equal(policy.status(base()).stackMode,'countdown');
  for (const controller of [0,1]) assert.equal(policy.evaluate(stack(entry({controller}))),null);
  policy.setStackMode('pass',base());
  for (const controller of [0,1]) assert.ok(policy.evaluate(stack(entry({controller}))));
  policy.setStackMode('hold',base());assert.equal(policy.evaluate(stack()),null);
- assert.equal(policy.status(base({perspective:1})).stackMode,'hold');
+ assert.equal(policy.status(base({perspective:1})).stackMode,'countdown');
 });
 
 test('countdown arms a single window, and hold/full control/ability overrides cancel it', () => {
  const {policy,stops}=setup();const state=stack();
- policy.setStackMode('countdown',state);
  assert.equal(policy.evaluate(state),null);
  const first=stops.getSnapshot().window;assert.equal(first.kind,'policy-resolve');
  policy.evaluate(state);assert.equal(stops.getSnapshot().window.id,first.id);

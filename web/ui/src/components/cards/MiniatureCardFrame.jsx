@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { cardFrameFaceIndex } from '@/lib/card-frame-snapshot.mjs';
 import CardFramePresentation from './CardFramePresentation';
 
 // Lay out the composition at inspector size. Only its finished presentation
@@ -12,7 +13,7 @@ const WIDTH = CARD_FRAME_RENDER_WIDTH;
 const HEIGHT = CARD_FRAME_RENDER_HEIGHT;
 
 // A landscape frame (a battle, a plane) passes its own composition size.
-export default function MiniatureCardFrame({ card, imageUrl, stackKey, faceIndex=0, renderWidth=WIDTH, renderHeight=HEIGHT, pending=false, deferUpgrade=false, keywordHelpers=false }) {
+export default function MiniatureCardFrame({ card, imageUrl, stackKey, faceIndex=cardFrameFaceIndex(card, imageUrl), renderWidth=WIDTH, renderHeight=HEIGHT, pending=false, deferUpgrade=false, keywordHelpers=false }) {
   const host = useRef(null);
   const [scale, setScale] = useState(0);
   useLayoutEffect(() => {

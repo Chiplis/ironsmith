@@ -7,9 +7,9 @@ export function visibleFrameCards(state) {
 
 // Presentation ids are not object ids. Only inspect ids or stable source ids
 // may identify a card; never accidentally inspect a different permanent.
-export function stackFramePreview(state, remembered = []) {
+export function stackFramePreview(state, remembered = [], waiting = null) {
   const entry = state?.decision?.kind !== 'priority' && state?.resolving_stack_object
-    || getVisibleStackObjects(state)[0];
+    || getVisibleStackObjects(state).find(entry => entry !== waiting);
   if (!entry) return null;
   const stableId = entry.source_stable_id ?? entry.stable_id;
   const matchesStable = card => stableId != null && (String(card.stable_id) === String(stableId)

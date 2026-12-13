@@ -24,7 +24,7 @@ pub(crate) fn is_provider(ability: &crate::static_abilities::StaticAbility) -> b
 // Layered and temporary grants must still go through the derived lists.
 fn can_exclude_providers(game: &GameState, view: &crate::derived_view::DerivedGameView<'_>) -> bool {
     game.effect_free_gate_open()
-        && view.unmodified_ability_summary().is_some_and(|s| !s.optional_cost_provider)
+        && view.ability_scan_summary().is_some_and(|s| !s.optional_cost_provider)
 }
 
 pub(crate) fn acquire_for_cast(game: &mut GameState, spell: ObjectId, caster: PlayerId) {
@@ -321,6 +321,11 @@ fn preview_for_cast(
         game,
         crate::decision::RootFlag::OptionalSpellCostProvider,
         || {
+            if crate::derived_view::DerivedGameView::settled_ability_scan_summary(game)
+                .is_some_and(|s| !s.optional_cost_provider)
+            {
+                return false;
+            }
             let view = crate::derived_view::DerivedGameView::new(game);
             !can_exclude_providers(game, &view)
                 && game.objects_in_deterministic_order()

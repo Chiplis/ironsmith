@@ -25,13 +25,14 @@ test('priority controls, keyboard, ability rules, stops and mobile layout', {tim
   await bobStop.press('Enter');
   assert.equal(await bobStop.getAttribute('data-stop'), 'can_act');
   assert.equal(await aliceStop.getAttribute('data-stop'), 'off');
-  await page.getByRole('button',{name:'Stack priority: Hold',exact:true}).click();
-  assert.equal(await page.evaluate(()=>window.__priorityFixture.status().stackMode),'countdown');
   await page.getByRole('button',{name:'Stack priority: Countdown',exact:true}).press('Enter');
   assert.equal(await page.evaluate(()=>window.__priorityFixture.status().stackMode),'pass');
   await page.getByRole('button',{name:'Stack priority: Pass',exact:true}).click();
+  await page.getByRole('button',{name:'Stack priority: Hold',exact:true}).click();
+  assert.equal(await page.evaluate(()=>window.__priorityFixture.status().stackMode),'countdown');
   await page.getByRole('button',{name:'Priority and yields',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:'Priority and yields'});await dialog.waitFor();
+  assert.equal(await page.getByLabel('Stack priority behavior').inputValue(),'countdown');
   await mkdir(output,{recursive:true});await page.screenshot({path:`${output}/01-priority-controls.png`});
   await page.getByLabel('Hold priority after my next spell or ability').check();
   assert.equal(await page.evaluate(()=>window.__priorityFixture.status().holdNextAction),true);

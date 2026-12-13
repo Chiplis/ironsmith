@@ -4,6 +4,7 @@ import { priorityCommandForAction } from './sync-commands.js';
 import { normalizePhaseStep } from './constants.js';
 import { COMBAT_STEPS, priorityStopMode, priorityStepKey } from './priority-stops.js';
 
+export const DEFAULT_STACK_PRIORITY_MODE = 'countdown';
 export const STACK_PRIORITY_MODES = ['hold', 'countdown', 'pass'];
 export const STACK_PRIORITY_LABELS = {hold: 'Hold', countdown: 'Countdown', pass: 'Pass'};
 
@@ -66,7 +67,7 @@ export function createPriorityPolicy({ stops, storage = playPreferenceStorage() 
     const key = id(player);
     if (!seats.has(key)) seats.set(key, { yield: null, fullControl: false, held: null,
       stopWithAttackers: savedCombat[key]?.attackers !== false, stopWithBlockers: savedCombat[key]?.blockers !== false,
-      coinChoice: coinChoices.get(key) || null, stackMode: savedModes.get(key) || 'hold', maintain: false, holdNextAction: false, rules: [], groupTriggers: false, resolveGroup: null });
+      coinChoice: coinChoices.get(key) || null, stackMode: savedModes.get(key) || DEFAULT_STACK_PRIORITY_MODE, maintain: false, holdNextAction: false, rules: [], groupTriggers: false, resolveGroup: null });
     return seats.get(key);
   };
   const observe = state => {

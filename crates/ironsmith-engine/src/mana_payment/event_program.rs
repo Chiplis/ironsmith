@@ -26,7 +26,7 @@ pub(super) struct EvaluatedManaEvents {
 }
 
 pub(super) fn triggers_are_independent(game: &GameState, view: &DerivedGameView<'_>) -> bool {
-    if view.unmodified_ability_summary().is_some_and(|summary| !summary.mana_trigger) {
+    if view.ability_scan_summary().is_some_and(|summary| !summary.mana_trigger) {
         return true;
     }
     game.objects_map().values().all(|object| {

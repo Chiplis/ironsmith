@@ -7,7 +7,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetCl
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useGame } from '@/context/GameContext';
-import { abilityKey, yieldDescription, stopLabel, STACK_PRIORITY_MODES, STACK_PRIORITY_LABELS } from '@/lib/priority-policy.js';
+import { abilityKey, yieldDescription, stopLabel, DEFAULT_STACK_PRIORITY_MODE, STACK_PRIORITY_MODES, STACK_PRIORITY_LABELS } from '@/lib/priority-policy.js';
 import { readShortcutPreset, setShortcutPreset } from '@/lib/keyboard-preferences.js';
 import { PRIORITY_STOP_KEYS, priorityStopMode } from '@/lib/priority-stops.js';
 import './priority-preferences.css';
@@ -57,7 +57,7 @@ export default function PriorityPreferences() {
       </div><p className="priority-help">{ui('Yielding passes priority only. Yes/no preferences apply to this ability while it resolves. Targets, payments and other selections still require your input.')}</p>
     </> : <>
       <label className="priority-check">{ui('Stack priority')}
-        <select aria-label={ui('Stack priority behavior')} value={status.stackMode || 'hold'}
+        <select aria-label={ui('Stack priority behavior')} value={status.stackMode || DEFAULT_STACK_PRIORITY_MODE}
           onChange={event => priorityPolicy.setStackMode(event.target.value, state)}>
           {STACK_PRIORITY_MODES.map(mode => <option key={mode} value={mode}>{ui(STACK_PRIORITY_LABELS[mode])}</option>)}
         </select>

@@ -13,7 +13,8 @@ import useStackPresence from "@/hooks/useStackPresence";
 import useScryfallImageUrl from "@/hooks/useScryfallImageUrl";
 import { requestInspectorDetails } from "@/lib/inspector-details-cache";
 import { findObjectCardInState, resolveStackInspectObjectId } from "@/lib/inspector-selection";
-import { getVisibleStackObjects, stackEntryAimedObjectIds, stackEntryTargetObjectIds } from "@/lib/stack-targets";
+import { usePresentedStackObjects, useStackCast } from "@/context/StackCastContext";
+import { stackEntryAimedObjectIds, stackEntryTargetObjectIds } from "@/lib/stack-targets";
 import { visibleFrameCards } from "@/lib/stack-frame-preview";
 import { cn } from "@/lib/utils";
 import { DEFAULT_PLAYER_ACCENT, getPlayerAccent } from "@/lib/player-colors";
@@ -419,7 +420,8 @@ export default function CardStackPile({
 }) {
   const ui = useUiText();
   const { state } = useGame();
-  const stackObjects = getVisibleStackObjects(state);
+  const stackObjects = usePresentedStackObjects(state);
+  const { ready } = useStackCast();
   rememberVisibleCards(state);
   // The engine re-issues an entry under a new id as its casting completes
   // or its targets are chosen. Same occurrence, same card: the old one goes
@@ -428,8 +430,12 @@ export default function CardStackPile({
   // occurrence key stamped here.
   const keyedObjects = useMemo(() => {
     const keys = stackOccurrenceKeys(stackObjects);
-    return stackObjects.map((entry, index) => ({ ...entry, __occurrence: keys[index] }));
-  }, [stackObjects]);
+    return stackObjects.map((entry, index) => ({
+      ...entry,
+      __occurrence: keys[index],
+      __targetPoint: ready && !entry.ability_kind && ready.id === entry.id ? ready.point : null,
+    }));
+  }, [stackObjects, ready]);
   const presentEntries = useStackPresence(keyedObjects, PILE_EXIT_MS);
   const entries = useMemo(() => {
     const live = new Set(keyedObjects.map((entry) => entry.__occurrence));

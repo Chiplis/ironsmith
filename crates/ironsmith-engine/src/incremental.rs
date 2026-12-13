@@ -65,6 +65,23 @@ impl<T: Clone, const LIMIT: usize> ChangeJournal<T, LIMIT> {
         }
     }
 
+    /// Check a dependency without collecting or reversing the intervening
+    /// entries. An expired or unrelated cursor cannot prove independence.
+    pub(crate) fn all_since(&self, cursor: ChangeCursor, unchanged: impl Fn(&T) -> bool) -> bool {
+        if self.current == cursor {
+            return true;
+        }
+        for entry in self.entries.iter().rev() {
+            if !unchanged(&entry.value) {
+                return false;
+            }
+            if entry.before == cursor {
+                return true;
+            }
+        }
+        false
+    }
+
     /// Returns only the new changes, in mutation order. `None` requires a
     /// rebuild: the cursor expired, is from another game, or is on a sibling
     /// checkpoint branch. Equal numeric mutation counts cannot alias branches.
@@ -101,6 +118,24 @@ mod tests {
         assert_eq!(journal.since(&start), None);
         assert_eq!(journal.since(&one), Some(vec![2, 3]));
         assert_eq!(journal.entries.len(), 2);
+    }
+
+    #[test]
+    fn journal_proof_requires_an_unbroken_path_and_every_change() {
+        let mut log = ChangeJournal::<u32, 2>::default();
+        let root = log.cursor();
+        assert!(log.all_since(root, |_| false));
+        log.record(3);
+        let first = log.cursor();
+        let mut sibling = log.clone();
+        sibling.record(4);
+        log.record(4);
+        assert!(!log.all_since(sibling.cursor(), |_| true));
+        assert!(!log.all_since(root, |value| *value == 4));
+        assert!(log.all_since(first, |value| *value == 4));
+        log.record(5);
+        assert!(!log.all_since(root, |_| true));
+        assert!(log.all_since(first, |value| *value >= 4));
     }
 
     #[test]

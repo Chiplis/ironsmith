@@ -145,6 +145,9 @@ pub(crate) struct SimpleBattlefieldManaAnalysis {
     relevant_source_ids: Vec<ObjectId>,
     mana_source_ids: Vec<ObjectId>,
     by_source: FxMap<ObjectId, SourceAbilities>,
+    /// Whether any listed mana index requires more than unrestricted
+    /// tap costs. This includes relevant but currently unavailable indexes.
+    pub(crate) stateful_cost: bool,
 }
 
 // An ability can be legal for a player, yet require a full payment check.
@@ -155,7 +158,139 @@ struct SourceAbilities {
     activatable: AbilityIndices,
     mana: AbilityIndices,
     activated: AbilityIndices,
-    first_output: Option<Vec<ManaSymbol>>,
+    first_output: Option<Arc<[ManaSymbol]>>,
+}
+
+/// A single fixed-output source tap has just two possible simple menus.
+/// Share those results across priority windows and branches. Keep no game
+/// references: a weak handle pins the identity of the exact ability list
+/// and any layer edit detaches the list. The dynamic prerequisites are
+/// read on every lookup, including on a sibling with the same numeric IDs.
+struct TapMenus {
+    definitions: std::sync::Weak<Vec<Ability>>,
+    ready: SourceAbilities,
+    unavailable: SourceAbilities,
+    restricted: bool,
+}
+
+thread_local! {
+    static TAP_MENUS: RefCell<FxMap<usize, Rc<TapMenus>>> = RefCell::new(FxMap::default());
+}
+
+impl TapMenus {
+    fn for_definitions(
+        game: &GameState,
+        player: PlayerId,
+        id: ObjectId,
+        definitions: &Arc<Vec<Ability>>,
+    ) -> Option<Rc<Self>> {
+        let [ability] = definitions.as_slice() else {
+            return None;
+        };
+        let AbilityKind::Activated(active) = &ability.kind else {
+            return None;
+        };
+        let key = Arc::as_ptr(definitions) as usize;
+        if let Some(hit) = TAP_MENUS.with(|cache| cache.borrow().get(&key).cloned()) {
+            debug_assert_eq!(hit.definitions.as_ptr(), Arc::as_ptr(definitions));
+            return Some(hit);
+        }
+        let output = active.mana_output.as_deref()?;
+        let [cost] = active.mana_cost.as_all()? else {
+            return None;
+        };
+        let tap = cost
+            .effect_ref()?
+            .downcast_ref::<crate::effects::TapEffect>()?;
+        if !ability.functions_in(&crate::zone::Zone::Battlefield)
+            || active.activation_condition.is_some()
+            || output.is_empty()
+            || !cost.requires_tap()
+            || !matches!(tap.target, crate::target::ChooseSpec::Source)
+            || !active.is_runtime_mana_ability(game, id, player)
+        {
+            return None;
+        }
+        let unavailable = SourceAbilities {
+            mana: AbilityIndices::One(0),
+            ..Default::default()
+        };
+        let menus = Rc::new(Self {
+            definitions: Arc::downgrade(definitions),
+            restricted: !active.mana_usage_restrictions.is_empty(),
+            ready: SourceAbilities {
+                activatable: AbilityIndices::One(0),
+                first_output: Some(output.into()),
+                ..unavailable.clone()
+            },
+            unavailable,
+        });
+        TAP_MENUS.with(|cache| {
+            let mut cache = cache.borrow_mut();
+            if cache.len() >= 1024 {
+                cache.clear();
+            }
+            cache.insert(key, Rc::clone(&menus));
+        });
+        Some(menus)
+    }
+
+    /// Caller has already checked control, battlefield membership and the
+    /// source prohibition. A grant can replace the tap, so leave it to the
+    /// ordinary check. An unavailable simple projection still permits the
+    /// existing full activation check to find another price.
+    fn lookup(
+        game: &GameState,
+        player: PlayerId,
+        id: ObjectId,
+        abilities: &Arc<Vec<Ability>>,
+    ) -> Option<(SourceAbilities, bool)> {
+        let menus = Self::for_definitions(game, player, id, abilities)?;
+        if game
+            .effect_store
+            .activation_cost_alternatives
+            .iter()
+            .any(|grant| grant.source == id)
+        {
+            return None;
+        }
+        let ready = game.can_activate_abilities(player)
+            && game.can_activate_tap_abilities_of(id)
+            && game.player(player).is_some_and(|p| p.is_in_game())
+            && crate::effects::permanents::tap_source_is_payable(game, id).is_ok();
+        #[cfg(feature = "paranoid-invariants")]
+        {
+            let reference = crate::decision::simple_battlefield_mana_ability_output(
+                game,
+                player,
+                id,
+                0,
+                &abilities[0],
+                &DerivedGameView::new(game),
+            );
+            assert_eq!(
+                reference.as_deref(),
+                ready
+                    .then_some(menus.ready.first_output.as_deref())
+                    .flatten()
+            );
+        }
+        let source = if ready { menus.ready.clone() } else { menus.unavailable.clone() };
+        Some((source, menus.restricted))
+    }
+}
+
+/// The color-only solver can merge units from a source only when every
+/// component just taps it. Alternative prices are checked by the caller.
+fn mana_index_requires_state(ability: &Ability) -> bool {
+    let AbilityKind::Activated(active) = &ability.kind else {
+        return false;
+    };
+    !active.mana_usage_restrictions.is_empty()
+        || active
+            .mana_cost
+            .as_all()
+            .is_none_or(|costs| costs.is_empty() || costs.iter().any(|cost| !cost.requires_tap()))
 }
 
 impl SimpleBattlefieldManaAnalysis {
@@ -427,6 +562,75 @@ fn static_ability_has_minimum_total_spell_mana(
     static_ability: &crate::static_abilities::StaticAbility,
 ) -> bool {
     static_ability.minimum_total_spell_mana().is_some()
+}
+
+pub(crate) fn may_modify_payment(ability: &Ability) -> bool {
+    matches!(&ability.kind, AbilityKind::Static(rule)
+        if !rule.activity_is_constant()
+            || static_ability_has_spell_cost_modifier(rule)
+            || static_ability_has_activated_ability_cost_modifier(rule)
+            || static_ability_has_minimum_total_spell_mana(rule)
+            || rule.mana_life_payment().is_some())
+}
+
+/// These flags only prove absence. A positive flag always sends the caller
+/// through the corresponding full scan. Do not use them for targeting,
+/// combat or characteristic queries, which read the actual layer result.
+#[derive(Clone, Copy)]
+pub(crate) struct AbilityScanSummary {
+    pub(crate) mana_trigger: bool,
+    pub(crate) state_trigger: bool,
+    pub(crate) off_board_trigger: bool,
+    pub(crate) off_board_activation: bool,
+    pub(crate) optional_cost_provider: bool,
+    pub(crate) filtered_ability_grant: bool,
+    pub(crate) battlefield_special_action: bool,
+    pub(crate) intrinsic_action: bool,
+    pub(crate) payment_modifier: bool,
+    pub(crate) restricted_mana: bool,
+}
+
+fn preserves_ability_scans(effect: &ContinuousEffect) -> bool {
+    use crate::static_abilities::StaticAbilityId as Id;
+    use ironsmith_core::StaticAbilityPayload as Payload;
+    match &effect.modification {
+        Modification::ModifyPowerToughness { .. } => true,
+        Modification::AddAbility(rule) if rule.activity_is_constant() => {
+            // Only leaf keywords whose entire compiled payload is known.
+            // A conditional, text rewrite, nested grant or arbitrary ability
+            // sharing a display name must still use the derived abilities.
+            let native;
+            let model = if let Some(compiled) = rule.compiled_model() {
+                Some(compiled)
+            } else if rule.id() == Id::Protection {
+                native = rule.canonical_model();
+                native.as_ref()
+            } else {
+                None
+            };
+            model.is_some_and(|model| {
+                matches!(
+                    (model.id, &model.payload),
+                    (Some(Id::Protection), Payload::Protection(_))
+                        | (
+                            Some(
+                                Id::Flying
+                                    | Id::Haste
+                                    | Id::Vigilance
+                                    | Id::Trample
+                                    | Id::Reach
+                                    | Id::FirstStrike
+                                    | Id::DoubleStrike
+                                    | Id::Lifelink
+                                    | Id::Deathtouch
+                            ),
+                            Payload::None
+                        )
+                )
+            })
+        }
+        _ => false,
+    }
 }
 
 impl<'a> DerivedGameView<'a> {
@@ -1280,6 +1484,10 @@ impl<'a> DerivedGameView<'a> {
             return *cached;
         }
 
+        if self.payment_modifiers_absent() {
+            return crate::mana::ManaLifePayments::NONE;
+        }
+
         self.prewarm_characteristics(&self.game.battlefield);
         let mut result = crate::mana::ManaLifePayments::NONE;
         for perm_id in self.game.battlefield.iter().copied() {
@@ -1337,19 +1545,61 @@ impl<'a> DerivedGameView<'a> {
                     && crate::continuous::characteristic_memo_context(self.game).is_none()))
     }
 
-    /// Without a layer, a merge or a nested calculation that can supply
-    /// other text, the object summary can prove an ability scan empty.
-    pub(crate) fn unmodified_ability_summary(&self) -> Option<crate::game_state::ObjectStaticSummary> {
-        (self.effects().is_empty()
-            && !self.game.has_merged_permanents()
-            && self.answers_as_the_game_alone()
-            && crate::continuous::characteristic_memo_context(self.game).is_none())
-            .then(|| self.game.board_static_summary())
+    /// Reuse the object journal under layers that cannot introduce any
+    /// of the queried abilities. Other layers and hypothetical views keep
+    /// their usual derived scans.
+    pub(crate) fn ability_scan_summary(&self) -> Option<AbilityScanSummary> {
+        if !self.answers_as_the_game_alone() {
+            return None;
+        }
+        Self::summarize_abilities(self.game, self.effects())
+    }
+
+    /// A cost query often needs only a negative answer. Check the same
+    /// snapshot as from_refreshed_state without allocating a view's caches.
+    pub(crate) fn settled_ability_scan_summary(game: &GameState) -> Option<AbilityScanSummary> {
+        if !game.continuous_state_is_clean() || !game.effect_free_gate_open() {
+            return None;
+        }
+        Self::summarize_abilities(game, &game.cached_continuous_effects_snapshot_arc())
+    }
+
+    fn summarize_abilities(
+        game: &GameState,
+        effects: &[ContinuousEffect],
+    ) -> Option<AbilityScanSummary> {
+        if game.has_merged_permanents()
+            || crate::continuous::characteristic_memo_context(game).is_some()
+            || (!effects.is_empty()
+                && (!game.effect_free_gate_open() || !effects.iter().all(preserves_ability_scans)))
+        {
+            return None;
+        }
+        let s = game.board_static_summary();
+        Some(AbilityScanSummary {
+            mana_trigger: s.mana_trigger,
+            state_trigger: s.state_trigger,
+            off_board_trigger: s.off_board_trigger,
+            off_board_activation: s.off_board_activation,
+            optional_cost_provider: s.optional_cost_provider,
+            filtered_ability_grant: s.filtered_ability_grant,
+            battlefield_special_action: s.battlefield_special_action,
+            intrinsic_action: s.intrinsic_action,
+            payment_modifier: s.payment_modifier,
+            restricted_mana: s.restricted_mana,
+        })
+    }
+
+    fn payment_modifiers_absent(&self) -> bool {
+        self.game.effect_free_gate_open()
+            && self
+                .ability_scan_summary()
+                .is_some_and(|s| !s.payment_modifier)
     }
 
     pub(crate) fn may_activate_off_battlefield(&self) -> bool {
         !self.game.effect_free_gate_open()
-            || self.unmodified_ability_summary().is_none_or(|s| s.off_board_activation)
+            || self.ability_scan_summary().is_none_or(|s| s.off_board_activation)
     }
 
     fn build_simple_battlefield_mana_analysis(
@@ -1384,6 +1634,16 @@ impl<'a> DerivedGameView<'a> {
                 && !abilities.iter().any(|ability| matches!(&ability.kind,
                     AbilityKind::Activated(active) if active.allows_any_player_to_activate()))
             {
+                continue;
+            }
+            if player_controls_source && perm.zone == crate::zone::Zone::Battlefield
+                && self.game.controller_of(perm) == player
+                && let Some((source, restricted)) = TapMenus::lookup(self.game, player, perm_id, &abilities)
+            {
+                analysis.stateful_cost |= restricted;
+                analysis.relevant_source_ids.push(perm_id);
+                analysis.mana_source_ids.push(perm_id);
+                analysis.by_source.insert(perm_id, source);
                 continue;
             }
             let Some(ability_summary) = self.ability_index_summary(perm_id) else {
@@ -1443,6 +1703,7 @@ impl<'a> DerivedGameView<'a> {
                 let Some(ability) = abilities.get(ability_index) else {
                     continue;
                 };
+                analysis.stateful_cost |= mana_index_requires_state(ability);
                 // Permission activations carry the permission's spending
                 // restrictions; they always take the full activation check.
                 if !player_may_activate(&ability_index) {
@@ -1472,7 +1733,7 @@ impl<'a> DerivedGameView<'a> {
                 source.activatable = activatable_indices;
             }
             if let Some(output) = first_output {
-                source.first_output = Some(output);
+                source.first_output = Some(output.into());
             }
         }
 
@@ -1499,6 +1760,11 @@ impl<'a> DerivedGameView<'a> {
                             if activated.allows_any_player_to_activate()))
                 }).collect::<AbilityIndices>();
                 if !indices.is_empty() {
+                    analysis.stateful_cost |= self.abilities_rc(id).is_some_and(|abilities| {
+                        indices.as_slice().iter().any(|&i| {
+                            abilities.get(i).is_some_and(mana_index_requires_state)
+                        })
+                    });
                     analysis.mana_source_ids.push(id);
                     analysis.by_source.entry(id).or_default().mana = indices;
                 }
@@ -1794,6 +2060,12 @@ impl<'a> DerivedGameView<'a> {
             return cached.clone();
         }
 
+        if self.payment_modifiers_absent() {
+            *self.has_battlefield_spell_cost_modifiers.borrow_mut() = Some(false);
+            *self.battlefield_spell_cost_modifier_sources.borrow_mut() = Some(Vec::new());
+            return Vec::new();
+        }
+
         let mut sources: Vec<_> = if self.can_scan_non_layered_spell_cost_modifiers() {
             self.game
                 .battlefield
@@ -1881,6 +2153,12 @@ impl<'a> DerivedGameView<'a> {
             return cached.clone();
         }
 
+        if self.payment_modifiers_absent() {
+            *self.has_activated_ability_cost_modifiers.borrow_mut() = Some(false);
+            *self.activated_ability_cost_modifier_sources.borrow_mut() = Some(Vec::new());
+            return Vec::new();
+        }
+
         let sources: Vec<_> = if self.can_scan_non_layered_activated_ability_cost_modifiers() {
             self.game
                 .battlefield
@@ -1910,6 +2188,11 @@ impl<'a> DerivedGameView<'a> {
             return cached;
         }
 
+        if self.payment_modifiers_absent() {
+            *self.has_activated_ability_cost_modifiers.borrow_mut() = Some(false);
+            return false;
+        }
+
         let has_modifiers = if self.can_scan_non_layered_activated_ability_cost_modifiers() {
             self.game.battlefield.iter().copied().any(|perm_id| {
                 self.permanent_non_layered_has_activated_ability_cost_modifiers(perm_id)
@@ -1932,6 +2215,9 @@ impl<'a> DerivedGameView<'a> {
 
     pub(crate) fn minimum_spell_mana_for_payer(&self, payer: Option<PlayerId>) -> Option<u32> {
         self.ensure_memo_context();
+        if self.payment_modifiers_absent() {
+            return None;
+        }
         let in_range = |source| {
             self.game.limited_range_of_influence().is_none() || payer.is_none_or(|payer| {
                 self.current_controller(source).is_some_and(|controller|
@@ -3155,6 +3441,162 @@ mod tests {
             potential.red, 1,
             "an unprinted intrinsic Mountain ability should contribute to potential mana"
         );
+    }
+
+    #[test]
+    fn ability_scan_summary_reuses_only_unrelated_layers_and_tracks_payment_changes() {
+        use crate::ability::ProtectionFrom;
+        use crate::effect::Until;
+        use crate::static_abilities::StaticAbility;
+        let mut game = crate::tests::test_helpers::setup_two_player_game();
+        let alice = PlayerId::from_index(0);
+        let card = CardBuilder::new(CardId::new(), "Recipient")
+            .card_types(vec![CardType::Creature])
+            .build();
+        let id = game.create_object_from_card(&card, alice, Zone::Battlefield);
+        game.effect_store
+            .continuous_effects
+            .add_effect(ContinuousEffect::grant_ability(
+                id,
+                alice,
+                id,
+                StaticAbility::protection(ProtectionFrom::Creatures),
+                Until::EndOfTurn,
+            ));
+        game.effect_store
+            .continuous_effects
+            .add_effect(ContinuousEffect::pump(
+                id,
+                alice,
+                id,
+                2,
+                1,
+                Until::EndOfTurn,
+            ));
+        game.refresh_continuous_state().unwrap();
+        let view = DerivedGameView::new(&game);
+        assert!(view.payment_modifiers_absent());
+        assert!(!view.ability_scan_summary().unwrap().mana_trigger);
+        assert_eq!(view.minimum_total_spell_mana_payment(), None);
+
+        let mut fork = game.clone();
+        fork.effect_store
+            .continuous_effects
+            .add_effect(ContinuousEffect::grant_ability(
+                id,
+                alice,
+                id,
+                StaticAbility::minimum_spell_total_mana(4),
+                Until::EndOfTurn,
+            ));
+        fork.refresh_continuous_state().unwrap();
+        let changed = DerivedGameView::new(&fork);
+        assert!(changed.ability_scan_summary().is_none());
+        assert_eq!(changed.minimum_total_spell_mana_payment(), Some(4));
+
+        let mut printed = game.clone();
+        printed
+            .object_mut(id)
+            .unwrap()
+            .abilities_mut()
+            .push(Ability::static_ability(
+                StaticAbility::minimum_spell_total_mana(3),
+            ));
+        printed.refresh_continuous_state().unwrap();
+        let updated = DerivedGameView::new(&printed);
+        assert!(!updated.payment_modifiers_absent());
+        assert_eq!(updated.minimum_total_spell_mana_payment(), Some(3));
+        assert!(view.payment_modifiers_absent());
+    }
+
+    #[test]
+    fn mana_inventory_tracks_restricted_taps_and_free_costs_on_forks() {
+        use crate::ability::ManaUsageRestriction;
+        use crate::cost::TotalCost;
+        let mut game = crate::tests::test_helpers::setup_two_player_game();
+        let alice = PlayerId::from_index(0);
+        let card = CardBuilder::new(CardId::new(), "Mana source")
+            .card_types(vec![CardType::Land])
+            .build();
+        let id = game.create_object_from_card(&card, alice, Zone::Battlefield);
+        let tap = Ability::mana(
+            TotalCost::from_cost(crate::costs::Cost::tap()),
+            vec![ManaSymbol::Green],
+        );
+        game.object_mut(id).unwrap().abilities_mut().push(tap);
+        game.refresh_continuous_state().unwrap();
+        let facts = |game: &GameState| {
+            let view = DerivedGameView::new(game);
+            let analysis = view.simple_battlefield_mana_analysis(alice);
+            assert_eq!(analysis.mana_ability_indices_for(id), &[0]);
+            (
+                view.ability_scan_summary().unwrap().restricted_mana,
+                analysis.stateful_cost,
+            )
+        };
+        assert_eq!(facts(&game), (false, false));
+        let mut fork = game.clone();
+        let AbilityKind::Activated(active) =
+            &mut fork.object_mut(id).unwrap().abilities_mut()[0].kind
+        else {
+            unreachable!()
+        };
+        active
+            .mana_usage_restrictions
+            .push(ManaUsageRestriction::CastSpellMatching {
+                filter: ObjectFilter::default(),
+                restrict_to_matching_spell: true,
+                grant_uncounterable: false,
+                enters_with_counters: vec![],
+                granted_abilities: vec![],
+            });
+        fork.tap(id);
+        fork.refresh_continuous_state().unwrap();
+        assert_eq!(facts(&fork), (true, true));
+        // Ability::mana automatically appends a tap. Set the actual price
+        // on the existing ability so this case really has no tap component.
+        let AbilityKind::Activated(active) =
+            &mut fork.object_mut(id).unwrap().abilities_mut()[0].kind
+        else {
+            unreachable!()
+        };
+        active.mana_usage_restrictions.clear();
+        active.mana_cost = TotalCost::free();
+        fork.refresh_continuous_state().unwrap();
+        assert_eq!(facts(&fork), (false, true));
+        assert_eq!(facts(&game), (false, false));
+    }
+
+    #[test]
+    fn simple_mana_analysis_rechecks_tap_menus_on_forks() {
+        let mut game = crate::tests::test_helpers::setup_two_player_game();
+        let alice = PlayerId::from_index(0);
+        let mountain = CardBuilder::new(CardId::from_raw(90_005), "Generated Mountain")
+            .card_types(vec![CardType::Land])
+            .subtypes(vec![Subtype::Mountain])
+            .build();
+        let id = game.create_object_from_card(&mountain, alice, Zone::Battlefield);
+        let offered = |game: &GameState| {
+            let view = DerivedGameView::new(game);
+            let analysis = view.simple_battlefield_mana_analysis(alice);
+            let output = analysis.first_output_for(id).map(|mana| mana.to_vec());
+            let actions = crate::decision::compute_legal_actions(game, alice).unwrap();
+            let offered = actions.iter().any(|action| matches!(action,
+                crate::decision::LegalAction::ActivateManaAbility { source, ability_index: 0 } if *source == id
+            ));
+            (output, offered)
+        };
+        let ready = (Some(vec![ManaSymbol::Red]), true);
+        assert_eq!(offered(&game), ready);
+        let mut fork = game.clone();
+        fork.tap(id);
+        assert_eq!(offered(&fork), (None, false));
+        assert_eq!(offered(&game), ready);
+        fork.untap(id);
+        assert_eq!(offered(&fork), ready);
+        fork.set_current_controller(id, PlayerId::from_index(1)).unwrap();
+        assert_eq!(offered(&fork), (None, false));
+        assert_eq!(offered(&game), ready);
     }
 
     #[cfg(ironsmith_runtime_parser_tests)]

@@ -30,7 +30,7 @@ use super::resources::PaymentManaUnit;
 use super::ManaPaymentRequest;
 use super::PlannedManaActivation;
 use super::planner::{
-    ActivationChoice, can_pay_request, collect_activation_choices_with_view, prepare_activation,
+    ActivationChoice, can_pay_request, collect_projected_choices, prepare_activation,
     prepare_owned_activation,
 };
 
@@ -43,8 +43,13 @@ struct MeasuredChoice {
     choice: Option<ActivationChoice>,
     produced: Vec<PaymentManaUnit>,
     flexibility: usize,
+    // The single, fully reviewed event may be reused by plan scoring.
+    // This is never a substitute for execution at commit time.
+    credit: Option<Box<super::resources::ManaCredit>>,
 }
 
+/// The returned scratch world is only for scoring a plan. It is never
+/// published and can omit the history and triggers of independent taps.
 /// Candidate plans for a request the assignment model can express, or `None`
 /// to fall back to the full search.
 pub(super) fn try_candidates(
@@ -90,6 +95,7 @@ fn try_candidates_inner(
             choice: None,
             produced,
             flexibility: 0,
+            credit: None,
         });
     }
     if measured.is_empty() {
@@ -102,7 +108,8 @@ fn try_candidates_inner(
         return None;
     };
     crate::perf::tier_n("analytic", "replayed-activations", sequence.len() as u64);
-    let replayed = replay(game, request, &sequence);
+    let replayed = preview_fixed_taps(game, request, &sequence, &measured)
+        .or_else(|| replay(game, request, &sequence));
     crate::perf::tier("analytic", if replayed.is_some() { "ok" } else { "none:replay-failed" });
     replayed.map(|candidate| vec![candidate])
 }
@@ -170,15 +177,25 @@ fn measure_choices_inner(
 ) -> Vec<MeasuredChoice> {
     let mut measured = Vec::new();
     let analysis = super::sources::ManaSourceAnalysis::new(game);
-    for choice in collect_activation_choices_with_view(game, request, false, &analysis.view) {
+    let choices = collect_projected_choices(game, request, false, &analysis, |choice, p| (choice, p));
+    for (choice, projection) in choices {
         if request.preferences.excluded_sources.contains(&choice.source)
             || request.activation_excluded_sources.contains(&choice.source) {
             continue;
         }
-        let projection = analysis.project(&choice);
         crate::perf::tier("analytic", if projection.is_some() { "choice:projected" } else { "choice:unprojected" });
-        let produced = if let Some(projected) = projection {
-            projected.credits.iter().flat_map(|credit| credit.spendable_units(game, request)).collect()
+        let mut credit = None;
+        let produced = if let Some(mut projected) = projection {
+            let units = projected.credits.iter()
+                .flat_map(|credit| credit.spendable_units(game, request)).collect();
+            if !projected.needs_choice && projected.credits.len() == 1
+                && choice.replacement_witnesses.is_none()
+                && choice.stored_color_choices.is_empty()
+                && choice.color_restriction.is_none()
+            {
+                credit = projected.credits.pop().map(Box::new);
+            }
+            units
         } else {
             if projection_only {
                 continue;
@@ -205,6 +222,7 @@ fn measure_choices_inner(
             flexibility: choice.flexibility,
             choice: Some(choice),
             produced,
+            credit,
         });
     }
     measured
@@ -507,6 +525,163 @@ fn assign_slot(
     false
 }
 
+/// A scoring candidate is private to the planner. For independent fixed
+/// taps the only state read by later steps is availability and the payer's
+/// bank. Recheck each step on that scratch state and credit the reviewed
+/// production (including its snow evidence). No history from this state is
+/// published. The selected plan still executes every activation in full.
+///
+/// Decline the entire shortcut on any uncertainty. In particular, never
+/// continue an ordinary simulation from the middle of a projected sequence.
+fn preview_fixed_taps(
+    game: &GameState,
+    request: &ManaPaymentRequest,
+    sequence: &[ActivationChoice],
+    measured: &[MeasuredChoice],
+) -> Option<(GameState, Vec<PlannedManaActivation>)> {
+    use crate::ability::{AbilityKind, ActivationTiming};
+    use crate::derived_view::DerivedGameView;
+
+    if sequence.is_empty()
+        || !request.cost.spending_restrictions().is_empty()
+        || !game.effect_store.mana_spend_effects.permissions.is_empty()
+        || !game.player(request.payer)?.restricted_mana.is_empty()
+        || !game.continuous_state_is_clean()
+        || game.mana_activation_may_change_derived_state()
+        || super::sources::has_potential_mana_triggers(game, &DerivedGameView::new(game))
+        || super::sources::has_mana_modifying_replacements(game)
+    {
+        return None;
+    }
+    let mut staged = game.clone();
+    let mut steps = Vec::with_capacity(sequence.len());
+    for choice in sequence {
+        if choice.replacement_witnesses.is_some()
+            || !choice.stored_color_choices.is_empty()
+            || choice.color_restriction.is_some()
+        {
+            return None;
+        }
+        let credit = measured
+            .iter()
+            .find(|entry| {
+                entry.choice.as_ref().is_some_and(|item| {
+                    item.source == choice.source
+                        && item.ability_index == choice.ability_index
+                        && item.replacement_witnesses.is_none()
+                        && item.stored_color_choices.is_empty()
+                        && item.color_restriction.is_none()
+                })
+            })?
+            .credit
+            .as_deref()?;
+        {
+            let view = DerivedGameView::new(&staged);
+            let abilities = view.abilities_rc(choice.source)?;
+            let ability = abilities.get(choice.ability_index)?;
+            let AbilityKind::Activated(active) = &ability.kind else {
+                return None;
+            };
+            let [cost] = active.mana_cost.as_all()? else {
+                return None;
+            };
+            let tap = cost
+                .effect_ref()?
+                .downcast_ref::<crate::effects::TapEffect>()?;
+            let event = &credit.event;
+            if !matches!(tap.target, crate::target::ChooseSpec::Source)
+                || !cost.requires_tap()
+                || active.activation_condition.is_some()
+                || active.timing != ActivationTiming::AnyTime
+                || !active.activation_restrictions.is_empty()
+                || !active.additional_restrictions.is_empty()
+                || !active.mana_usage_restrictions.is_empty()
+                || !active.effects.segments.is_empty()
+                || !active.choices.is_empty()
+                || active.keyword.is_some()
+                || active.is_loyalty_ability
+                || event.source != choice.source
+                || event.player != request.payer
+                || event.mana_multiplier != 1
+                || event.mana.is_empty()
+                || active.mana_output.as_deref() != Some(event.mana.as_slice())
+                || !credit.context.restrictions.is_empty()
+                || event
+                    .snapshot
+                    .as_ref()?
+                    .ability_origins
+                    .as_ref()?
+                    .get(choice.ability_index)
+                    .is_none()
+                || super::sources::has_live_activation_alternatives(&staged, Some(choice.source))
+                || !crate::game_loop::mana_ability_is_undo_safe(
+                    &staged,
+                    choice.source,
+                    choice.ability_index,
+                )
+            {
+                return None;
+            }
+            crate::special_actions::can_activate_mana_ability_check_for_payment_with_view(
+                &staged,
+                request.payer,
+                choice.source,
+                choice.ability_index,
+                ability,
+                &view,
+                None,
+                Some(request),
+            )
+            .ok()?;
+        }
+
+        let before = staged.player(request.payer)?.mana_pool.clone();
+        // No execution history is needed for a bank projection. Publishing
+        // production records would mutate the turn journal between sources.
+        staged.tap(choice.source);
+        staged.with_player_mana_mut(request.payer, |player| {
+            for &symbol in &credit.event.mana {
+                player.add_unrestricted_mana_with_retention(
+                    symbol,
+                    choice.source,
+                    credit.event.snapshot.clone(),
+                    credit.context.retention,
+                );
+            }
+        })?;
+        if !staged.retain_continuous_state_after_mana_activation() {
+            return None;
+        }
+        let after = staged.player(request.payer)?.mana_pool.clone();
+        steps.push(PlannedManaActivation {
+            production_witnesses: Some(Vec::new()),
+            replacement_witnesses: None,
+            source: choice.source,
+            ability_index: choice.ability_index,
+            color_restriction: None,
+            expected_mana: super::planner::positive_pool_delta(&before, &after),
+            expected_pool_after: after,
+            flexibility: choice.flexibility,
+            undo_safe: true,
+        });
+    }
+    if !can_pay_request(&staged, request) {
+        return None;
+    }
+    #[cfg(feature = "paranoid-invariants")]
+    {
+        let (reference, actions) =
+            replay(game, request, sequence).expect("invalid projected payment");
+        assert_eq!(actions, steps);
+        assert_eq!(
+            staged.payment_mana_units(request),
+            reference.payment_mana_units(request)
+        );
+    }
+    crate::perf::tier_n("analytic", "previewed-fixed-taps", steps.len() as u64);
+    Some((staged, steps))
+}
+
 /// Replay the chosen activations and let the authoritative predicate decide.
 ///
 /// The bundles were measured independently against the root state; applying
@@ -591,6 +766,40 @@ mod tests {
 
     /// The ordinary shape — tap lands for fixed mana — must be answered by the
     /// assignment, and the plan it returns must pay the cost.
+    #[test]
+    fn fixed_tap_preview_matches_replay_and_rechecks_sibling_state() {
+        use ManaSymbol::{Blue, Green};
+        let (mut game, alice) = game();
+        let first = add_source(&mut game, alice, crate::costs::Cost::tap(), vec![Green]);
+        let second = add_source(&mut game, alice, crate::costs::Cost::tap(), vec![Blue]);
+        let request = request(
+            &mut game,
+            alice,
+            ManaCost::from_pips(vec![vec![Blue], vec![Green]]),
+        );
+        game.refresh_continuous_state().unwrap();
+        let measured = measure_choices(&game, &request);
+        let slots =
+            crate::mana::unit_payment_pips(&request.cost, 0, crate::mana::ManaLifePayments::NONE);
+        let sequence = solve_assignment(&slots, &measured).unwrap();
+        let (preview, steps) = preview_fixed_taps(&game, &request, &sequence, &measured).unwrap();
+        let (reference, actual) = replay(&game, &request, &sequence).unwrap();
+        assert_eq!(steps, actual);
+        assert_eq!(
+            preview.payment_mana_units(&request),
+            reference.payment_mana_units(&request)
+        );
+        assert!(preview.is_tapped(first) && preview.is_tapped(second));
+        assert!(!game.is_tapped(first) && !game.is_tapped(second));
+        let mut sibling = game.clone();
+        sibling.tap(sequence[1].source);
+        sibling.refresh_continuous_state().unwrap();
+        let other = measure_choices(&sibling, &request);
+        assert!(preview_fixed_taps(&sibling, &request, &sequence, &other).is_none());
+        assert!(!sibling.is_tapped(sequence[0].source));
+        assert_eq!(sibling.player(alice).unwrap().mana_pool.total(), 0);
+    }
+
     #[test]
     fn tap_only_sources_are_planned_without_searching() {
         let (mut game, alice) = game();
