@@ -23,6 +23,10 @@ pub(crate) fn definition_copy_source(game:&mut GameState,definition:&crate::card
  let entry=crate::game_state::StackEntry::new(virtual_id,player);
  Ok((object,entry))
 }
+crate::effect_defaults!(CopyFromDefinitionEffect => CopyFromDefinitionEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for CopyFromDefinitionEffect {
  fn execute(&self,game:&mut GameState,ctx:&mut ExecutionContext)->Result<EffectOutcome,ExecutionError>{
   crate::effects::composition::execute_transaction(game,ctx,||EffectOutcome::count(0),|game,ctx|{

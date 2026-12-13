@@ -815,6 +815,7 @@ impl EffectAst {
                     follow_up_effects: Vec::new(),
                     portion: ironsmith_core::NextTimeDamagePreventionPortion::All,
                     combat_only: false,
+                    this_combat: false,
                 },
             ),
         )
@@ -828,6 +829,7 @@ impl EffectAst {
         target: PreventNextTimeDamageTargetAst,
         portion: ironsmith_core::NextTimeDamagePreventionPortion,
         combat_only: bool,
+        this_combat: bool,
     ) -> Self {
         Self::subject_verb(
             SubjectVerbRoleAst::Actor,
@@ -841,6 +843,7 @@ impl EffectAst {
                     follow_up_effects: Vec::new(),
                     portion,
                     combat_only,
+                    this_combat,
                 },
             ),
         )
@@ -6407,12 +6410,17 @@ impl EffectAst {
     }
 
     pub fn subject_verb_exile(target: TargetAst, face_down: bool) -> Self {
+        Self::subject_verb_exile_with_pile_shuffle(target, face_down, false)
+    }
+
+    pub fn subject_verb_exile_with_pile_shuffle(target: TargetAst, face_down: bool, shuffle_face_down_pile: bool) -> Self {
         Self::subject_verb(
             SubjectVerbRoleAst::Actor,
             PlayerAst::Implicit,
             SubjectVerbActionAst::ZoneMoves(ZoneMoveActionAst::Exile {
                 target,
                 face_down,
+                shuffle_face_down_pile,
                 source_controller_may_look: false,
                 source_top_only: false,
                 source_bottom_only: false,
@@ -6428,6 +6436,7 @@ impl EffectAst {
             SubjectVerbActionAst::ZoneMoves(ZoneMoveActionAst::Exile {
                 target,
                 face_down: true,
+                shuffle_face_down_pile: false,
                 source_controller_may_look: true,
                 source_top_only: false,
                 source_bottom_only: false,

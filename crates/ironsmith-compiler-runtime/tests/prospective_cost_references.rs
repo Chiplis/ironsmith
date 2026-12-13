@@ -169,7 +169,7 @@ fn cast(game: &mut GameState, spell: ObjectId, choices: &mut Choices) {
     let player = game.turn.priority_player.unwrap();
     let action = compute_legal_actions(game, player).unwrap().into_iter().find(|action| matches!(action, LegalAction::CastSpell { spell_id, .. } if *spell_id == spell)).unwrap();
     announce(game, action, choices);
-    resolve_stack_entry_with(game, choices).unwrap();
+    resolve_stack_entry_with(game, choices).unwrap().expect_complete();
 }
 #[test]
 fn brink_prices_the_announced_graveyard_card_and_copies_that_exact_exile() {
@@ -213,7 +213,7 @@ fn brink_prices_the_announced_graveyard_card_and_copies_that_exact_exile() {
                 .zone,
             Zone::Exile
         );
-        resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+        resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
         let tokens: Vec<_> = game
             .battlefield
             .iter()
@@ -294,7 +294,7 @@ fn merseine_uses_the_host_cost_and_live_host_controller_permission() {
         for left in (0..3).rev() {
             let action = activation(&game, B, aura, 0).unwrap();
             announce(&mut game, action, &mut Choices::default());
-            resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+            resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
             assert_eq!(game.counter_count(aura, CounterType::Net), left);
         }
         assert_eq!(game.player(B).unwrap().mana_pool.total(), 0);
@@ -353,7 +353,7 @@ fn veteran_voice_excludes_the_exact_enchanted_cost_object_before_payment() {
             },
         );
         assert!(game.is_tapped(host));
-        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         assert_eq!(game.current_power(target), Some(4));
         assert_eq!(game.current_toughness(target), Some(4));
     }
@@ -412,7 +412,7 @@ fn shelob_pays_with_only_its_current_linked_creature_card_and_returns_it_to_its_
                 .any(|id| game.object(*id).unwrap().stable_id == stable)
         );
         assert_eq!(game.object(unrelated).unwrap().zone, Zone::Exile);
-        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         assert_eq!(game.counter_count(source, CounterType::PlusOnePlusOne), 2);
         assert_eq!(game.player(A).unwrap().hand.len(), 1);
         let graveyard_card = game.find_object_by_stable_id(stable).unwrap();
@@ -472,7 +472,7 @@ fn fishing_pole_pays_with_its_specific_grantor_then_untapping_the_host_creates_t
                 ..Default::default()
             },
         );
-        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         game.tap(pole);
         assert!(
             activation(&game, A, host, 0).is_none(),
@@ -490,7 +490,7 @@ fn fishing_pole_pays_with_its_specific_grantor_then_untapping_the_host_creates_t
         );
         assert!(game.is_tapped(host) && game.is_tapped(pole));
         assert!(!game.is_tapped(spare));
-        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         assert_eq!(
             game.counter_count(pole, CounterType::Named("bait".into())),
             1
@@ -508,7 +508,7 @@ fn fishing_pole_pays_with_its_specific_grantor_then_untapping_the_host_creates_t
         .unwrap();
         queue_outcome(&mut game, outcome);
         assert_eq!(game.stack.len(), 1);
-        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         assert_eq!(
             game.counter_count(pole, CounterType::Named("bait".into())),
             0
@@ -594,7 +594,7 @@ fn shelob_death_trigger_and_x_return_keep_current_exile_identity_and_controller(
         .unwrap();
         queue_outcome(&mut game, outcome);
         assert_eq!(game.stack.len(), 1);
-        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         let exiled = game.find_object_by_stable_id(stable).unwrap();
         assert_eq!(game.object(exiled).unwrap().zone, Zone::Exile);
         mana(&mut game, A, ManaSymbol::Colorless, 3);
@@ -609,7 +609,7 @@ fn shelob_death_trigger_and_x_return_keep_current_exile_identity_and_controller(
                 ..Default::default()
             },
         );
-        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         let returned = game.find_object_by_stable_id(stable).unwrap();
         assert_eq!(game.object(returned).unwrap().zone, Zone::Battlefield);
         assert_eq!(game.object(returned).unwrap().owner, B);
@@ -669,7 +669,7 @@ fn an_alternative_branch_does_not_inherit_an_unselected_object_reference_or_pric
     );
     assert_eq!(game.object(card).unwrap().zone, Zone::Graveyard);
     assert_eq!(game.player(A).unwrap().mana_pool.total(), 0);
-    resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+    resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
     assert_eq!(game.player(A).unwrap().life, 21);
 }
 
@@ -737,7 +737,7 @@ fn referenced_and_ordinary_mana_share_one_affordability_budget_and_one_actual_pa
         },
     );
     assert_eq!(game.player(A).unwrap().mana_pool.total(), 0);
-    resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+    resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
     assert_eq!(game.player(A).unwrap().life, 21);
 }
 #[test]
@@ -769,7 +769,7 @@ fn reference_cost_modal_preflight_requires_a_legal_selection_without_requiring_u
             ..Default::default()
         },
     );
-    resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+    resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
     assert_eq!(game.player(A).unwrap().life, 22);
     assert_eq!(game.player(A).unwrap().mana_pool.total(), 0);
 }
@@ -840,7 +840,7 @@ fn alternative_reference_branches_apply_activation_taxes_or_reductions_once() {
             0,
             "(1 + 2) or (5 - 2), each priced once"
         );
-        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         assert_eq!(game.player(A).unwrap().life, 21);
     }
 }
@@ -895,7 +895,7 @@ fn target_time_repricing_does_not_resolve_an_unchosen_reference_branch() {
     );
     assert_eq!(game.object(unselected).unwrap().zone, Zone::Graveyard);
     assert_eq!(game.player(A).unwrap().mana_pool.total(), 0);
-    resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+    resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
     assert_eq!(game.current_power(target), Some(3));
     assert_eq!(game.current_toughness(target), Some(4));
 }

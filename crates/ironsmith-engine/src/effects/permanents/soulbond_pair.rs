@@ -72,6 +72,10 @@ pub(crate) fn soulbond_pairing_possible(
     }
 }
 
+crate::effect_defaults!(SoulbondPairEffect => SoulbondPairEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for SoulbondPairEffect {
     fn execute(
         &self,

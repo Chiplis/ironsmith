@@ -181,7 +181,7 @@ fn threefold_signal_offers_replicate_only_to_three_color_spells_and_copies_per_p
             // The spell plus one replicate trigger (CR 702.56b).
             assert_eq!(game.stack.len(), if three_colors { 2 } else { 1 });
             while !game.stack.is_empty() {
-                resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             }
             assert_eq!(game.player(A).unwrap().life, if three_colors { 22 } else { 21 });
         }
@@ -233,7 +233,7 @@ fn wort_granted_conspire_remains_a_cast_time_tap_cost_with_its_copy_trigger() {
             );
             assert_eq!(game.stack.len(), if color_matches { 2 } else { 1 });
             while !game.stack.is_empty() {
-                resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             }
             assert_eq!(game.player(A).unwrap().life, if color_matches { 22 } else { 21 });
         }
@@ -253,7 +253,7 @@ fn zinnia_offspring_paid_while_casting_creates_a_one_one_token_copy_on_entry() {
             cast(&mut game, &bear, &mut dm);
             assert!(dm.seen_optional_costs.iter().any(|label| label.to_ascii_lowercase().contains("offspring")));
             while !game.stack.is_empty() {
-                resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 let mut queue = TriggerQueue::new();
                 ironsmith::game_loop::put_triggers_on_stack(&mut game, &mut queue).unwrap();
             }
@@ -292,7 +292,7 @@ fn silverquill_lecturer_demonstrate_triggers_for_creature_spells_only() {
             if creature {
                 // Resolving demonstrate copies the spell for its caster and
                 // for the chosen opponent (CR 702.144a).
-                resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 assert_eq!(game.stack.len(), 3);
                 assert!(game.stack.iter().any(|entry| game.current_controller(entry.object_id) == Some(B)));
             }
@@ -361,7 +361,7 @@ fn printed_and_granted_offspring_each_trigger_only_for_their_own_payment() {
             }
             assert_eq!(dm.offered, 2, "printed and granted offspring are separate costs");
             while !game.stack.is_empty() {
-                resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 let mut queue = TriggerQueue::new();
                 ironsmith::game_loop::put_triggers_on_stack(&mut game, &mut queue).unwrap();
             }

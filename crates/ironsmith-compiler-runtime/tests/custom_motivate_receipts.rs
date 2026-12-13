@@ -25,9 +25,9 @@ fn motivate_receipt_selects_the_counter_recipient_and_declining_emits_no_followu
         let body=ironsmith_compiler_runtime::compile_to_runtime_definition("Small","Type: Creature\nPower/Toughness: 2/2",false).unwrap();
         let target=g.create_object_from_definition(&body,A,Zone::Battlefield);
         let source=g.create_object_from_definition(&definition,A,Zone::Hand);enter(&mut g,source);let mut dm=Choice(accept);drain(&mut g,&mut dm);
-        assert_eq!(g.stack.len(),1);ironsmith::game_loop::resolve_stack_entry_with(&mut g,&mut dm).unwrap();drain(&mut g,&mut dm);
+        assert_eq!(g.stack.len(),1);ironsmith::game_loop::resolve_stack_entry_with(&mut g,&mut dm).unwrap().expect_complete();drain(&mut g,&mut dm);
         assert_eq!(g.stack.len(),usize::from(accept),"only completed motivation generates the linked followup");
-        if accept{ironsmith::game_loop::resolve_stack_entry_with(&mut g,&mut dm).unwrap();}
+        if accept{ironsmith::game_loop::resolve_stack_entry_with(&mut g,&mut dm).unwrap().expect_complete();}
         assert_eq!(g.calculated_power(target),Some(if accept{5}else{2}));
         for ability in [ironsmith::static_abilities::StaticAbility::first_strike(),ironsmith::static_abilities::StaticAbility::trample(),ironsmith::static_abilities::StaticAbility::haste()]{assert_eq!(g.object_has_ability(target,&ability),accept);}
         ironsmith::turn::execute_cleanup_step(&mut g);assert!(!g.object_has_ability(target,&ironsmith::static_abilities::StaticAbility::haste()));
@@ -48,7 +48,7 @@ fn fully_prevented_counter_placement_has_no_motivate_recipient(){
         let body=ironsmith_compiler_runtime::compile_to_runtime_definition("Cannot receive counters","Type: Creature\nPower/Toughness: 2/2\nCounters can't be put on this creature.",false).unwrap();
         let target=g.create_object_from_definition(&body,A,Zone::Battlefield);
         let source=g.create_object_from_definition(&definition,A,Zone::Hand);enter(&mut g,source);let mut dm=Choice(true);drain(&mut g,&mut dm);
-        ironsmith::game_loop::resolve_stack_entry_with(&mut g,&mut dm).unwrap();drain(&mut g,&mut dm);
+        ironsmith::game_loop::resolve_stack_entry_with(&mut g,&mut dm).unwrap().expect_complete();drain(&mut g,&mut dm);
         assert!(g.stack.is_empty(),"counter placement produced no recipient to motivate");assert_eq!(g.calculated_power(target),Some(2));assert!(!g.object_has_ability(target,&ironsmith::static_abilities::StaticAbility::haste()));
     }
 }

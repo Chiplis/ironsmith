@@ -54,7 +54,7 @@ fn sourced_infamy_status_is_independent_of_existing_or_removed_counters() {
                 ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut TriggerQueue::new(), &mut dm).unwrap();
                 for _ in 0..10 {
                     if game.stack.is_empty() { break; }
-                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                     ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut TriggerQueue::new(), &mut dm).unwrap();
                 }
                 assert!(game.stack.is_empty());

@@ -24,7 +24,7 @@ fn resolve(
     let mut entry = StackEntry::new(id, A);
     entry.targets = targets;
     g.push_to_stack(entry);
-    ironsmith::game_loop::resolve_stack_entry_with(g, dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(g, dm).unwrap().expect_complete();
 }
 fn watcher(g: &mut GameState) -> ObjectId {
     put(

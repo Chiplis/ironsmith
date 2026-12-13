@@ -21,12 +21,20 @@ const MANA_TYPES: [ManaSymbol; 6] = [
     ManaSymbol::Colorless,
 ];
 
+crate::effect_defaults!(NoteActivationManaPaymentEffect => NoteActivationManaPaymentEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for NoteActivationManaPaymentEffect {
     fn execute(&self, game: &mut GameState, ctx: &mut ExecutionContext) -> Result<EffectOutcome, ExecutionError> {
         game.note_mana_payment_for_source(ctx.source, ctx.mana.activation_payment.clone());
         Ok(EffectOutcome::count(1))
     }
 }
+
+crate::effect_defaults!(NoteActivationManaTypeEffect => NoteActivationManaTypeEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
 
 impl EffectExecutor for NoteActivationManaTypeEffect {
     fn execute(
@@ -49,7 +57,11 @@ impl EffectExecutor for NoteActivationManaTypeEffect {
     }
 }
 
-impl EffectExecutor for AddManaOfNotedTypeEffect {
+crate::effect_defaults!(AddManaOfNotedTypeEffect => AddManaOfNotedTypeEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, EffectForecast
+);
+
+impl crate::effects::ManaProductionCapability for AddManaOfNotedTypeEffect {
     fn mana_production(&self) -> Option<crate::mana_payment::program::ManaProduction<'_>> {
         use crate::mana_payment::program::ManaProduction;
         Some(ManaProduction::NotedType {
@@ -61,19 +73,6 @@ impl EffectExecutor for AddManaOfNotedTypeEffect {
 
     fn directly_produces_mana(&self) -> bool {
         true
-    }
-
-    #[crate::effects::project_effect_outcome]
-    fn execute_with_outputs(
-        &self,
-        game: &mut GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<crate::effects::CompletedEffectOutputs, ExecutionError> {
-        use super::production_resolution::{execute_production, ManaOutputProjection, ManaChoiceMenu};
-        let production = crate::mana_payment::program::ManaProduction::NotedType {
-            use_noted_amount: self.use_noted_amount, amount: &self.amount, player: &self.player,
-        };
-        execute_production(production, game, ctx, ManaOutputProjection::AuthoredCount, ManaChoiceMenu::AvailableColors)
     }
 
     fn producible_mana_symbols(
@@ -91,6 +90,25 @@ impl EffectExecutor for AddManaOfNotedTypeEffect {
         )
     }
 }
+
+impl EffectExecutor for AddManaOfNotedTypeEffect {
+    #[crate::effects::project_effect_outcome]
+    fn execute_with_outputs(
+        &self,
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<crate::effects::CompletedEffectOutputs, ExecutionError> {
+        use super::production_resolution::{execute_production, ManaOutputProjection, ManaChoiceMenu};
+        let production = crate::mana_payment::program::ManaProduction::NotedType {
+            use_noted_amount: self.use_noted_amount, amount: &self.amount, player: &self.player,
+        };
+        execute_production(production, game, ctx, ManaOutputProjection::AuthoredCount, ManaChoiceMenu::AvailableColors)
+    }
+}
+
+crate::effect_defaults!(NoteTriggeringCreatureTypeEffect => NoteTriggeringCreatureTypeEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
 
 impl EffectExecutor for NoteTriggeringCreatureTypeEffect {
     fn execute(

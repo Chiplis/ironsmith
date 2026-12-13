@@ -20,6 +20,7 @@ pub type RegisterDrawReplacementEffect = ironsmith_core::RegisterDrawReplacement
 /// registrations require native savepoints or accepted-transcript replay.
 #[derive(Debug, Clone)]
 struct RegisteredDrawProgram {
+    linked_exile_owner: Option<crate::linked_exile::LinkedExileOwner>,
     effects: Vec<Effect>,
     targets: Vec<ResolvedTarget>,
     target_assignments: Vec<TargetAssignment>,
@@ -28,6 +29,18 @@ struct RegisteredDrawProgram {
     tagged_players: HashMap<TagKey, Vec<PlayerId>>,
     source_snapshot: Option<ObjectSnapshot>,
 }
+crate::effect_defaults!(RegisteredDrawProgram => RegisteredDrawProgram;
+    TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for RegisteredDrawProgram {
+    fn visit_child_effects(&self, visit: &mut dyn FnMut(&Effect)) {
+        for effect in &self.effects {
+            visit(effect);
+        }
+    }
+}
+
 impl EffectExecutor for RegisteredDrawProgram {
     fn execute(
         &self,
@@ -52,6 +65,7 @@ impl EffectExecutor for RegisteredDrawProgram {
         child.provenance = ctx.provenance;
         child.cause = ctx.cause.clone();
         child.source_snapshot = source_snapshot;
+        child.linked_exile_owner = self.linked_exile_owner.clone();
         child.targets = self.targets.clone();
         child.target_assignments = self.target_assignments.clone();
         child.x_value = self.x_value;
@@ -62,10 +76,29 @@ impl EffectExecutor for RegisteredDrawProgram {
         // DrawCards still owns rollback of pending choices and errors.
         super::execute_payload::execute_replacement_program(game, &mut child, &self.effects)
     }
+}
+
+crate::effect_defaults!(RegisterDrawReplacementEffect => RegisterDrawReplacementEffect;
+    CostCapability, PreparedActionCapability, ManaProductionCapability
+);
+
+impl crate::effects::EffectStructure for RegisterDrawReplacementEffect {
     fn visit_child_effects(&self, visit: &mut dyn FnMut(&Effect)) {
-        for effect in &self.effects {
+        for effect in &self.replacement_effects {
             visit(effect);
         }
+    }
+}
+
+impl crate::effects::TargetingCapability for RegisterDrawReplacementEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        self.player_target.as_ref()
+    }
+}
+
+impl crate::effects::EffectForecast for RegisterDrawReplacementEffect {
+    fn primary_execution_category(&self) -> crate::effects::EffectExecutionCategory {
+        crate::effects::EffectExecutionCategory::ReplacementRegistration
     }
 }
 
@@ -95,6 +128,7 @@ impl EffectExecutor for RegisterDrawReplacementEffect {
         let mut tagged_objects = ctx.tagged_objects.clone();
         crate::effects::helpers::pin_tagged_objects_to_current(game, ctx, &mut tagged_objects);
         let program = RegisteredDrawProgram {
+            linked_exile_owner: ctx.linked_exile_owner.clone(),
             effects: self.replacement_effects.clone(),
             targets: ctx.targets.clone(),
             target_assignments: ctx.target_assignments.clone(),
@@ -131,16 +165,5 @@ impl EffectExecutor for RegisterDrawReplacementEffect {
             mode: self.mode,
         }
         .execute_child(game, ctx)
-    }
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        self.player_target.as_ref()
-    }
-    fn visit_child_effects(&self, visit: &mut dyn FnMut(&Effect)) {
-        for effect in &self.replacement_effects {
-            visit(effect);
-        }
-    }
-    fn primary_execution_category(&self) -> crate::effects::EffectExecutionCategory {
-        crate::effects::EffectExecutionCategory::ReplacementRegistration
     }
 }

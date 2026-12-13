@@ -37,7 +37,11 @@ impl RollDieEffect {
     }
 }
 
-impl EffectExecutor for RollDieEffect {
+crate::effect_defaults!(RollDieEffect => RollDieEffect;
+    EffectStructure, TargetingCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::CostCapability for RollDieEffect {
     /// "{6}, Roll a d8: ..." (Clay Golem): rolling is a payable cost whose
     /// completed result the activation retains.
     fn as_cost_executable(&self) -> Option<&dyn crate::effects::CostExecutableEffect> {
@@ -47,7 +51,9 @@ impl EffectExecutor for RollDieEffect {
     fn cost_description(&self) -> Option<String> {
         Some(format!("Roll a d{}", self.sides))
     }
+}
 
+impl EffectExecutor for RollDieEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,

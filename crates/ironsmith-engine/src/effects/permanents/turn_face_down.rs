@@ -6,6 +6,19 @@ use crate::game_state::GameState;
 
 pub type TurnFaceDownEffect = ironsmith_core::TurnFaceDownEffect;
 
+crate::effect_defaults!(TurnFaceDownEffect => TurnFaceDownEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for TurnFaceDownEffect {
+    fn get_target_spec(&self) -> Option<&crate::target::ChooseSpec> {
+        Some(&self.target)
+    }
+    fn target_description(&self) -> &'static str {
+        "permanent to turn face down"
+    }
+}
+
 impl EffectExecutor for TurnFaceDownEffect {
     fn execute(
         &self,
@@ -47,12 +60,5 @@ impl EffectExecutor for TurnFaceDownEffect {
                 .map_err(ExecutionError::ContinuousDiscovery)?;
             Ok(EffectOutcome::with_objects(turned))
         })
-    }
-
-    fn get_target_spec(&self) -> Option<&crate::target::ChooseSpec> {
-        Some(&self.target)
-    }
-    fn target_description(&self) -> &'static str {
-        "permanent to turn face down"
     }
 }

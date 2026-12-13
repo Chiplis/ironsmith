@@ -69,7 +69,7 @@ fn deception_preserves_hand_cost_return_owner_reveal_and_defender_without_ninjut
         assert!(game.player(B).unwrap().hand.contains(&returned));
         assert_eq!(game.object(source).unwrap().zone, Zone::Hand);
         assert!(game.is_revealed_by_pending_ninjutsu(source), "operation receipt keeps card revealed through stack lifetime");
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         let entered = game.find_object_by_stable_id(stable).unwrap();
         assert_eq!(game.object(entered).unwrap().zone, Zone::Battlefield);
         assert!(game.is_tapped(entered));

@@ -3,58 +3,58 @@
 use crate::events::{EventKind, PermanentPhasedInEvent, PermanentPhasedOutEvent};
 use crate::game_state::GameState;
 use crate::ids::{ObjectId, PlayerId};
-use crate::object::AttachmentTarget;
+use crate::types::Subtype;
 use crate::snapshot::ObjectSnapshot;
 use crate::triggers::TriggerEvent;
 use crate::zone::Zone;
 use std::collections::{BTreeMap, BTreeSet};
 
-fn gather_out(
-    game: &GameState,
-    id: ObjectId,
-    controller: PlayerId,
-    indirect: bool,
-    out: &mut BTreeMap<ObjectId, (PlayerId, bool)>,
-) {
-    if out.contains_key(&id) || game.is_phased_out(id) {
-        return;
-    }
-    let Some(object) = game
-        .object(id)
-        .filter(|object| object.zone == Zone::Battlefield)
-    else {
-        return;
-    };
-    out.insert(id, (controller, indirect));
-    for attachment in &object.attachments {
-        gather_out(game, *attachment, controller, true, out);
-    }
-}
-fn gather_in(game: &GameState, id: ObjectId, into: &mut BTreeSet<ObjectId>) {
-    // CR 610.4a: duration holds suppress the untap step's automatic return,
-    // whose candidate owner already excludes held permanents. An independent
-    // phase-in instruction may return one and cancels its former holds.
-    if into.contains(&id) || !game.is_phased_out(id) {
-        return;
-    }
-    let Some(object) = game
-        .object(id)
-        .filter(|object| object.zone == Zone::Battlefield)
-    else {
-        return;
-    };
-    into.insert(id);
-    for attachment in &object.attachments {
-        if game
-            .battlefield_flags
-            .indirectly_phased_out
-            .contains(attachment)
-        {
-            gather_in(game, *attachment, into);
+/// Resolve all participants against the same pre-event state. Reaching a
+/// selected permanent through an attachment overrides its direct selection.
+fn outgoing_participants(game: &GameState, roots: &[ObjectId]) -> BTreeMap<ObjectId, (PlayerId, bool)> {
+    let mut outgoing = BTreeMap::new();
+    let mut pending: Vec<_> = roots.iter().map(|&id| (id, false)).collect();
+    while let Some((id, indirect)) = pending.pop() {
+        if let Some((_, was_indirect)) = outgoing.get_mut(&id) {
+            *was_indirect |= indirect;
+            continue;
+        }
+        if game.is_phased_out(id) || !game.can_phase_out(id) { continue; }
+        let Some(object) = game.object(id).filter(|o| o.zone == Zone::Battlefield) else { continue };
+        let Some(controller) = game.current_controller(id) else { continue };
+        outgoing.insert(id, (controller, indirect));
+        for &attachment in &object.attachments {
+            if game.current_subtypes(attachment).is_some_and(|types| types.iter().any(|ty|
+                matches!(ty, Subtype::Aura | Subtype::Equipment | Subtype::Fortification))) {
+                pending.push((attachment, true));
+            }
         }
     }
+    outgoing
+}
+
+fn incoming_participants(game: &GameState, roots: &[ObjectId]) -> BTreeSet<ObjectId> {
+    // CR 610.4a: independent instructions may return directly phased-out
+    // permanents before their normal deadline. CR 702.26g: indirect members
+    // can only enter this set through their host.
+    let mut pending: Vec<_> = roots.iter().copied()
+        .filter(|id| game.can_phase_in_directly(*id)).collect();
+    let mut incoming = BTreeSet::new();
+    while let Some(id) = pending.pop() {
+        if !game.can_phase_in(id) || !incoming.insert(id) { continue; }
+        if let Some(object) = game.object(id) {
+            pending.extend(object.attachments.iter().copied().filter(|attachment|
+                game.battlefield_flags.indirectly_phased_out.contains(attachment)));
+        }
+    }
+    incoming
 }
 impl GameState {
+    pub(crate) fn can_phase_in_directly(&self, id: ObjectId) -> bool {
+        self.is_phased_out(id) && self.can_phase_in(id)
+            && !self.battlefield_flags.indirectly_phased_out.contains(&id)
+    }
+
     pub fn phase_out(&mut self, id: ObjectId) {
         self.phase_out_simultaneously(&[id]);
     }
@@ -71,44 +71,8 @@ impl GameState {
     /// CR 502.1 / 702.26: the turn-based exchange phases its incoming and
     /// outgoing sets simultaneously. Other callers supply one instruction.
     pub(crate) fn phase_simultaneously(&mut self, phase_out: &[ObjectId], phase_in: &[ObjectId]) {
-        let candidates: BTreeSet<_> = phase_out
-            .iter()
-            .copied()
-            .filter(|id| {
-                !self.is_phased_out(*id)
-                    && self
-                        .object(*id)
-                        .is_some_and(|object| object.zone == Zone::Battlefield)
-            })
-            .collect();
-        // CR 702.26h: an attachment selected with its host phases indirectly,
-        // regardless of the order they were selected.
-        let host_in_set = |id: ObjectId| {
-            let mut seen = BTreeSet::new();
-            let mut current = id;
-            while seen.insert(current) {
-                let Some(AttachmentTarget::Object(host)) =
-                    self.object(current).and_then(|object| object.attached_to)
-                else {
-                    return false;
-                };
-                if candidates.contains(&host) {
-                    return true;
-                }
-                current = host;
-            }
-            false
-        };
-        let mut outgoing = BTreeMap::new();
-        for id in candidates.iter().copied().filter(|id| !host_in_set(*id)) {
-            if let Some(controller) = self.current_controller(id) {
-                gather_out(self, id, controller, false, &mut outgoing);
-            }
-        }
-        let mut incoming = BTreeSet::new();
-        for id in phase_in {
-            gather_in(self, *id, &mut incoming);
-        }
+        let outgoing = outgoing_participants(self, phase_out);
+        let incoming = incoming_participants(self, phase_in);
         if outgoing.is_empty() && incoming.is_empty() {
             return;
         }
@@ -166,7 +130,9 @@ impl GameState {
             );
         self.effect_store.grant_registry.expire_source_presence_for_phasing(
             &outgoing.keys().copied().collect::<Vec<_>>());
-        self.expire_condition_ended_prevention_shields();
+        // Phasing may remove a static prohibition or permanently end a
+        // "for as long as" restriction before the next instruction resolves.
+        self.update_cant_effects();
         for id in outgoing.keys().chain(incoming.iter()).copied() {
             self.refresh_prepared_spell_copy(id);
         }

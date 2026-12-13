@@ -175,7 +175,7 @@ fn abby_normal_cast_creates_tokens_for_caster_then_enters_for_opponent() {
             let original = game.stack.remove(0).object_id;
             game.move_object_by_effect(original, Zone::Graveyard);
         }
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         let tokens = game.permanents_controlled_by(alice);
         assert_eq!(
             tokens.len(),
@@ -198,7 +198,7 @@ fn abby_normal_cast_creates_tokens_for_caster_then_enters_for_opponent() {
             assert_eq!(game.object(retained).unwrap().zone, Zone::Graveyard);
             continue;
         }
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         let entered = game.find_object_by_stable_id(stable).unwrap();
         assert_eq!(game.object(entered).unwrap().zone, Zone::Battlefield);
         assert_eq!(game.object(entered).unwrap().owner, alice);

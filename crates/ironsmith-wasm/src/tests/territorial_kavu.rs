@@ -176,7 +176,7 @@ fn territorial_kavu_discard_mode_defers_discard_until_resolution_and_draws() {
     let before_resolution = wasm.game.clone();
     let mut dm = WasmReplayDecisionMaker::new(&[]);
     ironsmith::game_loop::resolve_stack_entry_with(&mut wasm.game, &mut dm)
-        .expect("resolution should pause for the discard");
+        .expect("resolution should pause for the discard").expect_complete();
     let (prompt, _, _, _) = dm.finish();
     let ctx = match prompt {
         Some(DecisionContext::SelectObjects(ctx)) => ctx,
@@ -191,7 +191,7 @@ fn territorial_kavu_discard_mode_defers_discard_until_resolution_and_draws() {
     wasm.game = before_resolution;
     let mut dm = WasmReplayDecisionMaker::new(&[ReplayDecisionAnswer::Objects(vec![hand_id])]);
     ironsmith::game_loop::resolve_stack_entry_with(&mut wasm.game, &mut dm)
-        .expect("discarding should complete the trigger and draw a card");
+        .expect("discarding should complete the trigger and draw a card").expect_complete();
     assert!(dm.finish().0.is_none());
     let discarded_id = wasm.game.find_object_by_stable_id(hand_stable_id).unwrap();
     assert_eq!(

@@ -24,6 +24,10 @@ impl TakeInitiativeEffect {
     }
 }
 
+crate::effect_defaults!(TakeInitiativeEffect => TakeInitiativeEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for TakeInitiativeEffect {
     fn execute(
         &self,
@@ -66,7 +70,7 @@ mod tests {
             .execute(&mut game, &mut ctx)
             .expect("take initiative should resolve");
 
-        assert_eq!(game.initiative, Some(alice));
+        assert_eq!(game.initiative(), Some(alice));
         // The Undercity venture is a triggered ability (CR 725.2), not part
         // of this effect's resolution.
         assert!(game.active_dungeon(alice).is_none());

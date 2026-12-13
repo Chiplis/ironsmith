@@ -247,7 +247,7 @@ impl DecisionMaker for Scripted {
 }
 
 fn resolve_top(game: &mut GameState, dm: &mut dyn DecisionMaker) {
-    ironsmith::game_loop::resolve_stack_entry_with(game, dm).expect("stack entry resolves");
+    ironsmith::game_loop::resolve_stack_entry_with(game, dm).expect("stack entry resolves").expect_complete();
 }
 
 /// Put a compiled spell card on the stack under `caster` and resolve it.
@@ -1410,12 +1410,12 @@ fn cr_712_20_as_this_transforms_ability_applies_during_the_transformation() {
     let curse = game.create_object_from_definition(&front, alice(), Zone::Battlefield);
     let stable = game.object(curse).unwrap().stable_id;
     // Daybound permanents transform only through day/night (CR 702.145).
-    game.has_day_night = true;
-    game.is_night = true;
+
+    game.set_daytime(false);
     game.apply_day_nightbound_transformations();
     let current = game.find_object_by_stable_id(stable).unwrap();
     assert_eq!(game.current_name(current).as_deref(), Some("Leeching Lurker"), "fixture: back face up at night");
-    game.is_night = false;
+    game.set_daytime(true);
     game.apply_day_nightbound_transformations();
     let mut queue = ironsmith::TriggerQueue::new();
     ironsmith::check_and_apply_sbas(&mut game, &mut queue).unwrap();
@@ -2006,8 +2006,8 @@ fn vanguard_card(name: &str, hand: i32, life: i32) -> CardDefinition {
 const SHAHRAZAD: &str = "Mana cost: {W}{W}\nType: Sorcery\nPlayers play a Magic subgame, using their libraries as their decks. Each player who doesn't win the subgame loses half their life, rounded up.";
 
 #[test]
-fn cr_729_1_shahrazad_plays_a_subgame_and_resumes_the_main_game() {
-    let shahrazad = compile("Shahrazad", SHAHRAZAD);
+fn cr_730_1_shahrazad_plays_a_subgame_and_resumes_the_main_game() {
+    let shahrazad = compile("Shahrazad", &SHAHRAZAD.replace("doesn't", "doesn’t"));
     let mut game = new_game();
     for player in [alice(), bob()] {
         fill_library(&mut game, player, 12);
@@ -2066,7 +2066,9 @@ fn cr_729_2a_729_5a_planar_decks_move_in_and_revealed_planes_return_to_the_deck(
         20,
         "CR 729.2a: both planar decks are moved to the subgame"
     );
-    assert_eq!(child.face_up.len(), 1, "the subgame reveals its own starting plane");
+    assert!(child.face_up.is_empty(), "CR 901.5: no starting plane before opening-hand actions");
+    game.complete_subgame_starting_procedure().unwrap();
+    assert_eq!(game.face_up_planar_objects().len(), 1);
     game.finish_subgame_with(ironsmith::decision::GameResult::Winner(alice()), &mut Scripted::yes())
         .unwrap();
     let parent = game.planechase.as_ref().unwrap();
@@ -2074,4 +2076,80 @@ fn cr_729_2a_729_5a_planar_decks_move_in_and_revealed_planes_return_to_the_deck(
         parent.face_up.is_empty() && parent.decks.values().map(Vec::len).sum::<usize>() == 20,
         "CR 729.5a: the plane revealed in the subgame returns to its deck, and the decks return to the main game"
     );
+}
+
+#[test]
+fn cr_706_8b_rerolls_each_selected_kind_and_keeps_unselected_results() {
+    use ironsmith::effects::{RerollStoredDieResultsEffect, RollAndStoreDieResultsEffect, execute_effect};
+
+    struct SelectMixed;
+    impl DecisionMaker for SelectMixed {
+        fn decide_options(&mut self, _: &GameState, ctx: &SelectOptionsContext) -> Vec<usize> {
+            assert_eq!(ctx.options.len(), 4);
+            vec![1, 2, 3]
+        }
+    }
+
+    let centaur = compile("Centaur of Attention", CENTAUR);
+    let mut game = new_game();
+    let source = game.create_object_from_definition(&centaur, alice(), Zone::Battlefield);
+    let mut dm = SelectMixed;
+    let mut ctx = EffectContext::new(source, alice(), &mut dm);
+    for sides in [6, 20] {
+        game.force_next_die_roll(2);
+        game.force_next_die_roll(2);
+        let effect = Effect::new(RollAndStoreDieResultsEffect::new(PlayerFilter::You, 2, sides));
+        execute_effect(&mut game, &effect, &mut ctx).unwrap();
+    }
+    assert_eq!(game.calculated_power(source), Some(7));
+    for value in [6, 19, 20] { game.force_next_die_roll(value); }
+    let reroll = Effect::new(RerollStoredDieResultsEffect::new(PlayerFilter::You));
+    let outcome = execute_effect(&mut game, &reroll, &mut ctx).unwrap();
+    assert_eq!(outcome.as_count(), Some(3));
+    let dice: Vec<_> = outcome.events.iter().filter_map(|event| {
+        let roll = event.downcast::<ironsmith::events::other::DieRolledEvent>()?;
+        Some((roll.sides, roll.result, event.simultaneous_batch()))
+    }).collect();
+    assert_eq!(dice.len(), 3);
+    let batch = dice[0].2.expect("the selected stored dice are rerolled simultaneously");
+    assert_eq!(dice, [(6, 6, Some(batch)), (20, 19, Some(batch)), (20, 20, Some(batch))]);
+    let groups: Vec<_> = game.all_stored_die_results(source).collect();
+    assert_eq!(groups, [(6, [2, 6].as_slice()), (20, [19, 20].as_slice())]);
+    assert_eq!(game.calculated_power(source), Some(4));
+    assert_eq!(die_rolls(&game, alice()), 7);
+}
+
+#[test]
+fn cr_608_2f_705_per_creature_coins_and_destructions_each_have_one_batch() {
+    use ironsmith::events::{CoinFlippedEvent, KeywordActionEvent, KeywordActionKind, ZoneChangeEvent};
+
+    let definition = compile("Rakdos, the Showstopper",
+        "Mana cost: {2}{B}{B}{R}{R}\nType: Legendary Creature — Demon\nPower/Toughness: 6/6\nFlying, trample\nWhen Rakdos enters, flip a coin for each creature that isn't a Demon, Devil, or Imp. Destroy each creature whose coin comes up tails.");
+    let mut game = new_game();
+    let source = game.create_object_from_definition(&definition, alice(), Zone::Battlefield);
+    let objects = (0..3).map(|i| game.create_object_from_definition(&bear(&format!("Bear {i}")), bob(), Zone::Battlefield)).collect::<Vec<_>>();
+    for face in [ironsmith_core::CoinFace::Tails, ironsmith_core::CoinFace::Heads, ironsmith_core::CoinFace::Tails] {
+        game.force_next_coin_flip(face);
+    }
+    let program = triggered_effects(&definition, 0);
+    let effect = program.all_effects().into_iter().next().unwrap();
+    let mut ctx = EffectContext::new_default(source, alice());
+    let outcome = ironsmith::effects::execute_effect(&mut game, effect, &mut ctx).unwrap();
+    let coin_batches: Vec<_> = outcome.events.iter().filter(|event| event.downcast::<CoinFlippedEvent>().is_some())
+        .map(|event| event.simultaneous_batch()).collect();
+    assert_eq!(coin_batches.len(), 3);
+    assert!(coin_batches[0].is_some() && coin_batches.iter().all(|batch| *batch == coin_batches[0]));
+    let flipped: Vec<_> = outcome.events_of_type::<KeywordActionEvent>().filter(|event| event.action == KeywordActionKind::FlipCoins)
+        .map(|event| event.amount).collect();
+    assert_eq!(flipped, [3]);
+    let receipts = game.take_pending_trigger_events();
+    let deaths: Vec<_> = receipts.iter().filter_map(|event| {
+        let change = event.downcast::<ZoneChangeEvent>()?;
+        (change.from == Zone::Battlefield && change.to == Zone::Graveyard)
+            .then_some((change, event.simultaneous_batch()))
+    }).collect();
+    assert_eq!(deaths.len(), 1);
+    assert!(deaths[0].1.is_some());
+    assert_eq!(deaths[0].0.objects, [objects[0], objects[2]]);
+    assert!(game.object(objects[0]).is_none() && game.object(objects[1]).is_some() && game.object(objects[2]).is_none());
 }

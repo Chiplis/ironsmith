@@ -111,7 +111,7 @@ fn resolve_entries(
         .expect("Scavenger's Talent triggers should go on the stack");
     while !game.stack_is_empty() {
         crate::game_loop::resolve_stack_entry_with(game, decisions)
-            .expect("Scavenger's Talent trigger should resolve");
+            .expect("Scavenger's Talent trigger should resolve").expect_complete();
     }
 }
 

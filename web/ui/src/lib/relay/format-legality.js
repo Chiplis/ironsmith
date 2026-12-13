@@ -154,6 +154,10 @@ function validPair(a, b) {
 // lists them (the lobby's "Allow unreleased cards" toggle); they still obey
 // copy limits, commander rules, and color identity.
 export function validateFormatDeck(format, deck = [], commanders = [], sideboard = [], data = catalog, options = {}) {
+  return validateKnownFormatCards(format, deck, commanders, sideboard, data, options, deck.length, sideboard.length);
+}
+
+function validateKnownFormatCards(format, deck, commanders, sideboard, data, options, deckCount, sideboardCount) {
   const rules = Object.hasOwn(PUBLIC_FORMATS, format) ? PUBLIC_FORMATS[format] : null;
   if (!rules) return { ready: false, errors: ['Choose a supported public format.'] };
   const errors = [];
@@ -172,12 +176,12 @@ export function validateFormatDeck(format, deck = [], commanders = [], sideboard
   const leaders = commanders.map(name => lookup(data.cards, name));
   const allowance = commanderAllowance(leaders.filter(Boolean));
   if (commanderFormat) {
-    const size = deck.length + commanders.length;
+    const size = deckCount + commanders.length;
     if (![1, 2].includes(commanders.length) || (allowance.noMaximumDeckSize ? size < 100 : size !== 100)) errors.push(`${rules.label} requires ${allowance.noMaximumDeckSize ? 'at least ' : ''}100 cards including one commander or a legal commander pair.`);
-    if (sideboard.length) errors.push(`${rules.label} does not use a sideboard.`);
+    if (sideboardCount) errors.push(`${rules.label} does not use a sideboard.`);
   } else {
-    if (deck.length < 60) errors.push(`${rules.label} requires at least 60 main-deck cards.`);
-    if (sideboard.length > 15) errors.push('Sideboards may contain at most 15 cards.');
+    if (deckCount < 60) errors.push(`${rules.label} requires at least 60 main-deck cards.`);
+    if (sideboardCount > 15) errors.push('Sideboards may contain at most 15 cards.');
     if (commanders.length) errors.push(`${rules.label} does not use commanders.`);
   }
   const counts = new Map();
@@ -267,18 +271,22 @@ export function deckFormatProblems(formats, decks, data = catalog, options = {})
 }
 const matchPlayerCount = config => config.playerNames?.length || config.players?.length || config.decks?.length;
 // Public relay tables also fix the life total and seat count.
-export function assertFormatMatch(config, data = catalog) {
+export function assertFormatMatch(config, data = catalog, committedDecks) {
   const rules = Object.hasOwn(PUBLIC_FORMATS, config.format) ? PUBLIC_FORMATS[config.format] : null;
   if (!rules) throw new Error('Unsupported public format');
   const count = matchPlayerCount(config);
   if (count < 2 || count > rules.maxPlayers || config.startingLife !== rules.startingLife) throw new Error(`${rules.label} requires ${rules.startingLife} life and ${rules.maxPlayers === 2 ? 'two' : 'two to four'} players.`);
-  assertFormatDecks(config, data);
+  assertFormatDecks(config, data, committedDecks);
 }
 // Every seat's deck obeys the match format's card legality.
-export function assertFormatDecks(config, data = catalog) {
+export function assertFormatDecks(config, data = catalog, committedDecks) {
   const options = { allowUnreleased: config.allowUnreleased === true };
   for (let i = 0; i < matchPlayerCount(config); i++) {
-    const result = validateFormatDeck(config.format, config.decks?.[i], config.commanders?.[i], config.sideboards?.[i], data, options);
+    const deck = config.decks?.[i] ?? [];
+    const sideboard = config.sideboards?.[i] ?? [];
+    const manifest = committedDecks?.[i];
+    const result = validateKnownFormatCards(config.format, deck, config.commanders?.[i] ?? [], sideboard, data, options,
+      manifest?.deckCount ?? deck.length, manifest?.sideboardCount ?? sideboard.length);
     if (!result.ready) throw new Error(`Player ${i + 1}: ${result.errors.slice(0, 4).join(' ')}`);
   }
 }

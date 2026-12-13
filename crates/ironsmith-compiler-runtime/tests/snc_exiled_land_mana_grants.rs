@@ -200,7 +200,7 @@ fn exile_activation(
     assert_eq!(paid_source.len(), 1);
     assert_eq!(paid_source[0].object_id, exiled);
     if resolve {
-        resolve_stack_entry_with(game, &mut choices).unwrap();
+        resolve_stack_entry_with(game, &mut choices).unwrap().expect_complete();
     }
     exiled
 }
@@ -323,7 +323,7 @@ fn illegal_land_target_fizzles_both_the_ability_grant_and_cast_permission() {
             let land = blank_land(&mut game, A);
             let exiled = exile_activation(&mut game, &definition, land, false);
             game.move_object_by_effect(land, Zone::Graveyard).unwrap();
-            resolve_stack_entry_with(&mut game, &mut Choices::default()).unwrap();
+            resolve_stack_entry_with(&mut game, &mut Choices::default()).unwrap().expect_complete();
             for symbol in [
                 ManaSymbol::Colorless,
                 ManaSymbol::White,
@@ -347,7 +347,7 @@ fn source_leaving_before_resolution_keeps_exact_duration_but_grants_no_new_incar
         let exiled = exile_activation(&mut game, &definition, land, false);
         let graveyard = game.move_object_by_effect(exiled, Zone::Graveyard).unwrap();
         let later = game.move_object_by_effect(graveyard, Zone::Exile).unwrap();
-        resolve_stack_entry_with(&mut game, &mut Choices::default()).unwrap();
+        resolve_stack_entry_with(&mut game, &mut Choices::default()).unwrap().expect_complete();
         assert!(has_mana(&game, land));
         for symbol in [
             ManaSymbol::Colorless,
@@ -484,7 +484,7 @@ fn snc_modified_self_exile_cost_still_grants_mana_without_exile_permission() {
                     [ironsmith_core::tag::SOURCE_EXILED_SELF_TAG][0];
                 assert_eq!(retained.object_id, result);
                 assert_eq!(retained.zone, expected_zone);
-                resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+                resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
                 assert!(
                     has_mana(&game, land),
                     "replacement must not silently suppress the land grant"

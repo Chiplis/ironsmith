@@ -63,7 +63,7 @@ fn settle(game: &mut GameState) -> usize {
         matched+=queue.entries.len();
         ironsmith::game_loop::put_triggers_on_stack_with_dm(game, &mut queue, &mut Decision(true)).unwrap();
         if game.stack_is_empty() { return matched; }
-        ironsmith::game_loop::resolve_stack_entry_with(game, &mut Decision(true)).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(game, &mut Decision(true)).unwrap().expect_complete();
     }
     panic!("unexpected recurring observer");
 }

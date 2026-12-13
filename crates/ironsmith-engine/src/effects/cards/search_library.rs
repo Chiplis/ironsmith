@@ -25,7 +25,11 @@ use super::search_overrides::{
 
 pub type SearchLibraryEffect = ironsmith_core::SearchLibraryEffect;
 
-impl EffectExecutor for SearchLibraryEffect {
+crate::effect_defaults!(SearchLibraryEffect => SearchLibraryEffect;
+    EffectStructure, TargetingCapability, CostCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::PreparedActionCapability for SearchLibraryEffect {
     fn supports_simultaneous_player_action(&self) -> bool {
         true
     }
@@ -39,7 +43,9 @@ impl EffectExecutor for SearchLibraryEffect {
         let request = search.request(ctx);
         Ok(super::simultaneous_search::prepare_search(search, request))
     }
+}
 
+impl EffectExecutor for SearchLibraryEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,

@@ -91,11 +91,17 @@ impl ModifyPowerToughnessAllEffect {
     }
 }
 
-impl EffectExecutor for ModifyPowerToughnessAllEffect {
+crate::effect_defaults!(ModifyPowerToughnessAllEffect => ModifyPowerToughnessAllEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for ModifyPowerToughnessAllEffect {
     fn decision_related_object_specs(&self) -> Vec<ChooseSpec> {
         vec![ChooseSpec::All(self.filter.clone())]
     }
+}
 
+impl EffectExecutor for ModifyPowerToughnessAllEffect {
     fn execute(
         &self,
         game: &mut GameState,

@@ -411,7 +411,59 @@ impl TriggerMatcher for SpellCastTrigger {
         )
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        // The sentences without a reading are passive "Whenever" forms.
+        Some(self.clause_reading().map_or(crate::triggers::TriggerLead::Whenever, |reading| reading.lead))
+    }
+
     fn display(&self) -> String {
+        if let Some(reading) = self.reading() {
+            return reading.text();
+        }
+        // The passive ordinal form has no casting subject.
+        let ordinal = self
+            .exact_spells_this_turn
+            .and_then(ironsmith_core::ordinal_word)
+            .unwrap_or_else(|| "nth".to_string());
+        format!("Whenever the {ordinal} spell of a turn is cast")
+    }
+
+    fn clause_reading(&self) -> Option<crate::triggers::TriggerClauseReading> {
+        self.reading()
+    }
+
+    fn display_names_this_turn(&self) -> bool {
+        // "as your second spell this turn"
+        self.reading().is_some_and(|reading| {
+            reading
+                .qualifiers
+                .iter()
+                .any(|qualifier| qualifier.kind == crate::triggers::TriggerQualifierKind::ThisTurn)
+        })
+    }
+}
+
+impl SpellCastTrigger {
+    /// "Whenever <caster> cast(s) <spell> [<qualifier>...]" in typed parts;
+    /// `None` for the passive "the Nth spell of a turn is cast".
+    fn reading(&self) -> Option<crate::triggers::TriggerClauseReading> {
+        use crate::triggers::{
+            TriggerClauseReading, TriggerEventKind, TriggerLead, TriggerNounPhrase,
+            TriggerQualifier, TriggerQualifierKind,
+        };
+        let reading = |subject: String,
+                       verb: &str,
+                       spell: String,
+                       qualifiers: Vec<TriggerQualifier>| TriggerClauseReading {
+            lead: TriggerLead::Whenever,
+            event: TriggerEventKind::CastsSpell,
+            subject: TriggerNounPhrase::bare(subject),
+            subject_plural: false,
+            subject_player: Some(self.caster.clone()),
+            verb: verb.to_string(),
+            object: Some(TriggerNounPhrase::bare(spell)),
+            qualifiers,
+        };
         // "When you cast that spell, ..." (Yume, Chronicler of Valor): the
         // trigger names the spell an earlier ability on its line described.
         if self.caster == PlayerFilter::You
@@ -420,32 +472,32 @@ impl TriggerMatcher for SpellCastTrigger {
                     == Some(ironsmith_core::DemonstrativeAntecedentSurface::Spell)
             })
         {
-            return "Whenever you cast that spell".to_string();
+            return Some(reading(
+                "you".to_string(),
+                "cast",
+                "that spell".to_string(),
+                Vec::new(),
+            ));
         }
-        if self.count_all_spells_this_turn
-            && let Some(spell_number) = self.exact_spells_this_turn
-        {
-            let ordinal =
-                ironsmith_core::ordinal_word(spell_number).unwrap_or_else(|| "nth".to_string());
-            return format!("Whenever the {ordinal} spell of a turn is cast");
+        if self.count_all_spells_this_turn && self.exact_spells_this_turn.is_some() {
+            return None;
         }
-        let enchanted_casts =
-            format!("{} casts", ironsmith_core::filter_model::enchanted_player_name());
-        let caster_text = match &self.caster {
-            PlayerFilter::You => "you cast",
-            PlayerFilter::Any => "a player casts",
-            PlayerFilter::Opponent => "an opponent casts",
-            PlayerFilter::NotYou => "another player casts",
+        let enchanted_player = ironsmith_core::filter_model::enchanted_player_name().to_string();
+        let (caster_text, cast_verb) = match &self.caster {
+            PlayerFilter::You => ("you", "cast"),
+            PlayerFilter::Any => ("a player", "casts"),
+            PlayerFilter::Opponent => ("an opponent", "casts"),
+            PlayerFilter::NotYou => ("another player", "casts"),
             // "a player casts their second spell during their turn" (The
             // Council of Four): an ordinal of the active player's own spells.
-            PlayerFilter::Active if self.exact_spells_this_turn.is_some() => "a player casts",
-            PlayerFilter::Active => "the active player casts",
-            PlayerFilter::ChosenPlayer => "the chosen player casts",
+            PlayerFilter::Active if self.exact_spells_this_turn.is_some() => ("a player", "casts"),
+            PlayerFilter::Active => ("the active player", "casts"),
+            PlayerFilter::ChosenPlayer => ("the chosen player", "casts"),
             PlayerFilter::TaggedPlayer(tag) if tag.as_str() == "enchanted" => {
-                enchanted_casts.as_str()
+                (enchanted_player.as_str(), "casts")
             }
-            PlayerFilter::TaggedPlayer(_) => "that player casts",
-            _ => "someone casts",
+            PlayerFilter::TaggedPlayer(_) => ("that player", "casts"),
+            _ => ("someone", "casts"),
         };
         let mut spell_text = self
             .filter
@@ -480,7 +532,12 @@ impl TriggerMatcher for SpellCastTrigger {
             };
             spell_text = format!("{} from {hand}", describe_spell_filter(&spell_filter));
         }
-        let mut suffix = String::new();
+        // Trailing qualifiers in print order, each without its leading space.
+        let mut suffix: Vec<TriggerQualifier> = Vec::new();
+        let other = |text: &str| TriggerQualifier {
+            kind: TriggerQualifierKind::Other,
+            text: text.to_string(),
+        };
         let mut suppress_turn_suffix = false;
         if self.first_spell_of_game && (spell_text == "a spell" || spell_text == "spell") {
             spell_text = match &self.caster {
@@ -492,7 +549,7 @@ impl TriggerMatcher for SpellCastTrigger {
                 _ => "their first spell of the game".to_string(),
             };
         } else if self.first_spell_of_game {
-            suffix.push_str(" if it's that player's first spell of the game");
+            suffix.push(other("if it's that player's first spell of the game"));
         } else if let Some(exact_spells) = self.exact_spells_this_turn {
             let ordinal =
                 ironsmith_core::ordinal_word(exact_spells).unwrap_or_else(|| "nth".to_string());
@@ -601,34 +658,43 @@ impl TriggerMatcher for SpellCastTrigger {
             spell_text =
                 format!("{spell_text} other than the first {repeated} that player casts each turn");
         } else if self.min_spells_this_turn == Some(2) {
-            suffix.push_str(" as your second spell this turn");
+            suffix.push(TriggerQualifier {
+                kind: TriggerQualifierKind::ThisTurn,
+                text: "as your second spell this turn".to_string(),
+            });
         }
         if let Some(turn_filter) = &self.during_turn {
             let turn_text = match turn_filter {
-                PlayerFilter::You => " during your turn",
-                PlayerFilter::Opponent => " during an opponent's turn",
-                PlayerFilter::Specific(_) => " during that player's turn",
-                PlayerFilter::IteratedPlayer => " during their turn",
+                PlayerFilter::You => "during your turn",
+                PlayerFilter::Opponent => "during an opponent's turn",
+                PlayerFilter::Specific(_) => "during that player's turn",
+                PlayerFilter::IteratedPlayer => "during their turn",
                 _ => "",
             };
             if !suppress_turn_suffix {
-                suffix.push_str(turn_text);
+                suffix.push(TriggerQualifier {
+                    kind: TriggerQualifierKind::DuringTurn,
+                    text: turn_text.to_string(),
+                });
             }
         }
         if matches!(
             self.timing,
             Some(ironsmith_core::TriggerTimingRestriction::DuringCombat)
         ) {
-            suffix.push_str(" during combat");
+            suffix.push(TriggerQualifier {
+                kind: TriggerQualifierKind::DuringCombat,
+                text: "during combat".to_string(),
+            });
         }
         if self.from_not_hand {
             // The hand is the caster's: "you cast ... other than your hand",
             // "another player casts ... other than their hand".
-            suffix.push_str(if matches!(self.caster, PlayerFilter::You) {
-                " from anywhere other than your hand"
+            suffix.push(other(if matches!(self.caster, PlayerFilter::You) {
+                "from anywhere other than your hand"
             } else {
-                " from anywhere other than their hand"
-            });
+                "from anywhere other than their hand"
+            }));
         }
         if let Some((zone, owner)) = &self.same_name_card_in_zone {
             let zone_text = match (zone, owner) {
@@ -647,22 +713,19 @@ impl TriggerMatcher for SpellCastTrigger {
             // a card in your graveyard" (Pyromancer Ascension) but "a
             // creature or planeswalker spell with the same name as a card in
             // their graveyard" (Dragonlord Kolaghan).
-            if matches!(owner, PlayerFilter::You) {
-                suffix.push_str(" that has the same name as a card in ");
+            suffix.push(other(&if matches!(owner, PlayerFilter::You) {
+                format!("that has the same name as a card in {zone_text}")
             } else {
-                suffix.push_str(" with the same name as a card in ");
-            }
-            suffix.push_str(zone_text);
+                format!("with the same name as a card in {zone_text}")
+            }));
         }
-        let mana_source = self
-            .mana_source_filter
-            .as_ref()
-            .map(|filter| format!(" using mana produced by {}", filter.description()))
-            .unwrap_or_default();
-        format!(
-            "Whenever {} {}{}{}",
-            caster_text, spell_text, mana_source, suffix
-        )
+        if let Some(filter) = self.mana_source_filter.as_ref() {
+            suffix.insert(
+                0,
+                other(&format!("using mana produced by {}", filter.description())),
+            );
+        }
+        Some(reading(caster_text.to_string(), cast_verb, spell_text, suffix))
     }
 }
 

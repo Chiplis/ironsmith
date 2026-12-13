@@ -3,6 +3,7 @@
 //! This effect wrapper captures the target object as a tagged snapshot
 //! that can be referenced by subsequent effects in the same spell/ability.
 
+use crate::effects::PreparedActionCapability as _;
 use crate::effect::{Effect, EffectOutcome};
 use crate::effects::{
     CostExecutableEffect, CostValidationError, EffectExecutor, TargetReusePolicy,
@@ -339,61 +340,11 @@ impl crate::effects::SimultaneousEffectProposal for TaggedProposal {
     }
 }
 
-impl EffectExecutor for TaggedEffect {
-    fn supports_replacement_draw_continuation(&self) -> bool {
-        crate::effects::replacement::replacement_effect_supported(&self.effect)
-    }
-    fn prepare_replacement_draw_continuation_with_outputs(
-        &self,
-        game: &mut GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<
-        crate::effects::SimultaneousEffectCommit<crate::effects::CompletedEffectOutputs>,
-        ExecutionError,
-    > {
-        let parent = crate::effects::ExecutionContextCheckpoint::capture(ctx);
-        let cursor = self.select_prepared_action_program(game, ctx)?;
-        super::object_iteration::prepare_iteration_continuation(cursor, game, ctx, parent)
-    }
+crate::effect_defaults!(TaggedEffect => TaggedEffect;
+    ManaProductionCapability, EffectForecast
+);
 
-    fn supports_prepared_action_program(&self) -> bool {
-        self.effect.0.supports_prepared_action_program()
-    }
-    fn select_prepared_action_program(
-        &self,
-        game: &mut GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<Option<Box<dyn crate::effects::ActionProgramCursor>>, ExecutionError> {
-        if ctx.decision_maker.awaiting_choice() {
-            return Ok(None);
-        }
-        let adapter = TagOriginalOutcome::capture(self, game, ctx);
-        Ok(Some(super::action_program::adapted_child_program_cursor(
-            self.effect.as_ref().clone(),
-            Box::new(adapter),
-        )))
-    }
-
-    fn supports_damage_action_cohort(&self) -> bool {
-        self.effect.0.supports_damage_action_cohort()
-    }
-    fn visit_prepared_selection_bindings(
-        &self,
-        visitor: &mut dyn FnMut(crate::effects::PreparedSelectionBinding),
-    ) {
-        visitor(crate::effects::PreparedSelectionBinding::ObjectTag(
-            self.tag.clone(),
-        ));
-        self.effect.0.visit_prepared_selection_bindings(visitor);
-    }
-
-    fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
-        self.effect
-            .0
-            .as_cost_executable()
-            .map(|_| self as &dyn CostExecutableEffect)
-    }
-
+impl crate::effects::EffectStructure for TaggedEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
         visitor(&self.effect);
     }
@@ -401,46 +352,9 @@ impl EffectExecutor for TaggedEffect {
     fn transparent_child_effect(&self) -> Option<&Effect> {
         Some(&self.effect)
     }
+}
 
-    fn as_resolution_prelude(&self) -> Option<&dyn crate::effects::ResolutionPreludeBinding> {
-        self.effect
-            .downcast_ref::<crate::effects::SequenceEffect>()
-            .is_some_and(|sequence| sequence.effects.is_empty())
-            .then_some(self as &dyn crate::effects::ResolutionPreludeBinding)
-    }
-
-    #[crate::effects::project_effect_outcome]
-    fn execute_with_outputs(
-        &self,
-        game: &mut GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<crate::effects::CompletedEffectOutputs, ExecutionError> {
-        execute_tagged_with_outputs(
-            self,
-            game,
-            ctx,
-            crate::effects::EffectExecutionPurpose::Action,
-        )
-    }
-
-    fn supports_simultaneous_player_action(&self) -> bool {
-        self.effect.0.supports_simultaneous_player_action()
-    }
-
-    fn is_read_only_simultaneous_player_action(&self) -> bool {
-        self.effect.0.is_read_only_simultaneous_player_action()
-    }
-
-    fn prepare_simultaneous_player_action(
-        &self,
-        game: &GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<Box<dyn crate::effects::SimultaneousEffectProposal>, ExecutionError> {
-        let adapter = TagOriginalOutcome::capture(self, game, ctx);
-        let inner = self.effect.prepare_simultaneous_player_action(game, ctx)?;
-        Ok(Box::new(TaggedProposal { inner, adapter }))
-    }
-
+impl crate::effects::TargetingCapability for TaggedEffect {
     fn get_target_spec(&self) -> Option<&crate::target::ChooseSpec> {
         // Delegate to inner effect
         self.effect.0.get_target_spec()
@@ -484,6 +398,105 @@ impl EffectExecutor for TaggedEffect {
         } else {
             self.effect.0.target_reuse_policy()
         }
+    }
+}
+
+impl crate::effects::CostCapability for TaggedEffect {
+    fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
+        self.effect
+            .0
+            .as_cost_executable()
+            .map(|_| self as &dyn CostExecutableEffect)
+    }
+}
+
+impl crate::effects::PreparedActionCapability for TaggedEffect {
+    fn supports_prepared_action_program(&self) -> bool {
+        self.effect.0.supports_prepared_action_program()
+    }
+    fn select_prepared_action_program(
+        &self,
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<Option<Box<dyn crate::effects::ActionProgramCursor>>, ExecutionError> {
+        if ctx.decision_maker.awaiting_choice() {
+            return Ok(None);
+        }
+        let adapter = TagOriginalOutcome::capture(self, game, ctx);
+        Ok(Some(super::action_program::adapted_child_program_cursor(
+            self.effect.as_ref().clone(),
+            Box::new(adapter),
+        )))
+    }
+
+    fn supports_damage_action_cohort(&self) -> bool {
+        self.effect.0.supports_damage_action_cohort()
+    }
+    fn visit_prepared_selection_bindings(
+        &self,
+        visitor: &mut dyn FnMut(crate::effects::PreparedSelectionBinding),
+    ) {
+        visitor(crate::effects::PreparedSelectionBinding::ObjectTag(
+            self.tag.clone(),
+        ));
+        self.effect.0.visit_prepared_selection_bindings(visitor);
+    }
+
+    fn as_resolution_prelude(&self) -> Option<&dyn crate::effects::ResolutionPreludeBinding> {
+        self.effect
+            .downcast_ref::<crate::effects::SequenceEffect>()
+            .is_some_and(|sequence| sequence.effects.is_empty())
+            .then_some(self as &dyn crate::effects::ResolutionPreludeBinding)
+    }
+
+    fn supports_simultaneous_player_action(&self) -> bool {
+        self.effect.0.supports_simultaneous_player_action()
+    }
+
+    fn is_read_only_simultaneous_player_action(&self) -> bool {
+        self.effect.0.is_read_only_simultaneous_player_action()
+    }
+
+    fn prepare_simultaneous_player_action(
+        &self,
+        game: &GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<Box<dyn crate::effects::SimultaneousEffectProposal>, ExecutionError> {
+        let adapter = TagOriginalOutcome::capture(self, game, ctx);
+        let inner = self.effect.prepare_simultaneous_player_action(game, ctx)?;
+        Ok(Box::new(TaggedProposal { inner, adapter }))
+    }
+}
+
+impl EffectExecutor for TaggedEffect {
+    fn supports_replacement_draw_continuation(&self) -> bool {
+        crate::effects::replacement::replacement_effect_supported(&self.effect)
+    }
+    fn prepare_replacement_draw_continuation_with_outputs(
+        &self,
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<
+        crate::effects::SimultaneousEffectCommit<crate::effects::CompletedEffectOutputs>,
+        ExecutionError,
+    > {
+        let parent = crate::effects::ExecutionContextCheckpoint::capture(ctx);
+        let cursor = self.select_prepared_action_program(game, ctx)?;
+        super::object_iteration::prepare_iteration_continuation(cursor, game, ctx, parent)
+    }
+
+    #[crate::effects::project_effect_outcome]
+    fn execute_with_outputs(
+        &self,
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<crate::effects::CompletedEffectOutputs, ExecutionError> {
+        execute_tagged_with_outputs(
+            self,
+            game,
+            ctx,
+            crate::effects::EffectExecutionPurpose::Action,
+        )
     }
 }
 
@@ -705,43 +718,11 @@ impl super::OriginalOutcomeAdapter for TagAllOriginalOutcome {
     }
 }
 
-impl EffectExecutor for TagAllEffect {
-    fn supports_prepared_action_program(&self) -> bool {
-        self.effect.0.supports_prepared_action_program()
-    }
-    fn select_prepared_action_program(
-        &self, game: &mut GameState, ctx: &mut ExecutionContext,
-    ) -> Result<Option<Box<dyn crate::effects::ActionProgramCursor>>, ExecutionError> {
-        if ctx.decision_maker.awaiting_choice() { return Ok(None); }
-        Ok(Some(super::action_program::adapted_child_program_cursor(
-            self.effect.as_ref().clone(),
-            Box::new(TagAllOriginalOutcome::capture(self, game, ctx)),
-        )))
-    }
-    fn supports_replacement_draw_continuation(&self) -> bool {
-        crate::effects::replacement::replacement_effect_supported(&self.effect)
-    }
-    fn prepare_replacement_draw_continuation_with_outputs(
-        &self, game: &mut GameState, ctx: &mut ExecutionContext,
-    ) -> Result<crate::effects::SimultaneousEffectCommit<crate::effects::CompletedEffectOutputs>, ExecutionError> {
-        let parent = crate::effects::ExecutionContextCheckpoint::capture(ctx);
-        let cursor = self.select_prepared_action_program(game, ctx)?;
-        super::object_iteration::prepare_iteration_continuation(cursor, game, ctx, parent)
-    }
-    fn visit_prepared_selection_bindings(
-        &self, visitor: &mut dyn FnMut(crate::effects::PreparedSelectionBinding),
-    ) {
-        visitor(crate::effects::PreparedSelectionBinding::ObjectTag(self.tag.clone()));
-        self.effect.0.visit_prepared_selection_bindings(visitor);
-    }
+crate::effect_defaults!(TagAllEffect => TagAllEffect;
+    ManaProductionCapability, EffectForecast
+);
 
-    fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
-        self.effect
-            .0
-            .as_cost_executable()
-            .map(|_| self as &dyn CostExecutableEffect)
-    }
-
+impl crate::effects::EffectStructure for TagAllEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
         visitor(&self.effect);
     }
@@ -749,18 +730,9 @@ impl EffectExecutor for TagAllEffect {
     fn transparent_child_effect(&self) -> Option<&Effect> {
         Some(&self.effect)
     }
+}
 
-    #[crate::effects::project_effect_outcome]
-    fn execute_with_outputs(
-        &self,
-        game: &mut GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<crate::effects::CompletedEffectOutputs, ExecutionError> {
-        let adapter = Box::new(TagAllOriginalOutcome::capture(self, game, ctx));
-        let outputs = crate::effects::execute_effect_with_outputs(game, &self.effect, ctx);
-        adapter.finish_with_outputs(game, ctx, outputs)
-    }
-
+impl crate::effects::TargetingCapability for TagAllEffect {
     fn get_target_spec(&self) -> Option<&crate::target::ChooseSpec> {
         // Delegate to inner effect
         self.effect.0.get_target_spec()
@@ -795,6 +767,60 @@ impl EffectExecutor for TagAllEffect {
         } else {
             self.effect.0.target_reuse_policy()
         }
+    }
+}
+
+impl crate::effects::CostCapability for TagAllEffect {
+    fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
+        self.effect
+            .0
+            .as_cost_executable()
+            .map(|_| self as &dyn CostExecutableEffect)
+    }
+}
+
+impl crate::effects::PreparedActionCapability for TagAllEffect {
+    fn supports_prepared_action_program(&self) -> bool {
+        self.effect.0.supports_prepared_action_program()
+    }
+    fn select_prepared_action_program(
+        &self, game: &mut GameState, ctx: &mut ExecutionContext,
+    ) -> Result<Option<Box<dyn crate::effects::ActionProgramCursor>>, ExecutionError> {
+        if ctx.decision_maker.awaiting_choice() { return Ok(None); }
+        Ok(Some(super::action_program::adapted_child_program_cursor(
+            self.effect.as_ref().clone(),
+            Box::new(TagAllOriginalOutcome::capture(self, game, ctx)),
+        )))
+    }
+    fn visit_prepared_selection_bindings(
+        &self, visitor: &mut dyn FnMut(crate::effects::PreparedSelectionBinding),
+    ) {
+        visitor(crate::effects::PreparedSelectionBinding::ObjectTag(self.tag.clone()));
+        self.effect.0.visit_prepared_selection_bindings(visitor);
+    }
+}
+
+impl EffectExecutor for TagAllEffect {
+    fn supports_replacement_draw_continuation(&self) -> bool {
+        crate::effects::replacement::replacement_effect_supported(&self.effect)
+    }
+    fn prepare_replacement_draw_continuation_with_outputs(
+        &self, game: &mut GameState, ctx: &mut ExecutionContext,
+    ) -> Result<crate::effects::SimultaneousEffectCommit<crate::effects::CompletedEffectOutputs>, ExecutionError> {
+        let parent = crate::effects::ExecutionContextCheckpoint::capture(ctx);
+        let cursor = self.select_prepared_action_program(game, ctx)?;
+        super::object_iteration::prepare_iteration_continuation(cursor, game, ctx, parent)
+    }
+
+    #[crate::effects::project_effect_outcome]
+    fn execute_with_outputs(
+        &self,
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<crate::effects::CompletedEffectOutputs, ExecutionError> {
+        let adapter = Box::new(TagAllOriginalOutcome::capture(self, game, ctx));
+        let outputs = crate::effects::execute_effect_with_outputs(game, &self.effect, ctx);
+        adapter.finish_with_outputs(game, ctx, outputs)
     }
 }
 
@@ -834,6 +860,7 @@ impl CostExecutableEffect for TagAllEffect {
 
 #[cfg(test)]
 mod tests {
+    use crate::effects::TargetingCapability as _;
     use super::*;
     use crate::card::{CardBuilder, PowerToughness};
     use crate::effect::Effect;

@@ -225,7 +225,7 @@ pub(in crate::compiled_text) fn describe_relative_player_target_then_optional_se
     let mut selection_filter = choose.filter.clone();
     selection_filter.zone = None;
     selection_filter.owner = None;
-    let selection = with_indefinite_article(strip_leading_article(&selection_filter.description()));
+    let selection = with_indefinite_article(selection_filter.describe().without_article());
     Some(format!(
         "That player chooses target player who controls more {controlled_nouns} than they do and is their opponent. The first player may search their library for {selection}, put that card onto the battlefield, then shuffle"
     ))
@@ -273,7 +273,7 @@ pub(in crate::compiled_text) fn describe_relative_player_target_then_optional_ac
             counted.zone = None;
             counted.owner = None;
             // Objects in a graveyard are cards (CR 404.1).
-            let counted = graveyard_card_noun(strip_leading_article(&counted.description()));
+            let counted = graveyard_card_noun(counted.describe().without_article());
             format!(
                 "whose graveyard has fewer {} in it than their graveyard does",
                 pluralize_noun_phrase(&counted)
@@ -355,7 +355,7 @@ pub(in crate::compiled_text) fn describe_relative_player_target_then_optional_ac
             card.owner = None;
             format!(
                 "return {} from their graveyard to their hand",
-                with_indefinite_article(&graveyard_card_noun(strip_leading_article(&card.description())))
+                with_indefinite_article(&graveyard_card_noun(card.describe().without_article()))
             )
         }
         _ => return None,

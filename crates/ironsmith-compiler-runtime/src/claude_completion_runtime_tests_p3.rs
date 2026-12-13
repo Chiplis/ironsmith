@@ -504,7 +504,7 @@ fn pandorica_untaps_then_holds_the_target_while_it_stays_tapped() {
     let phase = effects.iter()
         .find_map(|effect| effect.downcast_ref::<ironsmith::effects::PhaseOutEffect>().cloned())
         .expect("phase out");
-    assert_eq!(phase.duration, ironsmith::effects::PhaseOutDuration::UntilSourceUntapsOrLeaves);
+    assert_eq!(phase.duration, ironsmith::effects::PhaseOutDuration::WhileSourceTappedWithReturnTrigger);
 }
 
 #[test]

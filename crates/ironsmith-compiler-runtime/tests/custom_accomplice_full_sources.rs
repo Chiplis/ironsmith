@@ -34,11 +34,11 @@ fn actual_source_optional_tap_creates_one_relation_only_when_it_changes_the_crea
   game.queue_trigger_event(Default::default(),event);
   let mut queue=drain(&mut game);assert_eq!(queue.entries.len(),1);
   ironsmith::game_loop::put_triggers_on_stack(&mut game,&mut queue).unwrap();
-  ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut Answer(accept)).unwrap();
+  ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut Answer(accept)).unwrap().expect_complete();
   let mut queue=drain(&mut game);let associated=accept&&!already_tapped;
   assert_eq!(queue.entries.len(),if associated{2}else{0},"declining or failing to tap cannot announce an association");
   ironsmith::game_loop::put_triggers_on_stack(&mut game,&mut queue).unwrap();
-  while !game.stack.is_empty(){ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();}
+  while !game.stack.is_empty(){ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();}
   assert_eq!(game.player(a).unwrap().life,20+if associated{2}else{0});
   assert_eq!(game.is_tapped(source),already_tapped||accept);
  }}}}
@@ -89,7 +89,7 @@ fn prior_tap_relation_retains_exact_attacker_and_original_observers_after_additi
   for event in out.events{game.queue_trigger_event(Default::default(),event);}
   let mut queue=drain(&mut game);assert_eq!(queue.entries.len(),1);
   ironsmith::game_loop::put_triggers_on_stack(&mut game,&mut queue).unwrap();
-  ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();
+  ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();
   assert_eq!(game.player(a).unwrap().life,22);
  }
 }

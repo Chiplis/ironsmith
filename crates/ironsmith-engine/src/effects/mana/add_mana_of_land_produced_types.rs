@@ -1,5 +1,6 @@
 //! Add mana of any color/type that permanents matching a filter could produce.
 
+use crate::effects::ManaProductionCapability as _;
 use crate::ability::{Ability, AbilityKind, ActivatedAbilityRuntimeExt as _};
 use crate::effect::Value;
 use crate::effects::EffectExecutor;
@@ -75,7 +76,11 @@ impl AddManaOfLandProducedTypesEffect {
     }
 }
 
-impl EffectExecutor for AddManaOfLandProducedTypesEffect {
+crate::effect_defaults!(AddManaOfLandProducedTypesEffect => AddManaOfLandProducedTypesEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, EffectForecast
+);
+
+impl crate::effects::ManaProductionCapability for AddManaOfLandProducedTypesEffect {
     fn mana_production(&self) -> Option<crate::mana_payment::program::ManaProduction<'_>> {
         use crate::mana_payment::program::ManaProduction;
         Some(ManaProduction::LandProducedTypes {
@@ -113,7 +118,9 @@ impl EffectExecutor for AddManaOfLandProducedTypesEffect {
             .collect();
         (!symbols.is_empty()).then_some(symbols)
     }
+}
 
+impl EffectExecutor for AddManaOfLandProducedTypesEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,

@@ -75,7 +75,7 @@ fn cohort_reflexive_pump_uses_original_life_gain_amount_after_hybrid_payment() {
                     target,
                     target_choices: 0,
                 };
-                crate::game_loop::resolve_stack_entry_with(&mut game, &mut payment).unwrap();
+                crate::game_loop::resolve_stack_entry_with(&mut game, &mut payment).unwrap().expect_complete();
                 let paid = accept && mana.is_some();
                 assert_eq!(
                     game.current_power(target),
@@ -94,7 +94,7 @@ fn cohort_reflexive_pump_uses_original_life_gain_amount_after_hybrid_payment() {
                     // The event's amount survives the source leaving before
                     // the separate reflexive ability resolves.
                     game.move_object_by_effect(source, Zone::Exile).unwrap();
-                    crate::game_loop::resolve_stack_entry_with(&mut game, &mut payment).unwrap();
+                    crate::game_loop::resolve_stack_entry_with(&mut game, &mut payment).unwrap().expect_complete();
                 }
                 let bonus = if paid { amount as i32 } else { 0 };
                 assert_eq!(
@@ -363,7 +363,7 @@ fn cohort_chosen_hand_card_supplies_toughness_before_same_opponent_discards_it()
             };
             game.stack
                 .push(StackEntry::new(source, alice).with_targets(vec![Target::Player(bob)]));
-            crate::game_loop::resolve_stack_entry_with(&mut game, &mut choice).unwrap();
+            crate::game_loop::resolve_stack_entry_with(&mut game, &mut choice).unwrap().expect_complete();
             assert_eq!(
                 game.player(alice).unwrap().life,
                 20 + if selected.is_some() { toughness } else { 0 },

@@ -65,7 +65,7 @@ fn settle(game: &mut GameState) -> usize {
         if game.stack_is_empty() {
             return initial;
         }
-        resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         stack(game);
     }
     panic!("card-origin trigger work did not settle");

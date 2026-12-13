@@ -177,7 +177,7 @@ fn apply(game: &mut GameState, source: ObjectId, effect: Effect) -> EffectOutcom
 }
 fn resolve(game: &mut GameState, dm: &mut Choices) {
     let mut queue = TriggerQueue::new();
-    resolve_stack_entry_with(game, dm).unwrap();
+    resolve_stack_entry_with(game, dm).unwrap().expect_complete();
     for event in game.take_pending_trigger_events() {
         for entry in check_triggers(game, &event) {
             queue.add(entry);

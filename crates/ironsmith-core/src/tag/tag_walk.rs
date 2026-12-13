@@ -30,6 +30,19 @@ pub trait TagKeyWalk {
         found
     }
 
+    /// Test a typed player operand, ignoring unrelated names and labels.
+    fn contains_player_reference(&self, needle: &crate::filter_model::PlayerFilter) -> bool
+    where
+        Self: Clone + Sized,
+    {
+        let mut found = false;
+        self.clone().map_player_refs(&mut |reference| {
+            found |= reference.downcast_ref::<crate::filter_model::PlayerFilter>() == Some(needle);
+            found
+        });
+        found
+    }
+
     /// Calls `f` on every reference key inside `self`, in field order.
     fn for_each_tag_key(&self, f: &mut dyn FnMut(&TagKey));
     /// Calls `f` on every reference key inside `self`, letting it rewrite the

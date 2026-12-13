@@ -85,7 +85,7 @@ fn run_card(name: &str, text: &str, hands: [usize; 2], prevent_b: bool, draws: [
                 "{name} failed: {error:?}; program={:?}",
                 definition.spell_effect
             )
-        });
+        }).expect_complete();
     for (index, player) in [A, B].into_iter().enumerate() {
         let retained = if prevent_b && player == B {
             hands[1]

@@ -1,4 +1,5 @@
 //! Authored, unrun regressions for reviewed prepared-program integration seams.
+use crate::effects::PreparedActionCapability as _;
 use crate::effect::{Effect, EffectOutcome, Value};
 use crate::effects::{EffectExecutor, ExecutionContext, ExecutionError, ForPlayersEffect, MayEffect, RepeatEffectsEffect};
 use crate::game_state::GameState;
@@ -8,11 +9,18 @@ use std::sync::{Arc, atomic::{AtomicUsize, Ordering}};
 
 #[derive(Debug, Clone)]
 struct ReachedProbe { preflights: Arc<AtomicUsize>, selections: Arc<AtomicUsize> }
-impl EffectExecutor for ReachedProbe {
+crate::effect_defaults!(ReachedProbe => Native;
+    EffectStructure, CostCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for ReachedProbe {
     fn directly_mentions_player_filter(&self, _needle: &PlayerFilter) -> bool {
         self.preflights.fetch_add(1, Ordering::SeqCst);
         false
     }
+}
+
+impl crate::effects::PreparedActionCapability for ReachedProbe {
     fn supports_prepared_action_program(&self) -> bool { true }
     fn select_prepared_action_program(&self, _game: &mut GameState, _ctx: &mut ExecutionContext)
         -> Result<Option<Box<dyn crate::effects::ActionProgramCursor>>, ExecutionError> {
@@ -21,6 +29,9 @@ impl EffectExecutor for ReachedProbe {
         Ok(Some(super::action_program::finished_program_cursor(
             crate::effects::CompletedEffectOutputs::aggregate_only(EffectOutcome::count(0)))))
     }
+}
+
+impl EffectExecutor for ReachedProbe {
     fn execute(&self, _game: &mut GameState, _ctx: &mut ExecutionContext) -> Result<EffectOutcome, ExecutionError> {
         panic!("selected program must use its cursor")
     }
@@ -68,6 +79,10 @@ fn unpaid_optional_cost_restores_offer_limit_but_paid_cost_consumes_it() {
 }
 #[derive(Debug, Clone)]
 struct ObservePaidOriginals;
+crate::effect_defaults!(ObservePaidOriginals => Native;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for ObservePaidOriginals {
     fn execute(&self, game: &mut GameState, _: &mut ExecutionContext) -> Result<EffectOutcome, ExecutionError> {
         assert!(game.players.iter().all(|player| player.life == 19), "addition overtook another payment original");

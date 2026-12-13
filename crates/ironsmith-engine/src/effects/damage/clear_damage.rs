@@ -48,6 +48,22 @@ impl ClearDamageEffect {
     }
 }
 
+crate::effect_defaults!(ClearDamageEffect => ClearDamageEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for ClearDamageEffect {
+    fn supports_additional_target_role(&self, spec: &ChooseSpec) -> bool { self.target == *spec }
+
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        Some(&self.target)
+    }
+
+    fn target_description(&self) -> &'static str {
+        "creature to clear damage from"
+    }
+}
+
 impl EffectExecutor for ClearDamageEffect {
     fn execute(
         &self,
@@ -61,16 +77,6 @@ impl EffectExecutor for ClearDamageEffect {
         let mut outcomes = Vec::new();
         for target in targets { outcomes.push(super::remove_marked_damage(game, ctx, target, None)?); }
         Ok(EffectOutcome::aggregate_with_primary_result(EffectOutcome::resolved(), outcomes))
-    }
-
-    fn supports_additional_target_role(&self, spec: &ChooseSpec) -> bool { self.target == *spec }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.target)
-    }
-
-    fn target_description(&self) -> &'static str {
-        "creature to clear damage from"
     }
 }
 

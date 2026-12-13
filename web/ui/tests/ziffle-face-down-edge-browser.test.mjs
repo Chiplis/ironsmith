@@ -93,6 +93,15 @@ for (const cardName of ['Den Protector', 'Rattleclaw Mystic']) {
             ...object, faceDown: audit.objects.find(card => card.id === object.id)?.faceDown ?? false,
           })) };
         };
+        const inspectedStack = async session => {
+          const ui = await session.call('uiState');
+          const spell = ui.stack_objects.find(card => card.face_down || card.name === 'Face-down creature');
+          return {
+            publicName: spell?.name,
+            faces: ui.players.flatMap(player => player.persistent_look_cards)
+              .filter(card => card.id === spell?.inspect_object_id).map(card => card.name),
+          };
+        };
         let state = await setupCall('startMatch', { playerNames: ['Alice', 'Bob'], startingLife: 20, seed: 1,
           format: 'normal', startingPlayer: 1, openingHandSize: 0, decks: [[], []], publicDecklists: [deck, deck],
           hiddenDeckManifests: manifests.map((manifest, seat) => buildZiffleRuntimeManifest(manifest, { ...ceremony, owner: seat })) });
@@ -176,6 +185,8 @@ for (const cardName of ['Den Protector', 'Rattleclaw Mystic']) {
         const action = state.decision?.actions?.find(item => item.action_ref?.kind === 'cast_spell' && Number(item.object_id) === spell.id && item.action_ref.casting_method?.kind === 'face_down');
         if (!action) throw new Error(`Card not playable: ${JSON.stringify(state.decision)}`);
         await dispatchBoth({ type: 'priority_action', action_ref: action.action_ref, object_id: spell.id });
+        const announced = await Promise.all([owner, peer].map(inspectedStack));
+        let paid;
         let after;
         for (let index = 0; index < 12; index++) {
           after = await readFixture(owner);
@@ -186,6 +197,7 @@ for (const cardName of ['Den Protector', 'Rattleclaw Mystic']) {
             await dispatchBoth({ type: 'select_targets', targets: [{ kind: 'object', object: creature.id }] });
           } else if (decision?.kind === 'mana_payment') {
             await dispatchBoth({ type: 'mana_payment', response: { action: 'confirm', plan_id: decision.plan_id, request_hash: decision.request_hash } });
+            paid = await Promise.all([owner, peer].map(inspectedStack));
           } else if (decision?.kind === 'priority') {
             const pass = decision.actions.find(item => item.action_ref?.kind === 'pass_priority');
             if (!pass) throw new Error('No pass action');
@@ -218,7 +230,7 @@ for (const cardName of ['Den Protector', 'Rattleclaw Mystic']) {
         }
         after = await readFixture(owner);
         const peerAfter = await readFixture(peer);
-        return { cardName, trace, facedownObject, facedownPeerObject: facedownPeer.objects.find(object => object.stableId === spell.stableId), beforeSpell: spell, beforeCreature: creature,
+        return { cardName, trace, announced, paid, facedownObject, facedownPeerObject: facedownPeer.objects.find(object => object.stableId === spell.stableId), beforeSpell: spell, beforeCreature: creature,
           peerBeforeSpell: peerBefore.objects.find(object => object.stableId === spell.stableId),
           firstSpell: firstResolution.objects.find(object => object.stableId === spell.stableId),
           firstCreature: firstResolution.objects.find(object => object.stableId === creature.stableId),
@@ -237,12 +249,21 @@ for (const cardName of ['Den Protector', 'Rattleclaw Mystic']) {
     assert.equal(result.facedownObject.faceDown, true);
     assert.equal(result.facedownPeerObject.faceDown, true);
     assert.equal(result.facedownPeerObject.originalCardName ?? null, null, 'face-down identity stays private until turned up');
+    const stackViews = [
+      { publicName: 'Face-down creature', faces: [cardName] },
+      { publicName: 'Face-down creature', faces: [] },
+    ];
+    assert.deepEqual(result.announced, stackViews);
+    assert.deepEqual(result.paid, stackViews);
     assert.equal(result.afterSpell.zone, 'battlefield');
     assert.equal(result.afterSpell.name, cardName);
     assert.equal(result.afterSpell.faceDown, false);
     assert.deepEqual(result.peerSpell, result.afterSpell);
-    const provenance = ({ objectId, zone, ...identity }) => identity;
+    const provenance = ({ objectId, zone, incarnation, ...identity }) => identity;
     assert.deepEqual(provenance(result.afterSpell.hiddenCard), provenance(result.beforeSpell.hiddenCard));
+    assert.equal(result.facedownObject.hiddenCard.incarnation, result.beforeSpell.hiddenCard.incarnation + 2);
+    assert.equal(result.afterSpell.hiddenCard.incarnation, result.facedownObject.hiddenCard.incarnation,
+      'turning face up preserves the battlefield object');
     t.diagnostic(JSON.stringify({ cardName, commands: result.trace.length, trace: result.trace }));
   });
 }

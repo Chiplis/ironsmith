@@ -89,7 +89,7 @@ fn settle(g: &mut GameState, dm: &mut Choice) {
         if g.stack.is_empty() {
             return;
         }
-        resolve_stack_entry_with(g, dm).unwrap();
+        resolve_stack_entry_with(g, dm).unwrap().expect_complete();
         put_triggers_on_stack_with_dm(g, &mut q, dm).unwrap();
     }
     panic!("unsettled monarch triggers")
@@ -130,7 +130,7 @@ fn lich_entry_becomes_monarch_then_selected_player_chooses_their_sacrifice_once(
             ..Default::default()
         };
         let source = enter(&mut g, &d, &mut dm);
-        assert_eq!(g.monarch, Some(A));
+        assert_eq!(g.monarch(), Some(A));
         assert!(g.object(spare).is_none());
         assert!(g.object(first).is_some());
         assert!(g.object(foreign).is_some());
@@ -159,7 +159,7 @@ fn garland_targets_recorded_new_monarch_and_preserves_latched_control_and_owned_
             ..Default::default()
         };
         let source = enter(&mut g, &d, &mut dm);
-        assert_eq!(g.monarch, Some(B));
+        assert_eq!(g.monarch(), Some(B));
         assert_eq!(g.current_controller(victim), Some(A));
         assert_eq!(g.current_controller(foreign), Some(C));
         assert_eq!(g.calculated_characteristics(victim).unwrap().power, Some(4));

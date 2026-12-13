@@ -113,6 +113,10 @@ mod native_recipe_reference_tests {
         assert_ne!(effects[0].downcast_ref::<WithIdEffect>().unwrap().id,EffectId(0));
     }
     #[derive(Debug,Clone)]struct Opaque;
+    crate::effect_defaults!(Opaque => Native;
+        EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+    );
+
     impl crate::effects::EffectExecutor for Opaque {
         fn execute(&self,_:&mut GameState,_:&mut crate::effects::ExecutionContext)->Result<crate::effect::EffectOutcome,crate::effects::ExecutionError> {
             Ok(crate::effect::EffectOutcome::count(0))

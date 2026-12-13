@@ -10,6 +10,10 @@ use crate::target::ChooseSpec;
 
 pub type PlayWithHandRevealedEffect = ironsmith_core::PlayWithHandRevealedEffect;
 
+crate::effect_defaults!(PlayWithHandRevealedEffect => PlayWithHandRevealedEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for PlayWithHandRevealedEffect {
     fn execute(
         &self,

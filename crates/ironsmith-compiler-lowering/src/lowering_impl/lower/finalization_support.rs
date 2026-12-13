@@ -108,7 +108,6 @@ pub(super) fn runtime_effects_to_costs(
 ) -> Result<Vec<crate::costs::Cost>, CardTextError> {
     effects
         .into_iter()
-        .filter(|effect| !crate::costs::is_tagged_type_marker_effect(effect))
         .map(|effect| {
             crate::costs::payment_effect_to_cost(effect).map_err(CardTextError::ParseError)
         })
@@ -1458,7 +1457,7 @@ fn hoist_optional_target_declaration(program: &mut crate::resolution::Resolution
                 continue;
             };
             // Referenced by an instruction after the May?
-            let needle = format!("TagKey({:?})", tag.as_str());
+            use ironsmith_core::tag::TagKeyWalk as _;
             let referenced_later = program
                 .segments
                 .iter()
@@ -1473,7 +1472,7 @@ fn hoist_optional_target_declaration(program: &mut crate::resolution::Resolution
                         })
                         .map(|(_, effect)| effect)
                 })
-                .any(|later| format!("{later:?}").contains(&needle));
+                .any(|later| later.contains_tag_key(tag.as_str()));
             if !referenced_later {
                 index += 1;
                 continue;

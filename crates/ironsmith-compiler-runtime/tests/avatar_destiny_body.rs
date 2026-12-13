@@ -106,7 +106,7 @@ fn avatar_death_uses_host_lki_and_exact_mill_results_after_the_auras_owner_retur
         game.refresh_continuous_state().unwrap();
         assert_eq!(game.current_power(returned_host), Some(2));
         let mut dm = MillChoice { pick, expected: choice_stable, unrelated: old_stables, saw_choice: false };
-        while !game.stack_is_empty() { resolve_stack_entry_with(&mut game, &mut dm).unwrap(); }
+        while !game.stack_is_empty() { resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete(); }
         assert!(dm.saw_choice);
         assert_eq!(game.player(A).unwrap().library.len(), 2, "use the dying creature's four-power LKI");
         let aura_now = game.find_object_by_stable_id(aura_stable).unwrap();
@@ -164,7 +164,7 @@ fn avatar_returns_itself_when_the_mill_contains_no_creature_cards() {
         check_and_apply_sbas(&mut game, &mut queue).unwrap();
         put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut SelectFirstDecisionMaker).unwrap();
         assert_eq!(game.stack.len(), 1);
-        while !game.stack_is_empty() { resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap(); }
+        while !game.stack_is_empty() { resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete(); }
         assert_eq!(game.player(A).unwrap().library.len(), 1);
         let returned = game.find_object_by_stable_id(stable).unwrap();
         assert!(game.player(A).unwrap().hand.contains(&returned));
@@ -231,6 +231,10 @@ fn missing_aura_departure_receipt_rolls_back_the_full_trigger_including_its_prio
 
 #[derive(Debug, Clone)]
 struct ChangeMilledSuccessor { face_down: bool, move_again: bool }
+ironsmith::effect_defaults!(ChangeMilledSuccessor => Native;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for ChangeMilledSuccessor {
     fn execute(&self, game: &mut GameState, ctx: &mut EffectContext) -> Result<ironsmith::effect::EffectOutcome, ironsmith::effects::ExecutionError> {
         let ids = ironsmith::effects::helpers::resolve_objects_from_spec(game, &ChooseSpec::tagged("it"), ctx)?;
@@ -295,7 +299,7 @@ fn avatar_mill_finds_original_public_results_but_not_hidden_qualities_or_later_i
             ReplacementAction::ChangeDestination(if mode == 1 { Zone::Hand } else { Zone::Exile }),
         ));
         let mut dm = MillChoice { pick: true, expected: stable, unrelated: vec![], saw_choice: false };
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert!(game.stack.is_empty());
         assert_eq!(dm.saw_choice, mode == 0, "mode {mode}: only the face-up original public successor is a creature card");
         let current = game.find_object_by_stable_id(stable).unwrap();

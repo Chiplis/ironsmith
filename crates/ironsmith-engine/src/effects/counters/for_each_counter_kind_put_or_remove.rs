@@ -133,6 +133,10 @@ impl ForEachCounterKindPutOrRemoveEffect {
     }
 }
 
+crate::effect_defaults!(ForEachCounterKindPutOrRemoveEffect => ForEachCounterKindPutOrRemoveEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for ForEachCounterKindPutOrRemoveEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(

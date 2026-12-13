@@ -63,7 +63,7 @@ fn stack_triggers(game: &mut GameState, entries: &[TriggeredAbilityEntry]) {
 fn resolve_top(game: &mut GameState) {
     let before = game.stack.len();
     let mut dm = ironsmith::decision::SelectFirstDecisionMaker;
-    resolve_stack_entry_with(game, &mut dm).unwrap();
+    resolve_stack_entry_with(game, &mut dm).unwrap().expect_complete();
     assert_eq!(game.stack.len(), before - 1);
 }
 

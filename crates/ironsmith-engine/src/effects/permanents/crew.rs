@@ -314,11 +314,24 @@ fn contributor_value(effect: &CrewCostEffect, game: &GameState, id: ObjectId) ->
     }
 }
 
-impl EffectExecutor for CrewCostEffect {
+crate::effect_defaults!(CrewCostEffect => CrewCostEffect;
+    EffectStructure, TargetingCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::CostCapability for CrewCostEffect {
     fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
         Some(self)
     }
 
+    fn cost_description(&self) -> Option<String> {
+        Some(format!(
+            "Tap any number of untapped creatures you control with total power {} or more",
+            self.required_power
+        ))
+    }
+}
+
+impl EffectExecutor for CrewCostEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -455,13 +468,6 @@ impl EffectExecutor for CrewCostEffect {
                 ))
             },
         )
-    }
-
-    fn cost_description(&self) -> Option<String> {
-        Some(format!(
-            "Tap any number of untapped creatures you control with total power {} or more",
-            self.required_power
-        ))
     }
 }
 

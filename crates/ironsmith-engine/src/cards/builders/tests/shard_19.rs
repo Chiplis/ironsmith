@@ -2453,7 +2453,7 @@ pub(super) fn olivias_midnight_ambush_runtime_applies_correct_day_night_branch()
     let resolve_with_night = |is_night: bool| {
         let mut game =
             crate::game_state::GameState::new(vec!["Alice".to_string(), "Bob".to_string()], 20);
-        game.is_night = is_night;
+        game.set_daytime(!is_night);
         let alice = PlayerId::from_index(0);
         let bob = PlayerId::from_index(1);
         let spell_source = game.create_object_from_definition(&def, alice, Zone::Stack);

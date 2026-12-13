@@ -313,28 +313,39 @@ impl SacrificeEffect {
     }
 }
 
-impl EffectExecutor for SacrificePlayerEffect {
+crate::effect_defaults!(SacrificePlayerEffect => SacrificePlayerEffect;
+    EffectStructure, ManaProductionCapability
+);
+
+impl crate::effects::TargetingCapability for SacrificePlayerEffect {
+    fn decision_related_object_specs(&self) -> Vec<ChooseSpec> {
+        vec![ChooseSpec::All(self.filter.clone())]
+    }
+}
+
+impl crate::effects::CostCapability for SacrificePlayerEffect {
     fn cost_choice_bindings(&self) -> crate::effects::CostChoiceBindings {
         // Binding metadata describes consumed selections independently of the
         // actor spelling. Payment validation checks the resolved payer.
         crate::effects::CostChoiceBindings::from_filter(&self.filter)
     }
-
-    fn result_action(&self) -> Option<crate::effect::PriorEffectAction> {
-        Some(crate::effect::PriorEffectAction::Sacrificed)
-    }
-    fn result_action_chosen_permanents(&self) -> Option<crate::effects::ChosenPermanents<'_>> {
-        Some(crate::effects::ChosenPermanents {
-            chooser: &self.player,
-            each: false,
-            filter: &self.filter,
-            count: &self.count,
-        })
-    }
     fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
         Some(self)
     }
 
+    fn references_cost_x(&self) -> bool {
+        self.count == Value::X
+    }
+
+    fn max_cost_x(&self, game: &GameState, source: ObjectId, controller: PlayerId) -> Option<u32> {
+        if !self.references_cost_x() {
+            return None;
+        }
+        max_sacrifice_cost_x(game, source, controller, &self.filter, &self.player)
+    }
+}
+
+impl crate::effects::PreparedActionCapability for SacrificePlayerEffect {
     fn supports_simultaneous_player_action(&self) -> bool {
         true
     }
@@ -348,22 +359,23 @@ impl EffectExecutor for SacrificePlayerEffect {
             SacrificeEffect::player(self.filter.clone(), self.count.clone(), self.player.clone());
         Ok(Box::new(effect.prepare_proposal(game, ctx)?))
     }
+}
 
-    fn decision_related_object_specs(&self) -> Vec<ChooseSpec> {
-        vec![ChooseSpec::All(self.filter.clone())]
+impl crate::effects::EffectForecast for SacrificePlayerEffect {
+    fn result_action(&self) -> Option<crate::effect::PriorEffectAction> {
+        Some(crate::effect::PriorEffectAction::Sacrificed)
     }
-
-    fn references_cost_x(&self) -> bool {
-        self.count == Value::X
+    fn result_action_chosen_permanents(&self) -> Option<crate::effects::ChosenPermanents<'_>> {
+        Some(crate::effects::ChosenPermanents {
+            chooser: &self.player,
+            each: false,
+            filter: &self.filter,
+            count: &self.count,
+        })
     }
+}
 
-    fn max_cost_x(&self, game: &GameState, source: ObjectId, controller: PlayerId) -> Option<u32> {
-        if !self.references_cost_x() {
-            return None;
-        }
-        max_sacrifice_cost_x(game, source, controller, &self.filter, &self.player)
-    }
-
+impl EffectExecutor for SacrificePlayerEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -434,42 +446,24 @@ impl CostExecutableEffect for SacrificePlayerEffect {
     }
 }
 
-impl EffectExecutor for SacrificeEffect {
+crate::effect_defaults!(SacrificeEffect => SacrificeEffect;
+    EffectStructure, ManaProductionCapability
+);
+
+impl crate::effects::TargetingCapability for SacrificeEffect {
+    fn decision_related_object_specs(&self) -> Vec<ChooseSpec> {
+        vec![ChooseSpec::All(self.filter.clone())]
+    }
+}
+
+impl crate::effects::CostCapability for SacrificeEffect {
     fn cost_choice_bindings(&self) -> crate::effects::CostChoiceBindings {
         // Binding metadata describes consumed selections independently of the
         // actor spelling. Payment validation checks the resolved payer.
         crate::effects::CostChoiceBindings::from_filter(&self.filter)
     }
-
-    fn result_action(&self) -> Option<crate::effect::PriorEffectAction> {
-        Some(crate::effect::PriorEffectAction::Sacrificed)
-    }
-    fn result_action_chosen_permanents(&self) -> Option<crate::effects::ChosenPermanents<'_>> {
-        Some(crate::effects::ChosenPermanents {
-            chooser: &self.player,
-            each: false,
-            filter: &self.filter,
-            count: &self.count,
-        })
-    }
     fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
         Some(self)
-    }
-
-    fn supports_simultaneous_player_action(&self) -> bool {
-        true
-    }
-
-    fn prepare_simultaneous_player_action(
-        &self,
-        game: &GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<Box<dyn crate::effects::SimultaneousEffectProposal>, ExecutionError> {
-        Ok(Box::new(self.prepare_proposal(game, ctx)?))
-    }
-
-    fn decision_related_object_specs(&self) -> Vec<ChooseSpec> {
-        vec![ChooseSpec::All(self.filter.clone())]
     }
 
     fn references_cost_x(&self) -> bool {
@@ -483,6 +477,89 @@ impl EffectExecutor for SacrificeEffect {
         max_sacrifice_cost_x(game, source, controller, &self.filter, &self.player)
     }
 
+    fn cost_description(&self) -> Option<String> {
+        self.cost_description_parts().map(|parts| parts.text())
+    }
+
+    fn cost_description_parts(&self) -> Option<crate::effects::CostDescriptionParts> {
+        use crate::effects::{CostDescriptionParts, CostVerb};
+        let count = match self.count {
+            crate::effect::Value::Fixed(count) if count > 0 => count,
+            _ => return None,
+        };
+        if self.player != PlayerFilter::You {
+            return None;
+        }
+        let mut display_filter = self.filter.clone();
+        // A player can sacrifice only a permanent they control. The chooser
+        // constraint remains executable, but repeating it in a cost invents
+        // an unauthored "you control" qualifier for ordinary sacrifice costs.
+        if display_filter.controller == Some(PlayerFilter::You) {
+            display_filter.controller = None;
+        }
+        let description = display_filter.description();
+        Some(CostDescriptionParts::new(CostVerb::Sacrifice, if count == 1 {
+            if description.starts_with("a ")
+                || description.starts_with("an ")
+                || description.starts_with("another ")
+                || description.starts_with("target ")
+                || description.starts_with("this ")
+            {
+                description
+            } else {
+                let article = if description.starts_with(['a', 'e', 'i', 'o', 'u']) {
+                    "an"
+                } else {
+                    "a"
+                };
+                format!("{article} {description}")
+            }
+        } else if ironsmith_core::semantic_audit::semantic_audit_active()
+            && !description.contains(' ')
+            && (2..=10).contains(&count)
+        {
+            // "Sacrifice two permanents" (Ulamog, the Defiler's ward cost).
+            let word = ["two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"]
+                [(count - 2) as usize];
+            format!(
+                "{word} {}",
+                crate::runtime_display::pluralize_noun_phrase_for_trigger(&description)
+            )
+        } else {
+            format!("{} {}", count, description)
+        }))
+    }
+}
+
+impl crate::effects::PreparedActionCapability for SacrificeEffect {
+    fn supports_simultaneous_player_action(&self) -> bool {
+        true
+    }
+
+    fn prepare_simultaneous_player_action(
+        &self,
+        game: &GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<Box<dyn crate::effects::SimultaneousEffectProposal>, ExecutionError> {
+        Ok(Box::new(self.prepare_proposal(game, ctx)?))
+    }
+}
+
+impl crate::effects::EffectForecast for SacrificeEffect {
+    fn result_action(&self) -> Option<crate::effect::PriorEffectAction> {
+        Some(crate::effect::PriorEffectAction::Sacrificed)
+    }
+    fn result_action_chosen_permanents(&self) -> Option<crate::effects::ChosenPermanents<'_>> {
+        Some(crate::effects::ChosenPermanents {
+            chooser: &self.player,
+            each: false,
+            filter: &self.filter,
+            count: &self.count,
+        })
+    }
+}
+
+impl EffectExecutor for SacrificeEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -560,54 +637,6 @@ impl EffectExecutor for SacrificeEffect {
                 Ok(outputs)
             },
         )
-    }
-
-    fn cost_description(&self) -> Option<String> {
-        let count = match self.count {
-            crate::effect::Value::Fixed(count) if count > 0 => count,
-            _ => return None,
-        };
-        if self.player != PlayerFilter::You {
-            return None;
-        }
-        let mut display_filter = self.filter.clone();
-        // A player can sacrifice only a permanent they control. The chooser
-        // constraint remains executable, but repeating it in a cost invents
-        // an unauthored "you control" qualifier for ordinary sacrifice costs.
-        if display_filter.controller == Some(PlayerFilter::You) {
-            display_filter.controller = None;
-        }
-        let description = display_filter.description();
-        Some(if count == 1 {
-            if description.starts_with("a ")
-                || description.starts_with("an ")
-                || description.starts_with("another ")
-                || description.starts_with("target ")
-                || description.starts_with("this ")
-            {
-                format!("Sacrifice {description}")
-            } else {
-                let article = if description.starts_with(['a', 'e', 'i', 'o', 'u']) {
-                    "an"
-                } else {
-                    "a"
-                };
-                format!("Sacrifice {article} {description}")
-            }
-        } else if ironsmith_core::semantic_audit::semantic_audit_active()
-            && !description.contains(' ')
-            && (2..=10).contains(&count)
-        {
-            // "Sacrifice two permanents" (Ulamog, the Defiler's ward cost).
-            let word = ["two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"]
-                [(count - 2) as usize];
-            format!(
-                "Sacrifice {word} {}",
-                crate::runtime_display::pluralize_noun_phrase_for_trigger(&description)
-            )
-        } else {
-            format!("Sacrifice {} {}", count, description)
-        })
     }
 }
 
@@ -1304,7 +1333,17 @@ impl EachPlayerSacrificesEffect {
     }
 }
 
-impl EffectExecutor for EachPlayerSacrificesEffect {
+crate::effect_defaults!(EachPlayerSacrificesEffect => EachPlayerSacrificesEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability
+);
+
+impl crate::effects::TargetingCapability for EachPlayerSacrificesEffect {
+    fn decision_related_object_specs(&self) -> Vec<ChooseSpec> {
+        vec![ChooseSpec::All(self.filter.clone())]
+    }
+}
+
+impl crate::effects::EffectForecast for EachPlayerSacrificesEffect {
     fn result_action(&self) -> Option<crate::effect::PriorEffectAction> {
         Some(crate::effect::PriorEffectAction::Sacrificed)
     }
@@ -1316,10 +1355,9 @@ impl EffectExecutor for EachPlayerSacrificesEffect {
             count: &self.count,
         })
     }
-    fn decision_related_object_specs(&self) -> Vec<ChooseSpec> {
-        vec![ChooseSpec::All(self.filter.clone())]
-    }
+}
 
+impl EffectExecutor for EachPlayerSacrificesEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -1407,21 +1445,67 @@ fn sacrifice_reference_names_whole_set(spec: &ChooseSpec) -> bool {
     }
 }
 
-impl EffectExecutor for SacrificeTargetEffect {
+crate::effect_defaults!(SacrificeTargetEffect => SacrificeTargetEffect;
+    EffectStructure, PreparedActionCapability, ManaProductionCapability
+);
+
+impl crate::effects::TargetingCapability for SacrificeTargetEffect {
     fn supports_additional_target_role(&self, spec: &ChooseSpec) -> bool {
         self.player.is_none() && self.target == *spec
     }
 
+    // "Target creature's controller sacrifices it": the targeted object is
+    // announced as the spell's target (CR 601.2c) like any other targeted
+    // instruction, so the tag bound by the sacrifice exists at resolution.
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        self.target.is_target().then_some(&self.target)
+    }
+
+    fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
+        self.target.is_target().then(|| self.target.count())
+    }
+
+    fn target_description(&self) -> &'static str {
+        "permanent to sacrifice"
+    }
+}
+
+impl crate::effects::CostCapability for SacrificeTargetEffect {
+    fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
+        Some(self)
+    }
+
+    fn is_sacrifice_source_cost(&self) -> bool {
+        matches!(self.target.unhinted(), ChooseSpec::Source)
+    }
+
+    fn cost_description(&self) -> Option<String> {
+        self.cost_description_parts().map(|parts| parts.text())
+    }
+
+    fn cost_description_parts(&self) -> Option<crate::effects::CostDescriptionParts> {
+        use crate::effects::{CostDescriptionParts, CostVerb};
+        matches!(self.target.unhinted(), ChooseSpec::Source).then(|| {
+            let subject = self
+                .target
+                .source_reference_surface()
+                .map(crate::target::SourceReferenceSurface::display_text)
+                .unwrap_or_else(|| "this source".to_string());
+            CostDescriptionParts::new(CostVerb::Sacrifice, subject)
+        })
+    }
+}
+
+impl crate::effects::EffectForecast for SacrificeTargetEffect {
     fn result_action(&self) -> Option<crate::effect::PriorEffectAction> {
         Some(crate::effect::PriorEffectAction::Sacrificed)
     }
     fn result_action_object_spec(&self) -> Option<&ChooseSpec> {
         Some(&self.target)
     }
-    fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
-        Some(self)
-    }
+}
 
+impl EffectExecutor for SacrificeTargetEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -1518,36 +1602,6 @@ impl EffectExecutor for SacrificeTargetEffect {
             },
         )
     }
-
-    // "Target creature's controller sacrifices it": the targeted object is
-    // announced as the spell's target (CR 601.2c) like any other targeted
-    // instruction, so the tag bound by the sacrifice exists at resolution.
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        self.target.is_target().then_some(&self.target)
-    }
-
-    fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
-        self.target.is_target().then(|| self.target.count())
-    }
-
-    fn target_description(&self) -> &'static str {
-        "permanent to sacrifice"
-    }
-
-    fn is_sacrifice_source_cost(&self) -> bool {
-        matches!(self.target.unhinted(), ChooseSpec::Source)
-    }
-
-    fn cost_description(&self) -> Option<String> {
-        matches!(self.target.unhinted(), ChooseSpec::Source).then(|| {
-            let subject = self
-                .target
-                .source_reference_surface()
-                .map(crate::target::SourceReferenceSurface::display_text)
-                .unwrap_or_else(|| "this source".to_string());
-            format!("Sacrifice {subject}")
-        })
-    }
 }
 
 impl CostExecutableEffect for SacrificeTargetEffect {
@@ -1600,6 +1654,7 @@ impl CostExecutableEffect for SacrificeTargetEffect {
 
 #[cfg(test)]
 mod tests {
+    use crate::effects::CostCapability as _;
     use super::*;
     use crate::ability::Ability;
     use crate::card::{CardBuilder, PowerToughness};

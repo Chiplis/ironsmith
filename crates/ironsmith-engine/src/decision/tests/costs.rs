@@ -2183,7 +2183,7 @@ fn this_spell_cost_reduction_is_night_condition() {
     let effective = calculate_effective_mana_cost(&game, alice, spell_obj, base_cost);
     assert_eq!(effective.to_oracle(), "{4}{R}");
 
-    game.is_night = true;
+    game.set_daytime(false);
     let spell_obj = game.object(spell_id).expect("spell exists");
     let base_cost = spell_obj.mana_cost.as_ref().expect("spell has mana cost");
     let effective = calculate_effective_mana_cost(&game, alice, spell_obj, base_cost);

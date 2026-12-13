@@ -12,6 +12,10 @@ pub struct SkipScheduledEffect {
     pub kind: ScheduledSkipKind,
     pub count: u32,
 }
+crate::effect_defaults!(SkipScheduledEffect => SkipScheduledEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for SkipScheduledEffect {
     fn execute(
         &self,

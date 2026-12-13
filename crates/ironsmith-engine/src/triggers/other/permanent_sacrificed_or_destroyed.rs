@@ -49,6 +49,10 @@ impl TriggerMatcher for PermanentSacrificedTrigger {
         true
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         format!("Whenever {} is sacrificed", passive_subject(&self.filter))
     }
@@ -85,6 +89,10 @@ impl TriggerMatcher for PermanentDestroyedTrigger {
 
     fn looks_back_for_source(&self, event: &TriggerEvent) -> bool {
         event.kind() == EventKind::Destroy
+    }
+
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
     }
 
     fn display(&self) -> String {

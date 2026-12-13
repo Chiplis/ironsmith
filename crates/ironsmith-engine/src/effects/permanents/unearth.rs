@@ -18,12 +18,16 @@ use crate::triggers::Trigger;
 use crate::zone::Zone;
 pub use ironsmith_core::UnearthEffect;
 
+crate::effect_defaults!(UnearthEffect => UnearthEffect;
+    TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 /// Effect that executes the rules text for Unearth.
 ///
 /// "Return this card from your graveyard to the battlefield. It gains haste.
 /// Exile it at the beginning of the next end step or if it would leave the
 /// battlefield."
-impl EffectExecutor for UnearthEffect {
+impl crate::effects::EffectStructure for UnearthEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
         visitor(&Effect::new(MoveToZoneEffect::new(ChooseSpec::Source, Zone::Battlefield, false).under_owner_control()));
         visitor(&Effect::new(ApplyContinuousEffect::with_spec(ChooseSpec::Source,
@@ -32,7 +36,9 @@ impl EffectExecutor for UnearthEffect {
         visitor(&Effect::new(ScheduleDelayedTriggerEffect::new(Trigger::beginning_of_end_step(PlayerFilter::Any),
             vec![Effect::exile(ChooseSpec::Source)], true, vec![], PlayerFilter::You)));
     }
+}
 
+impl EffectExecutor for UnearthEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,

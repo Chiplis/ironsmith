@@ -77,7 +77,7 @@ fn a_spell_on_another_stack_can_target_and_destroy_a_nearby_attacker() {
         }
     }
     g.push_to_stack(StackEntry::new(kill, B).with_targets(vec![Target::Object(attacker)]));
-    ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut SelectFirstDecisionMaker).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
     assert!(g.object(attacker).is_none());
     assert_eq!(g.player(A).unwrap().graveyard.len(), 1);
     assert!(g.object(far).is_some());
@@ -100,7 +100,7 @@ fn removing_an_attacker_leaves_its_blocker_blocking_without_an_opponent() {
             ));
             g.push_to_stack(StackEntry::ability(attacker, A, vec![effect]));
             ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut SelectFirstDecisionMaker)
-                .unwrap();
+                .unwrap().expect_complete();
         }
         let active = g.combat.as_ref().unwrap();
         assert!(is_blocking(active, blocker));
@@ -108,7 +108,7 @@ fn removing_an_attacker_leaves_its_blocker_blocking_without_an_opponent() {
         assert!(is_blocking_alone(&g, blocker));
         g.push_to_stack(StackEntry::new(buff, B).with_targets(vec![Target::Object(blocker)]));
         ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut SelectFirstDecisionMaker)
-            .unwrap();
+            .unwrap().expect_complete();
         assert_eq!(g.calculated_power(blocker), Some(9));
         ironsmith::combat_state::end_combat(g.combat.as_mut().unwrap());
         assert!(!is_blocking(g.combat.as_ref().unwrap(), blocker));
@@ -325,7 +325,7 @@ fn spells_and_abilities_change_the_combat_their_targets_belong_to() {
             .collect();
             g.push_to_stack(entry);
             ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut BlockAttacker(unblocked))
-                .unwrap();
+                .unwrap().expect_complete();
             if matches!(route, "general-jarkeld" | "sorrow-s-path") {
                 let mut events = g
                     .turn_store
@@ -513,7 +513,7 @@ fn sorrows_path_exchanges_a_blocker_whose_attacker_left() {
         StackEntry::ability(path, A, effects)
             .with_targets(vec![Target::Object(left), Target::Object(right)]),
     );
-    ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut SelectFirstDecisionMaker).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
     g.select_grand_melee_turn_marker(1).unwrap();
     let c = g.combat.as_ref().unwrap();
     assert_eq!(ironsmith::combat_state::get_blockers(c, second), [left]);
@@ -556,7 +556,7 @@ fn portal_mage_reselects_the_attacker_on_either_stack() {
                 .with_targets(vec![Target::Object(attacker)]),
         );
         ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut BlockAttacker(attacker))
-            .unwrap();
+            .unwrap().expect_complete();
         g.select_grand_melee_turn_marker(1).unwrap();
         assert_eq!(
             g.combat.as_ref().unwrap().attackers[0].target,
@@ -587,7 +587,7 @@ fn a_sneaked_permanent_enters_its_controllers_combat_on_either_stack() {
                     .unwrap();
             }
             ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut SelectFirstDecisionMaker)
-                .unwrap();
+                .unwrap().expect_complete();
             let entered = g
                 .battlefield
                 .iter()
@@ -745,7 +745,7 @@ fn veteran_bodyguard_uses_the_last_combat_role_of_a_sacrificed_damage_source() {
         g.move_object(fanatic, Zone::Graveyard, EventCause::from_game_rule())
             .unwrap();
         ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut SelectFirstDecisionMaker)
-            .unwrap();
+            .unwrap().expect_complete();
         let redirect = attacking && !blocked;
         assert_eq!(g.player(B).unwrap().life, if redirect { 20 } else { 19 });
         assert_eq!(g.damage_on(bodyguard), u32::from(redirect));
@@ -832,7 +832,7 @@ fn general_jarkeld_can_exchange_blockers_only_across_legal_defenders() {
                 .with_targets(vec![Target::Object(first), Target::Object(second)]),
         );
         ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut SelectFirstDecisionMaker)
-            .unwrap();
+            .unwrap().expect_complete();
         let c = g.combat.as_ref().unwrap();
         assert_eq!(
             ironsmith::combat_state::get_blockers(c, first),

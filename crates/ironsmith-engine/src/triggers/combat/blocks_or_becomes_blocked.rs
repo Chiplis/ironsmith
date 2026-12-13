@@ -196,6 +196,10 @@ impl TriggerMatcher for BlocksOrBecomesBlockedTrigger {
         }
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         if let Some(other_filter) = self.aggregate_other() {
             let mut other = other_filter.clone();

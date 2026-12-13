@@ -146,7 +146,7 @@ fn announce(
     panic!("pending cast did not finish")
 }
 fn resolve(game: &mut GameState, dm: &mut Choices) {
-    resolve_stack_entry_with(game, dm).unwrap();
+    resolve_stack_entry_with(game, dm).unwrap().expect_complete();
 }
 fn named(game: &GameState, zone: Zone, name: &str) -> ObjectId {
     game.objects_in_deterministic_order()

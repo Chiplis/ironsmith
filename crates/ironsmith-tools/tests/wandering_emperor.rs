@@ -161,7 +161,7 @@ fn flash_cast_and_zero_target_loyalty_activation_work_on_opponents_turn() {
     drive_action(&mut game, action);
     assert_eq!(game.player(alice).unwrap().mana_pool.total(), 0);
     ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker)
-        .unwrap();
+        .unwrap().expect_complete();
     let source = game.find_object_by_stable_id(identity).unwrap();
     assert_eq!(game.object(source).unwrap().zone, Zone::Battlefield);
     assert_eq!(
@@ -184,7 +184,7 @@ fn flash_cast_and_zero_target_loyalty_activation_work_on_opponents_turn() {
     );
     assert!(activations(&game, alice, source).is_empty());
     ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker)
-        .unwrap();
+        .unwrap().expect_complete();
     assert!(activations(&game, alice, source).is_empty());
 }
 
@@ -195,7 +195,7 @@ fn plus_one_adds_counter_and_temporary_first_strike_to_chosen_creature() {
     let action = loyalty_action(&game, alice, source, 0);
     drive_action(&mut game, action);
     ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker)
-        .unwrap();
+        .unwrap().expect_complete();
     assert_eq!(
         game.object(target)
             .unwrap()
@@ -227,7 +227,7 @@ fn minus_one_creates_a_white_samurai_with_vigilance() {
     let action = loyalty_action(&game, alice, source, 1);
     drive_action(&mut game, action);
     ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker)
-        .unwrap();
+        .unwrap().expect_complete();
     let token = game
         .battlefield
         .iter()
@@ -271,7 +271,7 @@ fn minus_two_requires_a_tapped_creature_and_exiles_it_then_gains_life() {
     let action = loyalty_action(&game, alice, source, 2);
     drive_action(&mut game, action);
     ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker)
-        .unwrap();
+        .unwrap().expect_complete();
     let exiled = game.find_object_by_stable_id(identity).unwrap();
     assert_eq!(game.object(exiled).unwrap().zone, Zone::Exile);
     assert_eq!(game.player(alice).unwrap().life, 22);
@@ -293,7 +293,7 @@ fn exile_ability_fizzles_if_target_untaps_before_resolution() {
     drive_action(&mut game, action);
     game.untap(target);
     ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker)
-        .unwrap();
+        .unwrap().expect_complete();
     assert_eq!(game.object(target).unwrap().zone, Zone::Battlefield);
     assert_eq!(
         game.player(alice).unwrap().life,

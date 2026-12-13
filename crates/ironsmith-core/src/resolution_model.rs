@@ -22,11 +22,11 @@ pub struct LinkedExilePair {
 
 /// The two abilities of one authored champion occurrence (CR 702.72).
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk, Hash)]
 pub enum ChampionRole { Exile(u32), Return(u32) }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Clone, PartialEq, TagKeyWalk)]
+#[derive(Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct ResolutionProgram<E> {
     pub segments: Vec<ResolutionSegment<E>>,
     /// A non-resolving instruction of this activated/triggered ability.
@@ -97,7 +97,7 @@ pub struct ResolutionProgram<E> {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Default, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, Default, PartialEq, TagKeyWalk, Hash)]
 pub struct ResolutionSegment<E> {
     /// Source-ability designations survive composition and spell copies.
     #[cfg_attr(feature = "serde", serde(default, skip_serializing_if = "Vec::is_empty"))]
@@ -111,7 +111,7 @@ pub struct ResolutionSegment<E> {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct SelfReplacementBranch<E> {
     pub condition: Condition,
     pub replacement_effects: Vec<E>,

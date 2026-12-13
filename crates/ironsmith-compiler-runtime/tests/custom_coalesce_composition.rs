@@ -37,7 +37,7 @@ fn selected_price_runs_spell_then_enters_as_horror_and_restores_physical_card_on
  for kindred in [false,true]{for definition in definitions(kindred,"You gain 1 life."){
   let(mut game,source)=setup(&definition,Zone::Graveyard);mana(&mut game,1);assert!(!compute_legal_actions(&game,A).unwrap().iter().any(|action|matches!(action,LegalAction::CastSpell{spell_id,..}if *spell_id==source)),"complete graveyard cost required");mana(&mut game,1);cast(&mut game,source);assert_eq!(game.player(A).unwrap().mana_pool.total(),0);
   let stack=game.stack[0].object_id;let stable=game.object(stack).unwrap().stable_id;assert!(game.object(stack).unwrap().card_types.contains(&ironsmith::CardType::Sorcery));assert_eq!(game.player(A).unwrap().life,20);
-  ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();assert_eq!(game.player(A).unwrap().life,21);
+  ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();assert_eq!(game.player(A).unwrap().life,21);
   let permanent=game.find_object_by_stable_id(stable).unwrap();assert_eq!(game.object(permanent).unwrap().zone,Zone::Battlefield);assert_eq!(game.object(permanent).unwrap().kind,ironsmith::object::ObjectKind::Card);assert_eq!(game.current_power(permanent),Some(7));assert_eq!(game.current_toughness(permanent),Some(8));
   assert_eq!(game.object(permanent).unwrap().card_types.as_slice(),&[ironsmith::CardType::Creature]);assert!(game.object(permanent).unwrap().subtypes.contains(&ironsmith::Subtype::Horror));assert_eq!(game.object(permanent).unwrap().subtypes.contains(&ironsmith::Subtype::Elf),kindred);
   for destination in [Zone::Hand,Zone::Graveyard,Zone::Library,Zone::Exile]{let mut departed=game.clone();let exile=move_to(&mut departed,permanent,destination);let object=departed.object(exile).unwrap();assert_eq!(object.zone,Zone::Exile);assert!(object.card_types.contains(&ironsmith::CardType::Sorcery));assert!(!object.card_types.contains(&ironsmith::CardType::Creature));let hand=move_to(&mut departed,exile,Zone::Hand);let grave=move_to(&mut departed,hand,Zone::Graveyard);assert_eq!(departed.object(grave).unwrap().zone,Zone::Graveyard);}
@@ -46,21 +46,21 @@ fn selected_price_runs_spell_then_enters_as_horror_and_restores_physical_card_on
 #[test]
 fn normal_cast_remains_a_spell_and_countered_selected_spell_never_enters(){
  for definition in definitions(false,"You gain 1 life."){
-  let(mut normal,source)=setup(&definition,Zone::Hand);mana(&mut normal,1);cast(&mut normal,source);let stable=normal.object(normal.stack[0].object_id).unwrap().stable_id;ironsmith::game_loop::resolve_stack_entry_with(&mut normal,&mut SelectFirstDecisionMaker).unwrap();assert_eq!(normal.object(normal.find_object_by_stable_id(stable).unwrap()).unwrap().zone,Zone::Graveyard);assert!(normal.battlefield.is_empty());assert_eq!(normal.player(A).unwrap().life,21);
+  let(mut normal,source)=setup(&definition,Zone::Hand);mana(&mut normal,1);cast(&mut normal,source);let stable=normal.object(normal.stack[0].object_id).unwrap().stable_id;ironsmith::game_loop::resolve_stack_entry_with(&mut normal,&mut SelectFirstDecisionMaker).unwrap().expect_complete();assert_eq!(normal.object(normal.find_object_by_stable_id(stable).unwrap()).unwrap().zone,Zone::Graveyard);assert!(normal.battlefield.is_empty());assert_eq!(normal.player(A).unwrap().life,21);
   let(mut game,source)=setup(&definition,Zone::Graveyard);mana(&mut game,2);cast(&mut game,source);let stack=game.stack[0].object_id;let stable=game.object(stack).unwrap().stable_id;execute_effect(&mut game,&Effect::new(ironsmith::effects::CounterEffect::new(ChooseSpec::SpecificObject(stack))),&mut EffectContext::new_default(stack,A)).unwrap();assert_eq!(game.object(game.find_object_by_stable_id(stable).unwrap()).unwrap().zone,Zone::Exile);assert!(game.battlefield.is_empty());assert_eq!(game.player(A).unwrap().life,20);
  }
 }
 #[test]
 fn all_illegal_targets_prevent_entry_and_copies_resolve_effects_without_becoming_tokens(){
  for definition in definitions(false,"Destroy target creature."){
-  let(mut game,source)=setup(&definition,Zone::Graveyard);let body=ironsmith_compiler_runtime::compile_to_runtime_definition("Only target","Type: Creature\nPower/Toughness: 2/2",false).unwrap();let target=game.create_object_from_definition(&body,A,Zone::Battlefield);mana(&mut game,2);cast(&mut game,source);let stable=game.object(game.stack[0].object_id).unwrap().stable_id;move_to(&mut game,target,Zone::Exile);ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();assert_eq!(game.object(game.find_object_by_stable_id(stable).unwrap()).unwrap().zone,Zone::Exile);assert!(game.battlefield.is_empty());
+  let(mut game,source)=setup(&definition,Zone::Graveyard);let body=ironsmith_compiler_runtime::compile_to_runtime_definition("Only target","Type: Creature\nPower/Toughness: 2/2",false).unwrap();let target=game.create_object_from_definition(&body,A,Zone::Battlefield);mana(&mut game,2);cast(&mut game,source);let stable=game.object(game.stack[0].object_id).unwrap().stable_id;move_to(&mut game,target,Zone::Exile);ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();assert_eq!(game.object(game.find_object_by_stable_id(stable).unwrap()).unwrap().zone,Zone::Exile);assert!(game.battlefield.is_empty());
  }
  for definition in definitions(true,"You gain 1 life."){
   let(mut game,source)=setup(&definition,Zone::Graveyard);mana(&mut game,2);cast(&mut game,source);let original=game.stack[0].object_id;
   execute_effect(&mut game,&Effect::new(ironsmith::effects::CopySpellEffect::single(ChooseSpec::SpecificObject(original))),&mut EffectContext::new_default(original,A)).unwrap();assert_eq!(game.stack.len(),2);let copy=game.stack.last().unwrap().object_id;assert_eq!(game.object(copy).unwrap().kind,ironsmith::object::ObjectKind::SpellCopy);
   let mut external=game.clone();execute_effect(&mut external,&Effect::new(ironsmith::effects::MoveToZoneEffect::new(ChooseSpec::SpecificObject(copy),Zone::Battlefield,false)),&mut EffectContext::new_default(copy,A)).unwrap();assert!(external.battlefield.is_empty(),"external effects cannot put the copied spell onto battlefield either");
   let mut changed=game.clone();let new_face=ironsmith_compiler_runtime::compile_to_runtime_definition("Changed copied creature","Type: Creature\nPower/Toughness: 1/1",false).unwrap();changed.object_mut(copy).unwrap().apply_definition_face(&new_face);execute_effect(&mut changed,&Effect::new(ironsmith::effects::MoveToZoneEffect::new(ChooseSpec::SpecificObject(copy),Zone::Battlefield,false)),&mut EffectContext::new_default(copy,A)).unwrap();assert!(changed.battlefield.is_empty(),"copy provenance survives a changed presentation");
-  ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();assert_eq!(game.player(A).unwrap().life,21);assert!(game.battlefield.is_empty(),"copy resolves effects but cannot become token");ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();assert_eq!(game.player(A).unwrap().life,22);assert_eq!(game.battlefield.len(),1);
+  ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();assert_eq!(game.player(A).unwrap().life,21);assert!(game.battlefield.is_empty(),"copy resolves effects but cannot become token");ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();assert_eq!(game.player(A).unwrap().life,22);assert_eq!(game.battlefield.len(),1);
  }
 }
 #[test]
@@ -88,7 +88,7 @@ fn copied_departed_spell_uses_exact_selected_price_lki_and_still_cannot_enter(){
   execute_effect(&mut game,&Effect::new(ironsmith::effects::CounterEffect::new(ChooseSpec::SpecificObject(original))),&mut EffectContext::new_default(original,A)).unwrap();
   let mut context=EffectContext::new_default(original,A).with_casting_method(saved.casting_method.clone());context.source_snapshot=saved.source_snapshot.clone();
   execute_effect(&mut game,&Effect::new(ironsmith::effects::CopySpellEffect::single(ChooseSpec::Source)),&mut context).unwrap();assert_eq!(game.stack.len(),1,"copy uses departed spell's exact LKI");
-  ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();assert_eq!(game.player(A).unwrap().life,21);assert!(game.battlefield.is_empty(),"departed selected-price spell copy cannot become a token");
+  ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();assert_eq!(game.player(A).unwrap().life,21);assert!(game.battlefield.is_empty(),"departed selected-price spell copy cannot become a token");
  }
 }
 
@@ -99,7 +99,7 @@ fn source_possessive_and_mana_spent_value_survive_both_coalesce_routes() {
   game.player_mut(A).unwrap().life = 13;
   mana(&mut game, 2); cast(&mut game, source);
   let stable = game.object(game.stack[0].object_id).unwrap().stable_id;
-  ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+  ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
   let permanent = game.find_object_by_stable_id(stable).unwrap();
   assert_eq!(game.current_power(permanent), Some(13));
   assert_eq!(game.current_toughness(permanent), Some(13));
@@ -107,7 +107,7 @@ fn source_possessive_and_mana_spent_value_survive_both_coalesce_routes() {
  for definition in definitions(false, "Add X mana in any combination of colors, where X is the amount of mana spent to cast this.") {
   let (mut game, source) = setup(&definition, Zone::Graveyard);
   mana(&mut game, 2); cast(&mut game, source);
-  ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+  ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
   assert_eq!(game.battlefield.len(), 1);
   assert_eq!(game.player(A).unwrap().mana_pool.total(), 2);
  }
@@ -130,7 +130,7 @@ fn bare_looked_partition_moves_only_selected_viewed_cards_and_exact_remainder() 
    let viewed: Vec<_> = before.iter().rev().take(3).map(|id| game.object(*id).unwrap().stable_id).collect();
    let outside = ids.iter().find(|id| !viewed.contains(id)).copied().unwrap();
    mana(&mut game,2);cast(&mut game,source);
-   ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();
+   ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();
    let zone_of = |stable| game.object(game.find_object_by_stable_id(stable).unwrap()).unwrap().zone;
    assert_eq!(zone_of(outside),Zone::Library);
    assert_eq!(viewed.iter().filter(|id| zone_of(**id)==selected_zone).count(),1);
@@ -150,7 +150,7 @@ fn conditional_entry_uses_pre_entry_type_and_shields_only_actual_incarnation() {
    let target=game.create_object_from_definition(&target_definition,A,Zone::Hand);
    let stable=game.object(target).unwrap().stable_id;
    mana(&mut game,2);cast(&mut game,source);
-   ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();
+   ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();
    let entered=game.find_object_by_stable_id(stable).unwrap();
    assert_eq!(game.object(entered).unwrap().zone,Zone::Battlefield,
     "conditional described entry route={route} revelation={revelation}; source program: {:?}", definition);
@@ -186,7 +186,7 @@ fn control_loss_prohibition_blocks_acquisition_and_expired_control_reversion_unt
   assert_eq!(game.current_controller(target),Some(A));
   mana(&mut game,2);cast(&mut game,protector);
   let stable=game.object(game.stack[0].object_id).unwrap().stable_id;
-  ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();
+  ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();
   let protector=game.find_object_by_stable_id(stable).unwrap();
   let opposing_source=game.create_object_from_definition(&artifact,B,Zone::Battlefield);
   execute_effect(&mut game,&Effect::new(ironsmith::effects::GainControlEffect::permanent(ChooseSpec::SpecificObject(target))),&mut EffectContext::new_default(opposing_source,B)).unwrap();
@@ -220,7 +220,7 @@ fn chosen_milled_subset_cast_and_hand_remainder_preserve_all_three_choice_outcom
    let milled:Vec<_>=game.player(A).unwrap().library.iter().rev().take(5).map(|id|game.object(*id).unwrap().stable_id).collect();
    let outside=ids.iter().find(|id|!milled.contains(id)).copied().unwrap();
    mana(&mut game,2);cast(&mut game,source);
-   ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut MilledDecisions {choose,cast:cast_one}).unwrap();
+   ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut MilledDecisions {choose,cast:cast_one}).unwrap().expect_complete();
    let zone_of=|stable|game.object(game.find_object_by_stable_id(stable).unwrap()).unwrap().zone;
    let selected=if choose {2}else{0};let cast_count=usize::from(cast_one);
    assert_eq!(milled.iter().filter(|id|zone_of(**id)==Zone::Hand).count(),selected-cast_count);
@@ -240,7 +240,7 @@ fn untap_cap_is_opponent_only_and_ends_with_its_source() {
   let(mut game,source)=setup(&definition,Zone::Graveyard);
   mana(&mut game,2);cast(&mut game,source);
   let stable=game.object(game.stack[0].object_id).unwrap().stable_id;
-  ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();
+  ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();
   let source=game.find_object_by_stable_id(stable).unwrap();
   let artifact=ironsmith_compiler_runtime::compile_to_runtime_definition("Untap cap control","Type: Artifact",false).unwrap();
   let a:Vec<_>=(0..3).map(|_|game.create_object_from_definition(&artifact,A,Zone::Battlefield)).collect();
@@ -267,7 +267,7 @@ fn source_subtype_addition_functions_only_while_the_card_is_a_creature() {
   assert!(!game.current_subtypes(source).unwrap_or_default().contains(&ironsmith::Subtype::Illusion));
   mana(&mut game,2);cast(&mut game,source);
   let stable=game.object(game.stack[0].object_id).unwrap().stable_id;
-  ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();
+  ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();
   let source=game.find_object_by_stable_id(stable).unwrap();
   assert!(game.current_subtypes(source).unwrap_or_default().contains(&ironsmith::Subtype::Illusion));
   let exiled=move_to(&mut game,source,Zone::Exile);
@@ -290,7 +290,7 @@ fn filtered_shuffle_union_preserves_excluded_cards_in_each_players_graveyard() {
    for _ in 0..7 {game.create_object_from_definition(&ordinary,owner,Zone::Library);}
   }
   mana(&mut game,2);cast(&mut game,source);
-  ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();
+  ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();
   for stable in excluded {assert_eq!(game.object(game.find_object_by_stable_id(stable).unwrap()).unwrap().zone,Zone::Graveyard);}
   for stable in included {assert!(matches!(game.object(game.find_object_by_stable_id(stable).unwrap()).unwrap().zone,Zone::Library|Zone::Hand));}
   assert_eq!(game.player(A).unwrap().hand.len(),7);assert_eq!(game.player(B).unwrap().hand.len(),7);

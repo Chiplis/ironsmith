@@ -42,6 +42,10 @@ impl TriggerMatcher for ClassBecomesLevelTrigger {
         Some(vec![EventKind::KeywordAction])
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::When)
+    }
+
     fn display(&self) -> String {
         format!("When this Class becomes level {}", self.level)
     }

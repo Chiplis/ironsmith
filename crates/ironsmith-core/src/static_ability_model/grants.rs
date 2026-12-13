@@ -159,6 +159,35 @@ pub struct AttachedAbilityGrant<T, E, C, Cond, ICond = Condition> {
     /// Enchanted permanent has ward {1}."). Compiled-text surface only.
     #[cfg_attr(feature = "serde", serde(default))]
     pub permanent_subject_surface: bool,
+    /// The two authored parts of a `display` that reads "<subject> has
+    /// <granted>": the attached object as the card names it ("enchanted
+    /// creature") and the granted ability's own wording. Absent when the
+    /// sentence is not that frame. Compiled-text surface only.
+    #[cfg_attr(feature = "serde", serde(default, skip_serializing_if = "Option::is_none"))]
+    pub authored_parts: Option<AttachedGrantAuthoredParts>,
+}
+
+/// See [`AttachedAbilityGrant::authored_parts`].
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, TagKeyWalk)]
+pub struct AttachedGrantAuthoredParts {
+    pub subject: String,
+    pub granted: String,
+    /// The granted ability was authored inside quotation marks, which
+    /// `granted` leaves out.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub quoted: bool,
+}
+
+impl AttachedGrantAuthoredParts {
+    /// The sentence these parts were authored as.
+    pub fn sentence(&self) -> String {
+        if self.quoted {
+            format!("{} has \"{}\"", self.subject, self.granted)
+        } else {
+            format!("{} has {}", self.subject, self.granted)
+        }
+    }
 }
 
 impl<T, E, C, Cond, ICond> AttachedAbilityGrant<T, E, C, Cond, ICond> {
@@ -170,7 +199,12 @@ impl<T, E, C, Cond, ICond> AttachedAbilityGrant<T, E, C, Cond, ICond> {
             condition: None,
             protection_does_not_remove_controlled_attachments: false,
             permanent_subject_surface: false,
+            authored_parts: None,
         }
+    }
+    pub fn with_authored_parts(mut self, parts: Option<AttachedGrantAuthoredParts>) -> Self {
+        self.authored_parts = parts;
+        self
     }
     pub fn with_permanent_subject_surface(mut self, authored: bool) -> Self {
         self.permanent_subject_surface = authored;

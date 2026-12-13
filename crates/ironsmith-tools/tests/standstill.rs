@@ -97,7 +97,7 @@ fn cast_by(caster: PlayerId) -> (Vec<usize>, Zone) {
     ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
     assert_eq!(game.stack.len(), 2, "the spell and Standstill's trigger");
     // Resolve only the trigger (top of the stack).
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     let hands = (0..3)
         .map(|p| game.player(PlayerId::from_index(p)).unwrap().hand.len())
         .collect();

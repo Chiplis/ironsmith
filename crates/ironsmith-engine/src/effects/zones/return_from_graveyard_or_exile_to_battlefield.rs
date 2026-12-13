@@ -31,6 +31,10 @@ fn find_by_stable_id(game: &GameState, owner: PlayerId, stable_id: StableId) -> 
     })
 }
 
+crate::effect_defaults!(ReturnFromGraveyardOrExileToBattlefieldEffect => ReturnFromGraveyardOrExileToBattlefieldEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for ReturnFromGraveyardOrExileToBattlefieldEffect {
     fn execute(
         &self,

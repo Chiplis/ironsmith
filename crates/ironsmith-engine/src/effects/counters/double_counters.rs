@@ -35,6 +35,20 @@ fn player_counter_counts(
         .collect())
 }
 
+crate::effect_defaults!(DoubleCountersEffect => DoubleCountersEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for DoubleCountersEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        Some(&self.target)
+    }
+
+    fn target_description(&self) -> &'static str {
+        "target for doubled counters"
+    }
+}
+
 impl EffectExecutor for DoubleCountersEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
@@ -122,14 +136,6 @@ impl EffectExecutor for DoubleCountersEffect {
                 Ok(outputs)
             },
         )
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.target)
-    }
-
-    fn target_description(&self) -> &'static str {
-        "target for doubled counters"
     }
 }
 

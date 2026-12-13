@@ -6,11 +6,17 @@ use crate::filter::ObjectFilterExt as _;
 use crate::game_state::GameState;
 pub use ironsmith_core::TagOtherBlockParticipantEffect;
 
-impl EffectExecutor for TagOtherBlockParticipantEffect {
+crate::effect_defaults!(TagOtherBlockParticipantEffect => TagOtherBlockParticipantEffect;
+    EffectStructure, TargetingCapability, CostCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::PreparedActionCapability for TagOtherBlockParticipantEffect {
     fn as_resolution_prelude(&self) -> Option<&dyn crate::effects::ResolutionPreludeBinding> {
         Some(self)
     }
+}
 
+impl EffectExecutor for TagOtherBlockParticipantEffect {
     fn execute(
         &self,
         game: &mut GameState,

@@ -5,6 +5,10 @@ use crate::replacement::{ReplacementAction, ReplacementEffect};
 
 pub type RegisterManaReplacementEffect = ironsmith_core::RegisterManaReplacementEffect;
 
+crate::effect_defaults!(RegisterManaReplacementEffect => RegisterManaReplacementEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for RegisterManaReplacementEffect {
     fn execute(
         &self,

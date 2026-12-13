@@ -4,8 +4,15 @@ use crate::effects::{CompletedEffectOutputs,EffectExecutor,ExecutionContext,Exec
 use crate::effect::EffectOutcome;
 use crate::game_state::GameState;
 pub use ironsmith_core::ActivateAbilityWithoutCostsEffect;
-impl EffectExecutor for ActivateAbilityWithoutCostsEffect {
+crate::effect_defaults!(ActivateAbilityWithoutCostsEffect => ActivateAbilityWithoutCostsEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for ActivateAbilityWithoutCostsEffect {
     fn own_preflight_object_specs(&self)->Vec<crate::target::ChooseSpec>{vec![self.source.clone()]}
+}
+
+impl EffectExecutor for ActivateAbilityWithoutCostsEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(&self,game:&mut GameState,ctx:&mut ExecutionContext)->Result<CompletedEffectOutputs,ExecutionError>{
         let objects=match crate::effects::helpers::resolve_objects_for_effect(game,ctx,&self.source){Ok(objects)=>objects,Err(ExecutionError::InvalidTarget)=>Vec::new(),Err(error)=>return Err(error)};

@@ -29,6 +29,10 @@ impl TriggerMatcher for PlayerGivesGiftTrigger {
         ctx.matches_player(&self.player, e.player)
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         let player_text = match &self.player {
             PlayerFilter::You => "you give a gift",

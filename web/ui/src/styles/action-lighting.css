@@ -1,0 +1,117 @@
+/* Step between the first and last frame origins, with no wraparound gap. */
+@keyframes action-light-cycle {
+  from { background-position-y: 0%; }
+  to { background-position-y: 100%; }
+}
+@keyframes hand-rim-row {
+  from { background-position-x: 0%; }
+  to { background-position-x: 100%; }
+}
+
+.hand-rim-light { display: none; }
+
+/* Draw the core and both halos on one unclipped box. Separate strokes on
+   the card and its face can leave a seam when the hand is scaled. */
+[data-action-lighting] .game-card.hand-card.card-action-available:has(> .hand-rim-light) {
+  --glow-rgb: 55, 239, 255;
+  box-shadow: none !important;
+}
+[data-action-lighting] .hand-card:has(> .hand-rim-light) .card-action-border {
+  display: none;
+}
+[data-action-lighting] .hand-card > .hand-rim-light {
+  display: block;
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+  z-index: 21;
+  border-radius: 2px;
+  box-shadow:
+    inset 0 0 0 1px #5aeaff,
+    inset 0 0 3px 1px #21dcffb0,
+    0 0 3px 1px #24eaffc9,
+    0 0 9px 1px #168aff99;
+}
+/* Match the shader's 21px gutter around a 150 x 210 card. */
+[data-action-lighting] .hand-card > .hand-rim-light::before {
+  content: "";
+  position: absolute;
+  inset: -10% -14%;
+  background: url("../assets/lighting/rim.webp") 0 0 / 800% 1200% no-repeat;
+}
+.hand-layout-item:nth-child(even) .hand-rim-light { --light-offset: -1.28s; }
+.hand-layout-item:nth-child(3n) .hand-rim-light { --light-offset: -2.56s; }
+
+/* Shine toward the board from the active seat. The life total is shared by
+   the full and compact HUDs, even when the avatar is only a narrow bar. */
+[data-action-lighting] :is(.battlefield-life.turn-lit, [data-active-turn="true"] .mobile-mtga-hud-life) {
+  isolation: isolate;
+  position: relative;
+  text-shadow: 0 1px 3px #150c08, 0 0 5px #150c08;
+}
+[data-action-lighting] :is(.battlefield-life.turn-lit, [data-active-turn="true"] .mobile-mtga-hud-life)::after {
+  content: "";
+  display: block !important;
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  width: 80px;
+  height: 50px;
+  left: calc(50% - 40px);
+  bottom: calc(50% - 13.5px);
+  background: url("../assets/lighting/turn.webp") top / 100% 4800% no-repeat;
+  --light-period: 3.2s;
+}
+[data-action-lighting] :is([data-opponent-zone] .turn-lit, .mobile-mtga-opponent-hud[data-active-turn="true"] .mobile-mtga-hud-life)::after {
+  transform-origin: 50% 73%;
+  transform: scaleY(-1);
+  filter: hue-rotate(165deg);
+}
+
+/* Only the available local action receives the warm current. The separate
+   label, keyboard hint and priority timer keep their normal hit regions. */
+.action-current { display: none; }
+[data-action-lighting] button.decision-main-button[data-local-action="true"]:enabled:not([aria-disabled="true"]):has(> .action-current) {
+  position: relative;
+  isolation: isolate;
+  overflow: visible !important;
+  --fc-dock-primary: #af370e;
+  --fc-dock-accent: #ffcf74;
+
+  & > .action-current {
+    display: block;
+    position: absolute;
+    pointer-events: none;
+    z-index: -1;
+    inset: -1px;
+    background: #a5310c url("../assets/lighting/current.webp") top / 100% 4800% no-repeat;
+    border-radius: inherit;
+    border: 1px solid #ffcb82;
+    box-shadow: inset 0 1px 2px #fff7b7a6, 0 0 5px #ff7139b3, 0 0 14px #ff435766;
+    --light-period: 2.4s;
+  }
+  & ~ .action-strip-main-text-stack {
+    --fc-dock-ink: white;
+    filter: drop-shadow(0 1px 1px #431000) drop-shadow(0 0 2px #431000);
+  }
+  &.mobile-decision-primary-button,
+  &.mobile-decision-primary-button > span {
+    color: #fff !important;
+    -webkit-text-fill-color: #fff !important;
+    text-shadow: 0 1px 3px #451300;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* 8 frames per row, 12 rows per lap. Both axes share the same delay. */
+  [data-action-lighting] .hand-rim-light::before {
+    animation:
+      hand-rim-row 320ms steps(8, jump-none) infinite,
+      action-light-cycle 3840ms steps(12, jump-none) infinite;
+    animation-delay: var(--light-offset, 0s);
+  }
+  [data-action-lighting] :is(.battlefield-life.turn-lit, [data-active-turn="true"] .mobile-mtga-hud-life)::after,
+  [data-action-lighting] .action-current {
+    animation: action-light-cycle var(--light-period) steps(48, jump-none) var(--light-offset, 0s) infinite;
+  }
+}

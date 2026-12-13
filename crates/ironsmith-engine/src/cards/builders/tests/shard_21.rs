@@ -2210,7 +2210,7 @@ pub(super) fn resolve_valley_rotcaller_attack(
         .expect("Valley Rotcaller trigger should go on the stack");
     let mut dm = crate::decision::AutoPassDecisionMaker;
     crate::game_loop::resolve_stack_entry_with(game, &mut dm)
-        .expect("Valley Rotcaller trigger should resolve");
+        .expect("Valley Rotcaller trigger should resolve").expect_complete();
 }
 
 #[cfg(ironsmith_runtime_parser_tests)]

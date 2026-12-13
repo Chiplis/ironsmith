@@ -11,6 +11,10 @@ use crate::target::ChooseSpec;
 use crate::zone::Zone;
 pub type RegenerateEffect = ironsmith_core::RegenerateEffect<crate::effect::Effect>;
 
+crate::effect_defaults!(RegenerateEffect => RegenerateEffect;
+    CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 /// Effect that regenerates a target creature.
 ///
 /// Creates a "regeneration shield" as a one-shot replacement effect that lasts
@@ -37,9 +41,7 @@ pub type RegenerateEffect = ironsmith_core::RegenerateEffect<crate::effect::Effe
 /// // Regenerate this creature (source)
 /// let effect = RegenerateEffect::source(Until::EndOfTurn);
 /// ```
-impl EffectExecutor for RegenerateEffect {
-    fn supports_additional_target_role(&self, spec: &ChooseSpec) -> bool { &self.target == spec }
-
+impl crate::effects::EffectStructure for RegenerateEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
         // The subject is bound to an exact incarnation at shield registration.
         let follow_up =
@@ -56,7 +58,21 @@ impl EffectExecutor for RegenerateEffect {
     fn visit_resolution_child_effects(&self, _visitor: &mut dyn FnMut(&Effect)) {
         // Shield payloads run only when destruction is replaced.
     }
+}
 
+impl crate::effects::TargetingCapability for RegenerateEffect {
+    fn supports_additional_target_role(&self, spec: &ChooseSpec) -> bool { &self.target == spec }
+
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        Some(&self.target)
+    }
+
+    fn target_description(&self) -> &'static str {
+        "creature to regenerate"
+    }
+}
+
+impl EffectExecutor for RegenerateEffect {
     fn execute(
         &self,
         game: &mut GameState,
@@ -149,14 +165,6 @@ impl EffectExecutor for RegenerateEffect {
         }
         Ok(EffectOutcome::aggregate(outcomes))
     }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.target)
-    }
-
-    fn target_description(&self) -> &'static str {
-        "creature to regenerate"
-    }
 }
 
 fn regeneration_body(target: ChooseSpec, follow_up: &[Effect], record_use: bool) -> Vec<Effect> {
@@ -177,6 +185,7 @@ fn regeneration_body(target: ChooseSpec, follow_up: &[Effect], record_use: bool)
 
 #[cfg(test)]
 mod composition_tests {
+    use crate::effects::EffectStructure as _;
     use super::*;
 
     #[test]

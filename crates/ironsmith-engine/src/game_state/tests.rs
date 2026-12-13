@@ -4,6 +4,57 @@ use crate::ids::CardId;
 use crate::types::CardType;
 
 #[test]
+fn shuffled_exile_piles_keep_separate_tops_and_end_previous_look_permissions() {
+    let mut game = GameState::new(vec!["Alice".into(), "Bob".into()], 20);
+    let alice = PlayerId::from_index(0);
+    let bob = PlayerId::from_index(1);
+    let card = crate::card::CardBuilder::new(CardId::new(), "Pile member").build();
+    let source = game.create_object_from_card(&card, alice, Zone::Battlefield);
+    let other = game.create_object_from_card(&card, bob, Zone::Battlefield);
+    let mut make_pile = |source, exiler, size| {
+        let mut cards = Vec::new();
+        for _ in 0..size {
+            let id = game.create_object_from_card(&card, alice, Zone::Exile);
+            game.set_face_down(id);
+            game.grant_face_down_exile_view(id, bob);
+            game.add_exiled_with_source_link(source, id);
+            game.record_source_exiler(id, exiler);
+            cards.push(id);
+        }
+        game.shuffle_face_down_exile_pile(cards.clone());
+        cards
+    };
+    let first = make_pile(source, alice, 3);
+    let second = make_pile(source, bob, 2);
+    let unrelated = make_pile(other, alice, 1);
+    for &id in first.iter().chain(&second) {
+        assert!(!game.can_player_look_at_face_down_exiled_card(id, bob));
+    }
+    let eligible: Vec<_> = first.iter().chain(&second).copied().collect();
+    game.grant_face_down_exile_view(first[1], bob);
+    for selected in [vec![first[0], first[1]], vec![first[1], first[0]]] {
+        let before = game.irreversible_random_count();
+        let moved = game.randomize_uninspected_exile_choices(bob, selected, &eligible);
+        assert_eq!(moved.len(), 2);
+        assert!(moved.contains(&first[1]));
+        assert!(moved.iter().all(|member| first.contains(member)));
+        assert_eq!(game.irreversible_random_count(), before + 1);
+    }
+    let top = game.top_cards_of_exiled_piles(game.get_exiled_with_source_links(source), Some(alice))[0];
+    assert!(first.contains(&top));
+    let bob_top = game.top_cards_of_exiled_piles(game.get_exiled_with_source_links(source), Some(bob))[0];
+    assert!(second.contains(&bob_top));
+    assert_eq!(game.top_cards_of_exiled_piles(game.get_exiled_with_source_links(source), None), vec![top, bob_top]);
+    assert_eq!(game.top_cards_of_exiled_piles(game.get_exiled_with_source_links(other), None), unrelated);
+    let in_hand = game.move_object(top, Zone::Hand, crate::events::EventCause::effect()).unwrap();
+    game.move_object(in_hand, Zone::Exile, crate::events::EventCause::effect()).unwrap();
+    let next = game.top_cards_of_exiled_piles(game.get_exiled_with_source_links(source), Some(alice));
+    assert_eq!(next.len(), 1);
+    assert!(first.contains(&next[0]) && next[0] != top);
+    assert_eq!(game.top_cards_of_exiled_piles(game.get_exiled_with_source_links(source), Some(bob)), vec![bob_top]);
+}
+
+#[test]
 fn source_leave_returns_only_cards_with_an_actual_duration_receipt() {
     let mut game = GameState::new(vec!["Alice".into(), "Bob".into()], 20);
     let alice = PlayerId::from_index(0);
@@ -2129,8 +2180,8 @@ fn multiplayer_leave_game_applies_800_4a_in_order_without_owned_object_zone_chan
     assert_eq!(game.turn.active_player, alice, "the current turn continues");
     assert_eq!(game.turn.priority_player, Some(bob));
     assert_eq!(game.turn_store.extra_turns, vec![charlie]);
-    assert_eq!(game.monarch, Some(bob));
-    assert_eq!(game.initiative, Some(bob));
+    assert_eq!(game.monarch(), Some(bob));
+    assert_eq!(game.initiative(), Some(bob));
     assert!(game.object(surviving_source).is_some());
     assert_eq!(game.effect_store.replacement_effects.effects().len(), 1);
     assert_eq!(game.effect_store.prevention_effects.shields().len(), 1);
@@ -2330,8 +2381,8 @@ fn multiplayer_leave_game_800_4i_k_m_preserves_lki_and_expires_at_would_be_turn(
     assert_eq!(game.calculated_power(target), Some(4));
     assert!(game.effect_store.goad_effects[0].is_active(&game, game.turn.turn_number));
     assert!(game.effect_store.restriction_effects[0].is_active(&game, game.turn.turn_number));
-    assert_eq!(game.monarch, Some(alice));
-    assert_eq!(game.initiative, Some(alice));
+    assert_eq!(game.monarch(), Some(alice));
+    assert_eq!(game.initiative(), Some(alice));
 
     game.next_turn();
 

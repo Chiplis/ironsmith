@@ -135,7 +135,7 @@ fn apply(game: &mut GameState, source: ObjectId, effect: Effect) -> EffectOutcom
     .unwrap()
 }
 fn resolve(game: &mut GameState, dm: &mut Choices) {
-    resolve_stack_entry_with(game, dm).unwrap();
+    resolve_stack_entry_with(game, dm).unwrap().expect_complete();
 }
 fn resolve_all(game: &mut GameState, dm: &mut Choices) {
     for _ in 0..30 {
@@ -282,7 +282,7 @@ fn normal_and_prototype_casts_copy_distinct_current_axes_or_exact_source_lki_ont
                 let spell = cast(&mut game, &definition, method, &mut dm);
                 let stable = game.object(spell).unwrap().stable_id;
                 let mut queue = TriggerQueue::new();
-                resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
                 assert_eq!(game.stack.len(), 1);
                 let source = game.find_object_by_stable_id(stable).unwrap();

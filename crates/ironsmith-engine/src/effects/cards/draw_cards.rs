@@ -420,6 +420,10 @@ pub(crate) fn automatic_reveal_events_for_draw(
     Ok(reveal_events)
 }
 
+crate::effect_defaults!(DrawCardsEffect => DrawCardsEffect;
+    EffectStructure, ManaProductionCapability
+);
+
 /// Effect that causes a player to draw cards.
 ///
 /// Handles replacement effects, "can't draw extra cards" restrictions,
@@ -442,20 +446,22 @@ pub(crate) fn automatic_reveal_events_for_draw(
 /// // Specific player draws 2 cards
 /// let effect = DrawCardsEffect::new(2, PlayerFilter::Specific(player_id));
 /// ```
-impl EffectExecutor for DrawCardsEffect {
+impl crate::effects::TargetingCapability for DrawCardsEffect {
     fn scalar_target_resolution_specs(&self)->Vec<crate::target::ChooseSpec>{
         crate::effects::helpers::scalar_player_target_spec(&self.player).into_iter().collect()
-    }
-
-    fn as_cost_executable(&self) -> Option<&dyn crate::effects::CostExecutableEffect> {
-        Some(self)
     }
     fn directly_mentions_player_filter(&self, needle: &crate::target::PlayerFilter) -> bool {
         self.player.mentions_player_filter(needle)
     }
-    fn result_action(&self) -> Option<crate::effect::PriorEffectAction> {
-        Some(crate::effect::PriorEffectAction::Drawn)
+}
+
+impl crate::effects::CostCapability for DrawCardsEffect {
+    fn as_cost_executable(&self) -> Option<&dyn crate::effects::CostExecutableEffect> {
+        Some(self)
     }
+}
+
+impl crate::effects::PreparedActionCapability for DrawCardsEffect {
     fn supports_simultaneous_player_action(&self) -> bool {
         true
     }
@@ -474,7 +480,15 @@ impl EffectExecutor for DrawCardsEffect {
             iterated_player:ctx.iteration.iterated_player,
         }))
     }
+}
 
+impl crate::effects::EffectForecast for DrawCardsEffect {
+    fn result_action(&self) -> Option<crate::effect::PriorEffectAction> {
+        Some(crate::effect::PriorEffectAction::Drawn)
+    }
+}
+
+impl EffectExecutor for DrawCardsEffect {
     fn execute(
         &self,
         game: &mut GameState,

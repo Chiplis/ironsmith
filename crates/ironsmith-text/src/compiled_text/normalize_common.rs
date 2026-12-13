@@ -7,6 +7,8 @@ use crate::compiled_text::literal_search::LiteralStr;
 
 use std::cell::Cell;
 
+#[path = "normalize_common/clause_parts.rs"]
+mod clause_parts;
 #[path = "normalize_common/condition_rendering.rs"]
 mod condition_rendering;
 #[path = "normalize_common/continuous_rendering.rs"]
@@ -16,6 +18,7 @@ mod semantic_phrasing;
 #[path = "normalize_common/value_rendering.rs"]
 mod value_rendering;
 
+pub(crate) use clause_parts::*;
 pub(crate) use condition_rendering::*;
 pub(crate) use continuous_rendering::*;
 pub(crate) use semantic_phrasing::*;
@@ -277,6 +280,16 @@ pub(super) fn player_clause_lead<E>(
     you_form: &'static str,
     other_form: &'static str,
 ) -> String {
+    // A composer asked for this clause in parts: its subject goes back to
+    // the composer, the verb opens the predicate.
+    if let Some(verb) = split_clause_verb(
+        effect,
+        || (ClauseActor::Player(player.clone()), describe_player_filter(player)),
+        you_form,
+        other_form,
+    ) {
+        return verb;
+    }
     if *player == PlayerFilter::You && is_implied_controller_clause(effect) {
         return you_form.to_string();
     }
@@ -1166,8 +1179,7 @@ pub(super) fn pluralize_cast_spell_description(description: &str) -> String {
                 || (!bytes[after].is_ascii_alphanumeric() && bytes[after] != b'\'');
             // A demonstrative back-reference names one object: "spells with
             // the same mana value as that spell" (Living Breakthrough).
-            let demonstrative = description[..start].ends_with("that ")
-                || description[..start].ends_with("this ");
+            let demonstrative = description[..start].ends_with("that ");
             (before_is_boundary && after_is_boundary && !demonstrative).then_some(start)
         })
         .collect::<Vec<_>>();
@@ -1357,11 +1369,7 @@ pub(super) fn describe_cast_ban_spell_filter(filter: &ObjectFilter) -> String {
 
 pub(super) fn strip_leading_article(text: &str) -> &str {
     text.strip_prefix("a ")
-        .or_else(|| text.strip_prefix("A "))
         .or_else(|| text.strip_prefix("an "))
-        .or_else(|| text.strip_prefix("An "))
-        .or_else(|| text.strip_prefix("the "))
-        .or_else(|| text.strip_prefix("The "))
         .unwrap_or(text)
 }
 
@@ -1391,74 +1399,6 @@ pub(super) fn lowercase_first(text: &str) -> String {
         Some(first) => format!("{}{}", first.to_ascii_lowercase(), chars.as_str()),
         None => String::new(),
     }
-}
-
-fn normalize_granted_triggered_ability_surface(surface: String) -> String {
-    let Some((head, tail)) = surface
-        .split_once_lit(": ")
-        .or_else(|| surface.split_once_lit(", "))
-    else {
-        return surface;
-    };
-    let lower_head = head.to_ascii_lowercase();
-    if !(lower_head.starts_with("when ")
-        || lower_head.starts_with("whenever ")
-        || lower_head.starts_with("at the beginning "))
-    {
-        return surface;
-    }
-
-    // Oracle keeps the explicit subject in optional instructions ("When this
-    // creature dies, you may return it ..."); only a mandatory "You <verb>"
-    // drops to the bare imperative.
-    // Life changes keep it too: Oracle prints "you lose 2 life" and "you
-    // gain 3 life", never the bare imperative.
-    let lower_tail = tail.to_ascii_lowercase();
-    let keeps_you_subject = lower_tail.starts_with("you may ")
-        || lower_tail.starts_with("you lose ")
-        || lower_tail.starts_with("you gain ");
-    let tail = if keeps_you_subject {
-        tail
-    } else {
-        tail.strip_prefix("You ")
-            .or_else(|| tail.strip_prefix("you "))
-            .unwrap_or(tail)
-            .trim_start()
-    };
-    if tail.is_empty() {
-        return surface;
-    }
-
-    let mut normalized_tail = lowercase_first(tail);
-    if !normalized_tail.ends_with('.')
-        && !normalized_tail.ends_with('!')
-        && !normalized_tail.ends_with('?')
-    {
-        normalized_tail.push('.');
-    }
-
-    format!("{head}, {normalized_tail}")
-}
-
-fn normalize_temporary_granted_trigger_surface(surface: String, ability: &Ability) -> String {
-    let AbilityKind::Triggered(triggered) = &ability.kind else {
-        return surface;
-    };
-    let trigger_surface = triggered.trigger.display();
-    let lower_surface = surface.to_ascii_lowercase();
-    let uses_one_shot_when = trigger_surface
-        .starts_with("Whenever this permanent deals damage to the player who cast ")
-        || (trigger_surface == "Whenever this creature attacks"
-            && (lower_surface.contains_lit("must block")
-                || lower_surface.contains_lit("blocks it this turn if able")));
-    if !uses_one_shot_when {
-        return surface;
-    }
-
-    surface
-        .strip_prefix("Whenever this ")
-        .map(|rest| format!("When this {rest}"))
-        .unwrap_or(surface)
 }
 
 pub(super) fn lowercase_may_clause(text: &str) -> String {
@@ -1512,56 +1452,6 @@ pub(super) fn lowercase_may_clause(text: &str) -> String {
         return lowercase_first(text);
     }
     text.to_string()
-}
-
-fn should_lowercase_trigger_effect_tail(tail: &str) -> bool {
-    let Some(first) = tail.split_whitespace().next() else {
-        return false;
-    };
-    let first = first.trim_matches(|ch: char| !ch.is_ascii_alphabetic());
-    matches!(
-        first,
-        "A" | "An"
-            | "The"
-            | "This"
-            | "That"
-            | "Those"
-            | "It"
-            | "They"
-            | "If"
-            | "Then"
-            | "You"
-            | "Add"
-            | "Attach"
-            | "Cast"
-            | "Choose"
-            | "Copy"
-            | "Counter"
-            | "Create"
-            | "Destroy"
-            | "Discard"
-            | "Draw"
-            | "Exile"
-            | "Fight"
-            | "Flip"
-            | "Gain"
-            | "Lose"
-            | "Mill"
-            | "Pay"
-            | "Play"
-            | "Put"
-            | "Regenerate"
-            | "Reveal"
-            | "Return"
-            | "Sacrifice"
-            | "Scry"
-            | "Search"
-            | "Shuffle"
-            | "Surveil"
-            | "Tap"
-            | "Transform"
-            | "Untap"
-    )
 }
 
 pub(super) fn describe_mana_pool_owner(filter: &PlayerFilter) -> String {
@@ -1902,7 +1792,7 @@ fn rules_implied_predefined_token_text(
             .collect::<Vec<_>>()
             .join(" "),
     };
-    if name.is_empty() || name.eq_ignore_ascii_case("token") {
+    if name.is_empty() {
         return None;
     }
     if card.subtypes.contains(&crate::types::Subtype::Role) {
@@ -1916,6 +1806,34 @@ fn describe_token_blueprint_with_name_role(
     ability_presentation: Option<ironsmith_core::TokenAbilityPresentation>,
     text_roles: Option<&ironsmith_core::TokenTextRoles>,
 ) -> String {
+    describe_token_blueprint_reading(token, ability_presentation, text_roles).text
+}
+
+/// A token description plus how it opens.
+pub(super) struct TokenBlueprintReading {
+    pub(super) text: String,
+    /// The description leads with the token's own name and continues as an
+    /// appositive ("Avacyn, a legendary 8/8 white Angel creature token"), so
+    /// it takes no article of its own.
+    pub(super) leads_with_name: bool,
+}
+
+/// Whether the token a `create` instruction makes is described name-first
+/// (see [`TokenBlueprintReading::leads_with_name`]).
+pub(super) fn created_token_leads_with_name(create: &crate::effects::CreateTokenEffect) -> bool {
+    describe_token_blueprint_reading(
+        &create.token,
+        create.ability_presentation,
+        create.text_roles.as_ref(),
+    )
+    .leads_with_name
+}
+
+fn describe_token_blueprint_reading(
+    token: &CardDefinition,
+    ability_presentation: Option<ironsmith_core::TokenAbilityPresentation>,
+    text_roles: Option<&ironsmith_core::TokenTextRoles>,
+) -> TokenBlueprintReading {
     // A token's own abilities name the token, never the card creating it.
     let _token_self = ironsmith_core::filter_model::SourceSelfReferenceScope::suspend_card_name();
     let name_role = text_roles.map(|roles| roles.name);
@@ -1928,16 +1846,14 @@ fn describe_token_blueprint_with_name_role(
         .and_then(ironsmith_core::TokenAbilityPresentation::grouped_presentation);
     let card = &token.card;
     if let Some(short) = rules_implied_predefined_token_text(token, text_roles) {
-        return short;
+        return TokenBlueprintReading { text: short, leads_with_name: false };
     }
     if name_role.is_none() && card.subtypes.contains(&crate::types::Subtype::Role)
         && !card.name.trim().is_empty()
-        && !card.name.eq_ignore_ascii_case("token")
     {
-        return if card.name.ends_with(" Role") {
-            format!("{} token", card.name)
-        } else {
-            format!("{} Role token", card.name)
+        return TokenBlueprintReading {
+            text: format!("{} Role token", card.name),
+            leads_with_name: false,
         };
     }
     let every_basic_land_type = card.card_types == [CardType::Land]
@@ -1965,7 +1881,6 @@ fn describe_token_blueprint_with_name_role(
     });
     let is_named_noncreature_subtype_token = name_role.is_none() && !card.is_creature()
         && !card.name.trim().is_empty()
-        && !card.name.eq_ignore_ascii_case("token")
         && !card.subtypes.is_empty()
         && card
             .subtypes
@@ -2037,7 +1952,6 @@ fn describe_token_blueprint_with_name_role(
         && (card.card_types.contains(&CardType::Artifact)
             || card.card_types.contains(&CardType::Land))
         && !card.name.trim().is_empty()
-        && !card.name.eq_ignore_ascii_case("token")
     {
         // Prefer the oracle-style "artifact token named <Name>" for explicitly named tokens.
         // (Common named tokens like Treasure/Clue/Food/Blood/Powerstone are handled elsewhere.)
@@ -2056,21 +1970,7 @@ fn describe_token_blueprint_with_name_role(
             parts.push(card.name.to_string());
         } else {
             let name_lower = card.name.to_ascii_lowercase();
-            let has_changeling_keyword = token.abilities.iter().any(|ability| {
-                matches!(
-                    &ability.kind,
-                    AbilityKind::Static(static_ability)
-                        if static_ability.is_keyword()
-                            && static_ability.display().eq_ignore_ascii_case("changeling")
-                )
-            });
-            let displayed_subtypes = card
-                .subtypes
-                .iter()
-                .filter(|subtype| {
-                    !(has_changeling_keyword && **subtype == crate::types::Subtype::Changeling)
-                })
-                .collect::<Vec<_>>();
+            let displayed_subtypes = card.subtypes.iter().collect::<Vec<_>>();
             let subtype_words_lower = displayed_subtypes
                 .iter()
                 .map(|subtype| subtype.to_string().to_ascii_lowercase())
@@ -2151,7 +2051,7 @@ fn describe_token_blueprint_with_name_role(
         if let Some(name) = creature_name_prefix {
             text = format!("{name}, {}", with_indefinite_article(&text));
         }
-        return text;
+        return TokenBlueprintReading { text, leads_with_name: appositive_named_token };
     }
     if standalone_tail_count == 0
         && let Some(payload) = compact_equipment_token_ability_payload(token)
@@ -2165,9 +2065,11 @@ fn describe_token_blueprint_with_name_role(
         if let Some(name) = creature_name_prefix {
             text = format!("{name}, {}", with_indefinite_article(&text));
         }
-        return text;
+        return TokenBlueprintReading { text, leads_with_name: appositive_named_token };
     }
     let mut keyword_texts = Vec::new();
+    // The crew keywords among `keyword_texts`, tracked where they are built.
+    let mut crew_keyword_texts: Vec<String> = Vec::new();
     if let Some(filter) = &token.aura_attach_filter {
         keyword_texts.push(format!(
             "enchant {}",
@@ -2313,16 +2215,18 @@ fn describe_token_blueprint_with_name_role(
                 extra_ability_texts.push(quote_token_granted_ability(rendered.as_str(), TokenQuoteClosing::Period).0);
             }
             AbilityKind::Activated(activated) => {
-                let rendered = describe_inline_ability(ability);
+                // An Equipment token's equip ability is a keyword of the
+                // token ("with equip {2}"), not a quoted ability.
                 if token.card.subtypes.contains(&Subtype::Equipment)
-                    && rendered.starts_with("Equip ")
-                    && !rendered.contains_lit(". ")
+                    && let Some(equip) = describe_structural_equip_keyword(activated)
                 {
-                    keyword_texts.push(lowercase_first(rendered.trim_end_matches('.')));
+                    keyword_texts.push(lowercase_first(equip.trim_end_matches('.')));
                     continue;
                 }
                 if let Some(crew) = describe_structural_crew_keyword(activated) {
-                    keyword_texts.push(crew.to_ascii_lowercase());
+                    let crew = crew.to_ascii_lowercase();
+                    crew_keyword_texts.push(crew.clone());
+                    keyword_texts.push(crew);
                     continue;
                 }
                 if let Some(saddle) = describe_structural_saddle_keyword(activated) {
@@ -2352,9 +2256,7 @@ fn describe_token_blueprint_with_name_role(
         keyword_texts.dedup();
         // Vehicle and Mount tokens print their crew/saddle keyword after the
         // evergreen ones ("with flying and crew 2").
-        keyword_texts.sort_by_key(|keyword| {
-            keyword.starts_with("crew ") || keyword.starts_with("saddle ")
-        });
+        keyword_texts.sort_by_key(|keyword| crew_keyword_texts.contains(keyword));
     }
     if matches!(
         grouped_ability_presentation,
@@ -2524,7 +2426,7 @@ fn describe_token_blueprint_with_name_role(
         text = format!("{name}, {}", with_indefinite_article(&text));
     }
 
-    text
+    TokenBlueprintReading { text, leads_with_name: appositive_named_token }
 }
 
 fn describe_standalone_token_ability_text(ability: &Ability) -> String {
@@ -2645,27 +2547,7 @@ pub(super) fn is_decayed_sacrifice_trigger(triggered: &crate::ability::Triggered
 }
 
 fn token_extra_abilities_prefer_with_clause(abilities: &[String]) -> bool {
-    match abilities {
-        [ability] => {
-            if ability == "\"This token can't block.\"" {
-                return true;
-            }
-            if ability.starts_with("\"{") {
-                return true;
-            }
-            if ability.starts_with("\"Whenever ")
-                || ability.starts_with("\"When ")
-                || ability.starts_with("\"At ")
-                || ability.starts_with("\"This token")
-            {
-                return true;
-            }
-            ability.to_ascii_lowercase().starts_with(
-                "\"this token saddles mounts and crews vehicles as though its power were ",
-            )
-        }
-        abilities => abilities.iter().any(|ability| ability.starts_with("\"{")),
-    }
+    matches!(abilities, [ability] if ability == "\"This token can't block.\"")
 }
 
 fn strip_nonfinal_quoted_ability_periods(abilities: &mut [String]) {
@@ -2988,28 +2870,14 @@ pub(super) fn quote_token_granted_ability(
 }
 
 fn normalize_quoted_token_ability_surface(text: &str) -> String {
-    let mut normalized = text.trim().to_string();
+    let normalized = text.trim().to_string();
     if normalized.is_empty() {
         return normalized;
     }
 
     if !normalized.starts_with('{') {
-        let normalized =
-            normalize_token_self_reference_in_quoted_ability(&capitalize_first(&normalized));
+        let normalized = capitalize_first(&normalized);
         return normalize_quoted_token_trigger_surface(&normalized);
-    }
-
-    // A quoted ability beginning with a mana symbol is an activated ability.
-    // Some lowered costs retain the final list comma as their cost/effect
-    // separator; restore the rules-text colon before applying sentence
-    // capitalization. Splitting at the final comma preserves earlier
-    // multi-component costs such as "{T}, Sacrifice this artifact".
-    if !normalized.contains(':')
-        && let Some((cost, body)) = normalized.rsplit_once(", ")
-        && cost.starts_with('{')
-        && !body.is_empty()
-    {
-        normalized = format!("{cost}: {body}");
     }
 
     let mut chars: Vec<char> = normalized.chars().collect();
@@ -3027,27 +2895,12 @@ fn normalize_quoted_token_ability_surface(text: &str) -> String {
             capitalize_next_alpha = false;
         }
     }
-    let normalized =
-        normalize_token_self_reference_in_quoted_ability(&chars.into_iter().collect::<String>());
+    let normalized = chars.into_iter().collect::<String>();
     normalize_quoted_token_trigger_surface(&normalized)
 }
 
-fn normalize_token_self_reference_in_quoted_ability(text: &str) -> String {
-    let normalized = text.to_string();
-    let had_period = normalized.ends_with('.');
-    let bare = normalized.trim_end_matches('.');
-    if bare.eq_ignore_ascii_case("attacks each combat if able") {
-        return format!(
-            "This token attacks each combat if able{}",
-            if had_period { "." } else { "" }
-        );
-    }
-    normalized
-        .to_string()
-}
-
 fn normalize_quoted_token_trigger_surface(text: &str) -> String {
-    if !(text.starts_with("Whenever ") || text.starts_with("When ") || text.starts_with("At ")) {
+    if !text.starts_with("Whenever ") {
         return text.to_string();
     }
     let normalize_self_pronoun = |trigger: &str, effect: &str| {
@@ -3057,9 +2910,6 @@ fn normalize_quoted_token_trigger_surface(text: &str) -> String {
         }
         if let Some(rest) = effect.strip_prefix("that creature ") {
             return format!("it {rest}");
-        }
-        if let Some(rest) = effect.strip_prefix("that creature's ") {
-            return format!("its {rest}");
         }
         effect
     };
@@ -3076,7 +2926,7 @@ fn normalize_quoted_token_trigger_surface(text: &str) -> String {
     }
     if let Some((trigger, effect)) = text.split_once_lit(", ")
         && trigger.contains_lit("this token")
-        && (effect.starts_with("that creature ") || effect.starts_with("that creature's "))
+        && effect.starts_with("that creature ")
     {
         return format!("{trigger}, {}", normalize_self_pronoun(trigger, effect));
     }
@@ -3090,11 +2940,7 @@ fn token_quoted_ability_needs_terminal_period(text: &str) -> bool {
         && !trimmed.ends_with('?')
         && (trimmed.starts_with('{')
             || trimmed.contains_lit("Sacrifice this token:")
-            || trimmed.starts_with("When ")
-            || trimmed.starts_with("Whenever ")
-            || trimmed.starts_with("At ")
-            || (trimmed.starts_with("This token's power and toughness ")
-                && trimmed.contains_lit(" are each equal to ")))
+            || trimmed.starts_with("When "))
 }
 
 pub(super) fn normalize_token_quoted_ability_surfaces(line: &str) -> String {
@@ -3122,16 +2968,13 @@ pub(super) fn normalize_token_quoted_ability_surfaces(line: &str) -> String {
             }
         } else {
             let lower = part.trim_end().to_ascii_lowercase();
-            let begins_token_quote_list = lower.ends_with("token. it has")
-                || lower.ends_with("tokens. they have")
-                || lower.ends_with("token with")
-                || lower.ends_with("tokens with")
-                || (lower.contains_lit(" token") && (lower.ends_with(" and") || lower.ends_with(',')));
+            let begins_token_quote_list = lower.ends_with("tokens with")
+                || (lower.contains_lit(" token") && lower.ends_with(','));
             if begins_token_quote_list {
                 token_quote_list_active = true;
             } else if token_quote_list_active {
                 let connector = part.trim().trim_end_matches('.');
-                token_quote_list_active = connector.eq_ignore_ascii_case("and") || connector == ",";
+                token_quote_list_active = connector == ",";
             }
             out.push_str(part);
         }
@@ -3251,7 +3094,7 @@ pub(super) fn small_number_word(n: u32) -> Option<String> {
     ironsmith_core::cardinal_word(n)
 }
 
-fn ordinal_number_word(n: u32) -> String {
+pub(crate) fn ordinal_number_word(n: u32) -> String {
     ironsmith_core::ordinal_word(n).unwrap_or_else(|| format!("{n}th"))
 }
 
@@ -3261,27 +3104,9 @@ pub(super) fn number_word(n: i32) -> Option<String> {
         .and_then(ironsmith_core::cardinal_word)
 }
 
-pub(super) fn render_small_number_or_raw(text: &str) -> String {
-    text.trim()
-        .parse::<u32>()
-        .ok()
-        .and_then(small_number_word)
-        .unwrap_or_else(|| text.trim().to_string())
-}
-
 pub(super) fn looks_like_trigger_condition(head: &str) -> bool {
     let lower = head.trim().to_ascii_lowercase();
     if lower.is_empty() {
-        return false;
-    }
-    if lower.starts_with("chapter ")
-        || lower.starts_with("activate only")
-        || lower.starts_with("equip ")
-        || lower.starts_with("ward")
-        || lower.starts_with("madness")
-        || lower.starts_with("kicker")
-        || lower.starts_with("cycling")
-    {
         return false;
     }
     if lower.contains('{') {
@@ -3333,19 +3158,11 @@ pub(super) fn normalize_trigger_colon_clause(line: &str) -> Option<String> {
     if head.contains('"') || head.contains('\u{27e6}') {
         return None;
     }
-    let normalized_head = if let Some(rest) = head.strip_prefix("You ") {
-        format!("you {rest}")
-    } else {
-        head.to_string()
-    };
+    let normalized_head = head.to_string();
     if !looks_like_trigger_condition(&normalized_head) {
         return None;
     }
 
-    let lower_head = normalized_head.to_ascii_lowercase();
-    if lower_head.starts_with("as an additional cost to cast this spell") {
-        return None;
-    }
     let normalized_tail = if tail
         .chars()
         .next()
@@ -3356,18 +3173,7 @@ pub(super) fn normalize_trigger_colon_clause(line: &str) -> Option<String> {
         tail.to_string()
     };
 
-    let mapped = if lower_head.starts_with("the beginning ") {
-        format!("At {normalized_head}, {normalized_tail}")
-    } else if lower_head.starts_with("when ")
-        || lower_head.starts_with("whenever ")
-        || lower_head.starts_with("at the beginning ")
-    {
-        format!("{normalized_head}, {normalized_tail}")
-    } else if lower_head.starts_with("you control no other ") {
-        format!("When {normalized_head}, {normalized_tail}")
-    } else {
-        format!("Whenever {normalized_head}, {normalized_tail}")
-    };
+    let mapped = format!("Whenever {normalized_head}, {normalized_tail}");
 
     if let Some(prefix) = line_prefix {
         Some(format!("{prefix}: {mapped}"))
@@ -3408,40 +3214,6 @@ pub(super) fn normalize_inline_earthbend_phrasing(text: &str) -> Option<String> 
     if changed { Some(out) } else { None }
 }
 
-pub(super) fn looks_like_creature_type_list_subject(subject: &str) -> bool {
-    let trimmed = subject.trim();
-    if trimmed.is_empty() {
-        return false;
-    }
-    if trimmed.contains(',') || trimmed.contains(':') {
-        return false;
-    }
-
-    let lower = trimmed.to_ascii_lowercase();
-    for banned in [
-        "when ",
-        "whenever ",
-        "at the beginning ",
-        "target ",
-        "up to ",
-        " each ",
-        " enters",
-        " attacks",
-        " blocks",
-        " dies",
-        " deals",
-        " gain ",
-        " get ",
-        " has ",
-        " have ",
-    ] {
-        if lower.contains(banned) {
-            return false;
-        }
-    }
-    true
-}
-
 pub(super) fn normalize_enchanted_creature_dies_clause(text: &str) -> Option<String> {
     let trimmed = text.trim();
     let tail = strip_prefix_ascii_ci(trimmed, "Whenever a enchanted creature dies, ")
@@ -3463,13 +3235,7 @@ pub(super) fn normalize_enchanted_creature_dies_clause(text: &str) -> Option<Str
         ));
     }
 
-    if tail.eq_ignore_ascii_case("return it from graveyard to the battlefield.")
-        || tail.eq_ignore_ascii_case("return it from graveyard to the battlefield")
-        || tail.eq_ignore_ascii_case("return it to the battlefield under your control.")
-        || tail.eq_ignore_ascii_case("return it to the battlefield under your control")
-        || tail.eq_ignore_ascii_case("put it onto the battlefield under your control.")
-        || tail.eq_ignore_ascii_case("put it onto the battlefield under your control")
-    {
+    if tail.eq_ignore_ascii_case("return it to the battlefield under your control.") {
         return Some(
             "When enchanted creature dies, return that card to the battlefield under your control."
                 .to_string(),
@@ -3517,49 +3283,6 @@ pub(super) fn normalize_enchanted_creature_dies_clause(text: &str) -> Option<Str
     }
 
     None
-}
-
-pub(super) fn normalize_subject_signature_for_get_gain(subject: &str) -> String {
-    let mut words = Vec::new();
-    for raw_word in subject.split_whitespace() {
-        let lower = raw_word
-            .trim_matches(|ch: char| !ch.is_ascii_alphanumeric())
-            .to_ascii_lowercase();
-        if lower.is_empty() {
-            continue;
-        }
-        if matches!(
-            lower.as_str(),
-            "a" | "an"
-                | "and"
-                | "another"
-                | "any"
-                | "each"
-                | "every"
-                | "other"
-                | "some"
-                | "the"
-                | "this"
-                | "their"
-                | "their's"
-                | "these"
-                | "them"
-                | "it"
-                | "its"
-                | "to"
-                | "with"
-                | "your"
-        ) {
-            continue;
-        }
-        let normalized = if lower.len() > 3 && lower.ends_with('s') {
-            lower[..lower.len() - 1].to_string()
-        } else {
-            lower
-        };
-        words.push(normalized);
-    }
-    words.join(" ")
 }
 
 pub(super) fn normalize_sacrifice_implied_choice(sentence: &str) -> Option<String> {
@@ -3677,121 +3400,12 @@ pub(super) fn normalize_choose_sacrifice_subject(chosen: &str) -> String {
     } else if let Some((before, _)) = split_once_ascii_ci(&chosen, " and tags it as ") {
         chosen = before.to_string();
     }
-    chosen = chosen
-        .strip_suffix(" in the battlefield")
-        .or_else(|| chosen.strip_suffix(" in the battlefields"))
-        .or_else(|| chosen.strip_suffix(" you control in the battlefield"))
-        .or_else(|| chosen.strip_suffix(" you control in the battlefields"))
-        .unwrap_or(chosen.as_str())
-        .trim()
-        .to_string();
+    chosen = chosen.trim().to_string();
     if let Some(rest) = strip_prefix_ascii_ci(&chosen, "at least 1 ") {
         chosen = rest.trim().to_string();
     }
-    let chosen_words = chosen.split_whitespace().collect::<Vec<_>>();
-    if let Some(cutoff) = chosen_words
-        .iter()
-        .position(|word| word.eq_ignore_ascii_case("you") || word.eq_ignore_ascii_case("in"))
-        && cutoff > 0
-    {
-        chosen = chosen_words[..cutoff].join(" ");
-    }
-    chosen = chosen
-        .strip_prefix("a ")
-        .or_else(|| chosen.strip_prefix("an "))
-        .unwrap_or(chosen.as_str())
-        .trim()
-        .to_string();
+    chosen = chosen.trim().to_string();
     pluralize_noun_phrase(&chosen)
-}
-
-pub(super) fn normalize_two_sentence_pump_and_gain_until_end_of_turn(
-    left: &str,
-    right: &str,
-) -> Option<String> {
-    let left = left.trim().trim_end_matches('.');
-    let left_lower = left.to_ascii_lowercase();
-    if !left_lower.ends_with("until end of turn") && !left_lower.ends_with("until your turn") {
-        return None;
-    }
-
-    let mut get_idx = None;
-    for (needle, suffix_len) in [(" gets ", 5usize), (" get ", 4usize)] {
-        if let Some(idx) = left_lower.rfind(needle) {
-            match get_idx {
-                None => get_idx = Some((idx, suffix_len)),
-                Some((existing_idx, _)) if idx > existing_idx => get_idx = Some((idx, suffix_len)),
-                _ => {}
-            }
-        }
-    }
-    let (get_idx, get_suffix_len) = get_idx?;
-    let left_subject = left[..get_idx].trim();
-    if left_subject.is_empty() {
-        return None;
-    }
-    let left_get_keyword = if get_suffix_len == 5 { "gets" } else { "get" };
-    let left_pump_body = left[get_idx + get_suffix_len..].trim();
-    let left_pump_body = strip_suffix_ascii_ci(left_pump_body, " until end of turn")
-        .or_else(|| strip_suffix_ascii_ci(left_pump_body, " until your turn"))?
-        .trim();
-    let left_sig = normalize_subject_signature_for_get_gain(left_subject);
-    if left_sig.is_empty() {
-        return None;
-    }
-
-    let right = right.trim().trim_end_matches('.');
-    let right_lower = right.to_ascii_lowercase();
-    let mut gain_idx = None;
-    for (needle, suffix_len) in [(" gains ", 6usize), (" gain ", 5usize)] {
-        if let Some(idx) = right_lower.find(needle) {
-            match gain_idx {
-                None => gain_idx = Some((idx, suffix_len)),
-                Some((existing_idx, _)) if idx < existing_idx => gain_idx = Some((idx, suffix_len)),
-                _ => {}
-            }
-        }
-    }
-    let (gain_idx, gain_suffix_len) = gain_idx?;
-    let right_subject = right[..gain_idx].trim();
-    if right_subject.is_empty() {
-        return None;
-    }
-    let right_gain_body = right[gain_idx + gain_suffix_len..].trim();
-    let right_gain_body = strip_suffix_ascii_ci(right_gain_body, " until end of turn")
-        .or_else(|| strip_suffix_ascii_ci(right_gain_body, " until your turn"))?;
-    let right_sig = normalize_subject_signature_for_get_gain(right_subject);
-    if right_sig.is_empty() || right_sig != left_sig {
-        return None;
-    }
-
-    Some(format!(
-        "{} {} {} and gains {} until end of turn.",
-        left_subject,
-        left_get_keyword,
-        left_pump_body,
-        right_gain_body.trim(),
-    ))
-}
-
-pub(super) fn normalize_pump_and_gain_until_end_of_turn(line: &str) -> Option<String> {
-    let segments: Vec<&str> = line.split(". ").collect();
-    if segments.len() < 2 {
-        return None;
-    }
-
-    let first = segments[0];
-    let second = segments[1];
-    let merged = normalize_two_sentence_pump_and_gain_until_end_of_turn(first, second)?;
-    if segments.len() == 2 {
-        return Some(merged);
-    }
-
-    Some(format!(
-        "{} {}",
-        merged,
-        segments[2..].join(". ").trim_start()
-    ))
 }
 
 pub(super) fn normalize_create_named_token_article(line: &str) -> String {
@@ -3922,42 +3536,6 @@ fn normalize_zero_zero_token_with_base_pt(line: &str) -> Option<String> {
     Some(rewritten)
 }
 
-fn normalize_attached_creature_with_base_pt(line: &str) -> Option<String> {
-    let trimmed = line.trim();
-    let (first, second) = trimmed.split_once_lit(". ")?;
-    let first = first.trim_end_matches('.').trim();
-    let second = second.trim_end_matches('.').trim();
-
-    let first_lower = first.to_ascii_lowercase();
-    let subject = if let Some(subject) = first_lower.strip_suffix(" is creature") {
-        subject
-    } else if let Some(subject) = first_lower.strip_suffix(" is a creature") {
-        subject
-    } else {
-        return None;
-    };
-    if subject.is_empty() {
-        return None;
-    }
-
-    let second_lower = second.to_ascii_lowercase();
-    let marker = " has base power and toughness ";
-    let idx = second_lower.find(marker)?;
-    if second_lower[..idx] != *subject {
-        return None;
-    }
-    let pt = second[idx + marker.len()..].trim();
-    if pt.is_empty() || !pt.contains('/') {
-        return None;
-    }
-
-    Some(format!(
-        "{} is a creature with base power and toughness {} in addition to its other types.",
-        capitalize_first(subject),
-        pt
-    ))
-}
-
 fn normalize_ability_loss_transform_surface(line: &str) -> Option<String> {
     let trimmed = line.trim().trim_end_matches('.');
     let lower = trimmed.to_ascii_lowercase();
@@ -3989,13 +3567,9 @@ fn normalize_ability_loss_transform_surface(line: &str) -> Option<String> {
 
     for raw_part in descriptor
         .split(',')
-        .flat_map(|part| part.split(" and "))
-        .map(trim_ability_loss_transform_connector)
+        .map(str::trim)
     {
-        let mut part = raw_part;
-        while let Some(rest) = part.strip_prefix("is ") {
-            part = rest.trim();
-        }
+        let part = raw_part;
         if part.is_empty() {
             continue;
         }
@@ -4013,11 +3587,8 @@ fn normalize_ability_loss_transform_surface(line: &str) -> Option<String> {
             }
         }
 
-        let mut remainder = words.collect::<Vec<_>>().join(" ");
-        while let Some(rest) = remainder.strip_prefix("is ") {
-            remainder = rest.trim().to_string();
-        }
-        let mut remainder = trim_ability_loss_transform_connector(&remainder);
+        let remainder = words.collect::<Vec<_>>().join(" ");
+        let mut remainder = remainder.trim();
         loop {
             let stripped = strip_leading_article(remainder);
             if stripped.len() == remainder.len() {
@@ -4025,11 +3596,7 @@ fn normalize_ability_loss_transform_surface(line: &str) -> Option<String> {
             }
             remainder = stripped;
         }
-        if let Some(name) = remainder.strip_prefix("named ") {
-            named = Some(title_case_card_name_fragment(
-                trim_ability_loss_transform_connector(name),
-            ));
-        } else if let Some((subtype, _card_type)) =
+        if let Some((subtype, _card_type)) =
             split_ability_loss_transform_subtype_card_type(remainder)
         {
             subtypes.push(title_case_card_name_fragment(&subtype));
@@ -4065,26 +3632,11 @@ fn split_ability_loss_transform_name(text: &str) -> (&str, Option<String>) {
     let lower = text.to_ascii_lowercase();
     for marker in [" is named ", " named "] {
         if let Some(idx) = lower.find(marker) {
-            let name = trim_ability_loss_transform_connector(&text[idx + marker.len()..]);
+            let name = text[idx + marker.len()..].trim();
             return (&text[..idx], Some(title_case_card_name_fragment(name)));
         }
     }
     (text, None)
-}
-
-fn trim_ability_loss_transform_connector(text: &str) -> &str {
-    let mut trimmed = text.trim();
-    loop {
-        if let Some(rest) = trimmed.strip_prefix("and ") {
-            trimmed = rest.trim();
-            continue;
-        }
-        if let Some(rest) = trimmed.strip_suffix(" and") {
-            trimmed = rest.trim();
-            continue;
-        }
-        break trimmed;
-    }
 }
 
 fn split_ability_loss_transform_subtype_card_type(text: &str) -> Option<(String, String)> {
@@ -4101,67 +3653,6 @@ fn split_ability_loss_transform_subtype_card_type(text: &str) -> Option<(String,
             return Some((left.trim().to_string(), right.to_string()));
         }
     }
-    None
-}
-
-fn normalize_temporary_animation_oracle_surface(line: &str) -> Option<String> {
-    let trimmed = line.trim().trim_end_matches('.');
-    let lower = trimmed.to_ascii_lowercase();
-    // A copy effect takes the copied object's types (CR 707.2); it is never
-    // the "still a land" animation surface.
-    if lower.contains_lit(" becomes a copy of ") {
-        return None;
-    }
-    if lower.contains_lit("this land becomes ")
-        && lower.ends_with(" in addition to its other types until end of turn")
-    {
-        let suffix = " in addition to its other types until end of turn";
-        let prefix_len = trimmed.len() - suffix.len();
-        let prefix = trimmed[..prefix_len].trim();
-        return Some(format!("{prefix} until end of turn. It's still a land."));
-    }
-    if lower.contains_lit("this land becomes ") && lower.ends_with(" in addition to its other types") {
-        let suffix = " in addition to its other types";
-        let prefix_len = trimmed.len() - suffix.len();
-        let prefix = trimmed[..prefix_len].trim();
-        return Some(format!("{prefix}. It's still a land."));
-    }
-    if lower.contains_lit("this land becomes ")
-        && lower.contains_lit(" creature")
-        && lower.ends_with(" until end of turn")
-        && !lower.contains_lit("still a land")
-    {
-        return Some(format!("{trimmed}. It's still a land."));
-    }
-
-    if lower.ends_with(" creature that's still a land until end of turn") {
-        let prefix_len = trimmed.len() - " creature that's still a land until end of turn".len();
-        let prefix = trimmed[..prefix_len].trim();
-        if let Some((subject, pt)) = prefix.split_once_lit(" becomes ") {
-            let subject = subject.trim();
-            let pt = pt.trim().trim_start_matches("a ");
-            if pt.contains('/') {
-                return Some(format!(
-                    "Until end of turn, {subject} becomes a {pt} creature that's still a land."
-                ));
-            }
-        }
-    }
-
-    if lower.ends_with(" blue serpent creature until end of turn") {
-        let prefix_len = trimmed.len() - " blue serpent creature until end of turn".len();
-        let prefix = trimmed[..prefix_len].trim();
-        if let Some((subject, pt)) = prefix.split_once_lit(" becomes ") {
-            let subject = subject.trim();
-            let pt = pt.trim().trim_start_matches("a ");
-            if pt.contains('/') {
-                return Some(format!(
-                    "Until end of turn, {subject} becomes a blue Serpent with base power and toughness {pt}."
-                ));
-            }
-        }
-    }
-
     None
 }
 
@@ -4205,11 +3696,8 @@ pub(super) fn normalize_repeated_dynamic_buff(line: &str) -> Option<String> {
     if !remainder.is_empty() && remainder != "." {
         let rest = remainder.trim_start_matches('.').trim();
         if !rest.is_empty() {
-            let lower_rest = rest.to_ascii_lowercase();
-            if !lower_rest.starts_with("x is ") && !lower_rest.starts_with("where x is ") {
-                rewritten.push(' ');
-                rewritten.push_str(rest);
-            }
+            rewritten.push(' ');
+            rewritten.push_str(rest);
         }
     }
     Some(rewritten)
@@ -4325,13 +3813,7 @@ fn normalize_searched_tagged_hand_followup(line: &str) -> String {
             normalized = normalized.replace(&return_tagged_prefix, "return it to ");
         }
     }
-    if let Some(compact) = compact_multi_zone_named_search_to_battlefield_surface(&normalized) {
-        normalized = compact;
-    }
     if let Some(compact) = compact_named_library_graveyard_search_to_hand_surface(&normalized) {
-        normalized = compact;
-    }
-    if let Some(compact) = compact_multi_zone_search_to_hand_surface(&normalized) {
         normalized = compact;
     }
     normalized
@@ -4392,10 +3874,6 @@ fn compact_and_or_named_search_surface(line: &str) -> Option<String> {
         format!(" and put them {rest}")
     } else if let Some(rest) = tail.strip_prefix(", reveal it, put it into its owner's hand, ") {
         format!(", reveal them, put them into your hand, {rest}")
-    } else if let Some(rest) = tail.strip_prefix(", reveal it, put it into your hand, ") {
-        format!(", reveal them, put them into your hand, {rest}")
-    } else if let Some(rest) = tail.strip_prefix(", put it ") {
-        format!(", put them {rest}")
     } else {
         tail.to_string()
     };
@@ -4420,22 +3898,9 @@ fn compact_named_library_graveyard_search_to_hand_surface(line: &str) -> Option<
             continue;
         };
         let rest = rest.trim_end_matches('.');
-        let Some(name) = rest
-            .strip_suffix(", reveal it, and put it into your hand. If you do, shuffle your library")
-            .or_else(|| {
-                rest.strip_suffix(", reveal it, and put it into your hand. If you do, shuffle")
-            })
-            .or_else(|| {
-                rest.strip_suffix(
-                    ". Reveal it, then put it into your hand. If you search your library this way, shuffle",
-                )
-            })
-            .or_else(|| {
-                rest.strip_suffix(
-                    ". Reveal it, then put it into your hand. If you searched your library this way, shuffle",
-                )
-            })
-        else {
+        let Some(name) = rest.strip_suffix(
+            ". Reveal it, then put it into your hand. If you search your library this way, shuffle",
+        ) else {
             continue;
         };
         let name = title_case_card_name_fragment(name.trim());
@@ -4453,158 +3918,10 @@ fn compact_named_library_graveyard_search_to_hand_surface(line: &str) -> Option<
     let (prefix, rest) = needles.iter().find_map(|needle| line.split_once(needle))?;
     let rest = rest.trim_end_matches('.');
     let name = rest
-        .strip_suffix(", reveal it, put it into your hand, then shuffle")
-        .or_else(|| {
-            rest.strip_suffix(
-                ", reveal it, put it into your hand. If you search your library this way, shuffle your library",
-            )
-        })
-        .or_else(|| {
-            rest.strip_suffix(
-                ", reveal it, put it into your hand. If you search your library this way, shuffle",
-            )
-        })
-        .or_else(|| {
-            rest.strip_suffix(". Reveal it. Put it into your hand. Then if you search your library this way, shuffle")
-        })
-        .or_else(|| {
-            rest.strip_suffix(
-                ". Reveal it. Put it into your hand. Then if you search your library this way, shuffle your library",
-            )
-        })
-        .or_else(|| {
-            rest.strip_suffix(
-                ". Reveal it. Put it into your hand. If you search your library this way, shuffle",
-            )
-        })
-        .or_else(|| {
-            rest.strip_suffix(
-                ". Reveal it. Put it into your hand. If you search your library this way, shuffle your library",
-            )
-        })
-        ?;
+        .strip_suffix(", reveal it, put it into your hand, then shuffle")?;
     let name = title_case_card_name_fragment(name.trim());
     Some(format!(
         "{prefix}Search your library for a basic land card and put it onto the battlefield tapped. Search your library and graveyard for a card named {name}, reveal it, put it into your hand, then shuffle."
-    ))
-}
-
-fn compact_multi_zone_search_to_hand_surface(line: &str) -> Option<String> {
-    for needle in [
-        "you search your library, graveyard, and/or outside the game for ",
-        "You search your library, graveyard, and/or outside the game for ",
-        "search your library, graveyard, and/or outside the game for ",
-        "Search your library, graveyard, and/or outside the game for ",
-        "you search your library and/or graveyard for ",
-        "You search your library and/or graveyard for ",
-    ] {
-        let Some((prefix, rest)) = line.split_once(needle) else {
-            continue;
-        };
-        let selection = rest
-            .strip_suffix(". Reveal it. Put it into your hand. Then if you search your library this way, shuffle")
-            .or_else(|| {
-                rest.strip_suffix(
-                    ". Reveal it. Put it into your hand. Then if you search your library this way, shuffle.",
-                )
-            })
-            .or_else(|| {
-                rest.strip_suffix(
-                    ". Reveal it. Put it into your hand. Then if you search your library this way, shuffle your library",
-                )
-            })
-            .or_else(|| {
-                rest.strip_suffix(
-                    ". Reveal it. Put it into your hand. Then if you search your library this way, shuffle your library.",
-                )
-            })
-            .or_else(|| {
-                rest.strip_suffix(
-                    ". Reveal it. Put it into your hand. If you search your library this way, shuffle",
-                )
-            })
-            .or_else(|| {
-                rest.strip_suffix(
-                    ". Reveal it. Put it into your hand. If you search your library this way, shuffle.",
-                )
-            })?;
-        let mut selection = selection.trim().to_string();
-        if !selection.contains_lit(" card") {
-            if let Some(index) = selection.find_lit(" with ") {
-                selection.insert_str(index, " card");
-            } else if let Some(index) = selection.find_lit(" you own") {
-                selection.insert_str(index, " card");
-            } else {
-                selection.push_str(" card");
-            }
-        }
-        let origin = if needle.contains_lit("outside the game") {
-            "your library, graveyard, and/or outside the game"
-        } else {
-            "your library and/or graveyard"
-        };
-        return Some(format!(
-            "{prefix}search {origin} for {selection}, reveal it, and put it into your hand. If you search your library this way, shuffle."
-        ));
-    }
-    None
-}
-
-fn compact_multi_zone_named_search_to_battlefield_surface(line: &str) -> Option<String> {
-    for needle in [
-        "Search your graveyard, hand, and library for a ",
-        "You search your graveyard, hand, and library for a ",
-        "you search your graveyard, hand, and library for a ",
-        "search your graveyard, hand, and library for a ",
-    ] {
-        let Some((prefix, rest)) = line.split_once(needle) else {
-            continue;
-        };
-        let Some((selection, tail)) = rest.split_once_lit(
-            ", for each card searched for this way, put them onto the battlefield, then shuffle your library",
-        ) else {
-            continue;
-        };
-        if !tail.trim().trim_end_matches('.').is_empty() {
-            continue;
-        }
-        let name = selection
-            .strip_prefix("permanent named ")
-            .or_else(|| selection.strip_prefix("card named "))?;
-        let name = title_case_card_name_fragment(name.trim());
-        if prefix.trim_end().ends_with(':') {
-            return Some(format!(
-                "{prefix}Search your graveyard, hand, and/or library for a card named {name} and put it onto the battlefield. If you search your library this way, shuffle."
-            ));
-        }
-        let search_verb = if prefix.trim().is_empty() {
-            "Search"
-        } else {
-            "search"
-        };
-        return Some(format!(
-            "{prefix}{search_verb} your graveyard, hand, and library for a card named {name}, put it onto the battlefield, then shuffle."
-        ));
-    }
-
-    None
-}
-
-fn normalize_untap_target_creature_gets_and_gains_split(line: &str) -> Option<String> {
-    let rest = line.strip_prefix("untap target creature, it gets ")?;
-    let (pt_delta, keyword) =
-        if let Some((pt_delta, tail)) = rest.split_once_lit(" until end of turn, then it gains ") {
-            (pt_delta, tail.strip_suffix(" until end of turn")?)
-        } else {
-            let (pt_delta, tail) = rest.split_once_lit(" and gains ")?;
-            (pt_delta, tail.strip_suffix(" until end of turn")?)
-        };
-    if pt_delta.is_empty() || keyword.is_empty() {
-        return None;
-    }
-
-    Some(format!(
-        "Untap target creature. It gets {pt_delta} and gains {keyword} until end of turn."
     ))
 }
 
@@ -4630,7 +3947,7 @@ fn compact_same_subject_pt_then_gain_surface(line: &str) -> Option<String> {
         let Some((keyword, trailing)) = keyword.split_once_lit(" until end of turn") else {
             continue;
         };
-        if !trailing.is_empty() && !trailing.starts_with(". Activate ") {
+        if !trailing.is_empty() {
             continue;
         }
         if pt_delta.is_empty()
@@ -4648,30 +3965,6 @@ fn compact_same_subject_pt_then_gain_surface(line: &str) -> Option<String> {
     None
 }
 
-fn normalize_this_creature_gets_gains_can_attack_surface(line: &str) -> Option<String> {
-    let trimmed = line.trim().trim_end_matches('.');
-    let (activation_prefix, body) = if let Some((prefix, body)) = trimmed.split_once_lit(": ") {
-        (Some(prefix), body)
-    } else {
-        (None, trimmed)
-    };
-    let rest = body.strip_prefix("This creature gets ")?;
-    let (pt_delta, tail) = rest.split_once_lit(" until end of turn, this creature gains ")?;
-    let (keyword, attack_tail) =
-        tail.split_once_lit(" until end of turn and can attack this turn as though ")?;
-    if pt_delta.is_empty() || keyword.is_empty() || attack_tail.is_empty() {
-        return None;
-    }
-
-    let normalized = format!(
-        "This creature gets {pt_delta} and gains {keyword} until end of turn. It can attack this turn as though {attack_tail}."
-    );
-    Some(match activation_prefix {
-        Some(prefix) => format!("{prefix}: {normalized}"),
-        None => normalized,
-    })
-}
-
 fn normalize_for_each_opponent_gain_control_followup(line: &str) -> Option<String> {
     for marker in [
         "for each opponent, gain control of up to one target creature that player controls until end of turn",
@@ -4683,11 +3976,6 @@ fn normalize_for_each_opponent_gain_control_followup(line: &str) -> Option<Strin
         };
         let prefix = &line[..index];
         let after_marker = &line[index + marker.len()..];
-        let marker = if marker.starts_with("For") {
-            "For each opponent, gain control of up to one target creature that player controls until end of turn"
-        } else {
-            marker
-        };
         for followup_prefix in [
             ", untap that creature, then it gains ",
             ". Untap that creature. It gains ",
@@ -4709,380 +3997,6 @@ fn normalize_for_each_opponent_gain_control_followup(line: &str) -> Option<Strin
     None
 }
 
-struct DamageClauseParts<'a> {
-    source: &'a str,
-    amount: &'a str,
-    target: &'a str,
-    prefix_before_target: Option<&'a str>,
-    consumed: usize,
-}
-
-fn damage_source_tail(source_prefix: &str) -> &str {
-    let start = source_prefix
-        .rfind(", ")
-        .map(|idx| idx + 2)
-        .or_else(|| source_prefix.rfind(": ").map(|idx| idx + 2))
-        .or_else(|| source_prefix.rfind(" — ").map(|idx| idx + " — ".len()))
-        .unwrap_or(0);
-    source_prefix[start..].trim()
-}
-
-fn parse_trailing_damage_clause(text: &str) -> Option<DamageClauseParts<'_>> {
-    let deals_idx = text.rfind(" deals ")?;
-    let source_prefix = &text[..deals_idx];
-    let source = damage_source_tail(source_prefix);
-    let after_deals = &text[deals_idx + " deals ".len()..];
-    let (amount, _) = after_deals.split_once_lit(" damage to ")?;
-    let target_start = deals_idx + " deals ".len() + amount.len() + " damage to ".len();
-    let target = text[target_start..].trim();
-    Some(DamageClauseParts {
-        source,
-        amount: amount.trim(),
-        target,
-        prefix_before_target: Some(&text[..target_start]),
-        consumed: text.len(),
-    })
-}
-
-fn parse_leading_damage_clause(text: &str) -> Option<DamageClauseParts<'_>> {
-    let deals_idx = text.find_lit(" deals ")?;
-    let source = text[..deals_idx].trim();
-    let after_deals = &text[deals_idx + " deals ".len()..];
-    let (amount, _) = after_deals.split_once_lit(" damage to ")?;
-    let target_start = deals_idx + " deals ".len() + amount.len() + " damage to ".len();
-    let after_target = &text[target_start..];
-    let target_len = after_target
-        .find_lit(". ")
-        .map(|idx| idx + 1)
-        .unwrap_or(after_target.len());
-    let raw_target = &after_target[..target_len];
-    Some(DamageClauseParts {
-        source,
-        amount: amount.trim(),
-        target: raw_target.trim().trim_end_matches('.').trim(),
-        prefix_before_target: None,
-        consumed: target_start + target_len,
-    })
-}
-
-fn split_damage_instead_suffix(target: &str) -> (&str, &str) {
-    target
-        .trim()
-        .strip_suffix(" instead")
-        .map(|target| (target.trim(), " instead"))
-        .unwrap_or((target.trim(), ""))
-}
-
-fn normalize_joined_damage_target(target: &str) -> &str {
-    match target {
-        "it" => "that creature",
-        "target defending player's creature" => "target creature defending player controls",
-        _ => target,
-    }
-}
-
-fn compact_split_damage_pair_once(line: &str, delimiter: &str) -> Option<String> {
-    let mut search_start = 0;
-    while let Some(relative_idx) = line[search_start..].find(delimiter) {
-        let delimiter_idx = search_start + relative_idx;
-        let first_text = &line[..delimiter_idx];
-        let second_start = delimiter_idx + delimiter.len();
-        let second_text = &line[second_start..];
-        let Some(first) = parse_trailing_damage_clause(first_text) else {
-            search_start = second_start;
-            continue;
-        };
-        let Some(second) = parse_leading_damage_clause(second_text) else {
-            search_start = second_start;
-            continue;
-        };
-        if !first.source.eq_ignore_ascii_case(second.source) {
-            search_start = second_start;
-            continue;
-        }
-
-        let (second_target, suffix) = split_damage_instead_suffix(second.target);
-        let first_target = normalize_joined_damage_target(first.target);
-        let controller_followup = second_target == "that object's controller"
-            && (first_target.contains_lit("creature") || first_target == "that creature");
-        let mass_followup = first_target.starts_with("each ") && second_target.starts_with("each ");
-        let direct_followup = matches!(second_target, "you" | "any target")
-            || first_target.contains_lit("any target")
-            || second_target.starts_with("each ");
-        if !controller_followup && !mass_followup && !direct_followup {
-            search_start = second_start;
-            continue;
-        }
-
-        let first_target = if controller_followup && first_target == "target creature" {
-            if first_text.contains_lit(". If ") || first_text.contains_lit(" — If ") {
-                "that creature"
-            } else {
-                first_target
-            }
-        } else {
-            first_target
-        };
-        let second_target = if controller_followup {
-            "that creature's controller"
-        } else if second_target.eq_ignore_ascii_case(second.source) {
-            // "deals 2 damage to any target and 3 damage to itself".
-            "itself"
-        } else {
-            normalize_joined_damage_target(second_target)
-        };
-        // Two creature fanouts with the same amount deal damage twice to a
-        // creature in both sets: "each nonblack creature and an additional 1
-        // damage to each green creature" (Kaervek's Hex).
-        let color_creature_fanout = |target: &str| {
-            target
-                .strip_prefix("each ")
-                .and_then(|rest| rest.strip_suffix(" creature"))
-                .map(|color| color.strip_prefix("non").unwrap_or(color))
-                .is_some_and(|color| {
-                    matches!(color, "white" | "blue" | "black" | "red" | "green")
-                })
-        };
-        let overlapping_creature_fanouts = mass_followup
-            && first.amount == second.amount
-            && suffix.is_empty()
-            && color_creature_fanout(first_target)
-            && color_creature_fanout(second_target);
-        let joined_target = if overlapping_creature_fanouts {
-            format!(
-                "{first_target} and an additional {} damage to {second_target}",
-                second.amount
-            )
-        } else if mass_followup && first.amount == second.amount {
-            format!("{first_target} and {second_target}{suffix}")
-        } else {
-            format!(
-                "{first_target} and {} damage to {second_target}{suffix}",
-                second.amount
-            )
-        };
-        let consumed_text = &second_text[..second.consumed];
-        let terminal_period = if consumed_text.trim_end().ends_with('.') {
-            "."
-        } else {
-            ""
-        };
-        let remainder = &second_text[second.consumed..];
-        return Some(format!(
-            "{}{joined_target}{terminal_period}{remainder}",
-            first.prefix_before_target?
-        ));
-    }
-
-    None
-}
-
-fn normalize_split_damage_pairs(line: &str) -> String {
-    let mut normalized = line.to_string();
-    let mut seen = Vec::new();
-    loop {
-        if seen.iter().any(|previous| previous == &normalized) {
-            break;
-        }
-        seen.push(normalized.clone());
-        if let Some(joined) = compact_split_damage_pair_once(&normalized, ". ") {
-            if joined == normalized {
-                break;
-            }
-            normalized = joined;
-            continue;
-        }
-        if let Some(joined) = compact_split_damage_pair_once(&normalized, ", then ") {
-            if joined == normalized {
-                break;
-            }
-            normalized = joined;
-            continue;
-        }
-        break;
-    }
-    normalized
-}
-
-fn normalize_gets_replacement_instead_order(line: &str) -> Option<String> {
-    let (prefix, tail) = line.rsplit_once(". If ")?;
-    if let Some((condition, effect)) = tail.split_once_lit(", instead it gets ")
-        && condition == "the target is a Human"
-    {
-        let effect = effect.trim_end_matches('.');
-        if let Some((pt, keyword)) = effect.split_once_lit(" until end of turn and it gains ")
-            && let Some(keyword) = keyword.strip_suffix(" until end of turn")
-        {
-            return Some(format!(
-                "{prefix}. If it's a Human, instead it gets {pt} and gains {keyword} until end of turn."
-            ));
-        }
-    }
-    let (condition, effect) = tail.split_once_lit(", it gets ")?;
-    if !matches!(
-        condition,
-        "it's a Human" | "it's an Human" | "that creature has toxic"
-    ) {
-        return None;
-    }
-    let effect = effect.trim_end_matches('.');
-    let effect = effect.strip_suffix(" instead")?;
-    Some(format!(
-        "{prefix}. If {condition}, instead it gets {effect}."
-    ))
-}
-
-fn color_mana_word(symbol: &str) -> Option<&'static str> {
-    match symbol {
-        "{W}" => Some("white"),
-        "{U}" => Some("blue"),
-        "{B}" => Some("black"),
-        "{R}" => Some("red"),
-        "{G}" => Some("green"),
-        _ => None,
-    }
-}
-
-fn normalize_spell_damage_replacement_surfaces(line: &str) -> Option<String> {
-    let (default_text, replacement_tail) =
-        line.split_once_lit(". If this spell's additional cost was paid, ")?;
-    let default_damage = parse_trailing_damage_clause(default_text)?;
-    let replacement_damage = parse_leading_damage_clause(replacement_tail)?;
-    if !default_damage
-        .source
-        .eq_ignore_ascii_case(replacement_damage.source)
-    {
-        return None;
-    }
-    let (target, suffix) = split_damage_instead_suffix(replacement_damage.target);
-    let consumed_text = &replacement_tail[..replacement_damage.consumed];
-    let terminal_period = if consumed_text.trim_end().ends_with('.') {
-        "."
-    } else {
-        ""
-    };
-    let remainder = &replacement_tail[replacement_damage.consumed..];
-    Some(format!(
-        "{default_text}. {} deals {} damage to {target}{suffix} if this spell's additional cost was paid{terminal_period}{remainder}",
-        crate::compiled_text::render_effects::self_deals_subject("It"),
-        replacement_damage.amount
-    ))
-}
-
-fn normalize_adamant_damage_replacement_surface(line: &str) -> Option<String> {
-    let (default_text, tail) = line.split_once_lit(". If at least three ")?;
-    let default_damage = parse_trailing_damage_clause(default_text)?;
-    let (mana_symbol, after_mana) = tail.split_once_lit(" mana was spent to cast this spell, ")?;
-    let color = color_mana_word(mana_symbol)?;
-    let deals_idx = after_mana.find_lit(" deals ")?;
-    let replacement_source = after_mana[..deals_idx].trim();
-    if !default_damage
-        .source
-        .eq_ignore_ascii_case(replacement_source)
-    {
-        return None;
-    }
-    let after_deals = &after_mana[deals_idx + " deals ".len()..];
-    let (amount, raw_after_damage) = after_deals.split_once_lit(" damage")?;
-    let skipped_ws = raw_after_damage.len() - raw_after_damage.trim_start().len();
-    let after_damage = raw_after_damage.trim_start();
-    let (target, suffix, consumed_tail_len) = if let Some(rest) = after_damage.strip_prefix("to ") {
-        let target_len = rest.find_lit(". ").map(|idx| idx + 1).unwrap_or(rest.len());
-        let raw_target = rest[..target_len].trim().trim_end_matches('.').trim();
-        let (target, suffix) = split_damage_instead_suffix(raw_target);
-        (target, suffix, "to ".len() + target_len)
-    } else {
-        let tail_len = after_damage
-            .find_lit(". ")
-            .map(|idx| idx + 1)
-            .unwrap_or(after_damage.len());
-        let raw_tail = after_damage[..tail_len].trim().trim_end_matches('.').trim();
-        let suffix = if raw_tail == "instead" {
-            " instead"
-        } else {
-            ""
-        };
-        ("", suffix, tail_len)
-    };
-    let target_text = if target.is_empty() {
-        String::new()
-    } else {
-        format!(" to {target}")
-    };
-    let consumed = deals_idx
-        + " deals ".len()
-        + amount.len()
-        + " damage".len()
-        + skipped_ws
-        + consumed_tail_len;
-    let consumed_text = &after_mana[..consumed];
-    let terminal_period = if consumed_text.trim_end().ends_with('.') {
-        "."
-    } else {
-        ""
-    };
-    let remainder = &after_mana[consumed..];
-    Some(format!(
-        "{default_text}. Adamant — If at least three {color} mana was spent to cast this spell, it deals {} damage{target_text}{suffix}{terminal_period}{remainder}",
-        amount.trim()
-    ))
-}
-
-fn normalize_kicked_also_damage_surface(line: &str) -> Option<String> {
-    let (default_text, tail) = line.split_once_lit(". Then if this spell was kicked, ")?;
-    let default_damage = parse_trailing_damage_clause(default_text)?;
-    let kicked_damage = parse_leading_damage_clause(tail)?;
-    if !default_damage
-        .source
-        .eq_ignore_ascii_case(kicked_damage.source)
-    {
-        return None;
-    }
-    let consumed_text = &tail[..kicked_damage.consumed];
-    let terminal_period = if consumed_text.trim_end().ends_with('.') {
-        "."
-    } else {
-        ""
-    };
-    let remainder = &tail[kicked_damage.consumed..];
-    if kicked_damage.target == "any other target" {
-        return Some(format!(
-            "{default_text}. If this spell was kicked, it deals {} damage to another target{terminal_period}{remainder}",
-            kicked_damage.amount
-        ));
-    }
-    Some(format!(
-        "{default_text}. If this spell was kicked, it also deals {} damage to {}{terminal_period}{remainder}",
-        kicked_damage.amount, kicked_damage.target
-    ))
-}
-
-fn normalize_delayed_player_planeswalker_damage_surface(line: &str) -> Option<String> {
-    let (default_text, tail) = line.split_once_lit(". At the beginning of your next upkeep, ")?;
-    let default_damage = parse_trailing_damage_clause(default_text)?;
-    if default_damage.target != "target player or planeswalker" {
-        return None;
-    }
-    let damage = parse_leading_damage_clause(tail)?;
-    if !(default_damage.source.eq_ignore_ascii_case(damage.source)
-        || damage.source.eq_ignore_ascii_case("it"))
-        || !matches!(
-            damage.target,
-            "target that player or that planeswalker's controller or planeswalker unless that player or that planeswalker's controller pays {U}"
-                | "a planeswalker unless that player or that planeswalker's controller pays {U}"
-                | "target that player or that object's controller or planeswalker unless that player or that object's controller pays {U}"
-                | "a planeswalker unless that player or that object's controller pays {U}"
-        )
-    {
-        return None;
-    }
-    Some(format!(
-        "{default_text}. {} deals an additional {} damage to that player or planeswalker at the beginning of your next upkeep step unless that player or that planeswalker's controller pays {{U}} before that step.",
-        crate::compiled_text::render_effects::self_deals_subject("It"),
-        damage.amount
-    ))
-}
-
 fn compact_three_way_looked_card_distribution(line: &str) -> Option<String> {
     let trimmed = line.trim_end_matches('.');
     let head = [
@@ -5096,19 +4010,6 @@ fn compact_three_way_looked_card_distribution(line: &str) -> Option<String> {
     }
     Some(format!(
         "{head}. Put one of them into your hand, put one of them on the bottom of your library, and exile one of them. You may play the exiled card this turn."
-    ))
-}
-
-fn compact_looked_card_battlefield_rest_bottom(line: &str) -> Option<String> {
-    let (head, rest) = line.split_once_lit(". You may choose ")?;
-    if !head.contains_lit("Look at the top") {
-        return None;
-    }
-    let selection = rest.strip_suffix(
-        ". For each card chosen this way, put that object onto the battlefield. For each card chosen this way, Unless it's a permanent, put that object on the bottom of its owner's library.",
-    )?;
-    Some(format!(
-        "{head}. You may put {selection} from among them onto the battlefield. Put the rest on the bottom of your library in any order."
     ))
 }
 
@@ -5142,34 +4043,6 @@ fn compact_delirium_exiled_card_same_name_search_exile(line: &str) -> Option<Str
     None
 }
 
-fn compact_count_based_power_boost(line: &str) -> Option<String> {
-    let rest = line.strip_prefix("This creature gets +X/+0, where X is the number of ")?;
-    if rest.contains_lit(" as long as ") {
-        return None;
-    }
-    let rest = rest
-        .trim_end_matches('.');
-    if rest.is_empty() {
-        return None;
-    }
-    Some(format!("This creature gets +1/+0 for each {rest}."))
-}
-
-fn compact_exile_wheel_then_untap_lands(line: &str) -> Option<String> {
-    let rest = line.trim_end_matches('.').strip_prefix("Exile ")?;
-    let (card, rest) = rest.split_once_lit(
-        ", each player shuffles their hand and graveyard into their library, each player draws ",
-    )?;
-    let (cards, lands) = rest.split_once_lit(" cards, then untap up to ")?;
-    let lands = lands.strip_suffix(" lands")?;
-    if card.trim().is_empty() || cards.trim().is_empty() || lands.trim().is_empty() {
-        return None;
-    }
-    Some(format!(
-        "Exile {card}. Each player shuffles their hand and graveyard into their library, then draws {cards} cards. You untap up to {lands} lands."
-    ))
-}
-
 fn compact_any_player_may_choose_sacrifice_surface(line: &str) -> Option<String> {
     let lower = line.trim_end_matches('.').to_ascii_lowercase();
     let artifact = "when this creature enters, each player may sacrifice two creatures. if a player does, sacrifice this creature";
@@ -5184,19 +4057,6 @@ fn compact_any_player_may_choose_sacrifice_surface(line: &str) -> Option<String>
     )
 }
 
-fn compact_search_reveal_hand_discard_random_shuffle(line: &str) -> Option<String> {
-    let (prefix, rest) = line.split_once_lit("Search your library for ")?;
-    let selection = rest.strip_suffix(
-        ", reveal it, put it into your hand, discard a card at random, then shuffle your library.",
-    )?;
-    if selection.trim().is_empty() {
-        return None;
-    }
-    Some(format!(
-        "{prefix}Search your library for {selection} and reveal that card. Put it into your hand, then discard a card at random. Then shuffle."
-    ))
-}
-
 fn compact_domain_dynamic_mana_value_return_surface(line: &str) -> Option<String> {
     let artifact = "Then if its mana value is a dynamic value or less, return it from graveyard to the battlefield. Otherwise, return it to its owner's hand.";
     if !line.contains(artifact) {
@@ -5205,28 +4065,6 @@ fn compact_domain_dynamic_mana_value_return_surface(line: &str) -> Option<String
     Some(line.replace(
         artifact,
         "Return that card to the battlefield if its mana value is less than or equal to the number of basic land types among lands you control. Otherwise, put it into your hand.",
-    ))
-}
-
-/// Collapse the runtime choice used by an untargeted graveyard return back
-/// into Oracle's single return instruction, including an immediately linked
-/// counter placement on the returned object.
-fn compact_choose_graveyard_return_with_counter_surface(line: &str) -> Option<String> {
-    let (prefix, choice_tail) = line.split_once_lit(", choose ")?;
-    let (selection, counter_tail) =
-        choice_tail.split_once_lit(", return it from graveyard to the battlefield, and put ")?;
-    if selection.trim().is_empty() || !selection.trim_end().ends_with("card") {
-        return None;
-    }
-    let counter_end = counter_tail.find_lit(" on it")?;
-    let counter = counter_tail[..counter_end].trim();
-    if counter.is_empty() || !counter.contains_lit("counter") {
-        return None;
-    }
-    let remainder = &counter_tail[counter_end + " on it".len()..];
-    Some(format!(
-        "{prefix}, then return {} from your graveyard to the battlefield with {counter} on it{remainder}",
-        selection.trim()
     ))
 }
 
@@ -5271,10 +4109,7 @@ fn compact_linked_base_pt_subtype_animation_surface(line: &str) -> Option<String
     if subtypes.is_empty() {
         return None;
     }
-    let prior_instruction = prefix
-        .rsplit_once(". ")
-        .map_or(prefix, |(_, instruction)| instruction)
-        .to_ascii_lowercase();
+    let prior_instruction = prefix.to_ascii_lowercase();
     let subject =
         if prior_instruction.contains_lit("put each ") || prior_instruction.contains_lit("return each ") {
             "Each of them is"
@@ -5321,19 +4156,6 @@ fn compact_valiant_looked_card_battlefield_or_hand_surface(line: &str) -> Option
         "Valiant — Whenever this creature becomes the target of a spell or ability you control for the first time each turn, look at the top five cards of your library. You may reveal a creature card with mana value 3 or less from among them. You may put it onto the battlefield if it's your turn. If you don't put it onto the battlefield, put it into your hand. Put the rest on the bottom of your library in a random order."
             .to_string(),
     )
-}
-
-fn compact_opponent_library_creature_steal_surface(line: &str) -> Option<String> {
-    let rest = line.strip_prefix("Search target opponent's library for ")?;
-    let selection = rest.strip_suffix(
-        ", put it onto the battlefield under target opponent's control, then shuffle target opponent's library.",
-    )?;
-    if !matches!(selection, "a creature card" | "an artifact card") {
-        return None;
-    }
-    Some(format!(
-        "Search target opponent's library for {selection} and put that card onto the battlefield under your control. Then that player shuffles."
-    ))
 }
 
 fn compact_countered_spell_draw_trigger_surface(line: &str) -> Option<String> {
@@ -5505,19 +4327,9 @@ fn compact_each_opponent_who_didnt_draws_surface(line: &str) -> Option<String> {
 }
 
 fn compact_life_total_threshold_win_surface(line: &str) -> Option<String> {
-    let rest = line
-        .strip_prefix(
-            "At the beginning of your upkeep, if your life total is greater than or equal to ",
-        )
-        .map(|rest| (rest, ", you win the game."))
-        .or_else(|| {
-            // The comparison renderer's "N or greater" form of the same
-            // condition.
-            line.strip_prefix("At the beginning of your upkeep, if your life total is ")
-                .map(|rest| (rest, " or greater, you win the game."))
-        })?;
-    let (rest, suffix) = rest;
-    let amount = rest.strip_suffix(suffix)?;
+    // The comparison renderer's "N or greater" form of the condition.
+    let rest = line.strip_prefix("At the beginning of your upkeep, if your life total is ")?;
+    let amount = rest.strip_suffix(" or greater, you win the game.")?;
     Some(format!(
         "At the beginning of your upkeep, if you have {amount} or more life, you win the game."
     ))
@@ -5574,9 +4386,7 @@ fn compact_clash_additional_pump_trample_surface(line: &str) -> Option<String> {
 
 fn compact_historical_spell_half_damage_surface(line: &str) -> Option<String> {
     let trimmed = line.trim();
-    let leading = trimmed
-        .strip_prefix("You choose a player who cast one or more ")
-        .or_else(|| trimmed.strip_prefix("Choose a player who cast one or more "))?;
+    let leading = trimmed.strip_prefix("Choose a player who cast one or more ")?;
     let (card_type, rest) = leading.split_once_lit(" spells this turn. Choose one of ")?;
     if card_type.is_empty() || card_type.split_whitespace().count() != 1 {
         return None;
@@ -5617,7 +4427,7 @@ fn compact_face_down_return_then_turn_surface(line: &str) -> Option<String> {
         .split_once_lit(", then turn it face up if ")
         .or_else(|| trimmed.split_once_lit(". Turn it face up if "))?;
     let lower_return_clause = return_clause.to_ascii_lowercase();
-    if !(lower_return_clause.starts_with("return ") || lower_return_clause.contains_lit(", return "))
+    if !lower_return_clause.contains_lit(", return ")
         || !return_clause.contains_lit(" to the battlefield face down")
     {
         return None;
@@ -5632,15 +4442,6 @@ fn compact_face_down_return_then_turn_surface(line: &str) -> Option<String> {
             } else {
                 format!("it's {rest}")
             }
-        })
-        .or_else(|| {
-            condition.strip_prefix("it is ").map(|rest| {
-                if rest == "a permanent" {
-                    "it's a permanent card".to_string()
-                } else {
-                    format!("it's {rest}")
-                }
-            })
         })
         .unwrap_or_else(|| condition.to_string());
     Some(format!(
@@ -5825,53 +4626,12 @@ fn compact_target_opponent_count_prelude(line: &str) -> Option<String> {
     )
 }
 
-fn compact_target_cant_block_carry_surface(line: &str) -> Option<String> {
-    let trimmed = line.trim_end_matches('.');
-    let (head, tail) = trimmed
-        .rsplit_once(", then ")
-        .or_else(|| trimmed.rsplit_once(", Then "))?;
-    let lower_tail = tail.to_ascii_lowercase();
-    let (_plural_tail, remainder) =
-        if let Some(remainder) = lower_tail.strip_prefix("creatures can't block this turn") {
-            (true, &tail[tail.len() - remainder.len()..])
-        } else if let Some(remainder) = lower_tail.strip_prefix("creature can't block this turn") {
-            (false, &tail[tail.len() - remainder.len()..])
-        } else {
-            return None;
-        };
-    if !remainder.is_empty() && !remainder.starts_with(". ") {
-        return None;
-    }
-
-    let lower_head = head.to_ascii_lowercase();
-    if lower_head.contains_lit("target creature") {
-        let pronoun = if lower_head.contains_lit("target creatures") {
-            "Those creatures"
-        } else {
-            "That creature"
-        };
-        return Some(format!(
-            "{head}. {pronoun} can't block this turn{remainder}."
-        ));
-    }
-
-    if lower_head.contains_lit("you may ") {
-        return Some(format!(
-            "{head}. When you do, target creature can't block this turn{remainder}."
-        ));
-    }
-
-    None
-}
-
 fn compact_period_cant_block_carry_surface(line: &str) -> Option<String> {
     let marker = ". Creatures can't block this turn";
     let idx = line.find(marker)?;
     let head = &line[..idx];
     let suffix = &line[idx + marker.len()..];
-    let sentence_start = head.rfind(". ").map(|idx| idx + 2).unwrap_or(0);
-    let prior_sentence = &head[sentence_start..];
-    let lower_prior = prior_sentence.to_ascii_lowercase();
+    let lower_prior = head.to_ascii_lowercase();
     if lower_prior.contains_lit("you may ") {
         return Some(format!(
             "{head}. When you do, target creature can't block this turn{suffix}"
@@ -5912,23 +4672,6 @@ fn normalize_you_may_becomes_copy_surface(line: &str) -> Option<String> {
         &line[..idx],
         subject.trim(),
         rest
-    ))
-}
-
-fn compact_token_redundant_mana_ability_surface(line: &str) -> Option<String> {
-    let marker = " creature token. It has \"";
-    let (prefix, ability_tail) = line.split_once(marker)?;
-    let (ability, duplicate_tail) = ability_tail.split_once_lit("\" And \"")?;
-    let (duplicate, suffix) = duplicate_tail.split_once('"')?;
-    let base_ability = ability.split_once_lit(". ")?.0.trim();
-    if !base_ability.starts_with("{T}: Add ")
-        || !ability.contains_lit(". Spend this mana only to cast ")
-        || duplicate.trim_end_matches('.') != base_ability
-    {
-        return None;
-    }
-    Some(format!(
-        "{prefix} creature token with \"{ability}\"{suffix}"
     ))
 }
 
@@ -5975,7 +4718,7 @@ fn compact_enters_counter_life_loss_surface(line: &str) -> Option<String> {
     let needle = "target player loses 1 life for each +1/+1 counter on this creature";
     if !line.contains(needle)
         || !line.contains_lit(" enters, ")
-        || !(line.starts_with("When ") || line.contains_lit(". When "))
+        || !line.contains_lit(". When ")
     {
         return None;
     }
@@ -6000,18 +4743,7 @@ fn compact_temporary_additional_block_surface(line: &str) -> Option<String> {
             "{subject_and_pump} until end of turn and can block an additional creature this turn."
         ));
     }
-    let count = tail.strip_suffix(" additional creatures each combat until end of turn")?;
-    let (subject, pump) = subject_and_pump.split_once_lit(" gets ")?;
-    let count_text = match count {
-        "1" | "one" => "one",
-        "2" | "two" => "two",
-        "3" | "three" => "three",
-        "4" | "four" => "four",
-        _ => return None,
-    };
-    Some(format!(
-        "{subject} gets {pump} until end of turn. That creature can block up to {count_text} additional creatures this turn."
-    ))
+    None
 }
 
 /// A repeated keyword is a comma list, with every instance preserved.

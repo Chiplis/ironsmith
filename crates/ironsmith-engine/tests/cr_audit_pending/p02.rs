@@ -251,7 +251,7 @@ fn resolve_effects_of<D: DecisionMaker>(
         AbilityKind::Static(_) => panic!("static ability has no effects"),
     };
     game.stack.push(StackEntry::ability(source, controller, effects));
-    ironsmith::game_loop::resolve_stack_entry_with(game, dm).expect("resolve ability effects");
+    ironsmith::game_loop::resolve_stack_entry_with(game, dm).expect("resolve ability effects").expect_complete();
 }
 
 fn ability_index(game: &GameState, id: ObjectId, pred: impl Fn(&ironsmith::Ability) -> bool) -> usize {
@@ -1807,7 +1807,7 @@ fn cr_107_3f_undefined_x_is_chosen_by_the_controller() {
     entry.targets = vec![Target::Object(target)];
     game.stack.push(entry);
     let mut dm = Script { x: Some(2), take: Some(2), accept: true, ..Default::default() };
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).expect("resolve trigger");
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).expect("resolve trigger").expect_complete();
     assert_eq!(
         game.current_toughness(target),
         Some(1),

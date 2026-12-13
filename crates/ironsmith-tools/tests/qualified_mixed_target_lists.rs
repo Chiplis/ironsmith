@@ -220,7 +220,7 @@ fn all_will_be_one_retains_actor_event_amount_and_one_saved_target() {
                         4 => { game.set_current_controller(source, B).unwrap(); }
                         _ => {}
                     }
-                    resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                    resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                     assert_eq!(dm.prompts, 1, "resolution must not choose a replacement target");
                     if change == 3 {
                         let moved = game.find_object_by_stable_id(chosen_stable.unwrap()).unwrap();
@@ -289,7 +289,7 @@ fn bolas_minus_four_pays_loyalty_and_keeps_one_of_three_target_domains() {
                 if invalidate {
                     if let Target::Object(id) = chosen { game.set_current_controller(id, A).unwrap(); }
                 }
-                resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 assert_eq!(dm.prompts, 1);
                 assert_damage(&game, chosen, if invalidate { 0 } else { 7 }, loyalty);
             }
@@ -313,7 +313,7 @@ fn bolas_other_loyalty_bodies_keep_opponent_and_exiled_card_scopes() {
         game.player_mut(B).unwrap().library = vec![matched, land].into();
         let mut dm = Pick { chosen: Target::Player(B), expected: vec![Target::Player(B), Target::Player(C)], prompts: 0 };
         activate(&mut game, source, 0, &mut dm);
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         let matched = game.find_object_by_stable_id(matched_stable).unwrap();
         let land = game.find_object_by_stable_id(land_stable).unwrap();
         assert_eq!(game.object(matched).unwrap().zone, Zone::Exile);
@@ -334,7 +334,7 @@ fn bolas_other_loyalty_bodies_keep_opponent_and_exiled_card_scopes() {
             for _ in 0..count { fixture(&mut game, player, CardType::Sorcery, Zone::Hand); }
         }
         activate(&mut game, source, 1, &mut SelectFirstDecisionMaker);
-        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         assert_eq!(game.player(A).unwrap().hand.len(), 3);
         assert_eq!(game.player(B).unwrap().hand.len(), 1);
         assert!(game.player(C).unwrap().hand.is_empty());
@@ -352,7 +352,7 @@ fn bolas_other_loyalty_bodies_keep_opponent_and_exiled_card_scopes() {
             }
         }
         activate(&mut game, source, 3, &mut SelectFirstDecisionMaker);
-        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         for (stable, exiled) in tracked {
             let id = game.find_object_by_stable_id(stable).unwrap();
             assert_eq!(game.object(id).unwrap().zone, if exiled { Zone::Exile } else { Zone::Battlefield });
@@ -404,7 +404,7 @@ fn all_will_player_hexproof_fizzles_retained_trigger_after_theft_departure_or_ph
             if change == 2 { game.phase_out(source); }
             player_defense(&mut game, "You have hexproof.", artifact);
             assert_eq!(game.stack.last().unwrap().controller, A);
-            resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             assert_eq!(dm.prompts, 1);
             assert!(game.stack.is_empty());
             for player in [A, B, C] { assert_eq!(game.player(player).unwrap().life, 20); }
@@ -432,7 +432,7 @@ fn bolas_minus_four_and_plus_two_fizzle_on_player_hexproof_after_source_theft() 
                 if leaves { game.move_object_by_effect(source, Zone::Graveyard).unwrap(); }
                 player_defense(&mut game, "You have hexproof.", artifact);
                 assert_eq!(game.stack.last().unwrap().controller, A);
-                resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 assert_eq!(dm.prompts, 1);
                 assert!(game.stack.is_empty());
                 for player in [A, B, C] { assert_eq!(game.player(player).unwrap().life, 20); }
@@ -461,7 +461,7 @@ fn stolen_all_will_source_keeps_its_actual_protection_qualities() {
             put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
             game.set_current_controller(source, B).unwrap();
             player_defense(&mut game, defense, artifact);
-            resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             assert_eq!(game.player(B).unwrap().life, expected_life);
             assert_eq!(dm.prompts, 1);
         }
@@ -505,7 +505,7 @@ fn mixed_target_abilities_keep_actual_ignore_hexproof_permission_after_theft_and
                     assert_eq!(entry.targets, vec![chosen]);
                     assert_eq!(entry.source_snapshot.as_ref().unwrap().controller, B,
                         "physical LKI and retained ability controller deliberately differ");
-                    resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                    resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                     assert_eq!(dm.prompts, 1);
                     let amount = if permission_controller == Some(A) {
                         if name == ALL_WILL { 4 } else { 7 }
@@ -533,7 +533,7 @@ fn compiled_all_player_hexproof_keeps_each_players_team_and_expires() {
         let source = fixture(&mut game, A, CardType::Enchantment, Zone::Battlefield);
         let spell = game.create_object_from_definition(&definition, A, Zone::Stack);
         game.push_to_stack(ironsmith::game_state::StackEntry::new(spell, A));
-        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         game.set_current_controller(source, B).unwrap();
         game.refresh_continuous_state().unwrap();
         let spec = ChooseSpec::target(ChooseSpec::Player(PlayerFilter::Any));

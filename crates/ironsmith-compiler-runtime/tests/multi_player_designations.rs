@@ -66,7 +66,7 @@ fn damage_to_one_chosen_player_makes_the_other_lose_that_much_life() {
             if game.stack_is_empty() {
                 break;
             }
-            resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         }
         assert_eq!(game.player(B).unwrap().life, 17);
         assert_eq!(game.player(A).unwrap().life, 17, "the other chosen player loses 3");

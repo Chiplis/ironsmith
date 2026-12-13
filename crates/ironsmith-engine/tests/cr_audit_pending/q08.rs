@@ -738,7 +738,7 @@ fn cr_707_10c_copy_may_keep_an_illegal_target_but_new_targets_must_be_legal() {
                 Effect::may_choose_new_targets(EffectId(0)),
             ],
         ));
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.stack.len(), 2, "fixture: copy put on the stack above the original");
         let copy_targets = game.stack.last().unwrap().targets.clone();
         if change {

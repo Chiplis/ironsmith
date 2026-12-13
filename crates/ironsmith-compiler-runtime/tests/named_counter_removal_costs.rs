@@ -188,7 +188,7 @@ fn cast(game: &mut GameState, spell: ObjectId, choices: &mut Choices) {
     let player = game.turn.priority_player.unwrap();
     let action = compute_legal_actions(game, player).unwrap().into_iter().find(|action| matches!(action, LegalAction::CastSpell { spell_id, .. } if *spell_id == spell)).unwrap();
     announce(game, action, choices);
-    resolve_stack_entry_with(game, choices).unwrap();
+    resolve_stack_entry_with(game, choices).unwrap().expect_complete();
 }
 
 fn counters(game: &GameState, source: ObjectId) -> u32 {
@@ -315,7 +315,7 @@ fn marath_cast_payment_determines_entry_and_all_three_modes_pay_the_announced_x(
             } else {
                 game.add_counters(source, CounterType::PlusOnePlusOne, 7);
             }
-            resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+            resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
             match mode {
                 0 => assert_eq!(counters(&game, target), 2),
                 1 => assert_eq!(game.player(B).unwrap().life, 18),
@@ -377,7 +377,7 @@ fn ulasht_entry_counts_other_controlled_colors_separately_and_each_mode_pays_sou
             if mode == 0 {
                 destroy(&mut game, multicolor, source);
             }
-            resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+            resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
             if mode == 0 {
                 assert_eq!(game.damage_on(multicolor), 1);
             } else {
@@ -474,7 +474,7 @@ fn positive_modal_x_rejects_zero_without_mutation_and_is_bounded_by_source_count
         assert!(state.pending_activation.is_none());
         assert_eq!(counters(&game, source), 1);
         assert_eq!(game.player(A).unwrap().mana_pool.total(), 6);
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     }
 }
 #[test]
@@ -504,7 +504,7 @@ fn paid_targeted_mode_fizzles_when_target_leaves_without_refunding_named_source_
         };
         announce(&mut game, action, &mut choices);
         destroy(&mut game, source, target);
-        resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+        resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
         assert_eq!(counters(&game, source), 2);
         assert_eq!(game.player(A).unwrap().mana_pool.total(), 0);
         assert!(game.stack.is_empty());

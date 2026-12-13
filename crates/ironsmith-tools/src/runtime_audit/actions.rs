@@ -235,6 +235,9 @@ fn run_action(
                     ),
                 );
             }
+            Ok(GameProgress::Suspended(_)) => {
+                return observation(path, scenario, "decision_required", format!("{action:?}"));
+            }
             Ok(GameProgress::GameOver(result)) => {
                 return observation(
                     path,
@@ -268,8 +271,11 @@ fn run_action(
                                 ),
                             );
                         }
-                        if let Err(error) = resolve_stack_entry_with(&mut game, &mut dm) {
-                            return observation(
+                        match resolve_stack_entry_with(&mut game, &mut dm) {
+                            Ok(ironsmith::ExecutionProgress::Complete(())) => {}
+                            Ok(ironsmith::ExecutionProgress::Pending(_)) => return observation(path, scenario, "decision_required", format!("{action:?}")),
+                            Ok(ironsmith::ExecutionProgress::GameOver(_)) => return observation(path, scenario, "executed", format!("{action:?}")),
+                            Err(error) => return observation(
                                 path,
                                 scenario,
                                 "resolution_failed",
@@ -277,7 +283,7 @@ fn run_action(
                                     "{error}; {action:?}; resolved_before_error={resolutions}; missing_choice={}; {LIMITS}",
                                     dm.missing
                                 ),
-                            );
+                            ),
                         }
                         resolutions += 1;
                         Ok(GameProgress::StackResolved)

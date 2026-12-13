@@ -11,7 +11,11 @@ pub(crate) struct ScopedOutcomeProgram {
     pub continuation: Vec<Effect>,
     pub preserve_producer_result: bool,
 }
-impl EffectExecutor for ScopedOutcomeProgram {
+crate::effect_defaults!(ScopedOutcomeProgram => Native;
+    TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for ScopedOutcomeProgram {
     fn library_movement_policy(
         &self,
     ) -> ironsmith_core::effect_capabilities::LibraryMovementPolicy {
@@ -23,6 +27,9 @@ impl EffectExecutor for ScopedOutcomeProgram {
             visitor(child);
         }
     }
+}
+
+impl EffectExecutor for ScopedOutcomeProgram {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -110,6 +117,10 @@ mod tests {
 
     #[derive(Debug, Clone)]
     struct Fail;
+    crate::effect_defaults!(Fail => Native;
+        EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+    );
+
     impl EffectExecutor for Fail {
         fn execute(
             &self,

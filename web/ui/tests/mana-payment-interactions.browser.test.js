@@ -32,13 +32,12 @@ test("mana sources stay active during payment, replace inspection, and yield to 
     await prism.hover();
     assert.equal(await popover.count(), 0, "hover does not open the ability chooser");
     await prism.click();
-    await popover.waitFor();
-    assert.equal(await popover.locator("[data-action-row]").count(),2);
-    await popover.locator("[data-action-row]").nth(1).hover();
-    await page.waitForTimeout(300);
-    const rect = await popover.boundingBox();
-    await page.screenshot({path:"/tmp/mana-payment-popover.png",clip:{x:rect.x-12,y:rect.y-12,width:rect.width+24,height:rect.height+40}});
-    await popover.locator("[data-action-row]").nth(1).click();
+    const strip = prism.locator('.arena-land-mana-strip[data-open]');
+    await strip.waitFor();
+    assert.equal(await strip.locator("button").count(),6);
+    const blue = strip.locator('button[data-mana-color="U"]');
+    assert.match(await blue.getAttribute('title'), /\{1\}, \{T\}/);
+    await blue.click();
     await page.waitForFunction(() => document.querySelector("[data-decision]").textContent === "select_objects");
     await popover.waitFor({state:"hidden"});
     // Nested choices restore the pinned inspector; unpin it before testing the board.
@@ -49,10 +48,10 @@ test("mana sources stay active during payment, replace inspection, and yield to 
     await page.getByRole("button",{name:"Resume payment"}).click();
     await prism.hover();
     await prism.click();
-    await popover.waitFor();
+    await strip.waitFor();
     assert.equal(await page.locator("[data-inspected]").textContent(),"none");
     await page.keyboard.press("Escape");
-    await popover.waitFor({state:"hidden"});
+    await strip.waitFor({state:"hidden"});
     await page.getByRole("button",{name:"Switch payer"}).click();
     await page.getByRole("button",{name:"Toggle busy"}).hover();
     await prism.hover();
@@ -62,12 +61,32 @@ test("mana sources stay active during payment, replace inspection, and yield to 
     await page.getByRole("button",{name:"Switch payer"}).click();
     await page.getByRole("button",{name:"Filter Prism to one ability"}).click();
     await prism.click();
-    await popover.waitFor();
-    assert.equal(await popover.locator("[data-action-row]").count(),1);
-    await popover.locator("[data-action-row]").click();
+    await strip.waitFor();
+    assert.equal(await strip.locator("button").count(),5);
+    await blue.click();
     await page.waitForFunction(() => document.querySelector("[data-decision]").textContent === "select_objects");
     assert.equal(await popover.count(),0);
     assert.deepEqual(JSON.parse(await page.locator("[data-command]").textContent()),{type:"mana_payment",response:{action:"activate",source_id:"2",ability_index:1}});
+    // Full-card mode uses the same upward expansion in its existing footer.
+    await page.evaluate(() => {
+      const key = "ironsmith.battlefieldAppearance";
+      localStorage.setItem(key, JSON.stringify({compactCards:false, compactLands:false}));
+      window.dispatchEvent(new StorageEvent("storage", {key}));
+    });
+    const portrait = prism.locator(".battlefield-footer .arena-land-mana-strip");
+    await portrait.waitFor();
+    await page.getByRole("button",{name:"Resume payment"}).click();
+    await prism.hover();
+    const bounds = () => portrait.evaluate(el => [el.offsetHeight, el.parentElement.offsetTop + el.parentElement.offsetHeight]);
+    const [before, bottom] = await bounds();
+    await prism.click();
+    await portrait.locator("button").first().waitFor();
+    await portrait.evaluate(el => Promise.all(el.getAnimations().map(animation => animation.finished)));
+    const [after, openBottom] = await bounds();
+    assert.ok(after > before);
+    assert.equal(openBottom, bottom);
+    await blue.click();
+    await page.waitForFunction(() => document.querySelector("[data-decision]").textContent === "select_objects");
     assert.deepEqual(errors,[]);
   } finally { await browser.close(); await vite.close(); }
 });

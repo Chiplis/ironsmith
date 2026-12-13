@@ -302,7 +302,7 @@ fn cohort_entry_counter_list_is_present_on_entry_and_moves_only_chosen_counter()
                     counter: selected,
                 },
             )
-            .unwrap();
+            .unwrap().expect_complete();
             for counter in counters {
                 let moved = u32::from(accept && counter == selected);
                 assert_eq!(game.counter_count(source, counter), 1 - moved);
@@ -428,7 +428,7 @@ fn cohort_bounced_permanents_controller_sacrifices_own_land_before_copying() {
             copy,
             asked: 0,
         };
-        crate::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        crate::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(dm.asked > 0, has_land);
         assert_eq!(game.player(charlie).unwrap().hand.len(), 1);
         assert!(game.battlefield.contains(&ours));

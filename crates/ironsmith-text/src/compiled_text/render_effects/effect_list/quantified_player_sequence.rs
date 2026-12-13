@@ -89,11 +89,7 @@ pub(in crate::compiled_text) fn describe_quantified_life_loss_then_controller_sc
     let (amount, definition) = if let Some(basis) = where_x_basis.as_deref() {
         ("X", Some(basis))
     } else {
-        value
-            .split_once(", where ")
-            .map_or((value.as_str(), None), |(amount, definition)| {
-                (amount, Some(definition))
-            })
+        (value.as_str(), None)
     };
     let subject = describe_for_players_subject(&PlayerFilter::Opponent)?;
     let mut rendered = format!("{subject} loses {amount} life and you scry {amount}");

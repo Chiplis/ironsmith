@@ -27,7 +27,7 @@ fn disgraced_entry_and_only_own_combat_damage_to_player_remove_all_negative_coun
  game.queue_trigger_event(Default::default(),ironsmith::triggers::TriggerEvent::new(ironsmith::events::DamageEvent::with_cause(dealer,target,1,combat,if combat{ironsmith::events::EventCause::combat_damage(dealer)}else{ironsmith::events::EventCause::effect()}),Default::default()));
  let mut q=ironsmith::triggers::TriggerQueue::new();let mut dm=ironsmith::decision::SelectFirstDecisionMaker;
  ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game,&mut q,&mut dm).unwrap();ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut q,&mut dm).unwrap();
- while !game.stack.is_empty(){ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();}
+ while !game.stack.is_empty(){ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();}
  assert_eq!(game.counter_count(source,CounterType::MinusOneMinusOne),if kind=="combat-player"{0}else{3},"{kind}");
  }}
 }
@@ -55,7 +55,7 @@ fn surpass_reduces_only_its_generic_price_for_all_counter_kinds_and_transforms_a
  let chosen=action(&game).unwrap();let mut q=ironsmith::triggers::TriggerQueue::new();let mut state=PriorityLoopState::new(2);let mut dm=SelectFirstDecisionMaker;
  let mut progress=apply_priority_response_with_dm(&mut game,&mut q,&mut state,&PriorityResponse::PriorityAction(chosen),&mut dm).unwrap();
  for _ in 0..64{if !state.has_pending_action(){break;}let ironsmith::GameProgress::NeedsDecisionCtx(ctx)=progress else{panic!("{progress:?}")};progress=apply_decision_context_with_dm(&mut game,&mut q,&mut state,&ctx,&mut dm).unwrap();}
- assert!(!state.has_pending_action());assert_eq!(game.player(A).unwrap().mana_pool.total(),0);ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();assert_eq!(game.object(source).unwrap().name,back.card.name);
+ assert!(!state.has_pending_action());assert_eq!(game.player(A).unwrap().mana_pool.total(),0);ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();assert_eq!(game.object(source).unwrap().name,back.card.name);
  assert_eq!(game.counter_count(source,CounterType::Charge),2,"transform preserves counters");
  }
 }
@@ -86,7 +86,7 @@ fn memory_requires_complete_graveyard_price_and_exiles_after_resolving(){
  let mut progress=apply_priority_response_with_dm(&mut game,&mut q,&mut state,&PriorityResponse::PriorityAction(chosen),&mut dm).unwrap();
  for _ in 0..64{if !state.has_pending_action(){break;}let ironsmith::GameProgress::NeedsDecisionCtx(ctx)=progress else{panic!("{progress:?}")};progress=apply_decision_context_with_dm(&mut game,&mut q,&mut state,&ctx,&mut dm).unwrap();}
  assert!(!state.has_pending_action());assert_eq!(game.player(A).unwrap().mana_pool.total(),0);assert!(game.player(A).unwrap().hand.is_empty(),"payment discarded before resolution");
- ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();let exiled=game.find_object_by_stable_id(stable).unwrap();assert_eq!(game.object(exiled).unwrap().zone,Zone::Exile);assert_eq!(game.player(A).unwrap().hand.len(),2);
+ ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();let exiled=game.find_object_by_stable_id(stable).unwrap();assert_eq!(game.object(exiled).unwrap().zone,Zone::Exile);assert_eq!(game.player(A).unwrap().hand.len(),2);
  }
 }
 #[test]
@@ -100,8 +100,8 @@ fn fleeting_selected_price_schedules_sacrifice_but_normal_price_does_not(){
  let chosen=compute_legal_actions(&game,A).unwrap().into_iter().find(|a|matches!(a,LegalAction::CastSpell{spell_id,casting_method,..}if *spell_id==source && (fleeting || matches!(casting_method,ironsmith::alternative_cast::CastingMethod::Normal)))).unwrap();
  use ironsmith::game_loop::{PriorityLoopState,PriorityResponse,apply_priority_response_with_dm,apply_decision_context_with_dm};let mut q=ironsmith::triggers::TriggerQueue::new();let mut state=PriorityLoopState::new(2);let mut dm=SelectFirstDecisionMaker;
  let mut progress=apply_priority_response_with_dm(&mut game,&mut q,&mut state,&PriorityResponse::PriorityAction(chosen),&mut dm).unwrap();for _ in 0..64{if !state.has_pending_action(){break;}let ironsmith::GameProgress::NeedsDecisionCtx(ctx)=progress else{panic!("{progress:?}")};progress=apply_decision_context_with_dm(&mut game,&mut q,&mut state,&ctx,&mut dm).unwrap();}
- assert!(!state.has_pending_action());ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();let permanent=game.find_object_by_stable_id(stable).unwrap();assert_eq!(game.object(permanent).unwrap().zone,Zone::Battlefield);assert_eq!(game.effect_store.delayed_triggers.len(),usize::from(fleeting));
- let event=ironsmith::triggers::TriggerEvent::new_with_provenance(ironsmith::events::BeginningOfEndStepEvent::new(PlayerId(1)),Default::default());let mut q=ironsmith::triggers::TriggerQueue::new();for trigger in ironsmith::triggers::check_delayed_triggers(&mut game,&event){q.add(trigger);}ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut q,&mut dm).unwrap();while !game.stack.is_empty(){ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();}
+ assert!(!state.has_pending_action());ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();let permanent=game.find_object_by_stable_id(stable).unwrap();assert_eq!(game.object(permanent).unwrap().zone,Zone::Battlefield);assert_eq!(game.effect_store.delayed_triggers.len(),usize::from(fleeting));
+ let event=ironsmith::triggers::TriggerEvent::new_with_provenance(ironsmith::events::BeginningOfEndStepEvent::new(PlayerId(1)),Default::default());let mut q=ironsmith::triggers::TriggerQueue::new();for trigger in ironsmith::triggers::check_delayed_triggers(&mut game,&event){q.add(trigger);}ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut q,&mut dm).unwrap();while !game.stack.is_empty(){ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();}
  let final_id=game.find_object_by_stable_id(stable).unwrap();assert_eq!(game.object(final_id).unwrap().zone,if fleeting{Zone::Graveyard}else{Zone::Battlefield});
  }}
 }

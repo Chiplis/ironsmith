@@ -329,6 +329,34 @@ pub trait TriggerMatcher:
     /// Example: "Whenever a creature dies"
     fn display(&self) -> String;
 
+    /// [`Self::display`] as the typed parts of "<lead> <subject> <verb>
+    /// [<object>] [<qualifier>...]", for the matchers whose sentence reads
+    /// that way. A matcher that returns a reading builds its display from
+    /// it, so `reading.text() == display()`.
+    fn clause_reading(&self) -> Option<super::TriggerClauseReading> {
+        None
+    }
+
+    /// Whether [`Self::display`] itself words a "this turn" window (as
+    /// opposed to a delayed trigger's own duration, which its scheduler
+    /// prints).
+    /// The word [`Self::display`] opens with (CR 603.1); `None` when the
+    /// sentence has no lead word ("Chapter I") or is authored free text
+    /// whose lead is not typed.
+    fn display_lead(&self) -> Option<super::TriggerLead> {
+        self.clause_reading().map(|reading| reading.lead)
+    }
+
+    /// What the watched event is, for the matchers whose fields determine
+    /// it.
+    fn event_kind(&self) -> Option<super::TriggerEventKind> {
+        self.clause_reading().map(|reading| reading.event)
+    }
+
+    fn display_names_this_turn(&self) -> bool {
+        false
+    }
+
     /// Clone this trigger into a boxed trait object.
     fn clone_box(&self) -> Box<dyn TriggerMatcher> {
         TriggerMatcherClone::clone_boxed(self)
@@ -406,8 +434,10 @@ impl Clone for Box<dyn TriggerMatcher> {
 
 impl PartialEq for Box<dyn TriggerMatcher> {
     fn eq(&self, other: &Self) -> bool {
-        // Compare by display text since triggers don't have unique IDs
-        self.display() == other.display()
+        std::ptr::eq(self.as_ref(), other.as_ref())
+            || matches!((super::matcher_key(self.as_ref(), self.canonical_model().as_ref()),
+                         super::matcher_key(other.as_ref(), other.canonical_model().as_ref())),
+                (Some(left), Some(right)) if left == right)
     }
 }
 

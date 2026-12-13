@@ -45,6 +45,10 @@ impl TriggerMatcher for SpellCopiedTrigger {
         }
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         let enchanted_copies =
             format!("{} copies", ironsmith_core::filter_model::enchanted_player_name());

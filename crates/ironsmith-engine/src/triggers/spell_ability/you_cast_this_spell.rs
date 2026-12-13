@@ -19,6 +19,10 @@ impl TriggerMatcher for YouCastThisSpellTrigger {
         e.spell == ctx.source_id && e.caster == ctx.controller
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::When)
+    }
+
     fn display(&self) -> String {
         "When you cast this spell".to_string()
     }

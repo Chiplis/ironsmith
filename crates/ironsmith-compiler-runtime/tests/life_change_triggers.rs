@@ -98,7 +98,7 @@ fn settle(game: &mut GameState) {
         if game.stack_is_empty() {
             return;
         }
-        resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         stack_pending(game);
     }
     panic!("life triggers did not settle");
@@ -512,7 +512,7 @@ fn punishing_fire_keeps_its_real_paid_damage_spell_body() {
         }
         assert!(state.pending_cast.is_none() && state.pending_method_selection.is_none());
         assert_eq!(game.stack.len(), 1);
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.player(A).unwrap().mana_pool.total(), 0);
         assert_eq!(game.player(B).unwrap().life, 18);
         assert_eq!(game.player(A).unwrap().graveyard.len(), 1);

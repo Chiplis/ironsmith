@@ -36,7 +36,7 @@ fn grouped_waste_completion_is_one_exact_packet_and_repeats_without_status_trans
    ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game,&mut queue,&mut dm).unwrap();
    assert_eq!(queue.entries.len(),1);
    ironsmith::game_loop::put_triggers_on_stack(&mut game,&mut queue).unwrap();
-   ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+   ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
    assert_eq!(game.player(A).unwrap().life,22+iteration*2);
   }
  }
@@ -68,7 +68,7 @@ fn named_payment_receipt_is_attached_after_the_physical_conversion() {
    ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game,&mut queue,&mut dm).unwrap();
    assert_eq!(queue.entries.len(),1,"physical group payment emits exactly one completion");
    ironsmith::game_loop::put_triggers_on_stack(&mut game,&mut queue).unwrap();
-   ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+   ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
    assert_eq!(game.player(A).unwrap().life,22);
   }
  }

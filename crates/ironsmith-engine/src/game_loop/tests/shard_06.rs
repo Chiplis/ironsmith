@@ -845,7 +845,7 @@ pub(super) fn priority_loop_resolves_failed_counter_then_protected_spell_effect(
 
     let mut dm = AutoPassDecisionMaker;
     run_priority_loop_with(&mut game, &mut trigger_queue, &mut dm)
-        .expect("priority loop should resolve the stack");
+        .expect("priority loop should resolve the stack").expect_complete();
 
     assert!(
         game.player(alice)
@@ -909,7 +909,7 @@ pub(super) fn priority_loop_resolves_next_spell_granted_protection_after_counter
 
     let mut dm = AutoPassDecisionMaker;
     run_priority_loop_with(&mut game, &mut trigger_queue, &mut dm)
-        .expect("priority loop should resolve the stack");
+        .expect("priority loop should resolve the stack").expect_complete();
 
     assert!(
         game.player(alice)
@@ -1579,7 +1579,7 @@ pub(super) fn splice_transaction_adds_ordered_text_costs_targets_and_retains_car
 
     let mut resolve_dm = SelectFirstDecisionMaker;
     resolve_stack_entry_with(&mut game, &mut resolve_dm)
-        .expect("spliced main spell should resolve");
+        .expect("spliced main spell should resolve").expect_complete();
     assert_eq!(game.player(alice).expect("Alice exists").life, 25);
     assert_eq!(game.player(bob).expect("Bob exists").life, 20);
     assert!(
@@ -1970,7 +1970,7 @@ pub(super) fn spell_announces_damage_distribution_after_targets_and_before_resol
     );
 
     resolve_stack_entry_with(&mut game, &mut dm)
-        .expect("distributed spell should use its announced division");
+        .expect("distributed spell should use its announced division").expect_complete();
     assert_eq!(
         dm.distribution_prompts, 1,
         "resolution must not divide again"
@@ -2088,7 +2088,7 @@ pub(super) fn activation_announces_damage_distribution_after_targets() {
 
     let mut dm = NoResolutionDistribution;
     resolve_stack_entry_with(&mut game, &mut dm)
-        .expect("activated ability should use its announced distribution");
+        .expect("activated ability should use its announced distribution").expect_complete();
     assert_eq!(game.player(bob).expect("Bob exists").life, 17);
     assert_eq!(game.player(charlie).expect("Charlie exists").life, 19);
 }
@@ -3709,7 +3709,7 @@ pub(super) fn sakashimas_will_second_mode_chooses_copy_source_once_and_does_not_
         object_choice_calls: 0,
         object_choice_descriptions: Vec::new(),
     };
-    resolve_stack_entry_with(&mut game, &mut dm).expect("Sakashima's Will should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("Sakashima's Will should resolve").expect_complete();
 
     assert_eq!(
         dm.object_choice_calls, 1,
@@ -3822,7 +3822,7 @@ pub(super) fn sakashimas_will_second_mode_copying_legendary_creature_triggers_le
         object_choice_calls: 0,
         legend_choice_calls: 0,
     };
-    resolve_stack_entry_with(&mut game, &mut dm).expect("Sakashima's Will should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("Sakashima's Will should resolve").expect_complete();
 
     for copied in [commander_id, other_one_id, other_two_id] {
         let chars = game
@@ -3976,7 +3976,7 @@ pub(super) fn sakashimas_will_first_mode_targets_opponent_then_gains_their_chose
         name: "Enemy Creature",
         object_choice_calls: 0,
     };
-    resolve_stack_entry_with(&mut game, &mut dm).expect("Sakashima's Will should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("Sakashima's Will should resolve").expect_complete();
 
     assert_eq!(
         dm.object_choice_calls, 1,
@@ -5048,7 +5048,7 @@ pub(super) fn firkraag_attack_trigger_goads_only_creature_that_attacked_player_c
     );
 
     let mut auto = AutoPassDecisionMaker;
-    resolve_stack_entry_with(&mut game, &mut auto).expect("Firkraag goad trigger should resolve");
+    resolve_stack_entry_with(&mut game, &mut auto).expect("Firkraag goad trigger should resolve").expect_complete();
     assert!(game.is_goaded(bob_creature));
     assert!(!game.is_goaded(charlie_creature));
 }
@@ -5261,7 +5261,7 @@ pub(super) fn firkraag_damage_trigger_requires_creature_that_had_to_attack() {
     assert_eq!(game.stack.len(), 1);
 
     let mut auto = AutoPassDecisionMaker;
-    resolve_stack_entry_with(&mut game, &mut auto).expect("Firkraag damage trigger should resolve");
+    resolve_stack_entry_with(&mut game, &mut auto).expect("Firkraag damage trigger should resolve").expect_complete();
     assert_eq!(
         game.object(firkraag)
             .expect("Firkraag should still exist")

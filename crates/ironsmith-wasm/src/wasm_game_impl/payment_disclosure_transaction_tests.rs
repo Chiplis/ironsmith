@@ -2,6 +2,19 @@
 // its per-command runtime savepoint, rather than bypassing that boundary.
 #[derive(Clone, Debug)]
 struct TransientPaymentFault(std::sync::Arc<std::sync::atomic::AtomicBool>);
+ironsmith::effect_defaults!(TransientPaymentFault => Native;
+    EffectStructure, TargetingCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl ironsmith::effects::CostCapability for TransientPaymentFault {
+    fn as_cost_executable(&self) -> Option<&dyn ironsmith::effects::CostExecutableEffect> {
+        Some(self)
+    }
+    fn cost_description(&self) -> Option<String> {
+        Some("Complete payment".into())
+    }
+}
+
 impl ironsmith::effects::EffectExecutor for TransientPaymentFault {
     fn execute(
         &self,
@@ -15,12 +28,6 @@ impl ironsmith::effects::EffectExecutor for TransientPaymentFault {
         } else {
             Ok(ironsmith::effect::EffectOutcome::count(1))
         }
-    }
-    fn as_cost_executable(&self) -> Option<&dyn ironsmith::effects::CostExecutableEffect> {
-        Some(self)
-    }
-    fn cost_description(&self) -> Option<String> {
-        Some("Complete payment".into())
     }
 }
 impl ironsmith::effects::CostExecutableEffect for TransientPaymentFault {
@@ -39,6 +46,19 @@ struct FaultingDiscardCost {
     discard: ironsmith::effect::Effect,
     failing: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }
+ironsmith::effect_defaults!(FaultingDiscardCost => Native;
+    EffectStructure, TargetingCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl ironsmith::effects::CostCapability for FaultingDiscardCost {
+    fn as_cost_executable(&self) -> Option<&dyn ironsmith::effects::CostExecutableEffect> {
+        Some(self)
+    }
+    fn cost_description(&self) -> Option<String> {
+        Some("Discard a card, then complete payment".into())
+    }
+}
+
 impl ironsmith::effects::EffectExecutor for FaultingDiscardCost {
     fn execute(
         &self,
@@ -53,12 +73,6 @@ impl ironsmith::effects::EffectExecutor for FaultingDiscardCost {
             game,
             ctx,
         )
-    }
-    fn as_cost_executable(&self) -> Option<&dyn ironsmith::effects::CostExecutableEffect> {
-        Some(self)
-    }
-    fn cost_description(&self) -> Option<String> {
-        Some("Discard a card, then complete payment".into())
     }
 }
 impl ironsmith::effects::CostExecutableEffect for FaultingDiscardCost {

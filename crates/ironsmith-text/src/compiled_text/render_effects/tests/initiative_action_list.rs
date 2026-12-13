@@ -38,7 +38,7 @@ fn initiative_action_list_executes_each_action_once_after_the_source_leaves() {
         for effect in &activated.effects {
             crate::effects::execute_effect(&mut game, effect, &mut ctx).unwrap();
         }
-        assert_eq!(game.initiative, Some(alice));
+        assert_eq!(game.initiative(), Some(alice));
         assert_eq!(game.player(alice).unwrap().life, 23);
         assert_eq!(game.player(bob).unwrap().life, 20);
         assert_eq!(game.player(alice).unwrap().hand.len(), 1);

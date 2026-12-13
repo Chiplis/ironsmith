@@ -55,7 +55,7 @@ fn source_and_another_must_transition_in_the_same_action_and_trigger_once() {
             let expected = usize::from(scenario == 0 || scenario == 5);
             assert_eq!(game.stack.len(), expected, "scenario {scenario}");
             if expected == 1 {
-                resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+                resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
                 assert_eq!(game.counter_count(source, CounterType::PlusOnePlusOne), 1);
             }
         }

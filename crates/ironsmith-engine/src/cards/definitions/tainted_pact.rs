@@ -185,7 +185,7 @@ mod tests {
         game.stack.push(StackEntry::new(spell_id, alice));
 
         let mut dm = BoolSequenceDm::new(vec![false, true]);
-        resolve_stack_entry_with(&mut game, &mut dm).expect("tainted pact should resolve");
+        resolve_stack_entry_with(&mut game, &mut dm).expect("tainted pact should resolve").expect_complete();
 
         let hand_names: Vec<_> = game
             .player(alice)
@@ -235,7 +235,7 @@ mod tests {
         game.stack.push(StackEntry::new(spell_id, alice));
 
         let mut dm = BoolSequenceDm::new(vec![false]);
-        resolve_stack_entry_with(&mut game, &mut dm).expect("tainted pact should resolve");
+        resolve_stack_entry_with(&mut game, &mut dm).expect("tainted pact should resolve").expect_complete();
 
         assert!(
             game.player(alice).expect("alice exists").hand.is_empty(),

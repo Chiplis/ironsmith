@@ -20,7 +20,7 @@ fn resolve_last_activated(game: &mut GameState, source: ObjectId) {
         })
         .unwrap();
     game.push_to_stack(StackEntry::ability(source, A, program));
-    ironsmith::game_loop::resolve_stack_entry_with(game, &mut Menu::default()).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(game, &mut Menu::default()).unwrap().expect_complete();
 }
 
 #[test]
@@ -130,7 +130,7 @@ fn ral_and_the_implicit_maze_grants_play_permission_for_both_exiled_cards() {
             g.object(card).unwrap().stable_id
         });
         g.push_to_stack(StackEntry::ability(saga, A, chapter.effects.clone()));
-        ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut Discard(discard)).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut Discard(discard)).unwrap().expect_complete();
         for physical in cards {
             let card = g.find_object_by_stable_id(physical).unwrap();
             assert_eq!(
@@ -220,7 +220,7 @@ fn mana_cost_and_distinct_mana_values_follow_layer_one_copies() {
         })
         .unwrap();
     g.push_to_stack(StackEntry::ability(aura, B, trigger));
-    ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_complete();
     let mana = &g.player(B).unwrap().mana_pool;
     assert_eq!((mana.red, mana.colorless, mana.total()), (1, 3, 4));
 }

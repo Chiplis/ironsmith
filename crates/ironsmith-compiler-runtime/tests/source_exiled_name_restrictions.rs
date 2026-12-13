@@ -138,7 +138,7 @@ fn circu_actual_cast_trigger_links_the_target_library_card_and_restricts_only_it
             2,
             "one blue cast produces one Circu trigger above the spell"
         );
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         let exiled = game.find_object_by_stable_id(stable).unwrap();
         assert_eq!(game.object(exiled).unwrap().zone, Zone::Exile);
         assert!(game.get_exiled_with_source_links(source).contains(&exiled));
@@ -201,7 +201,7 @@ fn godsend_actual_equip_and_block_trigger_use_the_equipment_link_even_if_the_sou
                 accept: true,
             };
             announce(&mut game, equip, &mut dm);
-            resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             assert_eq!(game.object(source).unwrap().attached_to, Some(ironsmith::object::AttachmentTarget::Object(equipped)));
             assert_eq!(game.current_power(equipped), Some(5));
             let event = TriggerEvent::new(CreatureBlockedEvent::new(equipped, attacker), Default::default());
@@ -213,7 +213,7 @@ fn godsend_actual_equip_and_block_trigger_use_the_equipment_link_even_if_the_sou
             assert_eq!(game.stack.len(), 1);
             let departed = leave_before_resolution
                 .then(|| game.move_object_by_effect(source, Zone::Graveyard).unwrap());
-            resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             let exiled = game.find_object_by_stable_id(attacker_stable).unwrap();
             assert_eq!(game.object(exiled).unwrap().zone, Zone::Exile);
             assert!(game.get_exiled_with_source_links(source).contains(&exiled));

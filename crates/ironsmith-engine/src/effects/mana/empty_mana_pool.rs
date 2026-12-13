@@ -19,7 +19,11 @@ impl EmptyManaPoolEffect {
     }
 }
 
-impl EffectExecutor for EmptyManaPoolEffect {
+crate::effect_defaults!(EmptyManaPoolEffect => EmptyManaPoolEffect;
+    EffectStructure, TargetingCapability, CostCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::PreparedActionCapability for EmptyManaPoolEffect {
     fn supports_simultaneous_player_action(&self) -> bool {
         true
     }
@@ -37,7 +41,9 @@ impl EffectExecutor for EmptyManaPoolEffect {
             game, player, false,
         )?))
     }
+}
 
+impl EffectExecutor for EmptyManaPoolEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -51,6 +57,7 @@ impl EffectExecutor for EmptyManaPoolEffect {
 
 #[cfg(test)]
 mod tests {
+    use crate::effects::PreparedActionCapability as _;
     use super::*;
     use crate::ability::{ManaUsageRestriction, RestrictedManaUnit};
     use crate::ids::{ObjectId, PlayerId};

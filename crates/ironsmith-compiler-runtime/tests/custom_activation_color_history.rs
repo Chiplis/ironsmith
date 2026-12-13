@@ -61,7 +61,7 @@ fn activate_with_dm(
     ironsmith::game_loop::drain_pending_trigger_events_with_dm(g, &mut q, dm).unwrap();
     ironsmith::game_loop::put_triggers_on_stack_with_dm(g, &mut q, dm).unwrap();
     while !g.stack.is_empty() {
-        ironsmith::game_loop::resolve_stack_entry_with(g, dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(g, dm).unwrap().expect_complete();
     }
     g.turn.priority_player = Some(A);
 }

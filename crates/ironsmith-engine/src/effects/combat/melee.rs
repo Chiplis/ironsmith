@@ -15,6 +15,10 @@ impl MeleeEffect {
     }
 }
 
+crate::effect_defaults!(MeleeEffect => MeleeEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for MeleeEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(

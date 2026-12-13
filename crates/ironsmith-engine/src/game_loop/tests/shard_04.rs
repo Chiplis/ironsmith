@@ -898,7 +898,7 @@ pub(super) fn last_rites_discards_chosen_nonlands_from_revealed_target_hand() {
         choose_from_target: vec![bob_nonland_one, bob_nonland_two],
         reveal_calls: Vec::new(),
     };
-    resolve_stack_entry_with(&mut game, &mut dm).expect("Last Rites should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("Last Rites should resolve").expect_complete();
 
     let public_reveals = dm
         .reveal_calls
@@ -1032,7 +1032,7 @@ pub(super) fn last_rites_discards_available_nonlands_when_more_cards_were_discar
         reveal_calls: Vec::new(),
     };
     resolve_stack_entry_with(&mut game, &mut dm)
-        .expect("Last Rites should resolve with fewer target nonlands than discarded cards");
+        .expect("Last Rites should resolve with fewer target nonlands than discarded cards").expect_complete();
 
     assert!(!player_zone_contains_named(
         &game,
@@ -1149,7 +1149,7 @@ pub(super) fn kodama_of_the_center_tree_dynamic_soulshift_counts_itself_when_dyi
     game.move_object_by_effect(other_spirit_one, Zone::Graveyard);
     game.move_object_by_effect(other_spirit_two, Zone::Graveyard);
 
-    resolve_stack_entry_with(&mut game, &mut dm).expect("Kodama soulshift should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("Kodama soulshift should resolve").expect_complete();
 
     assert!(
         player_zone_contains_named(&game, alice, Zone::Hand, "Returned Spirit"),
@@ -1343,7 +1343,7 @@ pub(super) fn infernal_kirin_discards_only_cards_matching_triggering_spell_mana_
     };
     put_triggers_on_stack_with_dm(&mut game, &mut trigger_queue, &mut dm)
         .expect("Infernal Kirin trigger should go on the stack");
-    resolve_stack_entry_with(&mut game, &mut dm).expect("Infernal Kirin trigger should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("Infernal Kirin trigger should resolve").expect_complete();
 
     assert_eq!(
         dm.reveal_calls.len(),
@@ -1807,7 +1807,7 @@ pub(super) fn resolve_matter_reshaper_death_trigger(
         1,
         "Matter Reshaper death should create one trigger"
     );
-    resolve_stack_entry_with(game, dm).expect("Matter Reshaper death trigger should resolve");
+    resolve_stack_entry_with(game, dm).expect("Matter Reshaper death trigger should resolve").expect_complete();
 }
 
 #[cfg(ironsmith_runtime_parser_tests)]
@@ -2656,7 +2656,7 @@ pub(super) fn resize_recover_paid_returns_resize_from_graveyard_to_hand() {
     let mut dm = SelectFirstDecisionMaker;
     put_triggers_on_stack_with_dm(&mut game, &mut trigger_queue, &mut dm)
         .expect("Resize recover trigger should go on the stack");
-    resolve_stack_entry_with(&mut game, &mut dm).expect("Resize recover trigger should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("Resize recover trigger should resolve").expect_complete();
 
     assert!(
         game.player(alice)
@@ -2706,7 +2706,7 @@ pub(super) fn resize_recover_declined_exiles_resize_from_graveyard() {
     let mut dm = AutoPassDecisionMaker;
     put_triggers_on_stack_with_dm(&mut game, &mut trigger_queue, &mut dm)
         .expect("Resize recover trigger should go on the stack");
-    resolve_stack_entry_with(&mut game, &mut dm).expect("Resize recover trigger should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("Resize recover trigger should resolve").expect_complete();
 
     assert!(
         game.exile
@@ -2754,7 +2754,7 @@ pub(super) fn resize_recover_does_not_exile_resize_if_it_left_graveyard_before_r
     let moved_resize_id = game
         .move_object_by_effect(resize_id, Zone::Hand)
         .expect("Resize should move to hand before recover resolves");
-    resolve_stack_entry_with(&mut game, &mut dm).expect("Resize recover trigger should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("Resize recover trigger should resolve").expect_complete();
 
     assert_eq!(
         game.find_object_by_stable_id(resize_stable_id),

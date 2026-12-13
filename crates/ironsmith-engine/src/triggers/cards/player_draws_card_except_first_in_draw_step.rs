@@ -67,6 +67,10 @@ impl TriggerMatcher for PlayerDrawsCardExceptFirstInDrawStepTrigger {
         Some(vec![EventKind::CardsDrawn])
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         if self.whole_draw_step {
             return match &self.player {

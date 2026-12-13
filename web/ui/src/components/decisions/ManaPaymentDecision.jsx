@@ -217,7 +217,7 @@ export default function ManaPaymentDecision({ decision, canAct, inlineSubmit = t
       {!inlineSubmit && payAndHoldButton}
       <div className="mana-payment-submit-row" data-pay-hold={inlineSubmit ? 'true' : undefined}>
       <div className="mana-payment-secondary-controls">
-        <Button type="button" variant="ghost" size="sm" className="decision-neon-button decision-neon-button--danger decision-cancel-button font-bold uppercase" title={`${ui('Cancel')} (ESC)`} disabled={!canAct || confirming} onClick={cancel}>{ui('Cancel')}</Button>
+        <Button type="button" variant="ghost" size="sm" className="decision-neon-button decision-neon-button--danger decision-cancel-button font-bold uppercase" title={`${ui('Cancel')} (ESC)`} disabled={!canAct || confirming || state?.cancelable === false} onClick={cancel}>{ui('Cancel')}</Button>
         {inlineSubmit ? quickControls : null}
       </div>
       {inlineSubmit && <div className="mana-payment-pay-region">

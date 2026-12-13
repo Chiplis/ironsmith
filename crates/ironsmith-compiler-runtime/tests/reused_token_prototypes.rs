@@ -111,7 +111,7 @@ fn settle(game: &mut GameState, choices: &mut Choices) {
     for _ in 0..24 {
         pending(game, choices);
         if game.stack_is_empty() { return; }
-        resolve_stack_entry_with(game, choices).unwrap();
+        resolve_stack_entry_with(game, choices).unwrap().expect_complete();
     }
     panic!("unexpected continuing trigger chain");
 }
@@ -425,7 +425,7 @@ fn adipose_uses_paid_sacrifice_lki_and_trigger_copies_keep_it_after_source_depar
             assert_eq!(receipt[0].toughness, Some(7));
             assert!(game.object(food).is_none_or(|o| o.zone != Zone::Battlefield));
         }
-        resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+        resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
         pending(&mut game, &mut choices);
         assert_eq!(game.stack.len(), 1);
         let entrant = game.find_object_by_stable_id(stable).unwrap();
@@ -523,7 +523,7 @@ fn paid_emerge_without_required_sacrifice_evidence_is_atomic_incomplete_executio
             "Mana cost: {2}\nType: Creature — Beast\nPower/Toughness: 1/5"), A, Zone::Battlefield);
         let index = definition.alternative_casts.iter().position(|method| method.name() == "Emerge").unwrap();
         cast(&mut game, &definition, Zone::Hand, CastingMethod::Alternative(index), &mut choices);
-        resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+        resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
         pending(&mut game, &mut choices);
         game.stack.last_mut().unwrap().tagged_objects.remove(ironsmith::tag::SOURCE_EMERGE_SACRIFICE_TAG);
         let before = game.battlefield.len();

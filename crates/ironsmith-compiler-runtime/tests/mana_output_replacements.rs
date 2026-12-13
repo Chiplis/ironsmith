@@ -190,7 +190,7 @@ fn settle(game: &mut GameState, choices: &mut Choices) {
         if game.stack_is_empty() {
             return;
         }
-        ironsmith::game_loop::resolve_stack_entry_with(game, choices).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(game, choices).unwrap().expect_complete();
     }
     panic!("bounded mana scenario did not settle");
 }

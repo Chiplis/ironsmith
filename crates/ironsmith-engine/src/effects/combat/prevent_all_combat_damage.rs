@@ -8,11 +8,47 @@ use crate::prevention::{DamageFilter, PreventionTarget};
 use crate::target::ChooseSpec;
 pub use ironsmith_core::{CombatDamagePreventionTarget, PreventAllCombatDamageEffect};
 
-impl EffectExecutor for PreventAllCombatDamageEffect {
+crate::effect_defaults!(PreventAllCombatDamageEffect => PreventAllCombatDamageEffect;
+    CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for PreventAllCombatDamageEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
         visitor(&combat_prevention_body(&self.target, &self.until));
     }
+}
 
+impl crate::effects::TargetingCapability for PreventAllCombatDamageEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        match &self.target {
+            CombatDamagePreventionTarget::From(source)
+            | CombatDamagePreventionTarget::ToAndFrom(source)
+                if source.is_target() =>
+            {
+                Some(source)
+            }
+            _ => None,
+        }
+    }
+
+    fn get_target_count(&self) -> Option<ChoiceCount> {
+        match &self.target {
+            CombatDamagePreventionTarget::From(source)
+            | CombatDamagePreventionTarget::ToAndFrom(source)
+                if source.is_target() =>
+            {
+                Some(source.count())
+            }
+            _ => None,
+        }
+    }
+
+    fn target_description(&self) -> &'static str {
+        "source to prevent combat damage from"
+    }
+}
+
+impl EffectExecutor for PreventAllCombatDamageEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -58,34 +94,6 @@ impl EffectExecutor for PreventAllCombatDamageEffect {
                 body.0.execute_child_with_outputs(game, ctx)
             },
         )
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        match &self.target {
-            CombatDamagePreventionTarget::From(source)
-            | CombatDamagePreventionTarget::ToAndFrom(source)
-                if source.is_target() =>
-            {
-                Some(source)
-            }
-            _ => None,
-        }
-    }
-
-    fn get_target_count(&self) -> Option<ChoiceCount> {
-        match &self.target {
-            CombatDamagePreventionTarget::From(source)
-            | CombatDamagePreventionTarget::ToAndFrom(source)
-                if source.is_target() =>
-            {
-                Some(source.count())
-            }
-            _ => None,
-        }
-    }
-
-    fn target_description(&self) -> &'static str {
-        "source to prevent combat damage from"
     }
 }
 

@@ -26,6 +26,10 @@ fn land_type_options(game: &GameState, exclude_basic: bool, basic_only: bool) ->
         .collect()
 }
 
+crate::effect_defaults!(ChooseLandTypeEffect => ChooseLandTypeEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for ChooseLandTypeEffect {
     fn execute(
         &self,

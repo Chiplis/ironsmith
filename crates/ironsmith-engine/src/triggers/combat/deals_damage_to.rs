@@ -181,66 +181,46 @@ impl TriggerMatcher for DealsDamageToTrigger {
         self.cardinality_key(damage.source, target)
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        // The sentences without a reading are passive "Whenever" forms.
+        Some(self.clause_reading().map_or(crate::triggers::TriggerLead::Whenever, |reading| reading.lead))
+    }
+
     fn display(&self) -> String {
-        let target = if self.recipient_is_source_target {
-            let mut noun = self.target_filter.clone();
-            noun.set_union_one_or_more(false);
-            format!("that {}", noun.description())
-        } else {
-            damage_target_description(&self.target_filter)
-        };
-        let source = if self.source_surface == DamageSourceSurface::Source {
-            super::deals_damage::generic_source_description(&self.source_filter)
-        } else {
-            self.source_filter.description()
-        };
-        let source = super::deals_damage::correct_damage_source_indefinite_article(source);
-        if self.source_surface == DamageSourceSurface::PassiveBy {
-            let damage_kind = if self.combat_only {
-                "combat damage"
-            } else {
-                "damage"
-            };
-            return format!("Whenever {target} is dealt {damage_kind} by {source}");
+        match self.display_parts() {
+            Ok(reading) => reading.text(),
+            Err(passive) => passive,
         }
-        if self.combat_only {
-            format!("Whenever {source} deals combat damage to {target}")
-        } else {
-            let damage_kind = if self.noncombat_only {
-                "noncombat damage"
-            } else {
-                "damage"
-            };
-            let amount = if self.amount_equals_target_toughness {
-                let mut noun = self.target_filter.clone();
-                noun.set_union_one_or_more(false);
-                let noun = noun.description();
-                let noun = noun
-                    .strip_prefix("a ")
-                    .or_else(|| noun.strip_prefix("an "))
-                    .unwrap_or(&noun)
-                    .to_string();
-                format!(" equal to that {noun}'s toughness")
-            } else {
-                String::new()
-            };
-            format!("Whenever {source} deals {damage_kind} to {target}{amount}")
-        }
+    }
+
+    fn clause_reading(&self) -> Option<crate::triggers::TriggerClauseReading> {
+        self.display_parts().ok()
     }
 }
 
 fn damage_target_description(filter: &ObjectFilter) -> String {
+    damage_target_phrase(filter).text()
+}
+
+/// The damaged object's noun phrase, its indefinite article kept apart.
+fn damage_target_phrase(filter: &ObjectFilter) -> crate::triggers::TriggerNounPhrase {
+    use crate::triggers::TriggerNounPhrase;
     let one_or_more = filter.union_is_one_or_more();
     let mut surface_filter = filter.clone();
     surface_filter.set_union_one_or_more(false);
     let description = surface_filter.description();
     if one_or_more {
-        return format!("one or more {}", pluralize_damage_recipient(&description));
+        return TriggerNounPhrase::bare(format!(
+            "one or more {}",
+            pluralize_damage_recipient(&description)
+        ));
     }
     match description.as_str() {
-        "artifact" | "enchantment" => format!("an {description}"),
-        "creature" | "land" | "permanent" | "planeswalker" | "battle" => format!("a {description}"),
-        description => {
+        "artifact" | "enchantment" => TriggerNounPhrase::with_article("an", description),
+        "creature" | "land" | "permanent" | "planeswalker" | "battle" => {
+            TriggerNounPhrase::with_article("a", description)
+        }
+        _ => {
             // A qualified singular noun still takes its indefinite article
             // ("a non-Wall creature"); phrases that already open with a
             // determiner or quantifier are left alone.
@@ -266,9 +246,9 @@ fn damage_target_description(filter: &ObjectFilter) -> String {
                 } else {
                     "a"
                 };
-                format!("{article} {description}")
+                TriggerNounPhrase::with_article(article, description)
             } else {
-                description.to_string()
+                TriggerNounPhrase::bare(description)
             }
         }
     }
@@ -291,6 +271,69 @@ fn pluralize_damage_recipient(description: &str) -> String {
         return format!("{stem}ies");
     }
     format!("{description}s")
+}
+
+impl DealsDamageToTrigger {
+    /// The active "<source> deals <damage kind> to <recipient>" sentence in
+    /// typed parts; `Err` carries the passive "<recipient> is dealt damage
+    /// by <source>" sentence.
+    fn display_parts(&self) -> Result<crate::triggers::TriggerClauseReading, String> {
+        let target_phrase = if self.recipient_is_source_target {
+            let mut noun = self.target_filter.clone();
+            noun.set_union_one_or_more(false);
+            crate::triggers::TriggerNounPhrase::bare(format!("that {}", noun.description()))
+        } else {
+            damage_target_phrase(&self.target_filter)
+        };
+        let target = target_phrase.text();
+        let source = if self.source_surface == DamageSourceSurface::Source {
+            super::deals_damage::generic_source_description(&self.source_filter)
+        } else {
+            self.source_filter.description()
+        };
+        let source = super::deals_damage::correct_damage_source_indefinite_article(source);
+        if self.source_surface == DamageSourceSurface::PassiveBy {
+            let damage_kind = if self.combat_only {
+                "combat damage"
+            } else {
+                "damage"
+            };
+            return Err(format!("Whenever {target} is dealt {damage_kind} by {source}"));
+        }
+        if self.combat_only {
+            Ok(crate::triggers::TriggerClauseReading::whenever(crate::triggers::TriggerEventKind::DealsCombatDamage, source, "deals combat damage to")
+                .with_object_phrase(target_phrase))
+        } else {
+            let damage_kind = if self.noncombat_only {
+                "noncombat damage"
+            } else {
+                "damage"
+            };
+            let amount = if self.amount_equals_target_toughness {
+                let mut noun = self.target_filter.clone();
+                noun.set_union_one_or_more(false);
+                let noun = noun.description();
+                let noun = noun
+                    .strip_prefix("a ")
+                    .or_else(|| noun.strip_prefix("an "))
+                    .unwrap_or(&noun)
+                    .to_string();
+                format!(" equal to that {noun}'s toughness")
+            } else {
+                String::new()
+            };
+            Ok(crate::triggers::TriggerClauseReading::whenever(
+                if self.noncombat_only {
+                    crate::triggers::TriggerEventKind::DealsNoncombatDamage
+                } else {
+                    crate::triggers::TriggerEventKind::DealsDamage
+                },
+                source,
+                format!("deals {damage_kind} to"),
+            )
+            .with_object(format!("{target}{amount}")))
+        }
+    }
 }
 
 #[cfg(test)]

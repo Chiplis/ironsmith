@@ -9,12 +9,19 @@ pub(crate) struct ResolvedLifeLoss {
     pub amount: u32,
     pub from_radiation: bool,
 }
-impl EffectExecutor for ResolvedLifeLoss {
+crate::effect_defaults!(ResolvedLifeLoss => Native;
+    TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for ResolvedLifeLoss {
     fn library_movement_policy(
         &self,
     ) -> ironsmith_core::effect_capabilities::LibraryMovementPolicy {
         ironsmith_core::effect_capabilities::LibraryMovementPolicy::Leaf
     }
+}
+
+impl EffectExecutor for ResolvedLifeLoss {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -55,12 +62,19 @@ pub(crate) struct ResolvedPlayerCounterRemoval {
     pub source: Option<crate::ids::ObjectId>,
     pub controller: Option<crate::ids::PlayerId>,
 }
-impl EffectExecutor for ResolvedPlayerCounterRemoval {
+crate::effect_defaults!(ResolvedPlayerCounterRemoval => Native;
+    TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for ResolvedPlayerCounterRemoval {
     fn library_movement_policy(
         &self,
     ) -> ironsmith_core::effect_capabilities::LibraryMovementPolicy {
         ironsmith_core::effect_capabilities::LibraryMovementPolicy::Leaf
     }
+}
+
+impl EffectExecutor for ResolvedPlayerCounterRemoval {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,

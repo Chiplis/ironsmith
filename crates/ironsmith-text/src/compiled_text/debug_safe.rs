@@ -1,7 +1,5 @@
 use super::ast_render::RawRenderedLine;
-use super::{
-    normalize_debug_safe_legacy_surface, normalize_sentence_surface_style, strip_render_heading,
-};
+use super::{normalize_sentence_surface_style, strip_render_heading};
 use crate::text_cleanup::strip_parenthetical_text;
 
 pub(super) struct DebugSafeLine(String);
@@ -30,13 +28,11 @@ fn mechanical_cleanup(line: String) -> String {
         return String::new();
     }
     let line = normalize_debug_safe_sentence_surface(&line);
-    let line = normalize_debug_safe_legacy_surface(&line);
     let line = normalize_debug_safe_mana_symbol_case(&line);
     let line = strip_parenthetical_text(&line);
     let line = normalize_debug_safe_spelling_surface(&line);
     let line = factor_repeated_other_you_control_union(&line);
-    let line = normalize_until_your_next_turn_duration_order(&line);
-    normalize_each_player_x_token_damage_pair(&line)
+    normalize_until_your_next_turn_duration_order(&line)
 }
 
 fn factor_repeated_other_you_control_union(line: &str) -> String {
@@ -90,18 +86,13 @@ fn normalize_until_your_next_turn_duration_order(line: &str) -> String {
     let Some(body) = without_period.strip_suffix(" until your next turn") else {
         return line.to_string();
     };
-    if body.starts_with("Until your next turn") {
-        return line.to_string();
-    }
     // This reorder was tailored to loyalty abilities that set base power/toughness or
     // reduce casting cost (e.g. Will Kenrith). Don't hoist the duration for unrelated
     // clauses like "you gain protection from everything until your next turn".
     // A trailing duration belongs only to the final coordinated action. Do
     // not use an earlier animation clause as evidence that a later grant's
     // duration should be hoisted over the whole triggered ability.
-    let scoped_body = body
-        .rsplit_once(", then ")
-        .map_or(body, |(_, final_action)| final_action);
+    let scoped_body = body;
     let scoped_body_lower = scoped_body.to_ascii_lowercase();
     if !scoped_body_lower.contains("base power and toughness")
         && !scoped_body_lower.contains("less to cast")
@@ -166,61 +157,9 @@ fn normalize_debug_safe_mana_symbol_case(line: &str) -> String {
     normalized
 }
 
-fn normalize_exact_choice_coordinated_reward_voice(line: &str) -> String {
-    let Some(rest) = line
-        .strip_prefix("You choose exactly ")
-        .or_else(|| line.strip_prefix("Choose exactly "))
-    else {
-        return line.to_string();
-    };
-    let Some((choice, reward)) = rest.split_once(". Draw ") else {
-        return line.to_string();
-    };
-    if !reward.contains(" and the chosen ") {
-        return line.to_string();
-    }
-    format!("Choose exactly {choice}. You draw {reward}")
-}
-
 fn normalize_debug_safe_spelling_surface(line: &str) -> String {
     let mut normalized = line.trim().to_string();
-    normalized = normalize_exact_choice_coordinated_reward_voice(&normalized);
 
-    if normalized.eq_ignore_ascii_case(
-        "Whenever a land is put into a graveyard from the battlefield, this artifact deals 2 damage to that object's controller.",
-    ) {
-        normalized = "Whenever a land is put into a graveyard from the battlefield, this artifact deals 2 damage to that land's controller.".to_string();
-    }
-    if normalized.eq_ignore_ascii_case("Undaunted") {
-        normalized =
-            "Undaunted — Spells cost {X} less to cast, where X is the number of opponents."
-                .to_string();
-    }
-    let lower = normalized.to_ascii_lowercase();
-    if lower.contains("exile this card from your graveyard:")
-        && lower.contains("+1/+1 counters")
-        && lower.contains("activate only as a sorcery")
-        && (lower.contains("equal to this creature's power")
-            || lower.contains("equal to its power"))
-    {
-        let cost = normalized
-            .split_once(", Exile this card from your graveyard:")
-            .map(|(head, _)| head)
-            .or_else(|| {
-                normalized
-                    .split_once(", exile this card from your graveyard:")
-                    .map(|(head, _)| head)
-            })
-            .unwrap_or(normalized.as_str())
-            .trim();
-        normalized = format!("Scavenge {cost}");
-    }
-    if normalized.eq_ignore_ascii_case(
-        "If an opponent has cast a blue or black spell this turn, draw a card.",
-    ) {
-        normalized =
-            "Draw a card if an opponent has cast a blue or black spell this turn.".to_string();
-    }
 
     if normalized.eq_ignore_ascii_case(
         "Search your library for three cards and reveal them. Target opponent chooses one of them. Put the chosen card into your hand and the rest into your graveyard. Then shuffle.",
@@ -228,85 +167,12 @@ fn normalize_debug_safe_spelling_surface(line: &str) -> String {
         normalized = "Search your library for three cards and reveal them. Target opponent chooses one. Put that card into your hand and the rest into your graveyard. Then shuffle.".to_string();
     }
 
-    if normalized
-        .eq_ignore_ascii_case("Target defending player's creature gets +3/+0 and gains can block 2 additional creatures each combat until end of turn.")
-        || normalized.eq_ignore_ascii_case("Target creature defending player controls gets +3/+0 and gains can block 2 additional creatures each combat until end of turn.")
-    {
-        normalized = "Target creature defending player controls gets +3/+0 until end of turn. That creature can block up to two additional creatures this turn.".to_string();
-    }
 
-    if normalized.eq_ignore_ascii_case(
-        "Exile target opponent's creature with mana value 2 or less. Exile all other creatures with the same name as that object controlled by that object's controller. That player reveals their hand. Exile all cards in hand or cards in a graveyard.",
-    ) || normalized.eq_ignore_ascii_case(
-        "Exile target opponent's creature with mana value 2 or less. Exile all other creatures with the same name as that object controlled by that object's controller. That player reveals their hand. Exile all card in hands or cards in a graveyard.",
-    ) {
-        normalized = "Exile target creature an opponent controls with mana value 2 or less and all other creatures that player controls with the same name as that creature. Then that player reveals their hand and exiles all cards with that name from their hand and graveyard.".to_string();
-    }
 
-    if let Some((prefix, rest)) = normalized.split_once(": ") {
-        let rest_lower = rest.to_ascii_lowercase();
-        if rest_lower.trim_end_matches('.')
-            == "you can't be targeted until your next turn. prevent all damage that would be dealt to you until your next turn"
-        {
-            normalized =
-                format!("{prefix}: You gain protection from everything until your next turn.");
-        }
-    }
 
-    if normalized.ends_with("..") {
-        normalized.pop();
-    }
     normalized
 }
 
-fn normalize_each_player_x_token_damage_pair(line: &str) -> String {
-    if let Some(normalized) = normalize_each_player_number_token_damage_pair(line) {
-        return normalized;
-    }
-    let Some((prefix, rest)) = line.split_once("Each player creates X ") else {
-        return line.to_string();
-    };
-    let Some((token_phrase, rest)) = rest.split_once(", where X is ") else {
-        return line.to_string();
-    };
-    let Some((basis, rest)) = rest.split_once(". For each player, ") else {
-        return line.to_string();
-    };
-    let Some((source, rest)) = rest.split_once(" deals X damage to that player, where X is ")
-    else {
-        return line.to_string();
-    };
-    let Some((second_basis, suffix)) = rest
-        .split_once(". ")
-        .map(|(head, tail)| (head, format!(". {tail}")))
-        .or_else(|| rest.strip_suffix('.').map(|head| (head, ".".to_string())))
-    else {
-        return line.to_string();
-    };
-    if basis != second_basis {
-        return line.to_string();
-    }
-    format!(
-        "{prefix}Each player creates X {token_phrase} and {source} deals X damage to each player, where X is {basis}{suffix}"
-    )
-}
-
-fn normalize_each_player_number_token_damage_pair(line: &str) -> Option<String> {
-    let (prefix, rest) = line.split_once("Each player creates the number of ")?;
-    let (basis, rest) = rest.split_once(" Treasure token. For each player, ")?;
-    let (source, rest) =
-        rest.split_once(" deals X damage to that player, where X is the number of ")?;
-    let (second_basis, suffix) = rest
-        .split_once(". ")
-        .map(|(head, tail)| (head, format!(". {tail}")))
-        .or_else(|| rest.strip_suffix('.').map(|head| (head, ".".to_string())))?;
-    if basis != second_basis {
-        return None;
-    }
-    Some(format!(
-        "{prefix}Each player creates X Treasure tokens and {source} deals X damage to each player, where X is the number of {basis}{suffix}"
-    ))
-}
 
 #[cfg(test)]
 mod tests {

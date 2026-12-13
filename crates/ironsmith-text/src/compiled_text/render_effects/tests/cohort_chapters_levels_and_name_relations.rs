@@ -209,7 +209,7 @@ fn cohort_saga_chapters_damage_exile_grant_temporary_play_and_add_six_mana() {
             crate::provenance::ProvNodeId::default(),
         );
         assert_eq!(queue(&mut game, ev, &mut Accept), 1);
-        crate::game_loop::resolve_stack_entry_with(&mut game, &mut Accept).unwrap();
+        crate::game_loop::resolve_stack_entry_with(&mut game, &mut Accept).unwrap().expect_complete();
         assert_eq!(game.damage_on(enemy), if chapter == 1 { 4 } else { 0 });
         assert_eq!(
             game.player(alice).unwrap().mana_pool.total(),
@@ -303,7 +303,7 @@ fn cohort_spell_name_trigger_matches_own_graveyard_at_cast_time_and_copy_thresho
             if !game.stack.last().unwrap().is_ability {
                 break;
             }
-            crate::game_loop::resolve_stack_entry_with(&mut game, &mut Accept).unwrap();
+            crate::game_loop::resolve_stack_entry_with(&mut game, &mut Accept).unwrap().expect_complete();
         }
         if case <= 1 {
             assert_eq!(
@@ -406,7 +406,7 @@ fn cohort_curse_search_compares_names_only_on_enchanted_player_without_targeting
     );
     assert_eq!(queue(&mut game, ev, &mut dm), 1);
     assert_eq!(game.stack.len(), 1);
-    crate::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    crate::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     let entered = *game
         .battlefield
         .iter()

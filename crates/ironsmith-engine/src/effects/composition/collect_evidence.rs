@@ -59,16 +59,54 @@ fn evidence_choice(amount: Value) -> ChooseObjectsEffect {
         .with_aggregate_constraint(constraint)
 }
 
-impl EffectExecutor for CollectEvidenceEffect {
+crate::effect_defaults!(CollectEvidenceEffect => CollectEvidenceEffect;
+    TargetingCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for CollectEvidenceEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&crate::effect::Effect)) {
         visitor(&crate::effect::Effect::new(evidence_choice(self.amount.clone())));
         visitor(&crate::effect::Effect::new(ExileEffect::with_spec(ChooseSpec::tagged(CHOSEN_EVIDENCE))));
     }
+}
 
+impl crate::effects::CostCapability for CollectEvidenceEffect {
     fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
         Some(self)
     }
 
+    fn references_cost_x(&self) -> bool {
+        matches!(self.amount.unhinted(), Value::X)
+    }
+
+    fn max_cost_x(&self, game: &GameState, source: ObjectId, controller: PlayerId) -> Option<u32> {
+        let _ = source;
+        matches!(self.amount.unhinted(), Value::X)
+            .then(|| evidence_capacity(game, controller, None))
+    }
+    fn cost_description(&self) -> Option<String> {
+        self.cost_description_parts().map(|parts| parts.text())
+    }
+
+    fn cost_description_parts(&self) -> Option<crate::effects::CostDescriptionParts> {
+        use crate::effects::{CostDescriptionParts, CostVerb};
+        let amount = match self.amount.unhinted() {
+            Value::Fixed(amount) => amount.to_string(),
+            Value::X => "X".into(),
+            _ => return None,
+        };
+        Some(if self.ordinary_exile {
+            CostDescriptionParts::new(
+                CostVerb::Exile,
+                format!("cards with total mana value {amount} or greater from your graveyard"),
+            )
+        } else {
+            CostDescriptionParts::new(CostVerb::CollectEvidence, amount)
+        })
+    }
+}
+
+impl EffectExecutor for CollectEvidenceEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -184,26 +222,6 @@ impl EffectExecutor for CollectEvidenceEffect {
                 )
             },
         )
-    }
-
-    fn references_cost_x(&self) -> bool {
-        matches!(self.amount.unhinted(), Value::X)
-    }
-
-    fn max_cost_x(&self, game: &GameState, source: ObjectId, controller: PlayerId) -> Option<u32> {
-        let _ = source;
-        matches!(self.amount.unhinted(), Value::X)
-            .then(|| evidence_capacity(game, controller, None))
-    }
-    fn cost_description(&self) -> Option<String> {
-        let amount = match self.amount.unhinted() {
-            Value::Fixed(amount) => amount.to_string(),
-            Value::X => "X".into(),
-            _ => return None,
-        };
-        Some(if self.ordinary_exile {
-            format!("Exile cards with total mana value {amount} or greater from your graveyard")
-        } else { format!("Collect evidence {amount}") })
     }
 }
 impl CostExecutableEffect for CollectEvidenceEffect {

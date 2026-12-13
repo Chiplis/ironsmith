@@ -12,6 +12,20 @@ use crate::zone::Zone;
 
 pub type MoveToLibraryNthFromTopEffect = ironsmith_core::MoveToLibraryNthFromTopEffect;
 
+crate::effect_defaults!(MoveToLibraryNthFromTopEffect => MoveToLibraryNthFromTopEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for MoveToLibraryNthFromTopEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        Some(&self.target)
+    }
+
+    fn target_description(&self) -> &'static str {
+        "target to move into library at a fixed top position"
+    }
+}
+
 impl EffectExecutor for MoveToLibraryNthFromTopEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
@@ -94,13 +108,5 @@ impl EffectExecutor for MoveToLibraryNthFromTopEffect {
             ));
         }
         result
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.target)
-    }
-
-    fn target_description(&self) -> &'static str {
-        "target to move into library at a fixed top position"
     }
 }

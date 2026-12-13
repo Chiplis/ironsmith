@@ -18,12 +18,12 @@
 use crate::cards::CardRegistry;
 use crate::combat_state::CombatState;
 use crate::decision::{
-    AttackerDeclaration, BlockerDeclaration, DecisionMaker, GameProgress, LegalAction,
+    AttackerDeclaration, BlockerDeclaration, DecisionMaker, LegalAction,
 };
 use crate::game_loop::{
     apply_attacker_declarations, apply_blocker_declarations, check_and_apply_sbas,
     get_declare_attackers_decision, get_declare_blockers_decision, put_triggers_on_stack,
-    run_priority_loop_with,
+    ExecutionProgress, run_priority_loop_with,
 };
 use crate::game_state::GameState;
 use crate::game_state::{Phase, Step};
@@ -72,8 +72,9 @@ fn run_scripted_turn(
                 return Ok(Some(ScriptResult::Exhausted));
             }
             match run_priority_loop_with($game, $trigger_queue, $dm) {
-                Ok(GameProgress::GameOver(_)) => return Ok(Some(ScriptResult::TurnComplete)),
-                Ok(_) => {}
+                Ok(ExecutionProgress::GameOver(_)) => return Ok(Some(ScriptResult::TurnComplete)),
+                Ok(ExecutionProgress::Pending(_)) => return Ok(Some(ScriptResult::Exhausted)),
+                Ok(ExecutionProgress::Complete(())) => {}
                 Err(e) => {
                     if $dm.is_exhausted() {
                         return Ok(Some(ScriptResult::Exhausted));

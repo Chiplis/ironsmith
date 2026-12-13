@@ -6,7 +6,7 @@ use crate::filter_model::PlayerFilter;
 use crate::tag::TagKeyWalk;
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct RollToVisitAttractionsEffect {
     /// The player who rolls and whose Attractions are visited.
     pub player: PlayerFilter,

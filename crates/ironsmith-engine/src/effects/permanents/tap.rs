@@ -247,6 +247,10 @@ pub(crate) fn tap_cost_objects_for_kind_with_outputs(
 #[derive(Debug, Clone)]
 struct TapCostObjects(Vec<crate::ids::ObjectId>, Option<ironsmith_core::OptionalCostKind>);
 
+crate::effect_defaults!(TapCostObjects => TapCostObjects;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for TapCostObjects {
     fn execute(
         &self,
@@ -298,6 +302,10 @@ fn commit_tap_cost_objects_for_kind(
     })
 }
 
+crate::effect_defaults!(TapEffect => TapEffect;
+    EffectStructure, PreparedActionCapability, ManaProductionCapability
+);
+
 /// Effect that taps permanents.
 ///
 /// Supports both targeted and non-targeted (all) selection modes.
@@ -311,23 +319,60 @@ fn commit_tap_cost_objects_for_kind(
 /// // Tap all creatures (non-targeted - cannot fizzle)
 /// let effect = TapEffect::all(ObjectFilter::creature());
 /// ```
-impl EffectExecutor for TapEffect {
+impl crate::effects::TargetingCapability for TapEffect {
     fn supports_additional_target_role(&self,spec:&ChooseSpec)->bool {self.target==*spec}
 
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        if self.target.is_target() {
+            Some(&self.target)
+        } else {
+            None
+        }
+    }
+
+    fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
+        if self.target.is_target() {
+            Some(self.target.count())
+        } else {
+            None
+        }
+    }
+
+    fn target_description(&self) -> &'static str {
+        "permanent to tap"
+    }
+}
+
+impl crate::effects::CostCapability for TapEffect {
     fn cost_choice_bindings(&self) -> crate::effects::CostChoiceBindings {
         crate::effects::CostChoiceBindings::from_spec(&self.target)
     }
+    fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
+        Some(self)
+    }
+    fn is_tap_source_cost(&self) -> bool {
+        matches!(self.target, ChooseSpec::Source)
+    }
 
+    fn cost_description(&self) -> Option<String> {
+        if matches!(self.target, ChooseSpec::Source) {
+            Some("{T}".to_string())
+        } else {
+            None
+        }
+    }
+}
+
+impl crate::effects::EffectForecast for TapEffect {
     fn result_action(&self) -> Option<crate::effect::PriorEffectAction> {
         Some(crate::effect::PriorEffectAction::Tapped)
     }
     fn result_action_object_spec(&self) -> Option<&ChooseSpec> {
         Some(&self.target)
     }
-    fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
-        Some(self)
-    }
+}
 
+impl EffectExecutor for TapEffect {
     fn execute(
         &self,
         game: &mut GameState,
@@ -387,37 +432,6 @@ impl EffectExecutor for TapEffect {
                 .with_result_objects(selected))
         })
     }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        if self.target.is_target() {
-            Some(&self.target)
-        } else {
-            None
-        }
-    }
-
-    fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
-        if self.target.is_target() {
-            Some(self.target.count())
-        } else {
-            None
-        }
-    }
-
-    fn target_description(&self) -> &'static str {
-        "permanent to tap"
-    }
-    fn is_tap_source_cost(&self) -> bool {
-        matches!(self.target, ChooseSpec::Source)
-    }
-
-    fn cost_description(&self) -> Option<String> {
-        if matches!(self.target, ChooseSpec::Source) {
-            Some("{T}".to_string())
-        } else {
-            None
-        }
-    }
 }
 
 impl CostExecutableEffect for TapEffect {
@@ -462,6 +476,7 @@ impl CostExecutableEffect for TapEffect {
 
 #[cfg(test)]
 mod tests {
+    use crate::effects::TargetingCapability as _;
     use super::*;
     use crate::card::{CardBuilder, PowerToughness};
     use crate::effect::{ChoiceCount, Value};

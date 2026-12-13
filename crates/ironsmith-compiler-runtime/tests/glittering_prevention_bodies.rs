@@ -156,7 +156,7 @@ fn resolve(game: &mut GameState, payer: PlayerId, amount: u32) {
     assert_paid_receipt(game, payer, amount);
     *game = game.clone();
     assert_paid_receipt(game, payer, amount);
-    resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap();
+    resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
     assert!(game.stack.is_empty());
 }
 fn damage(game: &mut GameState, source: ObjectId, target: DamageTarget, amount: u32,

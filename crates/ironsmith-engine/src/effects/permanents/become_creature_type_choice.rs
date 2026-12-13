@@ -24,6 +24,10 @@ pub(crate) fn all_creature_types() -> &'static [Subtype] {
     Subtype::all_creature_types()
 }
 
+crate::effect_defaults!(BecomeCreatureTypeChoiceEffect => BecomeCreatureTypeChoiceEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for BecomeCreatureTypeChoiceEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(

@@ -20,6 +20,9 @@ pub const PROPOSED_ACTION_OBJECTS_TAG: &str = "__proposed_action_objects";
 
 /// Runtime tag for cards linked as "exiled with this source object".
 pub const SOURCE_EXILED_TAG: &str = "__source_exiled__";
+/// The top cards of a resolving ability’s linked face-down piles.
+pub const EXILED_PILE_TOP_TAG: &str = "__exiled_pile_top__";
+pub const YOUR_EXILED_PILE_TOP_TAG: &str = "__your_exiled_pile_top__";
 /// Cards milled to pay an activation cost ("Mill a card: ... the milled
 /// card", Charmed Pendant), exposed to the ability's effects.
 pub const COST_MILLED_TAG: &str = "__cost_milled__";
@@ -376,6 +379,8 @@ pub const CAST_CONTROLLED_OBJECTS_TAG: &str = "__cast_controlled_objects__";
 pub const WELL_KNOWN_TAGS: &[&str] = &[
     SOURCE_EXILED_TAG,
     SOURCE_EXILED_SELF_TAG,
+    EXILED_PILE_TOP_TAG,
+    YOUR_EXILED_PILE_TOP_TAG,
     SOURCE_EXILED_THIS_RESOLUTION_TAG,
     LAST_EXILED_RESULT_TAG,
     EXILED_BY_YOU_TAG,
@@ -499,3 +504,303 @@ pub const CURRENT_ITERATED_OBJECT_TAG: &str = "__current_iterated_object__";
 /// These are event receipts, not current command-zone state queries.
 pub const PLANESWALK_DESTINATION_TAG: &str = "__planeswalk_destination__";
 pub const PLANESWALK_ORIGINS_TAG: &str = "__planeswalk_origins__";
+
+/// Who minted a tag key, read from the key's interchange spelling. The
+/// spelling is owned here; renderers and analyses match on [`TagKind`]
+/// instead of testing name prefixes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum TagOrigin {
+    /// `<role>` or `<role>_<detail>`: a role-named binding ("created_0").
+    Plain,
+    /// `__sentence_helper_<purpose>_l<line>_s<start>_e<end>`.
+    SentenceHelper,
+    /// `__original_<role>_<ordinal>`: the completed original cost action.
+    Original,
+    /// Any other `__`-prefixed runtime or compiler-internal key.
+    Internal,
+}
+
+/// The role word a tag key opens with (after its origin prefix).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum TagRole {
+    AbilityControllerTargetChoice,
+    Airbent,
+    Amassed,
+    AnimatedCreature,
+    AttachmentTarget,
+    ConsultMatch,
+    ConsultMatched,
+    ControllerConsultMatched,
+    Copied,
+    Countered,
+    Counters,
+    Created,
+    Damaged,
+    Destroyed,
+    Died,
+    Discard,
+    DiscardCost,
+    Discarded,
+    DiscardedManaLadder,
+    EachPlayerConsultMatched,
+    Exile,
+    ExileCost,
+    Exiled,
+    ExiledAggregate,
+    ExiledUpTo,
+    Goaded,
+    Milled,
+    Moved,
+    ParticipantChoice,
+    Phased,
+    PileProgramLeftPile,
+    PlayerNumberChoice,
+    PlayerNumberGuess,
+    PlayerOptionChoice,
+    Prevented,
+    Pumped,
+    Retargeted,
+    Returned,
+    Revealed,
+    Sacrifice,
+    SacrificeCost,
+    Sacrificed,
+    Shuffled,
+    Source,
+    TapCost,
+    Tapped,
+    TappedGroup,
+    Targeted,
+    TurnedFaceDown,
+    UnattachCost,
+    Untapped,
+    /// No role this vocabulary names.
+    Other,
+}
+
+/// Role words, as spelled in keys. A role whose word extends another's by
+/// whole `_`-separated words narrows it (see [`TagRole::within`]).
+const TAG_ROLE_WORDS: &[(TagRole, &str)] = &[
+    (TagRole::AbilityControllerTargetChoice, "ability_controller_target_choice"),
+    (TagRole::Airbent, "airbent"),
+    (TagRole::Amassed, "amassed"),
+    (TagRole::AnimatedCreature, "animated_creature"),
+    (TagRole::AttachmentTarget, "attachment_target"),
+    (TagRole::ConsultMatch, "consult_match"),
+    (TagRole::ConsultMatched, "consult_matched"),
+    (TagRole::ControllerConsultMatched, "controller_consult_matched"),
+    (TagRole::Copied, "copied"),
+    (TagRole::Countered, "countered"),
+    (TagRole::Counters, "counters"),
+    (TagRole::Created, "created"),
+    (TagRole::Damaged, "damaged"),
+    (TagRole::Destroyed, "destroyed"),
+    (TagRole::Died, "died"),
+    (TagRole::Discard, "discard"),
+    (TagRole::DiscardCost, "discard_cost"),
+    (TagRole::Discarded, "discarded"),
+    (TagRole::DiscardedManaLadder, "discarded_mana_ladder"),
+    (TagRole::EachPlayerConsultMatched, "each_player_consult_matched"),
+    (TagRole::Exile, "exile"),
+    (TagRole::ExileCost, "exile_cost"),
+    (TagRole::Exiled, "exiled"),
+    (TagRole::ExiledAggregate, "exiled_aggregate"),
+    (TagRole::ExiledUpTo, "exiled_up_to"),
+    (TagRole::Goaded, "goaded"),
+    (TagRole::Milled, "milled"),
+    (TagRole::Moved, "moved"),
+    (TagRole::ParticipantChoice, "participant_choice"),
+    (TagRole::Phased, "phased"),
+    (TagRole::PileProgramLeftPile, "pile_program_left_pile"),
+    (TagRole::PlayerNumberChoice, "player_number_choice__"),
+    (TagRole::PlayerNumberGuess, "player_number_guess__"),
+    (TagRole::PlayerOptionChoice, "player_option_choice__"),
+    (TagRole::Prevented, "prevented"),
+    (TagRole::Pumped, "pumped"),
+    (TagRole::Retargeted, "retargeted"),
+    (TagRole::Returned, "returned"),
+    (TagRole::Revealed, "revealed"),
+    (TagRole::Sacrifice, "sacrifice"),
+    (TagRole::SacrificeCost, "sacrifice_cost"),
+    (TagRole::Sacrificed, "sacrificed"),
+    (TagRole::Shuffled, "shuffled"),
+    (TagRole::Source, "source"),
+    (TagRole::TapCost, "tap_cost"),
+    (TagRole::Tapped, "tapped"),
+    (TagRole::TappedGroup, "tapped_group"),
+    (TagRole::Targeted, "targeted"),
+    (TagRole::TurnedFaceDown, "turned_face_down"),
+    (TagRole::UnattachCost, "unattach_cost"),
+    (TagRole::Untapped, "untapped"),
+];
+
+impl TagRole {
+    fn word(self) -> &'static str {
+        TAG_ROLE_WORDS
+            .iter()
+            .find(|(role, _)| *role == self)
+            .map(|(_, word)| *word)
+            .unwrap_or("")
+    }
+
+    /// Whether this role is `base` or narrows it by further words
+    /// (`SacrificeCost` is within `Sacrifice`, `TappedGroup` within `Tapped`).
+    pub fn within(self, base: TagRole) -> bool {
+        if self == base {
+            return true;
+        }
+        if self == TagRole::Other || base == TagRole::Other {
+            return false;
+        }
+        let (word, base_word) = (self.word(), base.word());
+        word.len() > base_word.len()
+            && word.as_bytes()[base_word.len()] == b'_'
+            && word.as_bytes()[..base_word.len()] == *base_word.as_bytes()
+    }
+}
+
+/// Typed reading of a [`TagKey`]: its origin, its role, and whatever follows
+/// the role word (an ordinal, a source span, a chosen option's name).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct TagKind<'a> {
+    pub origin: TagOrigin,
+    pub role: TagRole,
+    /// The key's text after the role word and its separator; empty when the
+    /// key is the bare role word.
+    pub detail: &'a str,
+    /// Whether a separator followed the role word.
+    separated: bool,
+}
+
+impl<'a> TagKind<'a> {
+    fn read(name: &'a str) -> Self {
+        let (origin, rest) = if let Some(rest) = name.strip_prefix("__sentence_helper_") {
+            (TagOrigin::SentenceHelper, rest)
+        } else if let Some(rest) = name.strip_prefix("__original_") {
+            (TagOrigin::Original, rest)
+        } else if let Some(rest) = name.strip_prefix("__") {
+            (TagOrigin::Internal, rest)
+        } else {
+            (TagOrigin::Plain, name)
+        };
+        let mut found: Option<(TagRole, &'static str, bool)> = None;
+        for (role, word) in TAG_ROLE_WORDS {
+            let Some(after) = rest.strip_prefix(word) else {
+                continue;
+            };
+            let separated = after.starts_with('_') || after.starts_with(':');
+            if !(after.is_empty() || separated) {
+                continue;
+            }
+            if found.is_none_or(|(_, best, _)| word.len() > best.len()) {
+                found = Some((*role, word, separated));
+            }
+        }
+        match found {
+            Some((role, word, separated)) => Self {
+                origin,
+                role,
+                detail: &rest[word.len() + usize::from(separated)..],
+                separated,
+            },
+            None => Self { origin, role: TagRole::Other, detail: rest, separated: false },
+        }
+    }
+
+    /// A key of any origin whose role is `role` or narrows it.
+    pub fn has_role(&self, role: TagRole) -> bool {
+        self.role.within(role)
+    }
+
+    /// A key that binds the card a consult stopped on, whoever consulted.
+    pub fn is_consult_match(&self) -> bool {
+        self.role.within(TagRole::ConsultMatch)
+            || matches!(
+                self.role,
+                TagRole::ConsultMatched
+                    | TagRole::EachPlayerConsultMatched
+                    | TagRole::ControllerConsultMatched
+            )
+    }
+
+    /// A key that binds a declared target, or the new target a retargeting
+    /// instruction chose.
+    pub fn binds_target(&self) -> bool {
+        self.role.within(TagRole::Targeted) || self.role == TagRole::Retargeted
+    }
+
+    /// A plain role-named key: `<role>` alone or with any continuation.
+    pub fn is_named(&self, role: TagRole) -> bool {
+        self.origin == TagOrigin::Plain && self.role.within(role)
+    }
+
+    /// A plain role-named key carrying a continuation: `<role>_<detail>`
+    /// ("created_0", "sacrifice_cost_2").
+    pub fn is_result_of(&self, role: TagRole) -> bool {
+        self.origin == TagOrigin::Plain
+            && self.role.within(role)
+            && (self.separated || self.role != role)
+    }
+
+    /// A sentence-helper key whose purpose is `role` or narrows it.
+    pub fn is_helper_for(&self, role: TagRole) -> bool {
+        self.origin == TagOrigin::SentenceHelper && self.role.within(role)
+    }
+
+    /// An internal (`__`-prefixed, non-helper) key carrying a continuation
+    /// after `role` ("__source_exiled__", "__player_option_choice__:war").
+    pub fn is_internal_of(&self, role: TagRole) -> bool {
+        self.origin == TagOrigin::Internal
+            && self.role.within(role)
+            && (self.separated || self.role != role)
+    }
+
+    /// The completed original action of a cost: `__original_<role>_<n>`.
+    pub fn is_original_of(&self, role: TagRole) -> bool {
+        self.origin == TagOrigin::Original
+            && self.role.within(role)
+            && (self.separated || self.role != role)
+    }
+
+    /// The numeric ordinal that follows the role word ("3" of
+    /// "__sentence_helper_exiled_aggregate_3"), when the continuation is
+    /// exactly one.
+    pub fn ordinal(&self) -> Option<u64> {
+        (self.separated && self.detail.bytes().all(|byte| byte.is_ascii_digit()))
+            .then(|| self.detail.parse().ok())
+            .flatten()
+    }
+
+    /// Whether the key is compiler- or runtime-internal rather than a plain
+    /// role-named binding.
+    pub fn is_internal(&self) -> bool {
+        self.origin != TagOrigin::Plain
+    }
+
+    /// The continuation after `role` on a plain key ("0" of "moved_0").
+    pub fn result_detail(&self, role: TagRole) -> Option<&'a str> {
+        (self.origin == TagOrigin::Plain && self.role == role && self.separated)
+            .then_some(self.detail)
+    }
+
+    /// The continuation after `role` on a sentence-helper key (its source
+    /// span, "l0_s3_e9").
+    pub fn helper_detail(&self, role: TagRole) -> Option<&'a str> {
+        (self.origin == TagOrigin::SentenceHelper && self.role == role && self.separated)
+            .then_some(self.detail)
+    }
+
+    /// The continuation after `role` on an internal key (the option of
+    /// "__player_option_choice__:war").
+    pub fn internal_detail(&self, role: TagRole) -> Option<&'a str> {
+        (self.origin == TagOrigin::Internal && self.role == role && self.separated)
+            .then_some(self.detail)
+    }
+}
+
+impl TagKey {
+    /// The typed reading of this key (see [`TagKind`]).
+    pub fn kind(&self) -> TagKind<'_> {
+        TagKind::read(self.as_str())
+    }
+}

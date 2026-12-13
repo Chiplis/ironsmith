@@ -83,6 +83,10 @@ impl TriggerMatcher for BecomesTargetedBySpellTrigger {
         Some(vec![EventKind::BecomesTargeted])
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         format!(
             "Whenever {this_perm} becomes the target of {}",
@@ -118,6 +122,10 @@ impl TriggerMatcher for BecomesTargetedByStackObjectTrigger {
 
     fn subscribed_kinds(&self) -> Option<Vec<EventKind>> {
         Some(vec![EventKind::BecomesTargeted])
+    }
+
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
     }
 
     fn display(&self) -> String {
@@ -168,6 +176,10 @@ impl TriggerMatcher for BecomesTargetedObjectByStackObjectTrigger {
 
     fn subscribed_kinds(&self) -> Option<Vec<EventKind>> {
         Some(vec![EventKind::BecomesTargeted])
+    }
+
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
     }
 
     fn display(&self) -> String {

@@ -107,7 +107,7 @@ pub(super) fn dark_bargain_moves_two_chosen_looked_cards_and_only_the_remainder_
     let spell_id = game.create_object_from_definition(&def, alice, Zone::Stack);
     game.push_to_stack(StackEntry::new(spell_id, alice));
     let mut decisions = SelectNamedObjectGroups::new([vec!["Dark Hand A", "Dark Hand B"]]);
-    resolve_stack_entry_with(&mut game, &mut decisions).expect("Dark Bargain should resolve");
+    resolve_stack_entry_with(&mut game, &mut decisions).expect("Dark Bargain should resolve").expect_complete();
 
     let player = game.player(alice).expect("Alice should exist");
     let hand_names = player
@@ -158,7 +158,7 @@ pub(super) fn telling_time_preserves_independent_hand_top_and_bottom_choices() {
     let spell_id = game.create_object_from_definition(&def, alice, Zone::Stack);
     game.push_to_stack(StackEntry::new(spell_id, alice));
     let mut decisions = SelectNamedObjectGroups::new([vec!["Chosen Hand"], vec!["Chosen Top"]]);
-    resolve_stack_entry_with(&mut game, &mut decisions).expect("Telling Time should resolve");
+    resolve_stack_entry_with(&mut game, &mut decisions).expect("Telling Time should resolve").expect_complete();
 
     let player = game.player(alice).expect("Alice should exist");
     let hand_names = player
@@ -198,7 +198,7 @@ pub(super) fn illicit_auction_high_bidder_can_bid_more_life_than_they_have_and_g
 
     put_illicit_auction_on_stack(&mut game, alice, creature_id);
     let mut bids = ScriptedLifeBids { bids: vec![25, 0] };
-    resolve_stack_entry_with(&mut game, &mut bids).expect("Illicit Auction should resolve");
+    resolve_stack_entry_with(&mut game, &mut bids).expect("Illicit Auction should resolve").expect_complete();
     game.refresh_continuous_state();
 
     assert_eq!(
@@ -231,7 +231,7 @@ pub(super) fn illicit_auction_zero_bid_stands_for_controller_when_no_player_tops
 
     put_illicit_auction_on_stack(&mut game, alice, creature_id);
     let mut bids = ScriptedLifeBids { bids: vec![0] };
-    resolve_stack_entry_with(&mut game, &mut bids).expect("Illicit Auction should resolve");
+    resolve_stack_entry_with(&mut game, &mut bids).expect("Illicit Auction should resolve").expect_complete();
     game.refresh_continuous_state();
 
     assert_eq!(
@@ -264,7 +264,7 @@ pub(super) fn illicit_auction_bidding_uses_turn_order_until_high_bid_stands() {
         (alice, None),
         (charlie, None),
     ]);
-    resolve_stack_entry_with(&mut game, &mut bids).expect("Illicit Auction should resolve");
+    resolve_stack_entry_with(&mut game, &mut bids).expect("Illicit Auction should resolve").expect_complete();
     game.refresh_continuous_state();
 
     assert_eq!(
@@ -602,7 +602,7 @@ pub(super) fn beamsplitter_mage_copies_spell_and_retargets_copy_to_chosen_creatu
     );
 
     let mut dm = ChooseSpecificObjectDecisionMaker::new(legal_ally);
-    resolve_stack_entry_with(&mut game, &mut dm).expect("Beamsplitter trigger should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("Beamsplitter trigger should resolve").expect_complete();
     assert_eq!(
         game.stack.len(),
         2,
@@ -705,7 +705,7 @@ pub(super) fn zada_copies_spell_for_each_other_legal_creature_with_distinct_targ
     put_triggers_on_stack(&mut game, &mut trigger_queue).expect("Zada trigger should stack");
 
     let mut dm = SelectFirstDecisionMaker;
-    resolve_stack_entry_with(&mut game, &mut dm).expect("Zada trigger should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("Zada trigger should resolve").expect_complete();
     assert_eq!(
         game.stack.len(),
         3,
@@ -814,7 +814,7 @@ pub(super) fn feather_radiant_arbiter_copies_spell_for_each_paid_chosen_creature
     put_triggers_on_stack(&mut game, &mut trigger_queue).expect("Feather trigger should stack");
 
     let mut dm = ChooseAllDecisionMaker::default();
-    resolve_stack_entry_with(&mut game, &mut dm).expect("Feather trigger should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("Feather trigger should resolve").expect_complete();
     assert!(
         dm.object_choice_candidates
             .iter()
@@ -901,7 +901,7 @@ pub(super) fn feather_radiant_arbiter_creates_no_copy_when_no_other_legal_creatu
     put_triggers_on_stack(&mut game, &mut trigger_queue).expect("Feather trigger should stack");
 
     let mut dm = ChooseAllDecisionMaker::default();
-    resolve_stack_entry_with(&mut game, &mut dm).expect("Feather trigger should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("Feather trigger should resolve").expect_complete();
     assert_eq!(
         game.stack.len(),
         1,
@@ -1606,7 +1606,7 @@ pub(super) fn test_root_greevil_activation_reaches_stack_and_resolves_with_color
     );
 
     let mut dm = ChooseBlueModeDecisionMaker;
-    resolve_stack_entry_with(&mut game, &mut dm).expect("Root Greevil ability should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("Root Greevil ability should resolve").expect_complete();
     assert!(
         game.stack.is_empty(),
         "Root Greevil should finish resolving cleanly"
@@ -1916,7 +1916,7 @@ pub(super) fn test_echo_upkeep_trigger_without_payment_sacrifices_source() {
     game.push_to_stack(StackEntry::ability(marshal_id, alice, echo_effects));
 
     let mut dm = crate::decision::SelectFirstDecisionMaker;
-    resolve_stack_entry_with(&mut game, &mut dm).expect("echo trigger should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("echo trigger should resolve").expect_complete();
 
     let still_on_battlefield = game.battlefield.iter().any(|id| {
         game.object(*id)
@@ -1982,7 +1982,7 @@ pub(super) fn test_echo_trigger_ignores_source_after_zone_change() {
     game.push_to_stack(entry);
 
     let mut dm = SelectFirstDecisionMaker;
-    resolve_stack_entry_with(&mut game, &mut dm).expect("stale echo trigger should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("stale echo trigger should resolve").expect_complete();
 
     let returned = game
         .object(returned_id)
@@ -2909,7 +2909,7 @@ pub(super) fn resolving_ability_from_spell_on_stack_does_not_move_source_spell()
     ));
 
     let mut dm = SelectFirstDecisionMaker;
-    resolve_stack_entry_with(&mut game, &mut dm).expect("stack ability should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("stack ability should resolve").expect_complete();
 
     assert_eq!(game.player(alice).expect("Alice should exist").life, 22);
     assert!(
@@ -2920,7 +2920,7 @@ pub(super) fn resolving_ability_from_spell_on_stack_does_not_move_source_spell()
     assert_eq!(game.stack.len(), 1);
     assert!(!game.stack[0].is_ability);
 
-    resolve_stack_entry_with(&mut game, &mut dm).expect("spell should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("spell should resolve").expect_complete();
 
     assert_eq!(game.player(alice).expect("Alice should exist").life, 25);
     assert!(

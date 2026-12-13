@@ -9,7 +9,7 @@ import { installHandToggleShortcut } from "@/lib/hand-open";
 import { readTableSetup, storeTableSetup, tableSeatNames } from "@/lib/table-setup";
 import { newPublicCardReveals, publicCardRevealLabel } from "@/lib/public-card-reveals";
 import { UI_NOTICE_EVENT } from "@/lib/ui-notices";
-import { decodeBase64UrlUtf8, normalizePuzzlePayload, PUZZLE_ZONE_ORDER } from "@/lib/puzzles";
+import { applyPuzzleToGame, decodeBase64UrlUtf8, normalizePuzzlePayload } from "@/lib/puzzles";
 import { setTutorialLoader } from "@/lib/tutorial";
 import { withSupportedCards } from "@/lib/unsupported-card-substitution";
 import { describeColorNoteIssues, submissionColorNoteIssues } from "@/lib/deck-color-notes";
@@ -977,7 +977,7 @@ function initialPuzzlePlayerNames(payload) {
 function initialPuzzleStartingLife(payload) {
   const normalized = normalizePuzzlePayload(payload);
   if (!normalized) return null;
-  return Number(normalized.players[0]?.life) || 20;
+  return normalized.players[0].life;
 }
 
 async function resetStartingBoard(game, names, startingLife, fixed, semanticThreshold) {
@@ -1004,70 +1004,6 @@ async function applyStartingBoard(game, payload) {
     const state = await game.uiState();
     await game.setPerspective(state.active_player);
   }
-}
-
-async function applyPuzzleToGame(game, payload) {
-  const normalized = normalizePuzzlePayload(payload);
-  if (!normalized) throw new Error("Puzzle payload is invalid");
-
-  const playerNamesList = puzzlePlayerNames(normalized);
-  const defaultStartingLife = Number(normalized.players[0]?.life) || 20;
-  if (typeof game.resetEmpty === "function") {
-    await game.resetEmpty(playerNamesList, defaultStartingLife);
-  } else {
-    await game.reset(playerNamesList, defaultStartingLife);
-  }
-  const cardsToAdd = [];
-  for (const [playerIndex, player] of normalized.players.entries()) {
-    if (typeof game.setLife === "function") {
-      await game.setLife(playerIndex, Number(player?.life) || 20);
-    }
-    for (const zone of PUZZLE_ZONE_ORDER) {
-      for (const cardName of player.zones?.[zone] || []) {
-        cardsToAdd.push({
-          playerIndex,
-          cardName,
-          zoneName: zone,
-          skipTriggers: true,
-        });
-      }
-    }
-  }
-  let supportedCards = cardsToAdd;
-  let skippedCardNames = [];
-  if (cardsToAdd.length > 0 && typeof game.filterKnownCardNames === "function") {
-    const uniqueCardNames = [...new Set(cardsToAdd.map((entry) => entry.cardName))];
-    const knownCardNames = await game.filterKnownCardNames(uniqueCardNames);
-    const knownKeys = new Set(
-      (Array.isArray(knownCardNames) ? knownCardNames : [])
-        .map((name) => String(name || "").trim().toLocaleLowerCase("en-US"))
-    );
-    supportedCards = cardsToAdd.filter((entry) => (
-      knownKeys.has(entry.cardName.toLocaleLowerCase("en-US"))
-    ));
-    skippedCardNames = uniqueCardNames.filter((name) => (
-      !knownKeys.has(name.toLocaleLowerCase("en-US"))
-    ));
-  }
-  if (supportedCards.length > 0) {
-    if (typeof game.addCardsToZones === "function") {
-      await game.addCardsToZones(supportedCards);
-    } else {
-      for (const entry of supportedCards) {
-        await game.addCardToZone(
-          entry.playerIndex,
-          entry.cardName,
-          entry.zoneName,
-          entry.skipTriggers
-        );
-      }
-    }
-  }
-  if (typeof game.finishPuzzleSetup === "function") {
-    await game.finishPuzzleSetup();
-  }
-
-  return { playerNamesList, defaultStartingLife, skippedCardNames };
 }
 
 function readLobbyQueryParams() {

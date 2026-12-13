@@ -386,7 +386,7 @@ fn transcendent_dragon_cast_entry_counters_exiles_and_free_casts_the_target_spel
 
     let mut decisions = crate::decision::SelectFirstDecisionMaker;
     crate::game_loop::resolve_stack_entry_with(&mut game, &mut decisions)
-        .expect("Transcendent Dragon's cast-gated trigger should resolve");
+        .expect("Transcendent Dragon's cast-gated trigger should resolve").expect_complete();
 
     let recast = game
         .find_object_by_stable_id(target_stable)

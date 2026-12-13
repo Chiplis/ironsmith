@@ -115,7 +115,7 @@ fn optional_mana_copy_cost_can_be_paid_or_declined_without_replicate_identity() 
         assert_eq!(game.stack.len(), if paid { 2 } else { 1 }, "only the paid cast has a copy trigger");
         assert_eq!(game.player(A).unwrap().mana_pool.total(), if paid { 0 } else { 2 });
         if paid {
-            resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+            resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
             assert_eq!(game.stack.len(), 2, "resolving the trigger adds exactly one copy");
         }
     }
@@ -229,7 +229,7 @@ fn paying_a_different_optional_cost_does_not_trigger_the_copy_payment() {
     let mut choices = Choices { pay_index: Some(1), ..Default::default() };
     cast(&mut game, &definition, &mut choices);
     assert_eq!(game.stack.len(), 2, "only the separately paid life-gain cost triggers");
-    resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+    resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
     assert_eq!(game.stack.len(), 1, "no copy was made from a different optional payment");
     assert_eq!(game.player(A).unwrap().life, 21);
 }
@@ -268,7 +268,7 @@ fn scoped_cost_attribution_preserves_instance_and_rejects_ambiguous_multiple_cos
     let mut choices = Choices { pay: vec!["additional"], ..Default::default() };
     cast(&mut game, &definition, &mut choices);
     assert_eq!(game.stack.len(), 2, "attributing the cost does not break its exact paid-label cast trigger");
-    resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+    resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
     assert_eq!(game.stack.len(), 2);
     let mut ambiguous = fixture("Two custom payment candidates", "Mana cost: {U}\nType: Instant\nAs an additional cost to cast this spell, you may pay {2}. When you do, copy this spell.\nAs an additional cost to cast this spell, you may pay {1}. When you do, you gain 1 life.\nYou gain 1 life.");
     assert!(!ambiguous.attribute_custom_keyword_payment("MSEM Echo payment"));
@@ -296,7 +296,7 @@ fn identical_mana_prices_are_independent_optional_payment_instances() {
         let mut choices = Choices { pay_index: Some(chosen), ..Default::default() };
         cast(&mut game, &definition, &mut choices);
         assert_eq!(game.stack.len(), 2, "only the chosen payment's trigger is created");
-        resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+        resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
         assert_eq!(game.stack.len(), if chosen == 0 { 2 } else { 1 });
         assert_eq!(game.player(A).unwrap().life, if chosen == 0 { 20 } else { 21 });
         assert_eq!(game.player(A).unwrap().mana_pool.total(), 0);
@@ -314,12 +314,12 @@ fn mystical_echo_paid_copy_resolves_as_a_token_permanent_without_replicate_ident
     let mut choices = Choices { pay: vec!["additional"], ..Default::default() };
     cast(&mut game, &definition, &mut choices);
     assert_eq!(game.stack.len(), 2);
-    resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+    resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
     assert_eq!(game.stack.len(), 2, "the cast trigger created exactly one permanent spell copy");
-    resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+    resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
     assert_eq!(game.battlefield.len(), 1);
     assert_eq!(game.object(game.battlefield[0]).unwrap().kind, ironsmith::object::ObjectKind::Token);
-    resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+    resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
     assert_eq!(game.battlefield.len(), 2);
     assert_eq!(game.battlefield.iter().filter(|&&id| game.object(id).unwrap().kind == ironsmith::object::ObjectKind::Token).count(), 1);
     assert!(definition.optional_costs.iter().all(|cost| cost.kind.official_keyword().is_none()));

@@ -149,6 +149,34 @@ impl ReplacementMatcher for DamageFromChosenSourceMatcher {
     }
 }
 
+crate::effect_defaults!(RedirectNextDamageToTargetEffect => RedirectNextDamageToTargetEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for RedirectNextDamageToTargetEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        // "... to target A ... is dealt to another target B instead": A is
+        // declared by a preceding target declaration, so this instruction's
+        // own target is B.
+        if self.protected_target.is_some()
+            && self.destination == RedirectNextDamageDestination::TargetObject
+            && self
+                .destination_target
+                .as_ref()
+                .is_some_and(|destination| destination.is_target())
+        {
+            return self.destination_target.as_ref();
+        }
+        self.protected_target
+            .as_ref()
+            .or(self.destination_target.as_ref())
+    }
+
+    fn target_description(&self) -> &'static str {
+        "damage redirection target"
+    }
+}
+
 impl EffectExecutor for RedirectNextDamageToTargetEffect {
     fn execute(
         &self,
@@ -222,28 +250,6 @@ impl EffectExecutor for RedirectNextDamageToTargetEffect {
         );
         crate::effects::ApplyReplacementEffect::one_shot(replacement).execute(game, ctx)?;
         Ok(EffectOutcome::resolved())
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        // "... to target A ... is dealt to another target B instead": A is
-        // declared by a preceding target declaration, so this instruction's
-        // own target is B.
-        if self.protected_target.is_some()
-            && self.destination == RedirectNextDamageDestination::TargetObject
-            && self
-                .destination_target
-                .as_ref()
-                .is_some_and(|destination| destination.is_target())
-        {
-            return self.destination_target.as_ref();
-        }
-        self.protected_target
-            .as_ref()
-            .or(self.destination_target.as_ref())
-    }
-
-    fn target_description(&self) -> &'static str {
-        "damage redirection target"
     }
 }
 

@@ -127,7 +127,7 @@ fn cohort_where_x_followup_mills_then_loses_actual_milled_mana_value() {
                 accept,
                 asked: vec![],
             };
-            crate::game_loop::resolve_stack_entry_with(&mut game, &mut offer).unwrap();
+            crate::game_loop::resolve_stack_entry_with(&mut game, &mut offer).unwrap().expect_complete();
             assert_eq!(offer.asked, [bob]);
             assert_eq!(game.player(alice).unwrap().life, 20);
             assert_eq!(game.player(alice).unwrap().hand.len(), usize::from(accept));
@@ -306,7 +306,7 @@ fn cohort_second_spell_copies_only_player_or_permanent_targets_otherwise_draws()
                         .unwrap();
                 }
                 let before = game.stack.len() - 1;
-                crate::game_loop::resolve_stack_entry_with(&mut game, &mut Decline).unwrap();
+                crate::game_loop::resolve_stack_entry_with(&mut game, &mut Decline).unwrap().expect_complete();
                 let copied = !removed && matches!(target_kind, 1 | 2);
                 assert_eq!(
                     game.stack.len(),

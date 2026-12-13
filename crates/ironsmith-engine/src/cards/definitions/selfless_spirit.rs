@@ -291,10 +291,7 @@ mod tests {
         let spirit = create_selfless_spirit(&mut game, alice);
 
         // Remove spirit from battlefield to simulate sacrifice
-        if let Some(obj) = game.object_mut(spirit) {
-            obj.zone = Zone::Graveyard;
-        }
-        game.battlefield.retain(|&id| id != spirit);
+        game.move_object_by_effect(spirit, Zone::Graveyard).unwrap();
 
         // Execute the effect (after spirit is sacrificed, no creatures left)
         let mut ctx = ExecutionContext::new_default(spirit, alice);

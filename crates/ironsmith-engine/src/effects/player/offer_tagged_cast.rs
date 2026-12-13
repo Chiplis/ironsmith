@@ -15,7 +15,11 @@ pub(crate) struct OfferTaggedCast {
     pub spell_filter: ObjectFilter,
     pub source_name: Option<String>,
 }
-impl EffectExecutor for OfferTaggedCast {
+crate::effect_defaults!(OfferTaggedCast => Native;
+    TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for OfferTaggedCast {
     fn library_movement_policy(
         &self,
     ) -> ironsmith_core::effect_capabilities::LibraryMovementPolicy {
@@ -26,6 +30,9 @@ impl EffectExecutor for OfferTaggedCast {
             LibraryMovementPolicy::Leaf
         }
     }
+}
+
+impl EffectExecutor for OfferTaggedCast {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,

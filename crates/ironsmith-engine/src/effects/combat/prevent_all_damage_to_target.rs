@@ -166,13 +166,29 @@ impl PreventAllDamageToTargetEffect {
     }
 }
 
-impl EffectExecutor for PreventAllDamageToTargetEffect {
+crate::effect_defaults!(PreventAllDamageToTargetEffect => PreventAllDamageToTargetEffect;
+    CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for PreventAllDamageToTargetEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
         for effect in &self.follow_up_effects {
             visitor(effect);
         }
     }
+}
 
+impl crate::effects::TargetingCapability for PreventAllDamageToTargetEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        Some(&self.target)
+    }
+
+    fn target_description(&self) -> &'static str {
+        "target to protect from all damage"
+    }
+}
+
+impl EffectExecutor for PreventAllDamageToTargetEffect {
     fn execute(
         &self,
         game: &mut GameState,
@@ -181,13 +197,5 @@ impl EffectExecutor for PreventAllDamageToTargetEffect {
         crate::effects::tokens::execute_resource_transaction_atomically(game, ctx, |game, ctx| {
             self.execute_bound(game, ctx)
         })
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.target)
-    }
-
-    fn target_description(&self) -> &'static str {
-        "target to protect from all damage"
     }
 }

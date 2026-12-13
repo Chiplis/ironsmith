@@ -139,10 +139,10 @@ impl Board {
         drain_pending_trigger_events(&mut self.game, &mut self.queue);
         put_triggers_on_stack_with_dm(&mut self.game, &mut self.queue, &mut self.choices).unwrap();
     }
-    fn resolve_one(&mut self) { self.put_triggers(); resolve_stack_entry_with(&mut self.game, &mut self.choices).unwrap(); }
+    fn resolve_one(&mut self) { self.put_triggers(); resolve_stack_entry_with(&mut self.game, &mut self.choices).unwrap().expect_complete(); }
     fn finish(&mut self) {
         for _ in 0..30 { self.put_triggers(); if self.game.stack.is_empty() { return; }
-            resolve_stack_entry_with(&mut self.game, &mut self.choices).unwrap(); }
+            resolve_stack_entry_with(&mut self.game, &mut self.choices).unwrap().expect_complete(); }
         panic!("unresolved stack");
     }
     fn victim(&mut self, actor: PlayerId, uncounterable: bool) -> ObjectId {

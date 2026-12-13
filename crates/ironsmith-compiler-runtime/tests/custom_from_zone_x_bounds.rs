@@ -44,7 +44,7 @@ fn nonzero_fixed_zone_price_forces_printed_x_to_zero_despite_additional_x_cost()
         let stack=announce(&mut game,source,&mut ChooseX(2)).unwrap();
         assert_eq!(game.object(stack).unwrap().x_value,Some(0));
         assert!(materials.iter().all(|stable|game.object(game.find_object_by_stable_id(*stable).unwrap()).unwrap().zone==Zone::Graveyard));
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();
         assert_eq!(game.player(A).unwrap().life,20);assert!(game.player(A).unwrap().hand.is_empty());assert_eq!(game.player(A).unwrap().library.len(),3);
     }
 }
@@ -55,7 +55,7 @@ fn selected_x_price_and_additional_only_x_remain_announced_independently() {
             let(mut game,source,materials)=setup(&definition);
             let stack=announce(&mut game,source,&mut ChooseX(2)).unwrap();assert_eq!(game.object(stack).unwrap().x_value,Some(2));
             assert_eq!(materials.iter().filter(|stable|game.object(game.find_object_by_stable_id(**stable).unwrap()).unwrap().zone==Zone::Exile).count(),2);
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();
             assert_eq!(game.player(A).unwrap().life,18);assert_eq!(game.player(A).unwrap().hand.len(),2);assert_eq!(game.player(A).unwrap().library.len(),1);
         }
     }
@@ -78,7 +78,7 @@ fn actual_twelve_thousand_eyes_fixed_coalesce_price_keeps_x_zero_and_still_enter
         let(mut game,source,materials)=setup(&definition);
         game.player_mut(A).unwrap().mana_pool=Default::default();game.player_mut(A).unwrap().mana_pool.add(ironsmith::mana::ManaSymbol::Black,9);
         let stack=announce(&mut game,source,&mut ChooseX(2)).unwrap();let stable=game.object(stack).unwrap().stable_id;assert_eq!(game.object(stack).unwrap().x_value,Some(0));
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();
         let permanent=game.find_object_by_stable_id(stable).unwrap();assert_eq!(game.object(permanent).unwrap().zone,Zone::Battlefield);assert_eq!(game.current_power(permanent),Some(6));
         assert_eq!(game.player(A).unwrap().life,20);assert!(game.player(A).unwrap().hand.is_empty());assert_eq!(game.player(A).unwrap().library.len(),3);
         assert!(materials.iter().all(|stable|game.object(game.find_object_by_stable_id(*stable).unwrap()).unwrap().zone==Zone::Graveyard));

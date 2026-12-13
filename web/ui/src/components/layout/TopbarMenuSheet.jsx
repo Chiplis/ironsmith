@@ -1,3 +1,4 @@
+import SoundSettings from "./SoundSettings";
 import usePrioritySettings from "@/hooks/usePrioritySettings";
 import useGraphicsQuality from '@/hooks/useGraphicsQuality';
 import useBattlefieldAppearance from '@/hooks/useBattlefieldAppearance';
@@ -504,6 +505,7 @@ export default function TopbarMenuSheet({
               title={t("settings.appearance.title")}
               description={t("settings.appearance.description")}
             >
+              <SoundSettings inputClass={inputClass} labelClass={labelClass} />
               <label className={labelClass}>
                 {ui("Graphics")}
                 <select className={inputClass} aria-label={ui("Graphics")}

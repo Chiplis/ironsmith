@@ -7,8 +7,15 @@ use crate::game_state::GameState;
 use crate::snapshot::ObjectSnapshot;
 
 pub type NamedActionProgramEffect = ironsmith_core::NamedActionProgramEffect<Effect>;
-impl EffectExecutor for NamedActionProgramEffect {
+crate::effect_defaults!(NamedActionProgramEffect => NamedActionProgramEffect;
+    TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for NamedActionProgramEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) { for effect in &self.effects { visitor(effect); } }
+}
+
+impl EffectExecutor for NamedActionProgramEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(&self, game: &mut GameState, ctx: &mut ExecutionContext) -> Result<CompletedEffectOutputs, ExecutionError> {
         super::execute_transaction(game, ctx, || CompletedEffectOutputs::aggregate_only(EffectOutcome::count(0)), |game, ctx| {

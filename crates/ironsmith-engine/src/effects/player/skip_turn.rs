@@ -46,6 +46,10 @@ impl SkipTurnEffect {
     }
 }
 
+crate::effect_defaults!(SkipTurnEffect => SkipTurnEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for SkipTurnEffect {
     fn execute(
         &self,

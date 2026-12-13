@@ -21,7 +21,7 @@ fn resolve_on(game: &mut GameState, definition: &CardDefinition, targets: &[Obje
     let targets = targets.iter().copied().map(Target::Object).collect();
     // The enclosing program supplies the attachment destination as the token enters.
     game.push_to_stack(StackEntry::new(spell, A).with_targets(targets));
-    ironsmith::game_loop::resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
 }
 
 #[test]

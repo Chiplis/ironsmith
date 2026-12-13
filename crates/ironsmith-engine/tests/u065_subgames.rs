@@ -169,7 +169,7 @@ fn u065_priority_waits_for_starting_procedure_then_automatically_resumes_parent(
     .expect_err("priority must wait for the subgame starting procedure");
     assert!(error.to_string().contains("starting procedure"));
 
-    game.complete_subgame_starting_procedure();
+    game.complete_subgame_starting_procedure().unwrap();
     game.player_mut(bob).unwrap().has_lost = true;
     let progress = ironsmith::game_loop::advance_priority_with_dm(
         &mut game,
@@ -444,6 +444,8 @@ fn u065_individual_planar_and_scheme_decks_transfer_shuffle_and_return() {
 
     game.begin_subgame(None, alice, Vec::new()).unwrap();
 
+    assert!(game.face_up_planar_objects().is_empty(), "the starting plane stays hidden during mulligans");
+    game.complete_subgame_starting_procedure().unwrap();
     let child_planes = game.planechase.as_ref().unwrap();
     assert_eq!(child_planes.face_up.len(), 1);
     assert_eq!(
@@ -474,6 +476,8 @@ fn u065_communal_planar_deck_transfers_and_returns_as_communal() {
     game.enable_planechase_communal(communal).unwrap();
 
     game.begin_subgame(None, alice, Vec::new()).unwrap();
+    assert!(game.face_up_planar_objects().is_empty(), "the starting plane stays hidden during mulligans");
+    game.complete_subgame_starting_procedure().unwrap();
     let child = game.planechase.as_ref().unwrap();
     assert_eq!(child.face_up.len(), 1);
     assert_eq!(child.communal_deck.as_ref().unwrap().len(), 19);

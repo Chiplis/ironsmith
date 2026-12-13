@@ -671,6 +671,32 @@ fn cr_901_14_grand_melee_planechase_has_one_planar_controller_and_plane_per_mark
 }
 
 #[test]
+fn cr_730_2_grand_melee_subgame_turns_up_one_plane_per_marker_after_opening_hands() {
+    let mut game = GameState::new(names(8), 20);
+    game.enable_grand_melee().unwrap();
+    let decks = (0..8).map(|seat| (p(seat), planar_deck(&format!("P{seat}"), 10))).collect();
+    game.enable_planechase(decks).unwrap();
+    game.reveal_grand_melee_starting_planes().unwrap();
+    let land = CardDefinitionBuilder::new(CardId::new(), "Opening hand land")
+        .card_types(vec![CardType::Land])
+        .build();
+    for seat in 0..8 {
+        for _ in 0..8 {
+            game.create_object_from_definition(&land, p(seat), Zone::Library);
+        }
+    }
+    game.begin_subgame(None, p(0), Vec::new()).unwrap();
+    assert!(game.face_up_planar_objects().is_empty());
+    assert!((0..8).all(|seat| game.player(p(seat)).unwrap().hand.len() == 7));
+    game.complete_subgame_starting_procedure().unwrap();
+    let faces = game.face_up_planar_objects();
+    assert_eq!(faces.len(), 2);
+    for holder in game.grand_melee_active_players() {
+        assert_eq!(faces.iter().filter(|face| game.planar_controller_of_face(**face) == Some(holder)).count(), 1);
+    }
+}
+
+#[test]
 fn cr_901_14b_marker_reducing_departure_bottoms_planes_without_planeswalking() {
     let mut game = GameState::new(names(8), 20);
     game.enable_grand_melee().expect("Grand Melee");

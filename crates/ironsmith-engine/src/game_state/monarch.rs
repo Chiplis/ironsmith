@@ -19,7 +19,7 @@ impl GameState {
             }) {
                 return Ok(false);
             }
-            let previous = self.monarch;
+            let previous = self.monarch();
             if previous == monarch {
                 return Ok(false);
             }
@@ -33,9 +33,8 @@ impl GameState {
         result
     }
     pub(super) fn set_monarch_designation_unpublished(&mut self, monarch: Option<PlayerId>) {
-        if self.monarch != monarch {
-            self.monarch = monarch;
-            self.mark_continuous_state_dirty();
+        if self.monarch() != monarch {
+            self.update_designations(|d| d.monarch = monarch);
             if monarch.is_some() {
                 self.record_ui_effect_event("monarch", monarch, None, Vec::new(), None, None);
             }
@@ -49,10 +48,10 @@ impl GameState {
     ) -> Result<(), ExecutionError> {
         self.refresh_continuous_state()
             .map_err(ExecutionError::ContinuousDiscovery)?;
-        if previous == self.monarch {
+        if previous == self.monarch() {
             return Ok(());
         }
-        let Some(monarch) = self.monarch else {
+        let Some(monarch) = self.monarch() else {
             return Ok(());
         };
         let id = self
@@ -111,7 +110,7 @@ mod tests {
         assert!(!game.set_monarch(Some(A)).unwrap());
         assert!(game.take_pending_trigger_entries().is_empty());
         assert!(!game.set_monarch(Some(PlayerId(9))).unwrap());
-        assert_eq!(game.monarch, Some(A));
+        assert_eq!(game.monarch(), Some(A));
         assert!(game.set_monarch(None).unwrap());
         assert!(game.take_pending_trigger_entries().is_empty());
         assert!(game.set_monarch(Some(B)).unwrap());
@@ -143,7 +142,7 @@ mod tests {
             game.mark_players_lost_simultaneously(&[A, B]).unwrap(),
             vec![A, B]
         );
-        assert_eq!(game.monarch, Some(C));
+        assert_eq!(game.monarch(), Some(C));
         let entries = game.take_pending_trigger_entries();
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].source, survivor);
@@ -273,12 +272,12 @@ mod tests {
             crate::effects::BecomeMonarchEffect::you().execute(&mut game, &mut ctx),
             Err(ExecutionError::ContinuousDiscovery(_))
         ));
-        assert_eq!(game.monarch, None);
+        assert_eq!(game.monarch(), None);
         game.object_mut(source).unwrap().abilities_mut().clear();
         crate::effects::BecomeMonarchEffect::you()
             .execute(&mut game, &mut ctx)
             .unwrap();
-        assert_eq!(game.monarch, Some(A));
+        assert_eq!(game.monarch(), Some(A));
     }
     #[test]
     fn simultaneous_draw_selects_successor_after_every_departing_restriction_is_removed() {
@@ -301,7 +300,7 @@ mod tests {
             game.refresh_continuous_state().unwrap();
             assert!(!game.can_become_monarch(C));
             game.draw_game_for_players(departing).unwrap();
-            assert_eq!(game.monarch, Some(C));
+            assert_eq!(game.monarch(), Some(C));
             let entries = game.take_pending_trigger_entries();
             assert_eq!(entries.len(), 1);
             assert_eq!(entries[0].source, watcher);
@@ -318,6 +317,6 @@ mod tests {
         game.turn.active_player = C;
         game.set_monarch(Some(A)).unwrap();
         game.draw_game_for_players([A, C]).unwrap();
-        assert_eq!(game.monarch, Some(PlayerId(3)));
+        assert_eq!(game.monarch(), Some(PlayerId(3)));
     }
 }

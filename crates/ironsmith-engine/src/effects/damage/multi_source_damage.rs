@@ -12,22 +12,28 @@ use crate::target::ChooseSpec;
 use crate::triggers::TriggerEvent;
 pub use ironsmith_core::DealDamageBySourcesEffect;
 
-impl EffectExecutor for DealDamageBySourcesEffect {
-    fn supports_replacement_draw_continuation(&self) -> bool {
-        true
-    }
+crate::effect_defaults!(DealDamageBySourcesEffect => DealDamageBySourcesEffect;
+    EffectStructure, CostCapability, ManaProductionCapability, EffectForecast
+);
 
-    fn prepare_replacement_draw_continuation_with_outputs(
-        &self,
-        game: &mut GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<
-        crate::effects::SimultaneousEffectCommit<crate::effects::CompletedEffectOutputs>,
-        ExecutionError,
-    > {
-        crate::effects::replacement::prepare_native_draw_continuation_with_outputs(self, game, ctx)
+impl crate::effects::TargetingCapability for DealDamageBySourcesEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        (self.recipient_binding == ironsmith_core::DamageRecipientSetBinding::SharedSet)
+            .then_some(&self.target)
     }
+    fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
+        self.get_target_spec().map(ChooseSpec::count)
+    }
+    fn decision_related_object_specs(&self) -> Vec<ChooseSpec> {
+        self.sources
+            .iter()
+            .chain(self.get_target_spec())
+            .cloned()
+            .collect()
+    }
+}
 
+impl crate::effects::PreparedActionCapability for DealDamageBySourcesEffect {
     fn supports_damage_action_cohort(&self) -> bool {
         true
     }
@@ -44,19 +50,22 @@ impl EffectExecutor for DealDamageBySourcesEffect {
     ) -> Result<Box<dyn crate::effects::SimultaneousEffectProposal>, ExecutionError> {
         Ok(super::deal_damage::prepare_damage_instruction(self.clone()))
     }
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        (self.recipient_binding == ironsmith_core::DamageRecipientSetBinding::SharedSet)
-            .then_some(&self.target)
+}
+
+impl EffectExecutor for DealDamageBySourcesEffect {
+    fn supports_replacement_draw_continuation(&self) -> bool {
+        true
     }
-    fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
-        self.get_target_spec().map(ChooseSpec::count)
-    }
-    fn decision_related_object_specs(&self) -> Vec<ChooseSpec> {
-        self.sources
-            .iter()
-            .chain(self.get_target_spec())
-            .cloned()
-            .collect()
+
+    fn prepare_replacement_draw_continuation_with_outputs(
+        &self,
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<
+        crate::effects::SimultaneousEffectCommit<crate::effects::CompletedEffectOutputs>,
+        ExecutionError,
+    > {
+        crate::effects::replacement::prepare_native_draw_continuation_with_outputs(self, game, ctx)
     }
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
@@ -2622,6 +2631,7 @@ mod captured_incarnation_tests {
 
 #[cfg(test)]
 mod zipped_recipient_tests {
+    use crate::effects::TargetingCapability as _;
     use super::*;
     use crate::effect::Effect;
     use crate::effects::execute_effect;
@@ -2804,6 +2814,7 @@ mod retained_damage_draw_boundary_tests {
 
 #[cfg(test)]
 mod original_damage_replacement_draw_tests {
+    use crate::effects::PreparedActionCapability as _;
     use super::*;
     use crate::effect::Effect;
     use crate::replacement::{ReplacementAction, ReplacementEffect};

@@ -461,7 +461,7 @@ fn portal_end_step_body_still_processes_each_players_mandatory_alternative() {
         let mut dm = SelectFirstDecisionMaker;
         ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm)
             .unwrap();
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(
             game.battlefield.len(),
             before - 2,

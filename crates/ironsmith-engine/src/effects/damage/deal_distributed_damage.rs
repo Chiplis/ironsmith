@@ -293,20 +293,37 @@ impl DamageInstructionInputProvider for DealDistributedDamageEffect {
     }
 }
 
-impl EffectExecutor for DealDistributedDamageEffect {
-    fn supports_replacement_draw_continuation(&self) -> bool { true }
+crate::effect_defaults!(DealDistributedDamageEffect => DealDistributedDamageEffect;
+    EffectStructure, CostCapability, ManaProductionCapability, EffectForecast
+);
 
-    fn prepare_replacement_draw_continuation_with_outputs(
-        &self,
-        game: &mut GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<
-        crate::effects::SimultaneousEffectCommit<crate::effects::CompletedEffectOutputs>,
-        ExecutionError,
-    > {
-        crate::effects::replacement::prepare_native_draw_continuation_with_outputs(self, game, ctx)
+impl crate::effects::TargetingCapability for DealDistributedDamageEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        if self.target.is_target() {
+            Some(&self.target)
+        } else {
+            None
+        }
     }
 
+    fn get_target_count(&self) -> Option<ChoiceCount> {
+        Some(self.target.count())
+    }
+
+    fn get_target_distribution_value(&self) -> Option<&Value> {
+        (self.distribution == DamageDistributionMode::Chosen).then_some(&self.amount)
+    }
+
+    fn target_reuse_policy(&self) -> crate::effects::TargetReusePolicy {
+        crate::effects::TargetReusePolicy::AlwaysDeclareNew
+    }
+
+    fn target_description(&self) -> &'static str {
+        "targets for distributed damage"
+    }
+}
+
+impl crate::effects::PreparedActionCapability for DealDistributedDamageEffect {
     fn supports_damage_action_cohort(&self) -> bool {
         self.distribution == DamageDistributionMode::EvenRoundedDown
     }
@@ -327,6 +344,21 @@ impl EffectExecutor for DealDistributedDamageEffect {
             ));
         }
         Ok(super::deal_damage::prepare_damage_instruction(self.clone()))
+    }
+}
+
+impl EffectExecutor for DealDistributedDamageEffect {
+    fn supports_replacement_draw_continuation(&self) -> bool { true }
+
+    fn prepare_replacement_draw_continuation_with_outputs(
+        &self,
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<
+        crate::effects::SimultaneousEffectCommit<crate::effects::CompletedEffectOutputs>,
+        ExecutionError,
+    > {
+        crate::effects::replacement::prepare_native_draw_continuation_with_outputs(self, game, ctx)
     }
 
     #[crate::effects::project_effect_outcome]
@@ -364,34 +396,11 @@ impl EffectExecutor for DealDistributedDamageEffect {
         }
         result
     }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        if self.target.is_target() {
-            Some(&self.target)
-        } else {
-            None
-        }
-    }
-
-    fn get_target_count(&self) -> Option<ChoiceCount> {
-        Some(self.target.count())
-    }
-
-    fn get_target_distribution_value(&self) -> Option<&Value> {
-        (self.distribution == DamageDistributionMode::Chosen).then_some(&self.amount)
-    }
-
-    fn target_reuse_policy(&self) -> crate::effects::TargetReusePolicy {
-        crate::effects::TargetReusePolicy::AlwaysDeclareNew
-    }
-
-    fn target_description(&self) -> &'static str {
-        "targets for distributed damage"
-    }
 }
 
 #[cfg(test)]
 mod tests {
+    use crate::effects::TargetingCapability as _;
     use super::*;
     use crate::card::{CardBuilder, PowerToughness};
     use crate::decision::DecisionMaker;

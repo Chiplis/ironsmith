@@ -108,7 +108,7 @@ fn fisher_real_upkeep_reveal_gate_draw_and_level_chain_remain_independent() {
             let mut runner = ironsmith::turn_runner::TurnRunner::from_state_for_sync(ironsmith::turn_runner::TurnState::Upkeep);
             runner.advance(&mut game, &mut queue).unwrap(); put_triggers_on_stack(&mut game, &mut queue).unwrap();
             assert_eq!(game.stack.len(), 1); let mut dm = RevealChoice(reveal);
-            resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             assert_eq!(game.player(a()).unwrap().hand.len(), 1, "draw is outside the reveal/create condition");
             let tokens: Vec<_> = game.battlefield.iter().copied().filter(|id| game.object(*id).unwrap().kind == ironsmith::object::ObjectKind::Token).collect();
             assert_eq!(tokens.len(), usize::from(land && reveal));

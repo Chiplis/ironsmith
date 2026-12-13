@@ -363,7 +363,6 @@ pub(crate) fn normalized_runtime_pt_subject(text: &str) -> String {
     let lower = lowercase_first(text.trim());
     let stripped = strip_leading_article(&lower).trim();
     stripped
-        .trim_end_matches("'s")
         .trim_end_matches('\'')
         .to_ascii_lowercase()
 }
@@ -371,7 +370,7 @@ pub(crate) fn normalized_runtime_pt_subject(text: &str) -> String {
 pub(crate) fn runtime_pt_subjects_match(left: &str, right: &str) -> bool {
     let left = normalized_runtime_pt_subject(left);
     let right = normalized_runtime_pt_subject(right);
-    left == right || (left.starts_with("this ") && right.starts_with("this "))
+    left == right
 }
 
 pub(crate) fn dynamic_runtime_pt_axis_subject_multiplier(
@@ -396,7 +395,7 @@ pub(crate) fn describe_dynamic_runtime_pt_scale_action(
     plural_target: bool,
     power: &Value,
     toughness: &Value,
-    until_text: &str,
+    duration: &dyn Fn() -> String,
 ) -> Option<String> {
     if plural_target
         || power.has_surface_hint(ValueSurfaceHint::WhereXIs)
@@ -438,11 +437,13 @@ pub(crate) fn describe_dynamic_runtime_pt_scale_action(
         _ => return None,
     };
     Some(format!(
-        "{verb} {} {stat} {until_text}",
+        "{verb} {} {stat}{}",
         possessive_runtime_pt_target(target),
+        duration(),
     ))
 }
 
+#[cfg(test)]
 pub(crate) fn describe_dynamic_runtime_pt_with_where_x(
     target: &str,
     plural_target: bool,
@@ -451,9 +452,63 @@ pub(crate) fn describe_dynamic_runtime_pt_with_where_x(
     toughness: &Value,
     until: &Until,
 ) -> Option<String> {
-    if let Some(text) =
-        describe_unhinted_matching_count_pt_for_each(target, plural_target, power, toughness, until)
-    {
+    describe_dynamic_runtime_pt_clause(
+        target,
+        &RuntimePtClauseParts {
+            subject: &|| format!("{target} "),
+            duration: &|duration| duration,
+            where_x: &|where_x| where_x,
+            inline_duration: &|duration| duration,
+        },
+        plural_target,
+        target_spec,
+        power,
+        toughness,
+        until,
+    )
+}
+
+/// The parts of a dynamic power/toughness clause that its renderer hands to
+/// the effect's composer instead of printing them unconditionally.
+pub(crate) struct RuntimePtClauseParts<'a> {
+    /// The subject that opens the clause, with the space that separates it
+    /// from the verb.
+    pub(crate) subject: &'a dyn Fn() -> String,
+    /// The duration as it would print after the predicate (" until end of
+    /// turn"); returns what the clause prints in its place.
+    pub(crate) duration: &'a dyn Fn(String) -> String,
+    /// The where-X definition as it would print (", where X is ...");
+    /// returns what the clause prints in its place.
+    pub(crate) where_x: &'a dyn Fn(String) -> String,
+    /// A duration the predicate reads on past (" until end of turn" in
+    /// "gets +1/+0 until end of turn for each ..."); returns what the clause
+    /// prints in its place.
+    pub(crate) inline_duration: &'a dyn Fn(String) -> String,
+}
+
+/// [`describe_dynamic_runtime_pt_with_where_x`] with the sentence's subject,
+/// duration and where-X definition as typed parts: `parts` supplies each one
+/// where the clause prints it, so a renderer that knows the effect can hand
+/// them to a composer through [`clause_leading_part`] and [`clause_tail`]
+/// instead of printing them. A clause that opens with another part ("Until
+/// end of turn, ...", "For each ..., ...") prints `target` itself.
+pub(crate) fn describe_dynamic_runtime_pt_clause(
+    target: &str,
+    parts: &RuntimePtClauseParts<'_>,
+    plural_target: bool,
+    target_spec: Option<&ChooseSpec>,
+    power: &Value,
+    toughness: &Value,
+    until: &Until,
+) -> Option<String> {
+    if let Some(text) = describe_unhinted_matching_count_pt_for_each_clause(
+        target,
+        parts,
+        plural_target,
+        power,
+        toughness,
+        until,
+    ) {
         return Some(text);
     }
 
@@ -464,6 +519,9 @@ pub(crate) fn describe_dynamic_runtime_pt_with_where_x(
     if until_text.is_empty() {
         return None;
     }
+    let subject = parts.subject;
+    let duration = || (parts.duration)(format!(" {until_text}"));
+    let where_x = |basis: &str| (parts.where_x)(format!(", where X is {basis}"));
 
     if matches!(toughness.unhinted(), Value::Fixed(0))
         && let Some(multiplier) = counters_removed_this_way_multiplier(power)
@@ -491,7 +549,8 @@ pub(crate) fn describe_dynamic_runtime_pt_with_where_x(
             "counter removed this way"
         };
         return Some(format!(
-            "For each {result_reference}, {target} {gets} +{multiplier}/+0 {until_text}"
+            "For each {result_reference}, {target} {gets} +{multiplier}/+0{}",
+            duration()
         ));
     }
 
@@ -538,10 +597,11 @@ pub(crate) fn describe_dynamic_runtime_pt_with_where_x(
             ""
         };
         return Some(format!(
-            "{target} {gets} {additional}{}/{} {until_text} for each {each_text}",
+            "{subject}{gets} {additional}{}/{}{duration} for each {each_text}",
             describe_signed_i32(power_per),
             describe_signed_i32(toughness_per),
-        ));
+            subject = subject(),
+            duration = (parts.inline_duration)(format!(" {until_text}"))));
     }
 
     if let Some(text) = describe_dynamic_runtime_pt_scale_action(
@@ -549,7 +609,7 @@ pub(crate) fn describe_dynamic_runtime_pt_with_where_x(
         plural_target,
         power,
         toughness,
-        &until_text,
+        &duration,
     ) {
         return Some(text);
     }
@@ -566,14 +626,14 @@ pub(crate) fn describe_dynamic_runtime_pt_with_where_x(
     let toughness_is_variable = !matches!(toughness, Value::Fixed(_));
 
     if let Some(for_each_text) = describe_basic_land_type_pt_for_each(power, toughness) {
-        return Some(format!("{target} {gets} {for_each_text} {until_text}"));
+        return Some(format!("{subject}{gets} {for_each_text}{duration}", subject = subject(), duration = duration()));
     }
 
     if matches!((power, toughness), (Value::X, Value::X)) {
-        return Some(format!("{target} {gets} +X/+X {until_text}"));
+        return Some(format!("{subject}{gets} +X/+X{duration}", subject = subject(), duration = duration()));
     }
     if matches!((power, toughness), (Value::XTimes(-1), Value::XTimes(-1))) {
-        return Some(format!("{target} {gets} -X/-X {until_text}"));
+        return Some(format!("{subject}{gets} -X/-X{duration}", subject = subject(), duration = duration()));
     }
     // An X-scaled delta beside a literal reads directly: "-0/-X", "+X/+0".
     // An earlier effect's result ("pay {X}", "tap X untapped Myr") is the X
@@ -590,10 +650,9 @@ pub(crate) fn describe_dynamic_runtime_pt_with_where_x(
     };
     if direct(power) && direct(toughness) && (power_is_variable || toughness_is_variable) {
         return Some(format!(
-            "{target} {gets} {}/{} {until_text}",
+            "{subject}{gets} {}/{}{duration}",
             describe_power_delta_with_toughness_context(power, toughness),
-            describe_toughness_delta_with_power_context(power, toughness)
-        ));
+            describe_toughness_delta_with_power_context(power, toughness), subject = subject(), duration = duration()));
     }
     let negative_where_x_basis = |value: &Value| -> Option<String> {
         // An absolute difference is built as a negated minimum but never
@@ -629,22 +688,19 @@ pub(crate) fn describe_dynamic_runtime_pt_with_where_x(
         && power_basis == toughness_basis
     {
         return Some(format!(
-            "{target} {gets} -X/-X {until_text}, where X is {power_basis}"
-        ));
+            "{subject}{gets} -X/-X{duration}{where_x}", subject = subject(), duration = duration(), where_x = where_x(&power_basis)));
     }
     if let Some(power_basis) = &negative_power_basis
         && matches!(toughness.unhinted(), Value::Fixed(0))
     {
         return Some(format!(
-            "{target} {gets} -X/-0 {until_text}, where X is {power_basis}"
-        ));
+            "{subject}{gets} -X/-0{duration}{where_x}", subject = subject(), duration = duration(), where_x = where_x(&power_basis)));
     }
     if let Some(toughness_basis) = &negative_toughness_basis
         && matches!(power.unhinted(), Value::Fixed(0))
     {
         return Some(format!(
-            "{target} {gets} -0/-X {until_text}, where X is {toughness_basis}"
-        ));
+            "{subject}{gets} -0/-X{duration}{where_x}", subject = subject(), duration = duration(), where_x = where_x(&toughness_basis)));
     }
     if let Some(power_basis) = &negative_power_basis
         && negative_toughness_basis.is_none()
@@ -652,8 +708,7 @@ pub(crate) fn describe_dynamic_runtime_pt_with_where_x(
         && toughness_text == power_basis.as_str()
     {
         return Some(format!(
-            "{target} {gets} -X/+X {until_text}, where X is {power_basis}"
-        ));
+            "{subject}{gets} -X/+X{duration}{where_x}", subject = subject(), duration = duration(), where_x = where_x(&power_basis)));
     }
     if let Some(toughness_basis) = &negative_toughness_basis
         && negative_power_basis.is_none()
@@ -661,28 +716,24 @@ pub(crate) fn describe_dynamic_runtime_pt_with_where_x(
         && power_text == toughness_basis.as_str()
     {
         return Some(format!(
-            "{target} {gets} +X/-X {until_text}, where X is {toughness_basis}"
-        ));
+            "{subject}{gets} +X/-X{duration}{where_x}", subject = subject(), duration = duration(), where_x = where_x(&toughness_basis)));
     }
     if power_is_variable && toughness_is_variable && power_text == toughness_text {
         // "Each creature gets twice -X/-X until end of turn" (Nuclear
         // Fallout): a doubled negative X modifier keeps its printed form.
         if power_text == "twice -X" {
-            return Some(format!("{target} {gets} twice -X/-X {until_text}"));
+            return Some(format!("{subject}{gets} twice -X/-X{duration}", subject = subject(), duration = duration()));
         }
         return Some(format!(
-            "{target} {gets} +X/+X {until_text}, where X is {power_text}"
-        ));
+            "{subject}{gets} +X/+X{duration}{where_x}", subject = subject(), duration = duration(), where_x = where_x(&power_text)));
     }
     if power_is_variable && matches!(toughness, Value::Fixed(0)) {
         return Some(format!(
-            "{target} {gets} +X/+0 {until_text}, where X is {power_text}"
-        ));
+            "{subject}{gets} +X/+0{duration}{where_x}", subject = subject(), duration = duration(), where_x = where_x(&power_text)));
     }
     if toughness_is_variable && matches!(power, Value::Fixed(0)) {
         return Some(format!(
-            "{target} {gets} +0/+X {until_text}, where X is {toughness_text}"
-        ));
+            "{subject}{gets} +0/+X{duration}{where_x}", subject = subject(), duration = duration(), where_x = where_x(&toughness_text)));
     }
     // "gets +X/+Y until end of turn, where X is the exiled creature card's
     // power and Y is its toughness" (Bioplasm): one object's two stats.
@@ -693,15 +744,41 @@ pub(crate) fn describe_dynamic_runtime_pt_with_where_x(
         && negative_toughness_basis.is_none()
     {
         return Some(format!(
-            "{target} {gets} +X/+Y {until_text}, where X is {power_text} and Y is its toughness"
-        ));
+            "{subject}{gets} +X/+Y{duration}{where_x}", subject = subject(), duration = duration(), where_x = where_x(&format!("{power_text} and Y is its toughness"))));
     }
 
     None
 }
 
+#[cfg(test)]
 fn describe_unhinted_matching_count_pt_for_each(
     target: &str,
+    plural_target: bool,
+    power: &Value,
+    toughness: &Value,
+    until: &Until,
+) -> Option<String> {
+    describe_unhinted_matching_count_pt_for_each_clause(
+        target,
+        &RuntimePtClauseParts {
+            subject: &|| format!("{target} "),
+            duration: &|duration| duration,
+            where_x: &|where_x| where_x,
+            inline_duration: &|duration| duration,
+        },
+        plural_target,
+        power,
+        toughness,
+        until,
+    )
+}
+
+/// "<subject> gets +1/+1 for each <counted objects>", behind its duration
+/// when it has one; `parts` supplies the subject and the duration (see
+/// [`RuntimePtClauseParts`]).
+fn describe_unhinted_matching_count_pt_for_each_clause(
+    target: &str,
+    parts: &RuntimePtClauseParts<'_>,
     plural_target: bool,
     power: &Value,
     toughness: &Value,
@@ -716,10 +793,26 @@ fn describe_unhinted_matching_count_pt_for_each(
     let each_text = describe_create_for_each_count(power)?;
     let gets = if plural_target { "get" } else { "gets" };
     match until {
-        Until::Forever => Some(format!("{target} {gets} +1/+1 for each {each_text}")),
-        Until::EndOfTurn => Some(format!(
-            "Until end of turn, {target} {gets} +1/+1 for each {each_text}"
+        Until::Forever => Some(format!(
+            "{}{gets} +1/+1 for each {each_text}",
+            (parts.subject)()
         )),
+        Until::EndOfTurn => {
+            // The duration leads; a composer that takes it apart from the
+            // clause gets the clause from its subject on.
+            let duration = (parts.duration)(" until end of turn".to_string());
+            Some(if duration.is_empty() {
+                // With its subject the clause is the sentence's opening.
+                let subject = (parts.subject)();
+                let clause = format!("{subject}{gets} +1/+1 for each {each_text}");
+                if subject.is_empty() { clause } else { capitalize_first(&clause) }
+            } else {
+                format!(
+                    "{}, {target} {gets} +1/+1 for each {each_text}",
+                    capitalize_first(duration.trim_start())
+                )
+            })
+        }
         _ => None,
     }
 }
@@ -877,11 +970,6 @@ pub(crate) fn describe_source_reference_surface_text(
     surface: &crate::target::SourceReferenceSurface,
 ) -> String {
     match surface {
-        crate::target::SourceReferenceSurface::ThisPermanentType(text)
-            if text.to_ascii_lowercase().starts_with("this of ") =>
-        {
-            "this permanent".to_string()
-        }
         crate::target::SourceReferenceSurface::ThisPermanentType(text) => {
             match text.to_ascii_lowercase().as_str() {
                 "this aura" => "this Aura".to_string(),
@@ -1255,7 +1343,7 @@ pub(crate) fn describe_apply_continuous_target(
             .tagged_constraints
             .retain(|constraint| constraint.relation != TaggedOpbjectRelation::IsNotTaggedObject);
         base_filter.source_surface = None;
-        let base = strip_leading_article(&base_filter.description()).to_string();
+        let base = base_filter.describe().without_article().to_string();
         return (format!("Each {base} other than {chosen}"), false);
     }
     if effect.target_spec.is_none()
@@ -1294,7 +1382,6 @@ pub(crate) fn describe_apply_continuous_target(
         |filter| pluralize_noun_phrase(&filter.description()),
     );
     if let crate::continuous::EffectTarget::Filter(filter) = &effect.target
-        && !target.contains(" this way")
         && let Some(action) = prior_effect_action_for_filter(filter)
     {
         target = format!(
@@ -1302,17 +1389,9 @@ pub(crate) fn describe_apply_continuous_target(
             describe_prior_effect_action_clause(action)
         );
     }
-    target = if plural || target.contains("creatures that shares ") {
-        target
-            .to_string()
-    } else {
-        target
-    };
     match effect.set_quantifier_surface {
         Some(ironsmith_core::SetQuantifierSurface::All) => {
-            if !target.to_ascii_lowercase().starts_with("all ") {
-                target = format!("all {target}");
-            }
+            target = format!("all {target}");
             plural = true;
         }
         Some(ironsmith_core::SetQuantifierSurface::Each)
@@ -1331,17 +1410,18 @@ pub(crate) fn describe_apply_continuous_target(
         }
         Some(ironsmith_core::SetQuantifierSurface::Each) => {
             if let crate::continuous::EffectTarget::Filter(filter) = &effect.target {
-                let description = describe_relative_characteristic_list_filter(filter)
-                    .unwrap_or_else(|| describe_object_filter_with_fixed_pt_shorthand(filter));
-                let description = strip_indefinite_article(&description);
-                let description = if filter.other {
-                    description
-                        .strip_prefix("another ")
-                        .map(|rest| format!("other {rest}"))
-                        .unwrap_or_else(|| description.to_string())
-                } else {
-                    description.to_string()
+                let describe = || {
+                    describe_relative_characteristic_list_filter(filter)
+                        .unwrap_or_else(|| describe_object_filter_with_fixed_pt_shorthand(filter))
                 };
+                // "Each" governs the phrase, so the exclusion of the source
+                // reads "other", not "another".
+                let description = if filter.other {
+                    ironsmith_core::filter_model::with_quantified_description(describe)
+                } else {
+                    describe()
+                };
+                let description = strip_indefinite_article(&description);
                 target = format!("Each {description}");
                 plural = false;
             }
@@ -1429,7 +1509,7 @@ pub(crate) fn describe_attached_and_related_creatures_filter(
 
         let attached_subject = attached.description();
         let related_subject =
-            pluralize_noun_phrase(strip_leading_article(&related_base.description()));
+            pluralize_noun_phrase(related_base.describe().without_article());
         return Some(format!(
             "{attached_subject} and other {related_subject} that share a creature type with it"
         ));
@@ -1475,42 +1555,13 @@ pub(crate) fn granted_ability_self_subject_for_apply_continuous(
     {
         return text;
     }
-    if let Some(crate::target::SourceReferenceSurface::ThisPermanentType(text)) =
-        effect.source_reference_surface.as_ref()
-    {
-        let lower = text.to_ascii_lowercase();
-        if lower.ends_with(" creature") {
-            return "this creature";
-        }
-        if lower.ends_with(" artifact") {
-            return "this artifact";
-        }
-        if lower.ends_with(" enchantment") {
-            return "this enchantment";
-        }
-        if lower.ends_with(" land") {
-            return "this land";
-        }
-        if lower.ends_with(" planeswalker") {
-            return "this planeswalker";
-        }
-        if lower.ends_with(" battle") {
-            return "this battle";
-        }
-        if lower.ends_with(" token") {
-            return "this token";
-        }
-        if lower.ends_with(" permanent") {
-            return "this permanent";
-        }
-    }
     // "That permanent gains ... "When this permanent leaves the
     // battlefield, ..."" (Terminal Velocity): a granted trigger that names its
     // own object with an authored "this <noun>" surface fixes the self
     // subject for every granted ability when the grant target is a tagged
     // back-reference of unknown type.
     if let Some(spec) = &effect.target_spec
-        && matches!(spec.base(), ChooseSpec::Tagged(tag) if !tag.as_str().contains("copied"))
+        && matches!(spec.base(), ChooseSpec::Tagged(_))
         && let Some(surface) = effect
             .modification
             .iter()
@@ -1683,9 +1734,6 @@ fn is_vanishing_last_counter_ability(ability: &Ability) -> bool {
             .downcast_ref::<crate::triggers::CustomTrigger>()
             .is_some_and(|trigger| {
                 trigger.id == "vanishing-last-time-counter-removed"
-                    || trigger
-                        .description
-                        .eq_ignore_ascii_case("when the last time counter is removed")
             })
     };
     if !is_last_time_counter {
@@ -1795,7 +1843,7 @@ fn triggering_group_choice_copy_surface(source: &ChooseSpec) -> Option<String> {
     residual.tagged_constraints.clear();
     let description = residual.description();
     let description = description.trim();
-    if description.is_empty() || description.contains(" that ") {
+    if description.is_empty() {
         return None;
     }
     Some(format!(
@@ -1825,17 +1873,9 @@ pub(crate) fn describe_apply_continuous_clauses_with_self_subject(
         .as_ref()
         .map(|spec| matches!(spec.unhinted(), ChooseSpec::Source))
         .unwrap_or_else(|| matches!(effect.target, crate::continuous::EffectTarget::Source));
-    // A token this effect created is the recipient: its granted abilities
-    // name the token (CR 111.4).
-    let targets_created_token = effect.target_spec.as_ref().is_some_and(|spec| {
-        matches!(spec.base(), ChooseSpec::Tagged(tag) if tag.as_str().starts_with("created_"))
-    });
     let _recipient_self = match crate::compiled_text::card_self_subject() {
         Some(subject) if targets_source => {
             ironsmith_core::filter_model::SourceSelfReferenceScope::install(subject)
-        }
-        _ if targets_created_token => {
-            ironsmith_core::filter_model::SourceSelfReferenceScope::install("this token")
         }
         _ => ironsmith_core::filter_model::SourceSelfReferenceScope::suspend_card_name(),
     };
@@ -2187,14 +2227,12 @@ pub(crate) fn describe_apply_continuous_clauses_with_self_subject(
                 );
                 return;
             }
-            let pair = describe_base_power_toughness_pair(power, toughness);
             // "base power and toughness equal to that creature's power and
             // toughness" (Shape Stealer): another object's P/T pair is a
             // value, not a literal N/N.
-            let pair = if pair.ends_with("power and toughness") && !pair.starts_with("equal to ") {
-                format!("equal to {pair}")
-            } else {
-                pair
+            let pair = match base_power_toughness_pair_reading(power, toughness) {
+                BasePowerToughnessPair::SharedOwner(pair) => format!("equal to {pair}"),
+                BasePowerToughnessPair::Literal(pair) => pair,
             };
             clauses.push(format!("{verb} base power and toughness {pair}"));
         }
@@ -2326,14 +2364,9 @@ pub(crate) fn describe_apply_continuous_clauses_with_self_subject(
                 } else {
                     self_subject
                 };
-                let mut ability_text = capitalize_first(
+                let ability_text = capitalize_first(
                     &describe_inline_ability_with_self_subject(ability, self_subject),
                 );
-                ability_text = normalize_granted_triggered_ability_surface(ability_text);
-                if matches!(effect.until, Until::EndOfTurn) {
-                    ability_text =
-                        normalize_temporary_granted_trigger_surface(ability_text, ability);
-                }
                 let ability_text = format!("\"{ability_text}\"");
                 clauses.push(format!(
                     "{loses} {ability_text}{}",
@@ -2411,11 +2444,6 @@ pub(crate) fn describe_apply_continuous_clauses_with_self_subject(
                 let mut ability_text = capitalize_first(
                     &describe_inline_ability_with_self_subject(ability, self_subject),
                 );
-                ability_text = normalize_granted_triggered_ability_surface(ability_text);
-                if matches!(effect.until, Until::EndOfTurn) {
-                    ability_text =
-                        normalize_temporary_granted_trigger_surface(ability_text, ability);
-                }
                 ability_text = nested_granted_ability_surface(ability_text);
                 if !has_terminal_ability_punctuation(&ability_text) {
                     ability_text.push('.');
@@ -2673,7 +2701,7 @@ pub(crate) fn describe_apply_continuous_clauses_with_self_subject(
         if clauses.iter().all(|clause| {
             clause
                 .strip_prefix(shared_lose_prefix)
-                .is_some_and(|rest| !rest.starts_with("all ") && !rest.contains('"'))
+                .is_some_and(|rest| !rest.contains('"'))
         }) {
             let lost = clauses
                 .iter()
@@ -2690,14 +2718,13 @@ pub(crate) fn describe_apply_continuous_clauses_with_self_subject(
         // a with-base-P/T type change extend that "with" list.
         if clauses.len() >= 3
             && let Some((first, rest)) = clauses.split_first()
-            && (first.starts_with("becomes ") || first.starts_with("become "))
+            && first.starts_with("becomes ")
             && first.contains(" with base power and toughness ")
             && !first.contains(',')
             && rest.iter().all(|clause| {
                 clause.strip_prefix(shared_gain_prefix).is_some_and(|keyword| {
                     !keyword.contains('"')
                         && !keyword.contains(',')
-                        && !keyword.contains(" until ")
                         && keyword.split_whitespace().count() <= 2
                 })
             })
@@ -3083,7 +3110,7 @@ pub(crate) fn describe_aura_attachment_filter_inline(
 ) -> String {
     match filter {
         crate::object::AuraAttachmentFilter::Object(filter) => {
-            strip_leading_article(&filter.description()).to_string()
+            filter.describe().without_article().to_string()
         }
         crate::object::AuraAttachmentFilter::Player(player) => {
             strip_leading_article(&describe_player_filter(player)).to_string()
@@ -3190,13 +3217,97 @@ pub(crate) fn describe_copy_exception_tail(
     }
 }
 
+/// The subject that opens `effect`'s clause, with the space that separates
+/// it from the verb; nothing when a composer asked for the subject apart
+/// from the clause (it is handed back to it).
+pub(crate) fn continuous_subject_lead(
+    effect: &crate::effects::ApplyContinuousEffect,
+    subject: &str,
+) -> String {
+    clause_leading_part(effect, ClauseLead::Subject, format!("{subject} "))
+}
+
+/// A duration that `effect`'s clause states inside its predicate or in its
+/// own words (" this turn" in "attacks this turn if able"); nothing when a
+/// composer asked for that part apart from the clause (it is handed back to
+/// it).
+pub(crate) fn continuous_inline_duration(
+    effect: &crate::effects::ApplyContinuousEffect,
+    duration: &str,
+) -> String {
+    clause_tail(effect, ClauseTail::InlineDuration, format!(" {duration}"))
+}
+
+/// The duration `effect` lasts for, in its standard wording and closing the
+/// clause (" until end of turn"); nothing for a permanent effect, or when a
+/// composer asked for the duration apart from the clause.
+pub(crate) fn continuous_duration_tail(effect: &crate::effects::ApplyContinuousEffect) -> String {
+    if matches!(effect.until, Until::Forever) {
+        return String::new();
+    }
+    clause_tail(effect, ClauseTail::Duration, format!(" {}", describe_until(&effect.until)))
+}
+
+/// `body` behind `effect`'s duration ("Until end of turn, <body>"); `body`
+/// alone, capitalized, when a composer asked for the duration apart from the
+/// clause.
+pub(crate) fn continuous_leading_duration(
+    effect: &crate::effects::ApplyContinuousEffect,
+    kind: ClauseTail,
+    duration: &str,
+    body: &str,
+) -> String {
+    let duration = clause_tail(effect, kind, duration.to_string());
+    if duration.is_empty() {
+        capitalize_first(body)
+    } else {
+        format!("{}, {body}", capitalize_first(&duration))
+    }
+}
+
+/// The ", where X is <basis>" tail of `effect`'s clause; nothing when a
+/// composer asked for it apart from the clause (it is handed back to it).
+pub(crate) fn continuous_where_x_tail(
+    effect: &crate::effects::ApplyContinuousEffect,
+    basis: &str,
+) -> String {
+    clause_tail(effect, ClauseTail::WhereX, format!(", where X is {basis}"))
+}
+
 pub(crate) fn describe_apply_continuous_tail(
     effect: &crate::effects::ApplyContinuousEffect,
+) -> Option<String> {
+    apply_continuous_tail(effect, None)
+}
+
+/// [`describe_apply_continuous_tail`] for the renderer that assembles
+/// `effect`'s own clause: a composer may take the duration apart from the
+/// clause. `clause_reads_on` says the clause continues past this tail
+/// (". It's still a land").
+pub(crate) fn apply_continuous_clause_tail(
+    effect: &crate::effects::ApplyContinuousEffect,
+    clause_reads_on: bool,
+) -> Option<String> {
+    apply_continuous_tail(effect, Some(clause_reads_on))
+}
+
+/// The tail of `effect`'s clause; `own_clause` is `Some(clause_reads_on)`
+/// when the caller assembles that clause itself.
+fn apply_continuous_tail(
+    effect: &crate::effects::ApplyContinuousEffect,
+    own_clause: Option<bool>,
 ) -> Option<String> {
     if effect.condition == Some(Condition::SourceIsTapped)
         && matches!(effect.until, Until::SourceUntaps)
     {
-        return Some(format!("for as long as {} remains tapped", crate::compiled_text::source_bound_reference("this source")));
+        let duration = format!("for as long as {} remains tapped", crate::compiled_text::source_bound_reference("this source"));
+        // A composer may take the duration apart from the clause.
+        let duration = match own_clause {
+            Some(false) => clause_tail(effect, ClauseTail::Duration, duration),
+            Some(true) => clause_tail(effect, ClauseTail::InlineDuration, duration),
+            None => duration,
+        };
+        return (!duration.is_empty()).then_some(duration);
     }
 
     let mut tail_parts = Vec::new();
@@ -3208,9 +3319,7 @@ pub(crate) fn describe_apply_continuous_tail(
             lowercase_first(&describe_condition(condition))
         ));
     }
-    if !matches!(effect.until, Until::Forever) {
-        tail_parts.push(describe_until(&effect.until));
-    }
+    let duration_index = tail_parts.len();
     for runtime in &effect.runtime_modifications {
         if let crate::effects::continuous::RuntimeModification::CopyOf {
             preserve_source_abilities,
@@ -3259,6 +3368,26 @@ pub(crate) fn describe_apply_continuous_tail(
             })
         {
             tail_parts.push(format!("except {exception_tail}"));
+        }
+    }
+    if !matches!(effect.until, Until::Forever) {
+        let duration = describe_until(&effect.until);
+        // A composer may take the duration apart from the clause; the copy
+        // exceptions read on past it.
+        let duration = match own_clause {
+            Some(clause_reads_on) => clause_tail(
+                effect,
+                if clause_reads_on || tail_parts.len() > duration_index {
+                    ClauseTail::InlineDuration
+                } else {
+                    ClauseTail::Duration
+                },
+                duration,
+            ),
+            None => duration,
+        };
+        if !duration.is_empty() {
+            tail_parts.insert(duration_index, duration);
         }
     }
     if tail_parts.is_empty() {
@@ -3332,12 +3461,13 @@ pub(crate) fn describe_doesnt_untap_apply_continuous_effect(
     } else {
         target
     };
+    let subject = continuous_subject_lead(effect, target);
     let mut text = if plural_target {
-        format!("{target} don't untap during their controllers' untap steps")
+        format!("{subject}don't untap during their controllers' untap steps")
     } else {
-        format!("{target} doesn't untap during its controller's untap step")
+        format!("{subject}doesn't untap during its controller's untap step")
     };
-    if let Some(tail) = describe_apply_continuous_tail(effect) {
+    if let Some(tail) = apply_continuous_clause_tail(effect, false) {
         text.push(' ');
         text.push_str(&tail);
     }
@@ -3400,9 +3530,7 @@ fn source_reference_guarantees_artifact(text: &str) -> bool {
     let normalized = text.trim().to_ascii_lowercase();
     let noun = normalized
         .strip_prefix("this ")
-        .unwrap_or(&normalized)
-        .strip_suffix(" token")
-        .unwrap_or_else(|| normalized.strip_prefix("this ").unwrap_or(&normalized));
+        .unwrap_or(&normalized);
     noun == "artifact"
         || crate::types::SubtypeFamily::Artifact
             .all_subtypes()
@@ -3458,24 +3586,22 @@ fn fixed_pt_indefinite_article(power: &Value) -> Option<&'static str> {
     let Value::Fixed(power) = power.unhinted() else {
         return None;
     };
-    let number_word = number_word(*power)?;
+    number_word(*power)?;
     // `one` begins with a vowel letter but a consonant sound. The rendered
     // P/T remains numeric, so preserve the spoken article distinction between
     // `a 1/1` and `an 8/8`.
-    let starts_with_vowel_sound = !number_word.starts_with("one")
-        && number_word
-            .chars()
-            .next()
-            .is_some_and(|first| matches!(first, 'a' | 'e' | 'i' | 'o' | 'u'));
+    // Only "eight", "eleven", "eighteen" and the eighties start with a vowel
+    // sound.
+    let starts_with_vowel_sound = matches!(*power, 8 | 11 | 18 | 80..=89);
     Some(if starts_with_vowel_sound { "an" } else { "a" })
 }
 
-fn exact_tagged_filter_has_prefix(filter: &ObjectFilter, prefix: &str) -> bool {
+fn exact_tagged_filter_has_prefix(filter: &ObjectFilter, role: crate::tag::TagRole) -> bool {
     let [constraint] = filter.tagged_constraints.as_slice() else {
         return false;
     };
     if constraint.relation != TaggedOpbjectRelation::IsTaggedObject
-        || !constraint.tag.as_str().starts_with(prefix)
+        || !constraint.tag.kind().is_result_of(role)
     {
         return false;
     }
@@ -3486,26 +3612,26 @@ fn exact_tagged_filter_has_prefix(filter: &ObjectFilter, prefix: &str) -> bool {
 
 fn choose_spec_is_returned_result_set(spec: &ChooseSpec) -> bool {
     match spec.base() {
-        ChooseSpec::Tagged(tag) => tag.as_str().starts_with("returned_"),
+        ChooseSpec::Tagged(_) => false,
         ChooseSpec::Object(filter) => {
             if filter.any_of.is_empty() {
-                return exact_tagged_filter_has_prefix(filter, "returned_");
+                return exact_tagged_filter_has_prefix(filter, crate::tag::TagRole::Returned);
             }
             let mut remainder = filter.clone();
             let branches = std::mem::take(&mut remainder.any_of);
             remainder == ObjectFilter::default()
                 && branches
                     .iter()
-                    .all(|branch| exact_tagged_filter_has_prefix(branch, "returned_"))
+                    .all(|branch| exact_tagged_filter_has_prefix(branch, crate::tag::TagRole::Returned))
         }
         _ => false,
     }
 }
 
 fn object_result_tag(tag: &TagKey) -> bool {
-    ["returned_", "moved_", "created_"]
+    [crate::tag::TagRole::Returned, crate::tag::TagRole::Moved, crate::tag::TagRole::Created]
         .iter()
-        .any(|prefix| tag.as_str().starts_with(prefix))
+        .any(|role| tag.kind().is_result_of(*role))
 }
 
 fn exact_object_result_filter(filter: &ObjectFilter) -> bool {
@@ -3757,10 +3883,6 @@ fn describe_apply_continuous_animation_effect_with_returned_subject(
                         || describe_inline_ability_with_self_subject(ability, granted_self_subject),
                     ),
                 );
-                rendered = normalize_granted_triggered_ability_surface(rendered);
-                if matches!(effect.until, Until::EndOfTurn) {
-                    rendered = normalize_temporary_granted_trigger_surface(rendered, ability);
-                }
                 if !rendered.ends_with('.') && !rendered.ends_with('!') && !rendered.ends_with('?')
                 {
                     rendered.push('.');
@@ -3782,9 +3904,9 @@ fn describe_apply_continuous_animation_effect_with_returned_subject(
     // become something.
     let face_down_result_animation = effect.until == Until::Forever
         && effect.target_spec.as_ref().is_some_and(|spec| match spec.base() {
-            ChooseSpec::Tagged(tag) => tag.as_str().starts_with("turned_face_down_"),
+            ChooseSpec::Tagged(tag) => tag.kind().is_result_of(crate::tag::TagRole::TurnedFaceDown),
             ChooseSpec::Object(filter) => {
-                exact_tagged_filter_has_prefix(filter, "turned_face_down_")
+                exact_tagged_filter_has_prefix(filter, crate::tag::TagRole::TurnedFaceDown)
             }
             _ => false,
         });
@@ -3830,14 +3952,13 @@ fn describe_apply_continuous_animation_effect_with_returned_subject(
         effect.type_retention_surface,
         Some(ironsmith_core::TypeRetentionSurface::InAdditionToOtherTypesImplicitCreature)
     );
-    let mut preserves_land_types = !replaces_other_types
+    let preserves_land_types = !replaces_other_types
         && (explicitly_still_a_land
             || effect
                 .target_spec
                 .as_ref()
                 .and_then(choose_spec_land_filter)
-                .is_some()
-            || target.eq_ignore_ascii_case("this land"));
+                .is_some());
     let (target_text, plural_target) = if let Some((target_text, plural_target)) = returned_subject
     {
         (target_text.to_string(), plural_target)
@@ -3864,7 +3985,6 @@ fn describe_apply_continuous_animation_effect_with_returned_subject(
     } else {
         (target.to_string(), plural_target)
     };
-    preserves_land_types = preserves_land_types || target_text.eq_ignore_ascii_case("this land");
 
     let mut descriptor = Vec::new();
     descriptor.extend(
@@ -4003,6 +4123,14 @@ fn describe_apply_continuous_animation_effect_with_returned_subject(
         Some(contracted) if face_down_result_animation => contracted,
         _ => target_text,
     };
+    // The subject of a "becomes" clause, which a composer may take apart
+    // from the clause.
+    let subject_withheld = std::cell::Cell::new(false);
+    let becomes_subject = || {
+        let lead = continuous_subject_lead(effect, &target_text);
+        subject_withheld.set(lead.is_empty());
+        lead
+    };
     let leading_pt_surface = matches!(
         effect.animation_pt_surface,
         Some(ironsmith_core::AnimationPtSurface::LeadingPowerToughness)
@@ -4011,6 +4139,34 @@ fn describe_apply_continuous_animation_effect_with_returned_subject(
         effect.animation_pt_surface,
         Some(ironsmith_core::AnimationPtSurface::ExplicitBasePowerToughness)
     );
+
+    // How the type phrase states the animated object's base power and
+    // toughness, which decides how granted abilities join it.
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    enum BasePtPhrase {
+        /// Not at all, or as a leading "P/T".
+        Unstated,
+        /// "with base power and toughness each equal to <value>".
+        EachEqualTo,
+        /// "with base power and toughness P/T".
+        Pair,
+    }
+    let base_pt_phrase = if power.is_some() && toughness.is_some() {
+        if dynamic_equal_pt_uses_mana_value {
+            if explicit_base_pt_surface { BasePtPhrase::EachEqualTo } else { BasePtPhrase::Unstated }
+        } else if dynamic_equal_pt_uses_explicit_value {
+            BasePtPhrase::EachEqualTo
+        } else if returned_permanent_animation
+            || leading_pt_surface
+            || (dynamic_equal_pt && !explicit_base_pt_surface)
+        {
+            BasePtPhrase::Unstated
+        } else {
+            BasePtPhrase::Pair
+        }
+    } else {
+        BasePtPhrase::Unstated
+    };
 
     let mut text = if let (Some(power), Some(toughness)) = (power, toughness) {
         if dynamic_equal_pt_uses_mana_value {
@@ -4033,10 +4189,11 @@ fn describe_apply_continuous_animation_effect_with_returned_subject(
                 };
                 format!("{subject_copula} {pt_noun_phrase}")
             } else if plural_target {
-                format!("{target_text} become {pt_noun_phrase}")
+                format!("{}become {pt_noun_phrase}", becomes_subject())
             } else {
                 format!(
-                    "{target_text} becomes {}",
+                    "{}becomes {}",
+                    becomes_subject(),
                     with_indefinite_article(&pt_noun_phrase)
                 )
             }
@@ -4053,10 +4210,11 @@ fn describe_apply_continuous_animation_effect_with_returned_subject(
                 };
                 format!("{subject_copula} {pt_noun_phrase}")
             } else if plural_target {
-                format!("{target_text} become {pt_noun_phrase}")
+                format!("{}become {pt_noun_phrase}", becomes_subject())
             } else {
                 format!(
-                    "{target_text} becomes {}",
+                    "{}becomes {}",
+                    becomes_subject(),
                     with_indefinite_article(&pt_noun_phrase)
                 )
             }
@@ -4096,7 +4254,7 @@ fn describe_apply_continuous_animation_effect_with_returned_subject(
                 };
                 format!("{subject_copula} {pt_noun_phrase}")
             } else if plural_target {
-                format!("{target_text} become {pt_noun_phrase}")
+                format!("{}become {pt_noun_phrase}", becomes_subject())
             } else {
                 let singular_noun_phrase = if leading_pt_surface && supertype_led.is_none() {
                     fixed_pt_indefinite_article(power)
@@ -4105,7 +4263,7 @@ fn describe_apply_continuous_animation_effect_with_returned_subject(
                 } else {
                     with_indefinite_article(&pt_noun_phrase)
                 };
-                format!("{target_text} becomes {singular_noun_phrase}")
+                format!("{}becomes {singular_noun_phrase}", becomes_subject())
             }
         }
     } else if power.is_none() && toughness.is_none() {
@@ -4134,7 +4292,7 @@ fn describe_apply_continuous_animation_effect_with_returned_subject(
                 // "They're Forest lands": the face-down result copula.
                 format!("{subject_copula} {noun_phrase}")
             } else {
-                format!("{target_text} become {noun_phrase}")
+                format!("{}become {noun_phrase}", becomes_subject())
             }
         } else if face_down_result_animation {
             // "It's a Forest land." (Yedora, Grave Gardener): a face-down
@@ -4145,7 +4303,8 @@ fn describe_apply_continuous_animation_effect_with_returned_subject(
             )
         } else {
             format!(
-                "{target_text} becomes {}",
+                "{}becomes {}",
+                becomes_subject(),
                 with_indefinite_article(&noun_phrase)
             )
         }
@@ -4167,16 +4326,12 @@ fn describe_apply_continuous_animation_effect_with_returned_subject(
         // it gains crew 2 and ..." (Captain Rex Nebula): after an open-ended
         // "each equal to <value>" phrase the granted abilities start their own
         // clause, so they cannot be read as part of the value.
-        let ability_connector = if text.contains(" with base power and toughness each equal to ")
-            && !returned_permanent_animation
-        {
-            if plural_target { ", and they gain " } else { ", and it gains " }
-        } else if text.contains(" with base power and toughness ")
-            || text.contains(" with power and toughness each equal to ")
-        {
-            " and "
-        } else {
-            " with "
+        let ability_connector = match base_pt_phrase {
+            BasePtPhrase::EachEqualTo if !returned_permanent_animation => {
+                if plural_target { ", and they gain " } else { ", and it gains " }
+            }
+            BasePtPhrase::EachEqualTo | BasePtPhrase::Pair => " and ",
+            BasePtPhrase::Unstated => " with ",
         };
         text.push_str(ability_connector);
         // Oracle closes only the final quoted ability of a list with its
@@ -4245,12 +4400,15 @@ fn describe_apply_continuous_animation_effect_with_returned_subject(
             (false, false) => " and loses all other abilities",
         });
     }
-    let tail = describe_apply_continuous_tail(effect);
-    let leading_duration = matches!(
+    // The type-retention sentence reads on past a trailing duration.
+    let retention_follows = explicitly_still_card_type.is_some()
+        || (preserves_land_types && !render_as_addition_to_other_types);
+    let leads_with_duration = matches!(
         effect.animation_duration_surface,
         Some(ironsmith_core::AnimationDurationSurface::Leading)
-    )
-    .then(|| describe_until(&effect.until));
+    );
+    let tail = apply_continuous_clause_tail(effect, retention_follows && !leads_with_duration);
+    let leading_duration = leads_with_duration.then(|| describe_until(&effect.until));
     text = if leading_duration
         .as_ref()
         .is_some_and(|duration| tail.as_deref() == Some(duration.as_str()))
@@ -4266,11 +4424,27 @@ fn describe_apply_continuous_animation_effect_with_returned_subject(
         // granted ability. Passing `false` here suppresses the generic grant
         // renderer's leading-duration fallback; the helper still moves the
         // quote's final sentence period outside before appending the duration.
+        // A composer that took the trailing duration apart from the clause
+        // puts it back after the clause, so a quoted granted ability closes
+        // as it does before a duration.
+        if tail.is_none()
+            && !matches!(effect.until, Until::Forever)
+            && clause_tail_is_withheld(effect, ClauseTail::Duration)
+            && !leads_with_duration
+            && !(has_conditioned_quoted_ability && effect.until == Until::EndOfTurn)
+        {
+            close_quoted_grant_before_tail(&mut text);
+        }
         apply_continuous_text_with_tail(text, tail, has_conditioned_quoted_ability)
     };
     if let Some(where_clause) = pt_where_clause {
-        text.push_str(", where X is ");
-        text.push_str(&where_clause);
+        if retention_follows {
+            // The type-retention sentence reads on past the definition.
+            text.push_str(", where X is ");
+            text.push_str(&where_clause);
+        } else {
+            text.push_str(&continuous_where_x_tail(effect, &where_clause));
+        }
     }
     if let Some(card_type) = explicitly_still_card_type {
         let word = describe_card_type_word_local(card_type);
@@ -4324,7 +4498,7 @@ fn describe_apply_continuous_animation_effect_with_returned_subject(
             text.push_str(". It's still a land");
         }
     }
-    Some(capitalize_first(&text))
+    Some(if subject_withheld.get() { text } else { capitalize_first(&text) })
 }
 
 fn is_source_controlled_and_tapped_duration(until: &Until) -> bool {
@@ -4388,51 +4562,57 @@ fn describe_triggered_creature_entry_replacement_grant(
     }
 
     let display = ability.display();
-    let (_, tail) = display
-        .split_once(" enter with ")
-        .or_else(|| display.split_once(" enters with "))?;
+    let (_, tail) = display.split_once(" enters with ")?;
     Some(format!("That creature enters with {tail}"))
 }
 
 /// "that creature's power and toughness" when both values copy the same
 /// object's characteristics; otherwise the ordinary "P/T" pair.
 pub(crate) fn describe_base_power_toughness_pair(power: &Value, toughness: &Value) -> String {
-    let power_text = describe_value(power);
-    let toughness_text = describe_value(toughness);
-    if let Some(owner) = power_text.strip_suffix("'s power")
-        && toughness_text.strip_suffix("'s toughness") == Some(owner)
-        && !owner.is_empty()
-    {
-        return format!("{owner}'s power and toughness");
+    match base_power_toughness_pair_reading(power, toughness) {
+        BasePowerToughnessPair::SharedOwner(text) | BasePowerToughnessPair::Literal(text) => text,
     }
-    if power_text == "its power" && toughness_text == "its toughness" {
-        return "its power and toughness".to_string();
-    }
-    // "base power becomes twice that card's power and its base toughness
-    // becomes twice that card's toughness" (Amplifire): one shared scale over
-    // one object's power/toughness pair.
-    if let Some(power_rest) = power_text.strip_prefix("twice ")
-        && let Some(toughness_rest) = toughness_text.strip_prefix("twice ")
-        && let Some(owner) = power_rest.strip_suffix(" power")
-        && toughness_rest.strip_suffix(" toughness") == Some(owner)
-        && (owner == "its" || owner.ends_with("'s"))
-    {
-        return format!("twice {owner} power and toughness");
-    }
-    format!("{power_text}/{toughness_text}")
 }
 
-/// "can block an additional two creatures" for one turn is printed "can
-/// block up to two additional creatures this turn" (Yare).
-pub(crate) fn one_turn_additional_block_rule(rule: &str) -> String {
-    if let Some(rest) = rule.strip_prefix("can block an additional ")
-        && let Some(count) = rest.strip_suffix(" creatures")
-        && !count.is_empty()
-        && !count.contains(' ')
-    {
-        return format!("can block up to {count} additional creatures");
+/// How a base power/toughness pair reads: one object's "power and
+/// toughness" (a value, introduced by "equal to"), or a literal "P/T".
+pub(crate) enum BasePowerToughnessPair {
+    SharedOwner(String),
+    Literal(String),
+}
+
+pub(crate) fn base_power_toughness_pair_reading(
+    power: &Value,
+    toughness: &Value,
+) -> BasePowerToughnessPair {
+    if let Some(owner) = shared_power_toughness_owner(power.unhinted(), toughness.unhinted()) {
+        return BasePowerToughnessPair::SharedOwner(format!("{owner} power and toughness"));
     }
-    rule.to_string()
+    BasePowerToughnessPair::Literal(format!(
+        "{}/{}",
+        describe_value(power),
+        describe_value(toughness)
+    ))
+}
+
+/// A one-turn grant of a blocking allowance reads without "each combat":
+/// "can block an additional creature this turn" (Act of Heroism), "can block
+/// up to two additional creatures this turn" (Yare), "can block any number
+/// of creatures this turn". The count comes from the granted ability.
+pub(crate) fn one_turn_additional_block_rule(ability: &crate::static_abilities::StaticAbility) -> String {
+    if ability.id() == crate::static_abilities::StaticAbilityId::CanBlockAdditionalCreatureEachCombat {
+        return match ability.additional_blockable_attackers() {
+            Some(1) | None => "can block an additional creature".to_string(),
+            Some(additional) => format!(
+                "can block up to {} additional creatures",
+                i32::try_from(additional)
+                    .ok()
+                    .and_then(number_word)
+                    .unwrap_or_else(|| additional.to_string())
+            ),
+        };
+    }
+    "can block any number of creatures".to_string()
 }
 
 /// "this creature's base power and toughness become equal to that
@@ -4462,10 +4642,10 @@ pub(crate) fn describe_base_pt_becomes_other_pair(
         let (target, plural) = describe_apply_continuous_target(effect);
         if !plural && !target.trim().is_empty() {
             return Some(format!(
-                "{}'s base power and toughness become equal to {} {}",
+                "{}'s base power and toughness become equal to {}{}",
                 lowercase_first(target.trim()),
                 describe_base_power_toughness_pair(power, toughness),
-                describe_until(&effect.until)
+                continuous_duration_tail(effect)
             ));
         }
     }
@@ -4499,12 +4679,17 @@ pub(crate) fn describe_apply_continuous_effect(
             (power_inner.unhinted(), toughness_inner.unhinted())
         && power_spec.unhinted() == toughness_spec.unhinted()
         && let ChooseSpec::Tagged(tag) = power_spec.base()
-        && tag.as_str().contains("consult_match")
+        && tag.kind().is_consult_match()
     {
         let body = "this creature's base power becomes twice that card's power and its base toughness becomes twice that card's toughness";
         return Some(match effect.until {
             Until::Forever => capitalize_first(body),
-            ref until => format!("{}, {body}", capitalize_first(&describe_until(until))),
+            ref until => continuous_leading_duration(
+                effect,
+                ClauseTail::Duration,
+                &describe_until(until),
+                body,
+            ),
         });
     }
     if let Some(reading) = describe_base_pt_becomes_other_pair(effect) {
@@ -4575,7 +4760,9 @@ pub(crate) fn describe_apply_continuous_effect(
         // mana cost" (Cursecloth Wrappings).
         let (target, _) = describe_apply_continuous_target(effect);
         return Some(format!(
-            "{target} gains {keyword} until end of turn. The {keyword} cost is equal to its mana cost"
+            "{}gains {keyword}{}. The {keyword} cost is equal to its mana cost",
+            continuous_subject_lead(effect, &target),
+            continuous_inline_duration(effect, "until end of turn")
         ));
     }
     if effect.condition.is_none()
@@ -4590,10 +4777,11 @@ pub(crate) fn describe_apply_continuous_effect(
         )
     {
         let (target, _) = describe_apply_continuous_target(effect);
-        let rule = lowercase_first(&ability.display());
         return Some(format!(
-            "{target} {} this turn",
-            one_turn_additional_block_rule(rule.trim_end_matches(" each combat"))
+            "{}{}{}",
+            continuous_subject_lead(effect, &target),
+            one_turn_additional_block_rule(ability),
+            continuous_inline_duration(effect, "this turn")
         ));
     }
     if effect.condition.is_none()
@@ -4622,8 +4810,13 @@ pub(crate) fn describe_apply_continuous_effect(
             (target, plural)
         };
         return Some(format!(
-            "{target} can attack{} as though {} didn't have defender",
-            if crate::compiled_text::turn_duration_is_shared() { "" } else { " this turn" },
+            "{}can attack{} as though {} didn't have defender",
+            continuous_subject_lead(effect, &target),
+            if crate::compiled_text::turn_duration_is_shared() {
+                String::new()
+            } else {
+                continuous_inline_duration(effect, "this turn")
+            },
             if plural { "they" } else { "it" }
         ));
     }
@@ -4651,13 +4844,15 @@ pub(crate) fn describe_apply_continuous_effect(
         };
         if ability.id() == crate::static_abilities::StaticAbilityId::MayAssignDamageAsUnblocked {
             return Some(format!(
-                "You may have {} assign {possessive} combat damage this turn as though {pronoun} {be} blocked",
-                lowercase_first(&target)
+                "You may have {} assign {possessive} combat damage{} as though {pronoun} {be} blocked",
+                lowercase_first(&target),
+                continuous_inline_duration(effect, "this turn")
             ));
         }
         return Some(format!(
-            "{} {verb} {possessive} combat damage this turn as though {pronoun} {be} blocked",
-            capitalize_first(&target)
+            "{}{verb} {possessive} combat damage{} as though {pronoun} {be} blocked",
+            continuous_subject_lead(effect, &capitalize_first(&target)),
+            continuous_inline_duration(effect, "this turn")
         ));
     }
     if effect.condition.is_none()
@@ -4712,36 +4907,24 @@ pub(crate) fn describe_apply_continuous_effect(
         // An audit reads the typed spec, never its authored sentence.
         if ironsmith_core::semantic_audit::semantic_audit_active() {
             let rule = crate::compiled_text::audit_readings::targeting_as_though_no_ability(spec);
-            return Some(format!("Until end of turn, {}", lowercase_first(&rule)));
+            return Some(continuous_leading_duration(
+                effect,
+                ClauseTail::Duration,
+                "until end of turn",
+                &lowercase_first(&rule),
+            ));
         }
         let display = spec
             .display
             .strip_prefix("this can ")
             .map(|tail| format!("{} can {tail}", lowercase_first(&target)))
             .unwrap_or_else(|| spec.display.clone());
-        return Some(format!("Until end of turn, {}", lowercase_first(&display)));
-    }
-    // A self rule restriction authored with its own "this turn" scope ("This
-    // creature can't be blocked this turn except by Walls") is lowered as an
-    // end-of-turn self-grant; its display already reads as the instruction.
-    if effect.condition.is_none()
-        && effect.additional_modifications.is_empty()
-        && effect.runtime_modifications.is_empty()
-        && matches!(effect.target, crate::continuous::EffectTarget::Source)
-        && effect
-            .target_spec
-            .as_ref()
-            .is_some_and(|spec| matches!(spec.base(), ChooseSpec::Source))
-        && matches!(effect.until, Until::EndOfTurn)
-        && let Some(crate::continuous::Modification::AddAbility(ability)) = &effect.modification
-        && ability.id() == crate::static_abilities::StaticAbilityId::RuleRestriction
-        && ability.granted_inline_ability().is_none()
-    {
-        let display = ability.display();
-        let display = display.trim().trim_end_matches('.');
-        if display.to_ascii_lowercase().starts_with("this ") && display.contains(" this turn") {
-            return Some(capitalize_first(display));
-        }
+        return Some(continuous_leading_duration(
+            effect,
+            ClauseTail::Duration,
+            "until end of turn",
+            &lowercase_first(&display),
+        ));
     }
     if effect.condition.is_none()
         && effect.additional_modifications.is_empty()
@@ -4756,7 +4939,11 @@ pub(crate) fn describe_apply_continuous_effect(
         } else {
             format!("{additional} additional creatures")
         };
-        return Some(format!("{target} can block {blocker_count} this turn"));
+        return Some(format!(
+            "{}can block {blocker_count}{}",
+            continuous_subject_lead(effect, &target),
+            continuous_inline_duration(effect, "this turn")
+        ));
     }
     // A whole-line rules static that got modeled as a self-grant would read
     // "It gains players can't search libraries" — the static carries its own
@@ -4786,7 +4973,7 @@ pub(crate) fn describe_apply_continuous_effect(
             let text = capitalize_first(&display);
             return Some(apply_continuous_text_with_tail(
                 text,
-                describe_apply_continuous_tail(effect),
+                apply_continuous_clause_tail(effect, false),
                 false,
             ));
         }
@@ -4836,12 +5023,16 @@ pub(crate) fn describe_apply_continuous_effect(
             || is_source_controlled_and_tapped_duration(&effect.until)
         {
             let source = apply_continuous_source_reference_text(effect);
-            text.push_str(&format!(
-                " for as long as you control {source} and {source} remains tapped"
+            text.push_str(&continuous_inline_duration(
+                effect,
+                &format!("for as long as you control {source} and {source} remains tapped"),
             ));
         } else if !matches!(effect.until, Until::Forever) {
-            text.push(' ');
-            text.push_str(&describe_until(&effect.until));
+            text.push_str(&clause_tail(
+                effect,
+                ClauseTail::Duration,
+                format!(" {}", describe_until(&effect.until)),
+            ));
         }
         return Some(text);
     }
@@ -4862,13 +5053,22 @@ pub(crate) fn describe_apply_continuous_effect(
         } else {
             "gains"
         };
-        let mut text = format!(
-            "{} {verb} control of {target}",
-            capitalize_first(&controller_text)
-        );
+        // A composer may ask for this clause in parts ("another player of
+        // your choice may gain control of that permanent").
+        let lead = split_clause_verb(
+            effect,
+            || (ClauseActor::Player(player.clone()), controller_text.clone()),
+            "gain",
+            "gains",
+        )
+        .unwrap_or_else(|| format!("{} {verb}", capitalize_first(&controller_text)));
+        let mut text = format!("{lead} control of {target}");
         if !matches!(effect.until, Until::Forever) {
-            text.push(' ');
-            text.push_str(&describe_until(&effect.until));
+            text.push_str(&clause_tail(
+                effect,
+                ClauseTail::Duration,
+                format!(" {}", describe_until(&effect.until)),
+            ));
         }
         return Some(text);
     }
@@ -4882,16 +5082,12 @@ pub(crate) fn describe_apply_continuous_effect(
     {
         let mut text = format!("Gain control of {target}");
         if !matches!(effect.until, Until::Forever) {
-            text.push(' ');
-            text.push_str(&describe_until(&effect.until));
+            text.push_str(&continuous_inline_duration(effect, &describe_until(&effect.until)));
         }
         text.push_str(". ");
         text.push_str(&capitalize_first(&target));
         text.push_str(" gains haste");
-        if !matches!(effect.until, Until::Forever) {
-            text.push(' ');
-            text.push_str(&describe_until(&effect.until));
-        }
+        text.push_str(&continuous_duration_tail(effect));
         return Some(text);
     }
     if effect.modification.is_none()
@@ -4902,8 +5098,18 @@ pub(crate) fn describe_apply_continuous_effect(
                 toughness,
             },
         ] = effect.runtime_modifications.as_slice()
-        && let Some(text) = describe_dynamic_runtime_pt_with_where_x(
+        && let Some(text) = describe_dynamic_runtime_pt_clause(
             target.as_str(),
+            // A composer may take the subject, the duration and the where-X
+            // definition apart from the clause.
+            &RuntimePtClauseParts {
+                subject: &|| continuous_subject_lead(effect, &target),
+                duration: &|duration| clause_tail(effect, ClauseTail::Duration, duration),
+                where_x: &|where_x| clause_tail(effect, ClauseTail::WhereX, where_x),
+                inline_duration: &|duration| {
+                    clause_tail(effect, ClauseTail::InlineDuration, duration)
+                },
+            },
             plural_target,
             effect.target_spec.as_ref(),
             power,
@@ -4939,8 +5145,11 @@ pub(crate) fn describe_apply_continuous_effect(
                 lowercase_first(&describe_choose_spec(spec))
             );
             if !matches!(effect.until, Until::Forever) {
-                text.push(' ');
-                text.push_str(&describe_until(&effect.until));
+                text.push_str(&clause_tail(
+                    effect,
+                    ClauseTail::Duration,
+                    format!(" {}", describe_until(&effect.until)),
+                ));
             }
             return Some(text);
         }
@@ -4949,8 +5158,11 @@ pub(crate) fn describe_apply_continuous_effect(
             possessive_runtime_pt_target(&target)
         );
         if !matches!(effect.until, Until::Forever) {
-            text.push(' ');
-            text.push_str(&describe_until(&effect.until));
+            text.push_str(&clause_tail(
+                effect,
+                ClauseTail::Duration,
+                format!(" {}", describe_until(&effect.until)),
+            ));
         }
         return Some(text);
     }
@@ -4978,28 +5190,54 @@ pub(crate) fn describe_apply_continuous_effect(
             joined
                 .split_once(" and \"Can't be blocked except by ")
                 .or_else(|| joined.split_once(" and \"This source can't be blocked except by "))
-                .or_else(|| joined.split_once(" and \"This creature can't be blocked except by "))
             && let Some(blockers) = evasion.strip_suffix(".\"")
             && !keyword_grant.contains('"')
             && !blockers.contains('"')
         {
             let mut text = format!(
-                "{target} {keyword_grant} until end of turn and can't be blocked this turn except by {blockers}"
+                "{}{keyword_grant}{} and can't be blocked this turn except by {blockers}",
+                continuous_subject_lead(effect, &target),
+                continuous_inline_duration(effect, "until end of turn")
             );
             if let Some(spec) = effect.target_spec.as_ref()
                 && let Some(where_clause) = choose_spec_dynamic_count_value_where_clause(spec)
             {
-                text.push_str(&where_clause);
+                text.push_str(&clause_tail(effect, ClauseTail::WhereX, where_clause));
             }
             return Some(text);
         }
     }
     let quoted_granted_ability = clauses.iter().any(|clause| clause.contains('"'));
-    let mut text = format!("{target} {}", join_with_and(&clauses));
-    let tail = describe_apply_continuous_tail(effect);
-    if tail
-        .as_deref()
-        .is_some_and(|tail| tail.starts_with("except "))
+    // The clause opens with its subject unless its condition leads ("If
+    // ..., <subject> gets ..."); a composer may take an opening subject
+    // apart from the clause.
+    let condition_leads = effect.condition.is_some()
+        && !matches!(effect.until, Until::ThisLeavesTheBattlefield)
+        && !(effect.condition == Some(Condition::SourceIsTapped)
+            && matches!(effect.until, Until::SourceUntaps));
+    let subject = if condition_leads {
+        format!("{target} ")
+    } else {
+        continuous_subject_lead(effect, &target)
+    };
+    let mut text = format!("{subject}{}", join_with_and(&clauses));
+    let tail = apply_continuous_clause_tail(effect, false);
+    // A composer that took the trailing duration apart from the clause puts
+    // it back after the clause, so a quoted granted ability closes as it
+    // does before a duration. (A quoted grant until end of turn states that
+    // duration in front, and closes as the end of the sentence.)
+    if tail.is_none()
+        && !matches!(effect.until, Until::Forever)
+        && clause_tail_is_withheld(effect, ClauseTail::Duration)
+        && effect.animation_duration_surface
+            != Some(ironsmith_core::AnimationDurationSurface::Leading)
+        && !(quoted_granted_ability && effect.until == Until::EndOfTurn)
+    {
+        close_quoted_grant_before_tail(&mut text);
+    }
+    // A permanent effect's tail holds only its copy exceptions.
+    if tail.is_some()
+        && matches!(effect.until, Until::Forever)
         && effect.runtime_modifications.iter().any(|runtime| {
             matches!(
                 runtime,
@@ -5025,8 +5263,7 @@ pub(crate) fn describe_apply_continuous_effect(
     } else {
         apply_continuous_text_with_tail(text, tail, quoted_granted_ability)
     };
-    if !text.contains("where X is ")
-        && let Some(where_x) = effect.runtime_modifications.iter().find_map(|runtime| {
+    if let Some(where_x) = effect.runtime_modifications.iter().find_map(|runtime| {
             let crate::effects::continuous::RuntimeModification::ModifyPowerToughness {
                 power,
                 toughness,
@@ -5045,11 +5282,9 @@ pub(crate) fn describe_apply_continuous_effect(
             .flatten()
         })
     {
-        text.push_str(", where X is ");
-        text.push_str(&where_x);
+        text.push_str(&clause_tail(effect, ClauseTail::WhereX, format!(", where X is {where_x}")));
     }
-    if !text.contains("where X is ")
-        && let Some(where_x) = effect
+    if let Some(where_x) = effect
             .modification
             .iter()
             .chain(effect.additional_modifications.iter())
@@ -5065,14 +5300,12 @@ pub(crate) fn describe_apply_continuous_effect(
                 .then(|| describe_where_x_basis(power).unwrap_or_else(|| describe_value(power)))
             })
     {
-        text.push_str(", where X is ");
-        text.push_str(&where_x);
+        text.push_str(&clause_tail(effect, ClauseTail::WhereX, format!(", where X is {where_x}")));
     }
     if let Some(spec) = effect.target_spec.as_ref()
         && let Some(where_clause) = choose_spec_dynamic_count_value_where_clause(spec)
-        && !text.contains("where X is ")
     {
-        text.push_str(&where_clause);
+        text.push_str(&clause_tail(effect, ClauseTail::WhereX, where_clause));
     }
     let text = if matches!(
         effect.set_quantifier_surface,
@@ -5140,7 +5373,10 @@ fn describe_entry_counter_ability_grant(
     } else {
         target
     };
-    Some(format!("{subject} enters with {counter_phrase}"))
+    Some(format!(
+        "{}enters with {counter_phrase}",
+        continuous_subject_lead(effect, subject)
+    ))
 }
 
 #[cfg(test)]
@@ -5219,8 +5455,13 @@ fn describe_turn_long_per_blocker_tax(
         return None;
     }
     let cost = describe_total_cost(block_cost.cost());
-    Some(format!(
-        "This turn, creatures can't block unless their controller pays {cost} for each blocking creature they control"
+    Some(continuous_leading_duration(
+        effect,
+        ClauseTail::InlineDuration,
+        "this turn",
+        &format!(
+            "creatures can't block unless their controller pays {cost} for each blocking creature they control"
+        ),
     ))
 }
 
@@ -5240,24 +5481,23 @@ pub(crate) fn apply_continuous_text_with_tail(
     // there; once a duration follows ("gains \"{T}: Draw a card\" for as long as
     // ..."), the period has to come back out, otherwise the text reads as two
     // sentences and clause-level comparison splits it at the stray period.
-    if text.ends_with(".\"") {
-        text.truncate(text.len() - 2);
-        text.push('"');
-    }
+    close_quoted_grant_before_tail(&mut text);
     text.push(' ');
     text.push_str(&tail);
     text
 }
 
+/// Close a quoted granted ability that a tail follows: its sentence-final
+/// period comes back out of the quote.
+fn close_quoted_grant_before_tail(text: &mut String) {
+    if text.ends_with(".\"") {
+        text.truncate(text.len() - 2);
+        text.push('"');
+    }
+}
+
 pub(crate) fn normalize_each_other_continuous_subject(text: String) -> String {
-    let text = if text.contains("creatures that shares ") {
-        text.to_string()
-    } else {
-        text
-    };
-    let (prefix, rest) = if let Some(rest) = text.strip_prefix("Each other ") {
-        ("Other", rest)
-    } else if let Some(rest) = text.strip_prefix("each other ") {
+    let (prefix, rest) = if let Some(rest) = text.strip_prefix("each other ") {
         ("other", rest)
     } else {
         return text;
@@ -5338,7 +5578,9 @@ pub(crate) fn describe_dies_return_counter_grant(
         return None;
     }
     Some(format!(
-        "{target} gains \"When this creature dies, return it to the battlefield tapped under its owner's control with a +1/+1 counter on it\" until end of turn"
+        "{}gains \"When this creature dies, return it to the battlefield tapped under its owner's control with a +1/+1 counter on it\"{}",
+        continuous_subject_lead(effect, target),
+        continuous_duration_tail(effect)
     ))
 }
 
@@ -5386,29 +5628,27 @@ pub(crate) fn describe_attack_block_if_able_apply_continuous(
         return None;
     }
 
-    // "Each creature dealt damage this way attacks ..." is distributive and
-    // takes the singular verb.
-    let distributive = target
-        .split_whitespace()
-        .next()
-        .is_some_and(|first| first.eq_ignore_ascii_case("each"));
-    let plural = !distributive
-        && (crate::compiled_text::merge_passes::subject_is_plural(target)
-            || target.split_whitespace().next().is_some_and(|first| {
-                let first = first.to_ascii_lowercase();
-                first.ends_with('s') && !matches!(first.as_str(), "this" | "its" | "his")
-            }));
+    let plural = crate::compiled_text::merge_passes::subject_is_plural(target)
+        || target.split_whitespace().next().is_some_and(|first| {
+            let first = first.to_ascii_lowercase();
+            first.ends_with('s') && !matches!(first.as_str(), "this" | "its" | "his")
+        });
     let (attack, block) = if plural {
         ("attack", "block")
     } else {
         ("attacks", "blocks")
     };
-    match (has_must_attack, has_must_block) {
-        (true, true) => Some(format!("{target} {attack} or {block} {scope} if able")),
-        (true, false) => Some(format!("{target} {attack} {scope} if able")),
-        (false, true) => Some(format!("{target} {block} {scope} if able")),
-        (false, false) => None,
-    }
+    let requirement = match (has_must_attack, has_must_block) {
+        (true, true) => format!("{attack} or {block}"),
+        (true, false) => attack.to_string(),
+        (false, true) => block.to_string(),
+        (false, false) => return None,
+    };
+    Some(format!(
+        "{}{requirement}{} if able",
+        continuous_subject_lead(effect, target),
+        continuous_inline_duration(effect, scope)
+    ))
 }
 
 pub(crate) fn describe_color_subtype_addition_pair(
@@ -5947,18 +6187,6 @@ pub(crate) fn describe_attached_object_type_condition(
             return Some(format!("{subject} is {words}"));
         }
     }
-    if !bare.static_abilities.is_empty() || !bare.ability_markers.is_empty() {
-        let mut rest = bare.clone();
-        rest.static_abilities.clear();
-        rest.ability_markers.clear();
-        if rest == ObjectFilter::default() {
-            let description = bare.description();
-            if let Some((_, abilities)) = description.split_once("with ") {
-                return Some(format!("{subject} has {abilities}"));
-            }
-        }
-    }
-
     None
 }
 
@@ -6184,6 +6412,18 @@ pub(crate) struct UntapRestrictionSubject {
     /// plural pronoun keeps the per-object possessive, matching the
     /// tap-freeze bundle's back-reference.
     pronoun_controller_step: bool,
+    /// Set when the subject is a per-object "Each ..." reading of a set, so a
+    /// one-shot restriction can restate the set in the plural.
+    distributive: Option<UntapDistributiveSubject>,
+}
+
+/// The set behind a distributive untap-restriction subject.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum UntapDistributiveSubject {
+    /// "Each of those creatures": the plural noun of a tagged set.
+    OfThose(String),
+    /// "Each creature target player controls": the filter's description.
+    Each(String),
 }
 
 impl UntapRestrictionSubject {
@@ -6193,6 +6433,7 @@ impl UntapRestrictionSubject {
             plural: false,
             controller_is_you: false,
             pronoun_controller_step: false,
+            distributive: None,
         }
     }
 
@@ -6202,6 +6443,7 @@ impl UntapRestrictionSubject {
             plural: true,
             controller_is_you,
             pronoun_controller_step: false,
+            distributive: None,
         }
     }
 
@@ -6211,6 +6453,7 @@ impl UntapRestrictionSubject {
             plural: false,
             controller_is_you: true,
             pronoun_controller_step: false,
+            distributive: None,
         }
     }
 
@@ -6220,6 +6463,7 @@ impl UntapRestrictionSubject {
             plural,
             controller_is_you: true,
             pronoun_controller_step: false,
+            distributive: None,
         }
     }
 }
@@ -6246,10 +6490,7 @@ fn default_untap_restriction_subject(filter: &ObjectFilter) -> UntapRestrictionS
             .iter()
             .map(|branch| {
                 let description = branch.description();
-                let description = strip_indefinite_article(&description)
-                    .trim()
-                    .trim_end_matches(" on the battlefield")
-                    .trim();
+                let description = strip_indefinite_article(&description).trim();
                 format!("each {description}")
             })
             .collect::<Vec<_>>();
@@ -6286,7 +6527,7 @@ fn default_untap_restriction_subject(filter: &ObjectFilter) -> UntapRestrictionS
         // their controllers' next untap steps." (Dragon Turtle): a helper
         // group tag names several separately chosen objects; with no shared
         // type noun it reads as the plural pronoun.
-        if constraint.tag.as_str().contains("tapped_group")
+        if constraint.tag.kind().has_role(crate::tag::TagRole::TappedGroup)
             && filter.card_types.is_empty()
             && filter.controller != Some(PlayerFilter::You)
         {
@@ -6304,27 +6545,31 @@ fn default_untap_restriction_subject(filter: &ObjectFilter) -> UntapRestrictionS
                 ..UntapRestrictionSubject::plural("They", false)
             };
         }
+        let mut distributive = None;
         let text = if matches!(constraint.tag.as_str(), "__it__" | "it") {
             "It".to_string()
         } else if filter.has_plural_object_noun_surface() {
             // A back-reference to a tagged set ("those creatures") keeps each
             // member as the singular subject of its own untap step.
-            format!("Each of those {}s", untap_restriction_filter_noun(filter))
+            let nouns = format!("{}s", untap_restriction_filter_noun(filter));
+            let text = format!("Each of those {nouns}");
+            distributive = Some(UntapDistributiveSubject::OfThose(nouns));
+            text
         } else {
             format!("That {}", untap_restriction_filter_noun(filter))
         };
         return if filter.controller == Some(PlayerFilter::You) {
             UntapRestrictionSubject::controlled_by_you(text, false)
         } else {
-            UntapRestrictionSubject::singular(text)
+            UntapRestrictionSubject {
+                distributive,
+                ..UntapRestrictionSubject::singular(text)
+            }
         };
     }
 
     let description = filter.description();
-    let description = strip_indefinite_article(&description)
-        .trim()
-        .trim_end_matches(" on the battlefield")
-        .trim();
+    let description = strip_indefinite_article(&description).trim();
     if filter.controller == Some(PlayerFilter::You) {
         return UntapRestrictionSubject::plural(
             capitalize_first(&pluralize_relative_object_phrase(description)),
@@ -6332,7 +6577,10 @@ fn default_untap_restriction_subject(filter: &ObjectFilter) -> UntapRestrictionS
         );
     }
 
-    UntapRestrictionSubject::singular(format!("Each {description}"))
+    UntapRestrictionSubject {
+        distributive: Some(UntapDistributiveSubject::Each(description.to_string())),
+        ..UntapRestrictionSubject::singular(format!("Each {description}"))
+    }
 }
 
 pub(crate) fn describe_untap_restriction_for_subject(
@@ -6439,26 +6687,94 @@ pub(crate) fn describe_untap_restriction_oracle(
     // player's next untap step"). Durable restrictions keep the per-object
     // singular ("Each of those creatures doesn't untap ... for as long as ...").
     if !subject.plural && !subject.controller_is_you {
-        if let Some(noun) = subject.text.strip_prefix("Each of those ")
-            && matches!(
-                cant.duration,
-                Until::ControllersNextUntapStep | Until::PlayersNextUntapStep { .. }
-            )
-        {
-            subject = UntapRestrictionSubject::plural(format!("Those {noun}"), false);
-        } else if let Some(rest) = subject.text.strip_prefix("Each ")
-            && !rest.starts_with("of ")
-            && !rest.contains(" and each ")
-            && filter.any_of.is_empty()
-            && matches!(cant.duration, Until::PlayersNextUntapStep { .. })
-        {
-            subject = UntapRestrictionSubject::plural(
-                capitalize_first(&pluralize_relative_object_phrase(rest)),
-                false,
-            );
+        match &subject.distributive {
+            Some(UntapDistributiveSubject::OfThose(nouns))
+                if matches!(
+                    cant.duration,
+                    Until::ControllersNextUntapStep | Until::PlayersNextUntapStep { .. }
+                ) =>
+            {
+                subject = UntapRestrictionSubject::plural(format!("Those {nouns}"), false);
+            }
+            Some(UntapDistributiveSubject::Each(description))
+                if matches!(cant.duration, Until::PlayersNextUntapStep { .. }) =>
+            {
+                subject = UntapRestrictionSubject::plural(
+                    capitalize_first(&pluralize_relative_object_phrase(description)),
+                    false,
+                );
+            }
+            _ => {}
         }
     }
     describe_untap_restriction_for_subject(cant, subject)
+}
+
+/// The one source restriction of a damage filter, as the description in
+/// "from <description> sources"; `None` when the filter restricts its
+/// sources in no way or in more than one.
+pub(crate) fn damage_filter_sole_source_phrase(
+    filter: &crate::prevention::DamageFilter,
+) -> Option<String> {
+    if filter.from_specific_source.is_some() || filter.excluded_specific_source.is_some() {
+        return None;
+    }
+    let mut phrases = damage_filter_source_phrases(filter);
+    (phrases.len() == 1).then(|| phrases.remove(0))
+}
+
+/// Each source restriction of a damage filter (by filter, by card type, by
+/// color), as the description in "from <description> sources".
+fn damage_filter_source_phrases(filter: &crate::prevention::DamageFilter) -> Vec<String> {
+    let mut parts = Vec::new();
+    if let Some(source_filter) = &filter.from_source {
+        let source_text = if source_filter.zone == Some(Zone::Battlefield)
+            && source_filter.controller == Some(PlayerFilter::Opponent)
+        {
+            let mut bare = source_filter.clone();
+            bare.controller = None;
+            let subject = pluralize_noun_phrase(
+                bare.describe().without_article().trim(),
+            );
+            format!("{subject} your opponents control")
+        } else {
+            // "from black sources": a closing generic "permanent" head
+            // gives way to the "sources" noun the caller supplies.
+            let phrase = source_filter.describe();
+            match phrase.before_head() {
+                Some(adjectives)
+                    if !adjectives.is_empty()
+                        && phrase.generic_head() == Some(ironsmith_core::filter_model::FilterHeadNoun::Permanent)
+                        && phrase.after_head().is_some_and(str::is_empty) =>
+                {
+                    adjectives.trim_end().to_string()
+                }
+                _ => phrase.into_text(),
+            }
+        };
+        parts.push(source_text);
+    }
+    if let Some(source_types) = &filter.from_card_types
+        && !source_types.is_empty()
+    {
+        let text = source_types
+            .iter()
+            .map(|card_type| card_type.name().to_string())
+            .collect::<Vec<_>>()
+            .join(" or ");
+        parts.push(text);
+    }
+    if let Some(source_colors) = &filter.from_colors
+        && !source_colors.is_empty()
+    {
+        let text = source_colors
+            .iter()
+            .map(|color| color.name().to_string())
+            .collect::<Vec<_>>()
+            .join(" or ");
+        parts.push(text);
+    }
+    parts
 }
 
 pub(crate) fn describe_damage_filter(filter: &crate::prevention::DamageFilter) -> String {
@@ -6470,47 +6786,8 @@ pub(crate) fn describe_damage_filter(filter: &crate::prevention::DamageFilter) -
     } else {
         parts.push("all damage".to_string());
     }
-
-    if let Some(source_filter) = &filter.from_source {
-        let mut source_text = if source_filter.zone == Some(Zone::Battlefield)
-            && source_filter.controller == Some(PlayerFilter::Opponent)
-        {
-            let mut bare = source_filter.clone();
-            bare.controller = None;
-            let subject = pluralize_noun_phrase(
-                strip_indefinite_article(&bare.description())
-                    .trim()
-                    .trim_end_matches(" on the battlefield")
-                    .trim(),
-            );
-            format!("{subject} your opponents control")
-        } else {
-            source_filter.description()
-        };
-        if let Some(stripped) = source_text.strip_suffix(" permanent") {
-            source_text = stripped.to_string();
-        }
-        parts.push(format!("from {source_text} sources"));
-    }
-    if let Some(source_types) = &filter.from_card_types
-        && !source_types.is_empty()
-    {
-        let text = source_types
-            .iter()
-            .map(|card_type| card_type.name().to_string())
-            .collect::<Vec<_>>()
-            .join(" or ");
-        parts.push(format!("from {text} sources"));
-    }
-    if let Some(source_colors) = &filter.from_colors
-        && !source_colors.is_empty()
-    {
-        let text = source_colors
-            .iter()
-            .map(|color| color.name().to_string())
-            .collect::<Vec<_>>()
-            .join(" or ");
-        parts.push(format!("from {text} sources"));
+    for source in damage_filter_source_phrases(filter) {
+        parts.push(format!("from {source} sources"));
     }
     if filter.from_specific_source.is_some() {
         parts.push("from that source".to_string());
@@ -6550,8 +6827,9 @@ pub(crate) fn prevention_rider_source_text(filter: &ObjectFilter) -> String {
 }
 
 pub(crate) fn describe_prevention_damage_source(filter: &ObjectFilter, chosen: bool) -> String {
-    let description = filter.description();
-    let bare = strip_indefinite_article(&description).trim();
+    let phrase = filter.describe();
+    let description = phrase.text();
+    let bare = strip_indefinite_article(description).trim();
     if bare.is_empty() {
         return if chosen {
             "a source of your choice".to_string()
@@ -6565,10 +6843,14 @@ pub(crate) fn describe_prevention_damage_source(filter: &ObjectFilter, chosen: b
         && filter.all_card_types.is_empty();
     if creature_only {
         if chosen {
-            if let Some((head, tail)) = bare.split_once(" with ") {
+            // "a creature of your choice with shadow": the choice marker
+            // follows the head noun and its scope, ahead of the qualifiers.
+            if let Some(qualifiers) = phrase.qualifiers().filter(|rest| !rest.is_empty())
+                && let Some(head) = phrase.through_scope()
+            {
                 return format!(
-                    "{} of your choice with {tail}",
-                    with_indefinite_article(head)
+                    "{} of your choice{qualifiers}",
+                    with_indefinite_article(strip_indefinite_article(head).trim())
                 );
             }
             return format!("{} of your choice", with_indefinite_article(bare));
@@ -6580,42 +6862,47 @@ pub(crate) fn describe_prevention_damage_source(filter: &ObjectFilter, chosen: b
     // stack included), so it names its head noun "source" rather than the
     // generic "permanent" fallback ("a black source", not "a black permanent
     // source").
-    let source_described = filter.description_with_default_noun("source");
+    let source_phrase = filter.describe_with_default_noun("source");
+    // The context noun is the head only of an untyped, zone-unrestricted
+    // filter.
+    let source_headed = source_phrase.generic_head() == Some(ironsmith_core::filter_model::FilterHeadNoun::Context);
+    let source_described = source_phrase.text();
     // "a source of your choice that shares a color with the exiled card"
     // (Mourner's Shield): the choice marker follows the head noun, before
     // any relative qualifier.
     if chosen
         && source_described != description
-        && let Some(rest) = strip_indefinite_article(&source_described)
-            .trim()
-            .strip_prefix("source ")
+        && source_headed
+        && source_phrase.exclusion().is_none()
+        && !source_phrase.is_target()
+        && let Some(rest) = source_phrase
+            .after_leading_head()
+            .filter(|rest| !rest.is_empty())
     {
-        return format!("a source of your choice {rest}");
+        return format!("a source of your choice{rest}");
     }
     let source = if source_described != description {
-        with_indefinite_article(strip_indefinite_article(&source_described).trim())
+        with_indefinite_article(strip_indefinite_article(source_described).trim())
     } else {
         with_indefinite_article(&format!("{bare} source"))
     };
     if chosen {
         // "a source of your choice of the chosen color" (Story Circle): the
         // choice phrase attaches to the head noun, ahead of its qualifiers.
-        if let Some((head, tail)) = source.split_once(" source ") {
-            format!("{head} source of your choice {tail}")
-        } else {
-            format!("{source} of your choice")
-        }
+        format!("{source} of your choice")
     } else {
         source
     }
 }
 
 fn describe_prevention_matching_permanents(filter: &ObjectFilter) -> String {
-    let surface = describe_for_each_filter(filter);
-    let surface = surface
-        .strip_suffix(" on the battlefield")
-        .unwrap_or(&surface);
-    pluralize_noun_phrase(surface)
+    // Damage is only dealt to permanents on the battlefield, so the zone
+    // goes unstated.
+    let mut permanents = filter.clone();
+    if permanents.zone == Some(Zone::Battlefield) {
+        permanents.zone = None;
+    }
+    pluralize_noun_phrase(&describe_for_each_filter(&permanents))
 }
 
 pub(crate) fn describe_prevention_target(target: &crate::prevention::PreventionTarget) -> String {
@@ -6765,6 +7052,31 @@ pub(crate) fn describe_plural_card_type_set(filter: &ObjectFilter) -> Option<Str
     (bare == ObjectFilter::default()).then(|| format!("{}{scope}", card_type.plural_name()))
 }
 
+/// A filter whose only requirement is the creature card type.
+pub(crate) fn filter_is_bare_creature(filter: &ObjectFilter) -> bool {
+    if filter.card_types.as_slice() != [CardType::Creature] {
+        return false;
+    }
+    let mut rest = filter.clone();
+    rest.card_types.clear();
+    if rest.zone == Some(Zone::Battlefield) {
+        rest.zone = None;
+    }
+    rest.union_surface = Default::default();
+    rest == ObjectFilter::default()
+}
+
+/// Whether `filter` reads as the generic class noun alone ("permanent"): it
+/// names no type, determiner or qualifier of its own.
+fn filter_reads_as_bare_permanent(filter: &ObjectFilter) -> bool {
+    let phrase = filter.describe();
+    phrase.generic_head() == Some(ironsmith_core::filter_model::FilterHeadNoun::Permanent)
+        && phrase.indefinite_article().is_none()
+        && phrase.exclusion().is_none()
+        && !phrase.is_target()
+        && phrase.after_leading_head().is_some_and(str::is_empty)
+}
+
 pub(crate) fn describe_restriction(restriction: &crate::effect::Restriction) -> String {
     match restriction {
         crate::effect::Restriction::CastOrActivatePayments { player, pay_life, sacrifice, exempt_mana_abilities } => {
@@ -6843,19 +7155,12 @@ pub(crate) fn describe_restriction(restriction: &crate::effect::Restriction) -> 
         }
         crate::effect::Restriction::LoseUnspentMana(filter, color) => {
             let subject = describe_player_set_filter(filter);
-            let dont = if subject.eq_ignore_ascii_case("you")
-                || subject.eq_ignore_ascii_case("players")
-                || subject.eq_ignore_ascii_case("your opponents")
-            {
+            let dont = if matches!(filter, PlayerFilter::You | PlayerFilter::Any) {
                 "don't"
             } else {
                 "doesn't"
             };
-            let subject = if subject.eq_ignore_ascii_case("each player") {
-                "players don't".to_string()
-            } else {
-                format!("{subject} {dont}")
-            };
+            let subject = format!("{subject} {dont}");
             match color {
                 Some(color) => format!(
                     "{subject} lose unspent {} mana as steps and phases end",
@@ -6960,11 +7265,7 @@ pub(crate) fn describe_restriction(restriction: &crate::effect::Restriction) -> 
         }
         crate::effect::Restriction::DamageAsThoughInfect(filter) => {
             let player = describe_player_set_filter(filter);
-            let object = if player.eq_ignore_ascii_case("you") {
-                "you".to_string()
-            } else {
-                player
-            };
+            let object = player;
             format!("All damage is dealt to {object} as though its source had infect")
         }
         crate::effect::Restriction::ActivateNonManaNonLoyaltyAbilities(filter) => {
@@ -6983,10 +7284,8 @@ pub(crate) fn describe_restriction(restriction: &crate::effect::Restriction) -> 
         }
         crate::effect::Restriction::ActivateAbilitiesOf(filter) => {
             let description = filter.description();
-            let subject = description
-                .strip_prefix("target ")
-                .unwrap_or(description.as_str());
-            let subject = if subject.eq_ignore_ascii_case("permanent")
+            let subject = description.as_str();
+            let subject = if filter_reads_as_bare_permanent(filter)
                 && filter
                     .tagged_constraints
                     .iter()
@@ -7002,9 +7301,7 @@ pub(crate) fn describe_restriction(restriction: &crate::effect::Restriction) -> 
                 && filter.zone.is_none()
                 && filter.card_types.is_empty()
                 && let Some(rest) = subject
-                    .strip_prefix("permanents with ")
-                    .or_else(|| subject.strip_prefix("a permanent with "))
-                    .or_else(|| subject.strip_prefix("permanent with "))
+                    .strip_prefix("a permanent with ")
             {
                 return format!("activated abilities of sources with {rest} can't be activated");
             }
@@ -7012,19 +7309,7 @@ pub(crate) fn describe_restriction(restriction: &crate::effect::Restriction) -> 
         }
         crate::effect::Restriction::ActivateTapAbilitiesOf(filter) => {
             let description = filter.description();
-            let subject = description
-                .strip_prefix("target ")
-                .unwrap_or(description.as_str());
-            let subject = if subject.eq_ignore_ascii_case("permanent")
-                && filter
-                    .tagged_constraints
-                    .iter()
-                    .any(|constraint| constraint.relation == TaggedOpbjectRelation::IsTaggedObject)
-            {
-                "that permanent"
-            } else {
-                subject
-            };
+            let subject = description.as_str();
             format!(
                 "activated abilities with {{T}} in their costs of {} can't be activated",
                 subject
@@ -7032,10 +7317,8 @@ pub(crate) fn describe_restriction(restriction: &crate::effect::Restriction) -> 
         }
         crate::effect::Restriction::ActivateNonManaAbilitiesOf(filter) => {
             let description = filter.description();
-            let subject = description
-                .strip_prefix("target ")
-                .unwrap_or(description.as_str());
-            let subject = if subject.eq_ignore_ascii_case("permanent")
+            let subject = description.as_str();
+            let subject = if filter_reads_as_bare_permanent(filter)
                 && filter
                     .tagged_constraints
                     .iter()
@@ -7289,9 +7572,7 @@ pub(crate) fn describe_restriction(restriction: &crate::effect::Restriction) -> 
                 let description = filter.description();
                 // "This turn and next turn, creatures can't attack" (Peace
                 // Talks): an authored plural set stays plural.
-                if filter.has_plural_object_noun_surface()
-                    && description.eq_ignore_ascii_case("creature")
-                {
+                if filter.has_plural_object_noun_surface() && filter_is_bare_creature(filter) {
                     "creatures".to_string()
                 } else {
                     description
@@ -7532,7 +7813,7 @@ pub(crate) fn describe_restriction(restriction: &crate::effect::Restriction) -> 
             // subject, not an object of the blockers.
             if attacker.tagged_constraints.iter().any(|constraint| {
                 constraint.relation == crate::target::TaggedOpbjectRelation::IsTaggedObject
-            }) && attacker.description().eq_ignore_ascii_case("permanent")
+            }) && filter_reads_as_bare_permanent(attacker)
             {
                 return format!(
                     "It can't be blocked by {}",
@@ -7564,20 +7845,15 @@ pub(crate) fn describe_restriction(restriction: &crate::effect::Restriction) -> 
             )
         }
         crate::effect::Restriction::MustBlockSpecificAttacker { blockers, attacker } => {
-            if blockers.description().eq_ignore_ascii_case("creature")
-                && attacker.description().eq_ignore_ascii_case("creature")
-            {
-                return "All creatures able to block target creature do so".to_string();
-            }
             // "It blocks each attacking creature this turn if able" (Blaze of
             // Glory): a back-referenced blocker owes a block to every attacker.
             let back_referenced_blocker = blockers.tagged_constraints.iter().any(|constraint| {
                 constraint.relation == crate::target::TaggedOpbjectRelation::IsTaggedObject
-            }) && blockers.description().eq_ignore_ascii_case("permanent");
+            }) && filter_reads_as_bare_permanent(blockers);
             if back_referenced_blocker && attacker.attacking {
                 return format!(
                     "It blocks each {} if able",
-                    strip_indefinite_article(&attacker.description())
+                    attacker.describe().without_article()
                 );
             }
             // Lure on one earlier-chosen creature: "all creatures able to
@@ -7589,8 +7865,7 @@ pub(crate) fn describe_restriction(restriction: &crate::effect::Restriction) -> 
                 && attacker.controller.is_none()
                 && !attacker.source
             {
-                let blockers_text = blockers.description();
-                if blockers_text.eq_ignore_ascii_case("creature") {
+                if filter_is_bare_creature(blockers) {
                     return "All creatures able to block it do so".to_string();
                 }
                 // "All creatures your opponents control able to block that
@@ -7602,7 +7877,9 @@ pub(crate) fn describe_restriction(restriction: &crate::effect::Restriction) -> 
                 {
                     return format!(
                         "All {} able to block that creature do so",
-                        pluralize_relative_object_phrase(strip_indefinite_article(&blockers_text))
+                        pluralize_relative_object_phrase(strip_indefinite_article(
+                            &blockers.description()
+                        ))
                     );
                 }
             }
@@ -7637,21 +7914,7 @@ pub(crate) fn describe_restriction(restriction: &crate::effect::Restriction) -> 
             }
         }
         crate::effect::Restriction::MustAttackPlayer { attackers, player } => {
-            // A requirement over a live filter binds every matching creature
-            // ("each creature they control attacks ...", The Brothers' War),
-            // not one creature.
-            let subject = restriction_backref_subject(attackers).unwrap_or_else(|| {
-                let description = attackers.description();
-                if attackers.tagged_constraints.is_empty()
-                    && !attackers.source
-                    && attackers.controller.is_some()
-                {
-                    format!("each {}", strip_indefinite_article(&description))
-                } else {
-                    description
-                }
-            });
-            format!("{subject} attacks {} if able", describe_player_filter(player))
+            format!("{} if able", describe_must_attack_player_requirement(attackers, player))
         }
         crate::effect::Restriction::MustAttackPermanents {
             attackers,
@@ -7686,13 +7949,6 @@ pub(crate) fn describe_restriction(restriction: &crate::effect::Restriction) -> 
         }
         crate::effect::Restriction::MustBeBlockedBy { attacker, blockers } => {
             let subject = attacker.description();
-            // The equipped-creature filter already names the attachment; the
-            // provenance tail is implicit in "equipped creature".
-            let subject = subject
-                .strip_suffix(" with this Equipment attached to it")
-                .filter(|head| head.eq_ignore_ascii_case("equipped creature"))
-                .map(str::to_string)
-                .unwrap_or_else(|| subject.clone());
             let blockers = blockers.description();
             format!(
                 "{subject} must be blocked by {} if able",
@@ -7720,6 +7976,20 @@ pub(crate) fn describe_restriction(restriction: &crate::effect::Restriction) -> 
                 .any(|prefix| description.starts_with(prefix))
             {
                 format!("{description} doesn't untap during its controller's untap step")
+            } else if ironsmith_core::semantic_audit::semantic_audit_active()
+                && (filter.has_non_mana_activated_ability
+                    || (filter.with_counter.is_some()
+                        && !filter.union_surface.counter_requirement_surface().2))
+            {
+                // A set read one object at a time ("with an hourglass counter
+                // on it", "with an activated ability that isn't a mana
+                // ability") is Oracle's "Each permanent ... doesn't untap
+                // during its controller's untap step" (Temporal Distortion,
+                // Tsabo's Web).
+                format!(
+                    "Each {} doesn't untap during its controller's untap step",
+                    strip_indefinite_article(&description)
+                )
             } else {
                 format!(
                     "{} don't untap during their controllers' untap steps",
@@ -7833,17 +8103,6 @@ pub(crate) fn describe_restriction(restriction: &crate::effect::Restriction) -> 
         crate::effect::Restriction::BecomeSuspected(filter) => {
             format!("{} can't become suspected", filter.description())
         }
-        // "Those creatures can't be sacrificed": a back-reference to objects
-        // an earlier instruction acted on.
-        crate::effect::Restriction::BeSacrificed(filter)
-            if filter.tagged_constraints.len() == 1
-                && filter.tagged_constraints.iter().all(|constraint| {
-                    constraint.relation == crate::filter::TaggedOpbjectRelation::IsTaggedObject
-                })
-                && filter.description().eq_ignore_ascii_case("permanent") =>
-        {
-            "They can't be sacrificed".to_string()
-        }
         // "You can't sacrifice those creatures": the referenced creatures can
         // only be sacrificed by their controller (the restricted player).
         crate::effect::Restriction::BeSacrificed(filter)
@@ -7869,7 +8128,7 @@ pub(crate) fn describe_restriction(restriction: &crate::effect::Restriction) -> 
         {
             format!(
                 "{} can't be sacrificed",
-                pluralize_noun_phrase(strip_indefinite_article(&filter.description()))
+                pluralize_noun_phrase(filter.describe().without_article())
             )
         }
         crate::effect::Restriction::BeSacrificed(filter) => {
@@ -7907,6 +8166,16 @@ pub(crate) fn describe_restriction(restriction: &crate::effect::Restriction) -> 
                     return format!("counters can't be put on {list}");
                 }
                 let description = filter.description();
+                // One definite permanent (the source, the attached object)
+                // is the subject of its own rule: "Enchanted creature can't
+                // have counters put on it."
+                if filter.source
+                    || filter.tagged_constraints.iter().any(|constraint| {
+                        constraint.relation == crate::filter::TaggedOpbjectRelation::IsTaggedObject
+                    })
+                {
+                    return format!("{description} can't have counters put on it");
+                }
                 return format!("counters can't be put on {description}");
             }
             format!("counters can't be placed on {}", filter.description())
@@ -7953,7 +8222,7 @@ pub(crate) fn describe_restriction(restriction: &crate::effect::Restriction) -> 
             subject.zone = None;
             format!(
                 "{} can't be the targets of spells or activated abilities",
-                pluralize_noun_phrase(strip_leading_article(&subject.description()))
+                pluralize_noun_phrase(subject.describe().without_article())
             )
         }
         crate::effect::Restriction::BeTargetedFrom(filter, source_filter) => {
@@ -7991,7 +8260,7 @@ pub(crate) fn describe_restriction(restriction: &crate::effect::Restriction) -> 
                     subject.zone = None;
                     return format!(
                         "{} can't be the targets of spells or abilities {who} control",
-                        pluralize_noun_phrase(strip_leading_article(&subject.description()))
+                        pluralize_noun_phrase(subject.describe().without_article())
                     );
                 }
                 return format!(
@@ -8011,7 +8280,7 @@ pub(crate) fn describe_restriction(restriction: &crate::effect::Restriction) -> 
             let (subject, target) = if filter.has_plural_object_noun_surface() {
                 let mut subject = filter.clone();
                 subject.zone = None;
-                (pluralize_noun_phrase(strip_leading_article(&subject.description())), "targets")
+                (pluralize_noun_phrase(subject.describe().without_article()), "targets")
             } else {
                 (filter.description(), "target")
             };
@@ -8056,7 +8325,7 @@ pub(crate) fn describe_restriction(restriction: &crate::effect::Restriction) -> 
             // "can't be the target of spells or abilities that can target only Walls"
             let mut scope = requirement_scope.clone();
             scope.zone = None;
-            let scope = pluralize_noun_phrase(strip_leading_article(&scope.description()));
+            let scope = pluralize_noun_phrase(scope.describe().without_article());
             format!(
                 "{} can't be the target of spells or abilities that can target only {scope}",
                 filter.description()
@@ -8133,7 +8402,7 @@ pub(crate) fn describe_restriction(restriction: &crate::effect::Restriction) -> 
                 host.set_relative_attachment_state_surface(false);
                 return format!(
                     "{} that are enchanted can't attack or block",
-                    pluralize_noun_phrase(strip_indefinite_article(&host.description()))
+                    pluralize_noun_phrase(host.describe().without_article())
                 );
             }
             // A generic attachment state ("creatures that are enchanted") is
@@ -8146,7 +8415,7 @@ pub(crate) fn describe_restriction(restriction: &crate::effect::Restriction) -> 
             {
                 return format!(
                     "{} can't attack or block",
-                    pluralize_noun_phrase(strip_indefinite_article(&filter.description()))
+                    pluralize_noun_phrase(filter.describe().without_article())
                 );
             }
             let subject =
@@ -8219,16 +8488,14 @@ fn describe_block_exception_allowed(blockers: &ObjectFilter) -> Option<String> {
     if !abilities.is_empty() {
         let mut labels = Vec::new();
         for ability in &abilities {
-            let description = ObjectFilter::from(ironsmith_core::filter_model::ObjectFilterFields {
-                static_abilities: vec![*ability],
-                card_types: vec![CardType::Creature],
-                ..ironsmith_core::filter_model::ObjectFilterFields::from(ObjectFilter::default())
-            })
-            .description();
-            let label = strip_indefinite_article(description.trim())
-                .strip_prefix("creature with ")?
-                .to_string();
-            labels.push(label);
+            // The qualifier a filter names the ability by ("creatures with
+            // flying", "creatures with a morph ability").
+            let label = ironsmith_core::filter_model::describe_filter_static_ability(*ability)?;
+            labels.push(if *ability == crate::static_abilities::StaticAbilityId::Morph {
+                format!("a {label} ability")
+            } else {
+                label.to_string()
+            });
         }
         let labels = match labels.as_slice() {
             [only] => only.clone(),
@@ -8329,10 +8596,14 @@ pub(crate) fn describe_spell_targeting_source_filter(
         return Some("spells".to_string());
     }
 
-    let description = source_filter.description();
-    description
-        .strip_suffix(" spell")
-        .map(|description| format!("{description} spells"))
+    // "red spells", "creature spells": a phrase its spell head closes.
+    let phrase = source_filter.describe();
+    (phrase.head_noun() == Some(ironsmith_core::filter_model::FilterHeadNoun::Spell)
+        && phrase.indefinite_article().is_none()
+        && phrase.before_head().is_some_and(|lead| !lead.is_empty())
+        && phrase.after_head().is_some_and(str::is_empty))
+    .then(|| phrase.plural())
+    .flatten()
 }
 
 pub(crate) fn describe_hexproof_from_filter(filter: &ObjectFilter) -> String {
@@ -8359,7 +8630,6 @@ pub(crate) fn describe_hexproof_from_filter(filter: &ObjectFilter) -> String {
     let description = filter.description();
     let fragment = description
         .strip_suffix(" permanent")
-        .or_else(|| description.strip_suffix(" spell"))
         .or_else(|| description.strip_suffix(" source"))
         .unwrap_or(description.as_str());
     // A bare type noun reads as a class: "hexproof from planeswalkers".
@@ -8388,7 +8658,7 @@ pub(crate) fn all_magic_colors() -> crate::color::ColorSet {
 }
 
 pub(crate) fn describe_sacrifice_cost_object_condition(
-    tag: &crate::tag::TagKey,
+    _tag: &crate::tag::TagKey,
     filter: &ObjectFilter,
 ) -> Option<String> {
     if let Some(surface) = filter.additional_cost_object_surface() {
@@ -8433,7 +8703,7 @@ pub(crate) fn describe_sacrifice_cost_object_condition(
             (description, false)
         } else {
             (
-                strip_indefinite_article(&quality.description()).to_string(),
+                quality.describe().without_article().to_string(),
                 true,
             )
         };
@@ -8463,25 +8733,7 @@ pub(crate) fn describe_sacrifice_cost_object_condition(
         return Some(format!("{} was {description}", surface.description()));
     }
 
-    if !tag.as_str().starts_with("sacrifice_cost_") {
-        return None;
-    }
-    let colors = filter.colors?;
-    if colors.is_empty() || filter.card_types.len() != 1 {
-        return None;
-    }
-    let mut rest = filter.clone();
-    rest.colors = None;
-    rest.card_types.clear();
-    if rest != ObjectFilter::default() {
-        return None;
-    }
-
-    Some(format!(
-        "the sacrificed {} was {}",
-        describe_card_type_word_local(filter.card_types[0]),
-        describe_token_color_words(colors, false)
-    ))
+    None
 }
 
 pub(crate) fn describe_comparison(cmp: &Comparison) -> String {
@@ -8534,9 +8786,6 @@ pub(crate) fn describe_basic_land_type_scope(filter: &ObjectFilter) -> String {
     if let Some(rest) = lands.strip_prefix("land ") {
         return format!("lands {rest}");
     }
-    if let Some(rest) = lands.strip_prefix("a land ") {
-        return format!("lands {rest}");
-    }
     lands
 }
 
@@ -8562,8 +8811,7 @@ pub(crate) fn describe_colors_that_sacrificed_object_was(filter: &ObjectFilter) 
     }
     if !filter.tagged_constraints.iter().any(|constraint| {
         constraint.relation == TaggedOpbjectRelation::IsTaggedObject
-            && (constraint.tag.as_str().starts_with("sacrificed_")
-                || constraint.tag.as_str().starts_with("sacrifice_cost_"))
+            && constraint.tag.kind().is_result_of(crate::tag::TagRole::Sacrificed)
     }) {
         return None;
     }
@@ -8674,7 +8922,7 @@ fn describe_prior_effect_result_surface_inner(
         let mut filter = surface.filter.clone();
         filter.zone = None;
         filter.set_prior_effect_action_surface(None);
-        let base = strip_leading_article(&filter.description())
+        let base = filter.describe().without_article()
             .trim()
             .to_string();
         let plural = surface.required_count.is_some()
@@ -8711,7 +8959,7 @@ fn describe_prior_effect_result_surface_inner(
             filter.zone = None;
             filter.set_prior_effect_action_surface(None);
             let object =
-                pluralize_relative_object_phrase(strip_leading_article(&filter.description()));
+                pluralize_relative_object_phrase(filter.describe().without_article());
             let action = if surface.put_into_exile_surface {
                 "put into exile".to_string()
             } else {
@@ -8736,7 +8984,7 @@ fn describe_prior_effect_result_surface_inner(
             let object = if bare == ObjectFilter::default() {
                 "cards".to_string()
             } else {
-                pluralize_relative_object_phrase(strip_leading_article(&filter.description()))
+                pluralize_relative_object_phrase(filter.describe().without_article())
             };
             let count =
                 small_number_word(required_count).unwrap_or_else(|| required_count.to_string());
@@ -8766,7 +9014,7 @@ fn describe_prior_effect_result_surface_inner(
             let mut filter = surface.filter.clone();
             filter.zone = None;
             filter.set_prior_effect_action_surface(None);
-            let base = strip_leading_article(&filter.description()).trim().to_string();
+            let base = filter.describe().without_article().trim().to_string();
             return format!(
                 "{actor} {auxiliary} {} {} this way",
                 describe_prior_result_active_action(surface.action),
@@ -8884,7 +9132,7 @@ fn describe_prior_effect_result_surface_inner(
     {
         "spell".to_string()
     } else {
-        strip_leading_article(&filter.description())
+        filter.describe().without_article()
             .trim()
             .to_string()
     };
@@ -8962,16 +9210,6 @@ fn describe_prior_effect_result_surface_inner(
             "is"
         };
         return format!("{object} {verb} put into exile this way");
-    }
-    // "If an ability of an artifact, creature, or planeswalker is countered
-    // this way" (Tishana's Tidebinder): an ability's source-type gate.
-    if surface.action == crate::effect::PriorEffectAction::Countered
-        && surface.quantifier == crate::effect::PriorEffectResultQuantifier::One
-        && let Some(source) = object
-            .strip_prefix("an ability from ")
-            .and_then(|rest| rest.strip_suffix(" source"))
-    {
-        return format!("an ability of {source} is countered this way");
     }
     let copula = match (
         surface.action,
@@ -9065,33 +9303,58 @@ pub(crate) fn describe_effect_predicate(predicate: &EffectPredicate) -> String {
     }
 }
 
-pub(crate) fn tag_action_from_name(tag: &str) -> Option<&'static str> {
+/// "each creature they control attacks that player": what a must-attack
+/// requirement demands, before the "if able" that closes it.
+pub(crate) fn describe_must_attack_player_requirement(
+    attackers: &ObjectFilter,
+    player: &PlayerFilter,
+) -> String {
+    // A requirement over a live filter binds every matching creature
+    // ("each creature they control attacks ...", The Brothers' War),
+    // not one creature.
+    let subject = restriction_backref_subject(attackers).unwrap_or_else(|| {
+        let description = attackers.description();
+        if attackers.tagged_constraints.is_empty()
+            && !attackers.source
+            && attackers.controller.is_some()
+        {
+            format!("each {}", strip_indefinite_article(&description))
+        } else {
+            description
+        }
+    });
+    format!("{subject} attacks {}", describe_player_filter(player))
+}
+
+pub(crate) fn tag_action_from_name(tag: &TagKey) -> Option<&'static str> {
+    use crate::tag::TagRole;
+    let kind = tag.kind();
     // The completed original action of a sacrifice cost.
-    if tag.starts_with("__original_sacrifice_cost_") {
+    if kind.is_original_of(TagRole::SacrificeCost) {
         return Some("sacrificed");
     }
-    let base = tag.split('_').next().unwrap_or(tag);
-    match base {
-        "sacrifice" => Some("sacrificed"),
-        "sacrificed" => Some("sacrificed"),
-        "destroyed" => Some("destroyed"),
-        "damaged" => Some("dealt damage"),
-        "counters" => Some("that had counters put on them"),
-        "exiled" => Some("exiled"),
-        "discarded" => Some("discarded"),
-        "revealed" => Some("revealed"),
-        "returned" => Some("returned"),
-        "countered" => Some("countered"),
-        "died" => Some("died"),
-        "milled" => Some("milled"),
-        "goaded" => Some("goaded"),
-        "phased" => Some("that phased out"),
-        "prevented" => Some("prevented"),
-        "shuffled" => Some("shuffled"),
-        "tapped" => Some("tapped"),
-        "moved" => Some("put"),
-        _ => None,
-    }
+    [
+        (TagRole::Sacrifice, "sacrificed"),
+        (TagRole::Sacrificed, "sacrificed"),
+        (TagRole::Destroyed, "destroyed"),
+        (TagRole::Damaged, "dealt damage"),
+        (TagRole::Counters, "that had counters put on them"),
+        (TagRole::Exiled, "exiled"),
+        (TagRole::Discarded, "discarded"),
+        (TagRole::Revealed, "revealed"),
+        (TagRole::Returned, "returned"),
+        (TagRole::Countered, "countered"),
+        (TagRole::Died, "died"),
+        (TagRole::Milled, "milled"),
+        (TagRole::Goaded, "goaded"),
+        (TagRole::Phased, "that phased out"),
+        (TagRole::Prevented, "prevented"),
+        (TagRole::Shuffled, "shuffled"),
+        (TagRole::Tapped, "tapped"),
+        (TagRole::Moved, "put"),
+    ]
+    .into_iter()
+    .find_map(|(role, action)| kind.is_named(role).then_some(action))
 }
 
 pub(crate) fn this_way_action_from_tag(tag: &TagKey) -> Option<&'static str> {
@@ -9100,7 +9363,7 @@ pub(crate) fn this_way_action_from_tag(tag: &TagKey) -> Option<&'static str> {
     {
         return Some("revealed");
     }
-    if let Some(action) = tag_action_from_name(tag.as_str()) {
+    if let Some(action) = tag_action_from_name(tag) {
         return Some(action);
     }
     for (helper_action, rendered) in [
@@ -9158,8 +9421,7 @@ pub(crate) fn describe_permanent_card_filter_surface(filter: &ObjectFilter) -> O
         with_indefinite_article(&format!("{subtype_text} permanent card"))
     };
     if let Some(mana_value) = mana_value {
-        let comparison = describe_filter_comparison_clause(&mana_value);
-        let comparison = comparison.strip_prefix("is ").unwrap_or(&comparison);
+        let comparison = describe_filter_comparison_tail(&mana_value);
         description.push_str(&format!(" with mana value {comparison}"));
     }
     Some(description)
@@ -9167,10 +9429,7 @@ pub(crate) fn describe_permanent_card_filter_surface(filter: &ObjectFilter) -> O
 
 pub(crate) fn describe_player_tagged_object_text(tag: &TagKey, filter: &ObjectFilter) -> String {
     let action = this_way_action_from_tag(tag);
-    let card_context = tag.as_str().starts_with("discarded_")
-        || tag.as_str().starts_with("exiled_")
-        || tag.as_str().starts_with("revealed_")
-        || matches!(action, Some("revealed" | "milled" | "discarded"))
+    let card_context = matches!(action, Some("revealed" | "milled" | "discarded"))
         // A type exclusion such as "noncreature card" is broader than a
         // noncreature permanent. Preserve that card-set surface when the
         // remembered result is in exile.
@@ -9195,11 +9454,11 @@ pub(crate) fn describe_player_tagged_object_text(tag: &TagKey, filter: &ObjectFi
             .collect::<Vec<_>>();
         let type_phrase = join_with_or(&words);
         let described_type = with_indefinite_article(&type_phrase);
-        let desc = filter.description();
-        let bare_desc = strip_leading_article(&desc);
+        let desc = filter.describe();
+        let bare_desc = desc.without_article();
         let bare_type = strip_leading_article(&described_type);
         if let Some(rest) = bare_desc.strip_prefix(bare_type) {
-            if rest.starts_with(" card") {
+            if filter.has_explicit_card_noun() {
                 return format!("{described_type}{rest}");
             }
             return format!("{described_type} card{rest}");
@@ -9369,7 +9628,7 @@ pub(crate) fn describe_player_relative_condition(condition: &Condition) -> Optio
             {
                 return None;
             }
-            let action = tag_action_from_name(tag.as_str())?;
+            let action = tag_action_from_name(tag)?;
             // "Each player who discarded a card with the greatest mana value
             // among cards discarded this way" (Scythe Specter): the maximum is
             // taken over the same tagged set the player's own card belongs to.
@@ -9393,7 +9652,7 @@ pub(crate) fn describe_player_relative_condition(condition: &Condition) -> Optio
             if *player != PlayerFilter::IteratedPlayer {
                 return None;
             }
-            let action = tag_action_from_name(tag.as_str())?;
+            let action = tag_action_from_name(tag)?;
             Some(format!("{action} it this way"))
         }
         Condition::SourceIsInZone(zone) => Some(match zone {
@@ -9436,12 +9695,6 @@ pub(crate) fn describe_spell_cast_condition_object(filter: &ObjectFilter) -> Str
     }
     if described == "card in your hand" || described == "spell in your hand" {
         return "a spell from your hand".to_string();
-    }
-    if let Some(base) = described.strip_suffix(" card in your hand") {
-        return with_indefinite_article(&format!("{base} spell from your hand"));
-    }
-    if let Some(base) = described.strip_suffix(" spell in your hand") {
-        return with_indefinite_article(&format!("{base} spell from your hand"));
     }
     with_indefinite_article(&described)
 }
@@ -9625,15 +9878,6 @@ pub(crate) fn pluralize_relative_object_phrase(phrase: &str) -> String {
             pluralize_noun_phrase(head.trim()),
             tail.trim()
         )
-    } else if let Some((head, tail)) = phrase.split_once(" created ") {
-        // `created ...` is a postpositive provenance qualifier. The selected
-        // object's noun is on its left; pluralizing the terminal word would
-        // produce the synthetic verb "createds".
-        format!(
-            "{} created {}",
-            pluralize_noun_phrase(head.trim()),
-            tail.trim()
-        )
     } else if let Some((head, tail)) = phrase.split_once(" of the chosen ") {
         // A chosen-characteristic qualifier is postpositive ("land of the
         // chosen land type" -> "lands of the chosen land type").
@@ -9647,9 +9891,6 @@ pub(crate) fn pluralize_relative_object_phrase(phrase: &str) -> String {
     } else {
         pluralize_noun_phrase(phrase)
     };
-    if let Some(rest) = plural.strip_prefix("another ") {
-        plural = format!("other {rest}");
-    }
     for (singular, plural_noun) in [
         ("artifact", "artifacts"),
         ("battle", "battles"),
@@ -9730,9 +9971,20 @@ pub(crate) fn describe_prevent_all_damage_source_would_deal(
         }
         let mut display = filter.clone();
         display.zone = None;
-        let description = display.description();
-        let description = strip_leading_article(&description).trim();
-        let description = description.strip_suffix(" permanent").unwrap_or(description);
+        let phrase = display.describe();
+        let description = strip_leading_article(phrase.text()).trim();
+        // "black sources": a closing generic "permanent" head gives way to
+        // the "sources" noun.
+        let description = match phrase.before_head_without_article() {
+            Some(adjectives)
+                if phrase.generic_head() == Some(ironsmith_core::filter_model::FilterHeadNoun::Permanent)
+                    && phrase.after_head().is_some_and(str::is_empty)
+                    && !adjectives.is_empty() =>
+            {
+                adjectives.trim_end()
+            }
+            _ => description,
+        };
         if filter.card_types.is_empty() && filter.subtypes.is_empty() {
             format!("{description} sources")
         } else {
@@ -9807,6 +10059,8 @@ fn describe_borrowed_keyword_variant_grant(
         )
     };
     Some(format!(
-        "{recipients} gain {keyword} until end of turn if {condition}"
+        "{}gain {keyword}{} if {condition}",
+        continuous_subject_lead(effect, &recipients),
+        continuous_inline_duration(effect, "until end of turn")
     ))
 }

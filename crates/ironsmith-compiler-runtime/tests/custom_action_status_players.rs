@@ -62,7 +62,7 @@ fn bounty_granted_death_trigger_is_owned_by_the_marked_permanent_and_counter_gat
         let mut queue=TriggerQueue::new();
         drain_pending_trigger_events_with_dm(&mut game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();
         put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();
-        while !game.stack.is_empty() {resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();}
+        while !game.stack.is_empty() {resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();}
         assert_eq!(game.player(A).unwrap().hand.len(),usize::from(keep_counter));
         assert_eq!(game.player(B).unwrap().hand.len(),0,"opponents are relative to the marked permanent's controller");
         assert_eq!(game.player(PlayerId(2)).unwrap().hand.len(),usize::from(keep_counter));
@@ -193,7 +193,7 @@ fn actual_upgrade_curse_keeps_enchanted_performer_and_source_controller_distinct
    ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game,&mut queue,&mut dm).unwrap();
    ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut dm).unwrap();
    assert_eq!(game.stack.len(),1);
-   ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+   ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
    assert_eq!(game.object(recipient).unwrap().counters.values().sum::<u32>(),expected.min(3));
    assert!(game.object(enemy).unwrap().counters.is_empty());
   }

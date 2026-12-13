@@ -314,7 +314,7 @@ fn controller_action_phrase(effect: &Effect) -> Option<ControllerActionPhrase> {
     };
     if imperative {
         let rendered = lowercase_first(describe_effect(effect).trim_end_matches('.'));
-        let rendered = rendered.strip_prefix("you ").unwrap_or(&rendered);
+        let rendered = rendered.as_str();
         return Some(ControllerActionPhrase::Imperative(
             normalize_you_verb_phrase(rendered),
         ));

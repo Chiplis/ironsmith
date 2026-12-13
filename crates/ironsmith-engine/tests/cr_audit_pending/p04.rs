@@ -834,7 +834,7 @@ fn cr_310_12b_siege_defeat_exiles_it_and_casts_the_back_face_free() {
     );
     assert_eq!(game.stack[0].controller, A);
     let mut dm = ironsmith::decision::SelectFirstDecisionMaker;
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     assert_eq!(
         game.stack.len(),
         1,

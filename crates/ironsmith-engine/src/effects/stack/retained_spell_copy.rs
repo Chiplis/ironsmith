@@ -10,6 +10,10 @@ use crate::game_state::{GameState, RetainedSpellChoices};
 use crate::zone::Zone;
 pub use ironsmith_core::{PutRetainedSpellCopyOntoStackEffect, RetainSpellChoicesEffect};
 
+crate::effect_defaults!(RetainSpellChoicesEffect => RetainSpellChoicesEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for RetainSpellChoicesEffect {
     fn execute(
         &self,
@@ -41,6 +45,10 @@ impl EffectExecutor for RetainSpellChoicesEffect {
         Ok(EffectOutcome::count(retained))
     }
 }
+
+crate::effect_defaults!(PutRetainedSpellCopyOntoStackEffect => PutRetainedSpellCopyOntoStackEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
 
 impl EffectExecutor for PutRetainedSpellCopyOntoStackEffect {
     fn execute(

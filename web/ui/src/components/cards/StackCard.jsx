@@ -1,5 +1,6 @@
 import useUiText from "@/i18n/useUiText";
 import usePriorityHoverPause from "@/hooks/usePriorityHoverPause";
+import { knownFaceDownNames } from "@/lib/look-pile";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useGame } from "@/context/GameContext";
 import { useCastObjectHovered, useCastTargeting } from "@/context/DragContext";
@@ -127,14 +128,16 @@ export default function StackCard({
     // Anchor to the stack, not to this tile: the frame then holds one position
     // for every entry, and sits flush against the stack so the pointer can
     // reach it. Falling back to the tile keeps standalone usages working.
-    // The card pile's cards are full-size frames already.
-    if (variant === "frame") return;
+    // A desktop frame shows the spell's public characteristics. A player
+    // allowed to inspect its physical face also needs the private preview.
+    if (variant === "frame" && (entry.ability_kind
+      || !knownFaceDownNames(state, "stack").has(String(entry.inspect_object_id ?? entry.id)))) return;
     const anchor = event.currentTarget.closest("[data-stack-preview-anchor]") || event.currentTarget;
     // Previewed by *this entry's* id, not the card's. That is what the frame
     // matches to highlight the one ability that is on the stack, and it is
     // what a click would have set -- so a click has nothing left to change.
     showAnchoredCardPreview(previewObjectId, anchor, { placement: "stack" });
-  }, [canPreview, entry, hoverCard, inspectObjectId, previewObjectId, setHoverLinkedObjects, showAnchoredCardPreview, variant]);
+  }, [canPreview, entry, hoverCard, inspectObjectId, previewObjectId, setHoverLinkedObjects, showAnchoredCardPreview, state, variant]);
   const handleHoverLeave = useCallback(() => {
     clearHover();
     // Not a dismissal: the pointer may be on its way into the frame, which

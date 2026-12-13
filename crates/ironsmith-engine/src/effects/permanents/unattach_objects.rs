@@ -11,11 +11,31 @@ use crate::target::ChooseSpec;
 
 pub use ironsmith_core::UnattachObjectsEffect;
 
-impl EffectExecutor for UnattachObjectsEffect {
+crate::effect_defaults!(UnattachObjectsEffect => UnattachObjectsEffect;
+    EffectStructure, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for UnattachObjectsEffect {
+    fn decision_related_object_specs(&self) -> Vec<ChooseSpec> {
+        vec![self.objects.clone()]
+    }
+}
+
+impl crate::effects::CostCapability for UnattachObjectsEffect {
     fn cost_choice_bindings(&self) -> crate::effects::CostChoiceBindings {
         crate::effects::CostChoiceBindings::from_spec(&self.objects)
     }
 
+    fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
+        Some(self)
+    }
+
+    fn cost_description(&self) -> Option<String> {
+        Some("Unattach the chosen object".to_string())
+    }
+}
+
+impl EffectExecutor for UnattachObjectsEffect {
     fn execute(
         &self,
         game: &mut GameState,
@@ -29,18 +49,6 @@ impl EffectExecutor for UnattachObjectsEffect {
             }
         }
         Ok(EffectOutcome::count(count))
-    }
-
-    fn decision_related_object_specs(&self) -> Vec<ChooseSpec> {
-        vec![self.objects.clone()]
-    }
-
-    fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
-        Some(self)
-    }
-
-    fn cost_description(&self) -> Option<String> {
-        Some("Unattach the chosen object".to_string())
     }
 }
 

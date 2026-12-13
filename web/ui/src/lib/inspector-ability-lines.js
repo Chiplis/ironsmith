@@ -53,7 +53,7 @@ export function lineAbilityMatchScore(lineText, needleText) {
   return 0;
 }
 
-function actionAbilityText(action) {
+export function actionAbilityText(action) {
   const explicit = String(
     action?.ability_text
     || action?.effect_text

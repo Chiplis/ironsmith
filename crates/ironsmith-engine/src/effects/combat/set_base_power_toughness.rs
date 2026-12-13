@@ -10,9 +10,45 @@ use crate::game_state::GameState;
 use crate::target::ChooseSpec;
 pub use ironsmith_core::SetBasePowerToughnessEffect;
 
+crate::effect_defaults!(SetBasePowerToughnessEffect => SetBasePowerToughnessEffect;
+    EffectStructure, CostCapability, ManaProductionCapability, EffectForecast
+);
+
 /// Effect that sets a creature's base power and toughness.
 ///
 /// Creates a continuous effect in layer 7b ("setting" sublayer).
+impl crate::effects::TargetingCapability for SetBasePowerToughnessEffect {
+    fn scalar_target_resolution_specs(&self) -> Vec<ChooseSpec> {
+        self.target.is_target().then(|| self.target.clone()).into_iter().collect()
+    }
+
+    fn supports_additional_target_role(&self, spec: &ChooseSpec) -> bool { self.target == *spec }
+
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        Some(&self.target)
+    }
+
+    fn target_description(&self) -> &'static str {
+        "creature"
+    }
+}
+
+impl crate::effects::PreparedActionCapability for SetBasePowerToughnessEffect {
+    fn supports_simultaneous_player_action(&self) -> bool { true }
+
+    fn prepare_simultaneous_player_action(
+        &self, game: &GameState, ctx: &mut ExecutionContext,
+    ) -> Result<Box<dyn crate::effects::SimultaneousEffectProposal>, ExecutionError> {
+        // Freeze each scalar recipient's own contextual quantities before any
+        // sibling continuous original can change those characteristics.
+        let values = ResolvedPowerToughness::resolve(game, ctx, &self.power, &self.toughness)?;
+        let mut apply = values.setting(EffectTarget::AllPermanents, self.duration.clone());
+        apply.target_spec = Some(self.target.clone());
+        apply.require_creature_target = true;
+        apply.prepare_simultaneous_player_action(game, ctx)
+    }
+}
+
 impl EffectExecutor for SetBasePowerToughnessEffect {
     fn execute(
         &self,
@@ -43,33 +79,5 @@ impl EffectExecutor for SetBasePowerToughnessEffect {
         // this assignment and would order it incorrectly against copy effects.
         let apply = values.setting(EffectTarget::Specific(target_id), self.duration.clone());
         execute_effect(game, &Effect::new(apply), ctx)
-    }
-
-    fn scalar_target_resolution_specs(&self) -> Vec<ChooseSpec> {
-        self.target.is_target().then(|| self.target.clone()).into_iter().collect()
-    }
-
-    fn supports_simultaneous_player_action(&self) -> bool { true }
-
-    fn prepare_simultaneous_player_action(
-        &self, game: &GameState, ctx: &mut ExecutionContext,
-    ) -> Result<Box<dyn crate::effects::SimultaneousEffectProposal>, ExecutionError> {
-        // Freeze each scalar recipient's own contextual quantities before any
-        // sibling continuous original can change those characteristics.
-        let values = ResolvedPowerToughness::resolve(game, ctx, &self.power, &self.toughness)?;
-        let mut apply = values.setting(EffectTarget::AllPermanents, self.duration.clone());
-        apply.target_spec = Some(self.target.clone());
-        apply.require_creature_target = true;
-        apply.prepare_simultaneous_player_action(game, ctx)
-    }
-
-    fn supports_additional_target_role(&self, spec: &ChooseSpec) -> bool { self.target == *spec }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.target)
-    }
-
-    fn target_description(&self) -> &'static str {
-        "creature"
     }
 }

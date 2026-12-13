@@ -114,7 +114,7 @@ fn resolve_named_spell(
     let source = game.create_object_from_definition(definition, controller, Zone::Stack);
     game.push_to_stack(StackEntry::new(source, controller).with_targets(targets));
     crate::game_loop::resolve_stack_entry_with(game, decisions)
-        .unwrap_or_else(|error| panic!("{} should resolve: {error}", definition.name()));
+        .unwrap_or_else(|error| panic!("{} should resolve: {error}", definition.name())).expect_complete();
 }
 
 #[test]

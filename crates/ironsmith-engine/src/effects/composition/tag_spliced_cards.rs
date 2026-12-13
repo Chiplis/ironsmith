@@ -8,6 +8,10 @@ use crate::game_state::GameState;
 use crate::snapshot::ObjectSnapshot;
 pub use ironsmith_core::TagSplicedCardsEffect;
 
+crate::effect_defaults!(TagSplicedCardsEffect => TagSplicedCardsEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for TagSplicedCardsEffect {
     fn execute(
         &self,

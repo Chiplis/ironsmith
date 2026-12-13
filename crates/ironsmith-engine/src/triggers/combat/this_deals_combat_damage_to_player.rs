@@ -57,17 +57,11 @@ impl TriggerMatcher for ThisDealsCombatDamageToPlayerTrigger {
     }
 
     fn display(&self) -> String {
-        let source = self
-            .source_surface
-            .as_ref()
-            .map(SourceReferenceSurface::display_text)
-            .unwrap_or_else(|| "this creature".to_string());
-        let player = match &self.player {
-            PlayerFilter::Any => "a player".to_string(),
-            PlayerFilter::Opponent => "an opponent".to_string(),
-            _ => self.player.description(),
-        };
-        format!("Whenever {source} deals combat damage to {player}")
+        self.reading().text()
+    }
+
+    fn clause_reading(&self) -> Option<crate::triggers::TriggerClauseReading> {
+        Some(self.reading())
     }
 
     fn event_value_amount(&self, event: &TriggerEvent, ctx: &TriggerContext) -> Option<i32> {
@@ -79,6 +73,24 @@ impl TriggerMatcher for ThisDealsCombatDamageToPlayerTrigger {
             && e.source == ctx.source_id
             && self.player.matches_player(damaged_player, &ctx.filter_ctx))
         .then_some(e.amount as i32)
+    }
+}
+
+impl ThisDealsCombatDamageToPlayerTrigger {
+    /// "Whenever <this creature> deals combat damage to <player>".
+    fn reading(&self) -> crate::triggers::TriggerClauseReading {
+        let source = self
+            .source_surface
+            .as_ref()
+            .map(SourceReferenceSurface::display_text)
+            .unwrap_or_else(|| "this creature".to_string());
+        let player = match &self.player {
+            PlayerFilter::Any => "a player".to_string(),
+            PlayerFilter::Opponent => "an opponent".to_string(),
+            _ => self.player.description(),
+        };
+        crate::triggers::TriggerClauseReading::whenever(crate::triggers::TriggerEventKind::DealsCombatDamage, source, "deals combat damage to")
+            .with_object(player)
     }
 }
 

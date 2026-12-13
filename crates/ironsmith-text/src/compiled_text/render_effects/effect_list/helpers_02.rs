@@ -307,7 +307,7 @@ pub(crate) fn consult_reveal_put_battlefield_then_shuffle_effects(
         return None;
     }
 
-    Some(strip_leading_article(&consult.filter.description()).to_string())
+    Some(consult.filter.describe().without_article().to_string())
 }
 
 /// Render the exact reveal-until / matched-card-to-battlefield / shuffle
@@ -621,7 +621,7 @@ pub(crate) fn consult_reveal_put_battlefield_then_bottom_selection(
         for_each.effects.as_slice()
     };
     let consult = effects[0].downcast_ref::<crate::effects::ConsultTopOfLibraryEffect>()?;
-    Some(strip_leading_article(&consult.filter.description()).to_string())
+    Some(consult.filter.describe().without_article().to_string())
 }
 
 pub(crate) fn tagged_exile_any_number_target_creatures(effect: &Effect) -> Option<&str> {
@@ -931,12 +931,7 @@ pub(crate) fn render_consult_reveal_move_matches_then_bottom(effects: &[Effect])
         capitalize_first(describe_effect(consult_effect).trim().trim_end_matches('.'));
     let move_text = capitalize_first(describe_effect(move_effect).trim().trim_end_matches('.'));
     let rendered_bottom = describe_effect(bottom_effect);
-    let bottom_text = rendered_bottom
-        .trim()
-        .trim_end_matches('.')
-        .strip_prefix("Put the rest of the revealed cards")
-        .map(|suffix| format!("put the rest{suffix}"))
-        .unwrap_or_else(|| lowercase_first(rendered_bottom.trim().trim_end_matches('.')));
+    let bottom_text = lowercase_first(rendered_bottom.trim().trim_end_matches('.'));
 
     Some(cleanup_decompiled_text(&format!(
         "{consult_text}. {move_text}, then {bottom_text}"
@@ -1132,7 +1127,7 @@ pub(crate) fn render_consult_reveal_put_battlefield_rest_graveyard(
                 .trim()
                 .trim_end_matches('.')
                 .to_string();
-            if rendered.is_empty() || rendered.contains(". ") {
+            if rendered.is_empty() {
                 return None;
             }
             rendered_followups.push(lowercase_first(&rendered));
@@ -1577,8 +1572,8 @@ pub(crate) fn render_per_player_target_shuffle_consult_cast(effects: &[&Effect])
     let mut permanent = target_filter.clone();
     permanent.target_set_different_controllers = false;
     permanent.target_controller_fixed_on_announcement = false;
-    let permanent = strip_indefinite_article(&permanent.description()).to_string();
-    if permanent.trim().is_empty() || permanent.contains(" control") {
+    let permanent = permanent.describe().without_article().to_string();
+    if permanent.trim().is_empty() {
         return None;
     }
     Some(format!(
@@ -2354,7 +2349,7 @@ fn exiled_collection_filter_text(
         !(constraint.tag == *exiled_tag
             && constraint.relation == crate::target::TaggedOpbjectRelation::IsTaggedObject)
     });
-    let mut text = strip_leading_article(&visible.description()).to_string();
+    let mut text = visible.describe().without_article().to_string();
     if visible.excluded_card_types.len() > 1 {
         let flat = visible
             .excluded_card_types
@@ -2370,7 +2365,7 @@ fn exiled_collection_filter_text(
             .join(", ");
         text = text.replacen(&flat, &punctuated, 1);
     }
-    if !text.contains("permanent") && !text.contains("card") {
+    if !text.contains("card") {
         text.push_str(" card");
     }
     Some(text)
@@ -2941,12 +2936,7 @@ pub(crate) fn describe_single_search_selection_with_cards(
         return format!("a card named {name}");
     }
     let filter_text = display_filter.description();
-    let mut card_desc = filter_text
-        .split(" in ")
-        .next()
-        .unwrap_or(filter_text.as_str())
-        .trim()
-        .to_string();
+    let mut card_desc = filter_text.trim().to_string();
     for owner_prefix in [
         "target player's ",
         "that player's ",
@@ -2960,14 +2950,7 @@ pub(crate) fn describe_single_search_selection_with_cards(
         }
     }
     card_desc = strip_leading_article(&card_desc).to_string();
-    if let Some(name) = card_desc.strip_prefix("named ") {
-        card_desc = format!("card named {name}");
-    } else if let Some(rest) = card_desc.strip_prefix("card ") {
-        card_desc = format!("{rest} card");
-    }
-    if !card_desc.contains(" card") {
-        card_desc = format!("{card_desc} card");
-    }
+    card_desc = format!("{card_desc} card");
     with_indefinite_article(&card_desc)
 }
 
@@ -3427,20 +3410,11 @@ pub(crate) fn describe_look_choose_reveal_to_hand_rest_bottom(
     }
     filter_text = normalize_looked_card_filter_description(&filter, &filter_text);
     if !filter_text.contains("card") {
-        if let Some((head, tail)) = filter_text.split_once(" with ") {
-            let noun = if choose.count.max == Some(1) {
-                "card"
-            } else {
-                "cards"
-            };
-            filter_text = format!("{head} {noun} with {tail}");
+        filter_text.push_str(if choose.count.max == Some(1) {
+            " card"
         } else {
-            filter_text.push_str(if choose.count.max == Some(1) {
-                " card"
-            } else {
-                " cards"
-            });
-        }
+            " cards"
+        });
     }
     let selection = if unfiltered_looked_cards {
         match (choose.count.min, choose.count.max) {
@@ -3469,11 +3443,7 @@ pub(crate) fn describe_look_choose_reveal_to_hand_rest_bottom(
         };
         // A multi-card selection names its noun in the plural ("any number
         // of Rat cards").
-        let filter_text = if filter_text.contains("cards") {
-            filter_text
-        } else {
-            pluralize_noun_phrase(&filter_text)
-        };
+        let filter_text = pluralize_noun_phrase(&filter_text);
         format!("{count_text} {filter_text}")
     };
     let hand_pronoun = if choose.count.max == Some(1) {
@@ -3710,8 +3680,9 @@ pub(crate) fn describe_look_may_exile_from_among_rest_bottom_cast(
     };
     let explicit_up_to_surface = choose
         .tag
-        .as_str()
-        .starts_with("__sentence_helper_exiled_up_to_");
+        .kind()
+        .helper_detail(crate::tag::TagRole::ExiledUpTo)
+        .is_some();
     let exile_action = if explicit_up_to_surface {
         "Exile up to one"
     } else if choose.count.min == 0 {
@@ -3778,9 +3749,7 @@ pub(crate) fn describe_look_may_move_one_rest_bottom(
     let mut filter = filter.clone();
     filter.zone = None;
     let mut selection = filter.description();
-    if !selection.contains("card") {
-        selection.push_str(" card");
-    }
+    selection.push_str(" card");
     let selection = if count.min == 0 {
         format!("up to one {selection}")
     } else {
@@ -3862,25 +3831,13 @@ pub(crate) fn describe_moved_card_selection_from_looked(
     let mut base_filter = filter.clone();
     base_filter.zone = None;
     let filter_text = base_filter.description();
-    let mut card_desc = filter_text
-        .split(" in ")
-        .next()
-        .unwrap_or(filter_text.as_str())
-        .trim()
-        .to_string();
+    let mut card_desc = filter_text.trim().to_string();
     card_desc = normalize_looked_card_filter_description(&base_filter, &card_desc);
-    if !card_desc.contains(" card") {
-        let plural = count.max != Some(1);
-        let (head, tail) = card_desc
-            .split_once(" with ")
-            .map(|(head, tail)| (head.to_string(), format!(" with {tail}")))
-            .unwrap_or_else(|| (card_desc.clone(), String::new()));
-        let mut head = head;
-        if plural {
-            head = singularize_simple_noun_phrase(&head);
-        }
-        card_desc = format!("{head} card{tail}");
+    let mut head = card_desc.clone();
+    if count.max != Some(1) {
+        head = singularize_simple_noun_phrase(&head);
     }
+    card_desc = format!("{head} card");
     if count.max == Some(1) {
         card_desc
     } else {
@@ -3893,14 +3850,8 @@ pub(crate) fn singularize_simple_noun_phrase(phrase: &str) -> String {
     let Some(last) = words.pop() else {
         return phrase.to_string();
     };
-    let singular = if let Some(stem) = last.strip_suffix("ies") {
-        format!("{stem}y")
-    } else if let Some(stem) = last.strip_suffix('s') {
-        if last.ends_with("ss") {
-            last.to_string()
-        } else {
-            stem.to_string()
-        }
+    let singular = if let Some(stem) = last.strip_suffix('s') {
+        stem.to_string()
     } else {
         last.to_string()
     };

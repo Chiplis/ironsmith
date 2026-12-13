@@ -127,7 +127,7 @@ fn feral_encounter_preserves_the_looked_card_permission_and_delayed_damage_targe
     game.push_to_stack(StackEntry::new(spell, alice));
     let mut decisions = FeralEncounterDecisions::default();
     crate::game_loop::resolve_stack_entry_with(&mut game, &mut decisions)
-        .expect("Feral Encounter should resolve");
+        .expect("Feral Encounter should resolve").expect_complete();
 
     assert_eq!(zone_by_stable_id(&game, chosen_stable), Some(Zone::Exile));
     assert_eq!(
@@ -187,7 +187,7 @@ fn feral_encounter_preserves_the_looked_card_permission_and_delayed_damage_targe
     )
     .expect("the exiled creature cast should complete");
     crate::game_loop::resolve_stack_entry_with(&mut game, &mut decisions)
-        .expect("the exiled creature should resolve");
+        .expect("the exiled creature should resolve").expect_complete();
     assert_eq!(
         zone_by_stable_id(&game, chosen_stable),
         Some(Zone::Battlefield)
@@ -274,7 +274,7 @@ fn feral_encounter_preserves_the_looked_card_permission_and_delayed_damage_targe
     );
 
     crate::game_loop::resolve_stack_entry_with(&mut game, &mut decisions)
-        .expect("Feral Encounter's delayed trigger should resolve");
+        .expect("Feral Encounter's delayed trigger should resolve").expect_complete();
     assert_eq!(game.damage_on(damage_target), 4);
     assert_eq!(game.damage_on(own_decoy), 0);
     assert_eq!(game.damage_on(enemy_source_decoy), 0);
@@ -320,7 +320,7 @@ fn resolve_selective_adaptation(
     let spell = game.create_object_from_definition(&definition, controller, Zone::Stack);
     game.push_to_stack(StackEntry::new(spell, controller));
     crate::game_loop::resolve_stack_entry_with(game, decisions)
-        .expect("Selective Adaptation should resolve");
+        .expect("Selective Adaptation should resolve").expect_complete();
 }
 
 #[test]

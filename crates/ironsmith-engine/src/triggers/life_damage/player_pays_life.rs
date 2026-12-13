@@ -23,6 +23,10 @@ impl TriggerMatcher for PlayerPaysLifeTrigger {
     fn event_value_amount(&self, event: &TriggerEvent, _: &TriggerContext) -> Option<i32> {
         i32::try_from(event.downcast::<LifePaidEvent>()?.amount).ok()
     }
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         format!(
             "Whenever {} {} life",

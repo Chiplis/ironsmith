@@ -228,7 +228,7 @@ fn cast(game: &mut GameState, definition: &CardDefinition, choices: &mut Choices
     spell
 }
 fn resolve_one(game: &mut GameState, dm: &mut Choices) {
-    resolve_stack_entry_with(game, dm).unwrap();
+    resolve_stack_entry_with(game, dm).unwrap().expect_complete();
     // Native resolution leaves entry and spell-copy events pending until the
     // next priority window. Preserve them so full-card triggers really run.
     put_triggers_on_stack_with_dm(game, &mut TriggerQueue::new(), dm).unwrap();

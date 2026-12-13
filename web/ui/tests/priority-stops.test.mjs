@@ -290,11 +290,13 @@ test('seat stops override defaults independently and persist every mode', async 
   const storage = { getItem: () => saved ?? null, setItem: (_, value) => { saved = value; } };
   const controller = createPriorityStops({ storage });
   assert.deepEqual(controller.getSnapshot().stops, DEFAULT_PRIORITY_STOPS);
-  const mainPhases = new Set(['phase:Main', 'phase:Main2']);
   for (const player of [0, 1, 2, 3]) {
-    for (const key of PRIORITY_STOP_KEYS) assert.equal(priorityStopMode(controller.getSnapshot().stops, key, player),
-      mainPhases.has(key) ? 'always' : undefined);
+    const expected = player === 0 ? { 'phase:Main': 'always', 'phase:Main2': 'can_act' }
+      : { 'phase:Main': 'can_act', 'phase:End': 'can_act' };
+    for (const key of PRIORITY_STOP_KEYS) assert.equal(priorityStopMode(controller.getSnapshot().stops, key, player), expected[key]);
   }
+  controller.cycleStop('phase:Main', state(), 1);
+  assert.equal(readStoredPriorityStops(storage)['player:1:phase:Main'], 'always');
   controller.cycleStop('phase:Main', state(), 1);
   let stops = controller.getSnapshot().stops;
   assert.equal(priorityStopMode(stops, 'phase:Main', 1), undefined);
@@ -304,22 +306,37 @@ test('seat stops override defaults independently and persist every mode', async 
   controller.cycleStop('phase:End', state(), 0);
   stops = readStoredPriorityStops(storage);
   assert.equal(priorityStopMode(stops, 'phase:End', 0), 'always');
-  assert.equal(priorityStopMode(stops, 'phase:End', 1), undefined);
+  assert.equal(priorityStopMode(stops, 'phase:End', 1), 'can_act');
   assert.equal(priorityStopsForPlayer(stops, 1)['phase:Main'], undefined);
   assert.equal(priorityStopsForPlayer(stops, 0)['phase:End'], 'always');
-  controller.cycleStop('phase:Main', state(), 1);
   controller.cycleStop('phase:Main', state(), 1);
   assert.equal(controller.getSnapshot().stops['player:1:phase:Main'], undefined, 'back to the default');
 });
 
-test('version 2 saves keep deliberate every-time stops; the main phases keep their every-time default', async () => {
+test('cycling a different seat uses its own defaults and restores any saved global mode', () => {
+  const controller = createPriorityStops({ initialStops: { 'phase:End': 'off' } });
+  const current = state({ perspective: 2, active_player: 2 });
+  for (const [key, expected] of [
+    ['phase:Main', ['always', 'off', undefined]],
+    ['phase:End', ['can_act', 'always', undefined]],
+  ]) {
+    for (const mode of expected) {
+      controller.cycleStop(key, current, 0);
+      assert.equal(controller.getSnapshot().stops[`player:0:${key}`], mode);
+    }
+  }
+  assert.deepEqual(controller.getSnapshot().stops, { 'phase:End': 'off' });
+});
+
+test('version 2 saves keep deliberate every-time stops and inherit the current defaults', async () => {
   const { priorityStopMode, readStoredPriorityStops } = await import('../src/lib/priority-stops.js');
   const storage = { getItem: () => JSON.stringify({ version: 2, stops: {
     'phase:Main': 'always', 'phase:Main2': 'always', 'step:DeclareBlockers': 'always', 'player:1:phase:End': 'off' } }) };
   const stops = readStoredPriorityStops(storage);
   assert.equal(priorityStopMode(stops, 'phase:Main', 0), 'always');
+  assert.equal(priorityStopMode(stops, 'phase:Main2', 0), 'can_act');
   assert.equal(priorityStopMode(stops, 'step:DeclareBlockers', 0), 'always');
-  assert.equal(priorityStopMode(stops, 'phase:End', 1), undefined);
+  assert.equal(priorityStopMode(stops, 'phase:End', 1), 'can_act');
 });
 
 test('pregame advances do not consume the first main phase stop', () => {

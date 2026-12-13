@@ -72,7 +72,7 @@ pub fn parse_attached_type_transform_line(
         // abilities": the granted ability is one of the abilities it keeps.
         // Emit the removal ahead of every grant so the same-timestamp
         // layer-6 effects apply removal first (CR 613.7).
-        if parsed.loss == Some(attached_grammar::AttachedTransformLossKind::AllAbilities)
+        if parsed.loss.is_some_and(attached_grammar::AttachedTransformLossKind::loses_abilities)
             && !loss_consumed
         {
             out.push(StaticAbility::remove_all_abilities(filter.clone()).into());
@@ -95,7 +95,7 @@ pub fn parse_attached_type_transform_line(
                 StaticAbility::set_base_power_toughness(filter.clone(), power, toughness).into(),
             );
 
-            if parsed.loss == Some(attached_grammar::AttachedTransformLossKind::AllAbilities) {
+            if parsed.loss.is_some_and(attached_grammar::AttachedTransformLossKind::loses_abilities) {
                 out.push(StaticAbility::remove_all_abilities(filter.clone()).into());
                 loss_consumed = true;
             }
@@ -149,8 +149,8 @@ pub fn parse_attached_type_transform_line(
                     )));
                 }
                 out.push(StaticAbilityAst::AttachedKeywordActionGrant {
-                    display: format!(
-                        "{subject_text} has {}",
+                    display: crate::model::ast::AttachedGrantDisplay::has(
+                        subject_text,
                         action.display_text().to_ascii_lowercase()
                     ),
                     action,
@@ -168,8 +168,8 @@ pub fn parse_attached_type_transform_line(
         } else if let Some(parsed) = parse_attached_granted_activated_line(&ability_tokens)? {
             out.push(StaticAbilityAst::AttachedObjectAbilityGrant {
                 ability: parsed,
-                display: format!(
-                    "{subject_text} has {}",
+                display: crate::model::ast::AttachedGrantDisplay::has(
+                    subject_text,
                     display_text_for_tokens(&ability_tokens, true)
                 ),
                 condition: None,
@@ -179,7 +179,7 @@ pub fn parse_attached_type_transform_line(
         {
             out.push(StaticAbilityAst::AttachedObjectAbilityGrant {
                 ability: parsed,
-                display: format!("{subject_text} has {display}"),
+                display: crate::model::ast::AttachedGrantDisplay::has(subject_text, display),
                 condition: None,
             });
         } else {
@@ -198,12 +198,17 @@ pub fn parse_attached_type_transform_line(
             // "Enchanted permanent is an enchantment and loses all other card
             // types" (One with the Stars): keep the authored explicit loss on
             // a lone card-type descriptor.
-            let explicit_type_loss = parsed.loss
+            // "... is a colorless land with "{T}: Add {C}" and loses all other
+            // card types and abilities" (Imprisoned in the Moon): the same
+            // authored type loss, stated beside the ability loss.
+            let explicit_type_loss = (parsed.loss
                 == Some(attached_grammar::AttachedTransformLossKind::OtherCardTypes)
                 && parsed.ability_tokens.is_none()
                 && add_subtypes.is_empty()
                 && set_colors.is_empty()
-                && !make_colorless;
+                && !make_colorless)
+                || parsed.loss
+                    == Some(attached_grammar::AttachedTransformLossKind::OtherCardTypesAndAbilities);
             let mut set_types = StaticAbility::set_card_types_with_surface(
                 filter.clone(),
                 set_card_types,
@@ -249,7 +254,7 @@ pub fn parse_attached_type_transform_line(
         out.push(StaticAbility::make_colorless(filter.clone()).into());
     }
 
-    if parsed.loss == Some(attached_grammar::AttachedTransformLossKind::AllAbilities)
+    if parsed.loss.is_some_and(attached_grammar::AttachedTransformLossKind::loses_abilities)
         && !loss_consumed
     {
         out.push(StaticAbility::remove_all_abilities(filter.clone()).into());

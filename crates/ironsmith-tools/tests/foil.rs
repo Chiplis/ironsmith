@@ -133,7 +133,7 @@ fn alternative_discards_both_cards_and_counters_at_instant_speed() {
     assert_eq!(game.object(spare).unwrap().zone, Zone::Hand);
     assert_eq!(game.player(alice).unwrap().mana_pool.total(), 0);
     ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker)
-        .unwrap();
+        .unwrap().expect_complete();
     let countered = game.find_object_by_stable_id(target_identity).unwrap();
     assert_eq!(game.object(countered).unwrap().zone, Zone::Graveyard);
     assert!(game.stack.is_empty());

@@ -1,4 +1,4 @@
-import { useLayoutEffect } from "react";
+import { useLayoutEffect, useRef } from "react";
 
 const GAP = 12;
 const FOOTPRINTS = ".game-card, .battlefield-row-card, .battlefield-counter-rail, .battlefield-group-badge, .battlefield-token-side-badge";
@@ -6,6 +6,7 @@ const FOOTPRINTS = ".game-card, .battlefield-row-card, .battlefield-counter-rail
 // Keep resting fans outside occupied battlefield space: ours below, opponents above. Hover, keyboard
 // inspection, and explicitly opening the hand retain their floating behavior.
 export default function useHandBattlefieldClearance(handRef, layoutKey, suspended, placement = "below") {
+  const restingOffset = useRef(0);
   useLayoutEffect(() => {
     const above = placement === "above";
     const shell = above ? handRef.current : handRef.current?.closest(".hand-reveal-shell");
@@ -17,6 +18,18 @@ export default function useHandBattlefieldClearance(handRef, layoutKey, suspende
     let frame = 0;
     let trackUntil = 0;
     const previousTranslate = shell.style.translate;
+    const translate = next => {
+      if (offset === next) return;
+      offset = next;
+      shell.style.translate = offset ? `0 ${offset}px` : previousTranslate;
+    };
+
+    // Hover suspends clearance. When it ends the card is still enlarged, so
+    // measuring it now would push the entire fan down by the preview height.
+    // Follow its return to the last resting clearance before measuring again.
+    const returnTransitions = above ? [] : shell.getAnimations({ subtree: true }).filter(animation =>
+      animation.transitionProperty === "transform" && animation.effect.target.matches(".hand-card")
+    );
 
     const rectOf = element => {
       if (!element.checkVisibility({ checkVisibilityCSS: true, checkOpacity: true })) return null;
@@ -25,6 +38,22 @@ export default function useHandBattlefieldClearance(handRef, layoutKey, suspende
     };
     const measure = () => {
       frame = 0;
+      if (returnTransitions.length) {
+        // A quick sweep across the fan can reverse some cards early. Follow
+        // the slowest return so the hand never jumps between two timelines.
+        let progress = null;
+        for (const transition of returnTransitions) {
+          if (transition.playState !== "running") continue;
+          progress = Math.min(progress ?? 1, transition.effect.getComputedTiming().progress ?? 0);
+        }
+        // The spring crosses 100% before it finishes settling.
+        if (progress !== null) {
+          translate(Math.round(restingOffset.current * progress));
+          frame = view.requestAnimationFrame(measure);
+          return;
+        }
+        returnTransitions.length = 0;
+      }
       const obstacles = [];
       for (const field of scope.querySelectorAll(".battlefield-row")) {
         const rect = rectOf(field);
@@ -70,10 +99,8 @@ export default function useHandBattlefieldClearance(handRef, layoutKey, suspende
         }
       }
       next = above ? Math.min(0, Math.floor(next)) : Math.max(0, Math.ceil(next));
-      if (next !== offset) {
-        offset = next;
-        shell.style.translate = offset ? `0 ${offset}px` : previousTranslate;
-      }
+      restingOffset.current = next;
+      translate(next);
       if (view.performance.now() < trackUntil) frame = view.requestAnimationFrame(measure);
     };
     const schedule = () => {

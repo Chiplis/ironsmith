@@ -99,7 +99,7 @@ fn target_creature_loses_every_landwalk_ability_until_end_of_turn() {
         );
     }
     assert_eq!(game.stack.len(), 1, "{result:?}");
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     game.refresh_continuous_state().expect("test continuous state should refresh");
     assert!(
         !has(&game, wraith, StaticAbilityId::Landwalk),

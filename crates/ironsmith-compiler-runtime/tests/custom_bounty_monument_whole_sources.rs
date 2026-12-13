@@ -29,7 +29,7 @@ fn every_bounty_and_monument_physical_source_preserves_all_faces_and_compiles_st
  assert_eq!(total,40);assert_eq!(face_count,63);assert!(errors.is_empty(),"all-source strict failures:\n{}",errors.join("\n"));
 }
 fn reserve()->CardDefinition {ironsmith_compiler_runtime::compile_to_runtime_definition("Independent reserve","Type: Creature\nPower/Toughness: 2/2",false).unwrap()}
-fn flush(game:&mut GameState){let mut queue=ironsmith::triggers::TriggerQueue::new();ironsmith::game_loop::drain_pending_trigger_events_with_dm(game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();ironsmith::game_loop::put_triggers_on_stack_with_dm(game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();while !game.stack.is_empty(){ironsmith::game_loop::resolve_stack_entry_with(game,&mut SelectFirstDecisionMaker).unwrap();}}
+fn flush(game:&mut GameState){let mut queue=ironsmith::triggers::TriggerQueue::new();ironsmith::game_loop::drain_pending_trigger_events_with_dm(game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();ironsmith::game_loop::put_triggers_on_stack_with_dm(game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();while !game.stack.is_empty(){ironsmith::game_loop::resolve_stack_entry_with(game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();}}
 #[test]
 fn actual_wanted_repeated_postings_are_occurrences_not_counter_quantity_and_use_recipient_opponents(){
  for route in 0..2 {let definition=source_routes("Wanted_HI12")[0][route].clone();
@@ -73,7 +73,7 @@ fn actual_falconry_monument_casts_back_face_on_stack_and_exiles_only_selected_me
    if monument{
     for zone in [Zone::Hand,Zone::Graveyard,Zone::Library]{let mut interrupted=game.clone();let arrival=move_effect(&mut interrupted,stack,zone);assert_eq!(interrupted.object(arrival).unwrap().zone,Zone::Exile);}
    }
-   ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();let result=game.find_object_by_stable_id(stable).unwrap();
+   ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();let result=game.find_object_by_stable_id(stable).unwrap();
    if monument{
     assert_eq!(game.object(result).unwrap().name.as_str(),"Skythrone Aviary");assert_eq!(game.object(result).unwrap().zone,Zone::Battlefield);assert!(game.battlefield.iter().all(|id|game.object(*id).unwrap().kind != ironsmith::object::ObjectKind::Token),"front Bird instruction never ran");
     let exile=move_effect(&mut game,result,Zone::Hand);assert_eq!(game.object(exile).unwrap().zone,Zone::Exile);

@@ -97,7 +97,7 @@ fn auction(definition: &CardDefinition, dm: &mut impl DecisionMaker) -> (GameSta
                 range: 0..1,
             }]),
     );
-    resolve_stack_entry_with(&mut game, dm).unwrap();
+    resolve_stack_entry_with(&mut game, dm).unwrap().expect_complete();
     (game, creature)
 }
 

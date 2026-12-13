@@ -17,13 +17,19 @@ use crate::target::{ObjectFilter, PlayerFilter};
 use crate::zone::Zone;
 pub use ironsmith_core::RippleEffect;
 
-impl EffectExecutor for RippleEffect {
+crate::effect_defaults!(RippleEffect => RippleEffect;
+    TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for RippleEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
         super::runtime_helpers::visit_library_cast_program(visitor, PlayerFilter::You, LibraryConsultMode::Reveal,
             ObjectFilter::nonland(), crate::effects::ConsultTopOfLibraryStopRule::MatchCount(self.amount.into()),
             "__ripple_revealed", "__ripple_cast", false, ironsmith_core::LibraryBottomOrder::ChooserChooses);
     }
+}
 
+impl EffectExecutor for RippleEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,

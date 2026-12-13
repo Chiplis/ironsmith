@@ -1065,10 +1065,14 @@ export async function startFullUiPeerMatch({
     `${baseUrl}/?name=${encodeURIComponent(hostName)}&deck=${hostDeck}${securityQuery}`,
     hostLabel
   );
-  await waitForVisibleBodyText(hostPage, /CREATE LOBBY/i, "host shows create lobby", 120000);
-  await hostPage.getByRole("button").filter({ hasText: /CREATE LOBBY/i }).first().click();
-  await waitForVisibleBodyText(hostPage, /Host or join/i, "host shows lobby chooser", 120000);
-  await hostPage.getByRole("button").filter({ hasText: /CREATE LOBBY/i }).last().click();
+  const openLobby = hostPage.getByRole("button", { name: "Lobby", exact: true });
+  await openLobby.waitFor({ timeout: 120000 });
+  const closeShortcuts = hostPage.getByRole("button", { name: "Close keyboard shortcuts" });
+  if (await closeShortcuts.isVisible()) await closeShortcuts.click();
+  await openLobby.click();
+  await hostPage.getByLabel("Connection", { exact: true }).selectOption("peerjs");
+  await hostPage.getByLabel("Official", { exact: true }).selectOption("normal");
+  await hostPage.getByRole("button", { name: "Create Lobby", exact: true }).click();
   const lobby = await waitForFullUiSnapshot(hostPage,
     snap => snap.multiplayer.mode === 'lobby' && snap.multiplayer.lobbyId,
     "host creates shareable lobby", 120000);
@@ -1101,31 +1105,13 @@ export async function startFullUiPeerMatch({
     ),
   ]);
 
-  await hostPage.getByRole("button").filter({ hasText: /START GAME/i }).click();
-  await hostPage.getByRole("button").filter({ hasText: /START GAME/i }).waitFor({
-    state: "detached",
-    timeout: 60000,
-  }).catch(() => {});
-  await sleep(8000);
-  await Promise.all([
-    hostPage.keyboard.press("Escape").catch(() => {}),
-    guestPage.keyboard.press("Escape").catch(() => {}),
-  ]);
-
-  await Promise.all([
-    waitForFullUiSnapshot(
-      hostPage,
-      (snap) => snap.multiplayer.matchStarted && snap.multiplayer.localPlayerIndex === 0,
-      "host starts full UI match",
-      60000,
-    ),
-    waitForFullUiSnapshot(
-      guestPage,
-      (snap) => snap.multiplayer.matchStarted && snap.multiplayer.localPlayerIndex === 1,
-      "guest receives full UI match",
-      60000,
-    ),
-  ]);
+  await hostPage.getByRole("button", { name: "Start game", exact: true }).click();
+  await Promise.all([hostPage, guestPage].map((page, seat) =>
+    waitForFullUiSnapshot(page, (snap) => {
+      assert.ok(!snap.status?.isError, snap.status?.msg);
+      return snap.multiplayer.matchStarted && snap.multiplayer.localPlayerIndex === seat;
+    }, `seat ${seat} starts full UI match`, 120000)
+  ));
 
   return {
     hostPage,

@@ -140,7 +140,7 @@ impl TextChange {
 /// outcome, whereas TextChange itself only stores nonidentity substitutions.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "TextChangeSelectionModel"))]
-#[derive(Debug, Clone, PartialEq, Eq, crate::tag::TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, Eq, crate::tag::TagKeyWalk, Hash)]
 pub enum TextChangeSelection {
     Color,
     BasicLand,
@@ -185,7 +185,7 @@ impl TextChangeSelection {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, crate::tag::TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, crate::tag::TagKeyWalk, Hash)]
 pub struct ChangeTextEffect {
     pub target: crate::ChooseSpec,
     pub selection: TextChangeSelection,

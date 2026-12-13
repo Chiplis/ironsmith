@@ -100,7 +100,7 @@ fn actual_withered_graveyard_trigger_resolves_both_optional_branches_and_enters_
         ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game, &mut queue, &mut dm).unwrap();
         assert_eq!(queue.entries.len(), 1, "actual source functions in its graveyard and sees one completed color contribution");
         ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         let arrival = game.find_object_by_stable_id(stable).unwrap();
         assert_eq!(game.object(arrival).unwrap().zone, if pay { Zone::Battlefield } else { Zone::Hand });
         if pay { assert!(game.is_tapped(arrival), "the actual source's enters-tapped sibling is retained"); }
@@ -140,7 +140,7 @@ fn graveyard_qualification_is_event_time_not_an_intervening_if_on_the_independen
         assert_eq!(queue.entries.len(), 1);
         ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
         game.move_object_by_effect(source, Zone::Exile).unwrap();
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.player(A).unwrap().mana_pool.total(), 0, "the captured targetless ability still offers its optional payment");
         let arrival = game.find_object_by_stable_id(stable).unwrap();
         assert_eq!(game.object(arrival).unwrap().zone, Zone::Exile, "a different-zone incarnation is not returned from the graveyard");

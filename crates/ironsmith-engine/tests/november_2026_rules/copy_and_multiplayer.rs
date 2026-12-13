@@ -48,7 +48,7 @@ fn printed_toughness_and_day_ability_are_evaluated_under_dress_down() {
     let shifter = enter_from_hand(&mut game, "shapeshifter", &mut SelectFirstDecisionMaker);
     assert_eq!(game.current_toughness(shifter), Some(7));
     enter_from_hand(&mut game, "gavony-dawnguard", &mut SelectFirstDecisionMaker);
-    assert!(!game.has_day_night);
+    assert!(!game.has_day_night());
 }
 
 #[test]
@@ -120,7 +120,7 @@ fn resolve_first_trigger(game: &mut GameState, source: ObjectId, target: Option<
             });
     }
     game.push_to_stack(entry);
-    ironsmith::game_loop::resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
 }
 
 fn qualified_hexproof_count(game: &GameState, recipient: ObjectId) -> usize {
@@ -200,7 +200,7 @@ fn resolve_for_objects(
             });
     }
     game.push_to_stack(entry);
-    ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap().expect_complete();
 }
 
 #[test]
@@ -535,7 +535,7 @@ fn indominus_draws_five_for_discarding_breaker_of_creation() {
     .unwrap();
     assert_eq!(game.stack.last().unwrap().object_id, rex);
     ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker)
-        .unwrap();
+        .unwrap().expect_complete();
     assert_eq!(game.player(A).unwrap().hand.len(), 5);
 }
 

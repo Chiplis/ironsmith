@@ -27,7 +27,7 @@ export function knowsLibraryPositions(cards) {
 }
 
 function visibleName(card) {
-  return Boolean(card?.name) && !/^(hidden card|face.down card|unknown card)$/i.test(card.name.trim());
+  return Boolean(card?.name) && !/^(hidden card|face[- ]down (?:card|creature|spell|permanent)|unknown card)$/i.test(card.name.trim());
 }
 
 export function persistentLookCards(state) {
@@ -146,12 +146,12 @@ export function freshLookInZone(state, player, zone) {
     && lookedCardZone(card, view.zone) === zone);
 }
 
-// Known identities of face-down permanents, keyed by object id.
-export function knownFaceDownNames(state) {
+// Known identities in this perspective, keyed by the zone object ID.
+export function knownFaceDownNames(state, zone = "battlefield") {
   const names = new Map();
   for (const player of state?.players || []) {
     for (const card of player.persistent_look_cards || []) {
-      if (lookedCardZone(card) === "battlefield" && visibleName(card)) names.set(String(card.id), card.name);
+      if (lookedCardZone(card) === zone && visibleName(card)) names.set(String(card.id), card.name);
     }
   }
   return names;

@@ -125,6 +125,10 @@ impl TriggerMatcher for ThisBlocksObjectTrigger {
         Some(vec![EventKind::CreatureBlocked])
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         if let Some(minimum) = self.min_blocked_objects {
             let description = self.blocked_filter.description();

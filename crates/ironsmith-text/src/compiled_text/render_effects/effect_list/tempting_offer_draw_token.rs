@@ -55,11 +55,7 @@ fn verb_phrase(effect: &Effect) -> String {
         .trim()
         .trim_end_matches('.')
         .to_string();
-    let rendered = rendered
-        .strip_prefix("You ")
-        .or_else(|| rendered.strip_prefix("you "))
-        .unwrap_or(&rendered);
-    lowercase_first(rendered)
+    lowercase_first(&rendered)
 }
 
 /// Restore the authored Tempting Offer procedure for the exact correlated

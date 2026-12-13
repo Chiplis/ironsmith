@@ -28,7 +28,7 @@ fn delayed_body_cannot_revive_a_card_that_left_and_reentered_exile(){
   let blue=ironsmith_compiler_runtime::compile_to_runtime_definition("Blue cast","Mana cost: {U}\nType: Instant\nYou gain 1 life.",false).unwrap();let spell=game.create_object_from_definition(&blue,A,Zone::Stack);
   game.turn.turn_number+=2;
   let event=if timing.starts_with("When") {ironsmith::triggers::TriggerEvent::new(ironsmith::events::SpellCastEvent::new(spell,A,Zone::Hand),Default::default())}else{ironsmith::triggers::TriggerEvent::new(ironsmith::events::phase::BeginningOfUpkeepEvent::new(A),Default::default())};let mut queue=ironsmith::triggers::TriggerQueue::new();for trigger in ironsmith::triggers::check_delayed_triggers(&mut game,&event){queue.add(trigger);}
-  ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();assert_eq!(game.stack.len(),1);ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();
+  ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();assert_eq!(game.stack.len(),1);ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();
   assert_eq!(game.stack.len(),usize::from(!reenter),"only the original exact exile arrival can be cast");
   let current=game.find_object_by_stable_id(stable).unwrap();assert_eq!(game.object(current).unwrap().zone,if reenter{Zone::Exile}else{Zone::Stack});
  }}}

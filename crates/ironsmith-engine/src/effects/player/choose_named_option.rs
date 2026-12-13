@@ -19,6 +19,10 @@ impl ChooseNamedOptionEffect {
     }
 }
 
+crate::effect_defaults!(ChooseNamedOptionEffect => ChooseNamedOptionEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for ChooseNamedOptionEffect {
     fn execute(
         &self,

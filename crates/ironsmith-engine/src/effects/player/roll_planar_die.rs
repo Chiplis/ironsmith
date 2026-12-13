@@ -10,6 +10,10 @@ use crate::game_state::GameState;
 
 pub type RollPlanarDieEffect = ironsmith_core::RollPlanarDieEffect;
 
+crate::effect_defaults!(RollPlanarDieEffect => RollPlanarDieEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for RollPlanarDieEffect {
     fn execute(
         &self,

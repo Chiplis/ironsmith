@@ -220,7 +220,7 @@ fn unbound_x_cost_trigger_copies_x_and_allows_new_targets() {
             target: carol,
             choices: 0,
         };
-        crate::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        crate::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         if activation_countered {
             assert_eq!(
                 game.stack.len(),

@@ -247,7 +247,7 @@ fn settle(game: &mut GameState, dm: &mut Dm, queue: &mut TriggerQueue) {
         if game.stack.is_empty() {
             return;
         }
-        ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap().expect_complete();
     }
     panic!("fixture did not settle");
 }
@@ -267,7 +267,7 @@ fn settle_bounded(
         if game.stack.is_empty() || n >= max {
             return n;
         }
-        ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap().expect_complete();
         n += 1;
     }
 }
@@ -511,7 +511,7 @@ fn cr_603_2c_one_destroy_all_event_triggers_once_per_land() {
     let mut dm = Dm::default();
     let mut queue = TriggerQueue::new();
     cast_with(&mut game, alice(), spell, &mut dm, &mut queue);
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     assert_eq!(
         drain_count(&mut game, &mut queue),
         3,
@@ -1231,7 +1231,7 @@ fn cr_603_7g_608_3g_dash_delayed_trigger_is_created_on_entry_with_dash_card_as_s
     act_with(&mut game, alice(), action, &mut dm, &mut queue).unwrap();
     assert_eq!(game.stack.len(), 1);
     let before = game.effect_store.delayed_triggers.len();
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     let permanent = game.find_object_by_stable_id(stable).unwrap();
     assert_eq!(game.object(permanent).unwrap().zone, Zone::Battlefield);
     assert_eq!(
@@ -1333,7 +1333,7 @@ fn cr_603_12a_paying_a_cost_several_times_triggers_the_reflexive_ability_once() 
             break;
         }
         reflexive_entries += 1;
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     }
     let paid = 4
         - (game.player(alice()).unwrap().mana_pool.white
@@ -1714,9 +1714,9 @@ fn cr_607_2q_exiled_with_counts_only_cards_exiled_to_pay_its_cost() {
     // Resolve only the creature spell (cast-time graveyard-leave triggers are ignored here).
     let creature_entry = game.stack.iter().position(|e| !e.is_ability).unwrap();
     while game.stack.len() > creature_entry + 1 {
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     }
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     let now = game.find_object_by_stable_id(stable).unwrap();
     assert_eq!(game.object(now).unwrap().zone, Zone::Battlefield);
     assert_eq!(
@@ -1757,7 +1757,7 @@ fn cr_608_2e_608_2f_each_action_completes_for_all_players_in_apnap_order_before_
     let mut queue = TriggerQueue::new();
     cast_with(&mut game, alice(), spell, &mut dm, &mut queue);
     dm.object_log.clear();
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     assert_eq!(
         dm.object_log,
         vec![(alice(), 4), (bob(), 4), (alice(), 2), (bob(), 2)],
@@ -2223,7 +2223,7 @@ fn cr_608_2g_option_to_pay_mana_allows_activating_mana_abilities_even_with_float
             initial_green,
             calls: 0,
         };
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(dm.calls, 2);
         assert!(game.is_tapped(source));
         assert_eq!(game.player(alice).unwrap().mana_pool.green, initial_green);

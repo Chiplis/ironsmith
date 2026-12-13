@@ -5,7 +5,7 @@ use ironsmith::decision::{LegalAction,SelectFirstDecisionMaker,compute_legal_act
 const A:PlayerId=PlayerId(0);
 fn settle(g:&mut GameState){
  let mut queue=ironsmith::triggers::TriggerQueue::new();let mut dm=SelectFirstDecisionMaker;
- for _ in 0..16{ironsmith::game_loop::drain_pending_trigger_events_with_dm(g,&mut queue,&mut dm).unwrap();ironsmith::game_loop::put_triggers_on_stack_with_dm(g,&mut queue,&mut dm).unwrap();if g.stack.is_empty(){return}ironsmith::game_loop::resolve_stack_entry_with(g,&mut dm).unwrap();}panic!("source token program did not finish")
+ for _ in 0..16{ironsmith::game_loop::drain_pending_trigger_events_with_dm(g,&mut queue,&mut dm).unwrap();ironsmith::game_loop::put_triggers_on_stack_with_dm(g,&mut queue,&mut dm).unwrap();if g.stack.is_empty(){return}ironsmith::game_loop::resolve_stack_entry_with(g,&mut dm).unwrap().expect_complete();}panic!("source token program did not finish")
 }
 fn activate_equip(g:&mut GameState,token:ObjectId,index:usize){
  use ironsmith::game_loop::{PriorityLoopState,PriorityResponse,apply_priority_response_with_dm,apply_decision_context_with_dm};

@@ -99,7 +99,7 @@ fn resolve_attack_trigger(
     crate::game_loop::put_triggers_on_stack(game, &mut queue)
         .expect("Nick Fury trigger should go on the stack");
     crate::game_loop::resolve_stack_entry_with(game, decisions)
-        .expect("Nick Fury trigger should resolve");
+        .expect("Nick Fury trigger should resolve").expect_complete();
 }
 
 #[test]

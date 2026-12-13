@@ -417,7 +417,7 @@ fn a_target_opponents_blight_uses_their_creature_and_records_their_action() {
                 .get(&CounterType::MinusOneMinusOne),
             Some(&2)
         );
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
         assert_eq!(
             game.object(foreign)
                 .unwrap()

@@ -41,7 +41,7 @@ fn gorge_reminder_candidate_requires_nonland_discard_or_another_creature_before_
         ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game, &mut queue, &mut SelectFirstDecisionMaker).unwrap();
         assert_eq!(queue.entries.len(), 1);
         ironsmith::game_loop::put_triggers_on_stack(&mut game, &mut queue).unwrap();
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut Payment { accept, mode }).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut Payment { accept, mode }).unwrap().expect_complete();
         let paid = available && accept;
         assert_eq!(game.counter_count(source, ironsmith::object::CounterType::PlusOnePlusOne), u32::from(paid), "mode={mode} available={available} accept={accept}");
         assert_eq!(game.player(a).unwrap().library.len(), usize::from(!paid));

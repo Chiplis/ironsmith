@@ -39,7 +39,7 @@ fn exact_ada_expands_scalar_and_vector_recipients_without_repeating_untargeted_s
     ironsmith::effects::execute_effect(&mut game,&ironsmith::Effect::new(ironsmith::effects::CopySpellEffect::single(ironsmith::target::ChooseSpec::SpecificObject(original))),&mut ironsmith::effects::EffectContext::new_default(original,A)).unwrap();
     assert_eq!(game.stack.last().unwrap().target_assignments[0].range.len(),if extra{2}else{1},"copy retains announced groups without a live provider");
    }
-   while !game.stack.is_empty(){resolve_stack_entry_with(&mut game,&mut dm).unwrap();}
+   while !game.stack.is_empty(){resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();}
    let copies=if copy{2}else{1};
    assert_eq!(game.player(A).unwrap().life,20+copies*(1+if extra{if scalar{3}else{-2}}else{0}),"untargeted sibling occurs once, independent of live provider");
    assert_eq!(game.player(B).unwrap().life,20+copies*if scalar{3}else{-2});
@@ -59,7 +59,7 @@ fn one_or_both_added_group_targets_becoming_illegal_preserves_fizzle_boundary() 
   let targets:Vec<_>=(0..2).map(|_|game.create_object_from_definition(&body,B,Zone::Battlefield)).collect();
   let card=game.create_object_from_definition(&definition,A,Zone::Hand);let mut dm=Choices{extra:true,targets:Some(targets.iter().copied().map(Target::Object).collect())};cast(&mut game,card,&mut dm);
   for id in targets.iter().take(removed){game.move_object_by_effect(*id,Zone::Graveyard).unwrap();}
-  resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+  resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
   assert_eq!(game.player(A).unwrap().life,if removed==2{20}else{21},"all illegal targets stop the whole spell; one legal target preserves untargeted sibling");
   for id in targets.iter().skip(removed){assert_eq!(game.damage_on(*id),2);}
  }}}
@@ -88,7 +88,7 @@ fn actual_ada_target_count_context_preserves_an_independently_announced_x_price(
   assert_eq!(dm.numbers,vec![(true,2),(false,1)],"X and target count are distinct stage-owned decisions");
   assert_eq!(game.stack.last().unwrap().x_value,Some(2));
   assert_eq!(game.stack.last().unwrap().target_assignments[0].range.len(),1);
-  resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+  resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
   assert_eq!(game.player(B).unwrap().life,22);assert_eq!(game.player(A).unwrap().life,21);
  }}
 }

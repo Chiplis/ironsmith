@@ -130,7 +130,7 @@ fn stack(game: &mut GameState, queue: &mut TriggerQueue) {
 
 fn resolve(game: &mut GameState) {
     while !game.stack.is_empty() {
-        resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         ironsmith::game_loop::put_triggers_on_stack_with_dm(
             game,
             &mut TriggerQueue::new(),

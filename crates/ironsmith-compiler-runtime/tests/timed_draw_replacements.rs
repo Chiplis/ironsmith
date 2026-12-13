@@ -613,6 +613,10 @@ fn captured_program_preserves_prefix_trigger_receipts_and_rolls_them_back_on_pen
 
 #[derive(Debug, Clone)]
 struct CheckFutureDrawEvent;
+ironsmith::effect_defaults!(CheckFutureDrawEvent => Native;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for CheckFutureDrawEvent {
     fn execute(
         &self,

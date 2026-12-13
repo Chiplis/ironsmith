@@ -378,8 +378,7 @@ pub fn parse_equipped_gets_and_has_activated_ability_line(
     }
     static_abilities.push(StaticAbilityAst::AttachedObjectAbilityGrant {
         ability: parsed,
-        display: format!(
-            "{} has {}",
+        display: crate::model::ast::AttachedGrantDisplay::has(
             crate::lexer::token_word_refs(&tokens[..shape.has_token]).join(" "),
             display_text_for_tokens(&ability_tokens, true)
         ),

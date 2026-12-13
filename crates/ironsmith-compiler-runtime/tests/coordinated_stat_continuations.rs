@@ -159,7 +159,7 @@ fn perform_action_and_resolve_with(
         "an activation or cast must really reach the stack"
     );
     while !game.stack_is_empty() {
-        resolve_stack_entry_with(game, dm).unwrap();
+        resolve_stack_entry_with(game, dm).unwrap().expect_complete();
         put_triggers_on_stack_with_dm(game, &mut queue, dm).unwrap();
     }
 }

@@ -69,7 +69,7 @@ fn scaled_free_cast_uses_twice_only_your_legendary_wizards() {
                 queue.add(trigger);
             }
             crate::game_loop::put_triggers_on_stack(&mut game, &mut queue).unwrap();
-            crate::game_loop::resolve_stack_entry_with(&mut game, &mut AcceptCast).unwrap();
+            crate::game_loop::resolve_stack_entry_with(&mut game, &mut AcceptCast).unwrap().expect_complete();
             assert_eq!(
                 game.stack.len(),
                 usize::from(!over_limit),
@@ -172,7 +172,7 @@ fn scaled_free_cast_counts_attackers_at_resolution() {
                         .parse_text("You gain 3 life.")
                         .unwrap();
                 let card = game.create_object_from_definition(&spell, alice, Zone::Hand);
-                crate::game_loop::resolve_stack_entry_with(&mut game, &mut AcceptCast).unwrap();
+                crate::game_loop::resolve_stack_entry_with(&mut game, &mut AcceptCast).unwrap().expect_complete();
                 assert_eq!(
                     game.stack.len(),
                     usize::from(!over_limit),

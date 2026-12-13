@@ -353,6 +353,10 @@ impl DecisionMaker for InterruptedPaymentChoices {
 
 #[derive(Debug, Clone)]
 struct InterruptLaterCounterReplacement { source: ObjectId, suspend: bool }
+ironsmith::effect_defaults!(InterruptLaterCounterReplacement => Native;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl ironsmith::effects::EffectExecutor for InterruptLaterCounterReplacement {
     fn execute(
         &self, game: &mut GameState, ctx: &mut ironsmith::effects::EffectContext,

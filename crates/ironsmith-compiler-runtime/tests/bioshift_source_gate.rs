@@ -116,7 +116,7 @@ fn frozen_bioshift_zero_partial_all_and_opponent_owned_pair_pay_and_resolve() {
                 announce(&mut game, spell, from, to, false);
                 for mut branch in [game.clone(), game] {
                     let mut dm = Amount { chosen, ..Default::default() };
-                    resolve_stack_entry_with(&mut branch, &mut dm).unwrap();
+                    resolve_stack_entry_with(&mut branch, &mut dm).unwrap().expect_complete();
                     assert_eq!(dm.bounds, vec![(0, 4)]);
                     assert!(branch.stack.is_empty());
                     assert_eq!(branch.counter_count(from, KIND), 4 - chosen);
@@ -154,7 +154,7 @@ fn frozen_bioshift_rechecks_departure_and_current_controllers_at_resolution() {
             }
             for mut branch in [game.clone(), game] {
                 let mut dm = Amount { chosen: 1, ..Default::default() };
-                resolve_stack_entry_with(&mut branch, &mut dm).unwrap();
+                resolve_stack_entry_with(&mut branch, &mut dm).unwrap().expect_complete();
                 assert!(branch.stack.is_empty());
                 let moved = scenario == "both changed";
                 assert_eq!(dm.bounds.len(), usize::from(moved), "{scenario}");
@@ -173,7 +173,7 @@ fn frozen_bioshift_pending_choice_rolls_back_stack_and_one_shot_then_retries_nat
             ironsmith::events::counters::matchers::WouldPutCountersMatcher::any(),
             ReplacementAction::Modify(EventModification::Multiply(2))));
         let mut dm = Amount { chosen: 1, pause: true, ..Default::default() };
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_pending();
         assert!(dm.pending); assert_eq!(game.stack.len(), 1);
         assert_eq!(game.stack[0].targets, vec![Target::Object(from), Target::Object(to)]);
         assert_eq!(game.stack[0].target_assignments.len(), 2);
@@ -183,7 +183,7 @@ fn frozen_bioshift_pending_choice_rolls_back_stack_and_one_shot_then_retries_nat
         untouched_other_counters(&game, from, to);
         for mut branch in [game.clone(), game] {
             let mut retry = Amount { chosen: 1, ..Default::default() };
-            resolve_stack_entry_with(&mut branch, &mut retry).unwrap();
+            resolve_stack_entry_with(&mut branch, &mut retry).unwrap().expect_complete();
             assert_eq!(retry.bounds, vec![(0, 4)]); assert!(branch.stack.is_empty());
             assert_eq!(branch.counter_count(from, KIND), 3); assert_eq!(branch.counter_count(to, KIND), 2);
             assert!(branch.effect_store.replacement_effects.get_effect(shield).is_none());
@@ -202,7 +202,7 @@ fn frozen_bioshift_empty_donor_and_zero_choice_leave_replacement_unused() {
                 ironsmith::events::counters::matchers::WouldPutCountersMatcher::any(),
                 ReplacementAction::Modify(EventModification::Multiply(2))));
             let mut dm = Amount::default();
-            resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             assert_eq!(dm.bounds.len(), usize::from(!empty));
             assert_eq!(game.counter_count(from, KIND), if empty { 0 } else { 4 });
             assert_eq!(game.counter_count(to, KIND), 0); assert!(game.stack.is_empty());
@@ -228,7 +228,7 @@ fn frozen_bioshift_failed_placement_restores_removal_stack_and_replacement() {
             ironsmith::events::counters::matchers::WouldPutCountersMatcher::any(),
             ReplacementAction::Modify(EventModification::Multiply(2))));
         let mut dm = Amount { chosen: 1, ..Default::default() };
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert!(!dm.pending); assert!(game.stack.is_empty());
         assert_eq!(game.counter_count(from, KIND), 3);
         assert_eq!(game.counter_count(to, KIND), u32::MAX, "the doubled placement saturates");
@@ -257,7 +257,7 @@ fn frozen_bioshift_returned_endpoint_is_not_rebound_to_its_new_incarnation() {
             assert_eq!(game.stack[0].targets, vec![Target::Object(from), Target::Object(to)]);
             for mut branch in [game.clone(), game] {
                 let mut dm = Amount { chosen: 1, ..Default::default() };
-                resolve_stack_entry_with(&mut branch, &mut dm).unwrap();
+                resolve_stack_entry_with(&mut branch, &mut dm).unwrap().expect_complete();
                 assert!(branch.stack.is_empty());
                 assert!(dm.bounds.is_empty(), "a stale declared role must not bind its returned incarnation");
                 assert_eq!(branch.counter_count(returned, KIND), 7);

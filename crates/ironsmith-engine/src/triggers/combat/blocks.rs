@@ -92,6 +92,10 @@ impl TriggerMatcher for BlocksTrigger {
         }
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         if self.one_or_more {
             let mut subject = self.filter.description();

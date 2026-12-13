@@ -24,6 +24,10 @@ impl RingTemptsYouEffect {
     }
 }
 
+crate::effect_defaults!(RingTemptsYouEffect => RingTemptsYouEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for RingTemptsYouEffect {
     fn execute(
         &self,

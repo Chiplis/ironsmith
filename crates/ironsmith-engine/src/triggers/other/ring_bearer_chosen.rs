@@ -21,6 +21,10 @@ impl TriggerMatcher for RingBearerChosenTrigger {
     fn subscribed_kinds(&self) -> Option<Vec<EventKind>> {
         Some(vec![EventKind::KeywordAction])
     }
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         format!(
             "Whenever {} {} a creature as {} Ring-bearer",

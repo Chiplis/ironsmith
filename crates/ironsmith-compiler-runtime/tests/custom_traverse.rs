@@ -53,14 +53,14 @@ fn aggregate_payment_requires_own_untapped_power_and_sorcery_timing() {
         assert!(game.is_tapped(first));
         assert!(game.is_tapped(second));
         let stable = game.object(source).unwrap().stable_id;
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         let departed = game.find_object_by_stable_id(stable).unwrap();
         assert_eq!(game.object(departed).unwrap().zone, Zone::Graveyard);
         assert!(!game.has_custom_status(departed, "traversed"), "designation resets after sacrifice");
         ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game, &mut queue, &mut dm).unwrap();
         ironsmith::game_loop::put_triggers_on_stack(&mut game, &mut queue).unwrap();
         assert_eq!(game.stack.len(), 1, "gained designation is observed before source sacrifices itself");
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.player(A).unwrap().life, 23);
     }
 }

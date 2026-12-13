@@ -94,21 +94,34 @@ export default function useLoopShortcut({ state, stateRef, dispatch, multiplayer
     setHistoryVersion((value) => value + 1);
   }, []);
 
+  const recordAccepted = useCallback(({ step, before, record }) => {
+    // A hand payment submits both steps only when confirmed. A dismissed
+    // preview never advances the match snapshot or enters the recording.
+    const proposal = before?.__handPayment;
+    if (proposal && step.type === "mana_payment") {
+      const activation = recordLoopStep(proposal.activation, proposal.base);
+      if (activation) {
+        appendHistory(activation, proposal.base);
+        if (record) appendStep(activation);
+      }
+    }
+    appendHistory(step, before);
+    if (record) appendStep(step);
+  }, [appendHistory, appendStep]);
+
   // A recorded command is kept once the engine moved past its snapshot.
   useEffect(() => {
     const pending = pendingRecordRef.current;
     if (pending && snapshotId !== pending.snapshotId) {
       pendingRecordRef.current = null;
-      appendHistory(pending.step, pending.before);
-      if (pending.record) appendStep(pending.step);
+      recordAccepted(pending);
     }
-  }, [appendHistory, appendStep, snapshotId]);
+  }, [recordAccepted, snapshotId]);
 
   const stopRecording = useCallback(() => {
     const pending = pendingRecordRef.current;
     if (pending && stateRef.current?.snapshot_id !== pending.snapshotId) {
-      appendHistory(pending.step, pending.before);
-      if (pending.record) appendStep(pending.step);
+      recordAccepted(pending);
     }
     pendingRecordRef.current = null;
     const steps = recordingRef.current?.steps || [];
@@ -119,7 +132,7 @@ export default function useLoopShortcut({ state, stateRef, dispatch, multiplayer
       return;
     }
     setProposalDraft({ steps });
-  }, [appendHistory, appendStep, setStatus, stateRef]);
+  }, [recordAccepted, setStatus, stateRef]);
 
   /** Wraps a user dispatch: a command the engine accepts becomes a step. */
   const recordingDispatch = useCallback(async (command, ...rest) => {
@@ -130,13 +143,14 @@ export default function useLoopShortcut({ state, stateRef, dispatch, multiplayer
     if (step) pendingRecordRef.current = { step, snapshotId: before?.snapshot_id, before, record };
     const result = await dispatch(command, ...rest);
     const pending = pendingRecordRef.current;
-    if (step && pending?.step === step && stateRef.current?.snapshot_id !== pending.snapshotId) {
+    if (step && pending?.step === step && stateRef.current?.__handPayment) {
       pendingRecordRef.current = null;
-      appendHistory(step, before);
-      if (record) appendStep(step);
+    } else if (step && pending?.step === step && stateRef.current?.snapshot_id !== pending.snapshotId) {
+      pendingRecordRef.current = null;
+      recordAccepted(pending);
     }
     return result;
-  }, [appendHistory, appendStep, dispatch, stateRef]);
+  }, [recordAccepted, dispatch, stateRef]);
 
   /** "Resolve all" was pressed: while recording, that is a step too. */
   const recordResolveStack = useCallback(() => {

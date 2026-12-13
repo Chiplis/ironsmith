@@ -2056,6 +2056,7 @@ fn tagged_constraint_matches_subject(
     tagged_snapshots: &[ObjectSnapshot],
     relation: TaggedOpbjectRelation,
     game: &GameState,
+    source: Option<ObjectId>,
 ) -> bool {
     match relation {
         TaggedOpbjectRelation::SameObjectId => tagged_snapshots
@@ -2112,6 +2113,15 @@ fn tagged_constraint_matches_subject(
         TaggedOpbjectRelation::SameNameAsTagged => tagged_snapshots.iter().any(|snapshot| {
             ObjectNames::snapshot(snapshot).shares(subject.subject_names(game), game)
         }),
+        TaggedOpbjectRelation::OtherChosenNameThanTagged => {
+            !tagged_snapshots.is_empty() && source.and_then(|id| game.chosen_named_option(id)).is_some_and(|chosen| {
+                chosen.lines().any(|name| {
+                    let chosen = ObjectNames { name, alternate: None, creature_names: false };
+                    subject.subject_names(game).shares(chosen, game)
+                        && !tagged_snapshots.iter().any(|card| ObjectNames::snapshot(card).shares(chosen, game))
+                })
+            })
+        }
         // CR 201.2c: a nameless object never has a different name.
         TaggedOpbjectRelation::DifferentNameFromTagged => {
             let names = subject.subject_names(game);
@@ -4631,7 +4641,13 @@ impl ObjectFilterExt for ObjectFilter {
         }
         // Name check
         if let Some(required_name) = &self.name {
-            if required_name == "{chosen name}" {
+            if required_name == "{one of the chosen names}" {
+                if !ctx.source.and_then(|source| game.chosen_named_option(source))
+                    .is_some_and(|names| names.lines().any(|name| subject_has_name_in_game(subject, name, game)))
+                {
+                    return false;
+                }
+            } else if required_name == "{chosen name}" {
                 let Some(source) = ctx.source else {
                     return false;
                 };
@@ -4929,6 +4945,7 @@ impl ObjectFilterExt for ObjectFilter {
                         &snapshots,
                         constraint.relation,
                         game,
+                        ctx.source,
                     ) {
                         return false;
                     }
@@ -5168,6 +5185,7 @@ impl ObjectFilterExt for ObjectFilter {
                 tagged_snapshots,
                 constraint.relation,
                 game,
+                ctx.source,
             ) {
                 return false;
             }

@@ -39,7 +39,7 @@ fn settle(game:&mut GameState,accept:&mut Accept)->usize{
   let mut pending=queue(game);total+=pending.entries.len();
   ironsmith::game_loop::put_triggers_on_stack_with_dm(game,&mut pending,accept).unwrap();
   if game.stack_is_empty(){return total;}
-  ironsmith::game_loop::resolve_stack_entry_with(game,accept).unwrap();
+  ironsmith::game_loop::resolve_stack_entry_with(game,accept).unwrap().expect_complete();
  }
  panic!("name-note trigger processing did not settle")
 }
@@ -49,7 +49,7 @@ fn cast(game:&mut GameState,id:ObjectId){
  let mut state=ironsmith::game_loop::PriorityLoopState::new(2);let mut pending=ironsmith::triggers::TriggerQueue::new();let mut dm=SelectFirstDecisionMaker;
  let mut progress=ironsmith::game_loop::apply_priority_response_with_dm(game,&mut pending,&mut state,&ironsmith::game_loop::PriorityResponse::PriorityAction(action),&mut dm).unwrap();
  for _ in 0..64{if !state.has_pending_action(){break;}let ironsmith::GameProgress::NeedsDecisionCtx(ctx)=progress else{panic!("{progress:?}")};progress=ironsmith::game_loop::apply_decision_context_with_dm(game,&mut pending,&mut state,&ctx,&mut dm).unwrap();}
- assert!(!state.has_pending_action());ironsmith::game_loop::resolve_stack_entry_with(game,&mut dm).unwrap();
+ assert!(!state.has_pending_action());ironsmith::game_loop::resolve_stack_entry_with(game,&mut dm).unwrap().expect_complete();
 }
 // Public selector route for the engine's private filter matcher: the effect
 // context's filter frame carries the exact source and linked-ability owner.
@@ -111,7 +111,7 @@ fn note_uses_current_name_for_same_incarnation_and_exact_departure_lki_after_zon
   game.object_mut(id).unwrap().name="Name before departure".into();
   if departed{let new=game.move_object(id,Zone::Graveyard,ironsmith::events::EventCause::effect()).unwrap();game.object_mut(new).unwrap().name="Later incarnation name".into();}
   ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut pending,&mut Accept{yes:true,prompts:0}).unwrap();
-  ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut Accept{yes:true,prompts:0}).unwrap();
+  ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut Accept{yes:true,prompts:0}).unwrap().expect_complete();
   assert_eq!(game.noted_card_names_for_source(source),vec!["Name before departure".to_owned()]);
  }}
 }
@@ -185,9 +185,9 @@ fn old_pending_triggers_do_not_rebind_name_memory_to_a_returned_source(){
   let card=witness("Pending source incarnation name",ironsmith::mana::ManaCost::from_symbols(vec![ironsmith::mana::ManaSymbol::Generic(2)]));
   create(&mut game,&card,2,A);let mut pending=queue(&mut game);assert_eq!(pending.entries.len(),2);
   let mut accept=Accept{yes:true,prompts:0};ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut pending,&mut accept).unwrap();
-  ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut accept).unwrap();assert_eq!(accept.prompts,1);
+  ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut accept).unwrap().expect_complete();assert_eq!(accept.prompts,1);
   let departed=game.move_object(source,Zone::Hand,ironsmith::events::EventCause::effect()).unwrap();let returned=game.move_object(departed,Zone::Battlefield,ironsmith::events::EventCause::effect()).unwrap();
-  ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut accept).unwrap();
+  ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut accept).unwrap().expect_complete();
   assert_eq!(accept.prompts,1,"old source LKI still knows the first trigger's note");
   assert!(game.noted_card_names_for_source(returned).is_empty());
   assert_eq!(game.noted_card_names_for_source(source),vec![card.card.name]);

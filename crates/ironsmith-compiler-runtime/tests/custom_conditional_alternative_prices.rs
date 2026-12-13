@@ -65,7 +65,7 @@ fn opponent_life_loss_includes_payment_and_survives_life_regain() {
             assert_eq!(game.player(A).unwrap().mana_pool.total(), 0);
             assert!(game.stack[0].optional_costs_paid.paid_custom_keyword("bleed"));
             assert!(!game.stack[0].optional_costs_paid.was_paid_label("Spectacle"));
-            resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+            resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
             assert_eq!(game.player(A).unwrap().life, 21);
         }
     }

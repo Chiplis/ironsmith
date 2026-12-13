@@ -21,13 +21,31 @@ impl BindXValueEffect {
     }
 }
 
-impl EffectExecutor for BindXValueEffect {
+crate::effect_defaults!(BindXValueEffect => BindXValueEffect;
+    CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for BindXValueEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
         for effect in &self.effects {
             visitor(effect);
         }
     }
+}
 
+impl crate::effects::TargetingCapability for BindXValueEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        super::target_metadata::first_target_spec(&[&self.effects])
+    }
+    fn decision_related_object_specs(&self) -> Vec<ChooseSpec> {
+        super::target_metadata::related_object_specs(&[&self.effects])
+    }
+    fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
+        super::target_metadata::first_target_count(&[&self.effects])
+    }
+}
+
+impl EffectExecutor for BindXValueEffect {
     fn execute(
         &self,
         game: &mut GameState,
@@ -55,16 +73,6 @@ impl EffectExecutor for BindXValueEffect {
             return Err(error);
         }
         Ok(EffectOutcome::aggregate(outcomes))
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        super::target_metadata::first_target_spec(&[&self.effects])
-    }
-    fn decision_related_object_specs(&self) -> Vec<ChooseSpec> {
-        super::target_metadata::related_object_specs(&[&self.effects])
-    }
-    fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
-        super::target_metadata::first_target_count(&[&self.effects])
     }
 }
 

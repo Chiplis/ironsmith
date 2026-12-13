@@ -242,7 +242,7 @@ fn ninjutsu_counter() {
         result,
         g.stack.len()
     );
-    ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut SelectFirstDecisionMaker).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
     assert_eq!(
         g.combat.as_ref().unwrap().attackers[0].target,
         AttackTarget::Player(PlayerId(1))
@@ -289,7 +289,7 @@ fn grouped_copy_triggers() {
         .execute(&mut g, &mut EffectContext::new_default(id, A))
         .unwrap();
         ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut SelectFirstDecisionMaker)
-            .unwrap();
+            .unwrap().expect_complete();
         assert_eq!(
             g.stack.len(),
             2,
@@ -585,7 +585,7 @@ fn copied_ninjutsu_keeps_the_defender_selected_for_its_activation() {
     ironsmith::effects::CounterEffect::new(ironsmith::target::ChooseSpec::SpecificObject(original))
         .execute(&mut g, &mut EffectContext::new_default(ninja, A))
         .unwrap();
-    ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut SelectFirstDecisionMaker).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
     assert_eq!(
         g.combat.as_ref().unwrap().attackers[0].target,
         AttackTarget::Player(PlayerId(2))
@@ -875,7 +875,7 @@ fn repeated_replicate_payment_creates_one_trigger_with_several_copies() {
         queue.add(trigger);
     }
     ironsmith::game_loop::put_triggers_on_stack(&mut g, &mut queue).unwrap();
-    ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut SelectFirstDecisionMaker).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
     assert_eq!(g.stack.len(), 4);
     assert!(g.stack.iter().all(|entry| !entry.is_ability));
 }

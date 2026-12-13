@@ -1,3 +1,5 @@
+import { isOwnPassCancellation, isSeatControlCommand } from "../src/lib/sync-commands.js";
+import { isOpaqueExilePlayCommand, localOpaqueExilePlayCommand } from "../src/lib/sync-object-identity.js";
 import { hiddenCardMetadataForObjectFromCheckpoint } from "../src/lib/hidden-card-metadata.js";
 import { acceptedZiffleEpochs, buildZiffleInputDeck, assertZiffleEpochInputs, assertZiffleEpochVerification, isPrivateZiffleEpoch, ziffleEpochMaterial, ziffleInputDeckFields } from "../src/lib/ziffle-private-epochs.js";
 import assert from 'node:assert/strict';
@@ -47,6 +49,7 @@ export function authorizationHarness({ requirements = [], stored = [], checkpoin
   };
   const materialCalls = [];
   const context = {
+    isOpaqueExilePlayCommand, localOpaqueExilePlayCommand, isOwnPassCancellation, isSeatControlCommand,
     hiddenCardMetadataForObjectFromCheckpoint,
     acceptedZiffleEpochs, isPrivateZiffleEpoch, buildZiffleInputDeck, ziffleInputDeckFields, assertZiffleEpochInputs, assertZiffleEpochVerification, ziffleEpochMaterial,
     acceptedEpochsForProof: (owner, _seq, preceding) => acceptedZiffleEpochs(match, history, owner, preceding),

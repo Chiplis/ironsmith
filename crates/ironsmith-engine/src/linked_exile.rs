@@ -47,7 +47,7 @@ impl LinkedExileAcquisition {
 
     /// Only the paired member's slot is erased. The acquisition, donor's
     /// exact incarnation, and enclosing origin remain part of its identity.
-    fn from_origin(origin: &AbilityOrigin) -> Option<Self> {
+    pub(crate) fn from_origin(origin: &AbilityOrigin) -> Option<Self> {
         Some(match origin {
             AbilityOrigin::Printed(_) => Self::Printed,
             AbilityOrigin::Effect { effect, .. } => match effect.linked_exile_group() {

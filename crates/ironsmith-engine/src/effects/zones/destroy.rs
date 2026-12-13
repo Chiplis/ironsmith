@@ -487,27 +487,12 @@ pub(crate) fn execute_simultaneous_destroy_with_outputs(
     )
 }
 
-impl EffectExecutor for DestroyEffect {
-    fn supports_additional_target_role(&self,spec:&ChooseSpec)->bool {self.spec==*spec}
+crate::effect_defaults!(DestroyEffect => DestroyEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability
+);
 
-    fn result_action(&self) -> Option<crate::effect::PriorEffectAction> {
-        Some(crate::effect::PriorEffectAction::Destroyed)
-    }
-    fn result_action_object_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.spec)
-    }
-    #[crate::effects::project_effect_outcome]
-    fn execute_with_outputs(
-        &self,
-        game: &mut GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<crate::effects::CompletedEffectOutputs, ExecutionError> {
-        // Handle targeted effects with special single-target behavior
-        if self.spec.is_target() && self.spec.is_single() && !crate::effects::target_packets::multiple(ctx,&self.spec) {
-            return execute_single_target_destroy_with_outputs(game, ctx, &self.spec, true);
-        }
-        execute_simultaneous_destroy_with_outputs(game, ctx, &self.spec, true)
-    }
+impl crate::effects::TargetingCapability for DestroyEffect {
+    fn supports_additional_target_role(&self,spec:&ChooseSpec)->bool {self.spec==*spec}
 
     fn get_target_spec(&self) -> Option<&ChooseSpec> {
         if self.spec.is_target() {
@@ -527,6 +512,30 @@ impl EffectExecutor for DestroyEffect {
 
     fn target_description(&self) -> &'static str {
         "permanent to destroy"
+    }
+}
+
+impl crate::effects::EffectForecast for DestroyEffect {
+    fn result_action(&self) -> Option<crate::effect::PriorEffectAction> {
+        Some(crate::effect::PriorEffectAction::Destroyed)
+    }
+    fn result_action_object_spec(&self) -> Option<&ChooseSpec> {
+        Some(&self.spec)
+    }
+}
+
+impl EffectExecutor for DestroyEffect {
+    #[crate::effects::project_effect_outcome]
+    fn execute_with_outputs(
+        &self,
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<crate::effects::CompletedEffectOutputs, ExecutionError> {
+        // Handle targeted effects with special single-target behavior
+        if self.spec.is_target() && self.spec.is_single() && !crate::effects::target_packets::multiple(ctx,&self.spec) {
+            return execute_single_target_destroy_with_outputs(game, ctx, &self.spec, true);
+        }
+        execute_simultaneous_destroy_with_outputs(game, ctx, &self.spec, true)
     }
 }
 

@@ -216,6 +216,7 @@ enum ManabrewPromptBinding {
         opaque_exile: HashMap<usize, ManabrewOpaqueExileBinding>,
         pass_index: usize,
     },
+    PregameChoices { actions: Vec<PriorityActionRef> },
     Mulligan {
         keep_index: usize,
         mulligan_index: usize,
@@ -510,8 +511,8 @@ struct ActiveViewedCards {
 }
 
 fn stable_id_for_viewed_card(game: &GameState, card: ObjectId) -> StableId {
-    game.object(card)
-        .map(|object| object.stable_id)
+    game.hidden_card_physical_object(card)
+        .map(|(object, _)| object.stable_id)
         .unwrap_or_else(|| StableId::from_raw(card.0))
 }
 
@@ -558,8 +559,12 @@ impl ActiveViewedCards {
     }
 
     fn resolved_object_id(&self, game: &GameState, index: usize, card: ObjectId) -> ObjectId {
-        game.find_object_by_stable_id(self.stable_id_at(index, card))
-            .or_else(|| game.object(card).map(|_| card))
+        let stable = self.stable_id_at(index, card);
+        if game.hidden_card_physical_object(card).is_some_and(|(object, _)| object.stable_id == stable) {
+            return card;
+        }
+        game.find_object_by_stable_id(stable)
+            .filter(|current| *current == card || !game.is_in_shuffled_exile_pile(*current))
             .unwrap_or(card)
     }
 
@@ -570,7 +575,7 @@ impl ActiveViewedCards {
         let Some(object) = game.object(card) else {
             return false;
         };
-        self.card_stable_ids.contains(&object.stable_id)
+        !game.is_in_shuffled_exile_pile(card) && self.card_stable_ids.contains(&object.stable_id)
     }
 }
 
@@ -623,6 +628,9 @@ fn merge_carried_active_viewed_cards(
 struct CryptoAuditState {
     hidden_by_id: BTreeMap<ObjectId, HiddenAuditCard>,
     hidden_by_key: BTreeMap<(u8, u16, String), HiddenAuditCard>,
+    // Compare private inspection rights across a command, even when a spell
+    // receives a new object ID as it resolves.
+    inspectable_faces: HashSet<(StableId, Zone, PlayerId)>,
     stable_by_id: BTreeMap<ObjectId, StableId>,
     id_by_stable: BTreeMap<StableId, ObjectId>,
     libraries: BTreeMap<PlayerId, Vec<ObjectId>>,
@@ -710,16 +718,15 @@ impl CryptoRequirementView {
         visibility: &str,
         reason: &str,
     ) -> Self {
+        let mut id = format!("{}:{}:{}:{}:{}", requirement_type, card.owner.index(),
+            zone_crypto_kind(card.zone), card.slot, card.object_id.0);
+        if let Some(viewer) = viewer && viewer != card.owner {
+            // Each recipient needs their own encrypted opening.
+            id.push_str(&format!(":viewer:{}", viewer.index()));
+        }
         Self {
             timing: None,
-            id: format!(
-                "{}:{}:{}:{}:{}",
-                requirement_type,
-                card.owner.index(),
-                zone_crypto_kind(card.zone),
-                card.slot,
-                card.object_id.0
-            ),
+            id,
             requirement_type: requirement_type.to_string(),
             owner: card.owner.index() as u8,
             viewer: viewer.map(|viewer| viewer.index() as u8),
@@ -1626,14 +1633,14 @@ fn zone_crypto_kind(zone: Zone) -> &'static str {
 }
 
 fn battlefield_has_static_ability(game: &GameState, ability_id: StaticAbilityId) -> bool {
-    game.object_store.battlefield.iter().any(|id| {
+    game.battlefield.iter().any(|id| {
         game.object(*id)
             .is_some_and(|_| game.object_has_static_ability_id(*id, ability_id))
     })
 }
 
 fn can_view_own_library_top(game: &GameState, player: PlayerId) -> bool {
-    game.effect_store.grant_registry.grants_private_library_top_view(game, player) || game.object_store.battlefield.iter().any(|id| {
+    game.effect_store.grant_registry.grants_private_library_top_view(game, player) || game.battlefield.iter().any(|id| {
         game.object(*id).is_some_and(|object| {
             game.current_controller(*id).unwrap_or(object.owner) == player
                 && game.object_has_static_ability_id(*id, StaticAbilityId::LookAtTopCardOfLibrary)
@@ -1643,7 +1650,7 @@ fn can_view_own_library_top(game: &GameState, player: PlayerId) -> bool {
 
 fn library_top_revealed_by_static_ability(game: &GameState, player: PlayerId) -> bool {
     battlefield_has_static_ability(game, StaticAbilityId::AllPlayersLookAtTopCardsOfLibraries)
-        || game.object_store.battlefield.iter().any(|id| {
+        || game.battlefield.iter().any(|id| {
             game.object(*id).is_some_and(|object| {
                 game.current_controller(*id).unwrap_or(object.owner) == player
                     && game.object_has_static_ability_id(
@@ -1719,19 +1726,62 @@ fn append_static_visibility_views(game: &GameState, views: &mut Vec<ActiveViewed
             }
         }
 
-        if hand_revealed_by_static_ability(game, player.id) && !player.hand.is_empty() {
+        let whole_hand = hand_revealed_by_static_ability(game, player.id);
+        let cards = if whole_hand {
+            player.hand.to_vec()
+        } else {
+            let mut cards: Vec<_> = game.individually_revealed_hand_cards(player.id).collect();
+            cards.sort_unstable();
+            cards.dedup();
+            cards
+        };
+        if !cards.is_empty() {
             views.push(ActiveViewedCards {
                 acknowledged_by: Vec::new(),
                 viewer: public_viewer,
                 subject: player.id,
                 zone: Zone::Hand,
-                cards: player.hand.to_vec(),
-                card_stable_ids: stable_ids_for_viewed_cards(game, &player.hand),
+                card_stable_ids: stable_ids_for_viewed_cards(game, &cards),
+                cards,
                 public: true,
                 source: None,
-                description: "Static ability reveals a player's hand".to_string(),
+                description: if whole_hand { "Static ability reveals a player's hand" } else { "Publicly revealed hand cards" }.to_string(),
             });
         }
+    }
+}
+
+fn append_new_face_down_views(
+    game: &GameState,
+    before: &CryptoAuditState,
+    after: &CryptoAuditState,
+    views: &mut Vec<ActiveViewedCards>,
+) {
+    let mut groups = BTreeMap::<(PlayerId, PlayerId, Zone), Vec<ObjectId>>::new();
+    for card in after.hidden_by_id.values() {
+        if !card.face_down || !matches!(card.zone, Zone::Stack | Zone::Battlefield) {
+            continue;
+        }
+        let Some((object, _)) = game.hidden_card_physical_object(card.object_id) else { continue };
+        // A known card can be cast face down from hand, then resolve face down.
+        let previous_zone = if card.zone == Zone::Stack { Zone::Hand } else { Zone::Stack };
+        for player in &game.players {
+            let entitlement = (object.stable_id, card.zone, player.id);
+            if after.inspectable_faces.contains(&entitlement)
+                && !before.inspectable_faces.contains(&entitlement)
+                && !before.inspectable_faces.contains(&(object.stable_id, previous_zone, player.id))
+            {
+                groups.entry((card.owner, player.id, card.zone)).or_default().push(card.object_id);
+            }
+        }
+    }
+    for ((subject, viewer, zone), cards) in groups {
+        views.push(ActiveViewedCards {
+            acknowledged_by: Vec::new(), viewer, subject, zone,
+            card_stable_ids: cards.iter().map(|id| game.hidden_card_physical_object(*id)
+                .expect("tracked face-down card").0.stable_id).collect(), cards,
+            public: false, source: None, description: "Look at a face-down card".into(),
+        });
     }
 }
 
@@ -2118,13 +2168,13 @@ impl WasmGame {
         let mut hidden_entries: Vec<_> = game.hidden_card_entries().collect();
         hidden_entries.sort_unstable_by_key(|(object_id, _)| **object_id);
         for (&object_id, info) in hidden_entries {
-            let Some(object) = game.object(object_id) else {
+            let Some((object, zone)) = game.hidden_card_physical_object(object_id) else {
                 continue;
             };
             let card = HiddenAuditCard {
                 object_id,
                 owner: info.owner,
-                zone: object.zone,
+                zone,
                 slot: info.slot,
                 commitment: info.commitment.clone(),
                 origin_slot: info.origin_slot,
@@ -2134,9 +2184,20 @@ impl WasmGame {
                 card: object.card
                     .and_then(|card_id| self.registry.get_by_id(card_id))
                     .map(|definition| definition.card.name.clone()),
-                face_down: game.is_face_down(object_id),
+                face_down: game.physical_card_is_face_down(object_id),
                 foretold: game.is_foretold(object_id),
             };
+            if card.zone == Zone::Hand {
+                for viewer in game.private_information_viewers_for(card.owner, Zone::Hand) {
+                    state.inspectable_faces.insert((object.stable_id, card.zone, viewer));
+                }
+            } else if card.face_down && matches!(card.zone, Zone::Stack | Zone::Battlefield) {
+                for player in &game.players {
+                    if game.physical_card_viewable_by(object_id, player.id) {
+                        state.inspectable_faces.insert((object.stable_id, card.zone, player.id));
+                    }
+                }
+            }
             state
                 .hidden_by_key
                 .insert(hidden_audit_key(&card), card.clone());
@@ -2399,14 +2460,15 @@ impl WasmGame {
         }
         append_static_visibility_views(audit_game, &mut audit_views, self.static_library_top_visibility_window());
 
+        append_new_face_down_views(audit_game, &before, &after, &mut audit_views);
         for view in audit_views {
             let count = view.cards.len().min(u16::MAX as usize) as u16;
             // Library peeks are owner-blind by construction (the frontend
-            // routes them by zone). A face-down exiled card is owner-blind only
-            // when the rules deny its owner a look, so ask the view rules.
+            // routes them by zone). For other face-down cards, ownership
+            // alone does not let a player look at the face (CR 708.5).
             let owner_blind = !view.public
                 && view.viewer != view.subject
-                && view.zone == Zone::Exile
+                && matches!(view.zone, Zone::Exile | Zone::Stack | Zone::Battlefield)
                 && view.cards.iter().enumerate().any(|(index, &object_id)| {
                     let resolved = view.resolved_object_id(audit_game, index, object_id);
                     !hidden_object_viewable_by_player(audit_game, resolved, view.subject)
@@ -2718,6 +2780,7 @@ enum PriorityActionRef {
     ShortcutLoop,
     KeepOpeningHand,
     TakeMulligan,
+    ChoosePregameTeammate { player: u8 },
     ContinuePregame,
     BeginGame,
     UsePregameAction {
@@ -3437,7 +3500,8 @@ impl DecisionView {
                         automation_identity: None,
                         index: 1,
                         description: "Yes".to_string(),
-                        legal: boolean.can_accept,
+                        legal: boolean.can_accept || (boolean.private_acceptance
+                            && perspective != boolean.player && perspective != decision_player_for(boolean.player)),
                         repeatable: false,
                         point_cost: 1,
                         max_count: Some(1),
@@ -3479,6 +3543,9 @@ impl DecisionView {
                 for (view, action) in actions.iter_mut().zip(priority.actions.iter()) {
                     view.payment_proven = Some(priority.payment_proven_actions.as_ref().is_none_or(|proven| proven.contains(action)));
                 }
+                // Even the number of pregame abilities available describes a
+                // hidden hand. Their source becomes public when one is used.
+                actions.retain(|view| view.kind != "use_pregame_action" || view.object_id.is_some());
                 for candidate in &priority.presentation_actions {
                     if !matches!(candidate, LegalAction::CastSpell { .. } | LegalAction::ActivateAbility { .. } | LegalAction::ActivateManaAbility { .. })
                         || priority.actions.iter().any(|action| action == candidate) {
@@ -4502,6 +4569,7 @@ fn game_progress_kind(progress: &GameProgress) -> &'static str {
         GameProgress::NeedsDecisionCtx(_) => "needs_decision",
         GameProgress::Continue => "continue",
         GameProgress::GameOver(_) => "game_over",
+        GameProgress::Suspended(_) => "suspended",
         GameProgress::StackResolved => "stack_resolved",
     }
 }
@@ -4997,12 +5065,36 @@ impl DecisionMaker for WasmReplayDecisionMaker {
         cards: &[ObjectId],
         ctx: &ironsmith::decisions::context::ViewCardsContext,
     ) {
-        // An audit-only view still needs its private openings, but it is not
-        // presented (a consultation peek covers most of a library).
-        if !ctx.audit_only {
-            merge_active_viewed_cards(game, &mut self.viewed_cards, viewer, cards, ctx);
+        let mut record = |cards: &[ObjectId], ctx: &ironsmith::decisions::context::ViewCardsContext| {
+            if !ctx.audit_only {
+                merge_active_viewed_cards(game, &mut self.viewed_cards, viewer, cards, ctx);
+            }
+            merge_audit_viewed_cards(game, &mut self.audit_viewed_cards, viewer, cards, ctx);
+        };
+        // Turning a merged permanent face down turns down each of its cards.
+        // Looking at the permanent must reach those physical faces (CR 731.2f).
+        let merged = |id: ObjectId| game.object(id).filter(|_| game.is_face_down(id))
+            .and_then(|object| game.merged_permanent(object.stable_id));
+        if ctx.zone == Zone::Battlefield && cards.iter().any(|&id| merged(id).is_some()) {
+            let mut groups = BTreeMap::<PlayerId, Vec<ObjectId>>::new();
+            for &id in cards {
+                if let Some(group) = merged(id) {
+                    for component in &group.components {
+                        groups.entry(component.object.owner).or_default().push(component.object.id);
+                    }
+                } else {
+                    let owner = game.object(id).map_or(ctx.subject, |object| object.owner);
+                    groups.entry(owner).or_default().push(id);
+                }
+            }
+            for (owner, cards) in groups {
+                let mut physical_view = ctx.clone();
+                physical_view.subject = owner;
+                record(&cards, &physical_view);
+            }
+        } else {
+            record(cards, ctx);
         }
-        merge_audit_viewed_cards(game, &mut self.audit_viewed_cards, viewer, cards, ctx);
     }
 }
 
@@ -5081,6 +5173,8 @@ pub struct WasmGame {
     )>,
     /// True when the TurnRunner has yielded RunPriority and we're inside
     /// the priority loop waiting for it to complete.
+    /// Legacy zone-edit callers can enter play by requesting the first decision.
+    pending_puzzle_start: bool,
     runner_awaiting_priority: bool,
     /// True when the pending_decision came from TurnRunner (attacker/blocker/discard
     /// decisions) rather than from the priority loop.
@@ -6052,6 +6146,7 @@ struct PregameState {
     format: MatchFormatInput,
     mulligans_taken: HashMap<PlayerId, u32>,
     used_opening_actions: HashSet<(ObjectId, usize)>,
+    current_player_started_action: bool,
     chosen_setup: Option<ironsmith::pregame_setup::PregameSetupSession>,
     pending_chosen_exchange: Option<(PlayerId, ObjectId, String)>,
     chosen_deferred_shuffles: Vec<PlayerId>,
@@ -6076,9 +6171,14 @@ enum PregameStage {
         undecided_players: Vec<PlayerId>,
         round_mulliganers: Vec<PlayerId>,
     },
+    MulliganRedraws {
+        queue: Vec<PlayerId>,
+        mulliganers: Vec<PlayerId>,
+    },
     BottomCards {
         queue: Vec<PlayerId>,
         pending_order: Option<(PlayerId, Vec<ObjectId>)>,
+        ordered_bottom_cards: Vec<Vec<ObjectId>>,
         /// CR 103.5: bottoming is part of each mulligan, so after the
         /// mulliganing players bottom their cards they declare again.
         resume_mulligan_decision: Vec<PlayerId>,
@@ -6123,6 +6223,7 @@ impl PregameState {
             format,
             mulligans_taken: HashMap::new(),
             used_opening_actions: HashSet::new(),
+            current_player_started_action: false,
             chosen_setup: None,
             pending_chosen_exchange: None,
             chosen_deferred_shuffles: Vec::new(),
@@ -6140,17 +6241,7 @@ impl PregameState {
         // CR 103.5c / 800.6 / 903.12g: the first mulligan is free in a
         // multiplayer game and in any Brawl game. A two-player Planechase,
         // Conspiracy Draft or Commander game is an ordinary two-player game.
-        u32::from(
-            self.player_count > 2
-                || matches!(
-                    self.format,
-                    MatchFormatInput::GrandMelee
-                        | MatchFormatInput::Archenemy
-                        | MatchFormatInput::SupervillainRumble
-                        | MatchFormatInput::ArchenemyCommander
-                        | MatchFormatInput::Brawl
-                ),
-        )
+        u32::from(self.player_count > 2 || self.format == MatchFormatInput::Brawl)
     }
 
     fn cards_to_bottom(&self, player: PlayerId) -> usize {
@@ -6977,6 +7068,37 @@ mod native_tests {
             let json = serde_json::to_value(requirement).expect("requirement serializes");
             assert!(json.get("ownerBlind").is_none());
         }
+    }
+
+    #[test]
+    fn face_down_control_change_opens_the_card_for_each_new_viewer() {
+        use ironsmith::game_state::{PlayerControlDuration, PlayerControlStart};
+        let mut wasm = WasmGame::new();
+        wasm.initialize_empty_match(["Owner", "Controller", "Controlling player", "Bystander"]
+            .map(String::from).to_vec(), 20, 1);
+        let [owner, controller, controlling_player] = [0, 1, 2].map(PlayerId::from_index);
+        let card = wasm.game.create_hidden_card_placeholder(
+            owner, Zone::Battlefield, 0, "sealed-permanent".into(),
+        );
+        assert!(wasm.game.set_face_down(card));
+        let before = wasm.capture_crypto_audit_state();
+        wasm.game.set_current_controller(card, controller).unwrap();
+        wasm.game.add_player_control(controlling_player, controller,
+            PlayerControlStart::Immediate, PlayerControlDuration::UntilEndOfTurn, None);
+        wasm.update_crypto_requirements_from(before);
+        for kind in ["private_open", "private_view_window"] {
+            let grants: Vec<_> = wasm.last_crypto_requirements.iter()
+                .filter(|req| req.requirement_type == kind).collect();
+            assert_eq!(grants.iter().map(|req| req.viewer).collect::<Vec<_>>(), [Some(1), Some(2)]);
+            assert_ne!(grants[0].id, grants[1].id);
+            assert!(grants.iter().all(|req| req.owner == 0 && req.owner_blind
+                && req.card.is_none() && req.zone == "face_down_permanent"));
+        }
+        assert!(!wasm.last_crypto_requirements.iter().any(|req| req.requirement_type == "public_open"));
+
+        let before = wasm.capture_crypto_audit_state();
+        wasm.update_crypto_requirements_from(before);
+        assert!(wasm.last_crypto_requirements.is_empty());
     }
 
     #[test]

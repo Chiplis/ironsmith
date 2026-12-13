@@ -464,15 +464,25 @@ impl crate::effects::SimultaneousEffectProposal for ShuffleObjectsIntoLibraryPro
     }
 }
 
-impl EffectExecutor for ShuffleObjectsIntoLibraryEffect {
+crate::effect_defaults!(ShuffleObjectsIntoLibraryEffect => ShuffleObjectsIntoLibraryEffect;
+    EffectStructure, CostCapability, ManaProductionCapability
+);
+
+impl crate::effects::TargetingCapability for ShuffleObjectsIntoLibraryEffect {
     fn own_preflight_object_specs(&self) -> Vec<ChooseSpec> {
         vec![self.target.clone()]
     }
 
-    fn result_action(&self) -> Option<crate::effect::PriorEffectAction> {
-        Some(crate::effect::PriorEffectAction::Shuffled)
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        Some(&self.target)
     }
 
+    fn target_description(&self) -> &'static str {
+        "objects to shuffle"
+    }
+}
+
+impl crate::effects::PreparedActionCapability for ShuffleObjectsIntoLibraryEffect {
     fn supports_simultaneous_player_action(&self) -> bool {
         true
     }
@@ -486,7 +496,15 @@ impl EffectExecutor for ShuffleObjectsIntoLibraryEffect {
             prepare_simultaneous_shuffle_objects_action(self, game, ctx)?,
         )))
     }
+}
 
+impl crate::effects::EffectForecast for ShuffleObjectsIntoLibraryEffect {
+    fn result_action(&self) -> Option<crate::effect::PriorEffectAction> {
+        Some(crate::effect::PriorEffectAction::Shuffled)
+    }
+}
+
+impl EffectExecutor for ShuffleObjectsIntoLibraryEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -512,14 +530,6 @@ impl EffectExecutor for ShuffleObjectsIntoLibraryEffect {
                 )
             },
         )
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.target)
-    }
-
-    fn target_description(&self) -> &'static str {
-        "objects to shuffle"
     }
 }
 

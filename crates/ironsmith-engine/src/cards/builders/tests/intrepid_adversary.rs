@@ -76,7 +76,7 @@ fn resolve_enters_trigger(
             .expect("Intrepid Adversary's enters trigger should go on the stack");
         while !game.stack_is_empty() {
             crate::game_loop::resolve_stack_entry_with(game, decisions)
-                .expect("Intrepid Adversary's enters/reflexive trigger should resolve");
+                .expect("Intrepid Adversary's enters/reflexive trigger should resolve").expect_complete();
         }
     }
     assert_eq!(

@@ -41,7 +41,7 @@ fn resolve_actual_trigger(game:&mut GameState,source:ObjectId,event:ironsmith::t
  assert_eq!(entries.len(),1,"one actual source trigger for the typed event");
  let mut queue=ironsmith::triggers::TriggerQueue::new();for entry in entries{queue.add(entry);}
  ironsmith::game_loop::put_triggers_on_stack_with_dm(game,&mut queue,dm).unwrap();assert_eq!(game.stack.len(),1);
- ironsmith::game_loop::resolve_stack_entry_with(game,dm).unwrap();
+ ironsmith::game_loop::resolve_stack_entry_with(game,dm).unwrap().expect_complete();
 }
 
 #[test]
@@ -96,6 +96,6 @@ fn exiled_resource_stays_linked_to_ooze_for_its_real_death_trigger(){
   let mut game=GameState::new(vec!["A".into(),"B".into()],20);let source=game.create_object_from_definition(&definition,A,Zone::Battlefield);let resource=game.create_object_from_definition(&body(),A,Zone::Graveyard);let stable=game.object(resource).unwrap().stable_id;
   let mut dm=Choices{accept:true,expected_payer:A,offers:vec![]};execute_program(&mut game,source,triggers(&definition)[0].clone(),A,&mut dm);let exiled=game.find_object_by_stable_id(stable).unwrap();assert_eq!(game.object(exiled).unwrap().zone,Zone::Exile);assert_eq!(game.calculated_power(source),Some(5),"following it refers to the consuming Ooze");
   execute_effect(&mut game,&Effect::move_to_zone(ironsmith::target::ChooseSpec::SpecificObject(source),Zone::Graveyard,false),&mut EffectContext::new_default(source,A)).unwrap();
-  let mut queue=ironsmith::triggers::TriggerQueue::new();let mut fallback=ironsmith::decision::SelectFirstDecisionMaker;ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game,&mut queue,&mut fallback).unwrap();ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut fallback).unwrap();assert_eq!(game.stack.len(),1);ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut fallback).unwrap();let returned=game.find_object_by_stable_id(stable).unwrap();assert_eq!(game.object(returned).unwrap().zone,Zone::Hand);
+  let mut queue=ironsmith::triggers::TriggerQueue::new();let mut fallback=ironsmith::decision::SelectFirstDecisionMaker;ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game,&mut queue,&mut fallback).unwrap();ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut fallback).unwrap();assert_eq!(game.stack.len(),1);ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut fallback).unwrap().expect_complete();let returned=game.find_object_by_stable_id(stable).unwrap();assert_eq!(game.object(returned).unwrap().zone,Zone::Hand);
  }
 }

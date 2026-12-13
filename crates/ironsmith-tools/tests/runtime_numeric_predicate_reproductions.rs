@@ -41,7 +41,7 @@ fn finish(game: &mut GameState, queue: &mut TriggerQueue) -> Result<(), String> 
         if game.stack.is_empty() {
             return Ok(());
         }
-        resolve_stack_entry_with(game, &mut dm).map_err(|e| e.to_string())?;
+        resolve_stack_entry_with(game, &mut dm).map_err(|e| e.to_string())?.expect_complete();
     }
     Err("resolution budget".into())
 }

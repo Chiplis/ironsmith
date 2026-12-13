@@ -28,6 +28,10 @@ impl TriggerMatcher for PlayerLosesGameTrigger {
         ctx.matches_player(&self.player, e.player)
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         match &self.player {
             PlayerFilter::You => "Whenever you lose the game".to_string(),

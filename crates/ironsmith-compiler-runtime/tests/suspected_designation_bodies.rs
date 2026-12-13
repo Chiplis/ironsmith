@@ -106,7 +106,7 @@ fn cast(game: &mut GameState, definition: &CardDefinition, dm: &mut Choices) {
 fn drain(game: &mut GameState, dm: &mut Choices) {
     let mut queue = TriggerQueue::new(); drain_pending_trigger_events(game, &mut queue);
     put_triggers_on_stack_with_dm(game, &mut queue, dm).unwrap();
-    while !game.stack.is_empty() { resolve_stack_entry_with(game, dm).unwrap(); drain_pending_trigger_events(game, &mut queue); put_triggers_on_stack_with_dm(game, &mut queue, dm).unwrap(); }
+    while !game.stack.is_empty() { resolve_stack_entry_with(game, dm).unwrap().expect_complete(); drain_pending_trigger_events(game, &mut queue); put_triggers_on_stack_with_dm(game, &mut queue, dm).unwrap(); }
 }
 fn remove_abilities(game: &mut GameState, source: ObjectId, target: ObjectId) {
     ApplyContinuousEffect::new(EffectTarget::Specific(target), Modification::RemoveAllAbilities, Until::Forever)
@@ -141,7 +141,7 @@ fn coroner_native_paid_sacrifice_draws_one_or_two_from_retained_designation() {
         }
         // Neither the source's existence nor a later incarnation owns the paid evidence.
         game.move_object_by_game_rule(source, Zone::Exile).unwrap();
-        resolve_stack_entry_with(&mut game, &mut Choices::default()).unwrap();
+        resolve_stack_entry_with(&mut game, &mut Choices::default()).unwrap().expect_complete();
         assert_eq!(game.player(A).unwrap().hand.len(), if suspected { 2 } else { 1 });
     } } }
 }
@@ -155,7 +155,7 @@ fn alibi_native_trigger_keeps_untap_hexproof_pump_and_exact_live_prohibition() {
         game.set_suspected(first); game.tap(first);
         let mut dm = Choices { target: Some(first), ..Default::default() };
         cast(&mut game, &definition, &mut dm);
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         let aura = game.battlefield.iter().copied().find(|id| game.object(*id).unwrap().name == "Airtight Alibi").unwrap();
         drain(&mut game, &mut dm);
         assert!(!game.is_tapped(first)); assert!(!game.is_suspected(first));
@@ -179,7 +179,7 @@ fn deadly_optional_clear_keeps_counter_and_uses_spell_controller_for_choice() {
         let mut game = game(); let target = creature(&mut game, A, "Suspect target", Zone::Battlefield); game.set_suspected(target);
         let mut dm = Choices { target: Some(target), modes: Some(vec![1]), accept, ..Default::default() };
         cast(&mut game, &definition, &mut dm);
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.counter_count(target, CounterType::PlusOnePlusOne), 1);
         assert_eq!(game.is_suspected(target), !accept);
         assert_eq!(dm.boolean_players, vec![A]);
@@ -193,12 +193,12 @@ fn deadly_pending_choice_rolls_back_counter_then_resumes_once() {
         let mut dm = Choices { target: Some(target), modes: Some(vec![1]), accept: true, ..Default::default() };
         cast(&mut game, &definition, &mut dm);
         dm.suspend_boolean = true;
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_pending();
         assert!(dm.pending); assert_eq!(game.stack.len(), 1);
         assert_eq!(game.counter_count(target, CounterType::PlusOnePlusOne), 0); assert!(game.is_suspected(target));
         let mut recovered = game.clone();
         dm.pending = false; dm.suspend_boolean = false;
-        resolve_stack_entry_with(&mut recovered, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut recovered, &mut dm).unwrap().expect_complete();
         assert!(recovered.stack.is_empty()); assert_eq!(recovered.counter_count(target, CounterType::PlusOnePlusOne), 1); assert!(!recovered.is_suspected(target));
         assert!(game.is_suspected(target), "recovery clone must preserve its checkpoint");
     }
@@ -211,7 +211,7 @@ fn deadly_lost_target_does_not_clear_another_suspect() {
         let other = creature(&mut game, A, "Other suspect", Zone::Battlefield); game.set_suspected(other);
         let mut dm = Choices { target: Some(target), modes: Some(vec![1]), accept: true, ..Default::default() };
         cast(&mut game, &definition, &mut dm); game.clear_suspected(target);
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.counter_count(target, CounterType::PlusOnePlusOne), 0); assert!(game.is_suspected(other)); assert!(dm.boolean_players.is_empty());
     }
 }
@@ -225,7 +225,7 @@ fn eliminate_keeps_clue_pump_and_the_exact_opposing_set() {
         let carol = creature(&mut game, C, "Carol creature", Zone::Battlefield);
         let ordinary = creature(&mut game, B, "Ordinary creature", Zone::Battlefield);
         if any_suspected { game.set_suspected(bob); game.set_suspected(carol); }
-        let mut dm = Choices::default(); cast(&mut game, &definition, &mut dm); resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        let mut dm = Choices::default(); cast(&mut game, &definition, &mut dm); resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert!(game.is_suspected(own)); assert!(!game.is_suspected(bob)); assert!(!game.is_suspected(carol));
         assert_eq!(game.current_power(own), Some(3));
         for target in [bob, carol, ordinary] { assert_eq!(game.current_power(target), Some(1)); assert_eq!(game.current_toughness(target), Some(4)); }
@@ -277,7 +277,7 @@ fn deadly_destroy_only_and_both_modes_keep_distinct_target_bindings() {
             target_sequence: if both { vec![destroy, suspect] } else { vec![destroy] },
             modes: Some(if both { vec![0, 1] } else { vec![0] }), accept, ..Default::default()
         };
-        cast(&mut game, &definition, &mut dm); resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        cast(&mut game, &definition, &mut dm); resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert!(game.object(destroy).is_none());
         assert!(game.player(B).unwrap().graveyard.iter().any(|id| game.object(*id).unwrap().name == "Destroy target"));
         assert_eq!(game.counter_count(suspect, CounterType::PlusOnePlusOne), u32::from(both));
@@ -309,6 +309,10 @@ fn detached_alibi_does_not_protect_an_unrelated_enchanted_creature() {
 
 #[derive(Debug, Clone)]
 struct BlinkAndSuspectReplacementAddition { original: ObjectId }
+ironsmith::effect_defaults!(BlinkAndSuspectReplacementAddition => Native;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for BlinkAndSuspectReplacementAddition {
     fn execute(&self, game: &mut GameState, _: &mut EffectContext) -> Result<ironsmith::effect::EffectOutcome, ironsmith::effects::ExecutionError> {
         let exile = game.move_object_by_game_rule(self.original, Zone::Exile).unwrap();
@@ -332,13 +336,13 @@ fn deadly_counter_replacement_blink_cannot_redirect_optional_clear_to_new_incarn
         let mut dm = Choices { target: Some(original), modes: Some(vec![1]), accept: true, ..Default::default() };
         cast(&mut game, &definition, &mut dm);
         dm.suspend_boolean = pause;
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        assert_eq!(resolve_stack_entry_with(&mut game, &mut dm).unwrap().is_pending(), pause);
         if pause {
             assert!(dm.pending); assert_eq!(game.stack.len(), 1); assert!(game.object(original).is_some());
             assert_eq!(game.counter_count(original, CounterType::PlusOnePlusOne), 0); assert!(game.is_suspected(original));
             assert!(game.effect_store.replacement_effects.get_effect(shield).is_some());
             dm.pending = false; dm.suspend_boolean = false;
-            resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         }
         let returned = game.find_object_by_stable_id(stable).unwrap();
         assert_ne!(original, returned); assert!(game.object(original).is_none());

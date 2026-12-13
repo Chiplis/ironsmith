@@ -40,6 +40,10 @@ impl TriggerMatcher for AttacksWhileSaddledTrigger {
         Some(vec![EventKind::CreatureAttacked])
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         format!(
             "Whenever {} attacks while saddled",

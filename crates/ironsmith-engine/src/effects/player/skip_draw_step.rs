@@ -27,6 +27,10 @@ impl SkipDrawStepEffect {
     }
 }
 
+crate::effect_defaults!(SkipDrawStepEffect => SkipDrawStepEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for SkipDrawStepEffect {
     fn execute(
         &self,

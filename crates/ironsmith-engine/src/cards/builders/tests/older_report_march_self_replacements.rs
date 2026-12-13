@@ -158,7 +158,7 @@ fn resolve_named_spell(
     }
     game.push_to_stack(entry);
     crate::game_loop::resolve_stack_entry_with(game, decisions)
-        .unwrap_or_else(|error| panic!("{name} should resolve: {error}"));
+        .unwrap_or_else(|error| panic!("{name} should resolve: {error}")).expect_complete();
 }
 
 #[test]

@@ -6,6 +6,16 @@ use crate::target::ChooseSpec;
 
 pub use ironsmith_core::RestartGameEffect;
 
+crate::effect_defaults!(RestartGameEffect => RestartGameEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for RestartGameEffect {
+    fn decision_related_object_specs(&self) -> Vec<ChooseSpec> {
+        self.cards_left_in_exile.clone().into_iter().collect()
+    }
+}
+
 impl EffectExecutor for RestartGameEffect {
     fn execute(
         &self,
@@ -21,10 +31,6 @@ impl EffectExecutor for RestartGameEffect {
         // the new game's first untap step.
         ctx.restarted_game = true;
         Ok(EffectOutcome::resolved().with_affected_objects_from_game(game, restarted_cards))
-    }
-
-    fn decision_related_object_specs(&self) -> Vec<ChooseSpec> {
-        self.cards_left_in_exile.clone().into_iter().collect()
     }
 }
 

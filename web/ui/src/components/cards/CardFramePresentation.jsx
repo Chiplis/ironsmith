@@ -9,9 +9,10 @@ import {rulesSourceCard,rulesSourceFrame} from '@/lib/rules-source-frame';
 
 // The inspector's rules are interactive within either rendered card surface.
 // `inspector` marks the single inspected card, which may use the WebGL renderer.
-export default function CardFramePresentation({card,imageUrl,faceIndex=0,rulesView,onActivate,highlighted,
-  counters,badges,onReadyChange,inspector=false,deferUpgrade=false,keywordHelpers=false}) {
+export default function CardFramePresentation({card,imageUrl,stackKey,faceIndex=0,rulesView,onActivate,highlighted,
+  counters,badges,onReadyChange,inspector=false,pending=false,deferUpgrade=false,keywordHelpers=false}) {
   const ui=useUiText();
+  const allowScroll=Boolean(rulesView && card.has_granted_abilities);
   const snapshot=cardFrameSnapshot(card);
   const printable=useMemo(()=>JSON.parse(snapshot),[snapshot]);
   const source=rulesView ? cardFlavorSource(printable.card_faces?.[faceIndex]?.flavor_text ?? printable.flavor_text) : null;
@@ -20,12 +21,12 @@ export default function CardFramePresentation({card,imageUrl,faceIndex=0,rulesVi
   useLayoutEffect(()=>{onReadyChange?.(true);},[onReadyChange]);
   return <div className="card-frame-presentation" data-frame-presentation={rulesView?'inspector':'miniature'} data-render-ready="true" data-displayed-mana-cost={printable.card_faces?.[faceIndex]?.display_mana_cost ?? printable.display_mana_cost ?? printable.card_faces?.[faceIndex]?.mana_cost ?? printable.mana_cost}>
     <div className="card-frame-presentation__visual">
-    {rulesSourceFrame(printable) ? <SimpleCardFrame card={rulesSourceCard(printable)}
+    {rulesSourceFrame(printable) ? <SimpleCardFrame allowScroll={allowScroll} card={rulesSourceCard(printable)}
       rulesContent={rulesView&&<CardFrameRules name={card.name} rulesView={rulesView} onActivate={onActivate} highlighted={highlighted}/>}/>
-    : <CardGlintFrame snapshot={snapshot} imageUrl={imageUrl} faceIndex={faceIndex} inspector={inspector} deferUpgrade={deferUpgrade} keywordHelpers={keywordHelpers}
-      rulesView={rulesView} onActivate={onActivate} highlighted={highlighted}
+    : <CardGlintFrame allowScroll={allowScroll} stackKey={stackKey} snapshot={snapshot} imageUrl={imageUrl} faceIndex={faceIndex} inspector={inspector} deferUpgrade={deferUpgrade} keywordHelpers={keywordHelpers}
+      pending={pending} rulesView={rulesView} onActivate={onActivate} highlighted={highlighted}
       details={[counters,...(badges||[])].filter(Boolean).join(' · ')}
-      fallback={<SimpleCardFrame baked card={fallbackCard} imageUrl={imageUrl} faceIndex={faceIndex}
+      fallback={glintFace=><SimpleCardFrame baked allowScroll={allowScroll} glintFace={glintFace} card={fallbackCard} imageUrl={imageUrl} faceIndex={faceIndex}
         details={[counters,...(badges||[])].filter(Boolean).join(' · ')}
         rulesContent={rulesView&&<CardFrameRules name={card.name} rulesView={rulesView} onActivate={onActivate} highlighted={highlighted}/>}/>}/>}
     {source && <a className="card-frame-source-link" href={source.href} target="_blank" rel="noopener noreferrer"

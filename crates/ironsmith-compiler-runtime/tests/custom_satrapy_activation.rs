@@ -82,7 +82,7 @@ fn satrapy_tap_cost_selects_exactly_three_eligible_lands_and_respects_timing() {
             assert!(!game.is_tapped(wrong_type));
             assert!(game.is_tapped(tapped));
             assert!(!game.is_tapped(general), "the cost taps resources, not the General");
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             let armies: Vec<_> = game.battlefield.iter().filter_map(|id| game.object(*id)).filter(|o| o.subtypes.contains(&ironsmith::types::Subtype::Army)).collect();
             assert_eq!(armies.len(), 1);
             assert_eq!(game.counter_count(armies[0].id, ironsmith::object::CounterType::PlusOnePlusOne), 1);

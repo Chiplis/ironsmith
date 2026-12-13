@@ -15,11 +15,21 @@ use crate::game_state::GameState;
 use crate::zone::Zone;
 pub type ExertCostEffect = ironsmith_core::ExertCostEffect;
 
-impl EffectExecutor for ExertCostEffect {
+crate::effect_defaults!(ExertCostEffect => ExertCostEffect;
+    EffectStructure, TargetingCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::CostCapability for ExertCostEffect {
     fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
         Some(self)
     }
 
+    fn cost_description(&self) -> Option<String> {
+        Some(self.display_text.clone())
+    }
+}
+
+impl EffectExecutor for ExertCostEffect {
     fn execute(
         &self,
         game: &mut GameState,
@@ -57,10 +67,6 @@ impl EffectExecutor for ExertCostEffect {
                 KeywordActionEvent::new(KeywordActionKind::Exert, ctx.controller, ctx.source, 1),
             )
         })
-    }
-
-    fn cost_description(&self) -> Option<String> {
-        Some(self.display_text.clone())
     }
 }
 

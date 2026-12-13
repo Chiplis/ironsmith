@@ -133,12 +133,39 @@ impl TriggerMatcher for BeginningOfMainPhaseTrigger {
     }
 
     fn display(&self) -> String {
+        self.reading().text()
+    }
+
+    fn clause_reading(&self) -> Option<crate::triggers::TriggerClauseReading> {
+        Some(self.reading())
+    }
+}
+
+/// Which player's turn matches, shared with the end-step trigger so an
+/// "enchanted player's" / "enchanted permanent's controller's" turn is
+/// checked instead of matching every turn.
+fn player_filter_matches(filter: &PlayerFilter, player: PlayerId, ctx: &TriggerContext) -> bool {
+    super::beginning_of_end_step::player_filter_matches(filter, player, ctx)
+}
+
+impl BeginningOfMainPhaseTrigger {
+    /// "At the beginning of <whose main phase>".
+    fn reading(&self) -> crate::triggers::TriggerClauseReading {
+        crate::triggers::TriggerClauseReading::at(
+            crate::triggers::TriggerEventKind::BeginningOfStepOrPhase,
+            format!("the beginning of {}", self.main_phase_phrase()),
+        )
+    }
+
+    /// Whose main phase, and which: "your first main phase", "each of your
+    /// postcombat main phases".
+    pub fn main_phase_phrase(&self) -> String {
         if self.phase_type == MainPhaseType::Either
             && self.main_phase_surface
                 == ironsmith_core::trigger_model::MainPhaseSurface::EachOfMainPhases
             && self.player == PlayerFilter::You
         {
-            return "At the beginning of each of your main phases".to_string();
+            return "each of your main phases".to_string();
         }
         if self.phase_type == MainPhaseType::Postcombat {
             match (&self.player, self.postcombat_surface) {
@@ -146,20 +173,20 @@ impl TriggerMatcher for BeginningOfMainPhaseTrigger {
                     PlayerFilter::You,
                     ironsmith_core::trigger_model::PostcombatMainPhaseSurface::EachOfPostcombatMains,
                 ) => {
-                    return "At the beginning of each of your postcombat main phases".to_string();
+                    return "each of your postcombat main phases".to_string();
                 }
                 (
                     PlayerFilter::You,
                     ironsmith_core::trigger_model::PostcombatMainPhaseSurface::PostcombatMain,
                 ) => {
-                    return "At the beginning of your postcombat main phase".to_string();
+                    return "your postcombat main phase".to_string();
                 }
                 (
                     PlayerFilter::Any,
                     ironsmith_core::trigger_model::PostcombatMainPhaseSurface::PostcombatMain
                     | ironsmith_core::trigger_model::PostcombatMainPhaseSurface::EachOfPostcombatMains,
                 ) => {
-                    return "At the beginning of each postcombat main phase".to_string();
+                    return "each postcombat main phase".to_string();
                 }
                 (
                     player,
@@ -168,7 +195,7 @@ impl TriggerMatcher for BeginningOfMainPhaseTrigger {
                     // "At the beginning of each of enchanted player's
                     // postcombat main phases" (Shadow of the Second Sun).
                     return format!(
-                        "At the beginning of each of {} postcombat main phases",
+                        "each of {} postcombat main phases",
                         describe_player_filter_possessive(player)
                     );
                 }
@@ -183,23 +210,16 @@ impl TriggerMatcher for BeginningOfMainPhaseTrigger {
             (_, MainPhaseType::Either) => "main phase",
         };
         match &self.player {
-            PlayerFilter::You => format!("At the beginning of your {}", phase_str),
-            PlayerFilter::Any => format!("At the beginning of each {}", phase_str),
-            PlayerFilter::Opponent => format!("At the beginning of each opponent's {}", phase_str),
+            PlayerFilter::You => format!("your {}", phase_str),
+            PlayerFilter::Any => format!("each {}", phase_str),
+            PlayerFilter::Opponent => format!("each opponent's {}", phase_str),
             _ => format!(
-                "At the beginning of {} {}",
+                "{} {}",
                 describe_player_filter_possessive(&self.player),
                 phase_str
             ),
         }
     }
-}
-
-/// Which player's turn matches, shared with the end-step trigger so an
-/// "enchanted player's" / "enchanted permanent's controller's" turn is
-/// checked instead of matching every turn.
-fn player_filter_matches(filter: &PlayerFilter, player: PlayerId, ctx: &TriggerContext) -> bool {
-    super::beginning_of_end_step::player_filter_matches(filter, player, ctx)
 }
 
 #[cfg(test)]

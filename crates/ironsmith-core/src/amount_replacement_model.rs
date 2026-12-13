@@ -46,7 +46,7 @@ pub enum AmountEventSpec {
 
 /// How the proposed amount changes.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk, Hash)]
 pub enum AmountModifierSpec {
     /// "twice that many", "triple that damage".
     Multiply(u32),

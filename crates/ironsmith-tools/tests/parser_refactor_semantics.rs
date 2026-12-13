@@ -1120,7 +1120,7 @@ fn delayed_monarch_attack_requires_the_watched_creature_and_actual_monarch_defen
         execute_effect(&mut game, effect, &mut ctx).unwrap();
     }
     assert_eq!(game.effect_store.delayed_triggers.len(), 1);
-    game.monarch = Some(bob);
+    game.set_monarch(Some(bob)).unwrap();
     game.take_pending_trigger_events();
     for (attacker, target, event_target, expected) in [
         (

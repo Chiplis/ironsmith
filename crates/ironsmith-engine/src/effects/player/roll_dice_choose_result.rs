@@ -76,6 +76,10 @@ impl RollDiceChooseResultEffect {
     }
 }
 
+crate::effect_defaults!(RollDiceChooseResultEffect => RollDiceChooseResultEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for RollDiceChooseResultEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
@@ -124,7 +128,7 @@ impl EffectExecutor for RollDiceChooseResultEffect {
                         player,
                         self.sides,
                         total,
-                        super::die_roll_transaction::DieRollCompletion::Simultaneous,
+                        super::die_roll_transaction::DieRollCompletion::Simultaneous(None),
                         EffectOutcome::count(i64::from(total))
                             .with_execution_fact(ExecutionFact::ChosenNumber(total)),
                     );
@@ -171,7 +175,7 @@ impl EffectExecutor for RollDiceChooseResultEffect {
                     player,
                     self.sides,
                     chosen.result,
-                    super::die_roll_transaction::DieRollCompletion::Simultaneous,
+                    super::die_roll_transaction::DieRollCompletion::Simultaneous(None),
                     outcome,
                 )
             },

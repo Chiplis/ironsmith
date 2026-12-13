@@ -115,7 +115,7 @@ fn resolve_farrel_offer(
     crate::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut decisions)
         .expect("Farrel's Mantle target should be announced");
     crate::game_loop::resolve_stack_entry_with(&mut game, &mut decisions)
-        .expect("Farrel's Mantle trigger should resolve");
+        .expect("Farrel's Mantle trigger should resolve").expect_complete();
 
     (game, alice, bob, attacker, recipient, decisions)
 }

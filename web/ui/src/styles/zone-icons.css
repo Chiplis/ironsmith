@@ -364,7 +364,7 @@
   width: max-content;
   pointer-events: auto;
 }
-.table-shell[data-focused-hud="true"] .zone-priority-controls > .battlefield-auto-pass-toggle {
+.table-shell[data-focused-hud="true"] .zone-priority-controls > :is(.sound-toggle, .battlefield-auto-pass-toggle) {
   order: -1;
 }
 .table-shell[data-focused-hud="true"] .zone-priority-controls button:not(.loop-shortcut-action) {

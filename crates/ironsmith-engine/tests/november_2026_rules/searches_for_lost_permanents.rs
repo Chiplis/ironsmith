@@ -167,7 +167,7 @@ fn affected_controllers_search_in_turn_order_once_each_and_only_then_put_cards_a
                         steps: vec![],
                         choices: vec![],
                     };
-                    ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+                    ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_complete();
                     let mut expected = Vec::new();
                     if optional {
                         expected.extend(order.iter().copied().map(Step::Offer));
@@ -324,7 +324,7 @@ fn winds_uses_the_creatures_last_controller_after_a_real_normal_or_overload_cast
             };
             dm.steps.clear();
             dm.choices.clear();
-            ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_complete();
             assert_eq!(dm.choices, vec![(b, count)]);
             assert_eq!(g.player(b).unwrap().library.len(), 3 - count);
             assert_eq!(
@@ -373,7 +373,7 @@ fn a_combined_search_uses_one_mindcensor_window_and_shuffles_only_the_required_l
                 steps: vec![],
                 choices: vec![],
             };
-            ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_complete();
             let allowed = restriction == "aven-mindcensor";
             assert_eq!(
                 g.player(b).unwrap().library.len(),
@@ -501,7 +501,7 @@ fn winds_counts_a_melded_permanent_and_a_token_as_one_creature_each() {
         steps: vec![],
         choices: vec![],
     };
-    ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_complete();
     for name in ["Graf Rats", "Midnight Scavengers"] {
         assert!(
             g.exile

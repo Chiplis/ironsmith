@@ -85,7 +85,7 @@ fn resolve_wide_zeroing_unavailable(
             // Only an as-yet-unchosen player is undeterminable; a reference to
             // a player that doesn't exist stays missing evidence.
             Err(ExecutionError::UnresolvableValue(_))
-                if format!("{value:?}").contains("ChosenPlayer") =>
+                if ironsmith_core::tag::TagKeyWalk::contains_player_reference(value, &crate::PlayerFilter::ChosenPlayer) =>
             {
                 Some(0)
             }
@@ -2071,7 +2071,10 @@ pub(crate) fn resolve_wide(
             }
         }
         Value::GreatestEqualStoredDieResultsOnSource => Ok(i64::from(
-            game.greatest_equal_stored_die_result_count(context.source),
+            game.greatest_equal_linked_die_count(context.source, &context.numeric_origin()
+                .or_else(|| context.execution()?.source_snapshot.as_ref()?.queued_ability_origin())
+                .and_then(crate::linked_exile::LinkedExileAcquisition::from_origin)
+                .unwrap_or(crate::linked_exile::LinkedExileAcquisition::Printed)),
         )),
         Value::GreatestManaValueExiledThisTurnSinceSourceEntered => Ok(i64::from(
             game.turn_store

@@ -29,6 +29,10 @@ struct ApplyDesignation {
     amount: u32,
 }
 
+crate::effect_defaults!(ApplyDesignation => ApplyDesignation;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for ApplyDesignation {
     fn execute(
         &self,
@@ -124,7 +128,11 @@ pub(super) struct DesignationProgram {
     pub missing_source_is_invalid: bool,
 }
 
-impl EffectExecutor for DesignationProgram {
+crate::effect_defaults!(DesignationProgram => Native;
+    TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for DesignationProgram {
     fn library_movement_policy(
         &self,
     ) -> ironsmith_core::effect_capabilities::LibraryMovementPolicy {
@@ -139,7 +147,9 @@ impl EffectExecutor for DesignationProgram {
             ),
         ));
     }
+}
 
+impl EffectExecutor for DesignationProgram {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -200,6 +210,14 @@ impl EffectExecutor for DesignationProgram {
     }
 }
 
+crate::effect_defaults!(ironsmith_core::SetPermanentDesignationEffect => SetPermanentDesignationEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for ironsmith_core::SetPermanentDesignationEffect {
+    fn get_target_spec(&self) -> Option<&crate::target::ChooseSpec> { Some(&self.target) }
+}
+
 impl EffectExecutor for ironsmith_core::SetPermanentDesignationEffect {
     fn execute(&self, game: &mut GameState, ctx: &mut ExecutionContext) -> Result<EffectOutcome, ExecutionError> {
         crate::effects::composition::execute_compound(game, ctx, |game, ctx| {
@@ -245,7 +263,14 @@ impl EffectExecutor for ironsmith_core::SetPermanentDesignationEffect {
             Ok(outcome)
         })
     }
-    fn get_target_spec(&self) -> Option<&crate::target::ChooseSpec> { Some(&self.target) }
+}
+
+crate::effect_defaults!(ironsmith_core::RecordSourceCollectionEffect => RecordSourceCollectionEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for ironsmith_core::RecordSourceCollectionEffect {
+    fn get_target_spec(&self)->Option<&crate::target::ChooseSpec>{Some(&self.target)}
 }
 
 impl EffectExecutor for ironsmith_core::RecordSourceCollectionEffect {
@@ -266,6 +291,13 @@ impl EffectExecutor for ironsmith_core::RecordSourceCollectionEffect {
         }
         changed.sort();changed.dedup();Ok(EffectOutcome::with_objects(changed))
     }
+}
+
+crate::effect_defaults!(ironsmith_core::GrantExileControllerInspectionEffect => GrantExileControllerInspectionEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for ironsmith_core::GrantExileControllerInspectionEffect {
     fn get_target_spec(&self)->Option<&crate::target::ChooseSpec>{Some(&self.target)}
 }
 
@@ -287,8 +319,11 @@ impl EffectExecutor for ironsmith_core::GrantExileControllerInspectionEffect {
         }
         Ok(EffectOutcome::count(count))
     }
-    fn get_target_spec(&self)->Option<&crate::target::ChooseSpec>{Some(&self.target)}
 }
+
+crate::effect_defaults!(ironsmith_core::effect::RememberOriginalMovementArrivalsEffect => RememberOriginalMovementArrivalsEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
 
 impl EffectExecutor for ironsmith_core::effect::RememberOriginalMovementArrivalsEffect {
     fn execute(&self, game: &mut GameState, ctx: &mut ExecutionContext) -> Result<EffectOutcome, ExecutionError> {

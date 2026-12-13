@@ -118,7 +118,7 @@ fn settle(game: &mut GameState, choice: &mut CopyChoice) {
         if game.stack_is_empty() {
             return;
         }
-        ironsmith::game_loop::resolve_stack_entry_with(game, choice).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(game, choice).unwrap().expect_complete();
     }
     panic!("bounded copy-trigger scenario did not settle");
 }
@@ -438,7 +438,7 @@ fn embedded_and_printed_myriad_ask_only_the_controller_and_honor_each_accept_or_
                 answers: answers.clone(),
                 asked: Vec::new(),
             };
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
             assert_eq!(choices.asked, vec![A, A]);
             assert_eq!(
                 game.battlefield
@@ -662,7 +662,7 @@ fn myriad_attack_destinations_are_locked_once_before_original_token_creation() {
         }
         attack(&mut game, entered, B);
         let mut choices = PreparedMyriadDestinations { asked: 0 };
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
         assert_eq!(choices.asked, 2);
         let targets: Vec<_> = game
             .combat
@@ -764,7 +764,7 @@ fn activate_copy_x(game: &mut GameState, source: ObjectId, x: u32) {
         0,
         "the announced X was paid"
     );
-    ironsmith::game_loop::resolve_stack_entry_with(game, &mut choices).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(game, &mut choices).unwrap().expect_complete();
 }
 #[test]
 fn gigantoplasm_pays_announced_x_and_keeps_its_lasting_stat_assignment_noncopiable() {

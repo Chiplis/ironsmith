@@ -233,7 +233,7 @@ fn flush_triggers(game: &mut GameState, queue: &mut TriggerQueue, dm: &mut Dm) {
 }
 
 fn resolve_top_with(game: &mut GameState, dm: &mut Dm) {
-    ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap().expect_complete();
     let mut queue = TriggerQueue::new();
     flush_triggers(game, &mut queue, dm);
 }
@@ -289,7 +289,7 @@ mod storm {
             cast(&mut game, ALICE, spell);
             resolve_top(&mut game);
         }
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut Dm::new()).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut Dm::new()).unwrap().expect_complete();
         game.stack.len() - 1
     }
 
@@ -328,7 +328,7 @@ mod copies_after_the_original_leaves {
             &mut Dm::new(),
         );
         assert_eq!(game.stack.len(), 1, "only the storm trigger remains");
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut Dm::new()).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut Dm::new()).unwrap().expect_complete();
         assert_eq!(game.stack.len(), 1, "the storm copy is still created from last known information");
         let copy = game.stack[0].object_id;
         assert_eq!(game.object(copy).unwrap().name.as_str(), "Grapeshot");
@@ -388,7 +388,7 @@ mod effect_reduction_before_minimum {
             vec![ironsmith::ObjectSnapshot::from_object(game.object(spell).unwrap(), &game)],
         );
         game.push_to_stack(entry);
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut Dm::new()).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut Dm::new()).unwrap().expect_complete();
         assert_eq!(game.stack.len(), 1, "the spell was cast");
         assert_eq!(pool(&game, ALICE), 2, "{{R}} - {{1}} = {{0}}, raised to Trinisphere's three");
     }
@@ -413,7 +413,7 @@ mod madness {
         let source = fixture(&mut game, "Discarder", vec![CardType::Artifact], ALICE, Zone::Battlefield);
         game.push_to_stack(StackEntry::ability(source, ALICE, vec![Effect::discard(1)]));
         let mut dm = Dm::new().prefer("Bob");
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(zone_of(&game, stable), Zone::Exile, "discarded into exile");
         assert_eq!(game.player(BOB).unwrap().life, 20, "nothing resolved inside the discard");
         let mut queue = TriggerQueue::new();
@@ -421,7 +421,7 @@ mod madness {
         flush_triggers(&mut game, &mut queue, &mut dm);
         assert_eq!(game.stack.len(), 1, "the madness trigger");
         assert!(game.stack[0].is_ability);
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.stack.len(), 1, "Fiery Temper waits on the stack");
         assert_eq!(zone_of(&game, stable), Zone::Stack);
         assert!(!game.stack[0].is_ability);
@@ -723,7 +723,7 @@ mod granted_rebound {
         add_mana(&mut game, ALICE, ManaSymbol::White, 1);
         game.refresh_continuous_state().expect("test continuous state should refresh");
         cast(&mut game, ALICE, spell);
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut Dm::new()).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut Dm::new()).unwrap().expect_complete();
         assert_eq!(game.player(ALICE).unwrap().life, 23);
         assert_eq!(zone_of(&game, stable), Zone::Exile);
     }
@@ -809,7 +809,7 @@ mod ninjutsu {
             ALICE,
             vec![Effect::new(ironsmith::effects::NinjutsuEffect::new())],
         ));
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut Dm::new()).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut Dm::new()).unwrap().expect_complete();
         let ninja = game
             .battlefield
             .iter()

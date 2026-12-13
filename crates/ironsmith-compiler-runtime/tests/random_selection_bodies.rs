@@ -90,7 +90,7 @@ fn settle(game: &mut GameState, dm: &mut Choices) {
     put_triggers_on_stack_with_dm(game, &mut queue, dm).unwrap();
     for _ in 0..32 {
         if game.stack.is_empty() { return; }
-        resolve_stack_entry_with(game, dm).unwrap();
+        resolve_stack_entry_with(game, dm).unwrap().expect_complete();
         put_triggers_on_stack_with_dm(game, &mut queue, dm).unwrap();
     }
     panic!("stack failed to settle");
@@ -273,7 +273,7 @@ fn compiled_random_return_rolls_back_whole_program_when_entry_suspends() {
         let before_count = game.irreversible_random_count();
         let before_ids = game.next_object_id_counter();
         let mut dm = EntryChoice { pause: true, pending: false };
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_pending();
         assert!(dm.pending);
         assert_eq!(game.stack.len(), 1);
         assert_eq!(game.battlefield, vec![source]);
@@ -283,7 +283,7 @@ fn compiled_random_return_rolls_back_whole_program_when_entry_suspends() {
         assert_eq!(game.next_object_id_counter(), before_ids);
         dm.pause = false;
         dm.pending = false;
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert!(game.stack.is_empty());
         assert_eq!(game.player(A).unwrap().graveyard.len(), 2);
         assert_eq!(game.battlefield.len(), 2);

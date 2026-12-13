@@ -69,7 +69,7 @@ fn cohort_counter_kind_choice_is_made_on_resolution_after_one_target_is_announce
                 game.move_object_by_effect(target, Zone::Graveyard).unwrap();
             }
             let mut pick = Pick { index, called: 0 };
-            crate::game_loop::resolve_stack_entry_with(&mut game, &mut pick).unwrap();
+            crate::game_loop::resolve_stack_entry_with(&mut game, &mut pick).unwrap().expect_complete();
             assert_eq!(pick.called, usize::from(!removed));
             if !removed {
                 let chars = game.current_characteristics(target).unwrap();
@@ -399,7 +399,7 @@ fn cohort_optional_milled_spell_return_uses_only_the_milled_card_and_legendary_t
                 alice,
                 abilities[0].effects.clone(),
             ));
-            crate::game_loop::resolve_stack_entry_with(&mut game, &mut pick).unwrap();
+            crate::game_loop::resolve_stack_entry_with(&mut game, &mut pick).unwrap().expect_complete();
             assert_eq!(game.object(old_id).unwrap().zone, Zone::Graveyard);
             assert!(game.player(alice).unwrap().library.is_empty());
             if let Some(stable) = stable {

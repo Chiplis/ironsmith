@@ -21,7 +21,7 @@ fn activate(game:&mut GameState,source:ObjectId,dm:&mut Choices){
     let action=compute_legal_actions(game,A).unwrap().into_iter().find(|action|matches!(action,LegalAction::ActivateAbility{source:id,..}if *id==source)).expect("actual granted hand activation");
     let mut queue=ironsmith::triggers::TriggerQueue::new();let mut state=PriorityLoopState::new(2);let mut progress=apply_priority_response_with_dm(game,&mut queue,&mut state,&PriorityResponse::PriorityAction(action),dm).unwrap();
     for _ in 0..64{if !state.has_pending_action(){break;}let ironsmith::GameProgress::NeedsDecisionCtx(ctx)=progress else{panic!("{progress:?}")};progress=apply_decision_context_with_dm(game,&mut queue,&mut state,&ctx,dm).unwrap();}
-    assert!(!state.has_pending_action());ironsmith::game_loop::resolve_stack_entry_with(game,dm).unwrap();
+    assert!(!state.has_pending_action());ironsmith::game_loop::resolve_stack_entry_with(game,dm).unwrap().expect_complete();
 }
 fn move_to(game:&mut GameState,object:ObjectId,zone:Zone)->ObjectId{
     let stable=game.object(object).unwrap().stable_id;let effect=ironsmith::Effect::new(ironsmith::effects::MoveToZoneEffect::new(ironsmith::target::ChooseSpec::SpecificObject(object),zone,false));ironsmith::effects::execute_effect(game,&effect,&mut ironsmith::effects::EffectContext::new_default(object,A)).unwrap();game.find_object_by_stable_id(stable).unwrap()
@@ -64,7 +64,7 @@ fn exact_katana_source_retains_relation_during_ability_loss_and_never_revives_af
 fn exact_curse_source_observes_linked_hosts_death_in_exile(){
  for definition in definitions("msem-429"){
   let (mut game,source,host,mut dm)=source_setup(&definition);let stable=game.object(source).unwrap().stable_id;activate(&mut game,source,&mut dm);let exile=game.find_object_by_stable_id(stable).unwrap();assert_eq!(game.source_collection_objects(exile,"inscribed host"),vec![host]);
-  move_to(&mut game,host,Zone::Graveyard);drain(&mut game,&mut dm);assert_eq!(game.stack.len(),1,"printed source-owned death trigger looks back at departed membership");ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+  move_to(&mut game,host,Zone::Graveyard);drain(&mut game,&mut dm);assert_eq!(game.stack.len(),1,"printed source-owned death trigger looks back at departed membership");ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
   assert_eq!(game.battlefield.iter().filter_map(|id|game.object(*id)).filter(|object|object.subtypes.contains(&ironsmith::types::Subtype::Spirit)).count(),1,"only the death instruction created its Spirit; inscription did not cast the base spell");
  }
 }
@@ -73,6 +73,6 @@ fn exact_intrusive_source_applies_mill_bonus_to_linked_host_only(){
  for definition in definitions("msem-444"){
   let (mut game,source,host,mut dm)=source_setup(&definition);activate(&mut game,source,&mut dm);
   let library=ironsmith_compiler_runtime::compile_to_runtime_definition("Mill witness","Type: Land",false).unwrap();game.create_object_from_definition(&library,A,Zone::Library);
-  let mill=ironsmith::Effect::new(ironsmith::effects::MillEffect::you(1));ironsmith::effects::execute_effect(&mut game,&mill,&mut ironsmith::effects::EffectContext::new_default(host,A)).unwrap();drain(&mut game,&mut dm);assert_eq!(game.stack.len(),1);ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();assert_eq!(game.calculated_power(host),Some(3));assert_eq!(game.calculated_toughness(host),Some(3));
+  let mill=ironsmith::Effect::new(ironsmith::effects::MillEffect::you(1));ironsmith::effects::execute_effect(&mut game,&mill,&mut ironsmith::effects::EffectContext::new_default(host,A)).unwrap();drain(&mut game,&mut dm);assert_eq!(game.stack.len(),1);ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();assert_eq!(game.calculated_power(host),Some(3));assert_eq!(game.calculated_toughness(host),Some(3));
  }
 }

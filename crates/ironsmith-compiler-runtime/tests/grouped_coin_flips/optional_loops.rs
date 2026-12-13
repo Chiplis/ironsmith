@@ -116,7 +116,7 @@ fn optional_stop_and_counted_call_suspension_restore_the_whole_native_spell() {
                 else { dm.pause_on_option = Some(pause); }
                 let random = g.irreversible_random_count();
                 let ui = g.ui_effect_events().count();
-                resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+                resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_pending();
                 assert!(dm.pending); assert_eq!(g.stack.len(), 1);
                 assert_eq!(g.irreversible_random_count(), random);
                 assert_eq!(g.ui_effect_events().count(), ui);
@@ -260,7 +260,7 @@ fn planar_pending_foreign_caster_call_replays_without_countering_the_wrong_stack
         action(&mut g, B, LegalAction::CastSpell { spell_id: spell, from_zone: Zone::Hand,
             casting_method: ironsmith::alternative_cast::CastingMethod::Normal }, &mut dm);
         let random = g.irreversible_random_count();
-        resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_pending();
         assert!(dm.pending); assert_eq!(g.stack.len(), 2);
         assert_eq!(g.irreversible_random_count(), random);
         assert_eq!(g.turn_store.turn_history.completed_coin_flip_count(B), 0);
@@ -416,7 +416,7 @@ fn scales_payment_and_later_call_suspensions_restore_all_resolution_payments_and
             let mana = g.player(A).unwrap().mana_pool.total(); let random = g.irreversible_random_count();
             let ui = g.ui_effect_events().count();
             if pause == 0 { dm.pause_on_option = Some(2); } else { dm.pause_on_boolean = Some(pause); }
-            resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+            resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_pending();
             assert!(dm.pending); assert_eq!(g.stack.len(), 1); assert!(g.is_tapped(source));
             assert_eq!(g.player(A).unwrap().mana_pool.total(), mana);
             assert_eq!(g.irreversible_random_count(), random); assert_eq!(g.ui_effect_events().count(), ui);
@@ -569,7 +569,7 @@ fn mana_clash_pending_replacement_keep_choice_restores_both_players_and_prior_ro
         force(&mut g, &[T, H, T, H, T, H]); cast(&mut g, spell, &mut dm);
         dm.pause_on_option = Some(2);
         let random = g.irreversible_random_count(); let ui = g.ui_effect_events().count();
-        resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_pending();
         assert!(dm.pending); assert_eq!(g.stack.len(), 1);
         assert_eq!(g.player(A).unwrap().life, 30); assert_eq!(g.player(B).unwrap().life, 30);
         assert_eq!(g.irreversible_random_count(), random); assert_eq!(g.ui_effect_events().count(), ui);

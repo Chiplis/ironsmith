@@ -15,6 +15,10 @@ use crate::snapshot::ObjectSnapshot;
 use crate::target::ChooseSpec;
 pub use ironsmith_core::PutOntoBattlefieldEffect;
 
+crate::effect_defaults!(PutOntoBattlefieldEffect => PutOntoBattlefieldEffect;
+    EffectStructure, CostCapability, ManaProductionCapability, EffectForecast
+);
+
 /// Effect that puts a target card onto the battlefield.
 ///
 /// This is a general-purpose effect for putting cards from any zone onto
@@ -37,11 +41,25 @@ pub use ironsmith_core::PutOntoBattlefieldEffect;
 ///     PlayerFilter::You,
 /// );
 /// ```
-impl EffectExecutor for PutOntoBattlefieldEffect {
+impl crate::effects::TargetingCapability for PutOntoBattlefieldEffect {
     fn own_preflight_object_specs(&self) -> Vec<ChooseSpec> {
         vec![self.target.clone()]
     }
 
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        if self.target.is_target() {
+            Some(&self.target)
+        } else {
+            None
+        }
+    }
+
+    fn target_description(&self) -> &'static str {
+        "card to put onto battlefield"
+    }
+}
+
+impl crate::effects::PreparedActionCapability for PutOntoBattlefieldEffect {
     fn supports_simultaneous_player_action(&self) -> bool {
         // Both a tagged set and an object iterator already identify the exact
         // original cards. Capture them before any player's entry commits.
@@ -61,7 +79,9 @@ impl EffectExecutor for PutOntoBattlefieldEffect {
             self, game, ctx, objects,
         )?))
     }
+}
 
+impl EffectExecutor for PutOntoBattlefieldEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -88,18 +108,6 @@ impl EffectExecutor for PutOntoBattlefieldEffect {
                 )
             },
         )
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        if self.target.is_target() {
-            Some(&self.target)
-        } else {
-            None
-        }
-    }
-
-    fn target_description(&self) -> &'static str {
-        "card to put onto battlefield"
     }
 }
 
@@ -257,6 +265,7 @@ impl SimultaneousEffectProposal for PutProposal {
 
 #[cfg(test)]
 mod tests {
+    use crate::effects::TargetingCapability as _;
     use super::*;
     use crate::card::{CardBuilder, PowerToughness};
     use crate::effect::{ChoiceCount, Effect};

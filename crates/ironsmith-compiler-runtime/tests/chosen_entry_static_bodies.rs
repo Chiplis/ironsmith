@@ -88,7 +88,7 @@ fn collective_inferno_convoke_and_choice_are_real_and_both_damage_kinds_double()
         assert!(state.pending_cast.is_none());
         assert!(creatures.iter().all(|id| game.is_tapped(*id)), "convoke taps all five without spending mana");
         assert_eq!(game.player(A).unwrap().mana_pool.total(), 0);
-        while !game.stack_is_empty() { resolve_stack_entry_with(&mut game, &mut dm).unwrap(); }
+        while !game.stack_is_empty() { resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete(); }
         let inferno = *game.battlefield.iter().find(|id| game.object(**id).unwrap().name == "Collective Inferno").unwrap();
         assert_eq!(game.chosen_creature_type(inferno), Some(Subtype::Dinosaur));
         damage(&mut game, creatures[0], A, ChooseSpec::SpecificPlayer(B), false);

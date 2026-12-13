@@ -28,14 +28,14 @@ fn activate(game:&mut ironsmith::GameState,source:ironsmith::ObjectId){
  let mut dm=ironsmith::decision::SelectFirstDecisionMaker;let mut state=PriorityLoopState::new(2);let mut queue=ironsmith::triggers::TriggerQueue::new();
  let mut progress=apply_priority_response_with_dm(game,&mut queue,&mut state,&PriorityResponse::PriorityAction(selected),&mut dm).unwrap();
  for _ in 0..64{if !state.has_pending_action(){break}let ironsmith::GameProgress::NeedsDecisionCtx(ctx)=progress else{panic!("{progress:?}")};progress=apply_decision_context_with_dm(game,&mut queue,&mut state,&ctx,&mut dm).unwrap();}
- assert!(!state.has_pending_action());assert_eq!(game.stack.len(),1);resolve_stack_entry_with(game,&mut dm).unwrap();
+ assert!(!state.has_pending_action());assert_eq!(game.stack.len(),1);resolve_stack_entry_with(game,&mut dm).unwrap().expect_complete();
 }
 #[test]fn real_revive_completion_binds_created_token_to_both_heterogeneous_observers(){
  for route in 0..2{let mut game=setup();let k=game.create_object_from_definition(&named("Kugoja, Perished Conduit")[route],A,ironsmith::Zone::Battlefield);let t=game.create_object_from_definition(&named("Tomb Scavenger")[route],A,ironsmith::Zone::Battlefield);let before=game.calculated_power(t).unwrap();let k_before=game.calculated_power(k).unwrap();
  let card=named("Revived Colpah")[route].clone();let source=game.create_object_from_definition(&card,A,ironsmith::Zone::Graveyard);game.player_mut(A).unwrap().mana_pool.add(ironsmith::mana::ManaSymbol::Colorless,3);game.player_mut(A).unwrap().mana_pool.add(ironsmith::mana::ManaSymbol::Black,1);activate(&mut game,source);
  let token=*game.battlefield.iter().find(|id|game.object(**id).unwrap().name=="Revived Colpah").unwrap();assert!(game.object(token).unwrap().mana_cost.is_none());let token_before=game.calculated_power(token).unwrap();
  let mut dm=ironsmith::decision::SelectFirstDecisionMaker;let mut queue=ironsmith::triggers::TriggerQueue::new();ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game,&mut queue,&mut dm).unwrap();ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut dm).unwrap();assert_eq!(game.stack.len(),2,"one actual completion, not an ETB-from-graveyard duplicate");
- while !game.stack.is_empty(){ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();}
+ while !game.stack.is_empty(){ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();}
  assert_eq!(game.calculated_power(token),Some(token_before+2));assert_eq!(game.calculated_power(t),Some(before+2));assert_eq!(game.calculated_power(k),Some(k_before));assert!(game.current_has_static_ability_id(token,ironsmith_core::StaticAbilityId::Haste));assert!(game.current_has_static_ability_id(token,ironsmith_core::StaticAbilityId::Menace));
  }
 }
@@ -66,7 +66,7 @@ fn waste_named(name:&str)->[ironsmith::CardDefinition;2]{let data=fixture(false)
  let spell=waste_named("Landscape Decay")[route].clone();let source=game.create_object_from_definition(&spell,A,ironsmith::Zone::Stack);let mut dm=ironsmith::decision::SelectFirstDecisionMaker;let mut ctx=ironsmith::effects::EffectContext::new(source,A,&mut dm);
  for effect in spell.spell_effect.as_ref().unwrap().all_effects(){ironsmith::effects::execute_effect(&mut game,effect,&mut ctx).unwrap();}
  for id in [own1,own2,already]{assert_eq!(game.current_characteristics(id).unwrap().name.as_ref(),"Wastes");}assert_eq!(game.current_characteristics(opponent).unwrap().name.as_ref(),"Witness grove");
- let mut queue=ironsmith::triggers::TriggerQueue::new();ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game,&mut queue,&mut dm).unwrap();ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut dm).unwrap();assert_eq!(game.stack.len(),1,"actual completed two-land batch triggers once");ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+ let mut queue=ironsmith::triggers::TriggerQueue::new();ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game,&mut queue,&mut dm).unwrap();ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut dm).unwrap();assert_eq!(game.stack.len(),1,"actual completed two-land batch triggers once");ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
  assert_eq!(game.player(A).unwrap().life,22);assert_eq!(game.player(ironsmith::PlayerId(1)).unwrap().life,18);assert_eq!(game.player(A).unwrap().hand.len(),1);assert!(game.object(observer).is_some());
  }
 }

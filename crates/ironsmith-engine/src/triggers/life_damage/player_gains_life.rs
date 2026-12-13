@@ -28,6 +28,10 @@ impl TriggerMatcher for PlayerGainsLifeTrigger {
     fn subscribed_kinds(&self) -> Option<Vec<EventKind>> {
         Some(vec![EventKind::LifeGain])
     }
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         let subject = describe_player_filter_subject(&self.player);
         let verb = if self.player == PlayerFilter::You {

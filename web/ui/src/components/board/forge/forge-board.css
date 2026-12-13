@@ -45,6 +45,6 @@
 }
 
 /* Card faces stay in screen space at every quality for crisp text. */
-[data-forge-board="true"] .battlefield-arena-card > :is(.game-card-surface, .battlefield-group-stack, .card-inspector-source-glow) {
+[data-forge-board="true"] .battlefield-arena-card:not(.tapped) > :is(.game-card-surface, .battlefield-group-stack, .card-inspector-source-glow) {
   transform: none;
 }

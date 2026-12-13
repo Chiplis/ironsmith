@@ -41,6 +41,10 @@ impl TriggerMatcher for BecomesTargetedByAbilitySourceTrigger {
     fn subscribed_kinds(&self) -> Option<Vec<EventKind>> {
         Some(vec![EventKind::BecomesTargeted])
     }
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         format!(
             "Whenever {} becomes the target of an ability of {}",

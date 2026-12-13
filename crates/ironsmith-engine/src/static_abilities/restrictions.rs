@@ -643,6 +643,14 @@ impl StaticAbilityKind for CantHaveCountersPlaced {
     }
 
     fn display(&self) -> String {
+        // The audit reading names the permanent as the subject of its own
+        // rule: "This creature can't have counters put on it."
+        if ironsmith_core::semantic_audit::semantic_audit_active() {
+            return format!(
+                "{} can't have counters put on it",
+                ironsmith_core::filter_model::cap_this_perm()
+            );
+        }
         format!("Counters can't be put on {this_perm}", this_perm = ironsmith_core::filter_model::this_perm()).to_string()
     }
 
@@ -744,6 +752,21 @@ impl StaticAbilityKind for CantBeCountered {
     fn cant_be_countered(&self) -> bool {
         true
     }
+}
+
+/// A request to the installed audit reader
+/// ([`ironsmith_core::semantic_audit::described_value`]): restrictions on
+/// their own source, read as one sentence about the object that has them,
+/// named `recipient` in the given number. `subject_led` asks for the sentence
+/// that opens with the recipient ("Enchanted creature can't attack or
+/// block"); otherwise for one that names it elsewhere ("All creatures able
+/// to block enchanted creature do so"). Unanswered for restrictions on
+/// anything else.
+pub struct SourceRuleReading {
+    pub restrictions: Vec<Restriction>,
+    pub recipient: String,
+    pub singular: bool,
+    pub subject_led: bool,
 }
 
 /// Generic static restriction ability with custom display text.
@@ -1030,6 +1053,27 @@ impl StaticAbilityKind for RuleRestriction {
 
     fn id(&self) -> StaticAbilityId {
         StaticAbilityId::RuleRestriction
+    }
+
+    fn recipient_reading(&self, recipient: &str, singular: bool) -> Option<super::RecipientReading> {
+        // Worded by the installed audit reader from the typed restrictions,
+        // for ungated restrictions on the ability's own source.
+        if !ironsmith_core::semantic_audit::semantic_audit_active() || self.condition.is_some() {
+            return None;
+        }
+        let read = |subject_led| {
+            ironsmith_core::semantic_audit::described_value(&SourceRuleReading {
+                restrictions: std::iter::once(&self.restriction)
+                    .chain(&self.additional_restrictions)
+                    .cloned()
+                    .collect(),
+                recipient: recipient.to_string(),
+                singular,
+                subject_led,
+            })
+            .map(|sentence| super::RecipientReading { sentence, subject_led })
+        };
+        read(true).or_else(|| read(false))
     }
 
     fn display(&self) -> String {

@@ -59,7 +59,11 @@ fn army_token_blueprint(subtype: Subtype, card_id: CardId) -> Result<CardDefinit
         .build())
 }
 
-impl EffectExecutor for AmassEffect {
+crate::effect_defaults!(AmassEffect => AmassEffect;
+    TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for AmassEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&crate::effect::Effect)) {
         if let Ok(token) = army_token_blueprint(amass_token_subtype(self), CardId::from_raw(0)) {
             visitor(&crate::effect::Effect::new(CreateTokenEffect::you(token, 1)));
@@ -72,7 +76,9 @@ impl EffectExecutor for AmassEffect {
             crate::continuous::Modification::AddSubtypes(vec![amass_token_subtype(self)]),
             crate::effect::Until::Forever)));
     }
+}
 
+impl EffectExecutor for AmassEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,

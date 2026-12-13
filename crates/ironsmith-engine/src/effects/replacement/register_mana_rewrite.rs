@@ -6,6 +6,19 @@ use crate::target::ChooseSpec;
 
 pub type RegisterManaRewriteEffect = ironsmith_core::RegisterManaRewriteEffect;
 
+crate::effect_defaults!(RegisterManaRewriteEffect => RegisterManaRewriteEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for RegisterManaRewriteEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        self.target.as_ref()
+    }
+    fn target_description(&self) -> &'static str {
+        "mana-producing land"
+    }
+}
+
 impl EffectExecutor for RegisterManaRewriteEffect {
     fn execute(
         &self,
@@ -57,11 +70,5 @@ impl EffectExecutor for RegisterManaRewriteEffect {
             mode: self.mode,
         }
         .execute_child(game, ctx)
-    }
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        self.target.as_ref()
-    }
-    fn target_description(&self) -> &'static str {
-        "mana-producing land"
     }
 }

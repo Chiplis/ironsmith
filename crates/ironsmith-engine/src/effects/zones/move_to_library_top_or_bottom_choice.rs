@@ -64,6 +64,20 @@ fn ordinal_position(position: u32) -> String {
     }
 }
 
+crate::effect_defaults!(MoveToLibraryTopOrBottomChoiceEffect => MoveToLibraryTopOrBottomChoiceEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for MoveToLibraryTopOrBottomChoiceEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        Some(&self.target)
+    }
+
+    fn target_description(&self) -> &'static str {
+        "target to move to a chosen library position"
+    }
+}
+
 impl EffectExecutor for MoveToLibraryTopOrBottomChoiceEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
@@ -193,14 +207,6 @@ impl EffectExecutor for MoveToLibraryTopOrBottomChoiceEffect {
             ));
         }
         result
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.target)
-    }
-
-    fn target_description(&self) -> &'static str {
-        "target to move to a chosen library position"
     }
 }
 

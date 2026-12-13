@@ -218,7 +218,7 @@ fn real_etb_and_death_choose_own_hidden_hand_top_and_preserve_other_seats() {
                 game.refresh_continuous_state().unwrap();
             }
             let before_hands: Vec<_> = [A, B, C].iter().map(|seat| game.player(*seat).unwrap().hand.clone()).collect();
-            resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            assert_eq!(resolve_stack_entry_with(&mut game, &mut dm).unwrap().is_pending(), pause);
             if pause {
                 assert!(dm.pending);
                 assert_eq!(game.stack.len(), 1, "pending resolution retains its native stack entry");
@@ -227,7 +227,7 @@ fn real_etb_and_death_choose_own_hidden_hand_top_and_preserve_other_seats() {
                     assert_eq!(game.player(*seat).unwrap().library, old_libraries[i]);
                 }
                 dm.pause = false; dm.pending = false;
-                resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             }
             assert!(game.stack.is_empty());
             let moved = count > 0 && change != 2;
@@ -287,7 +287,7 @@ fn unrelated_zone_changes_do_not_trigger_and_preexisting_player_hexproof_exclude
         let mut dm = Pick { opponent: B, hand: vec![], chosen: None, legal_opponents: vec![B],
             target_prompts: 0, card_prompts: 0, pause: false, pending: false };
         enqueue(&mut game, &mut dm);
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(dm.target_prompts, 1);
         assert_eq!(dm.card_prompts, 0);
         assert!(game.stack.is_empty());

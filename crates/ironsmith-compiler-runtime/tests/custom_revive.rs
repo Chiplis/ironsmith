@@ -67,7 +67,7 @@ fn revive_pays_complete_cost_and_copies_original_graveyard_source_through_stack(
         // The physical card can move again before the ability resolves. The
         // created copy remains bound to its original graveyard incarnation.
         execute_effect(&mut game, &Effect::new(ironsmith::effects::MoveToZoneEffect::new(ironsmith::target::ChooseSpec::SpecificObject(exiled), Zone::Hand, false)), &mut EffectContext::new_default(exiled, A)).unwrap();
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.battlefield.len(), 1);
         let token = game.battlefield[0];
         let object = game.object(token).unwrap();
@@ -85,7 +85,7 @@ fn revive_pays_complete_cost_and_copies_original_graveyard_source_through_stack(
         ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game, &mut queue, &mut dm).unwrap();
         ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
         assert_eq!(game.stack.len(), 1, "copied entry trigger remains functional");
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.player(A).unwrap().life, 21);
     }
 }

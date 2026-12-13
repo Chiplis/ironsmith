@@ -45,6 +45,10 @@ impl TriggerMatcher for SourceManaAbilityResolvesTrigger {
             .map(|added| i32::try_from(added.mana_amount()).unwrap_or(i32::MAX))
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         "Whenever a mana ability of this creature resolves".to_string()
     }

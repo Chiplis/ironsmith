@@ -3,6 +3,10 @@ use crate::effect::EffectOutcome;
 use crate::effects::{EffectExecutor, ExecutionContext, ExecutionError};
 use crate::game_state::GameState;
 pub use ironsmith_core::CreateLinkedFaceTokenEffect;
+crate::effect_defaults!(CreateLinkedFaceTokenEffect => CreateLinkedFaceTokenEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for CreateLinkedFaceTokenEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(

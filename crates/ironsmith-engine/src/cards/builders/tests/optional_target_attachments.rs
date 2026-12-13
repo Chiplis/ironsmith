@@ -133,7 +133,7 @@ fn announce_source_trigger(
 }
 
 fn resolve_trigger(game: &mut crate::GameState, probe: &mut TargetProbe) {
-    crate::game_loop::resolve_stack_entry_with(game, probe).expect("trigger should resolve");
+    crate::game_loop::resolve_stack_entry_with(game, probe).expect("trigger should resolve").expect_complete();
 }
 
 fn attachment_target(game: &crate::GameState, attachment: ObjectId) -> Option<ObjectId> {

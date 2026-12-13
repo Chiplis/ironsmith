@@ -220,7 +220,7 @@ fn war_room_requires_a_defined_color_identity_to_offer_and_pay_its_draw_cost() {
             assert_eq!(g.player(A).unwrap().life, life - price);
             assert_eq!(g.player(A).unwrap().mana_pool.total(), 0);
             assert!(g.is_tapped(room));
-            ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_complete();
             assert_eq!(g.player(A).unwrap().hand.len(), 1);
         }
     }
@@ -273,7 +273,7 @@ fn animate_cactus(g: &mut GameState) -> ObjectId {
         A,
         ability.effects.clone(),
     ));
-    ironsmith::game_loop::resolve_stack_entry_with(g, &mut SelectFirstDecisionMaker).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(g, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
     land
 }
 

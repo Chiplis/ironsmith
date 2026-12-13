@@ -101,11 +101,17 @@ fn evolve_counter_program() -> crate::effects::PutCountersEffect {
     crate::effects::PutCountersEffect::on_source(CounterType::PlusOnePlusOne, 1)
 }
 
-impl EffectExecutor for EvolveEffect {
+crate::effect_defaults!(EvolveEffect => EvolveEffect;
+    TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for EvolveEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&crate::effect::Effect)) {
         visitor(&crate::effect::Effect::new(evolve_counter_program()));
     }
+}
 
+impl EffectExecutor for EvolveEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,

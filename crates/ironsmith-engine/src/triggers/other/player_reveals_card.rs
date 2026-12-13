@@ -143,6 +143,10 @@ impl TriggerMatcher for PlayerRevealsCardTrigger {
             .is_some_and(|reveal| reveal.first_draw.is_some())
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         let player_text = match &self.player {
             PlayerFilter::You => "you".to_string(),

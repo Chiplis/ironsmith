@@ -1,125 +1,226 @@
-.keyboard-shortcuts-backdrop {
+.keyboard-shortcuts-panel {
+  --inset: max(3vw, (100vw - 1440px) / 2);
+  --rule: 1px solid rgb(216 191 122 / 15%);
+  --gold: #f2d9a3;
   position: fixed;
   inset: 0;
-  /* Above the whole table HUD (its control band is 150-220) and the card
-     preview (30010), below tooltips (31000) and an open lobby chat. On a
-     short window the centred panel reaches the phase track, which used to
-     paint over it. */
+  /* Above card previews and the table HUD, below tooltips and lobby chat. */
   z-index: 30500;
   display: grid;
-  place-items: center;
-  padding: 16px;
-  background: rgb(6 5 4 / 0.55);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  background: #08090a;
+  color: #e7d9bc;
+  font: 500 var(--flat-type-body, 15px)/1.35 var(--flat-font, system-ui, sans-serif);
+  letter-spacing: 0;
+  outline: none;
   animation: keyboard-shortcuts-fade 160ms ease-out both;
 }
 
-.keyboard-shortcuts-panel {
-  width: min(600px, 100%);
-  max-height: calc(100dvh - 32px);
-  overflow-y: auto;
-  padding: 16px 16px 14px;
-  /* Same flat chrome and type scale as every sheet (flat-modal-type.css). */
-  color: #e7d9bc;
-  background: #0e0f11;
-  border: 0;
-  border-radius: 0;
-  box-shadow: 0 24px 64px rgb(0 0 0 / 0.62);
-  font-family: var(--flat-font, system-ui, sans-serif);
-  font-size: var(--flat-type-body, 15px);
-  font-weight: 500;
-  line-height: 1.45;
-  letter-spacing: 0;
-  outline: none;
-}
-
-.keyboard-shortcuts-header {
+.keyboard-shortcuts-header,
+.keyboard-shortcuts-footer {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  margin-bottom: 12px;
+  gap: 20px;
+  padding: clamp(12px, 2.6vh, 30px) var(--inset);
+  background: #0e0f11;
 }
 
-.keyboard-shortcuts-header h2 {
-  margin: 0;
-  color: #f2d9a3;
-  font-family: var(--flat-font, system-ui, sans-serif);
-  font-size: var(--flat-type-title, 20px);
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.keyboard-shortcuts-close {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  color: var(--flat-ink-mute, #a99d85);
-  background: transparent;
-  border: 0;
-  border-radius: 2px;
-}
-
-.keyboard-shortcuts-close:hover,
-.keyboard-shortcuts-close:focus-visible { color: #f2d9a3; background: #1d1e22; }
-
-.keyboard-shortcuts-list { display: grid; gap: 2px; margin: 0; }
-
-.keyboard-shortcuts-row {
-  display: grid;
-  grid-template-columns: 200px minmax(0, 1fr);
+.keyboard-shortcuts-header { border-bottom: var(--rule); }
+.keyboard-shortcuts-header h2,
+.keyboard-shortcuts-groups h3 {
+  display: flex;
   align-items: center;
   gap: 12px;
-  padding: 6px 0;
-  border-bottom: 1px solid rgb(216 191 122 / 0.12);
+  margin: 0;
+  color: var(--gold);
+  font: 700 var(--flat-type-heading)/1.2 var(--flat-font);
 }
-
-.keyboard-shortcuts-row dt { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-.keyboard-shortcuts-row dd { margin: 0; font-size: var(--flat-type-body, 15px); line-height: 1.35; color: #e7d9bc; }
-
-.keyboard-shortcuts-row kbd {
-  display: inline-block;
-  min-width: 26px;
-  padding: 2px 7px;
-  font: 600 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
-  text-align: center;
-  color: #f2d9a3;
-  background: #2e2416;
+.keyboard-shortcuts-header h2 {
+  margin-right: auto;
+  font-size: var(--flat-type-title);
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.keyboard-shortcuts-panel svg { flex: none; }
+.keyboard-shortcuts-panel button { cursor: pointer; }
+.keyboard-shortcuts-panel button:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+.keyboard-shortcuts-close {
+  order: 1;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  color: var(--flat-ink-soft);
+  background: transparent;
   border: 0;
-  border-radius: 2px;
 }
+.keyboard-shortcuts-close:hover { background: #222326; color: var(--gold); }
+.keyboard-shortcuts-tutorial {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  color: var(--flat-ink-soft);
+  font-size: var(--flat-type-support);
+}
+.keyboard-shortcuts-tutorial span { max-width: 36ch; text-align: right; }
+.keyboard-shortcuts-tutorial button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 42px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 3px;
+  color: #211808;
+  background: #ebc77c;
+  font: 700 var(--flat-type-heading)/1.2 var(--flat-font);
+  white-space: nowrap;
+}
+.keyboard-shortcuts-tutorial button:hover:enabled { background: #ffdf9e; }
+.keyboard-shortcuts-tutorial button:disabled { opacity: .65; cursor: default; }
 
-.keyboard-shortcuts-or { margin: 0 4px; font-size: var(--flat-type-support, 14px); color: var(--flat-ink-mute, #a99d85); }
-.keyboard-shortcuts-scope { font-size: var(--flat-type-support, 14px); color: var(--flat-ink-mute, #a99d85); }
-
-.keyboard-shortcuts-tips {
+.keyboard-shortcuts-content {
   display: grid;
-  gap: 6px;
-  margin: 14px 0 0;
-  padding-left: 18px;
-  font-size: var(--flat-type-support, 14px);
-  line-height: 1.45;
-  color: var(--flat-ink-soft, #cabd9f);
+  padding: clamp(14px, 5vh, 64px) var(--inset);
+  /* Keep enlarged browser text accessible if it exceeds the viewport. */
+  overflow: auto;
+  overscroll-behavior: contain;
 }
-
+.keyboard-shortcuts-picker { display: none; }
+.keyboard-shortcuts-groups {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: clamp(24px, 4vw, 72px);
+  align-self: safe center;
+  height: 100%;
+  max-height: 760px;
+}
+.keyboard-shortcuts-groups section {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  min-width: 0;
+}
+.keyboard-shortcuts-groups h3 {
+  padding-bottom: clamp(8px, 1.8vh, 20px);
+  border-bottom: 1px solid #82673d;
+}
+.keyboard-shortcuts-groups dl {
+  display: grid;
+  grid-template-rows: repeat(7, 1fr);
+  margin: 0;
+}
+.keyboard-shortcuts-row {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 0;
+  border-bottom: var(--rule);
+}
+.keyboard-shortcuts-row dt { display: flex; flex: none; gap: 5px; }
+.keyboard-shortcuts-row dd { margin: 0; }
+.keyboard-shortcuts-row kbd {
+  min-width: 29px;
+  padding: 4px 8px;
+  font: 600 13px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace;
+  text-align: center;
+  color: var(--gold);
+  background: #28231b;
+  border: 1px solid #574a34;
+  border-bottom-width: 2px;
+  border-radius: 4px;
+}
+.keyboard-shortcuts-groups p {
+  margin: clamp(10px, 2vh, 24px) 0 0;
+  min-height: 4.05em;
+  font-size: var(--flat-type-support);
+  color: var(--flat-ink-mute);
+}
 .keyboard-shortcuts-footer {
-  display: grid;
-  gap: 4px;
-  margin-top: 16px;
-  padding-top: 12px;
-  border-top: 1px solid rgb(216 191 122 / 0.12);
+  justify-content: space-between;
+  border-top: var(--rule);
+  color: var(--flat-ink-mute);
+  font-size: var(--flat-type-support);
+}
+.keyboard-shortcuts-footer label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  color: var(--flat-ink-soft);
+  cursor: pointer;
 }
 
-.keyboard-shortcuts-footer label { display: flex; align-items: center; gap: 8px; font-size: var(--flat-type-support, 14px); font-weight: 600; color: var(--flat-ink-soft, #cabd9f); cursor: pointer; }
-.keyboard-shortcuts-hint { font-size: var(--flat-type-support, 14px); color: var(--flat-ink-mute, #a99d85); }
+@media (max-height: 760px), (max-width: 1150px) {
+  .keyboard-shortcuts-panel { --inset: 2.5vw; }
+  .keyboard-shortcuts-header, .keyboard-shortcuts-footer { padding-block: 12px; }
+  .keyboard-shortcuts-content { padding-block: 16px; }
+  .keyboard-shortcuts-groups { column-gap: 2.5vw; }
+  .keyboard-shortcuts-groups dl { grid-template-rows: repeat(7, auto); }
+  .keyboard-shortcuts-row { gap: 8px; padding-block: 4px; }
+  .keyboard-shortcuts-row kbd { padding: 3px 6px; min-width: 25px; }
+}
+
+@media (max-width: 959px), (max-height: 559px) {
+  .keyboard-shortcuts-panel { --inset: max(16px, 3vw); }
+  .keyboard-shortcuts-header { gap: 10px; }
+  .keyboard-shortcuts-content { grid-template-rows: auto 1fr; }
+  .keyboard-shortcuts-picker { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .keyboard-shortcuts-picker button {
+    padding: 8px 4px;
+    color: var(--flat-ink-soft);
+    background: transparent;
+    border: none;
+    border-bottom: var(--rule);
+    font: 600 var(--flat-type-body)/1.2 var(--flat-font);
+  }
+  .keyboard-shortcuts-picker button[aria-pressed=true] {
+    color: var(--gold);
+    background: #28231b;
+    border-color: #ebc77c;
+  }
+  .keyboard-shortcuts-groups { grid-template-columns: 1fr; }
+  .keyboard-shortcuts-groups h3, .keyboard-shortcuts-groups section[data-selected=false] { display: none; }
+  .keyboard-shortcuts-groups section { grid-template-rows: 1fr auto; }
+  .keyboard-shortcuts-groups p { min-height: 0; }
+  .keyboard-shortcuts-footer > span { display: none; }
+}
+
+@media (max-width: 740px) {
+  .keyboard-shortcuts-header { display: grid; grid-template-columns: 1fr auto; }
+  .keyboard-shortcuts-tutorial { grid-column: 1 / -1; order: 2; flex-direction: row-reverse; justify-content: start; }
+  .keyboard-shortcuts-tutorial button { padding-inline: 12px; }
+  .keyboard-shortcuts-tutorial span { max-width: none; text-align: left; }
+}
+
+@media (max-height: 680px) {
+  .keyboard-shortcuts-header, .keyboard-shortcuts-footer { padding-block: 6px; }
+  .keyboard-shortcuts-header { gap: 4px; }
+  .keyboard-shortcuts-tutorial { gap: 8px; line-height: 1.2; }
+  .keyboard-shortcuts-content { padding-block: 6px; }
+  .keyboard-shortcuts-picker button { padding-block: 4px; }
+  .keyboard-shortcuts-row { font-size: var(--flat-type-support); line-height: 1.2; padding-block: 3px; }
+  .keyboard-shortcuts-groups p { line-height: 1.2; min-height: 0; }
+}
+
+@media (max-height: 559px) and (min-width: 540px) {
+  .keyboard-shortcuts-header { display: flex; }
+  .keyboard-shortcuts-header h2 { font-size: var(--flat-type-heading); }
+  .keyboard-shortcuts-header h2 svg { display: none; }
+  .keyboard-shortcuts-tutorial { order: 0; flex-direction: row; gap: 10px; }
+  .keyboard-shortcuts-tutorial span { max-width: 22ch; text-align: right; }
+  .keyboard-shortcuts-groups p { margin-top: 4px; }
+  .keyboard-shortcuts-row { padding-block: 2px; }
+  .keyboard-shortcuts-header, .keyboard-shortcuts-footer { padding-block: 3px; }
+  .keyboard-shortcuts-content { padding-block: 3px; }
+  .keyboard-shortcuts-tutorial button { min-height: 36px; }
+  .keyboard-shortcuts-groups dl { grid-template-columns: 1fr 1fr; grid-template-rows: repeat(4, auto); grid-auto-flow: column; column-gap: 24px; }
+}
 
 @keyframes keyboard-shortcuts-fade { from { opacity: 0; } to { opacity: 1; } }
-
-@media (max-width: 480px) {
-  .keyboard-shortcuts-row { grid-template-columns: 1fr; gap: 4px; }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .keyboard-shortcuts-backdrop { animation: none; }
+  .keyboard-shortcuts-panel { animation: none; }
 }

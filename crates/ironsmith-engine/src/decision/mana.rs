@@ -2435,7 +2435,6 @@ pub(crate) fn this_spell_cast_timing_allows(
         }
         ThisSpellCastTiming::DuringYourEndStep => {
             game.is_active_player(player)
-                && matches!(game.turn.phase, Phase::Ending)
                 && game.turn.step == Some(Step::End)
         }
         ThisSpellCastTiming::AfterCombat => {
@@ -3573,6 +3572,9 @@ fn completed_cast_proposal_is_legal_with_timing_permission(
     timing_permission_from_effect: bool,
     targets: &[crate::Target],
 ) -> bool {
+    if from_zone == Zone::OutsideGame && !game.can_access_own_sideboard(player) {
+        return false;
+    }
     if matches!(casting_method, CastingMethod::ExactPermission { .. })
         && crate::alternative_cast::play_permission::receipt_or_latch(game, player, spell, casting_method).is_none()
     { return false; }
@@ -4441,6 +4443,9 @@ pub(crate) fn can_cast_spell_with_context(
     let game = ctx.game;
     if game.zone_move_is_prohibited(spell.id, Zone::Stack) { return false; }
     let player = ctx.player;
+    if spell.zone == Zone::OutsideGame && !game.can_access_own_sideboard(player) {
+        return false;
+    }
     let view = ctx.view;
     if let Some(result) = copy_source_preview::any_copy_cast_proposal(game,player,spell,casting_method,|preview,id|{
         let view=DerivedGameView::new(preview);

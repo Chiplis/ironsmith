@@ -117,10 +117,10 @@ fn a_copy_of_the_changed_creator_spell_uses_its_pre_text_token_blueprint() {
     execute_effect(&mut game, &Effect::new(CopySpellEffect::single(crate::target::ChooseSpec::Source)),
         &mut EffectContext::new(source, player, &mut dm)).unwrap();
     assert_eq!(game.stack.len(), 2);
-    crate::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    crate::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     assert_eq!(game.battlefield.len(), 1);
     assert_eq!(game.object(game.battlefield[0]).unwrap().name.as_ref(), "Elf Token");
-    crate::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    crate::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     assert_eq!(game.battlefield.len(), 2);
     assert!(game.battlefield.iter().any(|id| game.object(*id).unwrap().name.as_ref() == "Human Token"));
     assert!(game.battlefield.iter().any(|id| game.object(*id).unwrap().name.as_ref() == "Elf Token"));

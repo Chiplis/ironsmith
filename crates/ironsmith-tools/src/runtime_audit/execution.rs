@@ -330,11 +330,11 @@ fn finish_resolution(
             "resolution_failed",
             format!("{error}; {}", dm.summary()),
         ),
-        Ok(()) if dm.awaiting_choice() => {
+        Ok(ironsmith::ExecutionProgress::Pending(_)) => {
             observation(path, scenario, "decision_required", dm.summary())
         }
-        Ok(()) if dm.declined > 0 => observation(path, scenario, "optional_skipped", dm.summary()),
-        Ok(()) => observation(path, scenario, "executed", dm.summary()),
+        Ok(ironsmith::ExecutionProgress::Complete(())) if dm.declined > 0 => observation(path, scenario, "optional_skipped", dm.summary()),
+        Ok(_) => observation(path, scenario, "executed", dm.summary()),
     }
 }
 

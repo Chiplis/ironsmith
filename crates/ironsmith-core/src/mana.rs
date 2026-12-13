@@ -236,7 +236,7 @@ impl ManaSpendingRestriction {
 /// - `{2/W}` (twobrid) = `[[Generic(2), White]]`
 /// - `{W/P}` (phyrexian) = `[[White, Life(2)]]`
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, Eq, Default, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, TagKeyWalk, Hash)]
 pub struct ManaCost {
     pips: Vec<Vec<ManaSymbol>>,
     /// Kept on the priced cost, so taxes, alternative payments, planner roots,
@@ -1078,7 +1078,7 @@ pub enum ManaRewriteQuantity {
 /// Authoritative typed production rewrite, shared by static and registered
 /// replacement owners. None of these semantic fields defaults during decoding.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct ManaOutputRewrite {
     pub source_filter: crate::filter_model::ObjectFilter,
     #[cfg_attr(feature = "serde", serde(deserialize_with = "crate::mana::deserialize_required_mana_option"))]

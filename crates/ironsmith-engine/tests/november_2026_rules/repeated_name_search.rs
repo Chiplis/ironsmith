@@ -89,7 +89,7 @@ fn haunting_echoes_searches_once_for_every_name_before_exiling_the_found_cards()
                         mask,
                         prompts: vec![],
                     };
-                    ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+                    ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_complete();
                     assert_eq!(
                         g.player(owner)
                             .unwrap()
@@ -227,7 +227,7 @@ fn doubling_chant_collects_the_offers_then_searches_once_for_distinct_cards() {
                 inspected: false,
                 chosen: Vec::new(),
             };
-            ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_complete();
             assert_eq!(dm.offered, 3);
             assert_eq!(dm.picks, accepts.count_ones() as usize);
             assert_eq!(dm.inspected, accepts != 0);
@@ -288,7 +288,7 @@ fn opposition_agent_exiles_the_completed_doubling_chant_selection() {
     let src = g.create_object_from_definition(&card("doubling-chant"), A, Zone::Stack);
     g.push_to_stack(StackEntry::new(src, A));
     let mut take = TakeFirst(0);
-    ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut take).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut take).unwrap().expect_complete();
     assert_eq!(take.0, 3);
     assert_eq!(g.exile.len(), 3);
     assert_eq!(g.battlefield.len(), 4);

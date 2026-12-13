@@ -91,7 +91,7 @@ fn enter(entering: Subtype, pay: bool) -> (u32, u32) {
     }
     ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
     assert_eq!(game.stack.len(), 1, "Emiel's trigger");
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     (
         game.counter_count(entered, CounterType::PlusOnePlusOne),
         game.player(alice).unwrap().mana_pool.total(),
@@ -164,7 +164,7 @@ fn three_mana_blinks_another_creature_you_control() {
         );
     }
     assert_eq!(game.stack.len(), 1, "{result:?}");
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     let returned = game.find_object_by_stable_id(stable).expect("returned");
     assert_eq!(game.object(returned).unwrap().zone, Zone::Battlefield);
     assert_ne!(returned, bear, "a new object");

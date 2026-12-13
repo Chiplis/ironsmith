@@ -171,6 +171,7 @@ impl WasmGame {
     }
 
     fn recompute_ui_decision(&mut self) -> Result<(), JsValue> {
+        self.pending_puzzle_start = false;
         self.pending_decision = None;
         self.pending_replay_action = None;
         self.pending_action_checkpoint = None;
@@ -469,6 +470,7 @@ impl WasmGame {
                         self.clear_active_resolving_stack_object();
                         continue;
                     }
+                    GameProgress::Suspended(prompt) => return self.apply_progress(GameProgress::Suspended(prompt)),
                     GameProgress::StackResolved => {
                         let resumed_parent = self.restore_subgame_host_if_resumed();
                         let started_child = (!resumed_parent
@@ -511,6 +513,13 @@ impl WasmGame {
 
     fn apply_progress(&mut self, progress: GameProgress) -> Result<(), JsValue> {
         match progress {
+            GameProgress::Suspended(ironsmith::PendingDecision::Choice(ctx)) => {
+                self.pending_decision = Some(*ctx);
+                Ok(())
+            }
+            GameProgress::Suspended(ironsmith::PendingDecision::External) => {
+                Err(JsValue::from_str("external input required to resume priority"))
+            }
             GameProgress::NeedsDecisionCtx(ctx) => {
                 self.clear_active_resolving_stack_object();
                 self.pending_decision = Some(ctx);
@@ -851,6 +860,7 @@ impl WasmGame {
             outcome_kind: match &result {
                 Ok(GameProgress::NeedsDecisionCtx(_)) => "needs_decision_progress".to_string(),
                 Ok(GameProgress::Continue) => "continue_progress".to_string(),
+                Ok(GameProgress::Suspended(_)) => "suspended".to_string(),
                 Ok(GameProgress::StackResolved) => "stack_resolved_progress".to_string(),
                 Ok(GameProgress::GameOver(_)) => "game_over_progress".to_string(),
                 Err(_) => "apply_priority_response_error".to_string(),
@@ -867,6 +877,7 @@ impl WasmGame {
         dispatch_perf.outcome_kind = match &result {
             Ok(GameProgress::NeedsDecisionCtx(_)) => "needs_decision_progress".to_string(),
             Ok(GameProgress::Continue) => "continue_progress".to_string(),
+            Ok(GameProgress::Suspended(_)) => "suspended".to_string(),
             Ok(GameProgress::StackResolved) => "stack_resolved_progress".to_string(),
             Ok(GameProgress::GameOver(_)) => "game_over_progress".to_string(),
             Err(_) => "apply_priority_response_error".to_string(),

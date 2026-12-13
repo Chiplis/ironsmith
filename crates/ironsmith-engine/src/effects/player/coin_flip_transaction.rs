@@ -10,16 +10,52 @@ use ironsmith_core::{CoinFace, CoinFlipKind, StaticAbilityPayload};
 
 use super::FlipCoinEffect;
 
-pub(super) fn flip_batch(
+pub(super) struct PhysicalCoinBatch {
+    pub(super) player: PlayerId,
+    pub(super) multiplicity: u32,
+    flips: Vec<CoinFlipResult>,
+    labels: Vec<String>,
+}
+
+impl PhysicalCoinBatch {
+    pub(super) fn describe_simultaneous(game: &GameState, batches: &[Self]) -> String {
+        if !batches.iter().any(|batch| batch.multiplicity > 1) {
+            return String::new();
+        }
+        use std::fmt::Write;
+        let mut text = String::from("Choose a result to keep. Simultaneous flips:");
+        for batch in batches {
+            let player = game.player(batch.player).expect("coin flipper is in the game");
+            write!(&mut text, " {}: ", player.name).unwrap();
+            for (index, flip) in batch.flips.iter().enumerate() {
+                if index > 0 {
+                    text.push_str(if index % batch.multiplicity as usize == 0 { " / " } else { ", " });
+                }
+                if index % batch.multiplicity as usize == 0
+                    && let Some(subject) = batch.labels.get(index / batch.multiplicity as usize) {
+                    write!(&mut text, "{subject}: ").unwrap();
+                }
+                write!(&mut text, "{:?}", flip.face).unwrap();
+                if flip.call.is_some() {
+                    write!(&mut text, " ({})", result_label(*flip)).unwrap();
+                }
+            }
+            text.push('.');
+        }
+        text
+    }
+}
+
+pub(super) fn prepare_batch(
     game: &mut GameState,
     ctx: &mut ExecutionContext,
     effect: &FlipCoinEffect,
     player: PlayerId,
     count: u32,
-    instruction_start: u32,
-) -> Result<Option<Vec<CoinFlipResult>>, ExecutionError> {
+    labels: Vec<String>,
+) -> Result<Option<PhysicalCoinBatch>, ExecutionError> {
     if count == 0 {
-        return Ok(Some(Vec::new()));
+        return Ok(Some(PhysicalCoinBatch { player, multiplicity: 1, flips: Vec::new(), labels }));
     }
     game.turn_store.turn_history.check_completed_coin_flip_capacity(player, count as usize)?;
     let checked = game.continuous_query_snapshot().map_err(ExecutionError::ContinuousDiscovery)?;
@@ -60,10 +96,17 @@ pub(super) fn flip_batch(
     })?;
     // All calls precede the simultaneous physical results. On replay, neither
     // a partial call list nor earlier physical results can escape this owner.
-    for _ in 0..physical {
+    for index in 0..physical {
         let call = if effect.kind == CoinFlipKind::Called {
             let options = [("Heads".to_string(), CoinFace::Heads), ("Tails".to_string(), CoinFace::Tails)];
-            let call = ask_choose_one(game, &mut ctx.decision_maker, player, ctx.source, &options);
+            let call = if let Some(label) = labels.get((index / u64::from(multiplicity)) as usize) {
+                let prompt = crate::decisions::context::SelectOptionsContext::new(player, Some(ctx.source),
+                    format!("Call the coin for {label}"), options.iter().enumerate().map(|(i, (text, _))|
+                        crate::decisions::context::SelectableOption::new(i, text.clone())).collect(), 1, 1);
+                ctx.decision_maker.decide_options(game, &prompt).first().and_then(|&i| options.get(i)).map(|(_, face)| *face)
+            } else {
+                ask_choose_one(game, &mut ctx.decision_maker, player, ctx.source, &options)
+            };
             if ctx.decision_maker.awaiting_choice() { return Ok(None); }
             Some(call.ok_or_else(|| ExecutionError::UnresolvableValue("a called coin flip requires a call".into()))?)
         } else { None };
@@ -92,19 +135,41 @@ pub(super) fn flip_batch(
             if call == flip.face { flip.winner = Some(player); } else { flip.loser = Some(player); }
         }
     }
+    Ok(Some(PhysicalCoinBatch { player, multiplicity, flips, labels }))
+}
+
+pub(super) fn retain_results(
+    game: &mut GameState,
+    ctx: &mut ExecutionContext,
+    batch: PhysicalCoinBatch,
+    description: &str,
+    instruction_start: u32,
+) -> Result<Option<Vec<CoinFlipResult>>, ExecutionError> {
+    use crate::decisions::context::{SelectOptionsContext, SelectableOption};
+    let PhysicalCoinBatch { player, multiplicity, mut flips, labels } = batch;
+    if flips.is_empty() {
+        return Ok(Some(flips));
+    }
+    let mut prompt = SelectOptionsContext::new(player, Some(ctx.source), description, Vec::new(), 1, 1);
     // Nested Thumb replacements finish inside out. Each pair contributes one
     // retained result; ignored coins never become events or receipt entries.
     let mut width = multiplicity;
     while width > 1 {
         let mut write = 0;
         for read in (0..flips.len()).step_by(2) {
-            let options = [
-                (format!("Keep {:?} ({})", flips[read].face, result_label(flips[read])), 0usize),
-                (format!("Keep {:?} ({})", flips[read + 1].face, result_label(flips[read + 1])), 1usize),
-            ];
-            let choice = ask_choose_one(game, &mut ctx.decision_maker, player, ctx.source, &options);
+            prompt.description.truncate(description.len());
+            if let Some(label) = labels.get(read / width as usize) {
+                use std::fmt::Write;
+                write!(&mut prompt.description, " Choose for {label}.").unwrap();
+            }
+            prompt.options.clear();
+            for (index, flip) in flips[read..read + 2].iter().enumerate() {
+                prompt.options.push(SelectableOption::new(index, format!("Keep {:?} ({})", flip.face, result_label(*flip))));
+            }
+            let selected = ctx.decision_maker.decide_options(game, &prompt);
             if ctx.decision_maker.awaiting_choice() { return Ok(None); }
-            let choice = choice.ok_or_else(|| ExecutionError::UnresolvableValue("a replacement coin result must be kept".into()))?;
+            let choice = selected.first().copied().filter(|&choice| choice < 2)
+                .ok_or_else(|| ExecutionError::UnresolvableValue("a replacement coin result must be kept".into()))?;
             flips[write] = flips[read + choice];
             write += 1;
         }

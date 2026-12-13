@@ -44,6 +44,20 @@ fn candidate_attackers(
         .collect()
 }
 
+crate::effect_defaults!(BlockAttackerOfChoiceEffect => BlockAttackerOfChoiceEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for BlockAttackerOfChoiceEffect {
+    fn get_target_spec(&self) -> Option<&crate::target::ChooseSpec> {
+        self.blocker.is_target().then_some(&self.blocker)
+    }
+
+    fn target_description(&self) -> &'static str {
+        "creature"
+    }
+}
+
 impl EffectExecutor for BlockAttackerOfChoiceEffect {
     fn execute(
         &self,
@@ -99,13 +113,5 @@ impl EffectExecutor for BlockAttackerOfChoiceEffect {
             }
             Ok(EffectOutcome::count(1).with_affected_objects(vec![blocker]))
         })
-    }
-
-    fn get_target_spec(&self) -> Option<&crate::target::ChooseSpec> {
-        self.blocker.is_target().then_some(&self.blocker)
-    }
-
-    fn target_description(&self) -> &'static str {
-        "creature"
     }
 }

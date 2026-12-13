@@ -6,14 +6,14 @@ use crate::{
 };
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk, Hash)]
 pub enum CountMode {
     One,
     OneOrMore,
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk, Hash)]
 pub enum PlayerAttackGrouping {
     /// One event per attacking player, across all qualifying defenders.
     Attacker,
@@ -32,7 +32,7 @@ pub enum PlayerAttackGrouping {
 /// Both forms fire at every end step; this distinction only preserves whether
 /// the source says "the end step" or "each end step" for compiled text.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, TagKeyWalk, Hash)]
 pub enum EndStepSurface {
     #[default]
     Each,
@@ -48,7 +48,7 @@ pub enum EndStepSurface {
 
 /// Authored wording for a trigger that subscribes to both main phases.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, TagKeyWalk, Hash)]
 pub enum MainPhaseSurface {
     #[default]
     MainPhase,
@@ -59,7 +59,7 @@ pub enum MainPhaseSurface {
 /// subscribes to the same postcombat-main event; this only distinguishes the
 /// traditional ordinal wording from the rules-precise postcombat surfaces.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, TagKeyWalk, Hash)]
 pub enum PostcombatMainPhaseSurface {
     #[default]
     SecondMain,
@@ -73,7 +73,7 @@ pub enum PostcombatMainPhaseSurface {
 /// from explicit "is put into a graveyard" text without changing which zone
 /// change events match the trigger.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk, Hash)]
 pub enum GraveyardTriggerSurface {
     Dies,
     PutIntoGraveyard,
@@ -85,7 +85,7 @@ pub enum GraveyardTriggerSurface {
 /// exists only so compiled text can retain whether the source said "win a
 /// clash" or "clash and win".
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, TagKeyWalk, Hash)]
 pub enum ClashWinTriggerSurface {
     #[default]
     WinAClash,
@@ -93,7 +93,7 @@ pub enum ClashWinTriggerSurface {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk, Hash)]
 pub enum DamagedBySource {
     ThisCreature,
     EquippedCreature,
@@ -105,7 +105,7 @@ pub enum DamagedBySource {
 /// This is evaluated only when the event occurs. It is intentionally distinct
 /// from an intervening-if condition, which is checked again on resolution.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk, Hash)]
 pub enum TriggerTimingRestriction {
     DuringCombat,
     /// "enters during the declare attackers step" (Portal Mage, CR 508).
@@ -118,7 +118,7 @@ pub enum TriggerTimingRestriction {
 /// planeswalker-only triggers from silently widening to attacks against the
 /// player, and prevents either form from accidentally including Battles.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub enum AttackTargetRestriction {
     Player(PlayerFilter),
     PlaneswalkerControlledBy(PlayerFilter),
@@ -126,7 +126,7 @@ pub enum AttackTargetRestriction {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk, Hash)]
 pub enum DamageSourceSurface {
     Filter,
     Source,
@@ -138,7 +138,7 @@ pub enum DamageSourceSurface {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub enum TriggerKind {
     StateBased {
         display: String,
@@ -889,14 +889,14 @@ pub enum TriggerKind {
 /// The player mentioned as gaining or losing control is distinct from the
 /// permanent's owner, and a gain may further qualify its previous controller.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub enum ControlChangeDirection {
     Gained { player: PlayerFilter, from: Option<PlayerFilter> },
     Lost { player: PlayerFilter },
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct ControlChangeTrigger {
     pub filter: ObjectFilter,
     pub change: ControlChangeDirection,
@@ -904,7 +904,7 @@ pub struct ControlChangeTrigger {
 
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk, Hash)]
 pub enum TriggerIntroSurface {
     When,
     Whenever,
@@ -922,7 +922,7 @@ impl TriggerIntroSurface {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct Trigger {
     pub label: String,
     pub kind: TriggerKind,
@@ -2903,7 +2903,7 @@ pub trait CompilerTriggerMatcher {
 /// condition ("if it entered from ..." versus "if that creature entered
 /// from ..."). Presentation-only; never read while matching.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, Eq, Default, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, TagKeyWalk, Hash)]
 pub enum OriginConditionSubjectSurface {
     /// "it" (or "one or more of them" for batch triggers).
     #[default]
@@ -2914,7 +2914,7 @@ pub enum OriginConditionSubjectSurface {
 
 /// Additional provenance required for a zone-change trigger to match.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub enum ZoneChangeOriginCondition {
     /// The object either moved directly from this zone or was cast from this
     /// zone before entering the destination zone from the stack.
@@ -2996,7 +2996,7 @@ impl ZoneChangeOriginCondition {
 /// "When Ran and Shaw enter" versus "When Hidetsugu and Kairi enters" without
 /// guessing from the card name.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, TagKeyWalk, Hash)]
 pub enum TriggerSubjectNumber {
     #[default]
     Singular,
@@ -3004,7 +3004,7 @@ pub enum TriggerSubjectNumber {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct ZoneChangeTrigger {
     pub from: Option<Zone>,
     pub from_zones: Option<Vec<Zone>>,
@@ -3179,7 +3179,7 @@ pub mod zone_changes {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct PlayerGetsCountersTrigger {
     pub player: PlayerFilter,
     pub counter_type: Option<CounterType>,
@@ -3216,7 +3216,7 @@ impl CompilerTriggerMatcher for PlayerGetsCountersTrigger {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct CounterPutOnTrigger {
     pub filter: ObjectFilter,
     pub counter_type: Option<CounterType>,
@@ -3284,7 +3284,7 @@ impl CompilerTriggerMatcher for CounterPutOnTrigger {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct CounterRemovedFromTrigger {
     pub filter: ObjectFilter,
     /// Restrict the event to a named counter type when Oracle names it.
@@ -3366,7 +3366,7 @@ pub enum GainedCharacteristic {
     Supertype(crate::Supertype),
 }
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct CharacteristicGainTrigger {
     pub filter: ObjectFilter,
     pub characteristic: GainedCharacteristic,

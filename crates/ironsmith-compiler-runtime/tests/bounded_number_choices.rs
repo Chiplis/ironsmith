@@ -167,7 +167,7 @@ impl DecisionMaker for Choices {
     }
 }
 fn resolve(game: &mut GameState, dm: &mut Choices) {
-    resolve_stack_entry_with(game, dm).unwrap();
+    resolve_stack_entry_with(game, dm).unwrap().expect_complete();
 }
 fn resource(name: &str, types: &str) -> CardDefinition {
     let pt = if types.contains("Creature") {

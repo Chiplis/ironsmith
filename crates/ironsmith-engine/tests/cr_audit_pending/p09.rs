@@ -233,7 +233,7 @@ fn resolve_effects(
 ) {
     game.stack
         .push(StackEntry::ability(source, controller, effects).with_targets(targets));
-    ironsmith::game_loop::resolve_stack_entry_with(game, dm).expect("fixture: resolution");
+    ironsmith::game_loop::resolve_stack_entry_with(game, dm).expect("fixture: resolution").expect_complete();
 }
 
 /// Put `def` on the stack as a spell controlled by `caster` and resolve it.
@@ -247,7 +247,7 @@ fn resolve_spell(
     let spell = add(game, def, caster, Zone::Stack);
     game.stack
         .push(StackEntry::new(spell, caster).with_targets(targets));
-    ironsmith::game_loop::resolve_stack_entry_with(game, dm).expect("fixture: resolution");
+    ironsmith::game_loop::resolve_stack_entry_with(game, dm).expect("fixture: resolution").expect_complete();
     spell
 }
 
@@ -502,7 +502,7 @@ fn cr_701_4b_was_beheld_is_locked_in_when_the_behold_happens() {
     DestroyEffect::with_spec(ChooseSpec::SpecificObject(dragon))
         .execute(&mut game, &mut ctx)
         .unwrap();
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     assert_eq!(
         game.player(p(0)).unwrap().life,
         23,

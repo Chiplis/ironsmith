@@ -39,6 +39,10 @@ impl TriggerMatcher for BecomesTargetedObjectTrigger {
         Some(vec![EventKind::BecomesTargeted])
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         format!(
             "Whenever {} becomes the target of a spell or ability",

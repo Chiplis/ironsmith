@@ -99,6 +99,13 @@ void main() {
     vec2 q = abs(uv) - spec.yz + vec2(spec.w);
     float d = length(max(q,0.0))+min(max(q.x,q.y),0.0)-spec.w;
     coverage = 1.0-smoothstep(-0.75,0.75,abs(d)-1.25);
+  } else if (spec.x == 4.0) {
+    // White-hot core, horizontal diffraction streak and soft coloured halo.
+    float r2 = dot(uv, uv);
+    float core = exp(-90.0 * r2);
+    float streak = exp(-4.0 * uv.x * uv.x - 45.0 * abs(uv.y));
+    coverage = min(1.0, core + 0.72 * streak + 0.42 * exp(-5.5 * r2));
+    rgb = mix(rgb, vec3(1.0), core);
   }
   float alpha = tint.a*coverage;
   result = vec4(rgb*alpha,alpha);
@@ -181,6 +188,7 @@ export class StackFxRenderer {
     for (const i of [0,1,2,2,1,3]) this.shapes.push(...points[i],0,0,...color(rgb,i%2?endAlpha:alpha),0,0,0,0);
   }
   ring(x,y,radius,width,rgb,alpha) { const extent=radius+width+1; this.box(x,y,extent,extent,rgb,alpha,[2,radius,width,0]); }
+  flare(x,y,radius,rgb,alpha) { this.box(x,y,radius,radius,rgb,alpha,[4,0,0,0],radius); }
   glow(x,y,radius,rgb,alpha=1) { this.box(x,y,radius,radius,rgb,alpha,[1,0,0,0],radius); }
   rect(x,y,w,h,rgb,alpha,outline=false) { this.box(x+w/2,y+h/2,w/2+2,h/2+2,rgb,alpha,outline?[3,w/2,h/2,10]:[0,0,0,0]); }
   render(now) {

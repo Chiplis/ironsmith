@@ -35,6 +35,10 @@ impl TriggerMatcher for PlayerBecomesTargetedTrigger {
     fn subscribed_kinds(&self) -> Option<Vec<EventKind>> {
         Some(vec![EventKind::BecomesTargeted])
     }
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         let verb = if self.player_filter == PlayerFilter::You {
             "become"

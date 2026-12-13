@@ -34,7 +34,7 @@ use ironsmith::decisions::spec::{AttackerDeclaration, BlockerDeclaration};
 use ironsmith::engine::prelude::{GameState, PlayerId, TriggerQueue, Zone, execute_turn_with};
 use ironsmith::game_state::Target;
 use ironsmith::targeting::normalize_targets_for_requirements;
-use ironsmith::{CombatState, GameLoopError};
+use ironsmith::{CombatState, ExecutionProgress};
 use ironsmith_tools::{compile_definition_from_payload, default_cards_path, normalize_lookup_name};
 use std::collections::{BTreeMap, BTreeSet};
 use std::hash::{Hash, Hasher};
@@ -502,8 +502,12 @@ fn play_game(
             );
         }
         match res {
-            Ok(()) => {}
-            Err(GameLoopError::GameOver) => {
+            Ok(ExecutionProgress::Complete(())) => {}
+            Ok(ExecutionProgress::Pending(_)) => {
+                error = Some("playout suspended".into());
+                break;
+            }
+            Ok(ExecutionProgress::GameOver(_)) => {
                 finished = true;
                 break;
             }

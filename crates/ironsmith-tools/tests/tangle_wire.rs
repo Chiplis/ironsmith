@@ -127,7 +127,7 @@ fn run_upkeep(game: &mut GameState, dm: &mut Chooser) -> usize {
     let count = queue.entries.len();
     ironsmith::game_loop::put_triggers_on_stack_with_dm(game, &mut queue, dm).unwrap();
     while !game.stack.is_empty() {
-        ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap().expect_complete();
     }
     count
 }

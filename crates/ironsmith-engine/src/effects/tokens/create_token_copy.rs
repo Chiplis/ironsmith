@@ -1123,13 +1123,31 @@ fn commit_token_copy_original(
     })
 }
 
-impl EffectExecutor for CreateTokenCopyEffect {
+crate::effect_defaults!(CreateTokenCopyEffect => CreateTokenCopyEffect;
+    CostCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for CreateTokenCopyEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&crate::effect::Effect)) {
         for ability in &self.granted_static_abilities {
             crate::ability::visit_static_owned_effects(ability, visitor);
         }
     }
+}
 
+impl crate::effects::TargetingCapability for CreateTokenCopyEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        // "Create a token that's a copy of a permanent you control" chooses
+        // on resolution; only a `Target` spec is announced (CR 115.1, 601.2c).
+        self.target.is_target().then_some(&self.target)
+    }
+
+    fn target_description(&self) -> &'static str {
+        "permanent to copy"
+    }
+}
+
+impl crate::effects::PreparedActionCapability for CreateTokenCopyEffect {
     fn supports_simultaneous_player_action(&self) -> bool {
         true
     }
@@ -1143,7 +1161,9 @@ impl EffectExecutor for CreateTokenCopyEffect {
         proposal.charge_instruction = true;
         Ok(Box::new(proposal))
     }
+}
 
+impl EffectExecutor for CreateTokenCopyEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -1160,16 +1180,6 @@ impl EffectExecutor for CreateTokenCopyEffect {
             },
             |game, ctx| execute_token_instruction(self, game, ctx),
         )
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        // "Create a token that's a copy of a permanent you control" chooses
-        // on resolution; only a `Target` spec is announced (CR 115.1, 601.2c).
-        self.target.is_target().then_some(&self.target)
-    }
-
-    fn target_description(&self) -> &'static str {
-        "permanent to copy"
     }
 }
 #[cfg(test)]

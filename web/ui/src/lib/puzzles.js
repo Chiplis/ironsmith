@@ -25,6 +25,7 @@ function normalizePlayerName(raw, index) {
 }
 
 function normalizePlayerLife(raw) {
+  if (raw == null || (typeof raw === "string" && raw.trim() === "")) return 20;
   const parsed = Number(raw);
   return Number.isFinite(parsed) ? Math.trunc(parsed) : 20;
 }
@@ -301,6 +302,82 @@ export function normalizePuzzlePayload(raw) {
       };
     }),
   };
+}
+
+export async function applyPuzzleToGame(game, payload) {
+  const normalized = normalizePuzzlePayload(payload);
+  if (!normalized) throw new Error("Puzzle payload is invalid");
+
+  const playerNamesList = normalized.players.map(player => player.name);
+  const defaultStartingLife = normalized.players[0].life;
+  if (typeof game.resetEmpty === "function") {
+    await game.resetEmpty(playerNamesList, defaultStartingLife);
+  } else {
+    await game.reset(playerNamesList, defaultStartingLife);
+  }
+  const cardsToAdd = [];
+  for (const [playerIndex, player] of normalized.players.entries()) {
+    for (const zone of PUZZLE_ZONE_ORDER) {
+      for (const cardName of player.zones?.[zone] || []) {
+        cardsToAdd.push({
+          playerIndex,
+          cardName,
+          zoneName: zone,
+          skipTriggers: true,
+        });
+      }
+    }
+  }
+  let supportedCards = cardsToAdd;
+  let skippedCardNames = [];
+  if (cardsToAdd.length > 0 && typeof game.filterKnownCardNames === "function") {
+    const uniqueCardNames = [...new Set(cardsToAdd.map((entry) => entry.cardName))];
+    const knownCardNames = await game.filterKnownCardNames(uniqueCardNames);
+    const knownKeys = new Set(
+      (Array.isArray(knownCardNames) ? knownCardNames : [])
+        .map((name) => String(name || "").trim().toLocaleLowerCase("en-US"))
+    );
+    supportedCards = cardsToAdd.filter((entry) => (
+      knownKeys.has(entry.cardName.toLocaleLowerCase("en-US"))
+    ));
+    skippedCardNames = uniqueCardNames.filter((name) => (
+      !knownKeys.has(name.toLocaleLowerCase("en-US"))
+    ));
+  }
+  if (supportedCards.length > 0) {
+    if (typeof game.stagePuzzleCardsToZones === "function") {
+      await game.stagePuzzleCardsToZones(supportedCards);
+    } else if (typeof game.addCardsToZones === "function") {
+      await game.addCardsToZones(supportedCards);
+    } else {
+      for (const entry of supportedCards) {
+        await game.addCardToZone(
+          entry.playerIndex,
+          entry.cardName,
+          entry.zoneName,
+          entry.skipTriggers
+        );
+      }
+    }
+  }
+  // resetEmpty already gave every seat the default life. Older WASM builds
+  // start play on setLife, so stage the entire board before any overrides.
+  let changedLife = false;
+  if (typeof game.setLife === "function") {
+    for (const [index, player] of normalized.players.entries()) {
+      if (player.life === defaultStartingLife) continue;
+      await game.setLife(index, player.life);
+      changedLife = true;
+    }
+  }
+  if (typeof game.finishPuzzleSetup === "function") {
+    // Reading the first decision also finishes deferred life edits. Starting
+    // an already running turn again can duplicate upkeep or reset a winner.
+    const state = changedLife ? await game.uiState?.() : null;
+    if (!state?.decision && !state?.game_over) await game.finishPuzzleSetup();
+  }
+
+  return { playerNamesList, defaultStartingLife, skippedCardNames };
 }
 
 export function loadSavedPuzzleDraft() {

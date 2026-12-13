@@ -75,7 +75,7 @@ fn matching_nonmatching_and_empty_hand_resolution_after_source_leaves() {
                 game.move_object_by_effect(source, Zone::Graveyard).unwrap();
             }
             ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut NameChoice("Island"))
-                .unwrap();
+                .unwrap().expect_complete();
             assert_eq!(
                 game.player(bob).unwrap().life,
                 expected,
@@ -113,7 +113,7 @@ fn repeated_activations_use_only_the_name_chosen_for_that_resolution() {
             ironsmith::game_state::StackEntry::ability(source, alice, activation.effects.clone())
                 .with_targets(vec![ironsmith::Target::Player(bob)]),
         );
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut NameChoice(name)).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut NameChoice(name)).unwrap().expect_complete();
         assert_eq!(game.player(bob).unwrap().life, expected, "chosen {name}");
     }
 }
@@ -176,7 +176,7 @@ fn reveal_uses_random_selection_and_damage_follows_the_publicly_revealed_card() 
             ironsmith::game_state::StackEntry::ability(source, alice, activation.effects.clone())
                 .with_targets(vec![ironsmith::Target::Player(bob)]),
         );
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert!(game.irreversible_random_count() > before_random);
         dm.revealed.sort();
         dm.revealed.dedup();
@@ -322,7 +322,7 @@ fn activation_pays_costs_before_name_choice_and_illegal_target_fizzles() {
         if target_leaves {
             game.move_object_by_effect(target, Zone::Graveyard).unwrap();
         }
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
         assert_eq!(choices.names, usize::from(!target_leaves));
         if !target_leaves {
             assert_eq!(game.damage_on(target), 2);

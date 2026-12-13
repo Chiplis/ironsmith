@@ -783,6 +783,10 @@ mod opaque_ownership_test {
     use super::*;
     #[derive(Debug, Clone)]
     struct HiddenProgram(Effect);
+    crate::effect_defaults!(HiddenProgram => Native;
+        EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+    );
+
     impl crate::effects::EffectExecutor for HiddenProgram {
         fn execute(
             &self,

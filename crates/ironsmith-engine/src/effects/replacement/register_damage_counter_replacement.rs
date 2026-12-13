@@ -14,6 +14,16 @@ pub type RegisterDamageCounterReplacementEffect =
     ironsmith_core::RegisterDamageCounterReplacementEffect;
 pub use ironsmith_core::RegisteredReplacementExpiry;
 
+crate::effect_defaults!(RegisterDamageCounterReplacementEffect => RegisterDamageCounterReplacementEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability
+);
+
+impl crate::effects::EffectForecast for RegisterDamageCounterReplacementEffect {
+    fn primary_execution_category(&self) -> crate::effects::EffectExecutionCategory {
+        crate::effects::EffectExecutionCategory::ReplacementRegistration
+    }
+}
+
 impl EffectExecutor for RegisterDamageCounterReplacementEffect {
     fn execute(
         &self,
@@ -47,9 +57,5 @@ impl EffectExecutor for RegisterDamageCounterReplacementEffect {
             mode: self.expiry.apply_mode(),
         }
         .execute_child(game, ctx)
-    }
-
-    fn primary_execution_category(&self) -> crate::effects::EffectExecutionCategory {
-        crate::effects::EffectExecutionCategory::ReplacementRegistration
     }
 }

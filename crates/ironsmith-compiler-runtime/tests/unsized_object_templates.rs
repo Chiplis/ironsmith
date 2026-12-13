@@ -101,7 +101,7 @@ fn program(
             .with_targets(targets.into_iter().map(Target::Object).collect())
             .with_target_assignments(assignments),
     );
-    resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap();
+    resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
     game.refresh_continuous_state().unwrap();
 }
 fn activated(definition: &CardDefinition, index: usize) -> ResolutionProgram {
@@ -120,7 +120,7 @@ fn activated(definition: &CardDefinition, index: usize) -> ResolutionProgram {
 fn settle(game: &mut GameState) {
     let mut queue = TriggerQueue::new();
     put_triggers_on_stack_with_dm(game, &mut queue, &mut SelectFirstDecisionMaker).unwrap();
-    while !game.stack_is_empty() { resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap(); }
+    while !game.stack_is_empty() { resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap().expect_complete(); }
     game.refresh_continuous_state().unwrap();
 }
 fn base(game: &mut GameState, host: ObjectId, size: i32) {

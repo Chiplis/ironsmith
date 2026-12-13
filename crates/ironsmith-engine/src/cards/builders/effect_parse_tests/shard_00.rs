@@ -703,7 +703,7 @@ fn dauthi_voidwalker_casted_permanent_from_exile_enters_under_casters_control() 
     );
 
     crate::game_loop::resolve_stack_entry_with(&mut game, &mut dm)
-        .expect("casted Ornithopter should resolve onto the battlefield");
+        .expect("casted Ornithopter should resolve onto the battlefield").expect_complete();
 
     let resolved_ornithopter = game
         .battlefield

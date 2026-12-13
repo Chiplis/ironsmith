@@ -93,7 +93,7 @@ fn nebuchadnezzar_pays_x_then_reveals_distinct_cards_and_discards_only_matching_
                 let mut dm = Decisions::new(x, "Island");
                 activate(&mut game, source, index, &mut dm);
                 if leave { game.move_object_by_effect(source, Zone::Exile).unwrap(); }
-                resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 assert_eq!(dm.shown.len(), (x as usize).min(cards.len()));
                 assert_eq!(dm.shown.iter().copied().collect::<std::collections::HashSet<_>>().len(), dm.shown.len());
                 for (id, stable, name) in &cards {
@@ -116,7 +116,7 @@ fn subsequent_name_choices_do_not_union_with_earlier_activations() {
             let cards = hand(&mut game, &["Island", "Mountain"]);
             game.push_to_stack(StackEntry::ability(source, A, ability.effects.clone()).with_x(9).with_targets(vec![Target::Player(B)]));
             let mut dm = Decisions::new(9, name);
-            resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             for (_, stable, card_name) in cards {
                 let id = game.find_object_by_stable_id(stable).unwrap();
                 assert_eq!(game.object(id).unwrap().zone, if card_name == name { Zone::Graveyard } else { Zone::Hand });
@@ -145,7 +145,7 @@ fn hidden_subset_opening_suspends_the_whole_program_and_reuses_random_authority(
         let before_seed = game.random_seed();
         let mut dm = Decisions::new(2, "Island");
         dm.pause_opening = true;
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_pending();
         assert!(dm.pending);
         assert_eq!(dm.openings.len(), 1);
         assert_eq!(dm.openings[0].len(), 2);
@@ -162,7 +162,7 @@ fn hidden_subset_opening_suspends_the_whole_program_and_reuses_random_authority(
         }
         dm.pending = false;
         dm.pause_opening = false;
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert!(game.stack.is_empty());
         assert_eq!(game.irreversible_random_count(), 1);
         assert_eq!(game.random_seed(), 112233);
@@ -183,7 +183,7 @@ fn empty_hand_still_names_a_card_without_consuming_randomness_or_discarding() {
         let ability = definition.abilities.iter().find_map(|ability| match &ability.kind { AbilityKind::Activated(ability) => Some(ability), _ => None }).unwrap();
         game.push_to_stack(StackEntry::ability(source, A, ability.effects.clone()).with_x(5).with_targets(vec![Target::Player(B)]));
         let mut dm = Decisions::new(5, "Island");
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert!(dm.named);
         assert!(dm.shown.is_empty());
         assert!(dm.openings.is_empty());

@@ -5,6 +5,10 @@ use crate::effects::{EffectExecutor, ExecutionContext, ExecutionError};
 use crate::game_state::GameState;
 pub use ironsmith_core::DrawTheGameEffect;
 
+crate::effect_defaults!(DrawTheGameEffect => DrawTheGameEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for DrawTheGameEffect {
     fn execute(
         &self,

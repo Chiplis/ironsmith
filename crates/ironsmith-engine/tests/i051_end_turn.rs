@@ -228,7 +228,7 @@ fn priority_loop_yields_to_the_end_turn_scheduler_without_granting_priority() {
 
     assert!(matches!(
         run_priority_loop_with(&mut game, &mut trigger_queue, &mut decision_maker).unwrap(),
-        ironsmith::GameProgress::Continue
+        ironsmith::ExecutionProgress::Complete(())
     ));
     assert!(game.turn_store.end_turn_procedure_pending);
     assert_eq!(game.turn.priority_player, None);
@@ -533,4 +533,112 @@ fn end_turn_sba_legend_choice_pauses_and_resumes_before_cleanup() {
         TurnAction::Continue
     ));
     assert!(matches!(runner.state(), TurnRunnerState::CleanupDiscard));
+}
+
+#[test]
+fn three_active_players_choose_before_any_cleanup_card_is_opened_or_moved() {
+    use ironsmith::decisions::context::SelectionRevealPolicy;
+    use ironsmith::events::other::CardDiscardedEvent;
+    use ironsmith::game_state::HiddenCardInfo;
+
+    let mut game = GameState::new(["Alice", "Bea", "Cam", "Deb", "Eve", "Fay"].map(String::from).into(), 20);
+    let seats = (0..6).map(PlayerId::from_index).collect::<Vec<_>>();
+    game.set_teams(vec![seats[..3].to_vec(), seats[3..].to_vec()]).unwrap();
+    game.enable_shared_team_turns().unwrap();
+    let order = [seats[2], seats[0], seats[1]];
+    game.set_shared_team_member_order(0, order.to_vec()).unwrap();
+    game.turn.active_player = seats[0];
+    game.turn.phase = Phase::Ending;
+    game.turn.step = Some(Step::End);
+    let card = definition("Private hand card", vec![CardType::Land], Vec::new());
+    let mut chosen = Vec::new();
+    for &player in &order {
+        let hand: Vec<_> = (0..8).map(|slot| {
+            let id = game.create_object_from_definition(&card, player, Zone::Hand);
+            game.set_hidden_card_info(id, HiddenCardInfo {
+                owner: player,
+                zone: Zone::Hand,
+                incarnation: Some(0),
+                slot,
+                commitment: format!("{}-{slot}", player.index()),
+                origin_slot: None,
+                origin_commitment: None,
+                public_slot: None,
+                public_commitment: None,
+            });
+            id
+        }).collect();
+        chosen.push(hand[0]);
+    }
+    let mut runner = TurnRunner::from_state_for_sync(TurnRunnerState::CleanupDiscard);
+    let mut triggers = TriggerQueue::new();
+    for policy in [SelectionRevealPolicy::None, SelectionRevealPolicy::Public] {
+        for (index, &player) in order.iter().enumerate() {
+            let TurnAction::Decision(ironsmith::DecisionContext::SelectObjects(prompt)) =
+                runner.advance(&mut game, &mut triggers).unwrap()
+            else { panic!("missing {policy:?} choice for {player:?}"); };
+            assert_eq!((prompt.player, prompt.reveal_policy), (player, policy));
+            assert_eq!(prompt.min, 1);
+            if policy == SelectionRevealPolicy::Public {
+                assert_eq!(prompt.candidates.len(), 1);
+                assert_eq!(prompt.candidates[0].id, chosen[index]);
+                // The network verifies and publishes the opening before dispatching the answer.
+                game.mark_hidden_cards_publicly_revealed(&[chosen[index]]);
+            } else if index == 1 {
+                // A rejected command must not erase the preceding teammate's choice.
+                runner.respond_discard(vec![chosen[0]]);
+                assert!(runner.advance(&mut game, &mut triggers).is_err());
+            }
+            assert!(order.iter().all(|seat| game.player(*seat).unwrap().hand.len() == 8));
+            assert!(chosen.iter().all(|id| game.object(*id).unwrap().zone == Zone::Hand));
+            runner.respond_discard(vec![chosen[index]]);
+        }
+    }
+    assert!(matches!(runner.advance(&mut game, &mut triggers).unwrap(), TurnAction::Continue));
+    for player in order {
+        assert_eq!(game.player(player).unwrap().hand.len(), 7);
+        assert_eq!(game.player(player).unwrap().graveyard.len(), 1);
+    }
+    let pending = game.take_pending_trigger_events();
+    let receipts = pending.iter().filter_map(|event| {
+        let discarded = event.downcast::<CardDiscardedEvent>()?;
+        Some((discarded.card, event.simultaneous_batch().expect("shared cleanup discard event")))
+    }).collect::<Vec<_>>();
+    assert_eq!(receipts.iter().map(|(card, _)| *card).collect::<Vec<_>>(), chosen);
+    assert!(receipts.iter().all(|(_, batch)| *batch == receipts[0].1));
+}
+
+#[test]
+fn only_the_combat_limited_next_damage_effect_expires_before_an_extra_combat() {
+    use ironsmith::effects::{
+        PreventNextTimeDamageEffect, PreventNextTimeDamageSource, PreventNextTimeDamageTarget,
+    };
+    use ironsmith::events::{DamageTarget, cause::EventCause, processing::process_damage_assignments_with_event};
+
+    for this_combat in [true, false] {
+        let (mut game, alice, bob) = game();
+        game.turn.phase = Phase::Combat;
+        game.turn.step = Some(Step::EndCombat);
+        game.turn_store.combat_phases_started_this_turn = 1;
+        game.turn_store.additional_phases.push(Phase::Combat);
+        game.turn_store.additional_phase_continuation = Some(Phase::NextMain);
+        let source = game.create_object_from_definition(&creature_definition("Attacker"), alice, Zone::Battlefield);
+        let mut effect = PreventNextTimeDamageEffect::new(
+            PreventNextTimeDamageSource::Target(ironsmith::ChooseSpec::Source),
+            PreventNextTimeDamageTarget::AnyPlayer,
+        ).combat_damage_only();
+        effect.this_combat = this_combat;
+        let mut ctx = ironsmith::EffectContext::new_default(source, alice);
+        effect.execute(&mut game, &mut ctx).unwrap();
+        assert_eq!(game.effect_store.replacement_effects.one_shot_effects_snapshot().len(), 1);
+        let mut runner = TurnRunner::from_state_for_sync(TurnRunnerState::EndCombatPriority);
+        let mut triggers = TriggerQueue::new();
+        runner.advance(&mut game, &mut triggers).unwrap();
+        runner.advance(&mut game, &mut triggers).unwrap();
+        assert_eq!(game.turn_store.combat_phases_started_this_turn, 2);
+        let damage = process_damage_assignments_with_event(
+            &mut game, source, DamageTarget::Player(bob), 2, true, EventCause::effect(),
+        ).unwrap();
+        assert_eq!(damage.assignments.iter().map(|part| part.amount).sum::<u32>(), if this_combat { 2 } else { 0 });
+    }
 }

@@ -137,7 +137,7 @@ fn cast(alice_lands: usize, bob_lands: usize) -> (Vec<String>, usize) {
         );
     }
     assert_eq!(game.stack.len(), 1, "{result:?}");
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     let mut hand: Vec<String> = game
         .player(alice)
         .unwrap()

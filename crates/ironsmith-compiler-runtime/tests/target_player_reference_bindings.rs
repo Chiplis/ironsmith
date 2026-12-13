@@ -205,7 +205,7 @@ fn activate(
     announce(game, action, dm);
 }
 fn resolve(game: &mut GameState, dm: &mut Choices) {
-    resolve_stack_entry_with(game, dm).unwrap();
+    resolve_stack_entry_with(game, dm).unwrap().expect_complete();
 }
 fn named(game: &GameState, owner: PlayerId, zone: Zone, name: &str) -> bool {
     {
@@ -689,7 +689,7 @@ fn barroom_fight_and_optional_copy_belong_to_the_named_left_player() {
                 accept,
                 asked: Vec::new(),
             };
-            resolve_stack_entry_with(&mut game, &mut resolving).unwrap();
+            resolve_stack_entry_with(&mut game, &mut resolving).unwrap().expect_complete();
             assert_eq!(game.damage_on(own), 3);
             assert_eq!(game.damage_on(other), 2);
             assert!(!resolving.asked.is_empty());

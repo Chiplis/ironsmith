@@ -74,6 +74,10 @@ impl TriggerMatcher for PlayerChangesTapStateTrigger {
         self.matches(event, ctx).then_some(1)
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         let mut filter = self.filter.clone();
         filter.set_plural_object_noun_surface(self.one_or_more);

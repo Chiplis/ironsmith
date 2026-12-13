@@ -167,7 +167,7 @@ fn finish(
         if game.stack.is_empty() {
             return Ok(());
         }
-        resolve_stack_entry_with(game, dm).map_err(|e| e.to_string())?;
+        resolve_stack_entry_with(game, dm).map_err(|e| e.to_string())?.expect_complete();
     }
     Err("resolution exceeded32 steps".into())
 }

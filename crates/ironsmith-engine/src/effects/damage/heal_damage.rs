@@ -10,6 +10,22 @@ use crate::target::ChooseSpec;
 
 pub use ironsmith_core::HealDamageEffect;
 
+crate::effect_defaults!(HealDamageEffect => HealDamageEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for HealDamageEffect {
+    fn supports_additional_target_role(&self, spec: &ChooseSpec) -> bool { self.target == *spec }
+
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        Some(&self.target)
+    }
+
+    fn target_description(&self) -> &'static str {
+        "permanent with marked damage to heal"
+    }
+}
+
 impl EffectExecutor for HealDamageEffect {
     fn execute(
         &self,
@@ -45,16 +61,6 @@ impl EffectExecutor for HealDamageEffect {
                 },
             ).map(crate::effects::CompletedEffectOutputs::into_outcome)
         })
-    }
-
-    fn supports_additional_target_role(&self, spec: &ChooseSpec) -> bool { self.target == *spec }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.target)
-    }
-
-    fn target_description(&self) -> &'static str {
-        "permanent with marked damage to heal"
     }
 }
 

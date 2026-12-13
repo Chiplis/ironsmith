@@ -2371,7 +2371,7 @@ fn replay_pyrrhic_revival_returns_each_players_creatures_with_counters() {
     game.stack.push(StackEntry::new(spell_id, alice));
 
     resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker)
-        .expect("Pyrrhic Revival should resolve");
+        .expect("Pyrrhic Revival should resolve").expect_complete();
 
     let alice_returned = game
         .battlefield

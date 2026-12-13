@@ -136,7 +136,7 @@ fn breathkeeper_seraph_returns_a_paired_creature_only_at_its_owners_next_upkeep(
     crate::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut decisions)
         .expect("the granted dies trigger should go on the stack");
     crate::game_loop::resolve_stack_entry_with(&mut game, &mut decisions)
-        .expect("the granted dies trigger should schedule the return");
+        .expect("the granted dies trigger should schedule the return").expect_complete();
     assert_eq!(game.effect_store.delayed_triggers.len(), 1);
     assert_eq!(decisions.players, vec![alice]);
 
@@ -162,7 +162,7 @@ fn breathkeeper_seraph_returns_a_paired_creature_only_at_its_owners_next_upkeep(
     crate::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut decisions)
         .expect("the delayed return should go on the stack");
     crate::game_loop::resolve_stack_entry_with(&mut game, &mut decisions)
-        .expect("the delayed return should resolve");
+        .expect("the delayed return should resolve").expect_complete();
 
     let returned = game
         .find_object_by_stable_id(stable_id)

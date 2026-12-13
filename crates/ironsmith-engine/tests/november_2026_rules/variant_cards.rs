@@ -144,7 +144,7 @@ fn resolve(game: &mut GameState, id: ObjectId, trigger_index: usize, targets: &[
         assert!(specs.is_empty() && targets.is_empty());
     }
     game.push_to_stack(entry);
-    ironsmith::game_loop::resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
     game.update_cant_effects();
 }
 

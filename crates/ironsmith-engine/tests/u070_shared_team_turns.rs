@@ -427,7 +427,7 @@ fn u070_day_night_counts_each_previous_active_teammate_separately() {
     }
     next_turn_through_untap_step(&mut game);
     assert!(
-        game.is_night,
+        game.is_night(),
         "one spell by each teammate is not two by one player"
     );
 
@@ -442,7 +442,7 @@ fn u070_day_night_counts_each_previous_active_teammate_separately() {
     }
     next_turn_through_untap_step(&mut game);
     assert!(
-        !game.is_night,
+        !game.is_night(),
         "two spells by one active teammate make it day"
     );
 }

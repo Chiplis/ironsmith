@@ -426,7 +426,7 @@ fn candletrap_checks_distinct_powers_at_activation_and_keeps_the_sacrificed_aura
         activate(&mut game, aura);
         assert!(game.object(aura).is_none(), "Aura sacrifice is paid before resolution");
         game.move_object_by_effect(third_power, Zone::Graveyard).unwrap();
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut ironsmith::decision::SelectFirstDecisionMaker).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut ironsmith::decision::SelectFirstDecisionMaker).unwrap().expect_complete();
         let exiled = game.find_object_by_stable_id(stable).unwrap();
         assert_eq!(game.object(exiled).unwrap().zone, Zone::Exile, "activation restriction is not a resolution condition");
     }
@@ -454,19 +454,19 @@ fn herb_full_activation_retains_optional_sacrifice_owner_return_counters_and_mon
         game.player_mut(A).unwrap().mana_pool.add(ironsmith::mana::ManaSymbol::Colorless, 2);
         activate(&mut game, herb);
         assert!(game.object(herb).is_none());
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut HerbChoices { accept, sacrifice }).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut HerbChoices { accept, sacrifice }).unwrap().expect_complete();
         let current = game.find_object_by_stable_id(stable).unwrap();
         assert_eq!(game.object(current).unwrap().zone, Zone::Battlefield);
         if accept {
             assert_ne!(current, sacrifice);
             assert_eq!(game.current_controller(current), Some(B), "return uses the sacrificed card's owner");
             assert_eq!(game.object(current).unwrap().counters.get(&ironsmith::CounterType::PlusOnePlusOne), Some(&3));
-            assert_eq!(game.monarch, Some(A));
+            assert_eq!(game.monarch(), Some(A));
         } else {
             assert_eq!(current, sacrifice);
             assert_eq!(game.current_controller(current), Some(A));
             assert!(game.object(current).unwrap().counters.is_empty());
-            assert_eq!(game.monarch, None);
+            assert_eq!(game.monarch(), None);
         }
     } }
 }

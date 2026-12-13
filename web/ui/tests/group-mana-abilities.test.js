@@ -33,8 +33,9 @@ test('translated lines group with localized disjunctions and output actions', ()
   }
 });
 
-test('different costs, restrictions, and extra effects stay separate', () => {
+test('different amounts, costs, restrictions, and extra effects stay separate', () => {
   for (const source of [
+    '{T}: Add {G}.\n{T}: Add {G}{G}.',
     '{T}: Add {G}.\n{1}, {T}: Add {W}.',
     '{T}, Pay 1 life: Add {G}.\n{T}, Pay 2 life: Add {W}.',
     '{T}: Add {G}.\n{T}: Add {W}. Spend this mana only to cast creatures.',

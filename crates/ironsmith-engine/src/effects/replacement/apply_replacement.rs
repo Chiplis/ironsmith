@@ -39,6 +39,16 @@ impl ApplyReplacementEffect {
     }
 }
 
+crate::effect_defaults!(ApplyReplacementEffect => ApplyReplacementEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability
+);
+
+impl crate::effects::EffectForecast for ApplyReplacementEffect {
+    fn primary_execution_category(&self) -> EffectExecutionCategory {
+        EffectExecutionCategory::ReplacementRegistration
+    }
+}
+
 impl EffectExecutor for ApplyReplacementEffect {
     fn execute(
         &self,
@@ -73,9 +83,5 @@ impl EffectExecutor for ApplyReplacementEffect {
         }
 
         Ok(EffectOutcome::resolved())
-    }
-
-    fn primary_execution_category(&self) -> EffectExecutionCategory {
-        EffectExecutionCategory::ReplacementRegistration
     }
 }

@@ -181,7 +181,7 @@ fn display_copies_every_selected_legal_spell_but_no_protected_spell() {
             ..Default::default()
         };
         cast(&mut game, &definition, &mut dm);
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(
             game.stack.len(),
             5,
@@ -203,7 +203,7 @@ fn display_can_choose_zero_targets() {
         let mut game = game();
         let mut dm = Choices::default();
         cast(&mut game, &definition, &mut dm);
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert!(game.stack.is_empty());
     }
 }
@@ -218,11 +218,11 @@ fn sparks_creature_copy_keeps_haste_and_its_own_end_step_sacrifice() {
             expected_mode_max: Some(2),
         };
         cast(&mut game, &definition, &mut dm);
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         let copy = game.stack.last().unwrap().object_id;
         assert_ne!(copy, creature);
         let identity = game.object(copy).unwrap().stable_id;
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         let token = game
             .objects_in_deterministic_order()
             .into_iter()
@@ -242,7 +242,7 @@ fn sparks_creature_copy_keeps_haste_and_its_own_end_step_sacrifice() {
         }
         assert_eq!(queue.entries.len(), 1);
         put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert!(
             game.object(token)
                 .is_none_or(|object| object.zone != Zone::Battlefield)
@@ -277,7 +277,7 @@ fn see_double_modal_threshold_is_per_opponent_and_frozen_at_announcement() {
                     game.move_object_by_effect(id, Zone::Exile);
                 }
             }
-            resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             assert_eq!(game.stack.len(), 2, "one original and one copy");
             let tokens = game
                 .objects_in_deterministic_order()

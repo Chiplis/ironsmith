@@ -36,7 +36,7 @@ fn actual_graveyard_source_pays_printed_mana_and_combines_two_subthreshold_creat
         let one=game.create_object_from_definition(&creature(1),A,Zone::Battlefield);let two=game.create_object_from_definition(&creature(2),A,Zone::Battlefield);
         cast(&mut game,source);assert!(game.is_tapped(one));assert!(game.is_tapped(two));assert_eq!(game.object(game.stack.last().unwrap().object_id).unwrap().zone,Zone::Stack,"paying does not prematurely exile the spell");
         assert_eq!(game.player(A).unwrap().mana_pool.total(),0,"normal {{1}}{{U}}{{U}} remains due in addition to the tap price");
-        resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();assert_eq!(game.object(game.find_object_by_stable_id(stable).unwrap()).unwrap().zone,Zone::Exile);assert_eq!(game.battlefield.len(),3,"ordinary source copy effect resolves");
+        resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();assert_eq!(game.object(game.find_object_by_stable_id(stable).unwrap()).unwrap().zone,Zone::Exile);assert_eq!(game.battlefield.len(),3,"ordinary source copy effect resolves");
     }
 }
 #[test]
@@ -64,7 +64,7 @@ fn normal_hand_cast_does_not_inherit_the_graveyard_tap_price_or_exile_rider(){
     for definition in definitions(){
         let mut game=game(2);let source=game.create_object_from_definition(&definition,A,Zone::Hand);let stable=game.object(source).unwrap().stable_id;
         let target=game.create_object_from_definition(&creature(0),A,Zone::Battlefield);game.tap(target);
-        cast(&mut game,source);assert!(game.is_tapped(target));resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();
+        cast(&mut game,source);assert!(game.is_tapped(target));resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();
         assert_eq!(game.object(game.find_object_by_stable_id(stable).unwrap()).unwrap().zone,Zone::Graveyard);assert_eq!(game.battlefield.len(),2);
     }
 }

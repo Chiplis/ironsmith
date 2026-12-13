@@ -10,6 +10,7 @@ import useDecisionRollout from "@/hooks/useDecisionRollout";
 import useViewportLayout from "@/hooks/useViewportLayout";
 import OpponentZone from "./OpponentZone";
 import MyZone from "./MyZone";
+import SoundToggle from "./SoundToggle";
 import PhaseTrack from "./PhaseTrack";
 import DeckLoadingView from "./DeckLoadingView";
 import { LoopShortcutButton, LoopShortcutDialogs } from "@/components/decisions/LoopShortcutControls";
@@ -478,6 +479,7 @@ export default function TableCore({
         >
           <span
             className={cn(
+              isActivePlayer && "turn-lit",
               "battlefield-life text-[23px] font-bold leading-none text-[#f5d08b] tabular-nums"
             )}
             data-player-target={me.id}
@@ -768,6 +770,7 @@ export default function TableCore({
         stackAdjacentControls={null}
         zonePriorityControls={focusedHudDesktop ? (
           <div className="zone-priority-controls decision-quick-controls" role="group" aria-label={ui("Priority controls")}>
+            <SoundToggle />
             <PriorityHoldControl battlefield />
             <LoopShortcutButton />
           </div>

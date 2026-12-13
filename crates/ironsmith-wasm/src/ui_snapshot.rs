@@ -302,6 +302,18 @@ pub(super) fn viewed_card_snapshot(object: &ironsmith::object::Object) -> Viewed
     }
 }
 
+/// The printed front a player sees when allowed to look at a face-down card.
+pub(super) fn inspected_face_snapshot(object: &ironsmith::object::Object) -> ViewedCardSnapshot {
+    let printed = object.enters_as_copy_restore_state.as_ref().map(|copy| &copy.printed)
+        .or(object.face_down_cast_state.as_deref());
+    let mut card = viewed_card_snapshot(object);
+    if let Some(printed) = printed {
+        card.name = printed.name.to_string();
+        card.oracle_text = printed.compiled_card_text.to_string();
+    }
+    card
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct ZoneRenderKey {
     perspective: PlayerId,
@@ -316,6 +328,7 @@ struct ZoneRenderKey {
     )>,
     turn: Option<(u32, PlayerId, Option<PlayerId>, u8, Option<u8>)>,
     viewed: Option<ActiveViewedCards>,
+    revealed_hand_cards: Vec<ObjectId>,
     visibility: u8,
 }
 impl ZoneRenderKey {
@@ -338,9 +351,17 @@ impl ZoneRenderKey {
                 game.turn.step.map(|step| step as u8),
             )),
             viewed: viewed.cloned(),
+            revealed_hand_cards: Vec::new(),
             visibility,
         }
     }
+    fn for_hand(mut self, game: &GameState, owner: PlayerId) -> Self {
+        self.revealed_hand_cards.extend(game.individually_revealed_hand_cards(owner));
+        self.revealed_hand_cards.sort_unstable();
+        self.revealed_hand_cards.dedup();
+        self.raw_card_fields()
+    }
+
     fn raw_card_fields(mut self) -> Self {
         self.revision = None;
         self.auxiliary = None;
@@ -824,13 +845,15 @@ impl SnapshotObjectViewCache {
                 .then(|| viewed_card_snapshot(object))
             },
         );
+        let key = ZoneRenderKey::new(game, perspective, None, u8::from(hand_revealed)).for_hand(game, owner);
+        let revealed = key.revealed_hand_cards.clone();
         let hand = looks.entry((owner, Zone::Hand)).or_default().update(
             game,
             &player.hand,
-            ZoneRenderKey::new(game, perspective, None, u8::from(hand_revealed)).raw_card_fields(),
+            key,
             false,
             |id| {
-                if !hand_revealed {
+                if !hand_revealed && revealed.binary_search(&id).is_err() {
                     return None;
                 }
                 game.object(id).map(viewed_card_snapshot)
@@ -928,7 +951,8 @@ impl SnapshotObjectViewCache {
         let Some(player) = game.players.iter().find(|player| player.id == owner) else {
             return Arc::new(Vec::new());
         };
-        let key = ZoneRenderKey::new(game, perspective, viewed, visibility).raw_card_fields();
+        let key = ZoneRenderKey::new(game, perspective, viewed, visibility).for_hand(game, owner);
+        let revealed = key.revealed_hand_cards.clone();
         self.hands.borrow_mut().entry(owner).or_default().update(
             game,
             &player.hand,
@@ -936,6 +960,7 @@ impl SnapshotObjectViewCache {
             true,
             |id| {
                 if visibility != 2
+                    && revealed.binary_search(&id).is_err()
                     && !(visibility == 1
                         && viewed.is_some_and(|view| view.contains_object(game, id)))
                 {
@@ -1090,16 +1115,7 @@ impl SnapshotObjectViewCache {
             .as_ref()
             .map(|chars| chars.name.to_owned_string())
             .unwrap_or_else(|| obj.name.to_string());
-        let (power, toughness) = (
-            current
-                .as_ref()
-                .and_then(|chars| chars.power)
-                .or_else(|| obj.power()),
-            current
-                .as_ref()
-                .and_then(|chars| chars.toughness)
-                .or_else(|| obj.toughness()),
-        );
+        let (power, toughness) = snapshot_power_toughness(obj, current.as_deref());
         let power_toughness = format_power_toughness(power, toughness);
         let power_toughness_without_counters =
             format_power_toughness_without_pt_counters(obj, power, toughness);
@@ -1155,7 +1171,7 @@ impl SnapshotObjectViewCache {
             pt_modified_by_effect,
             counters: counter_snapshots_for_object(obj),
             intrinsic_mana,
-            color_identity: color_identity_codes(game, obj),
+            color_identity: if key.face_down { Vec::new() } else { color_identity_codes(game, obj) },
             card_types,
             colors,
         });
@@ -1626,6 +1642,18 @@ fn counter_signature_for_group(obj: &ironsmith::object::Object) -> String {
         .join("|")
 }
 
+// A calculated absence is meaningful: a creature returned as an Aura has
+// no power or toughness (CR 208.3), even though its printed face still does.
+fn snapshot_power_toughness(
+    obj: &ironsmith::object::Object,
+    current: Option<&ironsmith::continuous::CalculatedCharacteristics>,
+) -> (Option<i32>, Option<i32>) {
+    match current {
+        Some(chars) => (chars.power, chars.toughness),
+        None => (obj.power(), obj.toughness()),
+    }
+}
+
 fn format_power_toughness(power: Option<i32>, toughness: Option<i32>) -> Option<String> {
     match (power, toughness) {
         (Some(power), Some(toughness)) => Some(format!("{power}/{toughness}")),
@@ -1774,14 +1802,7 @@ fn object_characteristic_signature_inner(
         .as_ref()
         .map(|chars| chars.compiled_card_text.to_string())
         .unwrap_or_else(|| obj.compiled_card_text.to_string());
-    let power = current
-        .as_ref()
-        .and_then(|chars| chars.power)
-        .or_else(|| obj.power());
-    let toughness = current
-        .as_ref()
-        .and_then(|chars| chars.toughness)
-        .or_else(|| obj.toughness());
+    let (power, toughness) = snapshot_power_toughness(obj, current.as_ref());
     let card_types: &[CardType] = current
         .as_ref()
         .map(|chars| chars.card_types.as_slice())
@@ -2383,7 +2404,7 @@ fn pseudo_hand_glow_kind_with_grants(
 
 #[cfg(test)]
 fn battlefield_has_static_ability(game: &GameState, ability_id: StaticAbilityId) -> bool {
-    game.object_store.battlefield.iter().any(|id| {
+    game.battlefield.iter().any(|id| {
         game.object(*id)
             .is_some_and(|_| game.object_has_static_ability_id(*id, ability_id))
     })
@@ -2391,7 +2412,7 @@ fn battlefield_has_static_ability(game: &GameState, ability_id: StaticAbilityId)
 
 #[cfg(test)]
 fn can_view_own_library_top(game: &GameState, player: PlayerId) -> bool {
-    game.effect_store.grant_registry.grants_private_library_top_view(game, player) || game.object_store.battlefield.iter().any(|id| {
+    game.effect_store.grant_registry.grants_private_library_top_view(game, player) || game.battlefield.iter().any(|id| {
         game.object(*id).is_some_and(|object| {
             game.current_controller(*id).unwrap_or(object.owner) == player
                 && game.object_has_static_ability_id(*id, StaticAbilityId::LookAtTopCardOfLibrary)
@@ -2401,7 +2422,7 @@ fn can_view_own_library_top(game: &GameState, player: PlayerId) -> bool {
 
 #[cfg(test)]
 fn library_top_revealed_by_static_ability(game: &GameState, player: PlayerId) -> bool {
-    game.object_store.battlefield.iter().any(|id| {
+    game.battlefield.iter().any(|id| {
         game.object(*id).is_some_and(|object| {
             game.current_controller(*id).unwrap_or(object.owner) == player
                 && game.object_has_static_ability_id(
@@ -2475,8 +2496,12 @@ fn build_zone_card_snapshot_with_visibility(
 
     ZoneCardSnapshot {
         id: object.id.0,
-        stable_id: object.stable_id.0.0,
-        face_down: game.is_face_down(object.id),
+        stable_id: if !visible && game.is_in_shuffled_exile_pile(object.id) {
+            object.id.0
+        } else {
+            object.stable_id.0.0
+        },
+        face_down: game.is_face_down(object.id) || game.is_face_down_conspiracy(object.id),
         name: if visible {
             object.name.to_string()
         } else {
@@ -2531,6 +2556,10 @@ fn public_chosen_values(game: &GameState, id: ObjectId) -> Vec<String> {
         return Vec::new();
     }
     let mut values = Vec::new();
+    for (sides, results) in game.all_stored_die_results(id) {
+        let values_text = results.iter().map(u32::to_string).collect::<Vec<_>>().join(", ");
+        values.push(format!("Stored d{sides} results: {values_text}"));
+    }
     if let Some(life) = game.noted_life_total_for_source(id) {
         values.push(format!("Noted life: {life}"));
     }
@@ -2829,6 +2858,7 @@ pub(super) struct ObjectDetailsSnapshot {
     pub(super) compiled_text: Vec<String>,
     pub(super) abilities: Vec<String>,
     pub(super) ability_lines: Vec<AbilityLineSnapshot>,
+    pub(super) has_granted_abilities: bool,
     pub(super) ability_preferences: Vec<serde_json::Value>,
     pub(super) chosen_color: Option<String>,
     pub(super) chosen_values: Vec<String>,
@@ -3165,6 +3195,34 @@ pub(super) struct ViewedCardsSnapshot {
     pub(super) description: String,
 }
 
+/// A reveal can span several owners or zones. The audit retains the separate
+/// openings. Keep every still-relevant card visible through the decision that
+/// chooses among them (CR 701.20a), without extending the underlying view.
+fn public_revealed_choice(
+    game: &GameState,
+    decision: Option<&DecisionContext>,
+    active: Option<&ActiveViewedCards>,
+    openings: &[ActiveViewedCards],
+) -> Option<ActiveViewedCards> {
+    let DecisionContext::SelectObjects(choice) = decision? else { return None };
+    let active = active.filter(|view| view.public && view.source.is_some() && view.source == choice.source)?;
+    if openings.len() < 2 { return None; }
+    let candidates: HashSet<_> = choice.candidates.iter().map(|candidate| candidate.id).collect();
+    let mut combined = None;
+    for opening in openings.iter().filter(|view| {
+        view.public && view.source == active.source && view.description == active.description
+    }) {
+        for &id in &opening.cards {
+            if candidates.contains(&id) && !active.cards.contains(&id)
+                && game.object(id).is_some_and(|card| card.zone == opening.zone && card.owner == opening.subject)
+            {
+                combined.get_or_insert_with(|| active.clone()).push_unique_card(game, id);
+            }
+        }
+    }
+    combined
+}
+
 fn include_private_search_views(
     snapshot: &mut Option<ViewedCardsSnapshot>,
     game: &GameState,
@@ -3256,41 +3314,48 @@ fn resolve_viewed_card(
     game: &GameState,
     id: ObjectId,
     stable_id: StableId,
-) -> (ObjectId, u64, String, String) {
-    if let Some(current_id) = game.find_object_by_stable_id(stable_id)
-        && let Some(obj) = game.object(current_id)
+    view_zone: Zone,
+) -> Option<ViewedCardSnapshot> {
+    if view_zone == Zone::Battlefield
+        && let Some((physical, zone)) = game.hidden_card_physical_object(id)
+        && zone == view_zone && physical.stable_id == stable_id && !game.is_hidden_card_placeholder(id)
     {
-        return (
-            current_id,
-            obj.stable_id.0.0,
-            obj.name.to_string(),
-            obj.compiled_card_text.to_string(),
-        );
+        let mut card = if game.physical_card_is_face_down(id) {
+            inspected_face_snapshot(physical)
+        } else {
+            viewed_card_snapshot(physical)
+        };
+        card.zone = Some(super::decision_zone_name(zone));
+        return Some(card);
     }
-
-    if let Some(obj) = game.object(id) {
-        return (
-            id,
-            obj.stable_id.0.0,
-            obj.name.to_string(),
-            obj.compiled_card_text.to_string(),
-        );
-    }
-
-    let id_as_stable_id = StableId::from_raw(id.0);
-    if id_as_stable_id != stable_id
-        && let Some(current_id) = game.find_object_by_stable_id(id_as_stable_id)
-        && let Some(obj) = game.object(current_id)
+    let current = game.find_object_by_stable_id(stable_id)
+        .or_else(|| game.object(id).map(|_| id))
+        .or_else(|| game.find_object_by_stable_id(StableId::from_raw(id.0)));
+    if let Some(current) = current
+        && let Some(object) = game.object(current)
     {
-        return (
-            current_id,
-            obj.stable_id.0.0,
-            obj.name.to_string(),
-            obj.compiled_card_text.to_string(),
-        );
+        // A search view can follow a revealed card to a public zone, but
+        // cannot associate its former identity with a shuffled pile member.
+        if current != id && game.is_in_shuffled_exile_pile(current) {
+            return None;
+        }
+        if current == id && object.zone == view_zone
+            && view_zone == Zone::Stack
+            && game.is_face_down(current) && !game.is_hidden_card_placeholder(current)
+        {
+            return Some(inspected_face_snapshot(object));
+        }
+        return Some(viewed_card_snapshot(object));
     }
-
-    (id, stable_id.0.0, format!("Card #{}", id.0), String::new())
+    Some(ViewedCardSnapshot {
+        id: id.0,
+        stable_id: stable_id.0.0,
+        name: format!("Card #{}", id.0),
+        oracle_text: String::new(),
+        owner: None,
+        zone: None,
+        position: None,
+    })
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -3376,9 +3441,12 @@ impl GameSnapshot {
                 if game.is_hidden_card_placeholder(*id) || looks.iter().any(|held| held.id == id.0) { continue; }
                 // Inspect the disclosed face without removing the live 2/2
                 // face-down overlay or granting any of its printed abilities.
-                let mut identity = object.clone();
-                identity.end_face_down_cast_overlay();
-                looks.push(Arc::new(viewed_card_snapshot(&identity)));
+                let card = if game.is_face_down(*id) {
+                    inspected_face_snapshot(object)
+                } else {
+                    viewed_card_snapshot(object)
+                };
+                looks.push(Arc::new(card));
             }
             player.persistent_look_cards = Arc::new(looks);
             return;
@@ -3447,7 +3515,7 @@ impl GameSnapshot {
     ) -> Self {
         Self::from_game_with_object_view_cache_during_action(
             game, perspective, decision, mana_payment, game_over, pending_cast_stack_id,
-            resolving_stack_object, battlefield_transitions, viewed_cards, cancelable,
+            resolving_stack_object, battlefield_transitions, viewed_cards, &[], cancelable,
             undo_land_stable_id, snapshot_id, object_view_cache, Default::default(),
         )
     }
@@ -3462,6 +3530,7 @@ impl GameSnapshot {
         resolving_stack_object: Option<super::StackObjectSnapshot>,
         battlefield_transitions: Vec<BattlefieldTransitionSnapshot>,
         viewed_cards: Option<&ActiveViewedCards>,
+        openings: &[ActiveViewedCards],
         cancelable: bool,
         undo_land_stable_id: Option<u64>,
         snapshot_id: u64,
@@ -3472,10 +3541,11 @@ impl GameSnapshot {
         // A source snapshot grants ongoing inspection while its entry is on
         // the stack. It does not execute a new reveal or look instruction.
         let inspector_only = viewed_cards.is_none() && stack_viewed_cards.is_some();
-        let viewed_cards = viewed_cards.or(stack_viewed_cards.as_ref());
+        let revealed_choice = public_revealed_choice(game, decision, viewed_cards, openings);
+        let viewed_cards = revealed_choice.as_ref().or(viewed_cards).or(stack_viewed_cards.as_ref());
         let mut protected_ids = protected_object_ids_for_decision(decision);
         if cancelable && let Some(stable_id) = undo_land_stable_id {
-            protected_ids.extend(game.object_store.battlefield.iter().copied().filter(|id| {
+            protected_ids.extend(game.battlefield.iter().copied().filter(|id| {
                 game.object(*id).is_some_and(|object| object.stable_id.0.0 == stable_id)
             }));
         }
@@ -3556,7 +3626,7 @@ impl GameSnapshot {
                 );
                 PlayerSnapshot {
                     persistent_look_cards,
-                    can_view_hand,
+                    can_view_hand: can_view_hand || !hand_cards.is_empty(),
                     can_view_library_top,
                     hand_cards,
                     graveyard_cards: object_view_cache.zone_cards(
@@ -3989,8 +4059,14 @@ impl GameSnapshot {
                             || (view.zone != Zone::OutsideGame
                                 && game.controlling_player_for(view.viewer) == perspective)
                     })
-                    .map(|view| {
-                        ViewedCardsSnapshot {
+                    .and_then(|view| {
+                        let cards: Vec<_> = view.cards.iter().enumerate().filter_map(|(index, id)| {
+                            resolve_viewed_card(game, *id, view.stable_id_at(index, *id), view.zone)
+                        }).collect();
+                        if cards.is_empty() && !view.cards.is_empty() {
+                            return None;
+                        }
+                        Some(ViewedCardsSnapshot {
                             inspector_only,
                             acknowledged: view
                                 .acknowledged_by
@@ -4004,39 +4080,19 @@ impl GameSnapshot {
                             } else {
                                 "private".to_string()
                             },
-                            cards: view
-                                .cards
-                                .iter()
-                                .enumerate()
-                                .map(|(index, id)| {
-                                    let (current_id, stable_id, name, oracle_text) =
-                                        resolve_viewed_card(game, *id, view.stable_id_at(index, *id));
-                                    let object = game.object(current_id);
-                                    ViewedCardSnapshot {
-                                        id: current_id.0,
-                                        stable_id,
-                                        name,
-                                        oracle_text,
-                                        owner: object.map(|card| card.owner.0),
-                                        zone: object.map(|object| super::decision_zone_name(object.zone)),
-                                        position: None,
-                                    }
-                                })
-                                .collect(),
-                            card_ids: view
-                                .cards
-                                .iter()
-                                .enumerate()
-                                .map(|(index, id)| {
-                                    resolve_viewed_card(game, *id, view.stable_id_at(index, *id))
-                                        .0
-                                        .0
-                                })
-                                .collect(),
+                            card_ids: cards.iter().map(|card| card.id).collect(),
+                            cards,
                             source: super::ui_source_object_id(view.source),
                             description: view.description.clone(),
-                        }
+                        })
                     });
+                if let Some(view) = snapshot.as_mut()
+                    && revealed_choice.is_some()
+                    && let Some(first) = view.cards.first()
+                    && view.cards.iter().any(|card| card.zone != first.zone)
+                {
+                    view.zone = "multiple zones".to_owned();
+                }
                 include_private_search_views(&mut snapshot, game, decision, perspective, inspector_only);
                 snapshot
             },
@@ -4064,27 +4120,29 @@ pub(super) fn build_object_details_snapshot(
     definition: Option<&CardDefinition>,
 ) -> Option<ObjectDetailsSnapshot> {
     let obj = game.object(id)?;
-    let current_name = game
-        .current_name(id)
+    let face_down_in_play = matches!(obj.zone, Zone::Battlefield | Zone::Stack) && game.is_face_down(id);
+    // The inspector admits only entitled viewers for a face-down conspiracy.
+    // Show them the printed face even though it has no characteristics in play.
+    let current = (!game.is_face_down_conspiracy(id))
+        .then(|| game.current_characteristics(id))
+        .flatten();
+    let current_name = current.as_ref()
+        .map(|chars| chars.name.to_string())
         .unwrap_or_else(|| obj.name.to_string());
     let current_controller = game.current_controller(id).unwrap_or(obj.owner);
-    let current_supertypes = game
-        .current_supertypes(id)
+    let current_supertypes = current.as_ref()
+        .map(|chars| chars.supertypes.to_vec())
         .unwrap_or_else(|| obj.supertypes.to_vec());
-    let current_card_types = game
-        .current_card_types(id)
+    let current_card_types = current.as_ref()
+        .map(|chars| chars.card_types.to_vec())
         .unwrap_or_else(|| obj.card_types.to_vec());
-    let current_subtypes = game
-        .current_subtypes(id)
+    let current_subtypes = current.as_ref()
+        .map(|chars| chars.subtypes.to_vec())
         .unwrap_or_else(|| obj.subtypes.to_vec());
-    let (power, toughness) = if obj.zone == Zone::Battlefield {
-        (
-            game.calculated_power(id).or_else(|| obj.power()),
-            game.calculated_toughness(id).or_else(|| obj.toughness()),
-        )
-    } else {
-        (obj.power(), obj.toughness())
-    };
+    let (power, toughness) = snapshot_power_toughness(
+        obj,
+        current.as_ref().filter(|_| obj.zone == Zone::Battlefield),
+    );
     let counters = counter_snapshots_for_object(obj);
     let printed_compiled_text =
         ironsmith::runtime_display::compiled_text_lines(&obj.to_card_definition());
@@ -4098,8 +4156,12 @@ pub(super) fn build_object_details_snapshot(
         &obj.subtypes,
     );
 
-    let current = game.current_characteristics(id);
-    let abilities = if let Some(current) = current
+    let abilities = if face_down_in_play {
+        // A printed ability label can describe other abilities the hidden card
+        // has. For example, disguise grants only ward to the face-down spell.
+        current.iter().flat_map(|chars| chars.abilities.iter())
+            .map(ironsmith::runtime_display::ability_surface_text).collect()
+    } else if let Some(current) = current
         .as_ref()
         .filter(|_| obj.zone == Zone::Battlefield)
     {
@@ -4188,7 +4250,7 @@ pub(super) fn build_object_details_snapshot(
             Some(chars) => chars.mana_cost.as_deref().map(|cost| cost.to_oracle()),
             None => obj.mana_cost.as_ref().map(|cost| cost.to_oracle()),
         },
-        color_identity: color_identity_codes(game, obj),
+        color_identity: if face_down_in_play { Vec::new() } else { color_identity_codes(game, obj) },
         colors: color_names(
             current.as_ref().map(|chars| chars.colors).unwrap_or_else(|| obj.colors()),
         ),
@@ -4204,12 +4266,15 @@ pub(super) fn build_object_details_snapshot(
         compiled_text,
         abilities,
         ability_lines,
+        has_granted_abilities: current.as_ref().is_some_and(|c| c.abilities.has_granted_abilities()),
         ability_preferences,
         chosen_values: public_chosen_values(game, obj.id),
         chosen_color: game
             .chosen_color(obj.id)
             .map(|color| color.name().to_string()),
-        raw_compilation: format!("{:#?}", obj.to_card_definition()),
+        // The definition contains the underlying registry card ID even when
+        // the displayed name and rules text have been overwritten by morph.
+        raw_compilation: if face_down_in_play { String::new() } else { format!("{:#?}", obj.to_card_definition()) },
         semantic_score: CardRegistry::generated_parser_semantic_score(obj.name.as_str()),
     })
 }
@@ -5086,6 +5151,7 @@ retain_original_types: false, retain_original_name: false,
             build_object_details_snapshot(&game, battlefield_id, Some(&definition))
                 .expect("battlefield details should build");
 
+        assert!(!battlefield_details.has_granted_abilities);
         assert_eq!(
             battlefield_details.oracle_text, stack_details.oracle_text,
             "the battlefield must display each printed ability exactly as it does on the stack"
@@ -5128,6 +5194,7 @@ retain_original_types: false, retain_original_name: false,
             ));
         let granted_details =
             build_object_details_snapshot(&game, battlefield_id, Some(&definition)).unwrap();
+        assert!(granted_details.has_granted_abilities);
         assert_eq!(
             granted_details.oracle_text,
             format!("{}\nLifelink", stack_details.oracle_text),
@@ -7398,7 +7465,9 @@ retain_original_types: false, retain_original_name: false,
             serde_json::to_value(groups.for_player(alice).0).unwrap(),
             serde_json::to_value(full).unwrap()
         );
-        game.battlefield.reverse();
+        let mut order = game.battlefield.to_vec();
+        order.reverse();
+        game.reorder_battlefield(&order).unwrap();
         groups.update(&game, &HashSet::new(), &views);
         let (full, _) = grouped_battlefield_for_player(&game, alice, &HashSet::new());
         assert_eq!(
@@ -7755,6 +7824,45 @@ mod scoped_revealed_hand_tests {
     use ironsmith::cards::builders::CardDefinitionBuilder;
     use ironsmith::static_abilities::StaticAbility;
     use ironsmith::{CardId, CardType, Zone};
+    #[test]
+    fn pregame_and_later_hand_reveals_refresh_the_same_cached_hand() {
+        let _ids = crate::test_id_counter_guard();
+        let mut game = GameState::new(vec!["Alice".into(), "Bob".into()], 20);
+        let owner = PlayerId(0);
+        let viewer = PlayerId(1);
+        let def = CardDefinitionBuilder::new(CardId::new(), "Hand card")
+            .card_types(vec![CardType::Artifact]).build();
+        let opening = game.create_object_from_definition(&def, owner, Zone::Hand);
+        let forecast = game.create_object_from_definition(&def, owner, Zone::Hand);
+        let phoenix = game.create_object_from_definition(&def, owner, Zone::Hand);
+        game.create_object_from_definition(&def, owner, Zone::Hand);
+        let cache = SnapshotObjectViewCache::default();
+        let check = |game: &GameState, mut expected: Vec<u64>| {
+            let mut visible: Vec<_> = cache.hand_cards(game, owner, viewer, None, 0)
+                .iter().map(|card| card.id).collect();
+            let mut inspectable: Vec<_> = cache.persistent_look_cards(game, owner, viewer, false, false)
+                .iter().map(|card| card.id).collect();
+            expected.sort_unstable();
+            visible.sort_unstable();
+            inspectable.sort_unstable();
+            assert_eq!(visible, expected);
+            assert_eq!(inspectable, expected);
+        };
+        game.reveal_opening_hand_card(opening);
+        check(&game, vec![opening.0]);
+        game.end_opening_hand_reveals();
+        check(&game, vec![]);
+        game.reveal_hand_card_until_upkeep_ends(forecast);
+        game.reveal_hand_card_until_owners_next_turn(phoenix, owner, true);
+        check(&game, vec![forecast.0, phoenix.0]);
+        game.move_object_by_effect(forecast, Zone::Exile);
+        check(&game, vec![phoenix.0]);
+        game.next_turn();
+        check(&game, vec![phoenix.0]);
+        game.next_turn();
+        check(&game, vec![]);
+    }
+
     #[test]
     fn public_hand_scopes_match_cached_and_sync_views_through_control_phase_and_leave() {
         let _ids = crate::test_id_counter_guard();

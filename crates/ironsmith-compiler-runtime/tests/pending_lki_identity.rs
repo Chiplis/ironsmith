@@ -40,7 +40,7 @@ fn pump(game: &mut GameState, id: ObjectId, amount: i32) {
     .unwrap();
 }
 fn resolve(game: &mut GameState) {
-    resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap();
+    resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
 }
 
 #[test]

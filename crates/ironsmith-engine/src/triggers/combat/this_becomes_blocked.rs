@@ -23,6 +23,10 @@ impl TriggerMatcher for ThisBecomesBlockedTrigger {
         Some(vec![EventKind::CreatureBecameBlocked])
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         "Whenever this creature becomes blocked".to_string()
     }

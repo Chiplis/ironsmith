@@ -109,7 +109,7 @@ fn settle(game: &mut GameState, dm: &mut Choices) {
     for _ in 0..32 {
         put_triggers_on_stack_with_dm(game, &mut TriggerQueue::new(), dm).unwrap();
         if game.stack.is_empty() { return; }
-        resolve_stack_entry_with(game, dm).unwrap();
+        resolve_stack_entry_with(game, dm).unwrap().expect_complete();
     }
     panic!("unexpected continuing program");
 }

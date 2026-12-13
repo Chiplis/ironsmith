@@ -898,7 +898,7 @@ fn ascent_real_chapters_keep_choice_scope_then_return_with_counter_and_types() {
         let mut dm = ironsmith::decision::SelectFirstDecisionMaker;
         handle_saga_enters_battlefield(&mut game, host, &mut queue, &mut dm).unwrap();
         put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         let later = creature(&mut game, a());
         assert_eq!(
             damage(
@@ -918,7 +918,7 @@ fn ascent_real_chapters_keep_choice_scope_then_return_with_counter_and_types() {
             .expire_at_turn_start(turn, &[a()]);
         add_saga_lore_counters(&mut game, &mut queue).unwrap();
         put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(
             damage(
                 &mut game,

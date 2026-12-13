@@ -67,11 +67,17 @@ impl ExileTopOfLibraryEffect {
     }
 }
 
-impl EffectExecutor for ExileTopOfLibraryEffect {
+crate::effect_defaults!(ExileTopOfLibraryEffect => ExileTopOfLibraryEffect;
+    EffectStructure, TargetingCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::CostCapability for ExileTopOfLibraryEffect {
     fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
         Some(self)
     }
+}
 
+impl crate::effects::PreparedActionCapability for ExileTopOfLibraryEffect {
     fn supports_simultaneous_player_action(&self) -> bool {
         true
     }
@@ -88,7 +94,9 @@ impl EffectExecutor for ExileTopOfLibraryEffect {
             ),
         )
     }
+}
 
+impl EffectExecutor for ExileTopOfLibraryEffect {
     fn supports_replacement_draw_continuation(&self) -> bool {
         true
     }

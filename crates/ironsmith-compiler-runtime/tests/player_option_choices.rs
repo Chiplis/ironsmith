@@ -178,7 +178,7 @@ fn virtus_maneuver_friend_returns_and_foe_sacrifices() {
         let _: ObjectId = game.create_object_from_definition(&bob_creature, B, Zone::Battlefield);
         let mut dm = FriendFoe;
         cast(&mut game, &definition, &mut dm);
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         // Alice (friend) returned her creature card; Bob (foe) sacrificed his.
         assert!(in_zone(&game, A, Zone::Hand, "Alice Bear"));
         assert!(in_zone(&game, B, Zone::Graveyard, "Bob Bear"));

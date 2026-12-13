@@ -493,7 +493,7 @@ mod exact_cards {
                 announce(&mut game, activation, &mut choices).unwrap();
                 assert!(game.is_tapped(atalya));
                 assert_eq!(game.player(A).unwrap().mana_pool.total(), 0);
-                resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+                resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
                 if mode == 1 {
                     assert_eq!(game.player(A).unwrap().life, 23);
                 } else {
@@ -506,7 +506,7 @@ mod exact_cards {
                     );
                     let cast = action(&game, bolt, false);
                     announce(&mut game, cast, &mut choices).unwrap();
-                    resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+                    resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
                     assert_eq!(game.damage_on(target), 2);
                     assert_eq!(game.player(A).unwrap().life, 20);
                 }
@@ -544,7 +544,7 @@ mod exact_cards {
                 let activation = action(&game, source, true);
                 announce(&mut game, activation, &mut choices).unwrap();
                 assert_eq!(game.is_tapped(source), hellkite);
-                resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+                resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
                 assert_eq!(game.damage_on(target), 2);
                 assert_eq!(game.player(A).unwrap().life, if hellkite { 20 } else { 18 });
                 assert_eq!(game.player(B).unwrap().life, if hellkite { 20 } else { 18 });
@@ -577,7 +577,7 @@ mod exact_cards {
             };
             let cast = action(&game, spell, false);
             announce(&mut game, cast, &mut choices).unwrap();
-            resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+            resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
             assert_eq!(game.damage_on(target), 0);
             assert_eq!(game.player(A).unwrap().life, 23);
             assert_eq!(game.player(A).unwrap().mana_pool.total(), 0);
@@ -614,7 +614,7 @@ mod exact_cards {
                 };
                 let cast = action(&game, card, false);
                 announce(&mut game, cast, &mut choices).unwrap();
-                resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+                resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
                 let golem = game
                     .battlefield
                     .iter()
@@ -722,7 +722,7 @@ mod exact_cards {
             game.object(paid).unwrap().mana_spent_on_x,
             Some(XManaAllocation([0, 0, 2, 0, 0]))
         );
-        resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+        resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
         let grave = game
             .player(A)
             .unwrap()
@@ -760,7 +760,7 @@ mod exact_cards {
             game.object(free).unwrap().mana_spent_on_x,
             Some(XManaAllocation::default())
         );
-        resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+        resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
         assert_eq!(game.player(A).unwrap().life, 24);
         assert_eq!(game.player(A).unwrap().mana_pool.total(), 0);
     }
@@ -813,7 +813,7 @@ mod exact_cards {
                 };
                 let cast = action(&game, spell, false);
                 announce(&mut game, cast, &mut choices).unwrap();
-                resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+                resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
                 assert_eq!(game.player(A).unwrap().life, 22);
                 match target {
                     Target::Player(player) => assert_eq!(game.player(player).unwrap().life, -3),
@@ -849,7 +849,7 @@ mod exact_cards {
                     .of_color(Color::Black),
                 1
             );
-            resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+            resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
             assert_eq!(game.player(B).unwrap().life, 17);
             assert_eq!(game.player(A).unwrap().life, 21);
         }
@@ -883,7 +883,7 @@ mod exact_cards {
                     .of_color(Color::Green),
                 3
             );
-            resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+            resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
             assert_eq!(game.player(B).unwrap().life, 17);
             assert_eq!(game.player(A).unwrap().life, 20);
         }
@@ -911,7 +911,7 @@ mod exact_cards {
                 };
                 let cast = action(&game, spell, false);
                 announce(&mut game, cast, &mut choices).unwrap();
-                resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+                resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
                 assert_eq!(game.player(B).unwrap().life, 17);
                 assert_eq!(game.player(A).unwrap().life, 20 + black as i32);
                 assert_eq!(game.player(A).unwrap().mana_pool.total(), 0);
@@ -949,7 +949,7 @@ mod exact_cards {
                     } else {
                         target
                     };
-                    resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+                    resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
                     assert_eq!(game.damage_on(current), 0);
                     assert_eq!(game.player(A).unwrap().life, 20);
                 }
@@ -1008,7 +1008,7 @@ mod exact_cards {
             // Toughness is a game quantity that saturates at its storage
             // bound (CR 107.1 sets no cap), so the damage-added +0/+i32::MAX
             // is no longer a discovery failure: resolution completes once.
-            resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+            resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
             assert!(game.stack.iter().all(|entry| entry.object_id != stack));
             assert_eq!(game.damage_on(target), 3);
             assert_eq!(game.current_toughness(target), Some(i32::MAX));

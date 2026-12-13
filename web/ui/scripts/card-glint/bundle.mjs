@@ -33,6 +33,16 @@ const result = await build({
     name:'ironsmith-live-land-palette',
     enforce:'pre',
     transform(code,id) {
+      // Let a pending land transition borrow the same prepared materials as
+      // the static face. Generated textures and headers have no source URL.
+      if (id.endsWith('/presentation/canvas-face.ts')) {
+        const before = 'const paintingImages = indicators?.images ?? walkers?.images ?? numerals.images;';
+        if (!code.includes(before)) throw new Error('card-glint prepared image hook needs updating');
+        code = `import { plateBasicSymbol } from './plate-basic-land.js';
+import { retroBasicSymbol } from './retro-frame.js';\n${code}`.replace(before, `${before}
+      hooks?.onPreparedImages?.(paintingImages, Boolean(isRetro(input.face)
+        ? retroBasicSymbol(input.face) : plateBasicSymbol(input.face)));`);
+      }
       // The component painter and the retained modern plate share a nameplate.
       // Fit the larger title to the available width and center the mana discs.
       const nameplateEdits = {

@@ -137,6 +137,10 @@ impl TriggerMatcher for IsDealtDamageTrigger {
         Some(SimultaneousTriggerKey::DamageTarget(damage.target))
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         let damage_text = if self.excess_only && self.noncombat_only {
             "excess noncombat damage"

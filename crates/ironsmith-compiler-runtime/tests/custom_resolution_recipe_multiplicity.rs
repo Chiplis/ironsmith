@@ -109,7 +109,7 @@ fn default_instances_and_distinct_declared_keys_keep_independent_identical_callb
                     &mut game,
                     &mut SelectFirstDecisionMaker,
                 )
-                .unwrap();
+                .unwrap().expect_complete();
                 assert_eq!(game.player(A).unwrap().life, 20 + gain * occurrence);
                 assert_eq!(
                     game.object(game.find_object_by_stable_id(stable).unwrap())
@@ -140,7 +140,7 @@ fn header_receipt_scope_binds_explicit_exiled_card_in_a_delayed_child() {
         let stable = game.object(source).unwrap().stable_id;
         announce(&mut game, source);
         ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker)
-            .unwrap();
+            .unwrap().expect_complete();
         assert_eq!(game.player(A).unwrap().life, 21);
         assert_eq!(game.effect_store.delayed_triggers.len(), 1);
         let witness = ironsmith_compiler_runtime::compile_to_runtime_definition(
@@ -154,7 +154,7 @@ fn header_receipt_scope_binds_explicit_exiled_card_in_a_delayed_child() {
         flush(&mut game);
         assert_eq!(game.stack.len(), 2);
         ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker)
-            .unwrap();
+            .unwrap().expect_complete();
         assert_eq!(
             game.object(game.find_object_by_stable_id(stable).unwrap())
                 .unwrap()
@@ -163,7 +163,7 @@ fn header_receipt_scope_binds_explicit_exiled_card_in_a_delayed_child() {
         );
         assert_eq!(game.player(A).unwrap().mana_pool.total(), 0);
         ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker)
-            .unwrap();
+            .unwrap().expect_complete();
         assert_eq!(game.player(A).unwrap().life, 22);
         assert_eq!(
             game.object(game.find_object_by_stable_id(stable).unwrap())

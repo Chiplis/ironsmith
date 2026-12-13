@@ -405,7 +405,7 @@ fn resolving_nonowner_spell_commits_the_replacement_controller() {
                 ReplacementAction::EnterUnderControl(carol),
             ));
     let mut dm = crate::decision::SelectFirstDecisionMaker;
-    crate::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    crate::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     let entered = game.find_object_by_stable_id(stable_id).unwrap();
     assert_eq!(game.object(entered).unwrap().zone, Zone::Battlefield);
     assert_eq!(game.object(entered).unwrap().owner, bob);
@@ -478,7 +478,7 @@ fn resolving_spell_entry_pause_restores_the_stack_and_replays_once() {
         calls: 0,
         pending: false,
     };
-    crate::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    crate::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_pending();
     assert!(dm.pending);
     assert_eq!(dm.calls, 2);
     assert_eq!(game.stack.len(), 1);
@@ -496,7 +496,7 @@ fn resolving_spell_entry_pause_restores_the_stack_and_replays_once() {
         calls: 0,
         pending: false,
     };
-    crate::game_loop::resolve_stack_entry_with(&mut game, &mut replay).unwrap();
+    crate::game_loop::resolve_stack_entry_with(&mut game, &mut replay).unwrap().expect_complete();
     assert!(!replay.pending);
     assert_eq!(game.player(alice).unwrap().life, 26);
     assert!(game.stack.is_empty());

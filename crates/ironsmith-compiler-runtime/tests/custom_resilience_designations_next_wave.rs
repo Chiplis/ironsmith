@@ -24,7 +24,7 @@ fn settle(game: &mut GameState) {
             return;
         }
         while !game.stack.is_empty() {
-            ironsmith::game_loop::resolve_stack_entry_with(game, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(game, &mut dm).unwrap().expect_complete();
         }
     }
     panic!("unexpected recursive trigger");

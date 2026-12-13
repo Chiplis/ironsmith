@@ -511,6 +511,7 @@ function OpponentSlot({
             >
               <span
                 className={cn(
+                  isActivePlayer && "turn-lit",
                   "battlefield-life text-[23px] font-bold leading-none text-[#f5d08b] tabular-nums px-1 py-0.5 rounded-none"
                 )}
                 data-player-target={player.index ?? player.id}

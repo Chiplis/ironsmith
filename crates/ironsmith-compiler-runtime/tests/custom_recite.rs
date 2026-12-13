@@ -139,7 +139,7 @@ fn move_effect(game: &mut GameState, source: ObjectId, destination: Zone) -> Obj
 }
 fn entry(game: &mut GameState, spell: ObjectId) -> ObjectId {
     let stable = game.object(spell).unwrap().stable_id;
-    ironsmith::game_loop::resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
     let permanent = game.find_object_by_stable_id(stable).unwrap();
     assert_eq!(
         game.object(permanent).unwrap().zone,
@@ -185,7 +185,7 @@ fn recite_entry_is_a_real_trigger_and_ordinary_entry_keeps_the_permanent() {
                     &mut game,
                     &mut SelectFirstDecisionMaker,
                 )
-                .unwrap();
+                .unwrap().expect_complete();
             }
             let arrival = game.find_object_by_stable_id(stable).unwrap();
             assert_eq!(
@@ -287,7 +287,7 @@ fn recite_entry_trigger_cannot_exile_a_later_incarnation_of_its_source() {
                 &mut game,
                 &mut SelectFirstDecisionMaker,
             )
-            .unwrap();
+            .unwrap().expect_complete();
         }
         assert_eq!(game.object(returned).unwrap().zone, Zone::Battlefield);
         assert_eq!(game.player(A).unwrap().life, 22);

@@ -3,13 +3,14 @@
 //! This lets costs flow through the normal effect executor/event pipeline
 //! while still being represented as a first-class `Cost` inside `TotalCost`.
 
+use crate::effects::CostCapability as _;
 use crate::cost::CostPaymentError;
 use crate::costs::{CostContext, CostPayer, CostPaymentResult};
 use crate::effect::Effect;
 #[cfg(test)]
 use crate::effects::ExecutionContext;
 use crate::effects::execute_effect_payment_with_outputs;
-use crate::effects::{CostExecutableEffect, CostValidationError, EffectExecutor};
+use crate::effects::{CostExecutableEffect, CostValidationError};
 use crate::filter::ObjectFilterExt as _;
 use crate::game_state::GameState;
 

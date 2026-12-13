@@ -92,6 +92,34 @@ pub struct RedirectNextTimeDamageToSourceEffect {
 /// Typed scoped redirection, retaining the original legacy constructor.
 pub type RedirectAllDamageThisTurnToTargetEffect = ironsmith_core::RedirectAllDamageThisTurnToTargetEffect;
 
+crate::effect_defaults!(RedirectAllDamageThisTurnToTargetEffect => RedirectAllDamageThisTurnToTargetEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for RedirectAllDamageThisTurnToTargetEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        if let Some(scope) = &self.scope {
+            return scope.source_target.as_ref().filter(|spec| spec.is_target())
+                .or_else(|| scope.protected_target.as_ref().filter(|spec| spec.is_target()))
+                .or_else(|| (scope.destination == ironsmith_core::TimedDamageRedirectDestination::Target).then_some(&self.target));
+        }
+        Some(&self.target)
+    }
+
+    fn decision_related_object_specs(&self) -> Vec<ChooseSpec> {
+        if let Some(scope) = &self.scope {
+            let mut targets: Vec<_> = scope.source_target.iter().chain(scope.protected_target.iter()).cloned().collect();
+            if scope.destination == ironsmith_core::TimedDamageRedirectDestination::Target { targets.push(self.target.clone()); }
+            return targets;
+        }
+        vec![self.target.clone()]
+    }
+
+    fn target_description(&self) -> &'static str {
+        "damage redirection target"
+    }
+}
+
 impl EffectExecutor for RedirectAllDamageThisTurnToTargetEffect {
     fn execute(
         &self,
@@ -160,28 +188,6 @@ impl EffectExecutor for RedirectAllDamageThisTurnToTargetEffect {
         crate::effects::ApplyReplacementEffect::until_end_of_turn(replacement).execute(game, ctx)?;
         Ok(EffectOutcome::resolved())
     }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        if let Some(scope) = &self.scope {
-            return scope.source_target.as_ref().filter(|spec| spec.is_target())
-                .or_else(|| scope.protected_target.as_ref().filter(|spec| spec.is_target()))
-                .or_else(|| (scope.destination == ironsmith_core::TimedDamageRedirectDestination::Target).then_some(&self.target));
-        }
-        Some(&self.target)
-    }
-
-    fn decision_related_object_specs(&self) -> Vec<ChooseSpec> {
-        if let Some(scope) = &self.scope {
-            let mut targets: Vec<_> = scope.source_target.iter().chain(scope.protected_target.iter()).cloned().collect();
-            if scope.destination == ironsmith_core::TimedDamageRedirectDestination::Target { targets.push(self.target.clone()); }
-            return targets;
-        }
-        vec![self.target.clone()]
-    }
-
-    fn target_description(&self) -> &'static str {
-        "damage redirection target"
-    }
 }
 
 impl RedirectNextTimeDamageToSourceEffect {
@@ -234,6 +240,33 @@ impl RedirectNextTimeDamageToSourceEffect {
     pub fn all_this_turn(mut self) -> Self {
         self.all_this_turn = true;
         self
+    }
+}
+
+crate::effect_defaults!(RedirectNextTimeDamageToSourceEffect => RedirectNextTimeDamageToSourceEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for RedirectNextTimeDamageToSourceEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        self.destination_target.as_ref().filter(|spec| spec.is_target())
+            .or_else(|| self.target.as_ref().filter(|spec| spec.is_target()))
+            .or_else(|| match &self.source {
+                RedirectNextTimeDamageSource::Target(spec) if spec.is_target() => Some(spec),
+                _ => None,
+            })
+    }
+
+    fn decision_related_object_specs(&self) -> Vec<ChooseSpec> {
+        let mut specs = Vec::new();
+        if let RedirectNextTimeDamageSource::Target(source) = &self.source { specs.push(source.clone()); }
+        specs.extend(self.target.iter().cloned());
+        specs.extend(self.destination_target.iter().cloned());
+        specs
+    }
+
+    fn target_description(&self) -> &'static str {
+        "damage source or protected target for redirection"
     }
 }
 
@@ -313,27 +346,6 @@ impl EffectExecutor for RedirectNextTimeDamageToSourceEffect {
                 .add_next_damage_occurrence_effect(replacement);
         }
         Ok(EffectOutcome::resolved())
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        self.destination_target.as_ref().filter(|spec| spec.is_target())
-            .or_else(|| self.target.as_ref().filter(|spec| spec.is_target()))
-            .or_else(|| match &self.source {
-                RedirectNextTimeDamageSource::Target(spec) if spec.is_target() => Some(spec),
-                _ => None,
-            })
-    }
-
-    fn decision_related_object_specs(&self) -> Vec<ChooseSpec> {
-        let mut specs = Vec::new();
-        if let RedirectNextTimeDamageSource::Target(source) = &self.source { specs.push(source.clone()); }
-        specs.extend(self.target.iter().cloned());
-        specs.extend(self.destination_target.iter().cloned());
-        specs
-    }
-
-    fn target_description(&self) -> &'static str {
-        "damage source or protected target for redirection"
     }
 }
 

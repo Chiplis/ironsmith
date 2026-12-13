@@ -53,6 +53,10 @@ impl TriggerMatcher for PlayerRollsResultTrigger {
         Some(vec![EventKind::DieRolled])
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         let result = self.result;
         match &self.player {
@@ -88,6 +92,10 @@ impl TriggerMatcher for PlayerRollsHighestNaturalResultTrigger {
 
     fn subscribed_kinds(&self) -> Option<Vec<EventKind>> {
         Some(vec![EventKind::DieRolled])
+    }
+
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
     }
 
     fn display(&self) -> String {

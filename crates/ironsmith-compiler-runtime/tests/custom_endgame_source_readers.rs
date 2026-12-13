@@ -34,12 +34,12 @@ fn trailing_as_long_as_reduction_prices_only_the_authored_equip_ability(){
 #[test]
 fn active_only_lexical_variant_keeps_the_actual_activation_condition(){
  for verb in ["Activate","Active"]{for definition in definitions(&format!("Type: Artifact\n{{0}}: You gain 1 life. {verb} only if you're in your finale.")){
-  let mut game=game();let source=game.create_object_from_definition(&definition,A,Zone::Battlefield);assert!(actions(&game,source).is_empty());game.grant_player_designation(A,"finale");let action=actions(&game,source).into_iter().next().unwrap();announce(&mut game,action);ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();assert_eq!(game.player(A).unwrap().life,21);
+  let mut game=game();let source=game.create_object_from_definition(&definition,A,Zone::Battlefield);assert!(actions(&game,source).is_empty());game.grant_player_designation(A,"finale");let action=actions(&game,source).into_iter().next().unwrap();announce(&mut game,action);ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();assert_eq!(game.player(A).unwrap().life,21);
  }}
 }
 #[test]
 fn hard_wrapped_duration_keeps_its_activation_and_conditioned_followup(){
  for definition in definitions("Type: Creature\nPower/Toughness: 1/1\n{0}: This creature gets +1/+0 until\nend of turn. If you're in your finale, it also gains double strike until end of turn."){
-  for marked in [false,true]{let mut game=game();let source=game.create_object_from_definition(&definition,A,Zone::Battlefield);if marked{game.grant_player_designation(A,"finale");}let action=actions(&game,source).into_iter().next().unwrap();announce(&mut game,action);ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();assert_eq!(game.current_power(source),Some(2));assert_eq!(game.current_has_static_ability_id(source,ironsmith_core::StaticAbilityId::DoubleStrike),marked);}
+  for marked in [false,true]{let mut game=game();let source=game.create_object_from_definition(&definition,A,Zone::Battlefield);if marked{game.grant_player_designation(A,"finale");}let action=actions(&game,source).into_iter().next().unwrap();announce(&mut game,action);ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();assert_eq!(game.current_power(source),Some(2));assert_eq!(game.current_has_static_ability_id(source,ironsmith_core::StaticAbilityId::DoubleStrike),marked);}
  }
 }

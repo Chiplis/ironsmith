@@ -99,6 +99,10 @@ impl TriggerMatcher for PlayerLosesLifeTrigger {
             .then_some(crate::triggers::matcher_trait::SimultaneousTriggerKey::LifeLossBatch)
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         if let Some(exact) = self.exact_amount {
             let subject = match &self.player {

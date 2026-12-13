@@ -3328,7 +3328,19 @@ pub fn describe_this_spell_cost_condition(condition: &ThisSpellCostCondition) ->
         ),
         ThisSpellCostCondition::CardInYourGraveyardMatching { display, filter } => Some(
             if ironsmith_core::semantic_audit::semantic_audit_active() {
-                format!("{} is in your graveyard", filter.description())
+                {
+                    // "there is a land card in your graveyard" (Igneous
+                    // Elemental): the graveyard is named once.
+                    let mut kind = filter.clone();
+                    kind.zone = None;
+                    kind.owner = None;
+                    format!(
+                        "there is {} in your graveyard",
+                        super::continuous::with_indefinite_article_unless_present(
+                            kind.description()
+                        )
+                    )
+                }
             } else {
                 display.clone()
             },
@@ -3726,7 +3738,7 @@ pub fn this_spell_cost_condition_is_active_for_player_with_optional_costs_paid(
         ThisSpellCostCondition::LifeTotalLessThanStarting => game
             .player(controller)
             .is_some_and(|player| player.life_for_rules() < player.starting_life),
-        ThisSpellCostCondition::IsNight => game.is_night,
+        ThisSpellCostCondition::IsNight => game.is_night(),
         ThisSpellCostCondition::YouSacrificedArtifactThisTurn => game
             .turn_store
             .turn_history

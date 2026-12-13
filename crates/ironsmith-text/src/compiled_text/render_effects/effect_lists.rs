@@ -221,6 +221,19 @@ pub(super) use token_followup_sentences::describe_quantified_created_tokens_goad
 use token_followup_sentences::describe_token_followup_sentence_surface;
 use token_followup_sentences::describe_gated_creation_this_way_fallback;
 
+/// [`describe_choose_then_sacrifice`] with the sacrificing player's clause
+/// in parts when `wanted` accepts that player.
+pub(super) fn describe_choose_then_sacrifice_clause(
+    choose: &crate::effects::ChooseObjectsEffect,
+    sacrifice: SacrificeView<'_>,
+    verb: PredicateVerb,
+    wanted: impl Fn(&ClauseActor) -> bool + 'static,
+) -> Option<Result<EffectClause, String>> {
+    render_optional_clause_parts(choose, verb, wanted, || {
+        describe_choose_then_sacrifice(choose, sacrifice)
+    })
+}
+
 pub(in crate::compiled_text) fn structural_unwrap_render_wrappers(effect: &Effect) -> &Effect {
     if let Some(with_id) = effect.downcast_ref::<crate::effects::WithIdEffect>() {
         return structural_unwrap_render_wrappers(&with_id.effect);
@@ -781,7 +794,7 @@ pub(super) fn describe_each_player_reveal_top_chosen_name_split(effects: &[Effec
             }
             let lead = describe_effect(choose_loop);
             let lead = lead.trim().trim_end_matches('.').to_string();
-            if lead.is_empty() || lead.contains(". ") {
+            if lead.is_empty() {
                 return None;
             }
             (Some(lead), reveal_loop)
@@ -943,14 +956,12 @@ fn describe_loyalty_symbol_roll_branch(branch_effects: &[Effect]) -> Option<Stri
             let whole = whole.trim().trim_end_matches('.');
             let first_text = describe_effect(first);
             let first_text = first_text.trim().trim_end_matches('.');
-            if let Some(rest_text) = whole.strip_prefix(first_text)
-                && rest_text.starts_with(", ")
-            {
+            if let Some(rest_text) = whole.strip_prefix(first_text) {
                 format!("{symbol}{rest_text}")
             } else {
                 let rest_text = describe_effect_list(rest);
                 let rest_text = rest_text.trim().trim_end_matches('.');
-                if rest_text.is_empty() || rest_text.contains(". ") {
+                if rest_text.is_empty() {
                     return None;
                 }
                 format!("{symbol}, then {}", lowercase_first(rest_text))
@@ -960,7 +971,7 @@ fn describe_loyalty_symbol_roll_branch(branch_effects: &[Effect]) -> Option<Stri
             let symbol = source_loyalty_symbol(last)?;
             let init_text = describe_effect_list(init);
             let init_text = init_text.trim().trim_end_matches('.');
-            if init_text.is_empty() || init_text.contains(". ") {
+            if init_text.is_empty() {
                 return None;
             }
             format!("{init_text}, then {symbol}")
@@ -1094,42 +1105,6 @@ fn describe_target_player_puts_counter_on_own_choice(effects: &[Effect]) -> Opti
         describe_player_filter(&choose.chooser),
         describe_put_counter_phrase(&put.amount, put.counter_type),
         ensure_indefinite_article(&objects.description())
-    ))
-}
-
-/// "When target creature dies this turn, return that card ..." (Graceful
-/// Reprieve): the target is declared by a tagged `TargetOnlyEffect` and the
-/// delayed trigger watches that tag. The trigger already names the target
-/// inline, so the declaration is not a separate "Choose target ..." sentence.
-fn describe_target_watched_by_delayed_trigger(effects: &[Effect]) -> Option<String> {
-    let [target_effect, schedule_effect] = effects else {
-        return None;
-    };
-    let target_tag = wrapped_effect_tag(target_effect)?;
-    let target = structural_unwrap_render_wrappers(target_effect)
-        .downcast_ref::<crate::effects::TargetOnlyEffect>()?;
-    if target.chooser.is_some() || !target.target.is_target() {
-        return None;
-    }
-    let schedule = structural_unwrap_render_wrappers(schedule_effect)
-        .downcast_ref::<crate::effects::ScheduleDelayedTriggerEffect>()?;
-    if schedule.target_tag.as_ref() != Some(target_tag) || !schedule.one_shot {
-        return None;
-    }
-    let rendered = describe_effect(schedule_effect);
-    let rest = rendered.strip_prefix("When ")?;
-    let event_start = [" dies this turn", " is put into "]
-        .iter()
-        .filter_map(|event| rest.find(event))
-        .min()?;
-    let subject = &rest[..event_start];
-    if !subject.contains("target ") {
-        return None;
-    }
-    Some(format!(
-        "When {}{}",
-        describe_choose_spec(&target.target),
-        &rest[event_start..]
     ))
 }
 
@@ -1665,7 +1640,8 @@ fn describe_extremum_choice_then_action(choose_effect: &Effect, action_effect: &
         _ => return None,
     };
     let noun = strip_leading_article(&noun_filter.description()).to_string();
-    let plural = if noun.contains("card") {
+    // A filter over a zone other than the battlefield names cards.
+    let plural = if noun_filter.zone.is_some_and(|zone| zone != Zone::Battlefield) {
         "cards".to_string()
     } else {
         pluralize_noun_phrase(noun.split_whitespace().next()?)
@@ -1716,21 +1692,14 @@ pub(crate) fn describe_target_player_declared_in_leading_condition(
     let rendered = rendered.trim().trim_end_matches('.');
     let (condition, action) = rendered.split_once(", ")?;
     let target_text = describe_choose_spec(&target_only.target);
-    if !condition.starts_with("If ") {
-        return None;
-    }
     // "Choose target opponent. If they control fewer lands than you, ..."
     // (Waking the Trolls): an authored standalone declaration keeps its own
     // sentence, and the condition refers back to the declared player.
     if target_only.explicit_declaration
         && let Some(rest) = condition
-            .strip_prefix("If that player controls ")
-            .or_else(|| {
-                condition
-                    .strip_prefix("If ")
-                    .and_then(|rest| rest.strip_prefix(target_text.as_str()))
-                    .and_then(|rest| rest.strip_prefix(" controls "))
-            })
+            .strip_prefix("If ")
+            .and_then(|rest| rest.strip_prefix(target_text.as_str()))
+            .and_then(|rest| rest.strip_prefix(" controls "))
     {
         return Some(format!(
             "Choose {target_text}. If they control {rest}, {action}"
@@ -1739,11 +1708,7 @@ pub(crate) fn describe_target_player_declared_in_leading_condition(
     if condition.contains(&target_text) {
         return Some(format!("{condition}, {action}"));
     }
-    if !condition.contains("that player") {
-        return None;
-    }
-    let declared = condition.to_string();
-    Some(format!("{declared}, {action}"))
+    None
 }
 
 /// "Target opponent reveals a card at random from their hand": a random
@@ -1795,7 +1760,7 @@ fn describe_target_controller_random_hand_reveal(
     }
     describe_random_hand_card_reveal(choose_effect, reveal_effect)?;
     let target = describe_choose_spec(&target_only.target);
-    if !target.starts_with("target ") {
+    if !target_only.target.is_target() {
         return None;
     }
     Some(format!(
@@ -1924,7 +1889,7 @@ fn describe_excess_damage_redirect_with_rider(
     let base = describe_effect(&Effect::new(plain));
     let rider_text = describe_effect_list(&rider.then);
     let rider_text = rider_text.trim().trim_end_matches('.');
-    if rider_text.is_empty() || rider_text.contains(". ") {
+    if rider_text.is_empty() {
         return None;
     }
     Some(format!(
@@ -2216,13 +2181,8 @@ fn describe_opponent_chosen_target_action_join(
     }
     // "this creature deals 1 damage to any target of an opponent's choice"
     // (Karplusan Minotaur): the damage may carry an explicit source wrapper.
-    if let Some((_, damage)) = damage_with_source_view(second) {
-        if !matches!(damage.target.base(), ChooseSpec::Tagged(damage_tag) if damage_tag == &tag) {
-            return None;
-        }
-        let rendered = describe_effect(second_effect);
-        let (prefix, _) = rendered.rsplit_once(" to ")?;
-        return Some(format!("{prefix} to {chosen_description}"));
+    if damage_with_source_view(second).is_some() {
+        return None;
     }
     if let Some(tap) = second.downcast_ref::<crate::effects::TapEffect>() {
         if !matches!(tap.target.base(), ChooseSpec::Tagged(tap_tag) if tap_tag == &tag) {
@@ -2242,26 +2202,21 @@ fn describe_opponent_chosen_target_action_join(
         {
             return None;
         }
-        let rendered = describe_effect(second_effect);
-        let rest = rendered.strip_prefix("Gain control of it")?;
-        return Some(format!("Gain control of {chosen_description}{rest}"));
+        let spec = control.target_spec.as_ref()?;
+        return Some(crate::compiled_text::with_named_reference(
+            Some((spec.base().clone(), chosen_description.clone())),
+            || describe_effect(second_effect),
+        ));
     }
     if let Some(return_to_hand) = second.downcast_ref::<crate::effects::ReturnToHandEffect>() {
         if !matches!(return_to_hand.spec.base(), ChooseSpec::Tagged(return_tag) if return_tag == &tag)
         {
             return None;
         }
-        let rendered = describe_effect(second_effect);
-        if rendered.starts_with("Return it") {
-            return Some(crate::compiled_text::with_named_reference(
-                Some((return_to_hand.spec.base().clone(), chosen_description.clone())),
-                || describe_effect(second_effect),
-            ));
-        }
-        if rendered.starts_with("return it") {
-            return Some(rendered.to_string());
-        }
-        return None;
+        return Some(crate::compiled_text::with_named_reference(
+            Some((return_to_hand.spec.base().clone(), chosen_description.clone())),
+            || describe_effect(second_effect),
+        ));
     }
     if let Some(sacrifice) = second.downcast_ref::<crate::effects::zones::SacrificePlayerEffect>() {
         if sacrifice.player != PlayerFilter::You
@@ -2347,9 +2302,14 @@ fn describe_subject_chosen_target_counter_join(
     }
     let mut direct = counter.clone();
     direct.target = target.target.clone();
-    let text = describe_effect(&Effect::new(direct));
-    let rest = text.trim().trim_end_matches('.').strip_prefix("Put ")?;
-    Some(format!("That player puts {rest} of their choice"))
+    // The placement with the iterated player, not the implied "you", as the
+    // one who puts the counter.
+    let placement = describe_effect_clause(&Effect::new(direct), PredicateVerb::ThirdPerson, |actor| {
+        clause_actor_is(actor, &PlayerFilter::You)
+    })
+    .ok()?;
+    let placement = placement.predicate.trim().trim_end_matches('.');
+    Some(format!("That player {placement} of their choice"))
 }
 
 fn describe_declared_target_then_attach_join(
@@ -2512,11 +2472,7 @@ pub(super) fn describe_temporary_tagged_permission_surface(
                 .as_ref()
                 .map(|filter| {
                     let description = filter.description();
-                    let bare = strip_leading_article(&description).trim().to_string();
-                    bare.trim_end_matches(" card")
-                        .trim_end_matches(" spell")
-                        .trim_end_matches(" permanent")
-                        .to_string()
+                    strip_leading_article(&description).trim().to_string()
                 })
                 .filter(|noun| !noun.is_empty());
             match (permission.max_plays, noun) {
@@ -2691,9 +2647,6 @@ fn describe_graveyard_and_hand_choice_free_cast_join(
         _ => return None,
     };
     let spell = describe_cast_spell_filter(&spell_filter, CastSpellFilterContext::EnclosingPermission);
-    if spell.contains("card") || !spell.ends_with("spell") {
-        return None;
-    }
     let spells = if spell == "instant or sorcery spell" {
         "instant and/or sorcery spells".to_string()
     } else {
@@ -2905,9 +2858,6 @@ fn describe_create_token_copy_then_attach_join(
     }
     let created = describe_effect(first_effect);
     let created = created.trim().trim_end_matches('.');
-    if created.contains(". ") || !created.to_ascii_lowercase().starts_with("create ") {
-        return None;
-    }
     let destination = lowercase_first(&describe_choose_spec(&attach.target));
     Some(format!("{created} attached to {destination}"))
 }
@@ -2970,10 +2920,7 @@ pub(super) fn describe_matching_subset_free_cast_this_way(
         describe_cast_spell_filter(&spell_filter, CastSpellFilterContext::EnclosingPermission);
     let spells = pluralize_cast_spell_description(&spell);
     if pool_surface {
-        let rendered = describe_play_permission_then_free_cast_join(grant_effect, free_effect)?;
-        if !rendered.contains(" spells from among those cards") {
-            return None;
-        }
+        describe_play_permission_then_free_cast_join(grant_effect, free_effect)?;
         return crate::compiled_text::with_cast_pool_spells(&spells, || {
             describe_play_permission_then_free_cast_join(grant_effect, free_effect)
         });
@@ -3087,10 +3034,15 @@ fn describe_target_player_puts_onto_battlefield_pair(
     {
         return None;
     }
-    let rendered = describe_effect(put_effect);
-    let rest = rendered.trim().trim_end_matches('.').strip_prefix("Put ")?;
+    // The placement with the declared player, not the implied "you", as the
+    // one who puts the card.
+    let placement = describe_effect_clause(put_effect, PredicateVerb::ThirdPerson, |actor| {
+        clause_actor_is(actor, &PlayerFilter::You)
+    })
+    .ok()?;
+    let placement = placement.predicate.trim().trim_end_matches('.');
     let player = describe_player_filter(declared);
-    Some((format!("Target {} puts {rest}", strip_leading_article(&player)), 2))
+    Some((format!("Target {} {placement}", strip_leading_article(&player)), 2))
 }
 
 fn describe_opponent_chosen_target_destroy_pair(effects: &[Effect]) -> Option<(String, usize)> {
@@ -3317,11 +3269,9 @@ fn describe_reveal_any_number_to_hand_rest_graveyard_then(effects: &[Effect]) ->
     {
         return None;
     }
-    let look_text = describe_effect(look_effect);
-    let look_text = look_text.trim().trim_end_matches('.');
-    let top = look_text
-        .strip_prefix("Look at ")
-        .or_else(|| look_text.strip_prefix("look at "))?;
+    // The looked-at cards, without the "look at" the reveal replaces.
+    let look_text = describe_effect_object(look_effect)?;
+    let top = look_text.trim().trim_end_matches('.');
     let mut selection = choose.filter.clone();
     selection.zone = None;
     selection.tagged_constraints.clear();
@@ -3472,11 +3422,6 @@ fn describe_delegated_collection_partition_moves_from(
     let (_, subset) = delegated_collection_complement_tags(&complement.target)?;
     if !matches!(selected_target.base(), ChooseSpec::Tagged(tag) if tag == subset) {
         return None;
-    }
-    if selected_zone == Zone::Library
-        && let Some(rest) = selected_text.strip_prefix("Put ")
-    {
-        selected_text = format!("You put {rest}");
     }
     selected_text = match (origin, selected_zone) {
         (Some(DelegatedCollectionOrigin::SourceExiled), Zone::Library) => {
@@ -3830,98 +3775,6 @@ fn describe_primary_then_opponent_chosen_same_action<E: std::borrow::Borrow<Effe
     ))
 }
 
-const CHOSEN_OBJECTS_SURFACE_TAG: &str = "__chosen_objects__";
-
-fn is_not_you_filter(player: &PlayerFilter) -> bool {
-    matches!(player, PlayerFilter::NotYou)
-        || matches!(
-            player,
-            PlayerFilter::Excluding { base, excluded }
-                if matches!(base.as_ref(), PlayerFilter::Any)
-                    && matches!(excluded.as_ref(), PlayerFilter::You)
-        )
-}
-
-fn chosen_controller_partition_filter(
-    spec: &ChooseSpec,
-    controller_matches: impl FnOnce(&PlayerFilter) -> bool,
-) -> Option<ObjectFilter> {
-    let ChooseSpec::All(filter) = spec.base() else {
-        return None;
-    };
-    if !filter.controller.as_ref().is_some_and(controller_matches)
-        || filter.tagged_constraints.len() != 1
-        || !filter.tagged_constraints.iter().any(|constraint| {
-            constraint.tag.as_str() == CHOSEN_OBJECTS_SURFACE_TAG
-                && constraint.relation == crate::filter::TaggedOpbjectRelation::IsTaggedObject
-        })
-    {
-        return None;
-    }
-    let mut normalized = filter.clone();
-    normalized.controller = None;
-    Some(normalized)
-}
-
-/// Preserve a repeated target declaration as separate target slots, then
-/// render controller-partitioned actions over the exact accumulated chosen
-/// set. The shared tag and equal filters prove both follow-ups consume the
-/// same objects selected by the declarations.
-fn describe_repeated_targets_then_chosen_controller_partition(
-    effects: &[Effect],
-) -> Option<(String, usize)> {
-    let mut target_parts = Vec::new();
-    let mut consumed_targets = 0;
-    for effect in effects {
-        if wrapped_effect_tag(effect).is_none_or(|tag| tag.as_str() != CHOSEN_OBJECTS_SURFACE_TAG) {
-            break;
-        }
-        let target_only = structural_unwrap_render_wrappers(effect)
-            .downcast_ref::<crate::effects::TargetOnlyEffect>()?;
-        let count = target_only.target.count();
-        if !target_only.explicit_declaration
-            || target_only.chooser.is_some()
-            || !target_only.target.is_target()
-            || !matches!(target_only.target.base(), ChooseSpec::Object(_))
-            || count.min != 0
-            || count.max != Some(1)
-            || count.dynamic_x
-            || count.random
-        {
-            return None;
-        }
-        target_parts.push(describe_choose_spec(&target_only.target));
-        consumed_targets += 1;
-    }
-    if consumed_targets < 2 {
-        return None;
-    }
-
-    let untap = structural_unwrap_render_wrappers(effects.get(consumed_targets)?)
-        .downcast_ref::<crate::effects::UntapEffect>()?;
-    let tap = structural_unwrap_render_wrappers(effects.get(consumed_targets + 1)?)
-        .downcast_ref::<crate::effects::TapEffect>()?;
-    let untap_filter = chosen_controller_partition_filter(&untap.target, |controller| {
-        matches!(controller, PlayerFilter::You)
-    })?;
-    let tap_filter = chosen_controller_partition_filter(&tap.target, is_not_you_filter)?;
-    if untap_filter != tap_filter {
-        return None;
-    }
-
-    let mut noun_filter = untap_filter;
-    noun_filter.tagged_constraints.clear();
-    let all_nouns = describe_choose_spec(&ChooseSpec::All(noun_filter));
-    let nouns = all_nouns.strip_prefix("all ")?;
-    Some((
-        format!(
-            "Choose {}. Untap the chosen {nouns} you control. Tap the chosen {nouns} you don't control",
-            join_with_and(&target_parts)
-        ),
-        consumed_targets + 2,
-    ))
-}
-
 pub(in crate::compiled_text) fn describe_untap_then_phase_out_until_source_leaves(
     effects: &[Effect],
 ) -> Option<(String, usize)> {
@@ -4065,7 +3918,7 @@ fn describe_participant_choose_then_return_chosen(
         &choose.chooser,
         || describe_choose_selection(choose),
     );
-    if !selection.contains(" control") {
+    if choose.filter.controller.is_none() {
         // The chooser's own permanents: the controller filter is the chooser.
         selection.push_str(" they control");
     }
@@ -4267,15 +4120,9 @@ pub(crate) fn describe_repeated_life_payment_token_round(effects: &[Effect]) -> 
             } if *effect_id == repeat_id.id
         )
     { return None; }
-    let mut single = create.clone();
-    single.count = Value::Fixed(1);
-    single.controller = PlayerFilter::You;
-    let token = describe_effect(&Effect::new(single));
-    let token = token.trim().trim_end_matches('.');
-    let token = token.strip_prefix("Create ").or_else(|| token.strip_prefix("create "))?;
-    if !token.starts_with("a ") && !token.starts_with("an ") { return None; }
+    let token = describe_create_token_blueprint(create);
     Some(format!(
-        "Starting with you, each player may pay any amount of life. Repeat this process until no one pays life. Each player creates {token} for each 1 life they paid this way"
+        "Starting with you, each player may pay any amount of life. Repeat this process until no one pays life. Each player creates a {token} for each 1 life they paid this way"
     ))
 }
 
@@ -4320,8 +4167,6 @@ pub(crate) fn describe_target_opponent_repeat_draw_exchange(effects: &[Effect]) 
         || self_draw.result_label.is_some()
     { return None; }
     let self_draw = describe_choose_number_then_draw_that_many(&self_draw.effects)?;
-    let self_draw = if self_draw.starts_with("draw up to ") { format!("you {self_draw}") } else { self_draw };
-    if !self_draw.starts_with("you draw up to ") { return None; }
     let amount = small_number_word(u32::try_from(opponent_count).ok()?).unwrap_or_else(|| opponent_count.to_string());
     let noun = if opponent_count == 1 { "card" } else { "cards" };
     Some(format!(
@@ -4730,9 +4575,7 @@ fn describe_target_then_quality_conditional(
     }
     let rendered = describe_effect(conditional_effect);
     let rendered = rendered.trim();
-    let rest = rendered
-        .strip_prefix("If it's a ")
-        .or_else(|| rendered.strip_prefix("Then if it's a "))?;
+    let rest = rendered.strip_prefix("If it's a ")?;
     let rest = rest.strip_prefix(noun)?.strip_prefix(" with ")?;
     Some(format!("If {target_text} has {rest}"))
 }
@@ -4786,12 +4629,9 @@ fn describe_graveyard_top_card_quality_move(
         quality.zone = None;
     }
     let quality_text = quality.description();
-    let quality_text = quality_text
-        .trim_end_matches(" on the battlefield")
-        .trim_end_matches(" in a graveyard");
     Some(format!(
         "If the top card of {owner_text} graveyard is {}, put that card on top of that player's library",
-        with_indefinite_article(quality_text)
+        with_indefinite_article(&quality_text)
     ))
 }
 
@@ -4917,11 +4757,14 @@ fn describe_owner_shuffle_then_owner_action(
     if investigate.player != shuffle.player {
         return None;
     }
-    let action = describe_effect(action_effect);
-    let action = action.trim().trim_end_matches('.');
-    let action = action
-        .strip_prefix("its owner ")
-        .or_else(|| action.strip_prefix("Its owner "))?;
+    // The owner already is the sentence's subject: their investigation
+    // continues it with its predicate.
+    let owner = shuffle.player.clone();
+    let action = describe_effect_clause(action_effect, PredicateVerb::Stated, move |actor| {
+        clause_actor_is(actor, &owner)
+    })
+    .ok()?;
+    let action = action.predicate.trim().trim_end_matches('.');
     Some(format!(
         "Its owner shuffles it into their library, then {action}"
     ))
@@ -5143,10 +4986,14 @@ pub(super) fn describe_may_compound_payment(may: &crate::effects::MayEffect) -> 
                 sacrifice_view(structural_unwrap_render_wrappers(sacrifice_effect))
             && choose.chooser == decider
             && sacrifice.player == &decider
-            && let Some(compact) = describe_choose_then_sacrifice(choose, sacrifice)
-            && let Some(action) = compact.strip_prefix("you ")
+            && let Some(Ok(action)) = describe_choose_then_sacrifice_clause(
+                choose,
+                sacrifice,
+                PredicateVerb::Plain,
+                |actor| clause_actor_is(actor, &PlayerFilter::You),
+            )
         {
-            parts.push(action.to_string());
+            parts.push(action.predicate);
             previous_was_typed_payment = false;
             member_index += 2;
             continue;
@@ -5183,7 +5030,14 @@ pub(super) fn describe_may_compound_payment(may: &crate::effects::MayEffect) -> 
         {
             return None;
         } else {
-            describe_effect(member)
+            // Your own action continues "you may pay ... and" with its
+            // predicate.
+            match describe_effect_clause(member, PredicateVerb::Stated, |actor| {
+                clause_actor_is(actor, &PlayerFilter::You)
+            }) {
+                Ok(clause) => clause.predicate,
+                Err(whole) => whole,
+            }
         };
         let is_typed_payment = member
             .downcast_ref::<crate::effects::PayManaEffect>()
@@ -5193,13 +5047,9 @@ pub(super) fn describe_may_compound_payment(may: &crate::effects::MayEffect) -> 
                 .is_some();
         previous_was_typed_payment = is_typed_payment;
         let rendered = rendered.trim().trim_end_matches('.');
-        if rendered.is_empty() || rendered.contains(". ") {
+        if rendered.is_empty() {
             return None;
         }
-        let rendered = rendered
-            .strip_prefix("You ")
-            .or_else(|| rendered.strip_prefix("you "))
-            .unwrap_or(rendered);
         parts.push(lowercase_first(rendered));
         member_index += 1;
     }
@@ -5325,11 +5175,12 @@ pub(crate) fn describe_action_and_get_energy_pair(
     if energy.player != PlayerFilter::You {
         return None;
     }
-    let energy_text = describe_effect(second);
-    let energy_amount = energy_text
-        .trim()
-        .trim_end_matches('.')
-        .strip_prefix("you get ")?;
+    // The amount of energy you get, without the "you get" that leads it.
+    let energy_clause = describe_effect_clause(second, PredicateVerb::Omitted, |actor| {
+        clause_actor_is(actor, &PlayerFilter::You)
+    })
+    .ok()?;
+    let energy_amount = energy_clause.predicate.trim().trim_end_matches('.');
 
     let first = structural_unwrap_render_wrappers(first);
     if let Some(gain) = first.downcast_ref::<crate::effects::GainLifeEffect>() {
@@ -5356,7 +5207,7 @@ pub(crate) fn describe_action_and_get_energy_pair(
         .trim()
         .trim_end_matches('.')
         .to_string();
-    if first_text.is_empty() || first_text.contains(". ") {
+    if first_text.is_empty() {
         return None;
     }
     if let Some(mill) = first.downcast_ref::<crate::effects::MillEffect>() {
@@ -6032,8 +5883,9 @@ pub(in crate::compiled_text) fn describe_counter_linked_grant_after_put(
         && sequence.surface == ironsmith_core::SequenceSurface::Coordinated
         && sequence.effects.len() >= 2
     {
-        let self_subject = granted_ability_self_subject_for_filter(filter);
-        let object_kind = self_subject.strip_prefix("this ")?;
+        let self_kind = granted_ability_self_kind_for_filter(filter);
+        let self_subject = self_kind.subject();
+        let object_kind = self_kind.noun();
         let mut clauses = Vec::new();
         for effect in &sequence.effects {
             let apply = structural_unwrap_render_wrappers(effect)
@@ -6064,7 +5916,7 @@ pub(in crate::compiled_text) fn describe_counter_linked_grant_after_put(
         if clauses.is_empty()
             || clauses
                 .iter()
-                .any(|clause| clause.trim().is_empty() || clause.contains(". "))
+                .any(|clause| clause.trim().is_empty())
         {
             return None;
         }
@@ -6103,8 +5955,9 @@ pub(in crate::compiled_text) fn describe_counter_linked_grant_after_put(
         return None;
     }
 
-    let self_subject = granted_ability_self_subject_for_filter(filter);
-    let object_kind = self_subject.strip_prefix("this ")?;
+    let self_kind = granted_ability_self_kind_for_filter(filter);
+    let self_subject = self_kind.subject();
+    let object_kind = self_kind.noun();
     let clauses = describe_apply_continuous_clauses_with_self_subject(grant, false, self_subject);
     let [grant_clause] = clauses.as_slice() else {
         return None;
@@ -6341,13 +6194,6 @@ fn describe_exile_all_then_each_player_may_deploy_and_return_exiled(
     }
     let source_exile_text = describe_effect(source_exile_effect);
     let source_exile_text = source_exile_text.trim().trim_end_matches('.');
-    let source_exile_text = source_exile_text
-        .strip_prefix("You ")
-        .or_else(|| source_exile_text.strip_prefix("you "))
-        .unwrap_or(source_exile_text);
-    if !source_exile_text.to_ascii_lowercase().starts_with("exile ") {
-        return None;
-    }
 
     Some(format!(
         "Exile all creatures. Each player may put any number of creature cards from their hand onto the battlefield. Then put all cards exiled this way into their owners' hands. {}",
@@ -6465,71 +6311,6 @@ fn describe_look_hand_optional_exile_persistent_play_tax(effects: &[Effect]) -> 
 
     Some(format!(
         "Look at target opponent's hand. You may exile a nonland card from it. For as long as that card remains exiled, its owner may play it. A spell cast this way costs {increase} more to cast"
-    ))
-}
-
-fn describe_target_exile_persistent_owner_play_tax(effects: &[Effect]) -> Option<String> {
-    let [exile_effect, permission_effect, tax_effect] = effects else {
-        return None;
-    };
-    let exile_tag = structural_effect_tag(exile_effect)?;
-    let exile = structural_unwrap_render_wrappers(exile_effect)
-        .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
-    if !move_to_zone_is_plain_exile(exile) || !exile.target.is_target() {
-        return None;
-    }
-
-    let permission = permission_effect.downcast_ref::<crate::effects::GrantBySpecEffect>()?;
-    if !matches!(
-        &permission.spec.grantable,
-        crate::grant::Grantable::PlayFrom
-    ) || permission.spec.zone != Zone::Exile
-        || permission.spec.beneficiary != PlayerFilter::You
-        || permission.spec.usage_limit.is_some()
-        || !permission.spec.cast_this_way_grants.is_empty()
-        || !permission.spec.permanent_this_way_grants.is_empty()
-        || permission.spec.cast_this_way_filter.is_some()
-        || permission.duration != crate::grant::GrantDuration::Forever
-        || !matches!(
-            &permission.player,
-            PlayerFilter::OwnerOf(crate::filter::ObjectRef::Tagged(tag)) if tag == exile_tag
-        )
-    {
-        return None;
-    }
-    let [permission_constraint] = permission.spec.filter.tagged_constraints.as_slice() else {
-        return None;
-    };
-    if permission_constraint.tag != *exile_tag
-        || permission_constraint.relation != crate::filter::TaggedOpbjectRelation::IsTaggedObject
-    {
-        return None;
-    }
-    let mut permission_filter = permission.spec.filter.clone();
-    permission_filter.tagged_constraints.clear();
-    if permission_filter != ObjectFilter::default() {
-        return None;
-    }
-
-    let tax = structural_unwrap_render_wrappers(tax_effect)
-        .downcast_ref::<crate::effects::GrantEffect>()?;
-    if tax.duration != crate::grant::GrantDuration::Forever
-        || !matches!(&tax.target, ChooseSpec::Tagged(tag) if tag == exile_tag)
-        || !matches!(&tax.grantable, crate::grant::Grantable::Ability(ability)
-            if ability.cost_increase_mana_cost().is_some())
-    {
-        return None;
-    }
-
-    let exile_text = describe_effect(exile_effect);
-    let exile_text = exile_text.trim().trim_end_matches('.');
-    let tax_text = describe_effect(tax_effect);
-    let tax_text = tax_text.trim().trim_end_matches('.');
-    if !tax_text.starts_with("A spell cast ") || !tax_text.contains(" this way costs ") {
-        return None;
-    }
-    Some(format!(
-        "{exile_text}. For as long as that card remains exiled, its owner may play it. {tax_text}"
     ))
 }
 
@@ -7048,18 +6829,7 @@ fn describe_targeted_attachment_with_followup(effects: &[Effect]) -> Option<Stri
     }
 
     let attachment = describe_targeted_attachment_instruction(&effects[..3])?;
-    let mut followup = describe_effect_list(&effects[3..]);
-    if let Some(rest) = followup
-        .strip_prefix("It gains ")
-        .or_else(|| followup.strip_prefix("it gains "))
-    {
-        followup = format!("That creature gains {rest}");
-    } else if let Some(rest) = followup
-        .strip_prefix("Then if ")
-        .or_else(|| followup.strip_prefix("then if "))
-    {
-        followup = format!("If {rest}");
-    }
+    let followup = describe_effect_list(&effects[3..]);
     Some(format!(
         "{}. {}",
         attachment.trim_end_matches('.'),
@@ -7197,10 +6967,7 @@ pub(in crate::compiled_text) fn describe_kicked_additional_targets_put_counters(
     }
 
     let first_target = describe_choose_spec(target);
-    let additional_target = first_target
-        .strip_prefix("target ")
-        .map(|tail| format!("another target {tail}"))
-        .unwrap_or_else(|| format!("another {first_target}"));
+    let additional_target = format!("another {first_target}");
     Some(format!(
         "Choose {first_target}, then choose {additional_target} for each time this spell was kicked. Put {} on each {first_target}",
         describe_put_counter_phrase(&put.amount, put.counter_type)
@@ -7789,10 +7556,8 @@ pub(super) fn is_haste_until_eot_for_tag(
 }
 
 pub(super) fn gain_control_followup_untap_target_text(target: &str) -> &'static str {
-    if target.contains("creature") && !target.contains("artifact or creature") {
+    if target.contains("creature") {
         "that creature"
-    } else if target.contains("permanent") {
-        "that permanent"
     } else {
         "it"
     }
@@ -8397,10 +8162,6 @@ fn describe_gain_control_aura_then_legal_attach(effects: &[Effect]) -> Option<St
         .trim()
         .trim_end_matches('.')
         .to_string();
-    // A destination carrying the typed relation already reads "it can enchant".
-    if target.ends_with("it can enchant") {
-        return Some(format!("{gain}, then attach it to {target}"));
-    }
     Some(format!("{gain}, then attach it to {target} it can enchant"))
 }
 
@@ -8640,42 +8401,6 @@ pub(super) fn describe_create_token_attached_to_target(
     Some(format!(
         "Create {token} attached to {}",
         describe_choose_spec(&attach.target)
-    ))
-}
-
-fn describe_targeted_token_attachments(effects: &[Effect]) -> Option<String> {
-    let [declaration, iteration] = effects else {
-        return None;
-    };
-    let (tag, target) = tagged_target_only_effect(declaration)?;
-    let iteration = iteration.downcast_ref::<crate::effects::ForEachTaggedEffect>()?;
-    if iteration.tag != *tag
-        || target.explicit_declaration
-        || target.chooser.is_some()
-        || !target.target.is_target()
-    {
-        return None;
-    }
-    let ChooseSpec::Object(filter) = target.target.base() else {
-        return None;
-    };
-    let [create, attach] = iteration.effects.as_slice() else {
-        return None;
-    };
-    let attachment = unwrap_for_each_attachment_wrappers(attach)
-        .downcast_ref::<crate::effects::AttachObjectsEffect>()?;
-    if attachment.target != ChooseSpec::Iterated {
-        return None;
-    }
-    // The existing pair renderer checks the token's flags and the exact
-    // created-object tag. The declaration above supplies its typed target set.
-    let rendered = describe_create_token_attached_to_target(create, attach)?;
-    let rendered = rendered.strip_prefix("Create ")?;
-    let (token, rules) = rendered.split_once(" attached to it")?;
-    let noun = describe_iterated_object_reference_noun(filter);
-    Some(format!(
-        "For each of {}, create {token} attached to that {noun}{rules}",
-        describe_choose_spec(&target.target)
     ))
 }
 
@@ -9380,16 +9105,7 @@ pub(in crate::compiled_text) fn describe_may_choose_pay_for_each_then_untap_tagg
         return None;
     }
     selected_filter.controller = None;
-    let mut selected = selected_filter.description();
-    if let Some(rest) = selected.strip_prefix("a ") {
-        selected = rest.to_string();
-    }
-    if let Some(rest) = selected.strip_prefix("an ") {
-        selected = rest.to_string();
-    }
-    if let Some(rest) = selected.strip_suffix(" on the battlefield") {
-        selected = rest.to_string();
-    }
+    let selected = selected_filter.description();
 
     let selection = if choose.count.min == 0 && choose.count.max.is_none() {
         format!("any number of {}", pluralize_noun_phrase(&selected))
@@ -9682,9 +9398,7 @@ pub(in crate::compiled_text) fn describe_life_lock_and_protection_from_everythin
         cant_target_effect,
         prevent_damage_effect,
     ])?;
-    if !protection.starts_with("you gain protection from everything ")
-        || !protection.ends_with(&describe_until(&life_lock.duration))
-    {
+    if !protection.ends_with(&describe_until(&life_lock.duration)) {
         return None;
     }
     let cant_target = cant_target_effect.downcast_ref::<crate::effects::CantEffect>()?;
@@ -9766,7 +9480,7 @@ fn describe_shared_x_binding_roll_rows(
         let consumes_x = text
             .split(|c: char| !c.is_ascii_alphanumeric())
             .any(|word| word == "X");
-        if text.is_empty() || !consumes_x || text.contains("where X is") {
+        if text.is_empty() || !consumes_x {
             return None;
         }
         match &body {
@@ -9904,12 +9618,7 @@ fn describe_controller_draw_roll_branch(effects: &[Effect]) -> Option<String> {
     if draw.player != PlayerFilter::You {
         return None;
     }
-    let rendered = describe_effect(effect);
-    let rendered = rendered.trim().trim_end_matches('.');
-    let draw_tail = rendered
-        .strip_prefix("Draw ")
-        .or_else(|| rendered.strip_prefix("draw "))?;
-    Some(format!("You draw {draw_tail}"))
+    Some(format!("You draw {}", describe_card_count(&draw.count)))
 }
 
 fn describe_controller_draw_and_lose_roll_branch(effects: &[Effect]) -> Option<String> {
@@ -10178,10 +9887,6 @@ pub(super) fn describe_roll_die_with_numeric_result_table(effects: &[Effect]) ->
     for effect in continuation {
         let text = describe_effect(effect);
         let text = text.trim().trim_end_matches('.');
-        let text = text
-            .strip_prefix("Then ")
-            .or_else(|| text.strip_prefix("then "))
-            .unwrap_or(text);
         if text.is_empty() {
             return None;
         }
@@ -10703,8 +10408,7 @@ pub(super) fn describe_lose_life_then_endure(effects: &[Effect]) -> Option<Strin
     }
     let choose_mode = structural_unwrap_render_wrappers(endure_effect)
         .downcast_ref::<crate::effects::ChooseModeEffect>()?;
-    let endure = describe_endure_mode(choose_mode)?;
-    let amount = endure.strip_prefix("it endures ")?;
+    let amount = describe_endure_amount(choose_mode)?;
     Some(format!(
         "You lose {} life and it endures {amount}",
         describe_value(&lose.amount)
@@ -10868,31 +10572,6 @@ pub(super) fn describe_condition_for_tagged_target(
     Some(lowercase_first(&describe_condition(condition)))
 }
 
-pub(super) fn normalize_each_becomes_plural_surface(text: &str) -> String {
-    let Some(rest) = text.strip_prefix("Each ") else {
-        return text.to_string();
-    };
-    let Some((subject, predicate)) = rest.split_once(" becomes ") else {
-        return text.to_string();
-    };
-
-    let (complement, tail) = predicate
-        .split_once(" until ")
-        .map(|(complement, tail)| (complement, format!(" until {tail}")))
-        .unwrap_or((predicate, String::new()));
-    let complement = complement
-        .strip_prefix("an ")
-        .or_else(|| complement.strip_prefix("a "))
-        .map(pluralize_noun_phrase)
-        .unwrap_or_else(|| complement.to_string());
-    format!(
-        "{} become {}{}",
-        pluralize_noun_phrase(subject),
-        complement,
-        tail
-    )
-}
-
 fn aura_equipment_lki_provenance_tag(filter: &ObjectFilter) -> Option<TagKey> {
     if filter.zone != Some(Zone::Battlefield) {
         return None;
@@ -11005,10 +10684,7 @@ pub(super) fn describe_lki_control_choose_attach_sequence(effects: &[Effect]) ->
     if plain_attached_objects != ObjectFilter::default() {
         return None;
     }
-    let mut choice_text = describe_choose_selection(choose);
-    if let Some(base) = choice_text.strip_suffix(" on the battlefield") {
-        choice_text = base.to_string();
-    }
+    let choice_text = describe_choose_selection(choose);
     Some(format!(
         "Gain control of all Auras and Equipment that were attached to it, then attach them to {choice_text}"
     ))
@@ -11031,13 +10707,10 @@ pub(super) fn describe_continuous_choose_attach_sequence(effects: &[Effect]) -> 
     if !matches!(&attach.target, ChooseSpec::Tagged(tag) if tag == &choose.tag) {
         return None;
     }
-    let continuous_text = normalize_each_becomes_plural_surface(
-        describe_effect(continuous_effect).trim_end_matches('.'),
-    );
-    let mut choice_text = describe_choose_selection(choose);
-    if let Some(base) = choice_text.strip_suffix(" on the battlefield") {
-        choice_text = base.to_string();
-    }
+    let continuous_text = describe_effect(continuous_effect)
+        .trim_end_matches('.')
+        .to_string();
+    let choice_text = describe_choose_selection(choose);
     Some(format!(
         "{continuous_text}. Choose {choice_text}. {}",
         describe_effect(attach_effect).trim_end_matches('.')
@@ -11109,7 +10782,7 @@ pub(super) fn describe_countered_spell_same_name_search_sequence(
         .trim()
         .trim_end_matches('.')
         .to_string();
-    if !counter.target.is_target() || !counter_text.starts_with("Counter target") {
+    if !counter.target.is_target() {
         return None;
     }
     let search_origin = "its controller's graveyard, hand, and library";
@@ -11498,14 +11171,11 @@ pub(super) fn describe_exile_source_and_target(effects: &[Effect]) -> Option<Str
         {
             return None;
         }
-        let first = describe_effect(source_exile_effect);
-        let second = describe_effect(target_exile_effect);
-        let first = first.trim_end_matches('.');
-        let rest = second.trim_end_matches('.').strip_prefix("Exile ")?;
-        if !first.starts_with("Exile ") || first.contains(", then") || rest.contains(", then") {
-            return None;
-        }
-        return Some(format!("{first} and {rest}"));
+        return Some(format!(
+            "Exile {} and {}",
+            describe_choose_spec(&source_exile.spec),
+            describe_choose_spec(&other_exile.spec)
+        ));
     }
     let source_exile = unwrap_basic_tag_wrappers(source_exile_effect)
         .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
@@ -11774,17 +11444,6 @@ pub(super) fn aura_attachment_self_subject(filter: &ObjectFilter) -> &'static st
     }
 }
 
-pub(super) fn move_trailing_tapped_token_surface(text: &str) -> String {
-    for prefix in ["Create a ", "Create an "] {
-        if let Some(rest) = text.strip_prefix(prefix)
-            && let Some(rest) = rest.strip_suffix(", tapped")
-        {
-            return format!("{prefix}tapped {rest}");
-        }
-    }
-    text.to_string()
-}
-
 fn describe_structural_return_as_aura_with_granted_abilities(effects: &[Effect]) -> Option<String> {
     let [tag_effect, return_effect, apply_effect] = effects else {
         return None;
@@ -11943,9 +11602,7 @@ fn describe_structural_return_as_aura_with_granted_abilities(effects: &[Effect])
         .iter()
         .enumerate()
         .map(|(idx, ability)| {
-            let ability = move_trailing_tapped_token_surface(
-                &describe_inline_ability_with_self_subject(ability, self_subject),
-            );
+            let ability = describe_inline_ability_with_self_subject(ability, self_subject);
             let ability = ability.trim_end_matches('.');
             if idx + 1 == granted_abilities.len() {
                 format!("'{ability}.'")
@@ -12128,9 +11785,7 @@ fn describe_atomic_returned_aura_grant(effects: &[Effect]) -> Option<String> {
             .iter()
             .enumerate()
             .map(|(idx, ability)| {
-                let ability = move_trailing_tapped_token_surface(
-                    &describe_inline_ability_with_self_subject(ability, self_subject),
-                );
+                let ability = describe_inline_ability_with_self_subject(ability, self_subject);
                 let ability = ability.trim_end_matches('.');
                 if idx + 1 == attached_grants.len() {
                     format!("'{ability}.'")
@@ -12212,9 +11867,7 @@ pub(in crate::compiled_text) fn describe_return_as_aura_with_granted_abilities(
         else {
             return None;
         };
-        let ability_text = move_trailing_tapped_token_surface(
-            &describe_inline_ability_with_self_subject(ability, self_subject),
-        );
+        let ability_text = describe_inline_ability_with_self_subject(ability, self_subject);
         granted_abilities.push(ability_text.trim_end_matches('.').to_string());
     }
     if granted_abilities.is_empty() {
@@ -12222,9 +11875,7 @@ pub(in crate::compiled_text) fn describe_return_as_aura_with_granted_abilities(
     }
 
     let enchant_target = strip_leading_article(&choose.filter.description()).to_string();
-    let ability_subject = enchant_target
-        .strip_suffix(" you control")
-        .unwrap_or(enchant_target.as_str());
+    let ability_subject = enchant_target.as_str();
     let quoted = granted_abilities
         .iter()
         .enumerate()
@@ -12237,20 +11888,6 @@ pub(in crate::compiled_text) fn describe_return_as_aura_with_granted_abilities(
         })
         .collect::<Vec<_>>();
 
-    if as_aura.remove_all_abilities
-        && let [activated] = granted_abilities.as_slice()
-        && activated.contains(": ")
-    {
-        let activated = activated.replacen(
-            &capitalize_first(self_subject),
-            &capitalize_first(&format!("enchanted {ability_subject}")),
-            1,
-        );
-        return Some(format!(
-            "Return it to the battlefield. It's an Aura enchantment with enchant {enchant_target} and \"{},\" and it loses all other abilities",
-            activated.trim_end_matches('.')
-        ));
-    }
     if as_aura.remove_all_abilities {
         return None;
     }
@@ -12569,13 +12206,6 @@ fn describe_coordinated_returns_then_discard_and_source_exile(
     }
     let rendered_exile = describe_effect(source_exile_effect);
     let rendered_exile = rendered_exile.trim().trim_end_matches('.');
-    let rendered_exile = rendered_exile
-        .strip_prefix("You ")
-        .or_else(|| rendered_exile.strip_prefix("you "))
-        .unwrap_or(rendered_exile);
-    if !rendered_exile.to_ascii_lowercase().starts_with("exile ") {
-        return None;
-    }
 
     Some(format!(
         "{return_text}, then discard a card. {}",
@@ -12780,23 +12410,25 @@ pub(in crate::compiled_text) fn describe_choices_then_reveal_hand_count_gate(
     };
     let basis = describe_prior_effect_metric_basis(query, true);
     let noun = basis.strip_suffix(" revealed this way")?;
-    let branch = describe_effect_list(&gate.if_true);
-    let branch = branch.trim().trim_end_matches('.');
-    let branch = if branch.starts_with("You ") || branch.starts_with("you ") {
-        lowercase_first(branch)
-    } else {
-        format!("you {}", lowercase_first(branch))
+    // The branch restates you as its subject: your own opening clause
+    // supplies the predicate, an imperative one reads after "you" as is.
+    let branch = match describe_effect_list_clause(&gate.if_true, PredicateVerb::Plain, |actor| {
+        clause_actor_is(actor, &PlayerFilter::You)
+    }) {
+        Ok(clause) => clause.predicate,
+        Err(whole) => whole,
     };
+    let branch = format!("you {}", lowercase_first(branch.trim().trim_end_matches('.')));
     let mut text = String::new();
     if !choices.is_empty() {
         text.push_str(&format!("Choose {}. ", choices.join(" and ")));
     }
     // "exactly three cards" / "exactly the chosen number of cards".
     let amount = describe_value(right);
-    let amount = if amount.starts_with("the ") {
-        format!("{amount} of")
-    } else {
+    let amount = if matches!(right.unhinted(), Value::Fixed(_)) {
         amount
+    } else {
+        format!("{amount} of")
     };
     text.push_str(&format!(
         "{} {} their hand. If {that_revealer} reveals exactly {amount} {noun}, {branch}",
@@ -12839,54 +12471,6 @@ fn describe_shared_next_damage_prevention_for_objects_and_players(
     ))
 }
 
-/// "Target creature you control deals damage equal to its power to each
-/// other creature and each opponent" (Chandra's Ignition): a damage
-/// instruction followed by a per-opponent loop of the same source and amount
-/// is one instruction over both recipient sets.
-fn describe_same_source_damage_then_each_opponent(effects: &[Effect]) -> Option<String> {
-    // The lead damage may carry its own source-target declaration
-    // ("Target creature you control deals damage equal to its power to each
-    // other creature and each opponent", Chandra's Ignition).
-    let (head, second) = match effects {
-        [_, second] => (&effects[..1], second),
-        [target, _, second]
-            if structural_unwrap_render_wrappers(target)
-                .downcast_ref::<crate::effects::TargetOnlyEffect>()
-                .is_some() =>
-        {
-            (&effects[..2], second)
-        }
-        _ => return None,
-    };
-    let for_players = structural_unwrap_render_wrappers(second)
-        .downcast_ref::<crate::effects::ForPlayersEffect>()?;
-    if for_players.filter != PlayerFilter::Opponent {
-        return None;
-    }
-    let first_text = if head.len() == 1 {
-        describe_effect(&head[0])
-    } else {
-        describe_effect_list(head)
-    };
-    let first_text = first_text.trim_end_matches('.');
-    let second_text = describe_effect(second);
-    let (second_subject, second_damage) = second_text
-        .trim_end_matches('.')
-        .strip_prefix("For each opponent, ")?
-        .split_once(" deals ")?;
-    let amount = second_damage.strip_suffix(" to that player")?;
-    let (first_subject, first_damage) = first_text.split_once(" deals ")?;
-    if !first_subject.eq_ignore_ascii_case(second_subject)
-        || first_subject.contains(". ")
-        || !first_damage.starts_with(&format!("{amount} to each "))
-        || first_damage.contains(". ")
-        || first_damage.contains(" and ")
-    {
-        return None;
-    }
-    Some(format!("{first_text} and each opponent"))
-}
-
 /// "Exile all creatures and graveyards." (Ultimate Nullification): a mass
 /// battlefield exile and an exile of every graveyard authored as one
 /// conjoined object list in a single sentence.
@@ -12915,11 +12499,7 @@ fn describe_exile_all_battlefield_and_graveyards(effects: &[Effect]) -> Option<S
     let battlefield_text = battlefield_text.trim().trim_end_matches('.');
     let graveyard_text = describe_effect(graveyard_effect);
     if graveyard_text.trim().trim_end_matches('.') != "Exile all graveyards"
-        || !battlefield_text.starts_with("Exile all ")
-        || battlefield_text.contains(" and ")
         || battlefield_text.contains(',')
-        || battlefield_text.contains(". ")
-        || battlefield_text.contains(" from ")
     {
         return None;
     }
@@ -13080,16 +12660,19 @@ fn describe_reveal_top_partition_hand_rest_graveyard(effects: &[Effect]) -> Opti
     }
     let prefix_text = match prefix {
         Some(prefix) => {
-            let text = capitalize_first(describe_effect(prefix).trim().trim_end_matches('.'));
-            // "you choose creature or land" (Winding Way): the card-type
-            // choice renders with its explicit chooser.
-            let text = text
-                .strip_prefix("You choose ")
-                .map(|rest| format!("Choose {rest}"))
-                .unwrap_or(text);
-            if !text.starts_with("Choose ") || text.contains(". ") {
+            // "Choose creature or land" (Winding Way): your own choice of
+            // a characteristic leads the reveal as an instruction.
+            let prefix_leaf = structural_unwrap_render_wrappers(prefix);
+            if prefix_leaf.downcast_ref::<crate::effects::ChooseCardTypeEffect>().is_none()
+                && prefix_leaf.downcast_ref::<crate::effects::ChooseCardNameEffect>().is_none()
+            {
                 return None;
             }
+            let choice = describe_effect_clause(prefix, PredicateVerb::Plain, |actor| {
+                clause_actor_is(actor, &PlayerFilter::You)
+            })
+            .ok()?;
+            let text = capitalize_first(choice.predicate.trim().trim_end_matches('.'));
             format!("{text}. ")
         }
         None => String::new(),
@@ -13111,11 +12694,6 @@ fn describe_reveal_top_partition_hand_rest_graveyard(effects: &[Effect]) -> Opti
         ));
     }
     let body = capitalize_first(describe_effect(for_each_effect).trim().trim_end_matches('.'));
-    if !body.starts_with("Put all ")
-        || !body.ends_with(" revealed this way into your hand and the rest into your graveyard")
-    {
-        return None;
-    }
     Some(format!("{prefix_text}{reveal_text}. {body}"))
 }
 
@@ -13258,9 +12836,6 @@ fn describe_explicit_declared_target_delayed_watch(effects: &[Effect]) -> Option
     }
     if schedule.leading_duration_surface {
         let (head, tail) = rendered.split_once("whenever this source ")?;
-        if tail.contains("this source") {
-            return None;
-        }
         return Some(format!("{head}whenever {subject} {tail}"));
     }
     // "Whenever target creature deals damage this turn, you gain that much
@@ -13274,7 +12849,7 @@ fn describe_explicit_declared_target_delayed_watch(effects: &[Effect]) -> Option
         let Some(tail) = rendered.strip_prefix(&format!("Whenever {watched} ")) else {
             continue;
         };
-        if tail.contains(watched) || !tail.contains(" this turn") {
+        if tail.contains(watched) {
             return None;
         }
         return Some(format!("Whenever {subject} {tail}"));
@@ -13329,7 +12904,7 @@ fn describe_destroy_then_controller_consult_battlefield_rest_bottom(
     }
     let destroy = describe_effect(destroy_effect);
     let destroy = destroy.trim().trim_end_matches('.');
-    if destroy.is_empty() || destroy.contains(". ") || !destroy.starts_with("Destroy ") {
+    if destroy.is_empty() {
         return None;
     }
     let order = match remainder.order {
@@ -13529,20 +13104,15 @@ fn describe_single_search_and_cast_found(effects: &[Effect]) -> Option<String> {
     {
         return None;
     }
-    let searched = describe_effect(search_effect);
+    // Your search, as the instruction the cast continues.
+    let searched = describe_effect_clause(search_effect, PredicateVerb::Plain, |actor| {
+        clause_actor_is(actor, &PlayerFilter::You)
+    })
+    .map_or_else(|whole| whole, |clause| capitalize_first(&clause.predicate));
     let cast_text = describe_effect(cast_effect);
     let searched = searched.trim().trim_end_matches('.');
-    let searched = searched
-        .strip_prefix("You search ")
-        .or_else(|| searched.strip_prefix("you search "))
-        .map(|tail| format!("Search {tail}"))
-        .unwrap_or_else(|| searched.to_string());
     let cast_text = cast_text.trim().trim_end_matches('.');
-    if !searched.starts_with("Search ")
-        || searched.contains(". ")
-        || cast_text.is_empty()
-        || cast_text.contains(". ")
-    {
+    if cast_text.is_empty() {
         return None;
     }
     let head = format!("{searched} and {}", lowercase_first(cast_text));
@@ -13569,9 +13139,8 @@ fn describe_single_search_and_cast_found(effects: &[Effect]) -> Option<String> {
     let rest_text = rest_text.trim().trim_end_matches('.');
     let rest_text = rest_text
         .strip_prefix("Then ")
-        .or_else(|| rest_text.strip_prefix("then "))
         .unwrap_or(rest_text);
-    (!rest_text.is_empty() && !rest_text.contains(". "))
+    (!rest_text.is_empty())
         .then(|| format!("{head}. Then {}", lowercase_first(rest_text)))
 }
 
@@ -13598,15 +13167,7 @@ fn describe_chosen_target_declaration_list(effects: &[Effect]) -> Option<String>
         {
             return None;
         }
-        let text = describe_effect(effect);
-        let text = text.trim().trim_end_matches('.');
-        let rest = text
-            .strip_prefix("Choose ")
-            .or_else(|| text.strip_prefix("choose "))?;
-        if rest.is_empty() || rest.contains(". ") {
-            return None;
-        }
-        parts.push(rest.to_string());
+        parts.push(describe_choose_spec(&target_only.target));
     }
     Some(format!("Choose {}", join_with_and(&parts)))
 }
@@ -13660,20 +13221,27 @@ fn describe_hand_card_or_chosen_object_exile(effects: &[Effect]) -> Option<Strin
         .explicit_card_type_noun()
         .map(|card_type| card_type.name().to_ascii_lowercase())
         .unwrap_or_else(|| "object".to_string());
-    let exile_text = describe_effect(exile_effect);
-    let exile_text = exile_text.trim().trim_end_matches('.');
+    // How long the exile lasts, apart from the exiled object.
     let duration = if tail {
-        let rest = exile_text.strip_prefix("Exile it ")?;
-        format!(" {rest}")
+        let leaf = structural_unwrap_render_wrappers(exile_effect)
+            .downcast_ref::<crate::effects::ExileUntilEffect>()?;
+        if leaf.face_down {
+            return None;
+        }
+        let shape = render_clause_shape(
+            leaf as *const crate::effects::ExileUntilEffect as usize,
+            PredicateVerb::Stated,
+            |_| false,
+            &[ClauseTail::Duration],
+            None,
+            || describe_effect(exile_effect),
+        );
+        shape.tail(ClauseTail::Duration)?.trim_end_matches('.').to_string()
     } else {
         String::new()
     };
     let card_text = card_text.trim();
-    let card_text = if card_text.starts_with("a ") || card_text.starts_with("an ") {
-        card_text.to_string()
-    } else {
-        with_indefinite_article(card_text)
-    };
+    let card_text = with_indefinite_article(card_text);
     Some(format!(
         "Exile {card_text} from {owner_text} hand or the chosen {noun}{duration}"
     ))
@@ -13732,19 +13300,15 @@ fn describe_search_then_source_still_present_disposition(effects: &[Effect]) -> 
     {
         return None;
     }
-    let searched = describe_effect(search_effect);
+    // Your search, as the instruction the placement continues.
+    let searched = describe_effect_clause(search_effect, PredicateVerb::Plain, |actor| {
+        clause_actor_is(actor, &PlayerFilter::You)
+    })
+    .map_or_else(|whole| whole, |clause| capitalize_first(&clause.predicate));
     let searched = searched.trim().trim_end_matches('.');
-    let searched = searched
-        .strip_prefix("You search ")
-        .or_else(|| searched.strip_prefix("you search "))
-        .map(|tail| format!("Search {tail}"))
-        .unwrap_or_else(|| searched.to_string());
-    if !searched.starts_with("Search ") || searched.contains(". ") {
-        return None;
-    }
     let placed = describe_effect_list(&conditional.if_true);
     let placed = placed.trim().trim_end_matches('.');
-    if placed.is_empty() || placed.contains(". ") {
+    if placed.is_empty() {
         return None;
     }
     let mut noun_filter = search.filter.clone();
@@ -13753,7 +13317,7 @@ fn describe_search_then_source_still_present_disposition(effects: &[Effect]) -> 
     noun_filter.could_enchant_object = None;
     noun_filter.union_surface = Default::default();
     let noun = strip_leading_article(&noun_filter.description()).trim().to_string();
-    let noun = if noun.ends_with(" card") || noun == "card" {
+    let noun = if noun == "card" {
         noun
     } else {
         format!("{noun} card")
@@ -14027,13 +13591,6 @@ pub(crate) fn describe_pre_clause_structural_effect_list(effects: &[Effect]) -> 
         return Some(compact);
     }
     if let [effect] = effects
-        && let Some(sequence) = effect.downcast_ref::<crate::effects::SequenceEffect>()
-        && sequence.surface == ironsmith_core::SequenceSurface::Coordinated
-        && let Some(compact) = describe_you_life_change_and_exile_top(&sequence.effects)
-    {
-        return Some(compact);
-    }
-    if let [effect] = effects
         && let Some(for_players) = effect.downcast_ref::<crate::effects::ForPlayersEffect>()
         && let Some(compact) = describe_for_players_coordinated_actions(for_players)
     {
@@ -14274,9 +13831,6 @@ pub(crate) fn describe_pre_clause_structural_effect_list(effects: &[Effect]) -> 
     if let Some(compact) = describe_shared_next_damage_prevention_for_objects_and_players(effects) {
         return Some(compact);
     }
-    if let Some(compact) = describe_same_source_damage_then_each_opponent(effects) {
-        return Some(compact);
-    }
 
     if let [producer, consumer] = effects
         && let Some(compact) =
@@ -14507,9 +14061,6 @@ pub(crate) fn describe_pre_clause_structural_effect_list(effects: &[Effect]) -> 
         return Some(compact);
     }
     if let Some(compact) = describe_reveal_top_choice_to_hand_rest_graveyard_structural(effects) {
-        return Some(compact);
-    }
-    if let Some(compact) = describe_become_aura_manifest_then_attach(&raw_effects) {
         return Some(compact);
     }
     if let [producer, for_each] = effects
@@ -14820,11 +14371,7 @@ fn describe_consult_characteristic_boost_then_all_revealed_bottom(
     }
 
     let consult_text = describe_effect(consult_effect);
-    let consult_text = if consult.player == PlayerFilter::You {
-        capitalize_first(consult_text.strip_prefix("you ").unwrap_or(&consult_text))
-    } else {
-        capitalize_first(&consult_text)
-    };
+    let consult_text = capitalize_first(&consult_text);
     let boost_text = capitalize_first(&describe_effect(boost_effect));
     let remainder_text = capitalize_first(&describe_effect(remainder_effect));
     Some(format!(
@@ -15001,7 +14548,7 @@ fn describe_consult_reflexive_damage_then_all_revealed_bottom(
     }
 
     let consult_text = describe_effect(consult_effect);
-    let consult_text = capitalize_first(consult_text.strip_prefix("you ").unwrap_or(&consult_text));
+    let consult_text = capitalize_first(&consult_text);
     let remainder_text = capitalize_first(&describe_effect(remainder_effect));
     let matched_reference = describe_search_selection_with_cards(&consult.filter.description());
     let triggered = "this deals damage equal to that card's mana value to any target";
@@ -15391,29 +14938,9 @@ pub(crate) fn describe_cross_segment_consult_bundle(effects: &[Effect]) -> Optio
             return Some(rendered);
         }
         if render_consult_reveal_put_hand_rest_graveyard(&visible).is_some() {
-            if consult.player == PlayerFilter::You {
-                let consult_text = describe_effect(visible[0])
-                    .trim()
-                    .trim_end_matches('.')
-                    .strip_prefix("You ")
-                    .map(capitalize_first)?;
-                return Some(format!(
-                    "{consult_text}. Put that card into your hand and all other cards revealed this way into your graveyard"
-                ));
-            }
             return render_consult_reveal_put_hand_rest_graveyard(&visible);
         }
         if render_consult_reveal_put_hand_rest_exile(&visible).is_some() {
-            if consult.player == PlayerFilter::You {
-                let consult_text = describe_effect(visible[0])
-                    .trim()
-                    .trim_end_matches('.')
-                    .strip_prefix("You ")
-                    .map(capitalize_first)?;
-                return Some(format!(
-                    "{consult_text}. Put that card into your hand and exile all other cards revealed this way"
-                ));
-            }
             return render_consult_reveal_put_hand_rest_exile(&visible);
         }
         if let Some(rendered) = describe_consult_reveal_put_battlefield_then_bottom(&visible) {
@@ -15560,10 +15087,6 @@ fn is_single_result_consult(consult: &crate::effects::ConsultTopOfLibraryEffect)
 fn imperative_consult_text(effect: &Effect) -> Option<String> {
     let rendered = describe_effect(effect);
     let rendered = rendered.trim().trim_end_matches('.');
-    let rendered = rendered
-        .strip_prefix("you ")
-        .or_else(|| rendered.strip_prefix("You "))
-        .unwrap_or(rendered);
     (!rendered.is_empty()).then(|| capitalize_first(rendered))
 }
 
@@ -15718,9 +15241,6 @@ fn describe_consult_conditional_destination_remainder(effects: &[&Effect]) -> Op
             .trim()
             .trim_end_matches('.'),
     );
-    if !conditional_text.starts_with("If ") || !conditional_text.contains(". Otherwise, ") {
-        return None;
-    }
     let order = consult_remainder_order_suffix(remainder.order);
     Some(format!(
         "{consult_text}. {conditional_text}. Put the rest on the bottom of your library{order}"
@@ -17168,10 +16688,7 @@ pub(in crate::compiled_text) fn describe_optional_looked_entry_with_counter_and_
                     return None;
                 }
                 let description = filter.description();
-                let condition = description
-                    .strip_prefix("permanent with ")
-                    .or_else(|| description.strip_prefix("card with "))?
-                    .to_string();
+                let condition = description.strip_prefix("permanent with ")?.to_string();
                 (phrase, Some(condition))
             }
             _ => return None,
@@ -18060,8 +17577,9 @@ fn describe_coordinated_counter_fanout(effects: &[Effect]) -> Option<String> {
         .trim()
         .trim_end_matches('.')
         .to_string();
-    let second = describe_effect(second_effect);
-    let second = second.trim().trim_end_matches('.').strip_prefix("Put ")?;
+    // The second placement shares the first's "put".
+    let second = describe_effect_object(second_effect)?;
+    let second = second.trim().trim_end_matches('.');
     Some(format!("{first} and {second}"))
 }
 
@@ -18364,10 +17882,6 @@ fn describe_own_hand_choice_exile_with_counters(effects: &[Effect]) -> Option<St
     bare_choice.filter.zone = None;
     bare_choice.filter.owner = None;
     let selection = describe_choose_selection(&bare_choice);
-    let selection = selection
-        .strip_suffix(" in your hand")
-        .unwrap_or(&selection)
-        .to_string();
     if origin != "your hand" {
         let counters_text = describe_effect(counter_effect);
         let counters_text = counters_text.trim().trim_end_matches('.');
@@ -18467,44 +17981,11 @@ pub(in crate::compiled_text) fn describe_consult_play_found_then_remainder_botto
         .collect::<Vec<_>>();
     if sentences
         .iter()
-        .any(|sentence| sentence.is_empty() || sentence.contains(". "))
+        .any(|sentence| sentence.is_empty())
     {
         return None;
     }
     Some(sentences.join(". "))
-}
-
-/// "They choose a creature they control, then you choose a creature you
-/// control. You may exile the chosen creatures." (Tunnel of Love): several
-/// single choices that accumulate into the shared chosen-object set make that
-/// set plural; an action on its members acts on every chosen creature.
-pub(in crate::compiled_text) fn pluralize_accumulated_chosen_set(
-    effects: &[Effect],
-    text: String,
-) -> String {
-    fn count_chosen(effects: &[Effect]) -> usize {
-        effects
-            .iter()
-            .map(|effect| {
-                let effect = structural_unwrap_render_wrappers(effect);
-                if let Some(sequence) = effect.downcast_ref::<crate::effects::SequenceEffect>() {
-                    return count_chosen(&sequence.effects);
-                }
-                effect
-                    .downcast_ref::<crate::effects::ChooseObjectsEffect>()
-                    .filter(|choose| {
-                        choose.tag.as_str() == ironsmith_core::CHOSEN_OBJECTS_TAG
-                            && choose.count.is_single()
-                            && !choose.replace_tagged_objects
-                    })
-                    .map_or(0, |_| 1)
-            })
-            .sum()
-    }
-    if count_chosen(effects) < 2 || !text.contains(" the chosen creature.") {
-        return text;
-    }
-    text.to_string()
 }
 
 /// "Other players can't play lands or cast spells from their graveyards this
@@ -18591,14 +18072,21 @@ fn describe_you_and_permanents_player_protection(effects: &[Effect]) -> Option<S
     if target_sources.controller.is_none() || damage_sources.controller != target_sources.controller {
         return None;
     }
-    structural_unwrap_render_wrappers(grant_effect)
+    let grant = structural_unwrap_render_wrappers(grant_effect)
         .downcast_ref::<crate::effects::ApplyContinuousEffect>()?;
-    let grant = describe_effect(grant_effect);
-    let grant = grant.trim().trim_end_matches('.');
-    let body = grant.strip_suffix(" until your next turn")?;
-    if !body.contains(" gain protection from ") || body.contains(". ") {
+    if grant.until != Until::YourNextTurn {
         return None;
     }
+    // The grant, apart from the duration the sentence opens with.
+    let shape = describe_effect_shape(
+        grant_effect,
+        PredicateVerb::Stated,
+        |_| false,
+        &[ClauseTail::Duration],
+        None,
+    );
+    shape.tail(ClauseTail::Duration)?;
+    let body = shape.text.trim().trim_end_matches('.');
     Some(format!("Until your next turn, you and {}", lowercase_first(body)))
 }
 
@@ -18654,9 +18142,6 @@ fn describe_you_and_target_each_gain_player_protection(effects: &[Effect]) -> Op
     let grant = describe_effect(grant_effect);
     let grant = grant.trim().trim_end_matches('.');
     let (subject, rest) = grant.split_once(" gains protection from ")?;
-    if subject.contains(". ") || rest.contains(". ") || !rest.ends_with(" until end of turn") {
-        return None;
-    }
     Some(format!(
         "You and {} each gain protection from {rest}",
         lowercase_first(subject)
@@ -18688,23 +18173,6 @@ fn describe_this_turn_and_next_turn_restrictions(effects: &[Effect]) -> Option<S
     let mut clauses: Vec<String> = Vec::new();
     let mut index = 0;
     while index < cants.len() {
-        if let (
-            crate::effect::Restriction::BeTargetedPlayerFrom(PlayerFilter::Any, player_sources),
-            Some(next),
-        ) = (&cants[index].restriction, cants.get(index + 1))
-            && let crate::effect::Restriction::BeTargetedFrom(objects, object_sources) =
-                &next.restriction
-            && object_sources == player_sources
-            && objects == &ObjectFilter::permanent()
-        {
-            let restricted = describe_restriction(&next.restriction);
-            let tail = restricted
-                .find(" can't")
-                .map(|at| restricted[at..].to_string())?;
-            clauses.push(format!("players and permanents{tail}"));
-            index += 2;
-            continue;
-        }
         clauses.push(lowercase_first(&describe_restriction(&cants[index].restriction)));
         index += 1;
     }
@@ -18724,9 +18192,7 @@ fn describe_this_turn_and_next_turn_restrictions(effects: &[Effect]) -> Option<S
 fn describe_leading_duration_wrapped_modifications(effects: &[Effect]) -> Option<String> {
     fn move_shared_end_of_turn_to_front(rendered: &str) -> Option<String> {
         let rendered = rendered.trim().trim_end_matches('.');
-        let body = rendered
-            .strip_suffix(" until end of turn")
-            .or_else(|| rendered.strip_suffix(". Until end of turn"))?;
+        let body = rendered.strip_suffix(" until end of turn")?;
         Some(format!("Until end of turn, {}", lowercase_first(body)))
     }
 
@@ -18754,8 +18220,8 @@ fn describe_leading_duration_wrapped_modifications(effects: &[Effect]) -> Option
         {
             return None;
         }
-        if let Some(rendered) = describe_shared_target_end_of_turn_modifications(inner) {
-            return move_shared_end_of_turn_to_front(&rendered);
+        if let Some(body) = describe_shared_target_end_of_turn_modification_body(inner) {
+            return Some(format!("Until end of turn, {}", lowercase_first(&body)));
         }
         // "Until end of turn, target creature with flying loses flying and
         // another target creature gains flying" (Phyrexian Splicer): each
@@ -19433,10 +18899,7 @@ fn describe_return_source_with_x_counters_and_draw(effects: &[Effect]) -> Option
     }
     let where_x = describe_where_x_basis(&entry.amount)?;
     let where_x = where_x
-        .strip_suffix(" on this creature")
-        .or_else(|| where_x.strip_suffix(" on this permanent"))
-        .or_else(|| where_x.strip_suffix(" on this source"))
-        .or_else(|| where_x.strip_suffix(" on this card"))
+        .strip_suffix(" on this source")
         .map(|head| format!("{head} on it"))
         .unwrap_or_else(|| where_x.clone());
     Some(format!(
@@ -19517,7 +18980,7 @@ fn describe_inline_attachment_target(effects: &[Effect]) -> Option<String> {
     }
     let tagged = first.downcast_ref::<crate::effects::TaggedEffect>()?;
     if !crate::cards::is_sentence_helper_tag(tagged.tag.as_str(), "attachment_target")
-        && !tagged.tag.as_str().starts_with("attachment_target_")
+        && !tagged.tag.kind().is_result_of(crate::tag::TagRole::AttachmentTarget)
     {
         return None;
     }
@@ -19660,7 +19123,7 @@ pub(crate) fn describe_players_do_the_same(prefix: &[Effect], loop_effect: &Effe
 fn describe_airbend_keyword_action(effects: &[Effect]) -> Option<String> {
     let (first, rest) = effects.split_first()?;
     let tagged = first.downcast_ref::<crate::effects::TaggedEffect>()?;
-    if !tagged.tag.as_str().starts_with("airbent") {
+    if !tagged.tag.kind().is_named(crate::tag::TagRole::Airbent) {
         return None;
     }
     let moved = tagged
@@ -19993,10 +19456,12 @@ fn describe_owned_exiled_and_lesser_mana_value_free_play(effects: &[Effect]) -> 
     let mut lesser_rest = lesser.clone();
     lesser_rest.mana_value = None;
     lesser_rest.union_surface = Default::default();
-    let lesser_value = format!("{:?}", lesser.mana_value);
     if lesser_rest != ObjectFilter::default()
-        || !lesser_value.contains("LessThanExpr")
-        || !lesser_value.contains("GreatestManaValue")
+        || !matches!(
+            &lesser.mana_value,
+            Some(crate::filter::Comparison::LessThanExpr(value))
+                if matches!(value.unhinted(), Value::GreatestManaValue(_))
+        )
     {
         return None;
     }
@@ -20048,10 +19513,7 @@ fn describe_count_parity_branch_pair(effects: &[Effect]) -> Option<String> {
         };
         let pump = describe_effect(pump);
         let pump = pump.trim_end_matches('.');
-        let pump = pump
-            .strip_suffix(" until end of turn")
-            .or_else(|| pump.strip_prefix("Until end of turn, "))
-            .or_else(|| pump.strip_prefix("until end of turn, "))?;
+        let pump = pump.strip_suffix(" until end of turn")?;
         let rule = describe_effect(rule);
         let rule = rule.trim_end_matches('.');
         let rule = rule
@@ -20062,9 +19524,6 @@ fn describe_count_parity_branch_pair(effects: &[Effect]) -> Option<String> {
                 let (head, tail) = rule.split_once(" this turn, ")?;
                 Some(format!("{head}, {tail}"))
             })?;
-        if pump.contains(". ") || rule.contains(". ") {
-            return None;
-        }
         Some(format!(
             "until end of turn, {} and {}",
             lowercase_first(pump),
@@ -20119,12 +19578,7 @@ fn describe_leading_duration_grant_then_unblockable(effects: &[Effect]) -> Optio
     }
     let rendered = describe_effect(grant_effect);
     let rendered = rendered.trim().trim_end_matches('.');
-    let mut lead = if rendered.starts_with("Until end of turn, ") {
-        rendered.to_string()
-    } else {
-        let body = rendered.strip_suffix(" until end of turn")?;
-        format!("Until end of turn, {}", lowercase_first(body))
-    };
+    let mut lead = rendered.to_string();
     // A granted quoted ability that the conjunction continues closes without
     // its sentence-final period ("... on it\" and it can't be blocked").
     if let Some(body) = lead.strip_suffix(".\"") {
@@ -20182,9 +19636,6 @@ fn describe_you_and_attacked_players_each_draw_discard(effects: &[Effect]) -> Op
     }
     let body = describe_effect(yours);
     let body = body.trim().trim_end_matches('.');
-    if body.contains(". ") {
-        return None;
-    }
     Some(format!("you and those players each {}", lowercase_first(body)))
 }
 
@@ -20246,7 +19697,7 @@ fn and_or_choice_put_selection(
         noun_filter.tagged_constraints.clear();
         let description = noun_filter.description();
         let noun = strip_indefinite_article(description.trim()).trim().to_string();
-        if noun.is_empty() || noun.contains(" this way") || !noun.ends_with("card") {
+        if noun.is_empty() || !choose.filter.zone.is_some_and(|zone| zone != Zone::Battlefield) {
             return None;
         }
         nouns.push(with_indefinite_article(&noun));
@@ -20327,9 +19778,6 @@ fn describe_shared_counter_on_two_targets(effects: &[Effect]) -> Option<String> 
     }
     let first_target = describe_choose_spec(&first.target);
     let second_target = describe_choose_spec(&second.target);
-    if !first_target.contains("target ") || !second_target.contains("target ") {
-        return None;
-    }
     Some(format!(
         "Put {} on each of {first_target} and {second_target}",
         describe_put_counter_phrase(&first.amount, first.counter_type)
@@ -20467,8 +19915,7 @@ pub(super) fn describe_extra_turn_bound_end_step(effects: &[Effect]) -> Option<S
     {
         return None;
     }
-    let delayed_text = describe_effect(delayed);
-    let rest = delayed_text.strip_prefix("At the beginning of the end step on your next turn, ")?;
+    let rest = lowercase_first(&describe_effect_list(&schedule.effects));
     let tail = format!(
         "Take an extra turn after this one. At the beginning of that turn's end step, {}",
         rest.trim().trim_end_matches('.')
@@ -20511,7 +19958,7 @@ fn describe_coordinated_restriction_list(effects: &[Effect]) -> Option<String> {
     for effect in effects {
         let rendered = describe_effect(effect);
         let rendered = rendered.trim().trim_end_matches('.');
-        if rendered.is_empty() || rendered.contains(". ") || rendered.contains(", ") {
+        if rendered.is_empty() || rendered.contains(", ") {
             return None;
         }
         parts.push(lowercase_first(rendered));
@@ -21093,19 +20540,26 @@ fn describe_effect_list_body_inner(effects: &[Effect]) -> String {
         && !first_move.target.is_target()
         && !second_move.target.is_target()
     {
-        let first_text = describe_effect(first);
-        let second_text = describe_effect(second);
-        let split = |text: &str| {
-            let text = text.trim_end_matches('.');
-            let rest = text.strip_prefix("Return ").or_else(|| text.strip_prefix("return "))?;
-            let idx = rest.find(" to ")?;
-            Some((rest[..idx].to_string(), rest[idx..].to_string()))
+        // What each move returns, apart from the battlefield entry the
+        // two share; the first keeps the verb.
+        let split = |effect: &Effect, verb: PredicateVerb| {
+            let shape = describe_effect_shape(
+                effect,
+                verb,
+                |actor| clause_actor_is(actor, &PlayerFilter::You),
+                &[ClauseTail::Destination, ClauseTail::WhereX],
+                None,
+            );
+            let destination = shape.tail(ClauseTail::Destination)?.to_string();
+            (shape.subject.is_some() && shape.tail(ClauseTail::WhereX).is_none_or(str::is_empty))
+                .then(|| (shape.text.trim().trim_end_matches('.').to_string(), destination))
         };
-        if let (Some((first_object, tail)), Some((second_object, second_tail))) =
-            (split(&first_text), split(&second_text))
+        if first_move.verb_surface == second_move.verb_surface
+            && let (Some((first_clause, tail)), Some((second_object, second_tail))) =
+                (split(first, PredicateVerb::Plain), split(second, PredicateVerb::Omitted))
             && tail == second_tail
         {
-            return format!("Return {first_object} and {second_object}{tail}");
+            return capitalize_first(&format!("{first_clause} and {second_object}{tail}"));
         }
     }
     // "return it to the battlefield flipped" (Homura, Human Ascendant): the
@@ -21126,33 +20580,6 @@ fn describe_effect_list_body_inner(effects: &[Effect]) -> String {
         let trimmed = rendered.trim_end().trim_end_matches('.');
         if let Some(head) = trimmed.strip_suffix(" from graveyard to the battlefield") {
             return format!("{head} to the battlefield flipped");
-        }
-        if trimmed.ends_with(" to the battlefield") {
-            return format!("{trimmed} flipped");
-        }
-    }
-    // "There's an additional combat phase after this phase. At the beginning
-    // of that combat, ..." (Moraug, Fury of Akoum): the one-shot delayed
-    // beginning-of-combat trigger created with the added combat names it.
-    if let [phases, delayed] = effects
-        && phases
-            .downcast_ref::<crate::effects::AdditionalPhasesEffect>()
-            .is_some_and(|phases| {
-                phases.phases.first() == Some(&crate::effects::AdditionalPhase::Combat)
-            })
-        && delayed
-            .downcast_ref::<crate::effects::ScheduleDelayedTriggerEffect>()
-            .is_some_and(|delayed| delayed.one_shot)
-    {
-        let phases_text = describe_effect(phases);
-        let delayed_text = describe_effect(delayed);
-        if let Some(rest) =
-            delayed_text.strip_prefix("At the beginning of the next combat phase this turn, ")
-        {
-            return format!(
-                "{}. At the beginning of that combat, {rest}",
-                phases_text.trim().trim_end_matches('.')
-            );
         }
     }
     if let Some(text) = describe_extra_turn_bound_end_step(effects) {
@@ -21244,7 +20671,7 @@ fn describe_effect_list_body_inner(effects: &[Effect]) -> String {
     {
         let color_text = describe_effect(choose_color);
         let color_text = color_text.trim().trim_end_matches('.');
-        if !color_text.is_empty() && !color_text.contains(". ") {
+        if !color_text.is_empty() {
             return format!("{}. {text}", capitalize_first(color_text));
         }
     }
@@ -21333,21 +20760,6 @@ fn describe_effect_list_body_inner(effects: &[Effect]) -> String {
     if let Some(text) = describe_target_player_puts_revealed_rest_on_bottom(effects) {
         return text;
     }
-    // "Choose a number greater than 0 and a color." (Scrying Glass)
-    if let [number_effect, color_effect] = effects
-        && let Some(number) = structural_unwrap_render_wrappers(number_effect)
-            .downcast_ref::<crate::effects::ChooseNumberEffect>()
-        && number.chooser == PlayerFilter::You
-        && structural_unwrap_render_wrappers(color_effect)
-            .downcast_ref::<crate::effects::ChooseColorEffect>()
-            .is_some_and(|color| color.chooser == PlayerFilter::You)
-    {
-        let rendered = describe_effect(number_effect);
-        let rendered = rendered.trim().trim_end_matches('.');
-        if rendered.to_ascii_lowercase().starts_with("choose a number") {
-            return format!("{} and a color", capitalize_first(rendered));
-        }
-    }
     if let Some(text) = describe_each_player_reveals_chosen_lowest_creature_enters(effects) {
         return text;
     }
@@ -21383,11 +20795,6 @@ fn describe_effect_list_body_inner(effects: &[Effect]) -> String {
         return text;
     }
     if let Some(text) = describe_least_count_equalization(effects) {
-        return text;
-    }
-    if let [original, copy] = effects
-        && let Some(text) = describe_original_and_copy_shared_grant(original, copy)
-    {
         return text;
     }
     if let Some(text) = describe_coordinated_where_x_chosen_number_damage(effects) {
@@ -21443,7 +20850,7 @@ fn describe_effect_list_body_inner(effects: &[Effect]) -> String {
     let text = refer_to_manifested_arrivals(effects, text);
     let text = name_plural_equipment_attach_reflexive(effects, text);
     let text = refer_to_unplayed_exiled_cards(effects, text);
-    pluralize_accumulated_chosen_set(effects, text)
+    text
 }
 
 /// "You may put a creature card from your hand onto the battlefield. If its
@@ -21481,9 +20888,6 @@ pub(crate) fn describe_may_put_then_x_cost_entry_counters(effects: &[Effect]) ->
         return None;
     }
     let may_text = capitalize_first(describe_effect(may_effect).trim().trim_end_matches('.'));
-    if !may_text.starts_with("You may put ") || may_text.contains(". ") {
-        return None;
-    }
     if matches!(register.count.unhinted(), Value::Fixed(_)) {
         return None;
     }
@@ -21692,11 +21096,6 @@ fn describe_repeated_paid_look_cycle_then_shuffle_top(effects: &[Effect]) -> Opt
     }
     let body = describe_effect_list(&repeat.effects);
     let body = body.trim().trim_end_matches('.');
-    if !(body.starts_with("You may pay ") || body.starts_with("you may pay "))
-        || !body.contains(", then look at the top ")
-    {
-        return None;
-    }
     let look = describe_effect(look_effect);
     let look = look.trim().trim_end_matches('.');
     Some(format!(
@@ -21792,17 +21191,13 @@ fn describe_look_optional_reveal_conditional_dispositions(effects: &[Effect]) ->
         }
         let rendered = describe_effect(effect);
         let rendered = rendered.trim().trim_end_matches('.');
-        let rendered = rendered.strip_prefix("Then ").unwrap_or(rendered);
-        if !rendered.starts_with("If ") && !rendered.starts_with("if ") {
-            return None;
-        }
         sentences.push(capitalize_first(rendered));
     }
     let mut display = choose.filter.clone();
     display.zone = None;
     display.tagged_constraints.clear();
     let mut noun = display.description();
-    if !noun.contains("card") {
+    if !choose.filter.zone.is_some_and(|zone| zone != Zone::Battlefield) {
         noun.push_str(" card");
     }
     let look_text = describe_effect(look_effect);
@@ -22143,9 +21538,6 @@ fn describe_target_permanent_damage_multiplier(effects: &[Effect]) -> Option<Str
     } else {
         strip_leading_article(&target_filter.description()).to_string()
     };
-    if target_text.contains(" or ") && target_text != "permanent" {
-        return None;
-    }
     let damage = if register.combat_only {
         "combat damage"
     } else if register.noncombat_only {
@@ -22191,11 +21583,7 @@ fn last_damage_source_controller_reference(effects: &[Effect]) -> Option<(Choose
         return None;
     }
     let description = filter.description();
-    let description = description
-        .trim()
-        .trim_end_matches(" on the stack")
-        .trim_start_matches("a ")
-        .trim_start_matches("an ");
+    let description = description.trim();
     if description.is_empty() {
         return None;
     }
@@ -22235,16 +21623,13 @@ fn describe_paired_trailing_if_restrictions(effects: &[Effect]) -> Option<String
         };
         structural_unwrap_render_wrappers(restriction)
             .downcast_ref::<crate::effects::CantEffect>()?;
+        if !condition_reads_mana_spent_to_cast(&conditional.condition) {
+            return None;
+        }
         let condition = describe_condition(&conditional.condition);
         let condition = condition.trim().trim_end_matches('.');
-        if !condition.contains(" was spent to cast ") {
-            return None;
-        }
         let body = describe_effect(restriction);
         let body = body.trim().trim_end_matches('.').to_string();
-        if body.contains(". ") {
-            return None;
-        }
         let at = body.find(" can't ")?;
         parts.push((
             body[..at].to_string(),
@@ -22266,43 +21651,20 @@ fn describe_paired_trailing_if_restrictions(effects: &[Effect]) -> Option<String
     ))
 }
 
-/// "If you do, those spells gain wither" (Spinerock Tyrant): one grant to the
-/// copied spell and the same grant to its copy, authored as a single plural
-/// "those spells" subject.
-fn describe_original_and_copy_shared_grant(original: &Effect, copy: &Effect) -> Option<String> {
-    let first = original.downcast_ref::<crate::effects::ApplyContinuousEffect>()?;
-    let second = copy.downcast_ref::<crate::effects::ApplyContinuousEffect>()?;
-    if first.set_quantifier_surface != Some(ironsmith_core::SetQuantifierSurface::Those)
-        || second.set_quantifier_surface.is_some()
-        || first.until != second.until
-        || first.condition.is_some()
-        || second.condition.is_some()
-    {
-        return None;
+/// Whether `condition` asks what mana was spent to cast a spell.
+fn condition_reads_mana_spent_to_cast(condition: &Condition) -> bool {
+    match condition {
+        Condition::Not(inner) => condition_reads_mana_spent_to_cast(inner),
+        Condition::ManaSpentToCastThisSpellAtLeast { .. }
+        | Condition::TargetSpellManaSpentToCastAtLeast { .. }
+        | Condition::TriggeringSpellManaSpentToCastAtLeast { .. }
+        | Condition::ColoredManaSpentToCastThisSpellAtLeast(_)
+        | Condition::TriggeringSpellColoredManaSpentToCastAtLeast(_)
+        | Condition::SnowManaOfAnySpellColorSpentToCastThisSpell
+        | Condition::TriggeringSpellSnowManaOfAnySpellColorSpentToCast
+        | Condition::SameColorManaSpentToCastThisSpellAtLeast(_) => true,
+        _ => false,
     }
-    let (Some(ChooseSpec::Tagged(first_tag)), Some(ChooseSpec::Tagged(second_tag))) = (
-        first.target_spec.as_ref().map(ChooseSpec::unhinted),
-        second.target_spec.as_ref().map(ChooseSpec::unhinted),
-    ) else {
-        return None;
-    };
-    if first_tag.as_str() != "triggering" || second_tag.as_str() != "__copied_stack_object__" {
-        return None;
-    }
-    let first_text = describe_effect(original);
-    let second_text = describe_effect(copy);
-    let first_tail = first_text
-        .strip_prefix("It gains ")
-        .or_else(|| first_text.strip_prefix("it gains "))?
-        .trim_end_matches('.');
-    let second_tail = second_text
-        .strip_prefix("The copy gains ")
-        .or_else(|| second_text.strip_prefix("the copy gains "))?
-        .trim_end_matches('.');
-    if first_tail != second_tail || first_tail.is_empty() {
-        return None;
-    }
-    Some(format!("Those spells gain {first_tail}"))
 }
 
 /// Effect-list shapes whose authored sentence spans several executable
@@ -22695,9 +22057,6 @@ fn describe_ordered_each_player_choice_then_destroy_chosen(effects: &[Effect]) -
     // renderer keeps "Starting with you".
     let choice = describe_effect(loop_effect);
     let choice = choice.trim().trim_end_matches('.');
-    if !choice.starts_with("Starting with you, each player ") {
-        return None;
-    }
     Some(format!("{choice}. Destroy each {noun} chosen this way"))
 }
 
@@ -22790,7 +22149,7 @@ pub(crate) fn describe_per_opponent_tap_goad_watch_sentences(
         .map(|effect| {
             let text = describe_effect(effect);
             let text = text.trim().trim_end_matches('.').to_string();
-            (!text.is_empty() && !text.contains(". ")).then(|| capitalize_first(&text))
+            (!text.is_empty()).then(|| capitalize_first(&text))
         })
         .collect::<Option<Vec<_>>>()?;
     Some(sentences.join(". "))
@@ -22826,9 +22185,6 @@ pub(crate) fn describe_exile_power_draw_then_delayed_sentences(
             (!text.is_empty()).then(|| capitalize_first(&text))
         })
         .collect::<Option<Vec<_>>>()?;
-    if sentences[0].contains(". ") || sentences[1].contains(". ") {
-        return None;
-    }
     Some(sentences.join(". "))
 }
 
@@ -22860,13 +22216,9 @@ pub(crate) fn describe_plural_return_reexile_delayed_return(effects: &[Effect]) 
         (describe_effect(return_effect), describe_effect(schedule_effect))
     });
     let return_text = return_text.trim().trim_end_matches('.');
-    if !return_text.starts_with("Return those cards ") || return_text.contains(". ") {
-        return None;
-    }
     let delayed_text = delayed_text.trim().trim_end_matches('.');
     let delayed_rest = delayed_text
-        .strip_prefix("At the beginning of the next end step, ")
-        .filter(|rest| rest.starts_with("return those cards ") && !rest.contains(". "))?;
+        .strip_prefix("At the beginning of the next end step, ")?;
     Some(format!(
         "{return_text}, then exile them again. {} at the beginning of the next end step",
         capitalize_first(&delayed_rest)
@@ -22926,7 +22278,7 @@ pub(crate) fn describe_compound_subject_goad_sentence(effects: &[Effect]) -> Opt
     }
     let lead = describe_effect(&effects[0]);
     let lead = lead.trim().trim_end_matches('.');
-    if lead.is_empty() || lead.contains(". ") {
+    if lead.is_empty() {
         return None;
     }
     Some(format!("{}. {sentence}", capitalize_first(lead)))
@@ -23011,12 +22363,8 @@ fn describe_conditional_protection_series(effects: &[Effect]) -> Option<String> 
         let quality = display
             .trim()
             .trim_end_matches('.')
-            .strip_prefix("Protection ")
-            .or_else(|| display.trim().strip_prefix("protection "))?
+            .strip_prefix("Protection ")?
             .to_string();
-        if !quality.starts_with("from ") {
-            return None;
-        }
         clauses.push(format!(
             "{quality} if {}",
             describe_condition(&conditional.condition)
@@ -23336,23 +22684,15 @@ fn describe_declared_comma_then_series_via_effect(effects: &[Effect]) -> Option<
     let part = |effect: &Effect| -> Option<String> {
         let text = describe_effect(effect);
         let text = text.trim().trim_end_matches('.').to_string();
-        (!text.is_empty() && !text.contains(". ") && !text.contains(", then "))
-            .then_some(text)
+        (!text.is_empty()).then_some(text)
     };
     if gain_damage_draw {
         // "Target player gains 5 life, Inspired Ultimatum deals 5 damage to
         // any target, then you draw five cards."
         let gain = part(second)?;
-        let gain = gain
-            .strip_prefix("That player ")
-            .map(|rest| format!("Target player {rest}"))
-            .unwrap_or(gain);
         let damage = part(third)?;
         let draw = part(fourth)?;
-        let draw = draw
-            .strip_prefix("Draw ")
-            .map(|rest| format!("you draw {rest}"))
-            .unwrap_or_else(|| lowercase_first(&draw));
+        let draw = lowercase_first(&draw);
         return Some(format!(
             "{gain}, {}, then {draw}",
             lowercase_first(&damage)
@@ -23377,11 +22717,19 @@ fn describe_declared_comma_then_series_via_effect(effects: &[Effect]) -> Option<
         PlayerFilter::Any => "target player",
         _ => return None,
     };
-    let first = part(second)?;
-    let first = first
-        .strip_prefix("Destroy ")
-        .map(|rest| format!("You destroy {rest}"))
-        .unwrap_or(first);
+    // Your own destruction states its "you" beside the other destroyer.
+    let first = match describe_effect_clause(second, PredicateVerb::Plain, |actor| {
+        clause_actor_is(actor, &PlayerFilter::You)
+    }) {
+        Ok(clause) => {
+            let predicate = clause.predicate.trim().trim_end_matches('.');
+            (!predicate.is_empty()).then(|| format!("You {predicate}"))?
+        }
+        Err(text) => {
+            let text = text.trim().trim_end_matches('.').to_string();
+            (!text.is_empty()).then_some(text)?
+        }
+    };
     let chosen = part(third)?;
     let chosen = lowercase_first(&chosen);
     let chosen_rest = chosen
@@ -23404,7 +22752,7 @@ pub(crate) fn describe_moved_creature_two_characteristic_settings(
         return None;
     };
     let moved = move_effect.downcast_ref::<crate::effects::TaggedEffect>()?;
-    if !moved.tag.as_str().starts_with("moved_") {
+    if !moved.tag.kind().is_result_of(crate::tag::TagRole::Moved) {
         return None;
     }
     let move_to_zone = moved
@@ -23432,9 +22780,7 @@ pub(crate) fn describe_moved_creature_two_characteristic_settings(
         }
         let text = describe_effect(effect);
         let text = text.trim().trim_end_matches('.');
-        let rest = text
-            .strip_prefix("It's ")
-            .or_else(|| text.strip_prefix("it's "))?;
+        let rest = text.strip_prefix("it's ")?;
         if rest.contains(['.', ',']) {
             return None;
         }
@@ -23443,9 +22789,6 @@ pub(crate) fn describe_moved_creature_two_characteristic_settings(
     let second = &settings[1];
     let move_text = describe_effect(move_effect);
     let move_text = move_text.trim().trim_end_matches('.');
-    if move_text.contains(". ") {
-        return None;
-    }
     Some(format!(
         "{}. That creature is {} and is {second}",
         capitalize_first(move_text),
@@ -23506,7 +22849,7 @@ pub(crate) fn describe_shared_draw_reflexive_damage(effects: &[Effect]) -> Optio
     }
     let damage_text = describe_effect_list(&reflexive.effects);
     let damage_text = damage_text.trim().trim_end_matches('.');
-    if damage_text.is_empty() || damage_text.contains(". ") {
+    if damage_text.is_empty() {
         return None;
     }
     let suffix = if damage_text.ends_with("target opponent chosen at random") {
@@ -23516,11 +22859,7 @@ pub(crate) fn describe_shared_draw_reflexive_damage(effects: &[Effect]) -> Optio
     };
     Some(format!(
         "Draw a card, then each other player may draw a card. Whenever a card is drawn this way, {}{suffix}",
-        if damage_text.starts_with("This ") {
-            lowercase_first(damage_text)
-        } else {
-            damage_text.to_string()
-        }
+        damage_text
     ))
 }
 
@@ -23565,9 +22904,6 @@ pub(crate) fn describe_paid_mana_prevents_following_damage(effects: &[Effect]) -
     let damage_text = describe_effect(damage_effect);
     let may_text = may_text.trim().trim_end_matches('.');
     let damage_text = damage_text.trim().trim_end_matches('.');
-    if may_text.contains(". ") || damage_text.contains(". ") || !may_text.contains(" pay ") {
-        return None;
-    }
     let payer = describe_choose_spec(&pay.player);
     Some(format!(
         "{}. {}. Prevent X of that damage, where X is the amount of mana {payer} paid this way",
@@ -23613,9 +22949,6 @@ fn describe_coordinated_where_x_chosen_number_damage(effects: &[Effect]) -> Opti
     cloned.effects[0] = Effect::new(plain).tag(tagged.tag.clone());
     let rendered = describe_effect_list(&[Effect::new(cloned)]);
     let rendered = rendered.trim().trim_end_matches('.');
-    if rendered.contains("where X is") {
-        return None;
-    }
     Some(format!("{rendered}, where X is the chosen number"))
 }
 
@@ -23647,9 +22980,7 @@ pub(in crate::compiled_text) fn describe_next_opponent_first_each_player_loop(ef
     let mut combined = vec![Effect::new(each_player)];
     combined.extend(rest.iter().cloned());
     let rendered = describe_effect_list(&combined);
-    let body = rendered
-        .strip_prefix("For each player, that player ")
-        .or_else(|| rendered.strip_prefix("Each player "))?;
+    let body = rendered.strip_prefix("Each player ")?;
     Some(format!(
         "Starting with the next opponent in turn order, each player {body}"
     ))
@@ -23841,17 +23172,18 @@ fn describe_single_target_spell_retarget(effects: &[Effect]) -> Option<String> {
     else {
         return None;
     };
-    let describe = |filter: &ObjectFilter| -> Option<&'static str> {
+    // The current target as it reads after "is", and the new one as it
+    // reads after "another".
+    let describe = |filter: &ObjectFilter| -> Option<(&'static str, &'static str)> {
         if *filter == ObjectFilter::source() {
-            return Some("this creature");
+            return Some(("this creature", "this creature"));
         }
         let mut creature = ObjectFilter::creature();
         creature.zone = None;
-        (*filter == creature).then_some("a creature")
+        (*filter == creature).then_some(("a creature", "creature"))
     };
-    let old = describe(current)?;
-    let new = describe(new_target)?;
-    let new = new.strip_prefix("a ").unwrap_or(new);
+    let (old, _) = describe(current)?;
+    let (_, new) = describe(new_target)?;
     Some(format!(
         "If target spell has only one target and that target is {old}, change that spell's target to another {new}"
     ))
@@ -24215,6 +23547,52 @@ fn describe_space_sculptor_sector_effects(effects: &[Effect]) -> Option<String> 
 /// "..., where X is the mana value of a commander you own on the battlefield
 /// or in the command zone" (Stinging Study): lowering chooses the commander
 /// first, then the X-consuming actions read that choice's mana value.
+/// "Put a +1/+1 counter on target creature, two +1/+1 counters on another
+/// target creature, and three +1/+1 counters on a third target creature"
+/// (Incremental Growth, Incremental Blight): three counter placements of one
+/// kind on three different targets of one description share the verb, and
+/// the last of them is the third such target.
+fn describe_three_target_counter_placements(effects: &[Effect]) -> Option<String> {
+    if !ironsmith_core::semantic_audit::semantic_audit_active() {
+        return None;
+    }
+    let [first, second, third] = effects else {
+        return None;
+    };
+    fn placement(effect: &Effect) -> Option<&crate::effects::PutCountersEffect> {
+        let effect = effect
+            .downcast_ref::<crate::effects::TaggedEffect>()
+            .map_or(effect, |tagged| &tagged.effect);
+        effect.downcast_ref::<crate::effects::PutCountersEffect>().filter(|put| {
+            put.target.is_target()
+                && put.target.is_single()
+                && matches!(put.amount.unhinted(), Value::Fixed(_))
+        })
+    }
+    let (first, second, third) = (placement(first)?, placement(second)?, placement(third)?);
+    if first.counter_type != second.counter_type || first.counter_type != third.counter_type {
+        return None;
+    }
+    let (ChooseSpec::Object(one), ChooseSpec::Object(two), ChooseSpec::Object(three)) =
+        (first.target.base(), second.target.base(), third.target.base())
+    else {
+        return None;
+    };
+    let mut same_kind = two.clone();
+    same_kind.other = false;
+    if one.other || !two.other || two != three || &same_kind != one {
+        return None;
+    }
+    let first_target = describe_choose_spec(&first.target);
+    Some(format!(
+        "Put {} on {first_target}, {} on {}, and {} on a third {first_target}",
+        describe_put_counter_phrase(&first.amount, first.counter_type),
+        describe_put_counter_phrase(&second.amount, second.counter_type),
+        describe_choose_spec(&second.target),
+        describe_put_counter_phrase(&third.amount, third.counter_type),
+    ))
+}
+
 pub(super) fn describe_where_x_commander_mana_value_choice(effects: &[Effect]) -> Option<String> {
     if let [effect] = effects
         && let Some(sequence) = effect.downcast_ref::<crate::effects::SequenceEffect>()
@@ -24485,9 +23863,12 @@ fn describe_searched_four_card_partition(effects: &[Effect]) -> Option<String> {
         || rest_move.zone != Zone::Hand
         || shuffle.player != PlayerFilter::You || shuffle.target_spec.is_some()
     { return None; }
-    let search_text = describe_effect(search_effect);
+    // Your search, without its stated "you".
+    let search_text = describe_effect_clause(search_effect, PredicateVerb::Plain, |actor| {
+        clause_actor_is(actor, &PlayerFilter::You)
+    })
+    .map_or_else(|whole| whole, |clause| lowercase_first(&clause.predicate));
     let search_text = search_text.trim().trim_end_matches('.');
-    let search_text = search_text.strip_prefix("You ").unwrap_or(search_text);
     Some(format!(
         "{search_text} and reveal them. Put one of them onto the battlefield tapped under an opponent's control if {}. Put two of them onto the battlefield tapped under your control and the rest into your hand. Then shuffle",
         describe_condition(&conditional.condition)
@@ -24590,7 +23971,6 @@ fn describe_searched_pair_d20_partition(effects: &[Effect]) -> Option<String> {
     { return None; }
     let search_text = describe_effect(search_effect);
     let search_text = search_text.trim().trim_end_matches('.');
-    let search_text = search_text.strip_prefix("You ").unwrap_or(search_text);
     Some(format!(
         "{search_text} and reveal them, then roll a d20.\n9 or less | Put those cards into your hand, then shuffle.\n10—19 | Put one of those cards onto the battlefield tapped and the other into your hand, then shuffle.\n20+ | Put those cards onto the battlefield tapped, then shuffle"
     ))
@@ -24600,61 +23980,6 @@ fn shuffle_you(effect: &Effect) -> bool {
     structural_unwrap_render_wrappers(effect)
         .downcast_ref::<crate::effects::ShuffleLibraryEffect>()
         .is_some_and(|shuffle| shuffle.player == PlayerFilter::You && shuffle.target_spec.is_none())
-}
-
-/// Rejoin an outside-game selection with the exact selected-set shuffle.
-/// The selection count and filter supply the nouns; the shuffle must use the
-/// same captured tag and the explicitly named player's library.
-fn describe_selected_outside_cards_shuffle(effects: &[Effect]) -> Option<String> {
-    let [choice_effect, shuffle_effect] = effects else { return None; };
-    let choice = structural_unwrap_render_wrappers(choice_effect)
-        .downcast_ref::<crate::effects::ChooseObjectsEffect>()?;
-    let shuffle = structural_unwrap_render_wrappers(shuffle_effect)
-        .downcast_ref::<crate::effects::ShuffleObjectsIntoLibraryEffect>()?;
-    if choice.zone != Some(Zone::OutsideGame)
-        || choice.filter.zone != Some(Zone::OutsideGame)
-        || choice.filter.owner != Some(PlayerFilter::You) { return None; }
-    let mut expected = crate::effects::ChooseObjectsEffect::new(
-        choice.filter.clone(), choice.count.clone(), PlayerFilter::You, choice.tag.clone(),
-    ).in_zone(Zone::OutsideGame);
-    expected.reveal_is_presentation_only = choice.reveal_is_presentation_only;
-    if choice != &expected
-        || shuffle != &crate::effects::ShuffleObjectsIntoLibraryEffect::new(
-            ChooseSpec::Tagged(choice.tag.clone()), PlayerFilter::You,
-        ) { return None; }
-    let choice_text = describe_effect(choice_effect);
-    let objects = choice_text
-        .strip_prefix("Choose ")
-        .or_else(|| choice_text.strip_prefix("You choose "))?
-        .trim_end_matches('.');
-    let objects = objects
-        .strip_suffix(" from outside the game")
-        .or_else(|| objects.strip_suffix(" outside the game"))?;
-    Some(format!("Shuffle {objects} from outside the game into your library"))
-}
-
-#[cfg(test)]
-mod selected_outside_shuffle_tests {
-    use super::*;
-
-    #[test]
-    fn selected_outside_cards_keep_their_plural_count_and_destination() {
-        for count in ["four", "three"] {
-            let oracle = format!("Shuffle up to {count} cards you own from outside the game into your library.");
-            let definition = crate::compiler_test_support::CardDefinitionBuilder::new(
-                crate::ids::CardId::new(), "Outside Shuffle Probe")
-                .card_types(vec![CardType::Sorcery]).parse_text(&oracle).unwrap();
-            assert_eq!(crate::compiled_text::compiled_text_lines(&definition), vec![oracle]);
-            let effects = &definition.spell_effect.as_ref().unwrap().segments[0].default_effects;
-            assert!(describe_selected_outside_cards_shuffle(effects).is_some());
-            let mut changed = effects.clone();
-            let mut shuffle = structural_unwrap_render_wrappers(&changed[1])
-                .downcast_ref::<crate::effects::ShuffleObjectsIntoLibraryEffect>().unwrap().clone();
-            shuffle.target = ChooseSpec::Tagged("unrelated_cards".into());
-            changed[1] = Effect::new(shuffle);
-            assert!(describe_selected_outside_cards_shuffle(&changed).is_none());
-        }
-    }
 }
 
 /// "Copy each exiled card you own with a kick counter on it. You may cast
@@ -24716,7 +24041,7 @@ fn describe_copy_each_matching_then_may_cast_copies(effects: &[Effect]) -> Optio
         None
     };
     let noun = strip_indefinite_article(&filter.description()).to_string();
-    if noun.trim().is_empty() || noun.contains(" in ") {
+    if noun.trim().is_empty() {
         return None;
     }
     let mut subject = if let Some(source) = &source_linked {
@@ -24754,6 +24079,31 @@ fn describe_copy_each_matching_then_may_cast_copies(effects: &[Effect]) -> Optio
     Some(format!("Copy each {subject}. You may cast {number}the copies{cost}"))
 }
 
+/// The die a roll names: its authored noun, a spelled-out "six-sided die",
+/// or the short "d20".
+pub(crate) fn describe_rolled_die_noun(roll_die: &crate::effects::RollDieEffect) -> String {
+    let die_text = roll_die
+        .die_text
+        .clone()
+        .unwrap_or_else(|| format!("d{}", roll_die.sides));
+    if die_text == format!("{}-sided die", roll_die.sides) {
+        small_number_word(roll_die.sides)
+            .map(|number| format!("{number}-sided die"))
+            .unwrap_or(die_text)
+    } else {
+        die_text
+    }
+}
+
+/// Whether a roll names its die by its sides alone ("six-sided die",
+/// "d20"), with no authored wording of its own.
+fn rolled_die_is_plain(roll_die: &crate::effects::RollDieEffect) -> bool {
+    roll_die.die_text.as_ref().is_none_or(|die_text| {
+        *die_text == format!("{}-sided die", roll_die.sides)
+            || *die_text == format!("d{}", roll_die.sides)
+    })
+}
+
 fn describe_roll_plus_additional_per_mana(effects: &[Effect]) -> Option<String> {
     // "Roll a six-sided die plus an additional six-sided die for each mana
     // from Treasures spent to activate this ability" (Mr. House): one roll,
@@ -24769,16 +24119,15 @@ fn describe_roll_plus_additional_per_mana(effects: &[Effect]) -> Option<String> 
             reference,
         } = repeat.count.unhinted()
     {
-        let roll_text = describe_effect(first);
-        let roll_text = roll_text.trim().trim_end_matches('.');
-        let die = roll_text
-            .strip_prefix("Roll a ")
-            .or_else(|| roll_text.strip_prefix("roll a "));
-        // The die noun is a single "<N>-sided die" / "d<N>" phrase.
-        if let Some(die) = die
-            && (die.ends_with("-sided die") || !die.contains(' '))
-            && die.split(' ').count() <= 2
+        // Your roll of one plain die ("a six-sided die", "a d20") is the
+        // roll each additional die repeats.
+        if first_roll.player == PlayerFilter::You
+            && first_roll.result_modifier.is_none()
+            && rolled_die_is_plain(first_roll)
         {
+            let roll_text = describe_effect(first);
+            let roll_text = roll_text.trim().trim_end_matches('.');
+            let die = describe_rolled_die_noun(first_roll);
             let mut source = source_filter.description();
             if *include_source_noun {
                 source.push_str(" source");
@@ -25010,8 +24359,11 @@ fn describe_effect_list_inner(effects: &[Effect]) -> String {
             .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
         && move_to_zone.actor_surface
             == Some(PlayerFilter::AliasedTarget(Box::new(declared.clone())))
-        && let Some(rest) = describe_effect(move_effect).strip_prefix("That player ").map(str::to_string)
+        && let Ok(moved) = describe_effect_clause(move_effect, PredicateVerb::Stated, |actor| {
+            matches!(actor, ClauseActor::Player(PlayerFilter::AliasedTarget(_)))
+        })
     {
+        let rest = moved.predicate;
         let declared_possessive = describe_possessive_player_filter(&PlayerFilter::Target(
             Box::new(declared.clone()),
         ));
@@ -25108,14 +24460,15 @@ fn describe_effect_list_inner(effects: &[Effect]) -> String {
         && attached_constraint.tag == moved.tag
         && matches!(attach.target.base(), ChooseSpec::Tagged(tag) if *tag == choose.tag)
     {
-        let target_text = describe_effect(target);
-        let target_text = target_text.trim().trim_end_matches('.');
-        if let Some(object) = target_text
-            .strip_prefix("Choose ")
-            .or_else(|| target_text.strip_prefix("choose "))
-            && object.starts_with("target ")
+        if let Some(target_only) = tagged_target
+            .effect
+            .downcast_ref::<crate::effects::TargetOnlyEffect>()
+            && target_only.target.is_target()
         {
-            return format!("Attach {object} to another permanent with the same controller");
+            return format!(
+                "Attach {} to another permanent with the same controller",
+                describe_choose_spec(&target_only.target)
+            );
         }
     }
     if let Some(text) = describe_roll_plus_additional_per_mana(effects) {
@@ -25124,11 +24477,7 @@ fn describe_effect_list_inner(effects: &[Effect]) -> String {
     if let Some(text) = describe_copy_each_matching_then_may_cast_copies(effects) {
         return text;
     }
-    if let Some(text) = describe_selected_outside_cards_shuffle(effects) { return text; }
     if let Some(text) = describe_target_opponent_repeat_draw_exchange(effects) {
-        return text;
-    }
-    if let Some(text) = describe_repeated_life_payment_token_round(effects) {
         return text;
     }
     if let Some(text) = describe_poisoned_opponent_extra_token_copies(effects) {
@@ -25209,6 +24558,9 @@ fn describe_effect_list_inner(effects: &[Effect]) -> String {
         return text;
     }
     if let Some(text) = describe_secret_own_and_other_choice_then_destroy(effects) {
+        return text;
+    }
+    if let Some(text) = describe_three_target_counter_placements(effects) {
         return text;
     }
     if let Some(text) = describe_where_x_commander_mana_value_choice(effects) {
@@ -25564,9 +24916,6 @@ fn describe_effect_list_inner(effects: &[Effect]) -> String {
     if let Some(compact) = describe_put_counters_then_goad(&effect_refs) {
         return compact;
     }
-    if let Some(compact) = describe_target_watched_by_delayed_trigger(effects) {
-        return compact;
-    }
     if let Some(compact) = describe_target_must_be_blocked_same_tag(effects) {
         return compact;
     }
@@ -25671,9 +25020,6 @@ fn describe_effect_list_inner(effects: &[Effect]) -> String {
         return describe_effect(effect);
     }
     if let Some(compact) = describe_repeated_explore_pair(effects) {
-        return compact;
-    }
-    if let Some(compact) = describe_targeted_token_attachments(effects) {
         return compact;
     }
     if let Some(compact) = describe_each_player_reveal_matching_tapped_and_exile_rest(effects) {
@@ -25884,28 +25230,6 @@ fn describe_effect_list_inner(effects: &[Effect]) -> String {
     if let Some(compact) = describe_declared_target_joint_draw(effects) {
         return compact;
     }
-    if let [sequence_effect] = effects
-        && let Some(sequence) = structural_unwrap_render_wrappers(sequence_effect)
-            .downcast_ref::<crate::effects::SequenceEffect>()
-        && let Some((compact, consumed)) =
-            describe_repeated_targets_then_chosen_controller_partition(&sequence.effects)
-        && consumed == sequence.effects.len()
-    {
-        return compact;
-    }
-    if let Some((prefix, consumed)) =
-        describe_repeated_targets_then_chosen_controller_partition(effects)
-    {
-        if consumed == effects.len() {
-            return prefix;
-        }
-        let suffix = describe_effect_list(&effects[consumed..]);
-        return format!(
-            "{}. {}",
-            prefix.trim_end_matches('.'),
-            capitalize_first(suffix.trim_end_matches('.'))
-        );
-    }
     if let Some((prefix, consumed)) = describe_participant_choose_then_untap_chosen(effects)
         .or_else(|| describe_participant_choose_then_return_chosen(effects))
     {
@@ -25946,28 +25270,6 @@ fn describe_effect_list_inner(effects: &[Effect]) -> String {
         && consumed == sequence.effects.len()
     {
         return compact;
-    }
-    // "choose target player and any number of target attacking creatures
-    // their opponents control" (Portal Manipulator): two explicit target
-    // declarations of one sentence, the second qualified by the first.
-    if let [first, second] = effects
-        && let Some(first) = structural_unwrap_render_wrappers(first)
-            .downcast_ref::<crate::effects::TargetOnlyEffect>()
-        && let Some(second) = structural_unwrap_render_wrappers(second)
-            .downcast_ref::<crate::effects::TargetOnlyEffect>()
-        && first.explicit_declaration
-        && second.explicit_declaration
-        && first.chooser.is_none()
-        && second.chooser.is_none()
-        && matches!(first.target.unhinted(), ChooseSpec::Target(inner) if matches!(inner.as_ref(), ChooseSpec::Player(_)))
-    {
-        let second_text = describe_choose_spec(&second.target);
-        if second_text.contains("their opponents control") {
-            return format!(
-                "Choose {} and {second_text}",
-                describe_choose_spec(&first.target)
-            );
-        }
     }
     if let Some((prefix, consumed)) = describe_attributed_target_choice_pair(effects) {
         if consumed == effects.len() {
@@ -26140,9 +25442,6 @@ fn describe_effect_list_inner(effects: &[Effect]) -> String {
     if let Some(compact) = describe_look_hand_optional_exile_persistent_play_tax(effects) {
         return compact;
     }
-    if let Some(compact) = describe_target_exile_persistent_owner_play_tax(effects) {
-        return compact;
-    }
     if let Some(compact) = describe_hidden_exile_partition_with_persistent_permission(effects) {
         return compact;
     }
@@ -26256,11 +25555,6 @@ fn describe_effect_list_inner(effects: &[Effect]) -> String {
     if let Some(compact) = describe_tagged_target_then_conditional_action(effects) {
         return compact;
     }
-    if effects.len() == 3
-        && let Some(compact) = describe_same_source_damage_then_each_opponent(effects)
-    {
-        return compact;
-    }
     // "Put an artifact card revealed this way into your hand and the rest
     // into your graveyard" (Glint Raker): a single pick from the revealed set
     // goes to hand; every other revealed card goes to the graveyard.
@@ -26336,11 +25630,9 @@ fn describe_effect_list_inner(effects: &[Effect]) -> String {
         && reflexive.predicate
             == crate::effect::EffectPredicate::Value(crate::effect::Comparison::GreaterThan(0))
         && reflexive.intervening_if.is_none()
-        && let Some(ordinal) = describe_condition(&conditional.condition)
-            .strip_prefix("this is the ")
-            .and_then(|rest| rest.strip_suffix(" time this ability has resolved this turn"))
-            .map(str::to_string)
+        && let Condition::ThisAbilityResolvedThisTurnExactly(resolutions) = &conditional.condition
     {
+        let ordinal = ordinal_number_word(*resolutions);
         let body = describe_effect_list(&reflexive.effects);
         let body = body.trim().trim_end_matches('.');
         if !body.is_empty() {
@@ -26950,39 +26242,8 @@ fn describe_effect_list_inner(effects: &[Effect]) -> String {
             && reveal.tag == search.tag
         {
             let searched = describe_effect(filtered[idx]);
-            if !searched.trim().is_empty() && !searched.to_ascii_lowercase().contains("reveal") {
+            if !searched.trim().is_empty() {
                 parts.push(format!("{} and reveal them", searched.trim_end_matches('.')));
-                idx += 2;
-                continue;
-            }
-        }
-        // "Search your library for a red or white instant card with mana
-        // value 4 or less and cast that card without paying its mana cost."
-        // (Sunforger): casting the single found card is part of the search
-        // instruction.
-        if idx + 1 < filtered.len()
-            && let Some(search) = structural_unwrap_render_wrappers(filtered[idx])
-                .downcast_ref::<crate::effects::ChooseObjectsEffect>()
-            && let Some(cast) = structural_unwrap_render_wrappers(filtered[idx + 1])
-                .downcast_ref::<crate::effects::CastTaggedEffect>()
-            && search.is_search
-            && search.chooser == PlayerFilter::You
-            && search.count.max == Some(1)
-            && cast.tag == search.tag
-            && cast.player == PlayerFilter::You
-            && cast.alternative_cost.is_none()
-            && !cast.as_copy
-        {
-            let searched = describe_effect(filtered[idx]);
-            let cast_text = describe_effect(filtered[idx + 1]);
-            let searched = searched.trim().trim_end_matches('.');
-            let cast_text = cast_text.trim().trim_end_matches('.');
-            if searched.starts_with("Search ")
-                && !searched.contains(". ")
-                && !cast_text.is_empty()
-                && !cast_text.contains(". ")
-            {
-                parts.push(format!("{searched} and {}", lowercase_first(cast_text)));
                 idx += 2;
                 continue;
             }
@@ -26995,11 +26256,7 @@ fn describe_effect_list_inner(effects: &[Effect]) -> String {
         .enumerate()
         .map(|(index, part)| {
             if index == 0 {
-                if part.starts_with("target player ") {
-                    capitalize_first(&part)
-                } else {
-                    part
-                }
+                part
             } else {
                 capitalize_first(&part)
             }
@@ -27122,12 +26379,6 @@ pub(in crate::compiled_text) fn describe_bulk_battlefield_move_then_grant_decaye
         return None;
     }
     let rendered = rendered.trim_end_matches('.');
-    // A descriptive entry rider continues into the grant, as printed.
-    if rendered.ends_with(" in addition to their other colors and types")
-        || rendered.ends_with(" in addition to their other types")
-    {
-        return Some(format!("{rendered} and they gain decayed"));
-    }
     Some(format!("{rendered}. They gain decayed"))
 }
 
@@ -27298,11 +26549,9 @@ pub(super) fn describe_reveal_power_cards_for_mana_clause_bundle(
     selection.controller = None;
     selection.tagged_constraints.clear();
     let mut selection = pluralize_noun_phrase(&selection.description());
-    if let Some(rest) = selection.strip_prefix("creatures ") {
-        selection = format!("creature cards {rest}");
-    } else if selection == "creatures" {
+    if selection == "creatures" {
         selection = "creature cards".to_string();
-    } else if !selection.contains("card") {
+    } else {
         selection.push_str(" cards");
     }
     Some(format!(
@@ -27347,7 +26596,6 @@ pub(in crate::compiled_text) fn describe_chosen_creatures_blessing_additional_co
         let cant = cant_effect.downcast_ref::<crate::effects::CantEffect>()?;
         if target_count.min != 2
             || target_count.max != Some(2)
-            || !describe_choose_spec(&target_only.target).contains("target creatures")
             || !object_filter_has_tag(&tag_matching.filter, &targeted.tag)
             || !matches!(
                 &untap.target,
@@ -27398,7 +26646,6 @@ pub(in crate::compiled_text) fn describe_chosen_creatures_blessing_additional_co
         let target_count = target_only.target.count();
         if target_count.min != 2
             || target_count.max != Some(2)
-            || !describe_choose_spec(&target_only.target).contains("target creatures")
             || !matches!(
                 &untap.target,
                 ChooseSpec::All(filter) if object_filter_has_tag(filter, &targeted.tag)
@@ -27494,7 +26741,7 @@ fn describe_linked_play_fragment(effects: &[Effect]) -> Option<String> {
         [] => return Some(String::new()),
         [effect] => {
             let rendered = describe_effect(effect);
-            if rendered.contains(". ") || rendered.contains(": ") {
+            if rendered.contains(". ") {
                 return None;
             }
             rendered
@@ -27508,7 +26755,7 @@ fn describe_linked_play_fragment(effects: &[Effect]) -> Option<String> {
 fn describe_simple_linked_play_effect(effect: &Effect) -> Option<String> {
     let rendered = describe_effect(effect);
     let rendered = rendered.trim().trim_end_matches('.');
-    (!rendered.is_empty() && !rendered.contains(". ") && !rendered.contains(": "))
+    (!rendered.is_empty())
         .then(|| rendered.to_string())
 }
 
@@ -28081,7 +27328,7 @@ pub(super) fn describe_looked_battlefield_then_shuffle(
     choose: &crate::effects::ChooseObjectsEffect,
     move_effect: &Effect,
     shuffle: &crate::effects::ShuffleLibraryEffect,
-    optionality_from_outer_may: bool,
+    _optionality_from_outer_may: bool,
     inline_comma_then: bool,
 ) -> Option<String> {
     if choose.is_search
@@ -28102,10 +27349,7 @@ pub(super) fn describe_looked_battlefield_then_shuffle(
         return None;
     }
 
-    let mut selection = describe_looked_battlefield_selection(choose)?;
-    if optionality_from_outer_may && let Some(rest) = selection.strip_prefix("up to one ") {
-        selection = with_indefinite_article(rest);
-    }
+    let selection = describe_looked_battlefield_selection(choose)?;
     let actor = if choose.count.min == 0 {
         if choose.chooser == PlayerFilter::You {
             "You may put".to_string()
@@ -28260,10 +27504,7 @@ fn describe_looked_reveal_hand_then_shuffle(
         return None;
     }
     let selection = describe_counted_choose_filter_from_looked_cards(look_at_top, choose)?;
-    let (selection, mut where_clause) = selection
-        .split_once(", where X is ")
-        .map(|(head, basis)| (head.to_string(), format!(", where X is {basis}")))
-        .unwrap_or((selection, String::new()));
+    let mut where_clause = String::new();
     // "with mana value X or less from among them, where X is the number of
     // creatures that convoked this creature" (Knight-Errant of Eos): the
     // filter's own X definition.
@@ -28297,66 +27538,6 @@ fn describe_looked_reveal_hand_then_shuffle(
     Some(format!(
         "Look at the top {count_text} {noun} of {owner} library{look_where_clause}. {reveal_actor} {selection} from among them{where_clause}. Put the revealed cards into {hand} hand, then shuffle"
     ))
-}
-
-fn looked_granted_ability_text(effect: &Effect, chosen_tag: &crate::TagKey) -> Option<String> {
-    let apply = unwrap_basic_tag_wrappers(effect)
-        .downcast_ref::<crate::effects::ApplyContinuousEffect>()?;
-    if !matches!(apply.until, Until::Forever)
-        || apply.condition.is_some()
-        || !apply.runtime_modifications.is_empty()
-        || !matches!(
-            apply.target_spec.as_ref(),
-            Some(spec) if choose_spec_references_tagged_object(spec, chosen_tag)
-        )
-    {
-        return None;
-    }
-    let grants_ability = |modification: &crate::continuous::Modification| {
-        matches!(
-            modification,
-            crate::continuous::Modification::AddAbility(_)
-                | crate::continuous::Modification::AddAbilityGeneric(_)
-        )
-    };
-    if !apply.modification.as_ref().is_some_and(grants_ability)
-        || !apply.additional_modifications.iter().all(grants_ability)
-    {
-        return None;
-    }
-    let mut text = describe_effect(effect).trim_end_matches('.').to_string();
-    for subject in ["That object", "That card", "The chosen card"] {
-        if let Some(rest) = text.strip_prefix(subject) {
-            text = format!("It{rest}");
-            break;
-        }
-    }
-    Some(capitalize_first(&text))
-}
-
-fn describe_looked_battlefield_grant_then_remainder(
-    look_at_top: &crate::effects::LookAtTopCardsEffect,
-    reveal_top: Option<&crate::effects::RevealTaggedEffect>,
-    choose: &crate::effects::ChooseObjectsEffect,
-    move_effect: &Effect,
-    grant_effect: &Effect,
-    remainder: &crate::effects::PutTaggedRemainderOnLibraryBottomEffect,
-) -> Option<String> {
-    let base = describe_look_at_top_choose_battlefield_rest_bottom(
-        look_at_top,
-        reveal_top,
-        choose,
-        move_effect,
-        remainder,
-    )?;
-    let grant = looked_granted_ability_text(grant_effect, &choose.tag)?;
-    let (put_selected, remainder) = base.rsplit_once(". ")?;
-    let remainder = if remainder.starts_with("Then ") {
-        remainder.to_string()
-    } else {
-        format!("Then {}", lowercase_first(remainder))
-    };
-    Some(format!("{put_selected}. {grant}. {remainder}"))
 }
 
 fn describe_looked_battlefield_rest_then_reflexive(
@@ -28506,25 +27687,6 @@ fn describe_looked_cards_clause_prefix(effects: &[Effect]) -> Option<(String, us
         )
     {
         return Some((compact, hidden_prefix + 3));
-    }
-
-    if let [look_effect, may_effect, grant_effect, remainder_effect, ..] = visible
-        && let Some(look_at_top) =
-            look_effect.downcast_ref::<crate::effects::LookAtTopCardsEffect>()
-        && let Some((choose, move_effect)) = optional_choice_and_move(may_effect)
-        && let Some(remainder) = remainder_effect
-            .downcast_ref::<crate::effects::PutTaggedRemainderOnLibraryBottomEffect>(
-        )
-        && let Some(compact) = describe_looked_battlefield_grant_then_remainder(
-            look_at_top,
-            None,
-            &choose,
-            move_effect,
-            grant_effect,
-            remainder,
-        )
-    {
-        return Some((compact, hidden_prefix + 4));
     }
 
     if let [look_effect, may_effect, remainder_effect, ..] = visible
@@ -28685,61 +27847,6 @@ fn describe_looked_cards_clause_prefix(effects: &[Effect]) -> Option<(String, us
             choose,
             move_effect,
             reflexive,
-            remainder,
-        )
-    {
-        return Some((compact, hidden_prefix + 6));
-    }
-
-    if let [
-        look_effect,
-        choose_effect,
-        move_effect,
-        grant_effect,
-        remainder_effect,
-        ..,
-    ] = visible
-        && let Some(look_at_top) =
-            look_effect.downcast_ref::<crate::effects::LookAtTopCardsEffect>()
-        && let Some(choose) = choose_effect.downcast_ref::<crate::effects::ChooseObjectsEffect>()
-        && let Some(remainder) = remainder_effect
-            .downcast_ref::<crate::effects::PutTaggedRemainderOnLibraryBottomEffect>(
-        )
-        && let Some(compact) = describe_looked_battlefield_grant_then_remainder(
-            look_at_top,
-            None,
-            choose,
-            move_effect,
-            grant_effect,
-            remainder,
-        )
-    {
-        return Some((compact, hidden_prefix + 5));
-    }
-
-    if let [
-        look_effect,
-        reveal_top_effect,
-        choose_effect,
-        move_effect,
-        grant_effect,
-        remainder_effect,
-        ..,
-    ] = visible
-        && let Some(look_at_top) =
-            look_effect.downcast_ref::<crate::effects::LookAtTopCardsEffect>()
-        && let Some(reveal_top) =
-            reveal_top_effect.downcast_ref::<crate::effects::RevealTaggedEffect>()
-        && let Some(choose) = choose_effect.downcast_ref::<crate::effects::ChooseObjectsEffect>()
-        && let Some(remainder) = remainder_effect
-            .downcast_ref::<crate::effects::PutTaggedRemainderOnLibraryBottomEffect>(
-        )
-        && let Some(compact) = describe_looked_battlefield_grant_then_remainder(
-            look_at_top,
-            Some(reveal_top),
-            choose,
-            move_effect,
-            grant_effect,
             remainder,
         )
     {
@@ -29172,14 +28279,6 @@ fn describe_hand_pipeline_then_leading_conditional(effects: &[Effect]) -> Option
     let pipeline = describe_sequence_wrapped_hand_pipeline(pipeline_effects)?;
     let conditional_text = describe_effect(conditional_effect);
     let (condition, branch) = conditional_text.split_once(", ")?;
-    if !condition.starts_with("If ") {
-        return None;
-    }
-    let branch = branch
-        .strip_prefix("you ")
-        .or_else(|| branch.strip_prefix("You "))
-        .map(normalize_you_verb_phrase)
-        .unwrap_or_else(|| branch.to_string());
     Some(format!(
         "{}. {condition}, {branch}",
         pipeline.trim_end_matches('.')
@@ -29695,9 +28794,6 @@ pub(crate) fn describe_effect_clause_list(effects: &[Effect]) -> Option<String> 
     if let Some(compact) = describe_look_hand_optional_exile_persistent_play_tax(effects) {
         return Some(lowercase_first(&compact));
     }
-    if let Some(compact) = describe_target_exile_persistent_owner_play_tax(effects) {
-        return Some(lowercase_first(&compact));
-    }
     if let Some(compact) = describe_hidden_exile_partition_with_persistent_permission(effects) {
         return Some(lowercase_first(&compact));
     }
@@ -29718,9 +28814,6 @@ pub(crate) fn describe_effect_clause_list(effects: &[Effect]) -> Option<String> 
         return Some(lowercase_first(&compact));
     }
     if let Some(compact) = describe_two_target_players_each_search_to_top(effects) {
-        return Some(lowercase_first(&compact));
-    }
-    if let Some(compact) = describe_search_reveal_nested_may_move_else_hand(effects) {
         return Some(lowercase_first(&compact));
     }
     if let Some(compact) = describe_bulk_battlefield_move_then_grant_decayed(effects) {
@@ -29819,10 +28912,6 @@ pub(crate) fn describe_effect_clause_list(effects: &[Effect]) -> Option<String> 
         let suffix = describe_effect_clause_list(&effects[2..])
             .unwrap_or_else(|| describe_effect_list(&effects[2..]));
         let suffix = capitalize_first(suffix.trim_end_matches('.'));
-        let suffix = suffix
-            .strip_prefix("You ")
-            .map(capitalize_first)
-            .unwrap_or(suffix);
         return Some(format!("{}. {}", prefix.trim_end_matches('.'), suffix));
     }
 
@@ -29893,16 +28982,12 @@ pub(crate) fn describe_effect_clause_list(effects: &[Effect]) -> Option<String> 
         && structural_unwrap_render_wrappers(&effects[0])
             .downcast_ref::<crate::effects::TargetOnlyEffect>()
             .is_some()
-        && let Some(observation_prefix) =
-            describe_target_player_reveal_top(&effects[0], &effects[1])
+        && describe_target_player_reveal_top(&effects[0], &effects[1]).is_some()
     {
         let observed_refs = effects[1..].iter().collect::<Vec<_>>();
-        if let Some((mut compact, consumed)) =
+        if let Some((compact, consumed)) =
             describe_immediate_observation_conditionals(&observed_refs)
         {
-            if let Some((_, remainder)) = compact.split_once(". ") {
-                compact = format!("{observation_prefix}. {remainder}");
-            }
             let consumed = consumed + 1;
             if consumed == effects.len() {
                 return Some(lowercase_first(&compact));
@@ -30166,52 +29251,6 @@ pub(crate) fn describe_effect_clause_list(effects: &[Effect]) -> Option<String> 
     if let Some(compact) = describe_exile_target_search_same_name_exile_shuffle_bundle(&bundle_refs)
     {
         return Some(compact);
-    }
-    let is_reference_search_bundle = match effects {
-        [exile, for_each, shuffle] => {
-            exile
-                .downcast_ref::<crate::effects::TaggedEffect>()
-                .is_some()
-                && (for_each
-                    .downcast_ref::<crate::effects::ForEachObject>()
-                    .is_some()
-                    || for_each
-                        .downcast_ref::<crate::effects::ForEachTaggedEffect>()
-                        .is_some())
-                && shuffle
-                    .downcast_ref::<crate::effects::ShuffleLibraryEffect>()
-                    .is_some()
-        }
-        [look, choose, exile, for_each, shuffle] => {
-            look.downcast_ref::<crate::effects::LookAtHandEffect>()
-                .is_some()
-                && choose
-                    .downcast_ref::<crate::effects::ChooseObjectsEffect>()
-                    .is_some()
-                && exile
-                    .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
-                    .is_some()
-                && (for_each
-                    .downcast_ref::<crate::effects::ForEachObject>()
-                    .is_some()
-                    || for_each
-                        .downcast_ref::<crate::effects::ForEachTaggedEffect>()
-                        .is_some())
-                && shuffle
-                    .downcast_ref::<crate::effects::ShuffleLibraryEffect>()
-                    .is_some()
-        }
-        _ => false,
-    };
-    if is_reference_search_bundle {
-        let compact = describe_effect_list(effects);
-        if compact.starts_with(
-            "Exile all cards from target player's graveyard other than basic land cards",
-        ) || compact.starts_with(
-            "Target opponent reveals their hand. Choose up to X nonland cards from it and exile them",
-        ) {
-            return Some(compact);
-        }
     }
     if let Some(compact) = describe_reveal_hand_choose_graveyard_exile_bundle(&bundle_refs) {
         return Some(compact);
@@ -30711,13 +29750,6 @@ pub(crate) fn describe_effect_clause_list(effects: &[Effect]) -> Option<String> 
 
     let compact = describe_effect_list(effects);
     let compact_trimmed = compact.trim();
-    if compact_trimmed.starts_with("Exile the bottom card of ")
-        && compact_trimmed.contains("For as long as those cards remain exiled")
-    {
-        return Some(cleanup_decompiled_text(&lowercase_first(
-            compact_trimmed.trim_end_matches('.'),
-        )));
-    }
     if compact_trimmed
         == "Reveal the top card of your library and put that card into your hand. You lose life equal to that card's mana value"
     {
@@ -30730,36 +29762,15 @@ pub(crate) fn describe_effect_clause_list(effects: &[Effect]) -> Option<String> 
     }
     if !compact_trimmed.is_empty()
         && !compact_trimmed.contains(". ")
-        && !compact_trimmed.contains(": ")
-        && !compact_trimmed.starts_with("If ")
-        && !compact_trimmed.starts_with("When ")
-        && !compact_trimmed.starts_with("Whenever ")
-        && !compact_trimmed.starts_with("At ")
         && !compact_trimmed.starts_with("Choose ")
     {
         let normalized = normalize_imperative_you_clause(compact_trimmed.trim_end_matches('.'));
         return Some(cleanup_decompiled_text(&lowercase_first(&normalized)));
     }
     if !compact_trimmed.is_empty()
-        && compact_trimmed.contains(". That ")
-        && compact_trimmed.contains(" in addition to its other colors and types")
-        && !compact_trimmed.starts_with("If ")
-        && !compact_trimmed.starts_with("When ")
-        && !compact_trimmed.starts_with("Whenever ")
-        && !compact_trimmed.starts_with("At ")
-    {
-        return Some(cleanup_decompiled_text(
-            compact_trimmed.trim_end_matches('.'),
-        ));
-    }
-    if !compact_trimmed.is_empty()
         && compact_trimmed.contains(" until ")
         && compact_trimmed.contains(". Put ")
         && compact_trimmed.contains(" and the rest on the bottom of ")
-        && !compact_trimmed.starts_with("If ")
-        && !compact_trimmed.starts_with("When ")
-        && !compact_trimmed.starts_with("Whenever ")
-        && !compact_trimmed.starts_with("At ")
     {
         return Some(cleanup_decompiled_text(&lowercase_first(
             compact_trimmed.trim_end_matches('.'),
@@ -30770,11 +29781,6 @@ pub(crate) fn describe_effect_clause_list(effects: &[Effect]) -> Option<String> 
         return Some(compact);
     }
 
-    // Per-effect rendering that surfaces internal tag scaffolding is never
-    // oracle-faithful; when the compaction-aware multi-sentence render in
-    // describe_effect_list avoided that scaffolding, bail so callers use it.
-    let compact_has_scaffolding =
-        compact_trimmed.contains("tagged cards") || compact_trimmed.contains("tagged '");
     let mut parts = Vec::with_capacity(effects.len());
     let mut effect_idx = 0usize;
     while effect_idx < effects.len() {
@@ -30825,10 +29831,6 @@ pub(crate) fn describe_effect_clause_list(effects: &[Effect]) -> Option<String> 
             && let Some(joint) =
                 describe_choose_then_return_from_graveyard(effect, &effects[effect_idx + 1])
         {
-            let joint = joint
-                .strip_prefix("you ")
-                .map(normalize_you_verb_phrase)
-                .unwrap_or(joint);
             parts.push(lowercase_first(joint.trim_end_matches('.')));
             effect_idx += 2;
             continue;
@@ -30851,10 +29853,6 @@ pub(crate) fn describe_effect_clause_list(effects: &[Effect]) -> Option<String> 
                 .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)
             && let Some(joint) = describe_choose_then_move_to_battlefield(choose, move_to_zone)
         {
-            let joint = joint
-                .strip_prefix("you ")
-                .map(normalize_you_verb_phrase)
-                .unwrap_or(joint);
             parts.push(lowercase_first(joint.trim_end_matches('.')));
             effect_idx += 2;
             continue;
@@ -30898,24 +29896,6 @@ pub(crate) fn describe_effect_clause_list(effects: &[Effect]) -> Option<String> 
             effect_idx += 2;
             continue;
         }
-        // "Choose a number greater than 0 and a color." (Scrying Glass): the
-        // controller's two consecutive choices share one verb.
-        if effect_idx + 1 < effects.len()
-            && let Some(number) = structural_unwrap_render_wrappers(effect)
-                .downcast_ref::<crate::effects::ChooseNumberEffect>()
-            && number.chooser == PlayerFilter::You
-            && structural_unwrap_render_wrappers(&effects[effect_idx + 1])
-                .downcast_ref::<crate::effects::ChooseColorEffect>()
-                .is_some_and(|color| color.chooser == PlayerFilter::You)
-        {
-            let rendered = describe_effect(effect);
-            let rendered = rendered.trim().trim_end_matches('.');
-            if rendered.to_ascii_lowercase().starts_with("choose a number") {
-                parts.push(format!("{} and a color", lowercase_first(rendered)));
-                effect_idx += 2;
-                continue;
-            }
-        }
         // "you may choose a player. They return a creature they control to
         // its owner's hand" (Multiple Choice): the chosen participant's own
         // choice-and-return pair is one action.
@@ -30940,12 +29920,19 @@ pub(crate) fn describe_effect_clause_list(effects: &[Effect]) -> Option<String> 
             && let Some(choose) = structural_unwrap_render_wrappers(effect)
                 .downcast_ref::<crate::effects::ChooseObjectsEffect>()
             && let Some(sacrifice) = sacrifice_view_unwrapped(&effects[effect_idx + 1])
-            && let Some(compact) = describe_choose_then_sacrifice(choose, sacrifice)
+            // Your own sacrifice continues the instruction with its
+            // predicate; another player's keeps its subject.
+            && let Some(compact) = describe_choose_then_sacrifice_clause(
+                choose,
+                sacrifice,
+                PredicateVerb::Plain,
+                |actor| clause_actor_is(actor, &PlayerFilter::You),
+            )
         {
-            let compact = compact
-                .strip_prefix("you ")
-                .map(normalize_you_verb_phrase)
-                .unwrap_or(compact);
+            let compact = match compact {
+                Ok(clause) => clause.predicate,
+                Err(whole) => whole,
+            };
             parts.push(lowercase_first(compact.trim_end_matches('.')));
             effect_idx += 2;
             continue;
@@ -31038,8 +30025,7 @@ pub(crate) fn describe_effect_clause_list(effects: &[Effect]) -> Option<String> 
         // from among them, rest on bottom). That program's compaction-aware
         // render owns the sentence boundaries; never fold it into a
         // comma-joined per-effect chain.
-        let closes_looked_selection = !compact_has_scaffolding
-            && structural_unwrap_render_wrappers(effect)
+        let closes_looked_selection = structural_unwrap_render_wrappers(effect)
                 .downcast_ref::<crate::effects::PutTaggedRemainderOnLibraryBottomEffect>()
                 .is_some_and(|remainder| {
                     remainder.keep_tagged.is_some()
@@ -31070,8 +30056,7 @@ pub(crate) fn describe_effect_clause_list(effects: &[Effect]) -> Option<String> 
             || trimmed.starts_with("Whenever ")
             || trimmed.starts_with("At ")
             || trimmed.starts_with("Choose ")
-            || (!compact_has_scaffolding
-                && (trimmed.contains("tagged cards") || trimmed.contains("tagged '")))
+            || trimmed.contains("tagged cards")
         {
             return None;
         }
@@ -31251,119 +30236,14 @@ fn describe_two_target_players_each_search_to_top(effects: &[Effect]) -> Option<
     {
         return None;
     }
-    let rendered_search = describe_effect(&for_players.effects[0]);
-    let action = rendered_search
-        .trim()
-        .trim_end_matches('.')
-        .strip_prefix("That player ")
-        .or_else(|| {
-            rendered_search
-                .trim()
-                .trim_end_matches('.')
-                .strip_prefix("that player ")
-        })?;
+    // Each of the two players is the subject of the search's clause.
+    let search_clause =
+        describe_effect_clause(&for_players.effects[0], PredicateVerb::ThirdPerson, |actor| {
+            clause_actor_is(actor, &PlayerFilter::IteratedPlayer)
+        })
+        .ok()?;
+    let action = search_clause.predicate.trim().trim_end_matches('.');
     Some(format!("Choose two target players. Each of them {action}"))
-}
-
-fn describe_search_reveal_nested_may_move_else_hand(effects: &[Effect]) -> Option<String> {
-    let [
-        search_effect,
-        reveal_effect,
-        conditional_effect,
-        shuffle_effect,
-    ] = effects
-    else {
-        return None;
-    };
-    let search = structural_unwrap_render_wrappers(search_effect)
-        .downcast_ref::<crate::effects::ChooseObjectsEffect>()?;
-    if !search.is_search
-        || search.zone != Some(Zone::Library)
-        || search.count.min != 1
-        || search.count.max != Some(1)
-    {
-        return None;
-    }
-    let reveal = structural_unwrap_render_wrappers(reveal_effect)
-        .downcast_ref::<crate::effects::RevealTaggedEffect>()?;
-    if reveal.tag != search.tag {
-        return None;
-    }
-    let conditional = structural_unwrap_render_wrappers(conditional_effect)
-        .downcast_ref::<crate::effects::ConditionalEffect>()?;
-    let [with_id_effect, declined_effect] = conditional.if_true.as_slice() else {
-        return None;
-    };
-    let with_id = with_id_effect.downcast_ref::<crate::effects::WithIdEffect>()?;
-    let may = structural_unwrap_render_wrappers(&with_id.effect)
-        .downcast_ref::<crate::effects::MayEffect>()?;
-    if may
-        .decider
-        .as_ref()
-        .is_some_and(|decider| *decider != PlayerFilter::You)
-    {
-        return None;
-    }
-    let [battlefield_effect] = may.effects.as_slice() else {
-        return None;
-    };
-    let battlefield_move = move_to_zone_from_effect(battlefield_effect)?;
-    if battlefield_move.zone != Zone::Battlefield
-        || !matches!(battlefield_move.target.base(), ChooseSpec::Tagged(tag) if tag == &search.tag)
-    {
-        return None;
-    }
-    let declined = structural_unwrap_render_wrappers(declined_effect)
-        .downcast_ref::<crate::effects::IfEffect>()?;
-    if declined.condition != with_id.id
-        || declined.predicate != crate::effect::EffectPredicate::DidNotHappen
-        || !declined.else_.is_empty()
-    {
-        return None;
-    }
-    let [declined_hand_effect] = declined.then.as_slice() else {
-        return None;
-    };
-    let declined_hand = move_to_zone_from_effect(declined_hand_effect)?;
-    let [otherwise_hand_effect] = conditional.if_false.as_slice() else {
-        return None;
-    };
-    let otherwise_hand = move_to_zone_from_effect(otherwise_hand_effect)?;
-    let is_searched_card_to_hand = |move_to_zone: &crate::effects::MoveToZoneEffect| {
-        move_to_zone.zone == Zone::Hand
-            && matches!(move_to_zone.target.base(), ChooseSpec::Tagged(tag) if tag == &search.tag)
-    };
-    if !is_searched_card_to_hand(declined_hand) || !is_searched_card_to_hand(otherwise_hand) {
-        return None;
-    }
-    let shuffle = structural_unwrap_render_wrappers(shuffle_effect)
-        .downcast_ref::<crate::effects::ShuffleLibraryEffect>()?;
-    if shuffle.player != PlayerFilter::You || shuffle.target_spec.is_some() {
-        return None;
-    }
-
-    let rendered_search = describe_effect(search_effect);
-    let search_text = rendered_search
-        .trim()
-        .trim_end_matches('.')
-        .strip_prefix("You ")
-        .or_else(|| {
-            rendered_search
-                .trim()
-                .trim_end_matches('.')
-                .strip_prefix("you ")
-        })?
-        .to_string();
-    let condition = describe_condition(&conditional.condition);
-    let tapped = if battlefield_move.enters_tapped {
-        " tapped"
-    } else {
-        ""
-    };
-    Some(format!(
-        "{}. You may put that card onto the battlefield{tapped} if {condition}. Otherwise, put that card into your hand. Then shuffle",
-        capitalize_first(&format!("{search_text} and reveal it"))
-    ))
 }
 
 /// Render linked operations across sentence boundaries while retaining their
@@ -31427,7 +30307,6 @@ pub(in crate::compiled_text) fn describe_linked_resolution_program(
         if plain == expected {
             let noun = plain.card_types[0].name().to_ascii_lowercase();
             let body = lowercase_first(&describe_effect_list(&branch.if_true));
-            let body = body.strip_prefix("you ").unwrap_or(&body);
             return Some(format!(
                 "{}. If you control neither {noun}, {body}",
                 describe_effect(exchange_effect).trim_end_matches('.')
@@ -31493,19 +30372,8 @@ pub(in crate::compiled_text) fn describe_linked_resolution_program(
         && let Some(prefix) = describe_draw_exile_counter_sequence(std::slice::from_ref(first))
     {
         let mut clauses = vec![prefix];
-        for (index, effect) in rest.iter().enumerate() {
-            let mut text = describe_effect(effect);
-            if index == 0
-                && let Some(grant) = effect.downcast_ref::<crate::effects::ApplyContinuousEffect>()
-                && grant
-                    .target_spec
-                    .as_ref()
-                    .is_some_and(choose_spec_is_source_exiled_card)
-                && let Some(tail) = text.strip_prefix("The exiled card gains ")
-            {
-                text = format!("It gains {tail}");
-            }
-            clauses.push(text);
+        for effect in rest {
+            clauses.push(describe_effect(effect));
         }
         return Some(
             clauses
@@ -32743,14 +31611,6 @@ fn describe_choose_from_hand_then_reveal(effects: &[Effect]) -> Option<String> {
     display.filter.zone = None;
     display.filter.owner = None;
     let selection = describe_choose_selection(&display);
-    let selection = if choose.count.dynamic_x {
-        selection
-            .strip_prefix("any number of ")
-            .map(|rest| format!("X {rest}"))
-            .unwrap_or(selection)
-    } else {
-        selection
-    };
     Some(format!("Reveal {selection} from your hand"))
 }
 
@@ -32792,7 +31652,6 @@ fn describe_choose_host_then_attach_to_it(effects: &[Effect]) -> Option<String> 
     let mut display = choose.clone();
     display.filter.zone = None;
     let host = describe_choose_selection(&display);
-    let host = host.strip_suffix(" of your choice").unwrap_or(&host);
     Some(format!(
         "Attach {} to {host}",
         describe_attach_objects_spec(&attach.objects)
@@ -33040,13 +31899,6 @@ fn describe_look_at_tagged_then_put_them(effects: &[Effect]) -> Option<String> {
     }
     let look_text = describe_effect(look_effect);
     let look_text = lowercase_first(look_text.trim().trim_end_matches('.'));
-    let look_text = look_text
-        .strip_prefix("you ")
-        .map(str::to_string)
-        .unwrap_or(look_text);
-    if !look_text.starts_with("look at ") || look_text.contains(". ") {
-        return None;
-    }
     let move_text = describe_effect(move_effect);
     let move_text = move_text.trim().trim_end_matches('.');
     // The moved object is exactly the looked-at set, so its noun phrase is
@@ -33059,9 +31911,6 @@ fn describe_look_at_tagged_then_put_them(effects: &[Effect]) -> Option<String> {
         .filter_map(|marker| after_verb.find(marker))
         .min()?;
     let tail = after_verb[destination_start..].trim_start();
-    if tail.contains(". ") {
-        return None;
-    }
     Some(capitalize_first(&format!("{look_text} and put them {tail}")))
 }
 
@@ -33091,9 +31940,6 @@ fn describe_choose_exile_with_mana_value_counters(effects: &[Effect]) -> Option<
     }
     let exile_text = describe_choose_then_exile(choose, exile)?;
     let exile_text = exile_text.trim().trim_end_matches('.');
-    if exile_text.contains(". ") {
-        return None;
-    }
     Some(format!(
         "{exile_text} with a number of {} counters on it equal to its mana value",
         counters.counter_type.description()
@@ -33139,13 +31985,6 @@ fn describe_may_have_target_player_create_copy(sequence_effects: &[Effect]) -> O
     own.controller = PlayerFilter::You;
     let create_text = describe_effect(&Effect::new(own));
     let create_text = lowercase_first(create_text.trim().trim_end_matches('.'));
-    let create_text = create_text
-        .strip_prefix("you ")
-        .map(str::to_string)
-        .unwrap_or(create_text);
-    if !create_text.starts_with("create ") {
-        return None;
-    }
     // "target player other than its controller": when the excluded player
     // controls the very object being copied ("it"), the exclusion names that
     // object's controller rather than reading as "another target player".
@@ -33170,7 +32009,7 @@ fn describe_may_have_target_player_create_copy(sequence_effects: &[Effect]) -> O
     if !rest.is_empty() {
         let rest_text = describe_effect_list(rest);
         let rest_text = lowercase_first(rest_text.trim().trim_end_matches('.'));
-        if rest_text.is_empty() || rest_text.contains(". ") {
+        if rest_text.is_empty() {
             return None;
         }
         text.push_str(&format!(", then {rest_text}"));
@@ -33302,9 +32141,6 @@ fn describe_choose_own_hand_card_then_exile(effects: &[Effect]) -> Option<String
     }
     let text = describe_choose_then_exile(choose, exile)?;
     let text = text.strip_prefix("you ").unwrap_or(&text);
-    if !text.starts_with("exile ") {
-        return None;
-    }
     Some(capitalize_first(text))
 }
 
@@ -33672,7 +32508,7 @@ pub(crate) fn describe_keyword_grant_same_is_true_ladder(effects: &[Effect]) -> 
         }
         let text = describe_effect(effect);
         let text = text.trim().trim_end_matches('.').to_string();
-        if text.is_empty() || text.contains(". ") {
+        if text.is_empty() {
             return None;
         }
         let normalized = replace_keyword_words(&text, keyword, "\u{0}");
@@ -34021,7 +32857,7 @@ pub(crate) fn describe_target_returns_with_shared_entry_rider(effects: &[Effect]
             .count();
         suffix = &suffix[suffix.len() - suffix.chars().rev().take(common).map(char::len_utf8).sum::<usize>()..];
     }
-    let tail_start = suffix.find(" from ").or_else(|| suffix.find(" to the battlefield"))?;
+    let tail_start = suffix.find(" from ")?;
     let tail = &suffix[tail_start..];
     let mut targets = Vec::new();
     for text in &rendered {

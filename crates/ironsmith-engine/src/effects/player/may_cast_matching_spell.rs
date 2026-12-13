@@ -49,10 +49,17 @@ fn object_ids_in_zone(game: &GameState, player: PlayerId, zone: Zone) -> Vec<Obj
     }
 }
 
-impl EffectExecutor for MayCastMatchingSpellWithoutPayingManaCostEffect {
+crate::effect_defaults!(MayCastMatchingSpellWithoutPayingManaCostEffect => MayCastMatchingSpellWithoutPayingManaCostEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability
+);
+
+impl crate::effects::EffectForecast for MayCastMatchingSpellWithoutPayingManaCostEffect {
     fn result_action(&self) -> Option<crate::effect::PriorEffectAction> {
         Some(crate::effect::PriorEffectAction::Cast)
     }
+}
+
+impl EffectExecutor for MayCastMatchingSpellWithoutPayingManaCostEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,

@@ -672,6 +672,9 @@ pub struct ObjectSnapshot {
     /// intentionally omit this; a linked reader then requires native replay.
     #[cfg_attr(feature = "serialization", serde(skip))]
     pub ability_origins: Option<Arc<Vec<crate::continuous::AbilityOrigin>>>,
+    /// Slot of the originating ability when this snapshot accompanies a queued trigger.
+    #[cfg_attr(feature = "serialization", serde(skip))]
+    pub(crate) queued_ability_slot: Option<usize>,
     /// Native source-owned vocabulary; excluded from public claims and copiable characteristics.
     #[cfg_attr(feature = "serialization", serde(skip))]
     pub(crate) source_definition_metadata: Option<Arc<crate::object::SourceDefinitionMetadata>>,
@@ -887,6 +890,15 @@ pub fn distinct_characteristic_keys(
 }
 
 impl ObjectSnapshot {
+    pub(crate) fn for_queued_ability(mut self, slot: usize) -> Self {
+        self.queued_ability_slot = Some(slot);
+        self
+    }
+
+    pub(crate) fn queued_ability_origin(&self) -> Option<&crate::continuous::AbilityOrigin> {
+        self.ability_origins.as_ref()?.get(self.queued_ability_slot?)
+    }
+
     /// The distinct values `characteristic` takes on this last-known object.
     pub fn distinct_characteristic_keys(
         &self,
@@ -1007,6 +1019,7 @@ impl ObjectSnapshot {
             defense: None,
             has_casting_ability: false,
             abilities: Arc::new(Vec::new()),
+            queued_ability_slot: None,
             ability_origins: None,
             source_definition_metadata: None,
             aura_attach_filter: None,
@@ -1187,6 +1200,7 @@ impl ObjectSnapshot {
             defense: obj.base_defense,
             has_casting_ability: obj.has_intrinsic_casting_ability(),
             abilities: abilities.shared(),
+            queued_ability_slot: None,
             ability_origins: abilities.shared_slot_origins(),
             source_definition_metadata: Some(obj.source_definition_metadata.clone()),
             aura_attach_filter: obj.aura_attach_filter_owned(),
@@ -1704,6 +1718,7 @@ impl ObjectSnapshot {
             defense: None,
             has_casting_ability: false,
             abilities: Arc::new(vec![]),
+            queued_ability_slot: None,
             ability_origins: None,
             source_definition_metadata: None,
             aura_attach_filter: None,

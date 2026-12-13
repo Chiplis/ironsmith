@@ -64,7 +64,7 @@ pub(super) fn chain_lightning_declining_payment_does_not_create_a_copy() {
     game.push_to_stack(StackEntry::new(spell_id, alice).with_targets(vec![Target::Player(bob)]));
 
     resolve_stack_entry_with(&mut game, &mut AutoPassDecisionMaker)
-        .expect("declined Chain Lightning should resolve");
+        .expect("declined Chain Lightning should resolve").expect_complete();
 
     assert_eq!(game.player(bob).expect("bob exists").life, 17);
     assert!(
@@ -92,7 +92,7 @@ pub(super) fn chain_lightning_payment_copies_for_the_payer_and_legally_retargets
     };
 
     resolve_stack_entry_with(&mut game, &mut decisions)
-        .expect("paid Chain Lightning should resolve and create a copy");
+        .expect("paid Chain Lightning should resolve and create a copy").expect_complete();
 
     assert_eq!(game.player(bob).expect("bob exists").life, 17);
     assert_eq!(game.player(bob).expect("bob exists").mana_pool.red, 0);
@@ -146,7 +146,7 @@ pub(super) fn chain_of_vapor_uses_the_bounced_permanents_last_known_controller()
     };
 
     resolve_stack_entry_with(&mut game, &mut decisions)
-        .expect("Chain of Vapor should use target last-known information");
+        .expect("Chain of Vapor should use target last-known information").expect_complete();
 
     assert!(
         game.player(alice)

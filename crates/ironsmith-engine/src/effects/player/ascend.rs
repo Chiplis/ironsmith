@@ -6,6 +6,10 @@ use crate::game_state::GameState;
 
 pub use ironsmith_core::AscendEffect;
 
+crate::effect_defaults!(AscendEffect => AscendEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for AscendEffect {
     fn execute(
         &self,

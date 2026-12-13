@@ -23,6 +23,20 @@ thread_local! {
     static PLURAL_RETURNED_SET: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static FREE_CAST_ZONE_IMPLIED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static LOOKED_PARTITION_JOINED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static ATTACHMENT_RESTRICTION_LINE_OMITTED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Whether the card-level renderer leaves out the line an attachment filter
+/// prints ("Enchant creature", "This Equipment can be attached only to ...").
+pub(crate) fn attachment_restriction_line_is_omitted() -> bool {
+    ATTACHMENT_RESTRICTION_LINE_OMITTED.with(std::cell::Cell::get)
+}
+
+/// Run `render` for one ability of an attachment: the attachment filter still
+/// names "enchanted creature" inside the ability, but its own Enchant /
+/// attach-only line belongs to the chunk that reads the card's casting rules.
+pub(crate) fn with_attachment_restriction_line_omitted<R>(render: impl FnOnce() -> R) -> R {
+    with_flag(&ATTACHMENT_RESTRICTION_LINE_OMITTED, render)
 }
 
 /// Whether a look-then-partition reads as one comma-then sentence ("look at
@@ -113,11 +127,6 @@ pub(crate) fn with_shared_turn_duration<R>(render: impl FnOnce() -> R) -> R {
 /// omits its own ", rounded down".
 pub(crate) fn half_rounding_is_shared() -> bool {
     SHARED_HALF_ROUNDING.with(std::cell::Cell::get)
-}
-
-/// Run `render` with halved amounts deferring to a shared rounding sentence.
-pub(crate) fn with_shared_half_rounding<R>(render: impl FnOnce() -> R) -> R {
-    with_flag(&SHARED_HALF_ROUNDING, render)
 }
 
 thread_local! {
@@ -394,8 +403,7 @@ fn debug_compiled_surface_lines(def: &CardDefinition) -> Vec<String> {
     // An instant or sorcery names itself after "the player who cast"
     // ("the player who cast Hellish Rebuke"); the name placeholder is
     // substituted below.
-    let _spell_caster = ((def.card.is_instant() || def.card.is_sorcery())
-        && !def.card.name.contains(" // "))
+    let _spell_caster = (def.card.is_instant() || def.card.is_sorcery())
     .then(|| ironsmith_core::filter_model::SpellCasterSourceNameScope::install(SOURCE_CARD_NAME_SURFACE));
     normalize_common::EXCESS_DAMAGE_CREATURE_RECIPIENT.with(|cell| cell.set(false));
     normalize_common::reset_declared_target_nouns();
@@ -471,7 +479,14 @@ fn semantic_audit_lines_inner(def: &CardDefinition) -> Vec<String> {
                             .unwrap_or_else(|| ability_surface_text(ability))
                     })
                 })
-                .or_else(|| value.downcast_ref::<crate::effect::Restriction>().map(describe_restriction))
+                .or_else(|| {
+                    value.downcast_ref::<crate::effect::Restriction>().map(|restriction| {
+                        // A granted lure keeps the engine's wording: its
+                        // subject is the recipient, not the source.
+                        audit_land_plays_reading(restriction)
+                            .unwrap_or_else(|| describe_restriction(restriction))
+                    })
+                })
                 .or_else(|| value.downcast_ref::<ironsmith_core::ThisSpellCostCondition>()
                     .and_then(crate::static_abilities::describe_this_spell_cost_condition))
                 .or_else(|| value.downcast_ref::<crate::effect::Value>().map(describe_value))
@@ -479,6 +494,35 @@ fn semantic_audit_lines_inner(def: &CardDefinition) -> Vec<String> {
                     value
                         .downcast_ref::<ironsmith_core::static_ability_model::TargetingAsThoughNoAbilitySpec>()
                         .map(audit_readings::targeting_as_though_no_ability)
+                })
+                // The recipients of a grant to every object of a kind.
+                .or_else(|| {
+                    value
+                        .downcast_ref::<crate::static_abilities::GrantRecipientSet>()
+                        .map(|recipients| audit_readings::grant_recipient_set(&recipients.0))
+                        .or_else(|| {
+                            value
+                                .downcast_ref::<crate::static_abilities::GrantRecipientEach>()
+                                .map(|recipients| audit_readings::grant_recipient_each(&recipients.0))
+                        })?
+                })
+                // A granted ability that is a whole keyword.
+                .or_else(|| {
+                    value
+                        .downcast_ref::<crate::static_abilities::GrantedAbilityKeyword>()
+                        .and_then(|granted| audit_readings::granted_ability_keyword(&granted.0))
+                })
+                // Restrictions on their own source, read of what has them.
+                .or_else(|| {
+                    value
+                        .downcast_ref::<crate::static_abilities::SourceRuleReading>()
+                        .and_then(audit_readings::source_rule_reading)
+                })
+                // The card itself, named by its own kind.
+                .or_else(|| {
+                    value
+                        .downcast_ref::<crate::static_abilities::SourceCardSubject>()
+                        .and_then(|_| card_self_subject().map(str::to_string))
                 })
                 // A delayed effect program (opening-hand reveals).
                 .or_else(|| {
@@ -510,6 +554,9 @@ fn semantic_audit_lines_inner(def: &CardDefinition) -> Vec<String> {
                 .cloned()
                 .map(|line| (AuditLine::Rendered, line))
                 .collect();
+            // (index into `lines`, typed parts) of the static lines that are
+            // an engine audit display.
+            let mut clauses = Vec::new();
             // CR 716.2a: a Class level's ability is printed under its level
             // header; the self-grant gated on that level reads as the
             // granted abilities, as in the ordinary renderer.
@@ -536,9 +583,51 @@ fn semantic_audit_lines_inner(def: &CardDefinition) -> Vec<String> {
                 })
                 .collect::<Vec<_>>();
             let mut composed_through = None;
+            let has_suspend = def
+                .alternative_casts
+                .iter()
+                .any(|method| matches!(method, AlternativeCastingMethod::Suspend { .. }));
+            let has_gift_line = def
+                .optional_costs
+                .iter()
+                .any(|cost| matches!(cost.kind, crate::cost::OptionalCostKind::Gift));
             for (index, ability) in abilities {
                 if composed_through.is_some_and(|end| index <= end) { continue; }
                 if is_repeatable_sacrifice_copy_helper(def, ability) { continue; }
+                // Helper abilities a keyword line already reads, proven on
+                // the abilities themselves as in the ordinary renderer:
+                // champion's linked return trigger (CR 702.72a), suspend's
+                // two time-counter triggers (CR 702.62a) and partner with's
+                // tutor trigger (CR 702.124j), and a permanent's delivery of
+                // exactly the gift its Gift line names (CR 702.174).
+                if let Some(champion) = ast_render::champion_keyword_with_linked_return(def, ability) {
+                    lines.push((AuditLine::Rendered, champion));
+                    continue;
+                }
+                // Unleash (CR 702.98a): the entry counter choice and the
+                // keyword marker that gates blocking read as the keyword.
+                if def
+                    .abilities
+                    .get(index + 1)
+                    .is_some_and(|marker| ast_render::is_unleash_keyword_pair(ability, marker))
+                {
+                    composed_through = Some(index + 1);
+                    lines.push((AuditLine::Rendered, "Unleash".to_string()));
+                    continue;
+                }
+                if ast_render::is_champion_return_half_of_rendered_keyword(def, ability)
+                    || (has_suspend && ast_render::is_suspend_helper_ability(ability))
+                    || (has_gift_line && ast_render::is_hidden_gift_etb_ability(ability))
+                    || index
+                        .checked_sub(1)
+                        .and_then(|previous| def.abilities.get(previous))
+                        .is_some_and(|keyword| {
+                            ast_render::describe_structural_partner_with_pair(keyword, ability)
+                                .is_some()
+                        })
+                {
+                    continue;
+                }
                 // A static ability's self-references name this card's kind
                 // ("this creature has vigilance"); an ability-sticker row
                 // reads its granted abilities on their own.
@@ -575,12 +664,13 @@ fn semantic_audit_lines_inner(def: &CardDefinition) -> Vec<String> {
                         .or_else(|| ast_render::describe_source_line_source_state_anthem_grant_group(
                             members, subject_for_card(&def.card)))
                         .or_else(|| audit_removed_draft_keyword_ladder_group(def, members))
-                        .or_else(|| audit_conditional_attach_keyword_control_guard_group(def, members))
                         .or_else(|| describe_source_line_conditioned_object_protection_group(members))
                         .or_else(|| describe_source_line_must_attack_or_block_group(
                             members, subject_for_card(&def.card)))
                         .or_else(|| describe_audited_source_line_static_group(
                         members, subject_for_card(&def.card)))
+                        .or_else(|| ast_render::source_line_merges::describe_source_line_merge(
+                            def, members, subject_for_card(&def.card)))
                         .or_else(|| audit_join_source_line_static_members(def, members))
                 {
                     composed_through = Some(index + member_count);
@@ -674,6 +764,15 @@ fn semantic_audit_lines_inner(def: &CardDefinition) -> Vec<String> {
                                 lines.push((AuditLine::Rendered, format!("{power}/{toughness}.")));
                             }
                             for granted in &level.abilities {
+                                // A tier's rule with no subject of its own
+                                // is this card's ("can't be blocked").
+                                if let Some(rule) = granted.recipient_rule() {
+                                    lines.push((
+                                        AuditLine::Rendered,
+                                        format!("{} {}.", capitalize_first(subject), rule.words(true)),
+                                    ));
+                                    continue;
+                                }
                                 let text = render_effects::level_granted_ability_text(granted);
                                 let text = text.trim().trim_end_matches('.');
                                 let text = audit_static_subject_surface(
@@ -728,6 +827,17 @@ fn semantic_audit_lines_inner(def: &CardDefinition) -> Vec<String> {
                     if static_ability.id() == crate::static_abilities::StaticAbilityId::Enchant
                         && def.aura_attach_filter.is_some()
                     {
+                        continue;
+                    }
+                    // "Arzakon can be your commander" (CR 903.3): the
+                    // deck-construction rule names the card itself.
+                    if static_ability.id() == crate::static_abilities::StaticAbilityId::CanBeCommander
+                        && !def.card.name.is_empty()
+                    {
+                        lines.push((
+                            AuditLine::Rendered,
+                            format!("{} can be your commander.", def.card.name),
+                        ));
                         continue;
                     }
                     // Undaunted (CR 702.125a): an unconditional reduction of
@@ -818,10 +928,44 @@ fn semantic_audit_lines_inner(def: &CardDefinition) -> Vec<String> {
                         lines.push((kind, format!("{}.", capitalize_first(line.trim_end_matches('.')))));
                         continue;
                     }
+                    // A rule with no subject of its own ("can't block",
+                    // "attacks each combat if able") is this card's.
+                    if let Some(line) = audit_own_rule_line(def, static_ability) {
+                        // Its typed parts travel with it to the printed-line
+                        // join, as the engine display's do.
+                        if matches!(kind, AuditLine::Static(_))
+                            && let Some(clause) = ast_render::source_line_merges::member_clause(
+                                ability,
+                                ast_render::source_line_merges::ClausePath::Audit,
+                            )
+                        {
+                            clauses.push((lines.len(), clause));
+                        }
+                        lines.push((kind, format!("{line}.")));
+                        continue;
+                    }
                     if let Some(line) = static_ability
                         .compiled_model()
                         .and_then(audit_readings::audit_payload_reading)
                     {
+                        // "This creature enters with five time counters on
+                        // it as long as this spell's impending cost was
+                        // paid": a paid-cost gate on the subjectless
+                        // entry-counter rule.
+                        let line = match static_ability.compiled_model().map(|model| &model.payload) {
+                            Some(ironsmith_core::StaticAbilityPayload::Conditional {
+                                ability: inner,
+                                condition: crate::ConditionExpr::ThisSpellPaidLabel(_),
+                                ..
+                            }) if matches!(
+                                inner.payload,
+                                ironsmith_core::StaticAbilityPayload::EntersWithCountersValue { .. }
+                            ) =>
+                            {
+                                audit_entry_counters_line(def, static_ability, line.trim()).unwrap_or(line)
+                            }
+                            _ => line,
+                        };
                         lines.push((kind, format!("{}.", capitalize_first(line.trim_end_matches('.')))));
                         continue;
                     }
@@ -859,7 +1003,22 @@ fn semantic_audit_lines_inner(def: &CardDefinition) -> Vec<String> {
                         static_ability.display()
                     };
                     let line = line.trim().trim_end_matches('.');
+                    // "This creature enters with five +1/+1 counters on it":
+                    // the entry-counter static reads without its subject,
+                    // which the card's own kind names.
+                    let entry_counters_line = audit_entry_counters_line(def, static_ability, line);
+                    let line = entry_counters_line.as_deref().unwrap_or(line);
                     if !line.is_empty() {
+                        // This line is the engine's audit display; its typed
+                        // parts travel with it to the printed-line join.
+                        if matches!(kind, AuditLine::Static(_))
+                            && let Some(clause) = ast_render::source_line_merges::member_clause(
+                                ability,
+                                ast_render::source_line_merges::ClausePath::Audit,
+                            )
+                        {
+                            clauses.push((lines.len(), clause));
+                        }
                         lines.push((kind, format!("{}.", capitalize_first(line))));
                     }
                     continue;
@@ -888,7 +1047,7 @@ fn semantic_audit_lines_inner(def: &CardDefinition) -> Vec<String> {
                 single.ability_labels = def.ability_labels.get(index).cloned().into_iter().collect();
                 // The attachment filter names "enchanted creature" in the
                 // ability; its own Enchant / attach-only line belongs to the
-                // base chunk, so a repeat of it is dropped here.
+                // base chunk, so this chunk renders without it.
                 single.aura_attach_filter = def.aura_attach_filter.clone();
                 // The as-enters choice lives in its own chunk; its declared
                 // single card type still names "the chosen <type>" here, as
@@ -905,16 +1064,9 @@ fn semantic_audit_lines_inner(def: &CardDefinition) -> Vec<String> {
                     source_number_basis,
                     || normalize_common::with_as_enters_chosen_object_noun(
                         as_enters_single_chosen_object_noun(def),
-                        || compiled_text_lines(&single),
+                        || with_attachment_restriction_line_omitted(|| compiled_text_lines(&single)),
                     ),
-                )
-                    .into_iter()
-                    .filter(|line| {
-                        !((line.starts_with("Enchant ")
-                            || line.starts_with("This Equipment can be attached only to "))
-                            && base_lines.contains(line))
-                    })
-                    .collect::<Vec<_>>();
+                );
                 // A triggered keyword (firebending, annihilator) printed on
                 // the same line as the static keywords before it joins their
                 // keyword list: "Flying, firebending 2" (label equality only).
@@ -936,7 +1088,7 @@ fn semantic_audit_lines_inner(def: &CardDefinition) -> Vec<String> {
             }
             audit_residual_d_rephrasings::audit_residual_d_lines(audit_merge_ability_loss_with_grant_r5a(audit_merge_conditional_keyword_lines(audit_cast_and_activate_restrictions(audit_join_activation_cost_modifiers(
                 audit_merge_keyword_loss_modes(compact_station_threshold_lines(collapse_audit_keyword_expansions(
-                    finish_audit_static_lines(def, lines),
+                    finish_audit_static_lines(def, lines, clauses),
                 ))),
             )))))
             .into_iter()
@@ -944,7 +1096,6 @@ fn semantic_audit_lines_inner(def: &CardDefinition) -> Vec<String> {
             .map(|line| audit_ability_line_rephrasings(line, def))
             .map(audit_replacement_instead_position)
             .map(audit_line_rephrasings_r5a)
-            .map(audit_for_each_revealed_quality)
             .map(audit_follow_up_mana_spent)
             .map(audit_keyword_dash_cost_sentence)
             .map(|line| audit_residual_d_rephrasings::audit_residual_d_line(line))
@@ -960,7 +1111,6 @@ fn semantic_audit_lines_inner(def: &CardDefinition) -> Vec<String> {
             // After the printed-line merges, so a keyword grant and a quoted
             // grant under one condition stay one sentence (Flaring Flame-Kin).
             .map(|line| audit_quoted_grant_condition_lead(&line).unwrap_or(line))
-            .map(audit_quoted_grant_condition_first)
             .map(audit_max_speed_surface)
             // "Max speed — This creature has lifelink.": a keyword the card
             // itself has at max speed names the card as its subject.
@@ -1079,6 +1229,9 @@ fn audit_single_static_reading_ending(
     let AbilityKind::Static(static_ability) = &ability.kind else {
         return None;
     };
+    if let Some(line) = audit_own_rule_line(def, static_ability) {
+        return Some((line, SentenceEnding::Open));
+    }
     let model = static_ability.compiled_model()?;
     if let Some(reading) = audit_readings::audit_payload_reading_ending(model) {
         return Some(reading);
@@ -1106,7 +1259,51 @@ fn audit_single_static_reading_ending(
     }
     let (line, ending) = static_ability.display_with_ending();
     let line = line.trim().trim_end_matches('.');
+    if let Some(line) = audit_entry_counters_line(def, static_ability, line) {
+        return Some((line, ending));
+    }
     (!line.is_empty()).then(|| (line.to_string(), ending))
+}
+
+/// "This creature can't block", "This creature doesn't untap during your
+/// untap step as long as you control a Reflection": a static ability that is
+/// a rule with no subject of its own is a rule of the card it is printed on,
+/// named by the card's own kind.
+fn audit_own_rule_line(
+    def: &CardDefinition,
+    static_ability: &crate::static_abilities::StaticAbility,
+) -> Option<String> {
+    let rule = match static_ability.compiled_model() {
+        Some(model) => audit_readings::model_recipient_rule(model),
+        None => static_ability.recipient_rule(),
+    }?;
+    Some(format!(
+        "{} {}",
+        capitalize_first(subject_for_card(&def.card)),
+        rule.words(true)
+    ))
+}
+
+/// "This creature enters with five +1/+1 counters on it": an entry-counter
+/// static displays without its subject (`line`), which the card's own kind
+/// names.
+fn audit_entry_counters_line(
+    def: &CardDefinition,
+    static_ability: &crate::static_abilities::StaticAbility,
+    line: &str,
+) -> Option<String> {
+    use crate::static_abilities::StaticAbilityId;
+    (matches!(
+        static_ability.id(),
+        StaticAbilityId::EnterWithCounters | StaticAbilityId::EnterWithCountersIfCondition
+    ) && !line.is_empty())
+    .then(|| {
+        format!(
+            "{} {}",
+            capitalize_first(subject_for_card(&def.card)),
+            lowercase_first(line)
+        )
+    })
 }
 
 /// A printed line lowered into several statics with one shared subject
@@ -1162,7 +1359,7 @@ fn audit_join_source_line_static_members(def: &CardDefinition, members: &[Abilit
     }
     // Separate cost modifiers on one line stay separate sentences ("This
     // spell costs {1} less ... It also costs {1} less ...").
-    if readings.iter().filter(|line| line.contains(" cost {") || line.contains(" costs {")).count() > 1 {
+    if readings.iter().filter(|line| line.contains(" costs {")).count() > 1 {
         return None;
     }
     // Only a restriction-like predicate joins here ("loses all abilities and
@@ -1337,7 +1534,253 @@ fn audit_rule_restriction_reading(restriction: &crate::effect::Restriction) -> S
             pluralize_noun_phrase(&blocker_subtype.to_string())
         );
     }
+    if let Some(reading) = audit_own_evasion_reading(restriction) {
+        return reading;
+    }
+    if let Some(reading) = audit_standing_rule_reading(restriction) {
+        return reading;
+    }
+    if let Some(reading) = audit_flying_only_blockers_reading(restriction) {
+        return reading;
+    }
+    // CR 702.18a: a player who can't be the target of spells or abilities
+    // has shroud.
+    if matches!(restriction, crate::effect::Restriction::BeTargetedPlayer(PlayerFilter::You)) {
+        return "You have shroud".to_string();
+    }
+    if let Some(reading) = audit_readings::controller_sacrifice_ban(restriction) {
+        return reading;
+    }
+    if let Some(reading) = audit_readings::restriction_set_reading(restriction) {
+        return reading;
+    }
     describe_restriction(restriction)
+}
+
+/// "Creatures with flying can block only creatures with flying" (Chaosphere,
+/// Dense Canopy), "Enchanted creature can block only creatures with flying"
+/// (Air Bladder): blockers barred from every creature without flying. A kind
+/// of blockers reads as a set, a definite blocker by its own description.
+fn audit_flying_only_blockers_reading(restriction: &crate::effect::Restriction) -> Option<String> {
+    let crate::effect::Restriction::BlockSpecificAttacker { blockers, attacker } = restriction
+    else {
+        return None;
+    };
+    if !matches!(attacker.zone, None | Some(Zone::Battlefield))
+        || attacker.card_types.as_slice() != [CardType::Creature]
+        || attacker.excluded_static_abilities.as_slice()
+            != [crate::static_abilities::StaticAbilityId::Flying]
+    {
+        return None;
+    }
+    let mut rest = attacker.clone();
+    rest.zone = None;
+    rest.card_types.clear();
+    rest.excluded_static_abilities.clear();
+    rest.union_surface = Default::default();
+    if rest != ObjectFilter::default() {
+        return None;
+    }
+    let who = audit_readings::grant_recipient_set(blockers).unwrap_or_else(|| blockers.description());
+    Some(format!("{} can block only creatures with flying", capitalize_first(&who)))
+}
+
+/// Whether `filter` is the source itself, however its self-reference is
+/// worded.
+fn audit_filter_is_source(filter: &ObjectFilter) -> bool {
+    use ironsmith_core::filter_model::ObjectFilterFields;
+    ObjectFilter::from(ObjectFilterFields {
+        source_surface: None,
+        ..ObjectFilterFields::from(filter.clone())
+    }) == ObjectFilter::source()
+}
+
+/// The blockers a lure on the source names: "creatures", "Walls" (a single
+/// creature subtype), "creatures with flying" (required keywords only).
+fn audit_lured_blockers(blockers: &ObjectFilter) -> Option<String> {
+    if !matches!(blockers.zone, None | Some(Zone::Battlefield))
+        || blockers.card_types.as_slice() != [CardType::Creature]
+    {
+        return None;
+    }
+    let mut rest = blockers.clone();
+    rest.zone = None;
+    rest.card_types.clear();
+    rest.union_surface = Default::default();
+    if rest == ObjectFilter::default() {
+        return Some("creatures".to_string());
+    }
+    if let [subtype] = rest.subtypes.as_slice() {
+        let subtype = *subtype;
+        rest.subtypes.clear();
+        return (rest == ObjectFilter::default())
+            .then(|| pluralize_noun_phrase(&subtype.to_string()));
+    }
+    if !rest.static_abilities.is_empty() {
+        rest.static_abilities.clear();
+        return (rest == ObjectFilter::default())
+            .then(|| pluralize_relative_object_phrase(blockers.describe().without_article()));
+    }
+    None
+}
+
+/// "All creatures able to block this creature do so" (CR 509.1c): every
+/// creature of the named class owes the source a block.
+fn audit_source_lure_reading(restriction: &crate::effect::Restriction) -> Option<String> {
+    let crate::effect::Restriction::MustBlockSpecificAttacker { blockers, attacker } = restriction
+    else {
+        return None;
+    };
+    if !audit_filter_is_source(attacker) {
+        return None;
+    }
+    let object = attacker
+        .source_surface
+        .as_ref()
+        .map(|surface| surface.display_text().to_string())
+        .unwrap_or_else(|| {
+            ironsmith_core::filter_model::source_self_reference("this creature").to_string()
+        });
+    Some(format!("All {} able to block {object} do so", audit_lured_blockers(blockers)?))
+}
+
+/// A rule that stands turn after turn, read from its typed restriction: an
+/// extra land drop is a permission of each of the player's turns (CR 305.2);
+/// a lure on the source names the blockers it binds.
+fn audit_standing_rule_reading(restriction: &crate::effect::Restriction) -> Option<String> {
+    audit_land_plays_reading(restriction).or_else(|| audit_source_lure_reading(restriction))
+}
+
+/// "You may play an additional land on each of your turns", "Each player may
+/// play an additional land on each of their turns": an extra land drop is a
+/// standing rule of each turn (CR 305.2).
+fn audit_land_plays_reading(restriction: &crate::effect::Restriction) -> Option<String> {
+    if let crate::effect::Restriction::AdditionalLandPlays(player, count) = restriction {
+        let (who, whose) = match player {
+            PlayerFilter::You => ("You", "your"),
+            PlayerFilter::Any if *count != u32::MAX => ("Each player", "their"),
+            _ => return None,
+        };
+        let lands = match *count {
+            u32::MAX => "any number of lands".to_string(),
+            1 => "an additional land".to_string(),
+            count => format!(
+                "{} additional lands",
+                small_number_word(count).unwrap_or_else(|| count.to_string())
+            ),
+        };
+        return Some(format!("{who} may play {lands} on each of {whose} turns"));
+    }
+    None
+}
+
+/// The source's own evasion, read from the blocker class it names.
+fn audit_own_evasion_reading(restriction: &crate::effect::Restriction) -> Option<String> {
+    use ironsmith_core::filter_model::ObjectFilterFields;
+    let crate::effect::Restriction::BlockSpecificAttacker { blockers, attacker } = restriction
+    else {
+        return None;
+    };
+    if ObjectFilter::from(ObjectFilterFields {
+        source_surface: None,
+        ..ObjectFilterFields::from(attacker.clone())
+    }) != ObjectFilter::source()
+        || !matches!(blockers.zone, None | Some(Zone::Battlefield))
+        || blockers.card_types.as_slice() != [CardType::Creature]
+    {
+        return None;
+    }
+    let subject = capitalize_first(
+        &attacker
+            .source_surface
+            .as_ref()
+            .map(|surface| surface.display_text().to_string())
+            .unwrap_or_else(|| {
+                ironsmith_core::filter_model::source_self_reference("this creature").to_string()
+            }),
+    );
+    // What narrows the blockers beyond "creatures".
+    let mut rest = blockers.clone();
+    rest.zone = None;
+    rest.card_types.clear();
+    rest.union_surface = Default::default();
+    // "This creature can't be blocked by Walls" (Juggernaut, Bog Rats): only
+    // creatures block, so the subtype alone names them.
+    if let [subtype] = rest.subtypes.as_slice() {
+        let subtype = *subtype;
+        rest.subtypes.clear();
+        return (rest == ObjectFilter::default()).then(|| {
+            format!(
+                "{subject} can't be blocked by {}",
+                pluralize_noun_phrase(&subtype.to_string())
+            )
+        });
+    }
+    if let Some(threshold) = rest.power.take() {
+        if rest != ObjectFilter::default() {
+            return None;
+        }
+        use crate::filter::Comparison;
+        return match &threshold {
+            // "can't be blocked by creatures with greater power"
+            // (Prehistoric Pet, Ant-Man, Locke).
+            Comparison::GreaterThanExpr(value) if matches!(value.unhinted(), Value::SourcePower) => {
+                Some(format!("{subject} can't be blocked by creatures with greater power"))
+            }
+            // "Creatures with power less than this creature's power can't
+            // block it" (Battering Wurm): a threshold that is itself a
+            // quantity reads from the blockers' side.
+            Comparison::LessThanExpr(_) | Comparison::GreaterThanExpr(_) => Some(format!(
+                "{} can't block it",
+                capitalize_first(&pluralize_noun_phrase(&blockers.description()))
+            )),
+            _ => None,
+        };
+    }
+    // "This creature can't be blocked except by Rogues" (Deathcult Rogue):
+    // blockers narrowed by one exclusion read as the exception it leaves.
+    if let [subtype] = rest.excluded_subtypes.as_slice() {
+        let subtype = *subtype;
+        rest.excluded_subtypes.clear();
+        if rest == ObjectFilter::default() {
+            return Some(format!(
+                "{subject} can't be blocked except by {}",
+                pluralize_noun_phrase(&subtype.to_string())
+            ));
+        }
+        return None;
+    }
+    // "... except by legendary creatures" (The Balrog, Durin's Bane).
+    if let [supertype] = rest.excluded_supertypes.as_slice() {
+        let supertype = *supertype;
+        rest.excluded_supertypes.clear();
+        return (rest == ObjectFilter::default()).then(|| {
+            format!(
+                "{subject} can't be blocked except by {} creatures",
+                supertype.to_string().to_ascii_lowercase()
+            )
+        });
+    }
+    // "... except by artifact creatures and/or white creatures" (Amrou
+    // Seekers).
+    let card_types = std::mem::take(&mut rest.excluded_card_types);
+    let colors = std::mem::take(&mut rest.excluded_colors);
+    if rest != ObjectFilter::default() {
+        return None;
+    }
+    let allowed = card_types
+        .iter()
+        .map(|card_type| card_type.name())
+        .chain(
+            crate::color::Color::ALL
+                .into_iter()
+                .filter(|color| colors.contains(*color))
+                .map(crate::color::Color::name),
+        )
+        .map(|quality| format!("{quality} creatures"))
+        .collect::<Vec<_>>();
+    (!allowed.is_empty())
+        .then(|| format!("{subject} can't be blocked except by {}", allowed.join(" and/or ")))
 }
 
 /// A replacement whose substitute runs over several sentences reads "instead"
@@ -1354,7 +1797,7 @@ fn audit_replacement_instead_position(line: String) -> String {
     let Some((head, substitute)) = body.split_once(", ") else {
         return line;
     };
-    if !head.contains(" would ") || head.contains(". ") {
+    if !head.contains(" would ") {
         return line;
     }
     // A one-sentence compound substitute for losing the game reads "instead"
@@ -1368,16 +1811,13 @@ fn audit_replacement_instead_position(line: String) -> String {
     if let Some((first, rest)) = substitute.split_once(". ")
         && first.starts_with("you ")
         && rest.starts_with("You ")
-        && !rest.starts_with("You may")
-        && !rest.contains(". ")
-        && !first.contains(" instead")
     {
         return format!("{head}, instead {first} and {}.", lowercase_first(rest));
     }
     let Some((first, rest)) = substitute.split_once(". ") else {
         return line;
     };
-    if first.contains(" instead") || rest.is_empty() || rest.contains("Otherwise") {
+    if rest.is_empty() || rest.contains("Otherwise") {
         return line;
     }
     format!("{head}, {first} instead. {rest}.")
@@ -1400,20 +1840,6 @@ fn audit_line_rephrasings_r5a(line: String) -> String {
     let mut line = line;
     if let Some(rest) = line.strip_prefix("Your opponents can cast spells only any time they could cast a sorcery") {
         line = format!("Each opponent can cast spells only any time they could cast a sorcery{rest}");
-    }
-    // "As long as this creature is on the battlefield, it has all activated
-    // abilities of all creature cards in all graveyards." (Necrotic Ooze,
-    // Mirran Safehouse)
-    if let Some(body) = line.strip_suffix(" as long as this object is on the battlefield.")
-        && let Some((subject, rest)) = body.split_once(" has all activated abilities of ")
-        && let Some(noun) = subject.strip_prefix("This ")
-        && !noun.contains(' ')
-        && !rest.contains(['"', '.'])
-    {
-        line = format!("As long as this {noun} is on the battlefield, it has all activated abilities of {rest}.");
-    }
-    if let Some(rest) = line.strip_prefix("If you discarded a card this turn, ") {
-        line = format!("If you've discarded a card this turn, {rest}");
     }
     // Trap and timing conditions print the simple past: "If an opponent
     // drew three or more cards this turn" (Runeflare Trap), "Cast this spell
@@ -1440,19 +1866,6 @@ fn audit_line_rephrasings_r5a(line: String) -> String {
         && let Some(tail) = rest.strip_prefix("and has ")
     {
         line = format!("{} get {pt} and have {tail}", &line[..at]);
-    }
-    // "This creature gets +1/+1 and menace." -> "... and has menace."
-    if let Some(at) = line.find(" gets ")
-        && let Some((pt, rest)) = line[at + " gets ".len()..].split_once(' ')
-        && is_pt_token(pt)
-        && let Some(keyword) = rest.strip_prefix("and ").and_then(|tail| tail.strip_suffix('.'))
-        && [
-            "flying", "menace", "haste", "trample", "vigilance", "lifelink", "deathtouch", "reach",
-            "first strike", "double strike", "hexproof", "indestructible",
-        ]
-        .contains(&keyword)
-    {
-        line = format!("{} gets {pt} and has {keyword}.", &line[..at]);
     }
     // A granted rules sentence is quoted, as Oracle prints a granted ability:
     // "Enchanted creature has "If this creature would untap ..."" (Bewitching
@@ -1493,7 +1906,7 @@ fn audit_also_follow_up_r5a(line: String) -> String {
     for index in 1..sentences.len() {
         let sentence = sentences[index];
         let rewritten = (|| {
-            if !sentence.starts_with("If ") || sentence.contains(" also ") || sentence.contains("instead") {
+            if !sentence.starts_with("If ") || sentence.contains("instead") {
                 return None;
             }
             let (condition, rest) = sentence.split_once(", ")?;
@@ -1683,67 +2096,6 @@ fn audit_follow_up_mana_spent(line: String) -> String {
     )
 }
 
-/// "For each card revealed this way, if it was a nonland card, investigate"
-/// reads with the quality on the counted cards: "For each nonland card
-/// revealed this way, investigate" (parley).
-fn audit_for_each_revealed_quality(line: String) -> String {
-    const HEAD: &str = "For each card revealed this way, if it was a";
-    let Some(start) = line.find(HEAD) else {
-        return line;
-    };
-    let after = &line[start + HEAD.len()..];
-    let after = after.strip_prefix("n ").or_else(|| after.strip_prefix(' '));
-    let Some((quality, rest)) = after.and_then(|after| after.split_once(" card, ")) else {
-        return line;
-    };
-    if quality.is_empty() || quality.contains(' ') {
-        return line;
-    }
-    format!(
-        "{}For each {quality} card revealed this way, {rest}",
-        &line[..start]
-    )
-}
-
-/// A quoted grant gated on a condition reads with the condition first, as
-/// Oracle always prints it: "As long as there are seven or more cards in
-/// your graveyard, this creature has "When this creature enters, ..."".
-fn audit_quoted_grant_condition_first(line: String) -> String {
-    let Some(close) = line.rfind('"') else {
-        return line;
-    };
-    let (head, tail) = line.split_at(close + 1);
-    let Some(condition) = tail
-        .strip_prefix(" as long as ")
-        .or_else(|| tail.strip_prefix(" As long as "))
-        .and_then(|condition| condition.strip_suffix('.'))
-    else {
-        return line;
-    };
-    if condition.is_empty() || condition.contains(". ") || condition.contains(" as long as ") {
-        return line;
-    }
-    let Some(open) = head.find(" has \"").or_else(|| head.find(" have \"")) else {
-        return line;
-    };
-    let subject = &head[..open];
-    if subject.is_empty()
-        || subject.contains('"')
-        || subject.contains(". ")
-        || subject.starts_with("As long as ")
-        || subject.starts_with("Max speed")
-    {
-        return line;
-    }
-    // The quoted ability closes with its own period, as printed.
-    let mut granted = head[open..].to_string();
-    if !granted.ends_with(".\"") {
-        granted.pop();
-        granted.push_str(".\"");
-    }
-    format!("As long as {condition}, {}{granted}", lowercase_first(subject))
-}
-
 /// Pure re-phrasings of whole audit lines into the wording Oracle prints for
 /// the same rule (residual static and spell readings).
 fn audit_residual_e_line_surfaces(line: String, def: &CardDefinition) -> String {
@@ -1755,8 +2107,7 @@ fn audit_residual_e_line_surfaces(line: String, def: &CardDefinition) -> String 
         && keywords.chars().next().is_some_and(|ch| ch.is_ascii_uppercase())
         && keywords.contains(" and ")
         && keywords
-            .split(", ")
-            .flat_map(|part| part.split(" and "))
+            .split(" and ")
             .all(|part| !part.is_empty() && merge_passes::is_keyword_phrase(part))
     {
         return format!(
@@ -1886,20 +2237,6 @@ fn audit_residual_e_line_surfaces(line: String, def: &CardDefinition) -> String 
             condition
         );
     }
-    // "During your turn, each instant and sorcery card in your graveyard has
-    // flashback. Its flashback cost is equal to its mana cost." (Return the
-    // Past, Iroh, Grand Lotus)
-    if let Some((grant, keyword)) = line
-        .strip_suffix(" cost is equal to its mana cost as long as it's your turn.")
-        .and_then(|body| body.rsplit_once(". Its "))
-        && grant.ends_with(&format!(" has {keyword}"))
-        && !grant.contains(['.', '"'])
-    {
-        line = format!(
-            "During your turn, {}. Its {keyword} cost is equal to its mana cost.",
-            lowercase_first(grant)
-        );
-    }
     if let Some(rest) = line.strip_prefix("Activated abilities of sources cost ") {
         line = format!("Activated abilities cost {rest}");
     }
@@ -1953,7 +2290,6 @@ fn audit_residual_e_line_surfaces(line: String, def: &CardDefinition) -> String 
         .strip_prefix("This Vehicle is an artifact creature in addition to its other types as long as ")
         .and_then(|rest| rest.strip_suffix('.'))
         && !condition.contains(['.', '"'])
-        && !condition.contains(" as long as ")
     {
         line = match condition.strip_prefix("it ") {
             Some(rest) => format!("As long as this Vehicle {rest}, it's an artifact creature."),
@@ -2013,16 +2349,11 @@ fn audit_residual_e_line_surfaces(line: String, def: &CardDefinition) -> String 
     // addition to its other types." (Awakened Skyclave; Haakon: "..., you may
     // cast Knight spells from your graveyard.")
     if let Some(rule) = line.strip_suffix(" as long as this object is on the battlefield.")
-        && !rule.contains(" as long as ")
         && !rule.contains(['.', '"'])
     {
         let subject = subject_for_card(&def.card);
         let rule = match rule.strip_prefix(&format!("{} is ", capitalize_first(subject))) {
             Some(rest) => {
-                let rest = match rest.strip_prefix("land ") {
-                    Some(tail) => format!("a land {tail}"),
-                    None => rest.to_string(),
-                };
                 format!("it's {rest}")
             }
             None if rule.starts_with("You ") => lowercase_first(rule),
@@ -2040,7 +2371,6 @@ fn audit_residual_e_line_surfaces(line: String, def: &CardDefinition) -> String 
                 .strip_suffix(" ability and if you activate it.")
                 .and_then(|body| body.rsplit_once(qualifier.as_str()))
             && !keyword.contains(' ')
-            && !cost.contains(" if ")
         {
             line = format!("{} abilities you activate cost {cost}.", capitalize_first(keyword));
             break;
@@ -2094,8 +2424,6 @@ fn audit_residual_e_line_surfaces(line: String, def: &CardDefinition) -> String 
     // Decree): a rule gated on a step window leads with it.
     if let Some(body) = line.strip_suffix('.')
         && let Some((rule, window)) = body.rsplit_once(" as long as during ")
-        && !rule.contains(" as long as ")
-        && !rule.contains(". ")
         && !window.contains([',', '.', '"'])
         && window.ends_with(" step")
     {
@@ -2114,23 +2442,7 @@ fn audit_residual_e_line_surfaces(line: String, def: &CardDefinition) -> String 
     line
 }
 
-/// "You can cast spells only during your turn and you can cast no more than
-/// two spells each turn." (Fires of Invention): two casting restrictions on
-/// you printed as one sentence.
 fn audit_residual_e_fold_lines(mut out: Vec<String>, line: String) -> Vec<String> {
-    if let Some(previous) = out.last_mut()
-        && previous.as_str() == "You can cast spells only during your turn."
-        && let Some(count) = line
-            .strip_prefix("You can cast no more than ")
-            .and_then(|rest| rest.strip_suffix(" spells each turn."))
-            .and_then(|count| count.parse::<i32>().ok())
-            .and_then(number_word)
-    {
-        *previous = format!(
-            "You can cast spells only during your turn and you can cast no more than {count} spells each turn."
-        );
-        return out;
-    }
     // "You may cast this card from your graveyard, but not from anywhere
     // else." (Haakon, Stromgald Scourge): a graveyard permission paired with a
     // graveyard-only cast restriction.
@@ -2151,7 +2463,6 @@ fn audit_residual_e_fold_lines(mut out: Vec<String>, line: String) -> Vec<String
         && previous.ends_with('.')
         && !previous.contains(['"', ';'])
         && !previous[..previous.len() - 1].contains(['.', ':'])
-        && !previous.contains(" as long as ")
         && previous.contains(" crew ")
         && let Some(rest) = line.strip_prefix(&format!("Activated abilities of {} can't be activated", lowercase_first(subject)))
         && rest.strip_suffix('.').is_some_and(|body| !body.contains(['.', '"']))
@@ -2174,12 +2485,10 @@ fn audit_residual_e_fold_lines(mut out: Vec<String>, line: String) -> Vec<String
                 .map(|(_, quality)| (*subject, quality.to_string()))
         })
         && !quality.contains(['.', ',', '"'])
-        && !previous.contains(". ")
         && let Some(predicate) = line
             .strip_prefix(&format!("{subject} "))
             .and_then(|rest| rest.strip_suffix(&format!(" unless it's {quality}.")))
         && !predicate.contains(['.', '"'])
-        && !predicate.contains(" as long as ")
     {
         let merged = format!("{previous} Otherwise, it {predicate}.");
         *previous = merged;
@@ -2218,16 +2527,11 @@ fn audit_max_speed_surface(line: String) -> String {
     const TRAILING: &str = " as long as you have max speed.";
     const LEADING: &str = "As long as you have max speed, ";
     if let Some(rest) = line.strip_suffix(TRAILING)
-        && !rest.contains(" as long as ")
-        && !rest.contains(". ")
         && !rest.contains('"')
-        && !rest.starts_with("Max speed")
     {
         return format!("Max speed \u{2014} {rest}.");
     }
-    if let Some(rest) = line.strip_prefix(LEADING)
-        && !rest.contains(" as long as ")
-    {
+    if let Some(rest) = line.strip_prefix(LEADING) {
         return format!("Max speed \u{2014} {}", capitalize_first(rest));
     }
     line
@@ -2267,21 +2571,89 @@ enum AuditLine {
 /// readings of each printed line that holds several statics through the
 /// text-only surface merges. The merges see only audit readings, never
 /// retained prose, and marker lines pass through untouched.
-fn finish_audit_static_lines(def: &CardDefinition, lines: Vec<(AuditLine, String)>) -> Vec<String> {
+fn finish_audit_static_lines(
+    def: &CardDefinition,
+    lines: Vec<(AuditLine, String)>,
+    clauses: Vec<(usize, ast_render::source_line_merges::MemberClause)>,
+) -> Vec<String> {
+    use ast_render::source_line_merges::{
+        ClausePath, ClauseSubject, MemberClause, compose_shared_subject_clauses,
+    };
     let subject = subject_for_card(&def.card);
     let attached = audit_attached_subject(def);
     let mut out = Vec::with_capacity(lines.len());
     let mut run: Vec<String> = Vec::new();
+    // The typed parts of each line of `run`, for the lines that have them.
+    let mut run_clauses: Vec<Option<MemberClause>> = Vec::new();
+    let mut clauses = clauses.into_iter().collect::<std::collections::HashMap<_, _>>();
     let mut run_group = None;
-    let flush = |run: &mut Vec<String>, out: &mut Vec<String>| match run.len() {
-        0 => {}
-        1 => out.append(run),
-        _ => out.extend(audit_distinct_condition_list(audit_shared_condition_lines(
-            join_audit_same_subject_static_lines(normalize_ast_surface_lines(std::mem::take(run))),
-            subject,
-        ))),
+    let flush = |run: &mut Vec<String>,
+                 run_clauses: &mut Vec<Option<MemberClause>>,
+                 out: &mut Vec<String>| {
+        let run_clauses = std::mem::take(run_clauses);
+        match run.len() {
+            0 => {}
+            1 => out.append(run),
+            _ => {
+                let lines = std::mem::take(run);
+                // Lines that all carry typed parts about one object set are
+                // one sentence, composed from the parts.
+                let composed = run_clauses
+                    .into_iter()
+                    .collect::<Option<Vec<_>>>()
+                    .filter(|clauses| clauses.len() == lines.len())
+                    .and_then(|clauses| {
+                        let close = |(sentence, ending): (String, _)| {
+                            ironsmith_core::sentence_punctuation::close_sentence_ending(
+                                &capitalize_first(&sentence),
+                                ending,
+                            )
+                        };
+                        // A quoted ability's text still takes the reading
+                        // repairs of its own line, so its sentence (a bonus
+                        // and what the object has) passes through them.
+                        if clauses.iter().any(MemberClause::quotes_ability) {
+                            if !clauses.iter().any(MemberClause::is_bonus) {
+                                return None;
+                            }
+                            return compose_shared_subject_clauses(&clauses, ClausePath::Audit, None)
+                                .map(|composed| {
+                                    audit_static_subject_surface(
+                                        &close(composed),
+                                        subject,
+                                        attached.as_deref(),
+                                    )
+                                });
+                        }
+                        // The card's own types and enchant filter name the
+                        // source and the attached object.
+                        let named = match clauses.first()?.subject() {
+                            ClauseSubject::Source => Some(subject),
+                            // A gate over granted keywords alone reads
+                            // "As long as equipped creature is legendary,
+                            // it has trample and haste" (Hero's Heirloom).
+                            ClauseSubject::Attached
+                                if clauses.iter().any(MemberClause::is_conditioned)
+                                    && !clauses.iter().any(MemberClause::is_bonus) =>
+                            {
+                                return None;
+                            }
+                            ClauseSubject::Attached => Some(attached.as_deref()?),
+                            ClauseSubject::Objects => None,
+                        };
+                        compose_shared_subject_clauses(&clauses, ClausePath::Audit, named).map(close)
+                    })
+                    .map(|sentence| vec![sentence]);
+                let normalized = normalize_ast_surface_lines(composed.unwrap_or(lines));
+                out.extend(audit_distinct_condition_list(audit_shared_condition_lines(
+                    join_audit_same_subject_static_lines(normalized),
+                    subject,
+                )))
+            }
+        }
     };
-    for (kind, line) in lines {
+    for (line_index, (kind, line)) in lines.into_iter().enumerate() {
+        let clause = clauses.remove(&line_index);
         let group = match kind {
             AuditLine::Static(group) | AuditLine::Keyword(group) => Some(group),
             AuditLine::Rendered => None,
@@ -2290,7 +2662,7 @@ fn finish_audit_static_lines(def: &CardDefinition, lines: Vec<(AuditLine, String
             || group != run_group
             || line.contains(ironsmith_core::semantic_audit::UNVERIFIED_MARKER_PREFIX)
         {
-            flush(&mut run, &mut out);
+            flush(&mut run, &mut run_clauses, &mut out);
             run_group = None;
         }
         if group.is_none() || line.contains(ironsmith_core::semantic_audit::UNVERIFIED_MARKER_PREFIX) {
@@ -2329,22 +2701,18 @@ fn finish_audit_static_lines(def: &CardDefinition, lines: Vec<(AuditLine, String
                     // Keep a subtype's capital: "and from Zombies".
                     let quality = &keyword["protection from ".len()..];
                     previous.push_str(&format!(" and from {quality}"));
+                    run_clauses.pop();
+                    run_clauses.push(None);
                     continue;
                 }
                 previous.push_str(", ");
                 previous.push_str(&lowercase_first(&keyword));
+                run_clauses.pop();
+                run_clauses.push(None);
             } else {
                 run.push(keyword);
+                run_clauses.push(None);
             }
-            continue;
-        }
-        // CR 702.16n: the Aura exception follows the protection grant it
-        // qualifies on the same printed line.
-        if line.starts_with("This effect doesn't remove ")
-            && let Some(previous) = run.last_mut()
-        {
-            previous.push(' ');
-            previous.push_str(&line);
             continue;
         }
         // "Enchanted creature gets +2/+2 as long as it's an enchantment.
@@ -2353,6 +2721,8 @@ fn finish_audit_static_lines(def: &CardDefinition, lines: Vec<(AuditLine, String
             && let Some(merged) = audit_otherwise_pair(previous, &line)
         {
             *previous = merged;
+            run_clauses.pop();
+            run_clauses.push(None);
             continue;
         }
         // "X as long as timing restriction: during combat" reads as the
@@ -2363,18 +2733,20 @@ fn finish_audit_static_lines(def: &CardDefinition, lines: Vec<(AuditLine, String
             && let Some((window, rest)) = line.split_once(", players can't ")
             && window.starts_with("During ")
             && previous.starts_with(&format!("{window}, players can't "))
-            && !previous.contains(" or ")
         {
             *previous = format!(
                 "{} or {}",
                 previous.trim_end_matches('.'),
                 rest
             );
+            run_clauses.pop();
+            run_clauses.push(None);
             continue;
         }
         run.push(line);
+        run_clauses.push(clause);
     }
-    flush(&mut run, &mut out);
+    flush(&mut run, &mut run_clauses, &mut out);
     // Statics lowered from an authored leading "As long as it's your turn"
     // (typed lowering provenance, CR 611.2): the condition is `YourTurn`
     // either way; the audit keeps the authored connective.
@@ -2439,14 +2811,11 @@ fn collapse_audit_domain_landwalk(lines: Vec<String>, subject: &str) -> Vec<Stri
 /// spells during your turn."
 fn audit_your_turn_window(line: &str) -> Option<String> {
     let body = line.strip_suffix('.')?;
-    if let Some(rest) = body.strip_prefix("As long as it's your turn, ")
-        && !rest.contains(" as long as ")
-    {
+    if let Some(rest) = body.strip_prefix("As long as it's your turn, ") {
         return Some(format!("During your turn, {rest}."));
     }
     if body.contains(". ")
         || body.contains(['"', ':'])
-        || body.starts_with("If ")
         || body.starts_with("During ")
         || body.starts_with("Cast this spell only")
     {
@@ -2456,7 +2825,7 @@ fn audit_your_turn_window(line: &str) -> Option<String> {
         Some(head) => (head, false),
         None => (body.strip_suffix(" during your turn")?, true),
     };
-    if head.contains(" as long as ") || head.contains(" during ") || head.contains(" unless ") {
+    if head.contains(" during ") {
         return None;
     }
     if head.contains(" can't ") {
@@ -2472,7 +2841,7 @@ fn audit_your_turn_window(line: &str) -> Option<String> {
 fn audit_shared_condition_lines(lines: Vec<String>, subject: &str) -> Vec<String> {
     fn split(line: &str) -> Option<(&str, &str)> {
         let body = line.trim().strip_suffix('.')?;
-        if body.contains(". ") || body.contains('"') || body.starts_with("If ") {
+        if body.contains(". ") || body.contains('"') {
             return None;
         }
         // A leading condition joins a neighbour's trailing one (Lieutenant:
@@ -2480,15 +2849,14 @@ fn audit_shared_condition_lines(lines: Vec<String>, subject: &str) -> Vec<String
         // and other creatures you control get +2/+2 and have trample").
         if let Some(rest) = body.strip_prefix("As long as ") {
             let (condition, clause) = rest.split_once(", ")?;
-            return (!clause.is_empty() && !clause.contains(" as long as ") && !condition.contains(" as long as "))
-                .then_some((clause, condition));
+            return (!clause.is_empty()).then_some((clause, condition));
         }
         let (clause, condition) = body.split_once(" as long as ")?;
         // Station thresholds are laid out by `compact_station_threshold_lines`.
         if condition.contains("charge counters on this") {
             return None;
         }
-        (!condition.contains(" as long as ") && !clause.is_empty()).then_some((clause, condition))
+        (!clause.is_empty()).then_some((clause, condition))
     }
     let head = format!("{} ", capitalize_first(subject));
     let head_lower = format!("{} ", lowercase_first(subject));
@@ -2549,14 +2917,12 @@ fn audit_distinct_condition_list(lines: Vec<String>) -> Vec<String> {
         let body = line.trim().strip_suffix('.')?;
         let (clause, condition) = if let Some((clause, condition)) = body.split_once("\" as long as ") {
             (&body[..clause.len() + 1], condition)
-        } else if let Some(split) = body.split_once(".\" As long as ") {
-            split
         } else if !body.contains('"') {
             body.split_once(" as long as ")?
         } else {
             return None;
         };
-        if condition.contains(" as long as ") || condition.contains('"') || condition.contains(". ") {
+        if condition.contains('"') {
             return None;
         }
         let (subject, verb, predicate) = [" has ", " gets "]
@@ -2633,7 +2999,7 @@ fn audit_otherwise_pair(first: &str, second: &str) -> Option<String> {
             .strip_prefix(' ')?
             .strip_suffix('.')?
             .split_once(&format!(" as long as {lower} isn't "))?;
-        if c1 != c2 || p1.contains(" as long as ") || p2.contains(" as long as ") {
+        if c1 != c2 {
             return None;
         }
         return Some(format!("{subject} {p1} as long as it's {c1}. Otherwise, it {p2}."));
@@ -2655,9 +3021,7 @@ fn audit_attached_condition_first(line: &str) -> Option<String> {
         else {
             continue;
         };
-        if predicate.contains(" as long as ")
-            || condition.contains(" as long as ")
-            || predicate.contains(['.', '"'])
+        if predicate.contains(['.', '"'])
             || condition.contains(['.', '"'])
         {
             return None;
@@ -2696,32 +3060,13 @@ fn audit_repeat_player_possessive(line: &str) -> String {
         .join(". ")
 }
 
-/// The gift (CR 702.174) a promised-gift delivery performs: "draws a card"
-/// -> "a card".
-fn audit_gift_for_delivery(action: &str) -> Option<&'static str> {
-    Some(match action {
-        "draws a card" => "a card",
-        "creates a Food token" => "a Food",
-        "creates a Treasure token" => "a Treasure",
-        "creates a 1/1 blue Fish creature token" => "a Fish",
-        "creates a tapped 1/1 blue Fish creature token" => "a tapped Fish",
-        "creates an 8/8 blue Octopus creature token" => "an Octopus",
-        // Name-implied token characteristics render by name.
-        "creates a Fish token" => "a Fish",
-        "creates a tapped Fish token" => "a tapped Fish",
-        "creates an Octopus token" => "an Octopus",
-        "takes an extra turn after this one" => "an extra turn",
-        _ => return None,
-    })
-}
-
 /// "Players can't cast spells as long as timing restriction: during combat."
 /// -> "During combat, players can't cast spells."
 fn audit_leading_timing_window(line: &str) -> Option<String> {
     let body = line.trim().trim_end_matches('.');
     let (head, window) = body.rsplit_once(" as long as timing restriction: ")?;
     let window = window.to_ascii_lowercase();
-    if !window.starts_with("during ") || head.contains(". ") || head.is_empty() {
+    if !window.starts_with("during ") || head.is_empty() {
         return None;
     }
     Some(format!(
@@ -2749,7 +3094,7 @@ fn join_audit_same_subject_static_lines(lines: Vec<String>) -> Vec<String> {
     // (leading "During your turn, ", subject, verb, predicate)
     fn split(line: &str) -> Option<(&'static str, &str, &'static str, &str)> {
         let body = line.trim().strip_suffix('.')?;
-        if body.contains(['"', ':']) || body.contains(". ") || body.contains(" as long as ") {
+        if body.contains(['"', ':']) || body.contains(" as long as ") {
             return None;
         }
         let (prefix, body) = match body.strip_prefix("During your turn, ") {
@@ -2761,7 +3106,7 @@ fn join_audit_same_subject_static_lines(lines: Vec<String>) -> Vec<String> {
             .filter_map(|verb| body.find(&format!(" {verb} ")).map(|at| (at, *verb)))
             .min_by_key(|(at, _)| *at)?;
         let subject = &body[..at];
-        if subject.is_empty() || subject.contains(',') || subject.starts_with("If ") {
+        if subject.is_empty() || subject.contains(',') {
             return None;
         }
         Some((prefix, subject, verb, &body[at + verb.len() + 2..]))
@@ -2776,7 +3121,7 @@ fn join_audit_same_subject_static_lines(lines: Vec<String>) -> Vec<String> {
         let joined = out.last().and_then(|left| {
             let (prefix, left_subject, left_verb, left_predicate) = split(left)?;
             let right = line.trim().strip_suffix('.')?;
-            if right.contains(['"', ':']) || right.contains(". ") || right.contains(" as long as ") {
+            if right.contains(['"', ':']) || right.contains(" as long as ") {
                 return None;
             }
             let right = if prefix.is_empty() {
@@ -2792,7 +3137,6 @@ fn join_audit_same_subject_static_lines(lines: Vec<String>) -> Vec<String> {
                 format!("{pronoun} activated abilities can't be activated")
             } else if right == format!("All creatures able to block {lower_subject} do so")
                 && singular(left_subject)
-                && !left_subject.starts_with("Each ")
             {
                 // Indrik Umbra: "..., and all creatures able to block it do so."
                 comma = true;
@@ -2802,41 +3146,9 @@ fn join_audit_same_subject_static_lines(lines: Vec<String>) -> Vec<String> {
                     .map(|(_, subject, verb, predicate)| ((), subject.to_string(), verb, predicate.to_string()))?;
                 let strip_all = |subject: &str| subject.strip_prefix("All ").unwrap_or(subject).to_ascii_lowercase();
                 let same = right_subject == left_subject
-                    || strip_all(&right_subject) == strip_all(left_subject)
-                    // "Each other Human you control gets ..." + "Other Humans
-                    // you control have ...".
-                    || left_subject.strip_prefix("Each ").is_some_and(|rest| {
-                        capitalize_first(&pluralize_relative_object_phrase(rest)) == right_subject
-                    });
+                    || strip_all(&right_subject) == strip_all(left_subject);
                 if !same {
                     return None;
-                }
-                // "This artifact enters with a +1/+1 counter, a flying
-                // counter, and a shield counter on it" (Agent's Toolkit).
-                let counters = |predicate: &str| {
-                    let inner = predicate.strip_prefix("with ")?.strip_suffix(" on it")?;
-                    let items = inner
-                        .split(", and ")
-                        .flat_map(|part| part.split(", "))
-                        .flat_map(|part| part.split(" and "))
-                        .map(str::to_string)
-                        .collect::<Vec<_>>();
-                    items
-                        .iter()
-                        .all(|item| item.ends_with(" counter") || item.ends_with(" counters"))
-                        .then_some(items)
-                };
-                if left_verb == "enters"
-                    && right_verb == "enters"
-                    && let (Some(mut items), Some(more)) = (counters(left_predicate), counters(right_predicate.as_str()))
-                {
-                    items.extend(more);
-                    let list = match items.as_slice() {
-                        [first, second] => format!("{first} and {second}"),
-                        [init @ .., last] => format!("{}, and {last}", init.join(", ")),
-                        [] => return None,
-                    };
-                    return Some(format!("{prefix}{left_subject} enters with {list} on it."));
                 }
                 let verb = match right_verb {
                     "have" if singular(left_subject) => "has",
@@ -2851,7 +3163,6 @@ fn join_audit_same_subject_static_lines(lines: Vec<String>) -> Vec<String> {
                 // keyword verb is said once.
                 if verb == left_verb
                     && matches!(verb, "has" | "have" | "lose" | "loses")
-                    && !left_predicate.contains(" and ")
                     && merge_passes::is_keyword_phrase(left_predicate)
                     && merge_passes::is_keyword_phrase(&right_predicate)
                 {
@@ -2879,14 +3190,14 @@ pub(super) fn join_display_source_line_members(lines: &[String]) -> Option<Strin
     // merge with the matching blocker limit.
     if lines.len() < 2
         || lines.iter().any(|line| {
-            line.contains(['"', ':']) || line.contains(". ") || line.contains(" must be blocked ")
+            line.contains(['"', ':']) || line.contains(" must be blocked ")
         })
     {
         return None;
     }
     // Separate cost modifiers on one line stay separate sentences ("This
     // spell costs {1} less ... It also costs {1} less ...").
-    if lines.iter().any(|line| line.contains(" cost {") || line.contains(" costs {")) {
+    if lines.iter().any(|line| line.contains(" costs {")) {
         return None;
     }
     // Only restriction-like predicates join on a shared subject ("loses all
@@ -2924,15 +3235,13 @@ fn display_otherwise_pair(first: &str, second: &str) -> Option<String> {
     };
     // "X as long as it isn't the case that C" or "X unless C".
     let negative = |line: &str| -> Option<(String, String)> {
-        let (rule, condition) = line
-            .split_once(" as long as it isn't the case that ")
-            .or_else(|| line.split_once(" unless "))?;
+        let (rule, condition) = line.split_once(" unless ")?;
         Some((rule.to_string(), condition.to_string()))
     };
     let (left, condition) = positive(first)?;
     let (right, negated) = negative(second)?;
     let (left, right) = (left.as_str(), right.as_str());
-    if negated != condition || condition.contains(" as long as ") || condition.contains(", ") {
+    if negated != condition {
         return None;
     }
     let subject = ["has ", "have ", "gets ", "get ", "is ", "are ", "can't ", "can "]
@@ -2967,7 +3276,7 @@ fn display_shared_predicate_pair(first: &str, second: &str) -> Option<String> {
         else {
             continue;
         };
-        if left_tail != right_tail || left_tail.contains(" as long as ") {
+        if left_tail != right_tail {
             return None;
         }
         let (lead, left_subject) = match left_head.rsplit_once(", ") {
@@ -3026,8 +3335,8 @@ fn is_bare_singular_subject(head: &str) -> bool {
         "Nonland", "Noncreature", "Nonartifact", "Nonbasic", "Legendary", "Basic",
     ];
     // "Nonblack creature", "Non-Wall creature": a negated quality.
-    if kinds.contains(&first) || (first.starts_with("Non") && first.len() > 3) {
-        return !head.contains(" you ") && !head.ends_with(" you") && !head.ends_with('s');
+    if kinds.contains(&first) {
+        return !head.contains(" you ") && !head.ends_with('s');
     }
     // "Sliver creature", "White creature": a subtype or color qualifying
     // the creature noun.
@@ -3063,12 +3372,11 @@ fn audit_count_word(word: &str) -> Option<u32> {
 
 /// "Enters with three time counters on it." -> 3 for "time".
 fn audit_entry_counters(line: &str, kind: &str) -> Option<u32> {
-    let rest = line.strip_prefix("Enters with ").or_else(|| {
-        line.strip_prefix("This ")
-            .and_then(|rest| rest.split_once(" enters with "))
-            .filter(|(noun, _)| !noun.contains(' '))
-            .map(|(_, rest)| rest)
-    })?;
+    let rest = line
+        .strip_prefix("This ")
+        .and_then(|rest| rest.split_once(" enters with "))
+        .filter(|(noun, _)| !noun.contains(' '))
+        .map(|(_, rest)| rest)?;
     let rest = rest
         .strip_suffix(&format!(" {kind} counters on it."))
         .or_else(|| rest.strip_suffix(&format!(" {kind} counter on it.")))?;
@@ -3114,14 +3422,7 @@ fn collapse_audit_aftermath_expansion(lines: Vec<String>) -> Vec<String> {
 fn collapse_audit_keyword_expansions(lines: Vec<String>) -> Vec<String> {
     let lines = collapse_audit_aftermath_expansion(lines);
     let has_line = |prefix: &str| lines.iter().any(|line| line.starts_with(prefix));
-    let partner_with = lines
-        .iter()
-        .find_map(|line| line.trim_end_matches('.').strip_prefix("Partner with ").map(str::to_string));
     let dash = has_line("Dash ");
-    let suspend = has_line("Suspend ");
-    let reconfigure_cost = lines
-        .iter()
-        .find_map(|line| line.trim_end_matches('.').strip_prefix("Reconfigure ").map(str::to_string));
     let mut out: Vec<String> = Vec::with_capacity(lines.len());
     let mut idx = 0;
     while idx < lines.len() {
@@ -3279,41 +3580,6 @@ fn collapse_audit_keyword_expansions(lines: Vec<String>) -> Vec<String> {
             idx += 1;
             continue;
         }
-        // A permanent's gift delivery trigger is part of its Gift keyword
-        // (CR 702.174): drop it only when it delivers exactly the gift the
-        // keyword line names.
-        if let Some(rest) = line
-            .strip_prefix("When this ")
-            .and_then(|rest| rest.split_once(" enters, if the gift was promised, the chosen player "))
-            .map(|(_, rest)| rest.trim_end_matches('.'))
-            && let Some(gift) = audit_gift_for_delivery(rest)
-            && lines.iter().any(|other| other.trim_end_matches('.') == format!("Gift {gift}"))
-        {
-            idx += 1;
-            continue;
-        }
-        // Champion's linked return trigger is part of the keyword (CR
-        // 702.72a); the ETB half already reads as "Champion a X".
-        if line.starts_with("Champion ")
-            && !line.trim_end_matches('.').contains(". ")
-            && next.starts_with("When this ")
-            && next.ends_with(
-                " leaves the battlefield, return the exiled card to the battlefield under its owner's control.",
-            )
-        {
-            out.push(line.trim_end_matches('.').to_string());
-            idx += 2;
-            continue;
-        }
-        // Suspend's two time-counter triggers belong to its keyword line.
-        if suspend
-            && (vanishing_upkeep(line)
-                || (line.starts_with("When the last time counter is removed from this ")
-                    && line.ends_with("you may cast this card from exile without paying its mana cost.")))
-        {
-            idx += 1;
-            continue;
-        }
         // Aftermath's cast restriction and exile replacement (CR 702.127).
         if line.trim_end_matches('.') == "Aftermath" {
             out.push("Aftermath".to_string());
@@ -3329,17 +3595,7 @@ fn collapse_audit_keyword_expansions(lines: Vec<String>) -> Vec<String> {
             }
             continue;
         }
-        // Partner with's tutor trigger and Dash's haste belong to their
-        // keyword lines (CR 702.124, 702.109).
-        if let Some(partner) = &partner_with
-            && line
-                .strip_prefix("When this ")
-                .and_then(|rest| rest.split_once(' '))
-                .is_some_and(|(_, rest)| rest == format!("enters, target player may search their library for a card named {partner}, reveals it, puts it into hand, then shuffles."))
-        {
-            idx += 1;
-            continue;
-        }
+        // Dash's haste belongs to its keyword line (CR 702.109).
         if dash && line == "This creature has haste as long as this spell's dash cost was paid." {
             idx += 1;
             continue;
@@ -3357,7 +3613,7 @@ fn collapse_audit_keyword_expansions(lines: Vec<String>) -> Vec<String> {
             };
             let granted_riot = parts.len() == 3
                 && parts[0].split_once(" As this ").is_some_and(|(head, rest)| {
-                    (head.ends_with(" have") || head.ends_with(" has"))
+                    head.ends_with(" have")
                         && rest.ends_with(" enters, choose one \u{2014}")
                         && {
                             let noun = rest.trim_end_matches(" enters, choose one \u{2014}");
@@ -3370,19 +3626,6 @@ fn collapse_audit_keyword_expansions(lines: Vec<String>) -> Vec<String> {
                 idx += consumed;
                 continue;
             }
-        }
-        // "Enchanted creature has protection from white. This effect doesn't
-        // remove this Aura." (CR 702.16 exception on the same printed line.)
-        if line == "Protection doesn't remove this Aura."
-            && let Some(previous) = out.last_mut()
-            && previous.contains("protection from ")
-        {
-            if !previous.ends_with('.') {
-                previous.push('.');
-            }
-            previous.push_str(" This effect doesn't remove this Aura.");
-            idx += 1;
-            continue;
         }
         // A flash permission paired with its cleanup-step sacrifice (Parapet,
         // Spider Climb): the printed "as though it had flash" line.
@@ -3414,28 +3657,12 @@ fn collapse_audit_keyword_expansions(lines: Vec<String>) -> Vec<String> {
             idx += 1;
             continue;
         }
-        // Reconfigure's unattach ability belongs to its keyword line.
-        if let Some(cost) = &reconfigure_cost
-            && line == format!("{cost}: Unattach this creature. Activate only as a sorcery and only if this creature is attached to a creature.")
-        {
-            idx += 1;
-            continue;
-        }
         let bare = line.strip_prefix("This creature has ").unwrap_or(line);
         if let Some((_, rest)) = bare.split_once(" enters, ")
             && bare.starts_with("As this ")
             && let Some(keyword) = ["devour ", "amplify "].iter().find(|k| rest.starts_with(**k))
         {
             out.push(capitalize_first(&format!("{keyword}{}", rest[keyword.len()..].trim_end_matches('.'))));
-            idx += 1;
-            continue;
-        }
-        if let Some(cost) = line.strip_prefix("Flashback\u{2014}").and_then(|rest| rest.strip_suffix('.'))
-            && cost.starts_with('{')
-            && cost.ends_with('}')
-            && !cost.contains(' ')
-        {
-            out.push(format!("Flashback {cost}"));
             idx += 1;
             continue;
         }
@@ -3457,7 +3684,6 @@ fn collapse_audit_keyword_expansions(lines: Vec<String>) -> Vec<String> {
         );
         if trimmed.len() + 1 == line.len()
             && (merge_passes::is_keyword_phrase(trimmed) || keyword_with_cost)
-            && !trimmed.contains(". ")
         {
             out.push(trimmed.to_string());
             idx += 1;
@@ -3469,25 +3695,10 @@ fn collapse_audit_keyword_expansions(lines: Vec<String>) -> Vec<String> {
     out.into_iter()
         .map(|line| {
             let line = audit_repeat_player_possessive(&line);
-            // An Equipment token's attachment grant names the object it is
-            // attached to: "equipped creature" (CR 301.5).
-            let line = if line.contains(" Equipment artifact token") {
-                line.to_string()
-            } else {
-                line
-            };
-            // "that player" names the active player of an each-combat
-            // trigger, which Oracle words as "on each player's turn".
-            match line.strip_prefix("At the beginning of each combat, ") {
-                Some(rest) if rest.contains("that player") => {
-                    format!("At the beginning of combat on each player's turn, {rest}")
-                }
-                _ => line,
-            }
+            line
         })
         .map(|line| audit_activated_line_rephrasings(&line))
         .map(|line| audit_ability_effect_rephrasings(&line))
-        .map(|line| audit_land_animation_surface(&line).unwrap_or(line))
         .map(|line| audit_inline_keyword_marker_grants(&line))
         .map(|line| audit_static_rule_rephrasings(&line))
         .collect()
@@ -3655,7 +3866,6 @@ fn audit_static_rule_rephrasings(line: &str) -> String {
         && let Some(count) = audit_count_word(count)
         && !noun.contains(',')
     {
-        let noun = noun.trim_end_matches(" cards").trim_end_matches(" card");
         let noun = if noun == "card" || noun == "cards" { "" } else { noun };
         let object = if count == 1 {
             with_indefinite_article(&format!("{noun} card").trim_start().to_string())
@@ -3676,7 +3886,7 @@ fn audit_static_rule_rephrasings(line: &str) -> String {
     if let Some((subject, rest)) = line.split_once(" has base power and toughness ")
         && let Some((pt, rest)) = rest.split_once(" and is a")
         && !pt.contains(' ')
-        && let Some(rest) = rest.strip_prefix("n ").or_else(|| rest.strip_prefix(' '))
+        && let Some(rest) = rest.strip_prefix(' ')
     {
         let (subtype, tail) = rest
             .find([' ', '.'])
@@ -3744,65 +3954,11 @@ fn audit_static_rule_rephrasings(line: &str) -> String {
             lowercase_first(kinds)
         );
     }
-    // Celebration: "as long as two or more nonland permanents entered the
-    // battlefield under your control this turn".
-    if let Some((head, rest)) = line.split_once(" there are ")
-        && let Some((count, rest)) = rest.split_once(" or more ")
-        && audit_count_word(count).is_some()
-        && let Some((noun, tail)) = rest.split_once(" that entered the battlefield ")
-        && !noun.contains(" that ")
-    {
-        line = format!("{head} {count} or more {noun} entered the battlefield {tail}");
-    }
-    // "as long as at least eight permanent cards in your graveyard" (a
-    // count of one leads: "As long as an artifact entered the battlefield
-    // under your control this turn, this creature can ...").
-    if let Some(body) = line.strip_suffix('.')
-        && let Some((head, rest)) = body.split_once(" as long as at least ")
-        && let Some((count, noun_phrase)) = rest.split_once(' ')
-        && let Some(n) = audit_count_word(count)
-        && !head.contains(" as long as ")
-        && !head.contains(['"', ','])
-        && (noun_phrase.contains(" entered the battlefield ") || noun_phrase.ends_with(" in your graveyard"))
-        && !noun_phrase.starts_with("another ")
-    {
-        let entered = noun_phrase.split_once(" that entered the battlefield ");
-        if n == 1 {
-            let article = |noun: &str| {
-                if noun.starts_with(['a', 'e', 'i', 'o', 'u', 'A', 'E', 'I', 'O', 'U']) { "an" } else { "a" }
-            };
-            let condition = match entered {
-                Some((noun, tail)) => format!("{} {noun} entered the battlefield {tail}", article(noun)),
-                None => format!("there is {} {noun_phrase}", article(noun_phrase)),
-            };
-            line = format!("As long as {condition}, {}.", lowercase_first(head));
-        } else if entered.is_none() {
-            line = format!("{head} as long as there are {count} or more {noun_phrase}.");
-        }
-    }
     // A "where X is ..." definition when the sentence names no X: "up to
     // that many target permanents, where X is ..." counts X targets
     // (Elvish Mariner); otherwise the definition restates the comparison
     // already printed ("with power less than this creature's power",
     // Unliving Psychopath, Triumph of Gerrard) and is dropped.
-    if let Some((before, rest)) = line.split_once(", where X is ") {
-        let names_x = before
-            .char_indices()
-            .any(|(at, ch)| {
-                ch == 'X'
-                    && !before[..at].chars().next_back().is_some_and(|prev| prev.is_ascii_alphabetic())
-                    && !before[at + 1..].chars().next().is_some_and(|next| next.is_ascii_alphabetic())
-            });
-        let clause_end = rest.find(['.', '"']).unwrap_or(rest.len());
-        let clause = &rest[..clause_end];
-        if !names_x && !clause.contains(" and ") && !clause.contains(" with ") && clause != "that much" {
-            if before.contains(" up to that many target ") {
-                line = format!("{}, where X is {rest}", before.to_string());
-            } else {
-                line = format!("{before}{}", &rest[clause_end..]);
-            }
-        }
-    }
     // "If this land would enter, sacrifice a Plains instead." (Kjeldoran
     // Outpost, Soldevi Excavations: "an untapped Island")
     if let Some((head, rest)) = line.split_once(" would enter, sacrifice one ") {
@@ -3820,17 +3976,6 @@ fn audit_static_rule_rephrasings(line: &str) -> String {
             rest.to_string()
         );
     }
-    // "Kicker—{2}{R}, Sacrifice a land." A kicker cost with a non-mana part
-    // prints after an em dash.
-    if let Some(rest) = line.strip_prefix("Kicker ")
-        && let Some((mana, other)) = rest.trim_end_matches('.').split_once(", ")
-        && mana.starts_with('{')
-        && mana.ends_with('}')
-        && !mana.contains(' ')
-        && other.chars().next().is_some_and(|ch| ch.is_ascii_uppercase())
-    {
-        line = format!("Kicker\u{2014}{mana}, {other}.");
-    }
     // Verb agreement with a plural subject: "Other Spiders you control have
     // deathtouch and ward {2}", "Other creatures you control get +1/+1 and
     // gain trample and haste until end of turn".
@@ -3844,7 +3989,6 @@ fn audit_static_rule_rephrasings(line: &str) -> String {
     }
     if let Some((head, tail)) = line.split_once(" get ")
         && !head.contains(['"', '.'])
-        && !head.starts_with("Each ")
         && let Some((first, second)) = tail.split_once(" and gains ")
         && !first.contains(['"', '.', ' '])
     {
@@ -3869,7 +4013,7 @@ fn audit_static_rule_rephrasings(line: &str) -> String {
     }
     // "Ward—Pay 3 life." A ward cost that isn't a mana cost prints as a
     // sentence with its period.
-    if line.starts_with("Ward\u{2014}") && !line.ends_with('.') && !line.contains(" | ") {
+    if line.starts_with("Ward\u{2014}") && !line.ends_with('.') {
         line.push('.');
     }
     // "Creature spells can't be cast." / "Noncreature spells with mana
@@ -3882,23 +4026,12 @@ fn audit_static_rule_rephrasings(line: &str) -> String {
                 .strip_prefix("creature spells")
                 .or_else(|| spells.strip_prefix("noncreature spells"));
             tail.is_some_and(|tail| tail.is_empty() || tail.starts_with(" with "))
-                && !spells.contains(" and ")
-                && !spells.contains(" or ")
         })
     {
         line = format!("{} can't be cast.", capitalize_first(spells));
     }
     if line == "Players can't cast spells with that name." {
         line = "Spells with the chosen name can't be cast.".to_string();
-    }
-    // "unless there is a Mountain on the battlefield"
-    if let Some((head, rest)) = line.split_once(" there are 1 or more ")
-        && let Some((noun, tail)) = rest.split_once(" on the battlefield")
-        && !noun.contains(' ')
-        && noun.chars().next().is_some_and(|ch| ch.is_ascii_uppercase())
-    {
-        let article = if noun.starts_with(['A', 'E', 'I', 'O', 'U']) { "an" } else { "a" };
-        line = format!("{head} there is {article} {noun} on the battlefield{tail}");
     }
     // "As long as there is exactly one tide counter on this enchantment,
     // all blue creatures get -2/-0." An exact counter count reads "exactly".
@@ -3910,7 +4043,6 @@ fn audit_static_rule_rephrasings(line: &str) -> String {
         && !kind.contains(' ')
         && object.starts_with("this ")
         && object.split(' ').count() == 2
-        && !head.contains(" as long as ")
     {
         let word = ironsmith_core::cardinal_word(count).unwrap_or_else(|| count.to_string());
         let quantity = if count == 1 {
@@ -3931,36 +4063,6 @@ fn audit_static_rule_rephrasings(line: &str) -> String {
 /// More pure re-phrasings of static rule readings (see
 /// `audit_static_rule_rephrasings`).
 fn audit_static_rule_rephrasings_late(mut line: String) -> String {
-    // "Enchanted artifact is a Golem creature with base power and toughness
-    // 5/4 in addition to its other types." (Ensoul Artifact, Zoetic Glyph,
-    // Puppet Crafting)
-    if let Some(body) = line.strip_suffix(" in addition to its other types.")
-        && let Some((subject, rest)) = body.split_once(" has base power and toughness ")
-        && let Some((pt, tail)) = rest.split_once(" and is creature")
-        && !pt.contains(' ')
-        && !subject.contains(['"', ',', '.'])
-        && !subject.starts_with("As long as ")
-    {
-        let kind = if tail.is_empty() {
-            Some(String::new())
-        } else {
-            tail.strip_prefix(" in addition to its other types and is a ")
-                .or_else(|| tail.strip_prefix(" in addition to its other types and is an "))
-                .filter(|kind| !kind.contains(' ') && kind.chars().next().is_some_and(|ch| ch.is_ascii_uppercase()))
-                .map(|kind| format!("{kind} "))
-        };
-        if let Some(kind) = kind {
-            let article = if kind.starts_with(['A', 'E', 'I', 'O', 'U']) { "an" } else { "a" };
-            line = format!("{subject} is {article} {kind}creature with base power and toughness {pt} in addition to its other types.");
-        }
-    }
-    // A stack object you cast is a spell: "Spells you cast with mana value 5
-    // or greater can't be countered." (Thryx, Cunning Nightbonder)
-    if let Some(rest) = line.strip_prefix("Permanent cast by you with ")
-        && rest.ends_with(" can't be countered.")
-    {
-        line = format!("Spells you cast with {rest}");
-    }
     // "The first creature spell you cast each turn can be cast as though it
     // had flash." (Radagast of Rhosgobel)
     if let Some(kind) = line
@@ -3969,44 +4071,6 @@ fn audit_static_rule_rephrasings_late(mut line: String) -> String {
         .filter(|kind| !kind.contains(' '))
     {
         line = format!("You may cast the first {kind} spell you cast each turn as though it had flash.");
-    }
-    // A granted ability merged with a type change is quoted once: "Enchanted
-    // permanent has "{T}: Add {C}" and is a land and is colorless." (In Too
-    // Deep, Sugar Coat); a lone card type and color read "is a colorless
-    // land with "{T}: Add {C}"" (Imprisoned in the Moon).
-    if let Some((subject, rest)) = line.split_once(" has \"\"")
-        && let Some((ability, rest)) = rest.split_once("\" and is ")
-        && let Some((types, tail)) = rest.split_once('"')
-        && !subject.contains('"')
-        && !types.contains('"')
-        && !tail.contains('"')
-    {
-        let rebuilt = match (types.strip_prefix("a ").or_else(|| types.strip_prefix("an ")), tail) {
-            (Some(kind), " and is colorless.") if !kind.contains(' ') => {
-                format!("{subject} is a colorless {kind} with \"{ability}\".")
-            }
-            _ => format!("{subject} has \"{ability}\" and is {types}{tail}"),
-        };
-        line = rebuilt;
-    }
-    // "Equipped creature gets +1/+1 for each color among permanents you
-    // control." (Conqueror's Flail, Faeburrow Elder; "for each counter on
-    // it": Luxior, Gavel of the Righteous, Kyler)
-    for verb in [" gets ", " get "] {
-        let marker = format!("{verb}+X/+X, where X is the number of ");
-        if let Some((head, rest)) = line.split_once(marker.as_str())
-            && let Some(rest) = rest.strip_suffix('.')
-            && !rest.contains([',', '"', '.'])
-            && !head.contains(['"', ','])
-        {
-            let each = rest
-                .strip_prefix("colors among ")
-                .map(|tail| format!("color among {tail}"));
-            if let Some(each) = each {
-                line = format!("{head}{verb}+1/+1 for each {each}.");
-                break;
-            }
-        }
     }
     // A graveyard-size condition prints "there are": "as long as there are
     // eight or more cards in your graveyard" (Doc Ock).
@@ -4054,11 +4118,7 @@ fn audit_static_rule_rephrasings_late(mut line: String) -> String {
         let blockers = line
             .strip_suffix(&format!(" can't block {object}."))
             .or_else(|| line.strip_suffix(&format!(" can't block {object} with this Equipment attached to it.")))
-            .filter(|blockers| {
-                !blockers.contains(['"', ',', '.'])
-                    && !blockers.starts_with("Enchanted ")
-                    && !blockers.starts_with("Equipped ")
-            })
+            .filter(|blockers| !blockers.contains(['"', ',', '.']))
             .map(str::to_string);
         if let Some(blockers) = blockers {
             let plural_kinds = {
@@ -4069,14 +4129,12 @@ fn audit_static_rule_rephrasings_late(mut line: String) -> String {
                     }))
                 .then(|| kinds.iter().map(|kind| pluralize_word(kind)).collect::<Vec<_>>().join(" or "))
             };
-            let blockers = match (blockers.strip_prefix("Creature "), plural_kinds) {
-                (Some(rest), _) => format!("Creatures {rest}"),
-                (None, Some(plural)) => plural,
-                (None, None) => blockers.clone(),
+            let blockers = match plural_kinds {
+                Some(plural) => plural,
+                None => blockers.clone(),
             };
             let first = blockers.split(' ').next().unwrap_or("");
-            let common = first.starts_with("Non")
-                || [
+            let common = [
                     "Creatures", "Artifact", "White", "Blue", "Black", "Red", "Green", "Colorless",
                     "Multicolored", "Legendary", "Tapped", "Untapped", "Attacking",
                 ]
@@ -4087,94 +4145,6 @@ fn audit_static_rule_rephrasings_late(mut line: String) -> String {
         }
     }
     line
-}
-
-/// A land animated into a creature that keeps its land type reads as the
-/// printed "N/N ... creature ... still a land" (Living Lands, Vastwood
-/// Zendikon): "in addition to its other types" already keeps the land type.
-fn audit_land_animation_surface(line: &str) -> Option<String> {
-    const BASE_PT: &str = " base power and toughness ";
-    // "All Forests are creatures in addition to their other types and have
-    // base power and toughness 1/1." -> "All Forests are 1/1 creatures that
-    // are still lands."
-    if let Some(rest) = line.strip_prefix("All ")
-        && let Some((subject, tail)) = rest.split_once(" are creatures in addition to their other types and have")
-        && let Some(pt) = tail.strip_prefix(BASE_PT).and_then(|pt| pt.strip_suffix('.'))
-        && !pt.contains(' ')
-        && (subject == "lands"
-            || ["Forests", "Islands", "Mountains", "Plains", "Swamps"].contains(&subject))
-    {
-        return Some(format!("All {subject} are {pt} creatures that are still lands."));
-    }
-    // "Forests you control are creatures in addition to their other types and
-    // is Elves in addition to their other types and is green and has base
-    // power and toughness 1/1." -> "Forests you control are 1/1 green Elf
-    // creatures that are still lands." (Ambush Commander)
-    if let Some((subject, tail)) =
-        line.split_once(" you control are creatures in addition to their other types and is ")
-        && ["Forests", "Islands", "Mountains", "Plains", "Swamps", "Lands"].contains(&subject)
-        && let Some((plural_type, tail)) = tail.split_once(" in addition to their other types and is ")
-        && let Some((color, pt)) = tail.split_once(" and has base power and toughness ")
-        && let Some(pt) = pt.strip_suffix('.')
-        && !plural_type.contains(' ')
-        && !pt.contains(' ')
-        && ["white", "blue", "black", "red", "green"].contains(&color)
-    {
-        let singular = match plural_type.strip_suffix("ves") {
-            Some(stem) => format!("{stem}f"),
-            None => plural_type.strip_suffix('s').unwrap_or(plural_type).to_string(),
-        };
-        return Some(format!(
-            "{subject} you control are {pt} {color} {singular} creatures that are still lands."
-        ));
-    }
-    // "Enchanted land is creature in addition to its other types and is an
-    // Elemental in addition to its other types and is green and has base
-    // power and toughness 6/4[ and has vigilance and haste]."
-    // "Enchanted Mountain is a 7/7 red Giant creature with haste. It's still
-    // a land." (Awaken the Ancient): a basic-land-type attachment subject.
-    let (subject, rest) = line
-        .strip_prefix("Enchanted ")?
-        .split_once(" is a creature in addition to its other types and is ")?;
-    if subject != "land" && !["Forest", "Island", "Mountain", "Plains", "Swamp"].contains(&subject) {
-        return None;
-    }
-    let rest = rest.strip_suffix('.')?;
-    // A colorless animation: "Enchanted land is a 4/4 Elemental creature
-    // with reach and haste. It's still a land." (Nissa's Zendikon)
-    if let Some((subtype, tail)) = rest.split_once(" in addition to its other types and has base power and toughness ")
-        && let Some(subtype) = subtype.strip_prefix("a ").or_else(|| subtype.strip_prefix("an "))
-        && !subtype.contains(' ')
-    {
-        let (pt, keywords) = match tail.split_once(" and ") {
-            Some((pt, keywords)) => (
-                pt,
-                Some(keywords.strip_prefix("has ").unwrap_or(keywords)),
-            ),
-            None => (tail, None),
-        };
-        if pt.contains(' ') || keywords.as_deref().is_some_and(|keywords| keywords.contains(['"', ','])) {
-            return None;
-        }
-        let with = keywords.map_or(String::new(), |keywords| format!(" with {keywords}"));
-        return Some(format!("Enchanted {subject} is a {pt} {subtype} creature{with}. It's still a land."));
-    }
-    let (subtype, rest) = rest.split_once(" in addition to its other types and is ")?;
-    let subtype = subtype.strip_prefix("a ").or_else(|| subtype.strip_prefix("an "))?;
-    let (color, rest) = rest.split_once(" and has")?;
-    let rest = rest.strip_prefix(BASE_PT)?;
-    let (pt, keywords) = match rest.split_once(" and has ") {
-        Some((pt, keywords)) => (pt, Some(keywords)),
-        None => (rest, None),
-    };
-    if subtype.contains(' ')
-        || pt.contains(' ')
-        || !["white", "blue", "black", "red", "green"].contains(&color)
-    {
-        return None;
-    }
-    let with = keywords.map_or(String::new(), |keywords| format!(" with {keywords}"));
-    Some(format!("Enchanted {subject} is a {pt} {color} {subtype} creature{with}. It's still a land."))
 }
 
 /// "Equipped creature has lifelink as long as you control a Cleric." and
@@ -4189,8 +4159,7 @@ fn audit_merge_conditional_keyword_lines(lines: Vec<String>) -> Vec<String> {
         let (keyword, condition) = rest.split_once(" as long as you control ")?;
         (!subject.contains(['"', ','])
             && merge_passes::is_keyword_phrase(keyword)
-            && !condition.contains([',', '"'])
-            && !condition.contains(" as long as "))
+            && !condition.contains([',', '"']))
             .then_some((subject, keyword, condition))
     }
     fn color_grant(line: &str) -> Option<(String, &str)> {
@@ -4308,8 +4277,6 @@ fn audit_merge_keyword_loss_modes(lines: Vec<String>) -> Vec<String> {
                 .and_then(|rest| rest.strip_suffix(" until end of turn."))
                 .filter(|keyword| {
                     !keyword.is_empty()
-                        && !keyword.contains(" and ")
-                        && !keyword.contains(" or ")
                         && !keyword.contains(',')
                         && keyword.chars().next().is_some_and(|ch| ch.is_ascii_lowercase())
                 })
@@ -4375,13 +4342,7 @@ fn audit_cast_and_activate_restrictions(lines: Vec<String>) -> Vec<String> {
             {
                 let mut others = previous
                     .split_once(" The same is true for ")
-                    .map(|(_, tail)| {
-                        tail.trim_end_matches('.')
-                            .split(" and ")
-                            .flat_map(|part| part.split(", "))
-                            .map(str::to_string)
-                            .collect::<Vec<_>>()
-                    })
+                    .map(|(_, tail)| vec![tail.trim_end_matches('.').to_string()])
                     .unwrap_or_default();
                 others.push(plural.to_string());
                 let list = match others.as_slice() {
@@ -4411,8 +4372,7 @@ fn audit_cast_and_activate_restrictions(lines: Vec<String>) -> Vec<String> {
             let (first, last) = rest.split_once(".\"\" and \"")?;
             (merge_passes::is_keyword_phrase(keyword)
                 && !keyword.contains('"')
-                && !first.contains('"')
-                && !last.contains(" and \""))
+                && !first.contains('"'))
                 .then(|| format!("{head} has {keyword}, \"{first},\" and \"{last}"))
         });
         let line = keyword_lead.unwrap_or(line);
@@ -4425,8 +4385,7 @@ fn audit_cast_and_activate_restrictions(lines: Vec<String>) -> Vec<String> {
         }
         if let Some(rest) = line.strip_prefix("Your opponents can't cast spells and activated abilities of ")
             && let Some(objects) = rest.strip_suffix(" an opponent controls can't be activated during your turn.")
-            && let Some(objects) = objects.strip_prefix("an ").or_else(|| objects.strip_prefix("a "))
-            && !objects.contains(" and ")
+            && let Some(objects) = objects.strip_prefix("an ")
         {
             let nouns = objects
                 .split(", ")
@@ -4465,11 +4424,8 @@ fn audit_join_activation_cost_modifiers(lines: Vec<String>) -> Vec<String> {
             .filter(|cost| {
                 cost.contains('{')
                     && !cost.contains('"')
-                    && !cost.starts_with("When")
-                    && !cost.starts_with("At ")
-                    && !cost.starts_with("• ")
             })
-            .filter(|_| !previous.ends_with(".\"") && !previous.ends_with('"'));
+            .filter(|_| !previous.ends_with('"'));
         let modifier = if let Some(rest) = line.strip_prefix("This ability costs ") {
             // "costs {1} more to activate for each card in your hand"
             // (Loreseeker's Stone).
@@ -4484,8 +4440,7 @@ fn audit_join_activation_cost_modifiers(lines: Vec<String>) -> Vec<String> {
             };
             Some(format!("This ability costs {rest}"))
         } else if let Some(condition) =
-            line.strip_prefix("You may pay {0} rather than pay this ability's mana cost as long as ")
-                .or_else(|| line.strip_prefix("You may pay {0} rather than pay this ability's mana cost if "))
+            line.strip_prefix("You may pay {0} rather than pay this ability's mana cost if ")
         {
             activated_cost
                 .and_then(|cost| cost.split(", ").next())
@@ -4493,9 +4448,6 @@ fn audit_join_activation_cost_modifiers(lines: Vec<String>) -> Vec<String> {
                     mana.starts_with('{')
                         && mana.ends_with('}')
                         && !mana.contains(' ')
-                        && !mana.contains("{T}")
-                        && !mana.contains("{Q}")
-                        && !mana.contains("{X}")
                 })
                 .map(|mana| format!("This ability costs {mana} less to activate if {condition}"))
         } else {
@@ -4628,22 +4580,6 @@ fn audit_ability_effect_rephrasings(line: &str) -> String {
         let end = at + "remove all ".len() + kind.len() + " counters from it".len();
         line.replace_range(at..end, "remove those counters");
     }
-    // "This creature deals 2 damage to any target and 3 damage to itself"
-    // (Psionic Entity).
-    if let Some(at) = line.find("This creature deals ") {
-        let end = line[at..].find('.').map_or(line.len(), |offset| at + offset);
-        if let Some(and_at) = line[at..end].find(" and ").map(|offset| at + offset)
-            && let Some((amount, tail)) = line[and_at + " and ".len()..end].split_once(' ')
-            && !amount.is_empty()
-            && tail.starts_with("damage to this creature")
-        {
-            let from = and_at + " and ".len() + amount.len() + 1;
-            line.replace_range(
-                from..from + "damage to this creature".len(),
-                "damage to itself",
-            );
-        }
-    }
     // A result gate on the optional action just offered to you reads "If
     // you do" (Fire Lord Ozai, Neheb); a gate phrased by its own player
     // reads plainly ("If you search your library this way").
@@ -4657,7 +4593,7 @@ fn audit_ability_effect_rephrasings(line: &str) -> String {
         if digits > 0 && line[after..].starts_with(' ') {
             let rest = &line[after + 1..];
             let previous = line[..at].trim_end().trim_end_matches('.');
-            let sentence = previous.rfind(". ").map_or(previous, |offset| &previous[offset + 2..]);
+            let sentence = previous;
             if rest.starts_with("happened, ") && sentence.contains("you may ") {
                 line.replace_range(at..after + 1 + "happened, ".len(), "If you do, ");
             } else if rest.starts_with("you ") {
@@ -4734,10 +4670,7 @@ fn audit_ability_effect_rephrasings(line: &str) -> String {
         {
             continue;
         }
-        let (other, noun) = match subject.strip_prefix("other ") {
-            Some(noun) => ("other ", noun),
-            None => ("", subject),
-        };
+        let (other, noun) = ("", subject);
         let phrase = format!("{other}{}{scope} get {rest}", pluralize_noun_phrase(noun));
         let phrase = if capital { capitalize_first(&phrase) } else { phrase };
         line.replace_range(start..end, &phrase);
@@ -4816,7 +4749,7 @@ fn audit_blocker_exception(line: &str) -> Option<String> {
     // (Midnight Pathlighter, The Balrog).
     if let Some(quality) = blockers
         .strip_prefix("Non")
-        .and_then(|rest| rest.strip_suffix(" creatures").or_else(|| rest.strip_suffix(" creature")))
+        .and_then(|rest| rest.strip_suffix(" creature"))
         .filter(|quality| {
             !quality.is_empty() && quality.chars().all(|ch| ch.is_ascii_lowercase())
         })
@@ -4830,18 +4763,12 @@ fn audit_blocker_exception(line: &str) -> Option<String> {
         };
         return Some(format!("{subject} can't be blocked except by {quality} creatures."));
     }
-    let (qualities, without) = match blockers.split_once(" creature without ") {
-        Some((head, quality)) if !quality.contains(' ') => (head, Some(quality)),
-        _ => (blockers.strip_suffix(" creature")?, None),
-    };
+    let qualities = blockers.strip_suffix(" creature")?;
     let mut allowed = Vec::new();
     // Stacked negations may read comma-separated ("Non-Kraken, non-Leviathan").
     for quality in qualities.split(' ').map(|quality| quality.trim_end_matches(',')) {
         let subtype = quality.strip_prefix("Non-").or_else(|| quality.strip_prefix("non-"))?;
         allowed.push(pluralize_noun_phrase(subtype));
-    }
-    if let Some(quality) = without {
-        allowed.push(format!("creatures with {quality}"));
     }
     if allowed.is_empty() {
         return None;
@@ -4858,7 +4785,7 @@ fn audit_blocker_exception(line: &str) -> Option<String> {
                 .and_then(|kind| kind.strip_suffix(" you control"))
                 .filter(|kind| !kind.contains(' ') && kind.chars().next().is_some_and(|ch| ch.is_ascii_uppercase()))
                 // A Latin "-us" subtype takes "-uses" (Octopuses, Nautiluses).
-                .map(|kind| if kind.ends_with("us") { format!("{kind}es") } else { pluralize_noun_phrase(kind) })
+                .map(pluralize_noun_phrase)
         })
         .collect::<Option<Vec<_>>>()
         .filter(|kinds| kinds.len() >= 2)
@@ -4897,8 +4824,7 @@ fn dedupe_you_control(line: &str) -> String {
             Some(repeat)
                 if ["a ", "an ", "another "].iter().any(|article| tail.starts_with(article))
                     && !window[..repeat].contains([',', '.', '"'])
-                    && !window[..repeat].contains(" and ")
-                    && !window[..repeat].contains(" for ") =>
+                    && !window[..repeat].contains(" and ") =>
             {
                 out.push_str(&tail[..repeat]);
                 rest = &tail[repeat + " you control".len()..];
@@ -4978,7 +4904,7 @@ fn collapse_decayed_token(line: &str) -> Option<String> {
         .or_else(|| head.strip_suffix(". They have "))
         .or_else(|| head.strip_suffix(". Those tokens have "))?;
     let rest = &line[found + DECAYED.len()..];
-    let rest = rest.strip_prefix(".\"").or_else(|| rest.strip_prefix('"'))?;
+    let rest = rest.strip_prefix('"')?;
     let rest = rest
         .strip_prefix(", and \"")
         .and_then(|marker| {
@@ -5155,7 +5081,7 @@ fn audit_attached_subject(def: &CardDefinition) -> Option<String> {
 fn audit_quoted_grant_condition_lead(line: &str) -> Option<String> {
     let body = line.trim().strip_suffix('.')?;
     let (head, condition) = body.rsplit_once("\" as long as ")?;
-    if condition.contains('"') || condition.contains(" as long as ") {
+    if condition.contains('"') {
         return None;
     }
     let (subject, verb, quoted) = [" has \"", " have \""]
@@ -5176,39 +5102,6 @@ fn audit_quoted_grant_condition_lead(line: &str) -> Option<String> {
         "As long as {condition}, {subject_text}{verb}\"{}\"",
         ironsmith_core::sentence_punctuation::close_sentence(quoted)
     ))
-}
-
-/// "Each Wolf and Werewolf you control has haste." -> "Wolves and Werewolves
-/// you control have haste." A conjunctive two-noun set grants a keyword to
-/// the set as a plural subject (Village Reavers, Fountain Watch, Warg
-/// Rider). A quoted ability keeps "Each ... has" (Brightcap Badger).
-fn audit_each_conjunctive_grant(line: &str) -> Option<String> {
-    let rest = line.strip_prefix("Each ")?;
-    let (lead, rest) = match rest.strip_prefix("other ") {
-        Some(rest) => ("other ", rest),
-        None => ("", rest),
-    };
-    let (subjects, predicate) = rest.split_once(" you control has ")?;
-    if predicate.starts_with('"') {
-        return None;
-    }
-    let (first, second) = subjects.split_once(" and ")?;
-    let (second_lead, second) = match second
-        .strip_prefix("another ")
-        .or_else(|| second.strip_prefix("other "))
-    {
-        Some(noun) => ("other ", noun),
-        None => ("", second),
-    };
-    let is_word = |word: &str| !word.is_empty() && word.chars().all(|ch| ch.is_ascii_alphabetic() || ch == '-');
-    if !is_word(first) || !is_word(second) {
-        return None;
-    }
-    Some(capitalize_first(&format!(
-        "{lead}{} and {second_lead}{} you control have {predicate}",
-        pluralize_noun_phrase(first),
-        pluralize_noun_phrase(second)
-    )))
 }
 
 fn audit_static_subject_surface(line: &str, subject: &str, attached: Option<&str>) -> String {
@@ -5242,57 +5135,11 @@ fn audit_static_subject_surface(line: &str, subject: &str, attached: Option<&str
         line = line
             .to_string();
     }
-    if let Some(rewritten) = audit_each_conjunctive_grant(&line) {
-        line = rewritten;
-    }
-    // "can't be blocked by Wall creatures": only creatures block, so the
-    // subtype alone names them ("by Walls").
-    if let Some((head, rest)) = line.split_once(" can't be blocked by ")
-        && let Some(subtype) = rest.strip_suffix(" creatures.")
-        && !subtype.contains(' ')
-        && subtype.chars().next().is_some_and(|ch| ch.is_ascii_uppercase())
-    {
-        line = format!("{head} can't be blocked by {}.", pluralize_noun_phrase(subtype));
-    }
-    // Only a permanent's controller sacrifices it (CR 701.21a): "Treasure
-    // tokens you control can't be sacrificed" is "You can't sacrifice
-    // Treasure tokens".
-    if let Some(objects) = line
-        .strip_suffix(" you control can't be sacrificed.")
-        .filter(|objects| !objects.contains(' ') || objects.split(' ').count() <= 3)
-        .filter(|objects| !objects.starts_with("Each ") && !objects.starts_with("Other "))
-    {
-        let card_type = ["Creatures", "Artifacts", "Lands", "Enchantments", "Planeswalkers", "Permanents", "Tokens", "Nontoken"]
-            .iter()
-            .any(|word| objects.starts_with(word));
-        let objects = if card_type { lowercase_first(objects) } else { objects.to_string() };
-        line = format!("You can't sacrifice {objects}.");
-    }
-    // CR 702.18a: a player who can't be the target of spells or abilities
-    // has shroud.
-    if line == "You can't be targeted." {
-        line = "You have shroud.".to_string();
-    }
     if attached == Some("equipped creature") {
         // Cement Shoes, Heavy Arbalest: an Equipment's object is a creature
         // (Luxior's planeswalker case keeps "permanent").
-        if !line.contains("planeswalker") {
-            for verb in ["doesn't untap ", "assigns combat damage "] {
-                line = line.replace(&format!("Equipped permanent {verb}"), &format!("Equipped creature {verb}"));
-            }
-        }
-    }
-    // "Enchanted creatures with this Aura attached to it attack each combat
-    // if able": the one attached object is the subject.
-    for (head, noun) in [
-        ("Enchanted creatures with this ", "Enchanted creature"),
-        ("Equipped creatures with this ", "Equipped creature"),
-    ] {
-        if let Some(rest) = line.strip_prefix(head)
-            && let Some((_, predicate)) = rest.split_once(" attached to it ")
-            && let Some(verb) = ["attack ", "block "].iter().find(|verb| predicate.starts_with(**verb))
-        {
-            line = format!("{noun} {}s {}", verb.trim_end(), &predicate[verb.len()..]);
+        for verb in ["doesn't untap ", "assigns combat damage "] {
+            line = line.replace(&format!("Equipped permanent {verb}"), &format!("Equipped creature {verb}"));
         }
     }
     // "Creatures with flying can't block enchanted creature" is the attached
@@ -5301,12 +5148,9 @@ fn audit_static_subject_surface(line: &str, subject: &str, attached: Option<&str
     if let Some(body) = line.strip_suffix('.')
         && let Some((blockers, target)) = body.split_once(" can't block ")
         && ["enchanted creature", "equipped creature", "this creature"].contains(&target)
-        && !blockers.contains(" as long as ")
     {
         let lower = blockers.to_ascii_lowercase();
-        let blockers = if let Some(quality) = blockers
-            .strip_prefix("Creatures with ")
-            .or_else(|| blockers.strip_prefix("Creature with "))
+        let blockers = if let Some(quality) = blockers.strip_prefix("Creature with ")
         {
             Some(format!("creatures with {quality}"))
         } else if let Some(color) = ["white", "blue", "black", "red", "green"].iter().find(|color| {
@@ -5332,69 +5176,12 @@ fn audit_static_subject_surface(line: &str, subject: &str, attached: Option<&str
             line = format!("{} {verb} {rest}", capitalize_first(subject));
         }
     }
-    // A granted renown expansion is the keyword (CR 702.112a): "Attacking
-    // creatures you control have first strike and renown 1."
-    for quote in ["\"", ""] {
-        let head = format!("{quote}Whenever this creature deals combat damage to a player, if this creature isn't renowned, put ");
-        if let Some(start) = line.find(&head)
-            && let Some((count, rest)) = line[start + head.len()..].split_once(" +1/+1 counter")
-            && let Ok(count) = count.parse::<u32>()
-            && let Some(rest) = rest
-                .strip_prefix("s on it and it becomes renowned")
-                .or_else(|| rest.strip_prefix(" on it and it becomes renowned"))
-                .and_then(|rest| rest.strip_prefix(quote))
-        {
-            line = format!("{}renown {count}{rest}", &line[..start]);
-            break;
-        }
-    }
-    if subject != "this card"
-        && let Some(rest) = line.strip_prefix("This card is ")
-    {
-        line = format!("{} is {rest}", capitalize_first(subject));
-    }
     // A self restriction lifted by its own state: "This creature can't
     // attack or block unless it's equipped."
     if line.starts_with(&format!("{} can't ", capitalize_first(subject))) {
         line = line
             .replace(&format!(" as long as {subject} isn't "), " unless it's ")
             .replace(&format!(" as long as {subject} doesn't have "), " unless it has ");
-    }
-    // "This creature enters with five +1/+1 counters on it."
-    if let Some(rest) = line.strip_prefix("Enters with ") {
-        line = format!("{} enters with {rest}", capitalize_first(subject));
-    }
-    // "Equip abilities you activate cost {1} less to activate."
-    if let Some(rest) = line.strip_prefix("Activated abilities of a permanent you control cost ")
-        && let Some((amount, condition)) = rest.split_once(" less to activate if it's an equip ability")
-    {
-        let target = condition.trim_end_matches('.');
-        line = format!("Equip abilities you activate{target} cost {amount} less to activate.");
-    }
-    // A self restriction read without its subject ("Can't block.").
-    for verb in ["Can't ", "Doesn't ", "Can ", "Attacks each combat ", "Blocks each combat "] {
-        if let Some(rest) = line.strip_prefix(verb) {
-            line = format!("{} {}{rest}", capitalize_first(subject), lowercase_first(verb));
-        }
-    }
-    // "Creatures with power less than this creature's power can't block it"
-    // is how a power-relative evasion reads.
-    if let Some(blockers) = line
-        .strip_prefix(&format!("{} can't be blocked by ", capitalize_first(subject)))
-        .and_then(|rest| rest.strip_suffix('.'))
-        .filter(|rest| {
-            rest.starts_with("creatures with power ")
-                && rest.contains(" than ")
-                && !rest.contains(" as long as ")
-        })
-    {
-        // Oracle prints the greater-power form as "can't be blocked by
-        // creatures with greater power" (Prehistoric Pet, Ant-Man, Locke).
-        if blockers == format!("creatures with power greater than {subject}'s power") {
-            line = format!("{} can't be blocked by creatures with greater power.", capitalize_first(subject));
-        } else {
-            line = format!("{} can't block it.", capitalize_first(blockers));
-        }
     }
     // "can't be blocked except by black creatures": a single negated
     // blocker quality reads as its exception.
@@ -5415,82 +5202,13 @@ fn audit_static_subject_surface(line: &str, subject: &str, attached: Option<&str
             line = format!("{head} can't be blocked except by {allowed}{tail}");
         }
     }
-    // A permission to play extra lands is a standing rule of each turn.
-    // Only the extra-land-drop permission takes the clause; "play lands from
-    // your graveyard" already needs your turn (CR 305.2) and prints bare.
-    if line.starts_with("You may play ")
-        && (line.contains(" additional land") || line.contains("any number of lands"))
-        && !line.contains("turn")
-        && let Some(body) = line.strip_suffix('.')
-    {
-        line = match body.split_once(" as long as ") {
-            Some((rule, condition)) => format!("{rule} on each of your turns as long as {condition}."),
-            None => format!("{body} on each of your turns."),
-        };
-    }
-    if let Some(rest) = line.strip_prefix("Players may play ")
-        && rest.contains("additional land")
-        && !rest.contains("turn")
-        && let Some(body) = rest.strip_suffix('.')
-    {
-        line = format!("Each player may play {body} on each of their turns.");
-    }
-    // "You may cast a creature you own spells from the top of your
-    // library": the cards in your library are yours, so the kind is the
-    // spell's ("cast creature spells from the top of your library").
-    if let Some((before, after)) = line.split_once(" you own spells ")
-        && let Some((lead, kind)) = before.rsplit_once(" cast ")
-        && after.contains("your library")
-    {
-        let kind = kind.strip_prefix("a ").or_else(|| kind.strip_prefix("an ")).unwrap_or(kind);
-        line = format!("{lead} cast {kind} spells {after}");
-    }
-    // "This creature can't be blocked except by creatures with defender."
-    if let Some(rest) = line.strip_prefix("Creatures without ")
-        && let Some((quality, noun)) = rest.split_once(" can't block this ")
-        && !quality.contains(' ')
-    {
-        line = format!("This {} can't be blocked except by creatures with {quality}.", noun.trim_end_matches('.'));
-    }
-    // "Creatures with flying can block only creatures with flying."
-    if let Some((blockers, rest)) = line.split_once(" can't block creature without ")
-        .or_else(|| line.split_once(" can't block creatures without "))
-        && !rest.trim_end_matches('.').contains(' ')
-    {
-        line = format!("{blockers} can block only creatures with {}", rest);
-    }
     // "Slivers can't be blocked except by Slivers", "This creature can't
     // be blocked except by Walls and/or creatures with flying".
     if let Some(rewritten) = audit_blocker_exception(&line) {
         line = rewritten;
     }
-    // "placed" and "put" are the same counter action (CR 122.6).
-    if let Some(rest) = line.strip_prefix("Counters can't be placed on ") {
-        line = format!("Counters can't be put on {rest}");
-    }
-    // "Counters can't be put on artifacts, creatures, enchantments, or lands."
-    if let Some(list) = line
-        .strip_prefix("Counters can't be put on ")
-        .and_then(|rest| rest.strip_suffix('.'))
-        .filter(|list| list.contains(", or "))
-    {
-        let nouns = list.split(", ").map(|noun| noun.strip_prefix("or ").unwrap_or(noun)).collect::<Vec<_>>();
-        if nouns.iter().all(|noun| ["artifact", "creature", "enchantment", "land", "planeswalker", "battle"].contains(noun)) {
-            let plural = nouns.iter().map(|noun| format!("{noun}s")).collect::<Vec<_>>();
-            let (last, init) = plural.split_last().expect("a list");
-            line = format!("Counters can't be put on {}, or {last}.", init.join(", "));
-        }
-    }
-    if let Some(rest) = line.strip_prefix("Counters can't be put on ")
-        && let Some(object) = rest.strip_suffix('.')
-        && (object.starts_with("this ")
-            || ["enchanted creature", "equipped creature", "enchanted permanent"].contains(&object))
-    {
-        line = format!("{} can't have counters put on it.", capitalize_first(object));
-    }
     if let Some((head, rest)) = line.split_once(" can't ")
-        && let Some(noun) = head.strip_prefix("A ").or_else(|| head.strip_prefix("An "))
-        && !noun.contains(" and ")
+        && let Some(noun) = head.strip_prefix("A ")
         && !noun.contains(" or ")
         && !noun.contains(" who ")
         && !noun.contains(" has ")
@@ -5502,62 +5220,6 @@ fn audit_static_subject_surface(line: &str, subject: &str, attached: Option<&str
             "{} can't {rest}",
             capitalize_first(&pluralize_relative_object_phrase(noun))
         );
-    }
-    // "All creatures able to block this creature do so."
-    if let Some(noun) = line
-        .strip_prefix("Creature must block this ")
-        .or_else(|| line.strip_prefix("Creatures must block this "))
-        .and_then(|rest| rest.strip_suffix(" if able."))
-        .filter(|noun| !noun.contains(' '))
-    {
-        line = format!("All creatures able to block this {noun} do so.");
-    }
-    // "All Walls able to block this creature do so." (Marble Priest), "All
-    // creatures with flying able to block this creature do so." (Talruum
-    // Piper): a qualified lure keeps its blocker quality.
-    if let Some((blockers, noun)) = line
-        .strip_suffix(" if able.")
-        .and_then(|rest| rest.split_once(" must block this "))
-        .filter(|(_, noun)| !noun.contains(' '))
-    {
-        let blockers = if let Some(quality) = blockers
-            .strip_prefix("Creature with ")
-            .or_else(|| blockers.strip_prefix("Creatures with "))
-            .filter(|quality| !quality.contains(' '))
-        {
-            Some(format!("creatures with {quality}"))
-        } else if let Some(subtype) = blockers
-            .strip_suffix(" creature")
-            .or_else(|| blockers.strip_suffix(" creatures"))
-            .filter(|subtype| {
-                !subtype.contains(' ') && subtype.chars().next().is_some_and(|ch| ch.is_ascii_uppercase())
-            })
-        {
-            Some(pluralize_noun_phrase(subtype))
-        } else {
-            None
-        };
-        if let Some(blockers) = blockers {
-            line = format!("All {blockers} able to block this {noun} do so.");
-        }
-    }
-    // A conditional lure leads with its condition (Stone-Tongue Basilisk).
-    if let Some((noun, condition)) = line
-        .strip_prefix("Creature must block this ")
-        .or_else(|| line.strip_prefix("Creatures must block this "))
-        .and_then(|rest| rest.strip_suffix('.'))
-        .and_then(|rest| rest.split_once(" if able as long as "))
-        .filter(|(noun, _)| !noun.contains(' '))
-    {
-        line = format!("As long as {condition}, all creatures able to block this {noun} do so.");
-    }
-    // "except by three or more creatures"
-    if let Some((head, rest)) = line.split_once(" except by ")
-        && let Some((count, tail)) = rest.split_once(" or more ")
-        && let Ok(count) = count.parse::<u32>()
-        && let Some(word) = ironsmith_core::cardinal_word(count)
-    {
-        line = format!("{head} except by {word} or more {tail}");
     }
     // "Creatures your opponents control enter tapped."
     if let Some(at) = line.find(" an opponent controls ")
@@ -5579,33 +5241,6 @@ fn audit_static_subject_surface(line: &str, subject: &str, attached: Option<&str
         if let Some((head, predicate)) = line.split_once(verb)
             && !head.contains('"')
         {
-            // A grant to every matching object reads in the plural
-            // ("Zombies you control have ..."), never the indefinite "A
-            // Zombie you control has"; a compound subject keeps "Each".
-            // "Each Wolf and Werewolf you control has haste": two single
-            // kinds joined by "and" name every object of either kind.
-            let compound = (verb == " has ")
-                .then(|| head.strip_prefix("Each "))
-                .flatten()
-                .and_then(|rest| {
-                    let (other, rest) = match rest.strip_prefix("other ") {
-                        Some(rest) => ("Other ", rest),
-                        None => ("", rest),
-                    };
-                    let (kinds, tail) = rest.split_once(" you control")?;
-                    let (first, second) = kinds.split_once(" and ")?;
-                    let simple = |kind: &str| {
-                        !kind.is_empty()
-                            && !kind.contains(' ')
-                            && (kind.chars().next().is_some_and(|ch| ch.is_ascii_uppercase())
-                                || ["creature", "land", "artifact", "enchantment", "planeswalker"].contains(&kind))
-                    };
-                    (tail.is_empty() && simple(first) && simple(second)).then(|| {
-                        let joined = format!("{} and {}", pluralize_word(first), pluralize_word(second));
-                        let joined = if other.is_empty() { capitalize_first(&joined) } else { joined };
-                        format!("{other}{joined} you control")
-                    })
-                });
             // "Each creature card in your hand has cycling {1}{U}": a grant
             // to the cards in a zone reads per card, as printed.
             let each_card = (verb == " have ")
@@ -5633,9 +5268,13 @@ fn audit_static_subject_surface(line: &str, subject: &str, attached: Option<&str
                     })
                 })
                 .flatten();
-            let compound = compound.map(|compound| (compound, " have ")).or(each_card.map(|each| (each, " has ")));
-            let (head, verb) = if let Some(compound) = compound {
-                compound
+            // A grant to a kind of permanents already reads in its own
+            // number: the engine's audit reading names the recipients as a
+            // set or member by member from the typed filter
+            // (`audit_readings::grant_recipients`). Cards in a hand or
+            // graveyard still arrive as a bare singular kind.
+            let (head, verb) = if let Some(each) = each_card {
+                (each, " has ")
             } else if verb == " has " && is_bare_singular_subject(head) {
                 let plural = pluralize_relative_object_phrase(head);
                 // A card type reads lowercase ("All creatures"); a subtype
@@ -5657,37 +5296,9 @@ fn audit_static_subject_surface(line: &str, subject: &str, attached: Option<&str
                         && crate::color::Color::from_name(&head.split(' ').next().unwrap_or("").to_ascii_lowercase()).is_none());
                 let head = if all { format!("All {plural}") } else { capitalize_first(&plural) };
                 (head, " have ")
-            } else if let Some(subtype) = head.strip_suffix(" creature").filter(|subtype| {
-                verb == " has "
-                    && !subtype.contains(' ')
-                    && subtype.chars().next().is_some_and(|ch| ch.is_ascii_uppercase())
-                    && !["A", "An", "Another", "Each", "Enchanted", "Equipped", "This", "That", "Target", "Other"]
-                        .contains(subtype)
-            }) {
-                // "Sliver creature has haste": every Sliver creature.
-                (format!("All {subtype} creatures"), " have ")
-            } else { match head.split_once(' ') {
-                Some((article @ ("A" | "An" | "Another"), rest)) if verb == " has " => {
-                    let other = if article == "Another" { "other " } else { "" };
-                    if rest.contains(" and ") || rest.contains(" or ") || rest.contains(" on it") {
-                        // "A Wolf and Werewolf you control has haste": a
-                        // conjunctive two-kind set reads in the plural
-                        // ("Wolves and Werewolves you control have haste").
-                        let kinds = rest.to_string();
-                        match audit_each_conjunctive_grant(&format!("Each {other}{kinds} has x"))
-                            .filter(|_| !predicate.starts_with('"'))
-                            .and_then(|plural| plural.strip_suffix(" have x").map(str::to_string))
-                        {
-                            Some(plural) => (plural, " have "),
-                            None => (format!("Each {other}{rest}"), verb),
-                        }
-                    } else {
-                        let plural = pluralize_relative_object_phrase(rest);
-                        (capitalize_first(&format!("{other}{plural}")), " have ")
-                    }
-                }
-                _ => (head.to_string(), verb),
-            } };
+            } else {
+                (head.to_string(), verb)
+            };
             let body = predicate.trim_end_matches('.');
             // A granted self restriction ("has this Aura can't attack").
             let body = ["this Aura ", "this creature ", "This creature ", "this permanent "]
@@ -5697,37 +5308,6 @@ fn audit_static_subject_surface(line: &str, subject: &str, attached: Option<&str
             let body = body.as_str();
             if let Some(restriction) = body.strip_prefix("Can't ") {
                 return format!("{head} can't {restriction}.");
-            }
-            // A granted damage-assignment rule is the subject's own rule
-            // ("Enchanted creature assigns combat damage equal to its
-            // toughness rather than its power").
-            if let Some(rest) = body
-                .strip_prefix("This creature assigns ")
-                .or_else(|| body.strip_prefix("this creature assigns "))
-            {
-                let assign = if verb == " have " { "assign" } else { "assigns" };
-                return format!("{head} {assign} {rest}.");
-            }
-            // "Enchanted creature's controller may have it assign its combat
-            // damage as though it weren't blocked": the granted ability's
-            // "you" is the creature's controller.
-            if verb == " has "
-                && (head == "Enchanted creature" || head == "Equipped creature")
-                && let Some(rest) = body.strip_prefix("You may have this creature ")
-            {
-                return format!("{head}'s controller may have it {rest}.");
-            }
-            // A granted prevention of damage to and by the object itself.
-            if verb == " has "
-                && (head == "Enchanted creature" || head == "Equipped creature")
-                && let Some(scope) = body.strip_prefix("Prevent all ").and_then(|rest| {
-                    ["this Aura", "this Equipment", "this creature"]
-                        .iter()
-                        .find_map(|object| rest.strip_suffix(object))
-                })
-                && (scope.ends_with(" dealt to ") || scope.ends_with(" dealt by "))
-            {
-                return format!("Prevent all {scope}{}.", lowercase_first(&head));
             }
             // A granted permission or combat requirement is the subject's
             // own rule ("Creatures you control can block an additional
@@ -5742,19 +5322,10 @@ fn audit_static_subject_surface(line: &str, subject: &str, attached: Option<&str
                 let permission = permission.to_string();
                 return format!("{head} can {permission}.");
             }
-            for requirement in ["Attacks ", "Blocks "] {
-                if let Some(rest) = body.strip_prefix(requirement) {
-                    let action = requirement.trim_end().to_ascii_lowercase();
-                    let action = if verb == " have " { action.trim_end_matches('s').to_string() } else { action };
-                    let head = head.strip_prefix("All ").map_or(head.clone(), capitalize_first);
-                    return format!("{head} {action} {rest}.");
-                }
-            }
             // "Enchanted creature has creature must block this Aura if able":
             // a lure on the attached object (CR 509.1c).
             if let Some(tail) = body
                 .strip_prefix("creature must block this ")
-                .or_else(|| body.strip_prefix("Creature must block this "))
                 .and_then(|rest| rest.split_once(" if able").map(|(_, tail)| tail))
                 && (head.starts_with("Enchanted ") || head.starts_with("Equipped "))
             {
@@ -5822,33 +5393,6 @@ fn audit_static_subject_surface(line: &str, subject: &str, attached: Option<&str
                     | "Storm" | "Replicate" | "Ripple" | "Demonstrate" | "Jump-start" | "Retrace"
             ) && !normalized.contains(['.', ',', ':']);
             let normalized = if spell_keyword { lowercase_first(&normalized) } else { normalized };
-            // "Spell cast by you has cascade": every spell you cast.
-            let renamed: Option<(&str, &str)> = match head.as_str() {
-                "Spell cast by you" => Some(("Spells you cast", " have ")),
-                "Instant cast by you and sorcery cast by you" => {
-                    Some(("Each instant and sorcery spell you cast", " has "))
-                }
-                "Each instant and sorcery spell you control" => {
-                    Some(("Instant and sorcery spells you control", " have "))
-                }
-                _ => None,
-            };
-            // "Creature spell cast by you has convoke" / "Enchantment card
-            // cast by you in hand has cascade": every such spell you cast.
-            let renamed_kind = renamed.is_none().then(|| {
-                let (kind, origin) = if let Some(kind) = head.strip_suffix(" spell cast by you") {
-                    (kind, "")
-                } else {
-                    (head.strip_suffix(" card cast by you in hand")?, " from your hand")
-                };
-                (!kind.is_empty() && !kind.contains(' ') && !kind.ends_with('s'))
-                    .then(|| format!("{kind} spells you cast{origin}"))
-            }).flatten();
-            let (head, verb) = match (renamed, renamed_kind) {
-                (Some((renamed, renamed_verb)), _) => (renamed.to_string(), renamed_verb),
-                (None, Some(renamed)) => (renamed, " have "),
-                (None, None) => (head, verb),
-            };
             let end = if predicate.ends_with('.') { "." } else { "" };
             return format!("{head}{verb}{normalized}{end}");
         }
@@ -5882,7 +5426,6 @@ pub fn compiled_text_lines(def: &CardDefinition) -> Vec<String> {
         .map(|line| restore_lowercased_card_name_case(line, &def.card.name))
         .map(restore_cleave_bracket_surface)
         .collect();
-    let lines = preserve_as_long_as_its_your_turn_surface(def, lines);
     let lines = collapse_display_aftermath_expansion(lines);
     let lines = collapse_display_keyword_loss_modes(lines)
         .into_iter()
@@ -5984,7 +5527,7 @@ fn display_attached_power_condition(line: String, def: &CardDefinition) -> Strin
     let Some(attached) = audit_attached_subject(def) else {
         return line;
     };
-    if !(bound.ends_with(" or less") || bound.ends_with(" or greater")) || bound.contains(',') {
+    if !bound.ends_with(" or less") || bound.contains(',') {
         return line;
     }
     let rule = rule.trim_end_matches('.');
@@ -6107,7 +5650,7 @@ fn optional_additional_tapped_mana_surface(line: String) -> String {
     let Some((object, after)) = rest.split_once(ADD) else {
         return line;
     };
-    if object.contains(',') || object.contains(" for ") {
+    if object.contains(',') {
         return line;
     }
     let mut out = format!(
@@ -6116,7 +5659,6 @@ fn optional_additional_tapped_mana_surface(line: String) -> String {
     // A follow-up "If it's snow, ... instead" names the tapped object.
     let noun = object
         .strip_prefix("an ")
-        .or_else(|| object.strip_prefix("a "))
         .filter(|noun| !noun.contains(' '));
     if let Some(noun) = noun {
         for quality in ["snow", "tapped", "untapped"] {
@@ -6167,45 +5709,9 @@ pub fn unprocessed_compiled_lines(def: &CardDefinition) -> Vec<String> {
         .map(|line| restore_lowercased_card_name_case(line, &def.card.name))
         .map(restore_cleave_bracket_surface)
         .collect();
-    let lines = preserve_as_long_as_its_your_turn_surface(def, lines);
     let lines = collapse_display_aftermath_expansion(lines);
     let lines = collapse_display_keyword_loss_modes(lines);
     prefix_attraction_visit_surface(def, append_typed_standard_reminder_lines(def, lines))
-}
-
-fn preserve_as_long_as_its_your_turn_surface(
-    def: &CardDefinition,
-    mut lines: Vec<String>,
-) -> Vec<String> {
-    let mut authored_count = def
-        .abilities
-        .iter()
-        .filter(|ability| {
-            matches!(
-                &ability.kind,
-                AbilityKind::Static(static_ability)
-                    if static_ability.compiled_model().is_some_and(|model| {
-                        model.label.starts_with(
-                            ironsmith_core::static_ability_model::
-                                AS_LONG_AS_ITS_YOUR_TURN_STATIC_LABEL_PREFIX,
-                        )
-                    })
-            )
-        })
-        .count();
-    if authored_count == 0 {
-        return lines;
-    }
-    for line in &mut lines {
-        if authored_count == 0 {
-            break;
-        }
-        if let Some(body) = line.strip_prefix("During your turn, ") {
-            *line = format!("As long as it's your turn, {body}");
-            authored_count -= 1;
-        }
-    }
-    lines
 }
 
 /// A card name's terminal `!` or `?` is part of the name, not a sentence
@@ -6227,7 +5733,7 @@ fn normalize_punctuated_card_name_damage_case(line: String, card_name: &str) -> 
 /// Restore the printed casing of an occurrence that starts with the name's own
 /// capitalized first letter and differs from it only by case.
 fn restore_lowercased_card_name_case(line: String, card_name: &str) -> String {
-    let name = card_name.split(" // ").next().unwrap_or(card_name);
+    let name = card_name;
     if name.split_whitespace().count() < 2
         || !name.is_ascii()
         || !line.is_ascii()
@@ -6265,12 +5771,35 @@ fn restore_lowercased_card_name_case(line: String, card_name: &str) -> String {
 
 fn prefix_attraction_visit_surface(def: &CardDefinition, mut lines: Vec<String>) -> Vec<String> {
     if def.card.subtypes.contains(&Subtype::Attraction)
+        && !visit_effect_prints_its_ability_word(def)
         && let Some(line) = lines.iter_mut().find(|line| !line.trim().is_empty())
-        && !line.starts_with("Visit — ")
     {
         *line = format!("Visit — {line}");
     }
     lines
+}
+
+/// Whether the Attraction's visit effect carries "Visit" as its own
+/// presentation label: a modal or conditional visit prints the ability word
+/// with its header (Balloon Stand, Swinging Ship), every other visit effect
+/// leaves it to the card-level line.
+fn visit_effect_prints_its_ability_word(def: &CardDefinition) -> bool {
+    let Some(effect) = def
+        .spell_effect
+        .as_ref()
+        .and_then(|program| program.segments.first())
+        .and_then(|segment| segment.default_effects.first())
+    else {
+        return false;
+    };
+    let label = if let Some(modal) = effect.downcast_ref::<crate::effects::ChooseModeEffect>() {
+        modal.presentation_label.as_ref()
+    } else if let Some(conditional) = effect.downcast_ref::<crate::effects::ConditionalEffect>() {
+        conditional.presentation_label.as_ref()
+    } else {
+        None
+    };
+    matches!(label, Some(crate::ability::PresentationLabel::AbilityWord(word)) if word == "Visit")
 }
 
 /// Render a single ability using the same surface renderer as compiled oracle text.
@@ -6428,83 +5957,10 @@ fn normalize_ast_surface_lines(lines: Vec<String>) -> Vec<String> {
         .flat_map(expand_finalized_ast_surface_line)
         .map(normalize_mass_opponent_controller_surface)
         .collect();
-    compact_threshold_ability_word_lines(compact_station_threshold_lines(
-        collapse_self_other_abilities_grant(lines),
-    ))
-}
-
-/// "It gains this card's other abilities." (Symbiote Spider-Man): a grant
-/// whose quoted ability is exactly the card's only other printed ability.
-fn collapse_self_other_abilities_grant(mut lines: Vec<String>) -> Vec<String> {
-    if lines.len() != 2 {
-        return lines;
-    }
-    for (grant_idx, other_idx) in [(1usize, 0usize), (0, 1)] {
-        let grant = lines[grant_idx].clone();
-        let Some(open) = grant.find(" gains \"") else {
-            continue;
-        };
-        let quote_start = open + " gains \"".len();
-        let Some(close_rel) = grant[quote_start..].find('"') else {
-            continue;
-        };
-        let quoted = grant[quote_start..quote_start + close_rel].trim_end_matches('.');
-        let Some((quoted_head, quoted_tail)) = quoted.split_once("this creature ") else {
-            continue;
-        };
-        let other = lines[other_idx].trim().trim_end_matches('.');
-        if quoted_head.is_empty()
-            || quoted_tail.is_empty()
-            || !other.starts_with(quoted_head)
-            || !other.ends_with(quoted_tail)
-            || other.len() < quoted_head.len() + quoted_tail.len()
-        {
-            continue;
-        }
-        let middle = &other[quoted_head.len()..other.len() - quoted_tail.len()];
-        if middle.trim().is_empty() || middle.contains(", ") || middle.contains(". ") {
-            continue;
-        }
-        let close = quote_start + close_rel + 1;
-        let rest = &grant[close..];
-        let joiner = if rest.is_empty() || rest.starts_with(' ') { "." } else { "" };
-        lines[grant_idx] = format!(
-            "{} gains this card's other abilities{joiner}{rest}",
-            &grant[..open]
-        );
-        break;
-    }
-    lines
+    compact_threshold_ability_word_lines(compact_station_threshold_lines(lines))
 }
 
 fn compact_shared_conditional_pump_and_ability_lines(lines: Vec<String>) -> Vec<String> {
-    let has_hideaway = lines.iter().any(|line| {
-        line.trim()
-            .trim_end_matches('.')
-            .strip_prefix("Hideaway ")
-            .is_some_and(|amount| {
-                !amount.is_empty() && amount.chars().all(|ch| ch.is_ascii_digit())
-            })
-    });
-    let lines: Vec<String> = lines
-        .into_iter()
-        .map(|line| {
-            let trimmed = line.trim().trim_end_matches('.');
-            if trimmed.strip_prefix("Hideaway ").is_some_and(|amount| {
-                !amount.is_empty() && amount.chars().all(|ch| ch.is_ascii_digit())
-            }) {
-                return trimmed.to_string();
-            }
-            if has_hideaway
-                && trimmed
-                    == "When this creature leaves the battlefield, put each card exiled with it into its owner's hand"
-            {
-                return "When this creature leaves the battlefield, put the exiled card into its owner's hand."
-                    .to_string();
-            }
-            line
-        })
-        .collect();
     let mut compacted = Vec::with_capacity(lines.len());
     let mut idx = 0usize;
     while idx < lines.len() {
@@ -6540,25 +5996,6 @@ fn compact_shared_conditional_pump_and_ability(
 ) -> Option<String> {
     let pump = pump_line.trim().trim_end_matches('.');
     let ability = ability_line.trim().trim_end_matches('.');
-    if let Some(rest) = pump.strip_prefix("As long as ")
-        && let Some((condition, body)) = rest.split_once(", ")
-        && let Some(subject) = body.strip_suffix(" gets +1/+3 and has reach")
-        && ability.eq_ignore_ascii_case(&format!("{subject} has \"{{T}}: Add {{G}}{{G}}.\""))
-    {
-        return Some(format!(
-            "As long as {condition}, {subject} gets +1/+3 and has reach and {{T}}: Add {{G}}{{G}}."
-        ));
-    }
-    if let Some((first_body, condition)) = pump.rsplit_once(" as long as ")
-        && let Some((second_body, second_condition)) = ability.rsplit_once(" as long as ")
-        && condition.eq_ignore_ascii_case(second_condition)
-        && let Some(pt) = first_body.strip_prefix("This Equipment creature gets an additional ")
-        && let Some(keyword) = second_body.strip_prefix("This Equipment has ")
-    {
-        return Some(format!(
-            "This Equipment gets {pt} and has {keyword} as long as {condition}."
-        ));
-    }
     if let Some(default) = pump.strip_prefix("Destroy target ")
         && let Some((default_subject, default_threshold)) =
             default.split_once(" if its mana value is ")
@@ -6614,11 +6051,7 @@ fn compact_shared_conditional_pump_and_ability(
         .and_then(|value| value.strip_suffix('"'));
     // A quoted triggered or activated ability keeps its quotes; a quoted
     // keyword reads bare.
-    let keep_quotes = quoted_ability.is_some_and(|inner| {
-        inner.contains(':')
-            || inner.starts_with("When")
-            || inner.starts_with("At ")
-    });
+    let keep_quotes = quoted_ability.is_some_and(|inner| inner.contains(':'));
     let ability = quoted_ability.unwrap_or(ability).trim_end_matches('.');
     if ability.is_empty() {
         return None;
@@ -6682,8 +6115,6 @@ fn compact_shared_condition_keyword_and_unblockable(
     if condition_rest != unblockable_condition.to_lowercase()
         || keyword.contains(' ')
         || keyword.contains(',')
-        || subject.contains(", ")
-        || condition_rest.contains(", ")
     {
         return None;
     }
@@ -6714,18 +6145,6 @@ fn compact_post_substitution_surface_lines(lines: Vec<String>) -> Vec<String> {
     let mut compacted = Vec::with_capacity(lines.len());
     let mut idx = 0usize;
     while idx < lines.len() {
-        if idx + 2 < lines.len()
-            && let Some(compact) = compact_conditional_source_animation_bundle(
-                &lines[idx],
-                &lines[idx + 1],
-                &lines[idx + 2],
-            )
-        {
-            compacted.push(compact);
-            idx += 3;
-            continue;
-        }
-
         // "As an additional cost to cast this spell, you may sacrifice any
         // number of creatures. This spell costs {2} less to cast for each
         // creature sacrificed this way." (Torgaar, Rottenmouth Viper): the
@@ -6734,7 +6153,6 @@ fn compact_post_substitution_surface_lines(lines: Vec<String>) -> Vec<String> {
         if idx + 1 < lines.len()
             && let Some(objects) = lines[idx]
                 .strip_prefix("As an additional cost to cast this spell, sacrifice any number of ")
-            && !objects.trim_end_matches('.').contains(". ")
             && lines[idx + 1].starts_with("This spell costs ")
             && lines[idx + 1].contains(" sacrificed this way")
         {
@@ -6747,118 +6165,10 @@ fn compact_post_substitution_surface_lines(lines: Vec<String>) -> Vec<String> {
             continue;
         }
 
-        if idx + 1 < lines.len()
-            && lines[idx].starts_with("Reveal the top ")
-            && lines[idx].contains(" from among them into your hand")
-            && lines[idx + 1].contains(" — ")
-            && let Some(second) = lines[idx + 1].strip_suffix(" Put the rest into your graveyard.")
-        {
-            compacted.push(format!(
-                "{}. Put the rest into your graveyard.",
-                lines[idx].trim_end_matches('.')
-            ));
-            compacted.push(second.to_string());
-            idx += 2;
-            continue;
-        }
-
         compacted.push(lines[idx].clone());
         idx += 1;
     }
     compacted
-}
-
-fn compact_conditional_source_animation_bundle(
-    animation_line: &str,
-    keyword_line: &str,
-    ability_line: &str,
-) -> Option<String> {
-    let (base_pt, subtype, condition) = parse_conditional_source_animation_line(animation_line)?;
-    let (subject, keyword, keyword_condition) = parse_conditional_keyword_line(keyword_line)?;
-    if !condition.eq_ignore_ascii_case(&keyword_condition) {
-        return None;
-    }
-    let (ability, ability_condition) = parse_conditional_quoted_ability_line(ability_line)?;
-    if !condition.eq_ignore_ascii_case(&ability_condition) {
-        return None;
-    }
-
-    let condition_prefix = if is_celebration_condition(&condition) {
-        format!("Celebration — As long as {condition}")
-    } else {
-        format!("As long as {condition}")
-    };
-    let terminal = if ability.ends_with(".\"") { "" } else { "." };
-    Some(format!(
-        "{condition_prefix}, {subject} is {} {} with base power and toughness {base_pt}, {keyword}, and {ability}{terminal}",
-        article_for_lowercase_phrase(&subtype),
-        capitalize_first(&subtype),
-    ))
-}
-
-fn parse_conditional_source_animation_line(line: &str) -> Option<(String, String, String)> {
-    let trimmed = line.trim().trim_end_matches('.');
-    let lower = trimmed.to_ascii_lowercase();
-    let prefix = "this creature source is a creature in addition to its other types and has base power and toughness ";
-    let rest = lower.strip_prefix(prefix)?;
-    let (base_pt, tail) = rest.split_once(" and is ")?;
-    let (subtype, condition) = tail.rsplit_once(" as long as ")?;
-    if !base_pt.contains('/') || subtype.trim().is_empty() || condition.trim().is_empty() {
-        return None;
-    }
-    Some((
-        base_pt.trim().to_string(),
-        subtype.trim().to_string(),
-        condition.trim().to_string(),
-    ))
-}
-
-fn parse_conditional_keyword_line(line: &str) -> Option<(String, String, String)> {
-    let trimmed = line.trim().trim_end_matches('.');
-    let (body, condition) = trimmed.rsplit_once(" as long as ")?;
-    let (subject, keyword) = body.split_once(" has ")?;
-    let keyword = keyword.trim();
-    if subject.trim().is_empty() || keyword.is_empty() {
-        return None;
-    }
-    Some((
-        subject.trim().to_string(),
-        normalize_keyword_predicate_case(keyword),
-        condition.trim().to_string(),
-    ))
-}
-
-fn parse_conditional_quoted_ability_line(line: &str) -> Option<(String, String)> {
-    let trimmed = line.trim().trim_end_matches('.');
-    let lower = trimmed.to_ascii_lowercase();
-    let marker = lower
-        .rfind(" as long as ")
-        .or_else(|| lower.rfind(" As long as "))?;
-    let ability_body = trimmed[..marker].trim();
-    let condition = trimmed[marker + " as long as ".len()..].trim();
-    let ability = ability_body
-        .strip_prefix("This source has ")
-        .or_else(|| ability_body.strip_prefix("this source has "))
-        .or_else(|| ability_body.split_once(" has ").map(|(_, ability)| ability))?
-        .trim();
-    if !ability.starts_with('"') || condition.is_empty() {
-        return None;
-    }
-    Some((ability.to_string(), condition.to_string()))
-}
-
-fn is_celebration_condition(condition: &str) -> bool {
-    let lower = condition.to_ascii_lowercase();
-    lower.contains(
-        "two or more nonland permanents entered the battlefield under your control this turn",
-    )
-}
-
-fn article_for_lowercase_phrase(phrase: &str) -> &'static str {
-    match phrase.chars().next().map(|ch| ch.to_ascii_lowercase()) {
-        Some('a' | 'e' | 'i' | 'o' | 'u') => "an",
-        _ => "a",
-    }
 }
 
 fn compact_station_threshold_lines(lines: Vec<String>) -> Vec<String> {
@@ -6977,13 +6287,6 @@ fn split_station_threshold_condition(line: &str) -> Option<(i32, String)> {
         return Some((threshold, body.trim().to_string()));
     }
 
-    const PREFIX: &str = "As long as CountersOnSource is greater than or equal to ";
-    if let Some(rest) = trimmed.strip_prefix(PREFIX) {
-        let (threshold_text, body) = rest.split_once(", ")?;
-        let threshold = parse_station_threshold_value(threshold_text.trim())?;
-        return Some((threshold, body.trim().to_string()));
-    }
-
     let rest = trimmed.strip_prefix("As long as ")?;
     let (condition, body) = rest.split_once(", ")?;
     let threshold = parse_station_charge_counter_condition(condition)?;
@@ -7024,10 +6327,9 @@ fn is_station_implicit_creature_support(body: &str) -> bool {
     // creature half of the threshold (CR 702.184b), never printed.
     let bare_self_creature = trimmed.starts_with("this ")
         && !trimmed.contains(',')
-        && (trimmed.ends_with(" is a creature") || trimmed.ends_with(" is an artifact creature"));
+        && trimmed.ends_with(" is a creature");
     bare_self_creature
-        || (lower.contains(" is creature in addition to ")
-            || lower.contains(" is a creature in addition to "))
+        || lower.contains(" is a creature in addition to ")
         || lower.contains(" has base power and toughness ")
 }
 
@@ -7062,9 +6364,6 @@ fn station_threshold_keyword_body(body: &str) -> Option<String> {
 
 fn station_threshold_body(body: &str) -> String {
     let body = body.trim().trim_end_matches('.');
-    if let Some(rest) = body.strip_prefix("This artifact source ") {
-        return format!("This artifact {rest}");
-    }
     body.to_string()
 }
 
@@ -7119,7 +6418,6 @@ fn lead_with_embedded_vote_ability_word(line: String) -> String {
         }
         let embedded = format!(". {label}");
         if let Some(position) = line.find(&embedded)
-            && !line[..position].contains(" — ")
             && !line[..position].contains(':')
         {
             let head = &line[..position];
@@ -7146,7 +6444,6 @@ fn copy_next_spell_triggered_watcher_surface(line: String) -> String {
     let trigger = head.rsplit(" — ").next().unwrap_or(head);
     if !trigger.starts_with("Whenever ")
         || trigger.contains(". ")
-        || trigger.contains(", ")
         || !trigger.contains(" deals combat damage to ")
     {
         return line;
@@ -7158,10 +6455,6 @@ fn copy_next_spell_triggered_watcher_surface(line: String) -> String {
     else {
         return line;
     };
-    let spell = spell
-        .strip_prefix("an ")
-        .or_else(|| spell.strip_prefix("a "))
-        .unwrap_or(spell);
     if !spell.ends_with(" spell") || spell.contains(',') {
         return line;
     }
@@ -7184,8 +6477,6 @@ fn copy_next_loyalty_ability_triggered_watcher_surface(line: String) -> String {
     let rest = &line[position + WATCH.len()..];
     let trigger = head.rsplit(" — ").next().unwrap_or(head);
     if !trigger.starts_with("Whenever ")
-        || trigger.contains(". ")
-        || trigger.contains(", ")
         || !trigger.contains(" deals combat damage to ")
         || !(rest.is_empty() || rest == ".")
     {
@@ -7211,35 +6502,6 @@ fn normalize_scored_compiled_line(line: String) -> String {
     let line = copy_next_spell_triggered_watcher_surface(line);
     let line = elide_repeated_resolution_count_conditions(line);
     let line = restore_recruit_keyword_action(line);
-    // A trailing "if" on a targeting instruction ("Destroy target artifact if
-    // its mana value is 2 or less") checks the pending target before the
-    // action happens, so it never reads as the past-tense last-known check
-    // used by a following sentence.
-    let line = line
-        .split(". ")
-        .map(|sentence| {
-            if sentence.contains("target ") && sentence.contains(" if its mana value was ") {
-                sentence.to_string()
-            } else {
-                sentence.to_string()
-            }
-        })
-        .collect::<Vec<_>>()
-        .join(". ");
-    // A bare repeat instruction after an optional step loops on taking the
-    // option; oracle spells the "If you do," gate.
-    let line = if let Some(head) = line
-        .strip_suffix(". Repeat this process.")
-        .or_else(|| line.strip_suffix(". Repeat this process"))
-        && head
-            .rsplit(". ")
-            .next()
-            .is_some_and(|prev| prev.starts_with("You may ") || prev.starts_with("you may "))
-    {
-        format!("{head}. If you do, repeat this process.")
-    } else {
-        line
-    };
     // This is the first point where sentence capitalization and every
     // cross-segment merge are both complete. The semantic normalizer is
     // idempotent and already guards each rewrite structurally, so running it
@@ -7247,15 +6509,6 @@ fn normalize_scored_compiled_line(line: String) -> String {
     // repairs silently unreachable as new typed renderers evolved.
     let line = normalize_common_semantic_phrasing(&line);
     let lower = line.to_ascii_lowercase();
-    if let Some((source, _)) = line.split_once(
-        " deals 2 damage to each opponent and each creature they control. If this spell was cast from exile, ",
-    ) && let Some(rest) = line.strip_prefix(&format!(
-        "{source} deals 2 damage to each opponent and each creature they control. If this spell was cast from exile, {source} deals 5 damage instead"
-    )) {
-        return format!(
-            "{source} deals 2 damage to each opponent and each creature they control. If this spell was cast from exile, it deals 5 damage to each opponent and each creature they control instead{rest}"
-        );
-    }
     if lower.trim_end_matches('.')
         == "sacrifice this enchantment: creatures your opponents control get -1/-1 and gain attacks each combat if able until end of turn"
     {
@@ -7276,36 +6529,7 @@ fn normalize_scored_compiled_line(line: String) -> String {
     {
         return "Choose a creature at random. You gain control of that creature until end of turn. Untap it. It gains haste until end of turn. Then destroy all other creatures.".to_string();
     }
-    normalize_mass_opponent_controller_surface(normalize_triggering_object_anaphor(line))
-}
-
-/// A back-reference "that spell or ability" can only denote a spell when
-/// every event mentioned in the line is a cast (and only an ability when the
-/// line only mentions activation).  The copy-effect model is generic over
-/// stack objects, but the line itself pins the referent — resolve the
-/// anaphor from the line alone, with no card-specific knowledge.
-fn normalize_triggering_object_anaphor(line: String) -> String {
-    if !line.contains("that spell or ability") {
-        return line;
-    }
-    let lower = line.to_ascii_lowercase();
-    // The line itself declares a spell-or-ability antecedent ("choose
-    // target spell or ability ... Copy that spell or ability", Radiant
-    // Performer): the anaphor keeps that union.
-    if lower
-        .contains("spell or ability")
-    {
-        return line;
-    }
-    let mentions_cast = lower.contains("cast");
-    let mentions_activation = lower.contains("activate") || lower.contains("activated");
-    if mentions_cast && !mentions_activation {
-        return line.to_string();
-    }
-    if mentions_activation && !mentions_cast {
-        return line.to_string();
-    }
-    line
+    normalize_mass_opponent_controller_surface(line)
 }
 
 /// Oracle text uses "an opponent controls" for single-object references but
@@ -7336,7 +6560,6 @@ fn normalize_mass_opponent_controller_surface(line: String) -> String {
             .last()
             .is_some_and(|word| word.ends_with('s') && word != "less")
             && !clause.contains("or more ")
-            && !clause.contains("or fewer ")
             // "the greatest number of artifacts an opponent controls" picks a
             // single opponent's count; keep the singular surface.
             && !clause.contains("number of ");
@@ -7354,37 +6577,9 @@ fn normalize_mass_opponent_controller_surface(line: String) -> String {
 }
 
 fn normalize_unprocessed_compiled_line(line: String) -> String {
-    let line = normalize_duplicate_optional_subject(&capitalize_first(
+    normalize_duplicate_optional_subject(&capitalize_first(
         &capitalize_sentence_boundaries(&line),
-    ));
-    let lower = line.to_ascii_lowercase();
-    if let Some((source, _)) = line.split_once(" deals 2 damage to each opponent and each creature they control. If this spell was cast from exile, ")
-        && let Some(rest) = line.strip_prefix(&format!("{source} deals 2 damage to each opponent and each creature they control. If this spell was cast from exile, {source} deals 5 damage instead"))
-    {
-        return format!(
-            "{source} deals 2 damage to each opponent and each creature they control. If this spell was cast from exile, it deals 5 damage to each opponent and each creature they control instead{rest}"
-        );
-    }
-    if lower.contains("unless an opponent lost life this turn, sacrifice it") {
-        return line;
-    }
-    if lower.contains("counter target noncreature spell unless its controller pays")
-        && lower.contains("instead counter that spell")
-    {
-        return line;
-    }
-    if lower.contains("this equipment gets +x/+0 until end of turn")
-        && lower.contains("where x is the number of times this ability has resolved this turn")
-    {
-        return line;
-    }
-    if lower.starts_with("each creature you control gets ")
-        && lower.contains(" until end of turn. then if it is not your turn, untap that creature.")
-    {
-        return line
-            .to_string();
-    }
-    line
+    ))
 }
 
 fn normalize_duplicate_optional_subject(line: &str) -> String {
@@ -7454,10 +6649,7 @@ fn fold_repeated_rounding_into_trailing_sentence(line: String) -> String {
     let mut out = Vec::new();
     let mut changed = false;
     for sentence in line.split_inclusive(". ") {
-        let (body, separator) = match sentence.strip_suffix(". ") {
-            Some(body) => (body, ". "),
-            None => (sentence, ""),
-        };
+        let (body, separator) = (sentence, "");
         let (core, terminal) = match body.strip_suffix('.') {
             Some(core) => (core, "."),
             None => (body, ""),
@@ -7485,52 +6677,6 @@ fn fold_repeated_rounding_into_trailing_sentence(line: String) -> String {
     if changed { out.concat() } else { line }
 }
 
-/// Adamant (CR 207.2c ability word) is the only printed spelling of a
-/// leading "at least three <color> mana was spent" condition.
-fn label_adamant_condition_line(line: String) -> String {
-    let Some(rest) = line.strip_prefix("If at least three ") else {
-        return line;
-    };
-    let colored = ["white", "blue", "black", "red", "green"]
-        .iter()
-        .any(|color| rest.starts_with(&format!("{color} mana was spent to cast this spell")));
-    if colored { format!("Adamant — {line}") } else { line }
-}
-
-/// "... if this is the first time this ability has resolved this turn. If
-/// it's the second time, ...": after the first resolution-count condition,
-/// later ones in the same ability abbreviate to "it's the <ordinal> time".
-fn abbreviate_repeated_resolution_count_conditions(line: String) -> String {
-    const HEAD: &str = "If this is the ";
-    const TAIL: &str = " time this ability has resolved this turn";
-    let Some(first) = line.find(" time this ability has resolved this turn") else {
-        return line;
-    };
-    let split = first + TAIL.len();
-    let (kept, rest) = line.split_at(split);
-    let mut out = kept.to_string();
-    let mut remaining = rest;
-    while let Some(start) = remaining.find(HEAD) {
-        let after_head = &remaining[start + HEAD.len()..];
-        let Some(ordinal_end) = after_head.find(TAIL) else {
-            break;
-        };
-        let ordinal = &after_head[..ordinal_end];
-        if ordinal.is_empty() || ordinal.contains(' ') {
-            out.push_str(&remaining[..start + HEAD.len()]);
-            remaining = after_head;
-            continue;
-        }
-        out.push_str(&remaining[..start]);
-        out.push_str("If it's the ");
-        out.push_str(ordinal);
-        out.push_str(" time");
-        remaining = &after_head[ordinal_end + TAIL.len()..];
-    }
-    out.push_str(remaining);
-    out
-}
-
 fn fold_choose_any_number_then_each_it(line: String) -> String {
     const EACH: &str = ". For each of those objects, ";
     let Some(each_at) = line.find(EACH) else {
@@ -7543,22 +6689,12 @@ fn fold_choose_any_number_then_each_it(line: String) -> String {
     };
     let Some(selection) = chosen_sentence
         .strip_prefix("You choose any number of ")
-        .or_else(|| chosen_sentence.strip_prefix("Choose any number of "))
     else {
         return line;
     };
-    if selection.contains(", ") || selection.contains(" target ") || selection.starts_with("target ")
-    {
-        return line;
-    }
     let after = &line[each_at + EACH.len()..];
-    let sentence_end = after.find(". ").unwrap_or(after.len());
-    let body = after[..sentence_end].trim_end_matches('.');
-    let rest = if sentence_end == after.len() && after.ends_with('.') {
-        "."
-    } else {
-        &after[sentence_end..]
-    };
+    let body = after.trim_end_matches('.');
+    let rest = if after.ends_with('.') { "." } else { "" };
     let Some((verb, tail)) = body.split_once(" it") else {
         return line;
     };
@@ -7566,10 +6702,6 @@ fn fold_choose_any_number_then_each_it(line: String) -> String {
         || verb.contains(' ')
         || !verb.chars().all(|ch| ch.is_ascii_lowercase())
         || !(tail.is_empty() || tail.starts_with(' '))
-        || tail.contains(" it ")
-        || tail.ends_with(" it")
-        || tail.contains(" its ")
-        || tail.contains(" that ")
     {
         return line;
     }
@@ -7700,11 +6832,7 @@ fn fold_keyword_variant_sentence_run(line: String) -> String {
                 rest[rest.len() - 1]
             )
         };
-        let last_ends_line = !sentences[end - 1].ends_with(". ");
-        out.push_str(&format!(
-            "{first}. Do the same for {list}.{}",
-            if last_ends_line { "" } else { " " }
-        ));
+        out.push_str(&format!("{first}. Do the same for {list}."));
         changed = true;
         idx = end;
     }
@@ -7712,9 +6840,8 @@ fn fold_keyword_variant_sentence_run(line: String) -> String {
 }
 
 fn finalize_ast_surface_line(line: String) -> String {
-    let mut line = abbreviate_repeated_resolution_count_conditions(label_adamant_condition_line(
-        fold_repeated_rounding_into_trailing_sentence(fold_keyword_variant_sentence_run(line)),
-    ));
+    let mut line =
+        fold_repeated_rounding_into_trailing_sentence(fold_keyword_variant_sentence_run(line));
     // An intervening-if trigger whose effect repeats the same condition as a
     // conditional wrapper prints it twice ("if you control three or more
     // Wolves or Werewolves, if you control three or more Wolves or
@@ -7738,9 +6865,9 @@ fn finalize_ast_surface_line(line: String) -> String {
     // predicates, so the second does not restate the pronoun.
     if let Some(at) = line.find(" until end of turn and it deals ") {
         let before = &line[..at];
-        let sentence = before.rsplit_once(". ").map_or(before, |(_, tail)| tail);
+        let sentence = before;
         let clause = sentence.rsplit_once(", ").map_or(sentence, |(_, tail)| tail);
-        if clause.starts_with("it gets ") && !clause.contains(" and ") {
+        if clause.starts_with("it gets ") {
             line = format!(
                 "{before} until end of turn and deals {}",
                 &line[at + " until end of turn and it deals ".len()..]
@@ -7760,63 +6887,12 @@ fn finalize_ast_surface_line(line: String) -> String {
             line.replace_range(at..at + doubled.len(), " a ");
         }
     }
-    // "up to X target creatures, where X is that many" is oracle's inline
-    // "up to that many target creatures". Only rewrite when the where-clause
-    // is the sole X consumer left in the sentence.
-    if let Some(where_idx) = line.find(", where X is that many")
-        && let Some(x_idx) = line[..where_idx].rfind("up to X ")
-    {
-        let mut fixed = String::with_capacity(line.len());
-        fixed.push_str(&line[..x_idx]);
-        fixed.push_str("up to that many ");
-        fixed.push_str(&line[x_idx + "up to X ".len()..where_idx]);
-        fixed.push_str(&line[where_idx + ", where X is that many".len()..]);
-        let stray_x = fixed
-            .split(|ch: char| !ch.is_ascii_alphanumeric())
-            .any(|word| word == "X");
-        if !stray_x {
-            line = fixed;
-        }
-    }
-    // A contextual "exile it" that immediately receives counters is oracle's
-    // fused "exile it with a ... counter on it" sentence.
-    if let Some(exile_idx) = line.find("xile it. Put ")
-        && let Some(counter_rel) = line[exile_idx..].find(" on the exiled card")
-    {
-        let put_start = exile_idx + "xile it. Put ".len();
-        let counter_end = exile_idx + counter_rel;
-        let descriptor = &line[put_start..counter_end];
-        if descriptor.ends_with(" counter") || descriptor.ends_with(" counters") {
-            let mut fused = String::with_capacity(line.len());
-            fused.push_str(&line[..exile_idx]);
-            fused.push_str("xile it with ");
-            fused.push_str(descriptor);
-            fused.push_str(" on it");
-            fused.push_str(&line[counter_end + " on the exiled card".len()..]);
-            line = fused;
-        }
-    }
     // "You choose any number of Human Werewolves you control. For each of
     // those objects, transform it." is oracle's "Transform any number of
     // Human Werewolves you control" (Tovolar); likewise a put of milled
     // cards reads "Put any number of land cards from among them onto the
     // battlefield tapped" (Rampant Frogantua).
     line = fold_choose_any_number_then_each_it(line);
-    // "look at that player's hand and you draw a card" (The Raven's
-    // Warning): the imperative look keeps the implicit "you" subject.
-    if let Some(at) = line.find(" and you draw ") {
-        let before = &line[..at];
-        let clause_start = before
-            .rfind(". ")
-            .map(|idx| idx + 2)
-            .into_iter()
-            .chain(before.rfind(", ").map(|idx| idx + 2))
-            .max()
-            .unwrap_or(0);
-        if before[clause_start..].starts_with("look at ") {
-            line = format!("{before} and draw {}", &line[at + " and you draw ".len()..]);
-        }
-    }
     let lower = line.to_ascii_lowercase();
     if let Some(normalized) = normalize_gain_control_untap_pump_haste_surface(&line) {
         return normalized;
@@ -7833,36 +6909,6 @@ fn finalize_ast_surface_line(line: String) -> String {
     if lower == "each player discards their hand, then each player draws seven cards." {
         return "Each player discards their hand, then draws seven cards.".to_string();
     }
-    if lower.contains("look at the top x cards of your library")
-        && lower.contains("you choose up to two cards")
-        && lower.contains(
-            "put the remaining tagged cards on the bottom of your library in a random order",
-        )
-    {
-        let lower_line = line.to_ascii_lowercase();
-        if let Some(idx) = lower_line.find("look at the top x cards of your library") {
-            let mut normalized = String::with_capacity(line.len());
-            normalized.push_str(&line[..idx]);
-            normalized.push_str("Look at the top X cards of your library. Put up to two of them into your hand and the rest on the bottom of your library in a random order");
-            return normalized;
-        }
-    }
-    if lower.starts_with(
-        "exile target creature card from your graveyard, create a 0/0 black zombie creature token",
-    ) && lower.contains("base power and toughness")
-    {
-        return "Exile target creature card from your graveyard. Create a black Zombie creature token. Its power and toughness are each equal to that card's power and toughness.".to_string();
-    }
-    if lower.starts_with("creatures with mana value x or less lose all abilities until end of turn, then destroy all creatures with mana value x or less")
-    {
-        return "Each creature with mana value X or less loses all abilities until end of turn, then destroy those creatures.".to_string();
-    }
-    if lower.contains(
-        "that player chooses any number creatures that player controls on the battlefield",
-    ) && lower.contains("a other creature that player controls can't attack this turn")
-    {
-        line = "at the beginning of combat on each opponent's turn, separate all creatures that player controls into two piles. only creatures in the pile of their choice can attack this turn".to_string();
-    }
     if lower == "draw a card, then cipher." {
         line = "Draw a card. Cipher".to_string();
     }
@@ -7873,74 +6919,14 @@ fn finalize_ast_surface_line(line: String) -> String {
     {
         line = "Look at target player's hand, the top card of that player's library, and any face-down creatures they control. Look at the top four cards of your library, then put them back in any order.".to_string();
     }
-    if lower.starts_with(
-        "each opponent chooses any number creatures each opponent controls on the battlefield",
-    ) && lower.contains("choose the separated pile")
-        && lower.contains("choose the other pile")
-    {
-        line = "Each opponent separates the creatures they control into two piles. For each opponent, you choose one of their piles. Each opponent sacrifices the creatures in their chosen pile.".to_string();
-    }
-    if lower.starts_with(
-        "enchant creature enchanted creature is an angel in addition to its other types",
-    ) || lower.starts_with("enchanted creature is an angel in addition to its other types")
-    {
-        line = "Enchanted creature gets +4/+4, has flying and first strike, and is an Angel in addition to its other types.".to_string();
-    }
-    if lower.starts_with("when this creature enters, look at the top ten cards of your library, reveal it, you choose up to one other artifact cards")
-        && lower.contains("for each card chosen this way")
-        && lower.contains("put the remaining tagged cards on the bottom of your library in a random order")
-    {
-        line = "When this creature enters, reveal the top ten cards of your library. For each card type, you may put a card of that type from among the revealed cards into your hand. Put the rest on the bottom of your library in a random order.".to_string();
-    }
-    if (lower
-        .starts_with("look at the top three cards of your library, you choose a card in a hand")
-        || lower
-            .starts_with("look at the top three cards of your library, choose a card in a hand"))
-        && lower.contains("you may play those cards this turn")
-    {
-        line = "Look at the top three cards of your library. Put one of them into your hand, put one of them on the bottom of your library, and exile one of them. You may play the exiled card this turn.".to_string();
-    }
-    if lower.contains("opponent controls causes you to discard this card")
-        && lower.contains("at the beginning of the next end step")
-        && lower.contains("return this creature from your graveyard to the battlefield")
-        && lower.contains("put a +1/+1 counter on it")
-    {
-        line = "Whenever a spell or ability an opponent controls causes you to discard this card, return this card from your graveyard to the battlefield with a +1/+1 counter on it at the beginning of the next end step.".to_string();
-    }
-    if lower.starts_with("an opponent chooses any number creature cards")
-        && lower.contains("exile the tagged object 'divvy_chosen'")
-        && lower.contains("return all other creature cards from your graveyard to the battlefield")
-    {
-        line = "Separate all creature cards in your graveyard into two piles. Exile the pile of an opponent's choice and return the other to the battlefield.".to_string();
-    }
     if lower == "each other non-human creature enters with an additional +1/+1 counter on it." {
         line =
             "Each other non-Human creature you control enters with an additional +1/+1 counter on it."
                 .to_string();
     }
-    if lower.contains("you can't be targeted until your next turn")
-        && lower.contains("prevent all damage that would be dealt to you until your next turn")
-    {
-        line = replace_ascii_case_insensitive_once(
-            line,
-            "you can't be targeted until your next turn, then prevent all damage that would be dealt to you until your next turn",
-            "You gain protection from everything until your next turn",
-            "you gain protection from everything until your next turn",
-        );
-    }
     if lower == "prevent all combat damage that would be dealt to you this turn, then populate." {
         line =
             "Prevent all combat damage that would be dealt to you this turn. Populate.".to_string();
-    }
-    if let Some(rest) = line.strip_prefix("During your turn, this creature has ")
-        && rest.to_ascii_lowercase().starts_with("prevent ")
-    {
-        line = format!("During your turn, {}", lowercase_first(rest));
-    }
-    if line.to_ascii_lowercase().starts_with(
-        "at the beginning of your upkeep, remove a time counter from it. when the last time counter is removed, sacrifice",
-    ) {
-        return "Vanishing".to_string();
     }
     line = replace_ascii_case_insensitive_once(
         line,
@@ -7954,32 +6940,11 @@ fn finalize_ast_surface_line(line: String) -> String {
         "At the beginning of the next end step, you lose 1 life and return this card to your hand",
         "at the beginning of the next end step, you lose 1 life and return this card to your hand",
     );
-    if let Some(each) = line
-        .strip_prefix("This creature enters with X +1/+1 counters on it, where X is the number of ")
-        .filter(|each| each.contains("creatures and/or artifacts"))
-    {
-        let each = each.trim_end_matches('.');
-        return format!("This creature enters with a +1/+1 counter on it for each {each}");
-    }
-    line = normalize_conditional_additional_x_counters(&line);
-    line = normalize_adamant_enters_with_counter_clause(&line);
-    if line
-        .to_ascii_lowercase()
-        .contains("a land is put into a graveyard from the battlefield")
-        && line.contains("that object's controller")
-    {
-        return line.to_string();
-    }
     line = normalize_conditional_followup_case(&line);
     line = normalize_activation_colon_payload_case(&line);
     line = normalize_top_card_exile_imperative(&line);
     line = normalize_exact_during_your_turn_predicate_surface(&line);
-    line = normalize_sacrifice_enchantment_counter_spell_trigger(&line);
-    line = normalize_self_exile_attacking_nonflying_creature_surface(&line);
-    line = normalize_spellcast_trigger_copy_spell_surface(&line);
-    line = normalize_choose_sacrifice_rest_surface(&line);
     line = normalize_for_each_number_surface(&line);
-    line = normalize_temporary_trample_pump_surface(&line);
     line = normalize_where_x_before_duration_surface(&line);
     line = normalize_chosen_player_adds_mana_surface(&line);
     line = normalize_role_token_attached_surface(&line);
@@ -7996,11 +6961,6 @@ fn finalize_ast_surface_line(line: String) -> String {
         "Its activated abilities can't be activated this turn",
         "its activated abilities can't be activated this turn",
     );
-    if line
-        .to_ascii_lowercase()
-        .contains("reveal the top card of your library")
-    {
-    }
     line = capitalize_sentence_boundaries(&line);
     let finalized = if line.contains('\n') {
         line.split('\n')
@@ -8019,41 +6979,6 @@ fn finalize_ast_surface_line(line: String) -> String {
         ensure_trailing_period(&line)
     };
     finalized
-}
-
-fn normalize_conditional_additional_x_counters(line: &str) -> String {
-    let Some(rest) = line.strip_prefix(
-        "This creature enters with X +1/+1 counters on it. This creature enters with X +1/+1 counters on it if ",
-    ) else {
-        return line.to_string();
-    };
-    let condition = rest.trim().trim_end_matches('.');
-    if condition.is_empty() {
-        return line.to_string();
-    }
-    format!(
-        "This creature enters with X +1/+1 counters on it. If {condition}, it enters with an additional X +1/+1 counters on it"
-    )
-}
-
-fn normalize_adamant_enters_with_counter_clause(line: &str) -> String {
-    let Some((enter_clause, condition_clause)) = line.split_once(" if ") else {
-        return line.to_string();
-    };
-    if !enter_clause.starts_with("This creature enters with ") || !enter_clause.ends_with(" on it")
-    {
-        return line.to_string();
-    }
-    let condition = condition_clause.trim().trim_end_matches('.');
-    if !condition.contains(" mana was spent to cast this spell") {
-        return line.to_string();
-    }
-    let mut enter_text = enter_clause.to_string();
-    if let Some(first) = enter_text.chars().next() {
-        let lower = first.to_ascii_lowercase();
-        enter_text.replace_range(0..first.len_utf8(), &lower.to_string());
-    }
-    format!("Adamant — If {condition}, {enter_text}")
 }
 
 fn normalize_conditional_followup_case(line: &str) -> String {
@@ -8128,9 +7053,6 @@ fn comma_follows_conditional_marker(prefix: &str) -> bool {
     }
     let segment = prefix[sentence_start..].trim_start().to_ascii_lowercase();
     segment.starts_with("if ")
-        || segment.contains(", if ")
-        || segment.starts_with("for each ")
-        || segment.contains(", for each ")
         || segment.starts_with("otherwise")
 }
 
@@ -8179,37 +7101,22 @@ fn merge_ast_surface_lines(mut lines: Vec<String>) -> Vec<String> {
     loop {
         let previous = lines;
         let merged = merge_subject_predicate_surface_lines(previous.clone());
-        let merged = merge_same_true_keyword_grant_lines(merged);
         let merged = merge_same_true_type_addition_lines(merged);
         let merged = merge_same_true_color_lines(merged);
-        let merged = annotate_color_choice_exclusions(merged);
         let merged = merge_blockability_lines(merged);
-        let merged = merge_attached_transform_keyword_loss_lines(merged);
-        let merged = merge_lose_all_transform_lines(merged);
         let merged = merge_shared_as_long_as_tail_lines(merged);
-        let merged = merge_base_pt_loss_transform_lines(merged);
         let merged = merge_specific_adjacent_surface_lines(merged);
-        let merged = drop_redundant_spell_cost_lines(merged);
-        let merged = merge_adjacent_simple_mana_add_lines(merged);
-        let merged = merge_conditioned_spell_and_activation_tax_lines(merged);
         let merged = merge_as_enters_color_and_creature_type_choice_lines(merged);
-        let merged = merge_cast_permission_any_mana_lines(merged);
         let merged = merged
             .into_iter()
             .map(|line| compact_each_color_target_list(&line).unwrap_or(line))
             .map(|line| compact_any_number_of_opponents_target(&line).unwrap_or(line))
-            .map(|line| compact_return_target_with_attached_auras(&line).unwrap_or(line))
             .map(|line| {
                 // "An opponent chooses a card at random in your graveyard"
                 // (Search for Survivors): a chosen opponent who only makes
                 // the next choice is that choice's subject.
                 const CHOSEN_OPPONENT_CHOOSES: &str = "Choose an opponent. That player chooses ";
-                if let Some((head, tail)) = line.split_once(CHOSEN_OPPONENT_CHOOSES)
-                    && !tail.contains("that player")
-                    && !tail.contains("That player")
-                    && !tail.contains("the chosen player")
-                    && !tail.contains("the chosen opponent")
-                {
+                if let Some((head, tail)) = line.split_once(CHOSEN_OPPONENT_CHOOSES) {
                     format!("{head}An opponent chooses {tail}")
                 } else {
                     line
@@ -8228,33 +7135,6 @@ fn merge_ast_surface_lines(mut lines: Vec<String>) -> Vec<String> {
         }
         lines = merged;
     }
-}
-
-/// "Return all Auras attached to target creature to their owners' hands.
-/// Return that creature to its owner's hand." is one bounce of the creature
-/// together with its Auras: "Return target creature and all Auras attached
-/// to it to their owners' hands." (Hubris, Word of Undoing)
-fn compact_return_target_with_attached_auras(line: &str) -> Option<String> {
-    const HEAD: &str = "Return all ";
-    const ATTACHED: &str = " attached to target creature to ";
-    const SECOND: &str = ". Return that creature to its owner's hand";
-    let start = line.find(HEAD)?;
-    if start != 0 && !line[..start].ends_with(". ") {
-        return None;
-    }
-    let after = &line[start + HEAD.len()..];
-    let (auras, rest) = after.split_once(ATTACHED)?;
-    if !auras.ends_with("Auras") && !auras.contains("Auras you own") {
-        return None;
-    }
-    let (destination, tail) = rest.split_once(SECOND)?;
-    if !matches!(destination, "their owners' hands" | "your hand" | "its owner's hand") {
-        return None;
-    }
-    Some(format!(
-        "{}Return target creature and all {auras} attached to it to their owners' hands{tail}",
-        &line[..start]
-    ))
 }
 
 /// "Destroy any number of target nonland permanents an opponent controls
@@ -8302,10 +7182,7 @@ fn compact_each_color_target_list(line: &str) -> Option<String> {
         .strip_prefix(", and up to one target green ")?
         .strip_prefix(noun)?;
     let prefix = &line[..start];
-    let (sentence_head, verb) = match prefix.rfind(". ") {
-        Some(idx) => (&prefix[..idx + 2], &prefix[idx + 2..]),
-        None => ("", prefix),
-    };
+    let (sentence_head, verb) = ("", prefix);
     let verb = verb.trim();
     if verb.is_empty() || verb.contains(' ') || noun.contains(',') {
         return None;
@@ -8362,7 +7239,6 @@ fn join_as_enters_sequential_choices(line: &str) -> String {
         let choice = choice.trim_end_matches('.');
         (choice.starts_with("a ") || choice.starts_with("an "))
             && !choice.contains(',')
-            && !choice.contains(". ")
             && choice.split_whitespace().count() <= 3
     };
     if !is_simple_choice(first) || !is_simple_choice(second) {
@@ -8386,12 +7262,6 @@ fn merge_shared_as_long_as_tail_lines(lines: Vec<String>) -> Vec<String> {
                 return None;
             }
         }
-        // The unleash pair ("can't block as long as it has a +1/+1 counter")
-        // must survive for its dedicated collapse in
-        // merge_specific_adjacent_surface_lines.
-        if lower.contains("can't block") && lower.contains("+1/+1 counter") {
-            return None;
-        }
         let marker = " as long as ";
         if let Some(first) = lower.find(marker) {
             if lower.rfind(marker) != Some(first) {
@@ -8404,7 +7274,6 @@ fn merge_shared_as_long_as_tail_lines(lines: Vec<String>) -> Vec<String> {
             if head.is_empty()
                 || condition.is_empty()
                 || head.to_ascii_lowercase().ends_with(" for")
-                || head.contains(" — ")
             {
                 return None;
             }
@@ -8416,22 +7285,7 @@ fn merge_shared_as_long_as_tail_lines(lines: Vec<String>) -> Vec<String> {
             }
             return Some((head, condition, "as long as"));
         }
-        // A trailing " if " condition merges only for "can't"-style statics,
-        // where the shared condition unambiguously scopes the whole sentence.
-        let if_marker = " if ";
-        let first = lower.find(if_marker)?;
-        if lower.rfind(if_marker) != Some(first) {
-            return None;
-        }
-        let head = trimmed[..first].trim();
-        let condition = trimmed[first + if_marker.len()..].trim();
-        if head.is_empty()
-            || condition.is_empty()
-            || !head.to_ascii_lowercase().contains("can't be")
-        {
-            return None;
-        }
-        Some((head, condition, "if"))
+        None
     }
 
     fn heads_share_subject(left: &str, right: &str) -> bool {
@@ -8448,63 +7302,13 @@ fn merge_shared_as_long_as_tail_lines(lines: Vec<String>) -> Vec<String> {
         }
     }
 
-    // The second static of a shared-subject pair may restate the condition
-    // through the pronoun ("as long as it's monstrous"); the pair then reads
-    // as one subject with two predicates.
-    fn pronoun_condition_matches(left_head: &str, left_cond: &str, right_cond: &str) -> bool {
-        let Some((subject, _, _)) = split_subject_predicate_clause(left_head) else {
-            return false;
-        };
-        right_cond
-            .strip_prefix("it's ")
-            .is_some_and(|state| left_cond.eq_ignore_ascii_case(&format!("{subject} is {state}")))
-    }
-
-    // "<Subject> has hexproof as long as <Subject> hasn't dealt damage yet." +
-    // "As long as it hasn't dealt damage yet, this creature can't be
-    // blocked." is one authored static: "As long as <Subject> hasn't dealt
-    // damage yet, it has hexproof and can't be blocked."
-    fn merge_leading_pronoun_condition_pair(left: &str, right: &str) -> Option<String> {
-        let (left_head, left_cond, marker) = split_static_condition(left)?;
-        if marker != "as long as" || left_head.contains(" and ") {
-            return None;
-        }
-        let (left_subject, _, _) = split_subject_predicate_clause(left_head)?;
-        let left_predicate = left_head[left_subject.len()..].trim();
-        let cond_rest = left_cond
-            .strip_prefix(left_subject)
-            .and_then(|rest| rest.strip_prefix(' '))?;
-        let right = right.trim().trim_end_matches('.');
-        let right_body = right.strip_prefix("As long as it ")?;
-        let right_tail = right_body.strip_prefix(cond_rest)?.strip_prefix(", ")?;
-        let right_predicate = ["this creature ", "this permanent ", "it "]
-            .iter()
-            .find_map(|prefix| right_tail.strip_prefix(prefix))
-            .or_else(|| {
-                right_tail
-                    .strip_prefix(left_subject)
-                    .and_then(|rest| rest.strip_prefix(' '))
-            })?;
-        if left_predicate.is_empty()
-            || right_predicate.is_empty()
-            || right_predicate.contains(" and ")
-            || right_predicate.contains(", ")
-            || right_predicate.contains(" as long as ")
-        {
-            return None;
-        }
-        Some(format!(
-            "As long as {left_cond}, it {left_predicate} and {right_predicate}."
-        ))
-    }
-
     // "Creatures you control of the chosen type get +1/+1." + "As long as you
     // have the city's blessing, creatures you control of the chosen type have
     // vigilance." (Radiant Destiny): the conditional grant names the same
     // recipients, so it reads as a pronoun continuation of the bonus.
     fn merge_conditional_recipient_continuation(left: &str, right: &str) -> Option<String> {
         let left = left.trim().trim_end_matches('.');
-        if left.contains(':') || left.to_ascii_lowercase().contains(" as long as ") {
+        if left.contains(':') {
             return None;
         }
         let (subject, verb, _) = split_subject_predicate_clause(left)?;
@@ -8527,7 +7331,7 @@ fn merge_shared_as_long_as_tail_lines(lines: Vec<String>) -> Vec<String> {
                 grant.strip_prefix(lowered.as_str()).map(|_| &grant[lowered.len()..])
             })?
             .strip_prefix(" have ")?;
-        if condition.is_empty() || keywords.is_empty() || keywords.contains(". ") {
+        if condition.is_empty() || keywords.is_empty() {
             return None;
         }
         Some(format!(
@@ -8547,40 +7351,6 @@ fn merge_shared_as_long_as_tail_lines(lines: Vec<String>) -> Vec<String> {
             continue;
         }
         if idx + 1 < lines.len()
-            && let Some(joined) =
-                merge_leading_pronoun_condition_pair(&lines[idx], &lines[idx + 1])
-        {
-            merged.push(joined);
-            idx += 2;
-            continue;
-        }
-        if idx + 1 < lines.len()
-            && let (
-                Some((left_head, left_cond, left_marker)),
-                Some((right_head, right_cond, right_marker)),
-            ) = (
-                split_static_condition(&lines[idx]),
-                split_static_condition(&lines[idx + 1]),
-            )
-            && left_marker == right_marker
-            && left_marker == "as long as"
-            && !left_head.contains(" and ")
-            && !right_head.contains(" and ")
-            && pronoun_condition_matches(left_head, left_cond, right_cond)
-            && let Some((left_subject, _, _)) = split_subject_predicate_clause(left_head)
-            && right_head
-                .to_ascii_lowercase()
-                .starts_with(&format!("{} ", left_subject.to_ascii_lowercase()))
-        {
-            let right_verb_phrase = right_head[left_subject.len()..].trim();
-            merged.push(format!(
-                "As long as {left_cond}, it {} and {right_verb_phrase}.",
-                left_head[left_subject.len()..].trim()
-            ));
-            idx += 2;
-            continue;
-        }
-        if idx + 1 < lines.len()
             && let (
                 Some((left_head, left_cond, left_marker)),
                 Some((right_head, right_cond, right_marker)),
@@ -8591,7 +7361,6 @@ fn merge_shared_as_long_as_tail_lines(lines: Vec<String>) -> Vec<String> {
             && left_cond.eq_ignore_ascii_case(right_cond)
             && left_marker == right_marker
             && !left_head.contains(" and ")
-            && !right_head.contains(" and ")
             // Different object populations can overlap, so a trailing
             // condition cannot safely be moved over their conjunction. Safe
             // disjoint unions (for example, the source plus "other Knights")
@@ -8629,41 +7398,7 @@ fn merge_specific_adjacent_surface_lines(lines: Vec<String>) -> Vec<String> {
         if idx + 1 < lines.len() {
             let left = lines[idx].trim().trim_end_matches('.');
             let right = lines[idx + 1].trim().trim_end_matches('.');
-            let left_lower = left.to_ascii_lowercase();
             let right_lower = right.to_ascii_lowercase();
-            if left_lower.ends_with("at the beginning of the next end step, you lose 1 life")
-                && right_lower == "return this card to its owner's hand"
-            {
-                merged.push(format!("{left} and return this card to your hand."));
-                idx += 2;
-                continue;
-            }
-            // Champion's linked return trigger is part of the keyword
-            // (CR 702.72a); the ETB half already renders as "Champion a X".
-            if left_lower.starts_with("champion ")
-                && right_lower.starts_with("when this ")
-                && right_lower.contains(
-                    "leaves the battlefield, return the exiled card to the battlefield under its owner's control",
-                )
-            {
-                merged.push(lines[idx].clone());
-                idx += 2;
-                continue;
-            }
-            // The unleash scaffold: an optional entry counter plus the
-            // can't-block rider it gates. Both lines vary in how they name the
-            // source (repeated noun, pronoun, or the doubled "this creature
-            // creature" the restriction subject can produce), so match the
-            // invariant parts of the pair rather than two exact strings.
-            if (left_lower.starts_with("when this ") || left_lower.starts_with("as this "))
-                && left_lower.contains("enters, you may put a +1/+1 counter on")
-                && right_lower.contains("can't block as long as it has a +1/+1 counter on it")
-                && right_lower.starts_with("this ")
-            {
-                merged.push("Unleash".to_string());
-                idx += 2;
-                continue;
-            }
             // "Gorm must be blocked if able, and Gorm must be blocked by two
             // or more creatures if able": one authored lure-and-menace line.
             if let Some(subject) = left.strip_suffix(" must be blocked if able")
@@ -8681,16 +7416,6 @@ fn merge_specific_adjacent_surface_lines(lines: Vec<String>) -> Vec<String> {
             // (ast_render describe_source_line_enters_tapped_untap_restriction_pair);
             // a line-level merge here also fused cards printing the two rules
             // on separate lines (Deep-Slumber Titan, Time Vault).
-            if left_lower
-                .ends_with("tap each creature that was blocked by one of those creatures this turn")
-                && right_lower == "it doesn't untap during its controller's next untap step"
-            {
-                merged.push(format!(
-                    "{left} and it doesn't untap during its controller's next untap step."
-                ));
-                idx += 2;
-                continue;
-            }
             // "You may cast this card from your graveyard or from exile":
             // one permission per zone, authored as one sentence.
             if let Some(left_zone) = left.strip_prefix("You may cast this card from ")
@@ -8701,22 +7426,6 @@ fn merge_specific_adjacent_surface_lines(lines: Vec<String>) -> Vec<String> {
             {
                 merged.push(format!(
                     "You may cast this card from {left_zone} or from {right_zone}."
-                ));
-                idx += 2;
-                continue;
-            }
-            if let Some(merged_restriction) = merge_cast_and_activate_restriction_lines(left, right)
-            {
-                merged.push(merged_restriction);
-                idx += 2;
-                continue;
-            }
-            if let Some(pump) = left.strip_prefix("Each creature you control gets ")
-                && let Some(pump) = pump.strip_suffix(" until end of turn")
-                && right_lower == "if it is not your turn, untap that creature"
-            {
-                merged.push(format!(
-                    "Creatures you control get {pump} until end of turn. If it's not your turn, untap those creatures."
                 ));
                 idx += 2;
                 continue;
@@ -8732,18 +7441,6 @@ fn merge_specific_adjacent_surface_lines(lines: Vec<String>) -> Vec<String> {
                 idx += 2;
                 continue;
             }
-            if let Some((left_counter, left_condition)) =
-                split_self_enters_with_counter_if_condition(left)
-                && let Some((right_counter, right_condition)) =
-                    split_self_enters_with_counter_if_condition(right)
-                && left_condition.eq_ignore_ascii_case(right_condition)
-            {
-                merged.push(format!(
-                    "If {left_condition}, this creature enters with {left_counter} and {right_counter} on it."
-                ));
-                idx += 2;
-                continue;
-            }
         }
         merged.push(lines[idx].clone());
         idx += 1;
@@ -8751,102 +7448,14 @@ fn merge_specific_adjacent_surface_lines(lines: Vec<String>) -> Vec<String> {
     merged
 }
 
-fn split_self_enters_with_counter_if_condition(line: &str) -> Option<(&str, &str)> {
-    let rest = line.strip_prefix("This creature enters with ")?;
-    let (counter_phrase, condition) = rest.split_once(" on it if ")?;
-    if counter_phrase.is_empty() || condition.is_empty() {
-        return None;
-    }
-    Some((counter_phrase, condition.trim_end_matches('.')))
-}
-
-fn merge_cast_and_activate_restriction_lines(left: &str, right: &str) -> Option<String> {
-    let (left_condition, left_body) = split_condition_prefix(left);
-    let (right_condition, right_body) = split_condition_prefix(right);
-    if !left_condition.eq_ignore_ascii_case(&right_condition) {
-        return None;
-    }
-
-    let left_subject = left_body.strip_suffix(" can't cast spells")?.trim();
-    let (right_subject, activation_restriction) =
-        right_body.split_once(" can't activate abilities of ")?;
-    if !left_subject.eq_ignore_ascii_case(right_subject.trim()) {
-        return None;
-    }
-
-    let activation_restriction = normalize_or_list_surface(activation_restriction.trim());
-    let subject = lowercase_first(left_subject);
-    let body =
-        format!("{subject} can't cast spells or activate abilities of {activation_restriction}");
-    if left_condition.is_empty() {
-        Some(body)
-    } else {
-        Some(format!("{left_condition}, {body}"))
-    }
-}
-
-fn split_condition_prefix(line: &str) -> (String, &str) {
-    let Some((condition, body)) = line.split_once(", ") else {
-        return (String::new(), line);
-    };
-    if condition.eq_ignore_ascii_case("During your turn")
-        || condition.to_ascii_lowercase().starts_with("as long as ")
-    {
-        (condition.to_string(), body)
-    } else {
-        (String::new(), line)
-    }
-}
-
-fn normalize_or_list_surface(text: &str) -> String {
-    let parts = text
-        .replace(',', " ")
-        .split_whitespace()
-        .filter(|part| !part.eq_ignore_ascii_case("or"))
-        .map(|part| part.to_ascii_lowercase())
-        .collect::<Vec<_>>();
-    join_with_or(&parts)
-}
-
-fn annotate_color_choice_exclusions(mut lines: Vec<String>) -> Vec<String> {
-    for idx in 0..lines.len().saturating_sub(1) {
-        let line = lines[idx].trim_end_matches('.');
-        if !line.starts_with("As this ")
-            || !line.ends_with(" enters, choose a color")
-            || line.contains(" other than ")
-        {
-            continue;
-        }
-
-        let next = lines[idx + 1].as_str();
-        let excluded = [
-            ("{W} or one mana of the chosen color", "white"),
-            ("{U} or one mana of the chosen color", "blue"),
-            ("{B} or one mana of the chosen color", "black"),
-            ("{R} or one mana of the chosen color", "red"),
-            ("{G} or one mana of the chosen color", "green"),
-        ]
-        .iter()
-        .find_map(|(needle, color)| next.contains(needle).then_some(*color));
-        if let Some(color) = excluded {
-            lines[idx] = format!("{line} other than {color}");
-        }
-    }
-    lines
-}
-
 fn merge_subject_predicate_surface_lines(mut lines: Vec<String>) -> Vec<String> {
     loop {
         let previous = lines;
         let merged = collapse_repeated_conditional_bodies(merge_subject_animation_lines(
             merge_subject_has_keyword_lines(merge_adjacent_subject_predicate_lines(
-                merge_player_object_subject_union_lines(
-                    merge_during_your_turn_subject_union_lines(
-                        merge_adjacent_color_cant_block_lines(
-                            merge_adjacent_joined_sentence_lines(previous.clone()),
-                        ),
-                    ),
-                ),
+                merge_adjacent_color_cant_block_lines(merge_adjacent_joined_sentence_lines(
+                    previous.clone(),
+                )),
             )),
         ));
         if merged == previous {
@@ -9057,18 +7666,12 @@ fn merge_adjacent_color_cant_block_lines(lines: Vec<String>) -> Vec<String> {
 fn normalize_exact_during_your_turn_predicate_surface(line: &str) -> String {
     let trimmed = line.trim();
     let without_period = trimmed.trim_end_matches('.');
-    if without_period.contains(". ") {
-        return line.to_string();
-    }
     // A conditional permission static ("You may play cards exiled with The
     // Temporal Anchor as long as it's your turn") leads with its duration as
     // printed: "During your turn, you may ...".
     if let Some(permission) = without_period
         .strip_prefix("You may ")
         .and_then(|rest| rest.strip_suffix(" as long as it's your turn"))
-        && !permission.contains(" as long as ")
-        && !permission.contains(" during ")
-        && !permission.contains(", ")
     {
         return format!("During your turn, you may {permission}.");
     }
@@ -9078,9 +7681,6 @@ fn normalize_exact_during_your_turn_predicate_surface(line: &str) -> String {
     let Some(predicate) = predicate.trim().strip_suffix(" as long as it's your turn") else {
         return line.to_string();
     };
-    if predicate.contains(" as long as ") || predicate.contains(" during ") {
-        return line.to_string();
-    }
 
     let normalized_predicate = match verb {
         "gets" | "get" => {
@@ -9107,112 +7707,6 @@ fn normalize_exact_during_your_turn_predicate_surface(line: &str) -> String {
     format!("During your turn, {surface_subject} {surface_verb} {normalized_predicate}")
 }
 
-fn normalize_sacrifice_enchantment_counter_spell_trigger(line: &str) -> String {
-    let trimmed = line.trim().trim_end_matches('.');
-    let Some(body) = trimmed.strip_suffix(", sacrifice this enchantment. Counter it") else {
-        return line.to_string();
-    };
-    let Some(body) = body
-        .strip_prefix("Whenever ")
-        .or_else(|| body.strip_prefix("When "))
-    else {
-        return line.to_string();
-    };
-    if !body.contains(" casts a spell") {
-        return line.to_string();
-    }
-    format!("When {body}, sacrifice this enchantment and counter that spell")
-}
-
-fn normalize_self_exile_attacking_nonflying_creature_surface(line: &str) -> String {
-    let tail = " and target creature without flying that's attacking you";
-    let Some(tail_start) = line.find(tail) else {
-        return line.to_string();
-    };
-    let Some(exile_start) = line[..tail_start].rfind("Exile ") else {
-        return line.to_string();
-    };
-    let subject = line[exile_start + "Exile ".len()..tail_start].trim();
-    if subject.is_empty()
-        || subject.starts_with("this ")
-        || subject.starts_with("target ")
-        || subject.contains(',')
-        || subject.contains(" and ")
-    {
-        return line.to_string();
-    }
-
-    let mut normalized = String::with_capacity(line.len());
-    normalized.push_str(&line[..exile_start]);
-    normalized.push_str("Exile this creature");
-    normalized.push_str(&line[tail_start..]);
-    normalized
-}
-
-fn normalize_spellcast_trigger_copy_spell_surface(line: &str) -> String {
-    let lower = line.to_ascii_lowercase();
-    if !(lower.starts_with("when ") || lower.starts_with("whenever ")) {
-        return line.to_string();
-    }
-    if !lower.contains(" cast") || !lower.contains(" spell") {
-        return line.to_string();
-    }
-    let normalized = line.to_string();
-    let normalized_lower = normalized.to_ascii_lowercase();
-    let Some(copy_start) = normalized_lower.find("copy that spell or ability") else {
-        return normalized;
-    };
-    let trigger_prefix = &normalized_lower[..copy_start];
-    if trigger_prefix.contains("ability")
-        || trigger_prefix.contains("activate")
-        || (trigger_prefix.contains("targets only this creature")
-            && !trigger_prefix.contains("if you do,")
-            && normalized_lower[copy_start..].contains("you may choose new targets for the copy"))
-    {
-        return normalized;
-    }
-    normalized
-}
-
-fn normalize_choose_sacrifice_rest_surface(line: &str) -> String {
-    let mut normalized = line.to_string();
-    for marker in [
-        " that player controls on the battlefield. Sacrifice all other ",
-        " that player controls on the battlefield, then that player sacrifices all other ",
-        " that player controls. Sacrifice all other ",
-        " that player controls, then that player sacrifices all other ",
-    ] {
-        normalized = compact_choose_sacrifice_rest_surface(&normalized, marker);
-    }
-    normalized
-}
-
-fn compact_choose_sacrifice_rest_surface(line: &str, marker: &str) -> String {
-    let Some(choose_idx) = line.find(" chooses ") else {
-        return line.to_string();
-    };
-    let subject = &line[..choose_idx];
-    if subject.trim_start().starts_with("For each ") || subject.contains(": For each ") {
-        return line.to_string();
-    }
-    let after_choose = &line[choose_idx + " chooses ".len()..];
-    let Some(marker_idx) = after_choose.find(marker) else {
-        return line.to_string();
-    };
-    let chosen = normalize_choose_rest_count(&after_choose[..marker_idx]);
-    let after_marker = &after_choose[marker_idx + marker.len()..];
-    let Some(control_idx) = after_marker.find(" that player controls") else {
-        return line.to_string();
-    };
-    let suffix = &after_marker[control_idx + " that player controls".len()..];
-    format!("{subject} chooses {chosen} they control, then sacrifices the rest{suffix}")
-}
-
-fn normalize_choose_rest_count(chosen: &str) -> String {
-    chosen
-        .to_string()
-}
-
 fn normalize_for_each_number_surface(line: &str) -> String {
     let mut normalized = line.to_string();
     // "for each the number of <plural noun>" is a doubled count surface;
@@ -9231,7 +7725,6 @@ fn normalize_for_each_number_surface(line: &str) -> String {
             .chain(tail.find(" in "))
             .chain(tail.find(" you "))
             .chain(tail.find(" you've "))
-            .chain(tail.find(" among "))
             .min();
         let Some(end_rel) = end_rel else {
             break;
@@ -9277,43 +7770,6 @@ fn normalize_where_x_before_duration_surface(line: &str) -> String {
         &line[..where_start],
         &line[clause_end..]
     )
-}
-
-fn normalize_temporary_trample_pump_surface(line: &str) -> String {
-    let draw_prefix = "Draw a card, target creature gains trample until end of turn, then it gets ";
-    if let Some(rest) = line.strip_prefix(draw_prefix)
-        && let Some(pump) = rest
-            .trim_end_matches('.')
-            .strip_suffix(" until end of turn")
-    {
-        return format!(
-            "Draw a card. Until end of turn, target creature gains trample and gets {pump}"
-        );
-    }
-
-    let marker = " gains trample until end of turn, then it gets ";
-    let Some(marker_start) = line.find(marker) else {
-        return line.to_string();
-    };
-    let subject = &line[..marker_start];
-    if !(subject.starts_with("Target ")
-        || subject.contains(" target ")
-        || subject.contains(": Target "))
-    {
-        return line.to_string();
-    }
-    let after_marker = &line[marker_start + marker.len()..];
-    let Some((pump, suffix)) = after_marker.split_once(" until end of turn") else {
-        return line.to_string();
-    };
-    // "+X/+0, where X is its power" keeps its where-clause after the
-    // duration, as Oracle writes it.
-    if let Some((pump, where_x)) = pump.split_once(", where X is ") {
-        return format!(
-            "{subject} gains trample and gets {pump} until end of turn, where X is {where_x}{suffix}"
-        );
-    }
-    format!("{subject} gains trample and gets {pump} until end of turn{suffix}")
 }
 
 fn normalize_chosen_player_adds_mana_surface(line: &str) -> String {
@@ -9424,18 +7880,10 @@ fn normalize_chosen_creature_type_surface(line: &str) -> String {
             return format!("{imperative}{rest}");
         }
     }
-    let Some(rest) = line
-        .strip_prefix("You choose a creature type, then ")
-        .or_else(|| line.strip_prefix("Choose a creature type, then "))
+    let Some(rest) = line.strip_prefix("Choose a creature type, then ")
     else {
         return line.to_string();
     };
-    if let Some(effect) = rest.strip_prefix("draw a card for each ") {
-        return format!("Choose a creature type. Draw a card for each {effect}");
-    }
-    if let Some(effect) = rest.strip_prefix("gain ") {
-        return format!("Choose a creature type. You gain {effect}");
-    }
     if let Some(effect) = rest.strip_prefix("creatures of the chosen type ") {
         let effect_body = effect.trim_end_matches('.');
         if effect_body == "get -1/-1 until end of turn" {
@@ -9445,18 +7893,6 @@ fn normalize_chosen_creature_type_surface(line: &str) -> String {
     }
     if rest.trim_end_matches('.') == "destroy all creatures of the chosen type" {
         return "Destroy all creatures of the creature type of your choice".to_string();
-    }
-    if let Some(effect) = rest.strip_prefix("return ") {
-        if !effect.contains("target ") {
-            return line.to_string();
-        }
-        // With the leading "Choose a creature type" clause folded away, the
-        // chosen-type back-reference reads as the single-sentence oracle
-        // idiom "of the creature type of your choice".
-        return format!(
-            "Return {}",
-            effect.to_string()
-        );
     }
     line.to_string()
 }
@@ -9476,12 +7912,6 @@ fn normalize_gain_control_untap_pump_haste_surface(line: &str) -> Option<String>
 
 fn expand_finalized_ast_surface_line(line: String) -> Vec<String> {
     let trimmed = line.trim().trim_end_matches('.');
-    if let Some(first_line) = trimmed.strip_suffix(". Draw a card")
-        && first_line.ends_with(". You may shuffle")
-        && first_line.contains("put them back in any order")
-    {
-        return vec![format!("{first_line}."), "Draw a card.".to_string()];
-    }
     match trimmed.to_ascii_lowercase().as_str() {
         "skulk, lifelink" => vec!["Skulk".to_string(), "Lifelink".to_string()],
         "skulk, deathtouch" => vec!["Skulk".to_string(), "Deathtouch".to_string()],
@@ -9865,20 +8295,6 @@ mod tests {
     }
 
     #[test]
-    fn color_choice_exclusion_is_inferred_from_fixed_chosen_color_mana() {
-        let lines = annotate_color_choice_exclusions(vec![
-            "This land enters tapped.".to_string(),
-            "As this land enters, choose a color.".to_string(),
-            "{T}: Add {U} or one mana of the chosen color.".to_string(),
-        ]);
-
-        assert_eq!(
-            lines[1],
-            "As this land enters, choose a color other than blue"
-        );
-    }
-
-    #[test]
     fn conditional_followup_case_does_not_lower_activation_costs() {
         assert_eq!(
             normalize_conditional_followup_case(
@@ -10229,17 +8645,6 @@ mod tests {
         assert!(
             !debug.contains("ChooseObjectsEffect"),
             "expected direct exile-top follow-up instead of choosing one top card, got {debug}"
-        );
-    }
-
-    #[test]
-    fn conditional_enters_with_counter_uses_adamant_prefix_surface() {
-        assert_eq!(
-            finalize_ast_surface_line(
-                "This creature enters with a +1/+1 counter on it if at least three white mana was spent to cast this spell."
-                    .to_string()
-            ),
-            "Adamant — If at least three white mana was spent to cast this spell, this creature enters with a +1/+1 counter on it."
         );
     }
 
@@ -10678,19 +9083,6 @@ mod tests {
     }
 
     #[test]
-    fn unleash_scaffolding_compacts_to_keyword_surface() {
-        assert_eq!(
-            merge_ast_surface_lines(vec![
-                "First strike, haste".to_string(),
-                "When this creature enters, you may put a +1/+1 counter on this creature."
-                    .to_string(),
-                "This creature can't block as long as it has a +1/+1 counter on it.".to_string(),
-            ]),
-            vec!["First strike, haste".to_string(), "Unleash".to_string()]
-        );
-    }
-
-    #[test]
     fn repeated_conditional_keyword_grants_use_same_is_true_surface() {
         let lines = merge_ast_surface_lines(vec![
             "At the beginning of each combat, if you control a creature with first strike, creatures you control gain first strike until end of turn.".to_string(),
@@ -11024,15 +9416,7 @@ fn granted_ability_audit_text(ability: &Ability, recipient: &ObjectFilter) -> Op
     let subject = render_effects::granted_ability_self_subject_for_filter(recipient);
     // Only a permanent class other than creatures renames the granted
     // ability's self-reference; every other grant keeps its ordinary reading.
-    // A creature recipient renames only a generic self-reference the trigger
-    // matcher printed ("Whenever this permanent becomes tapped"); otherwise
-    // the later card-subject pass would name the granting card instead.
-    let generic_creature_self_reference = subject == "this creature" && {
-        let raw = render_effects::describe_inline_ability_with_self_subject(ability, subject);
-        raw.contains("this permanent") || raw.contains("This permanent")
-    };
-    if !generic_creature_self_reference
-        && !matches!(subject, "this artifact" | "this land" | "this enchantment")
+    if !matches!(subject, "this artifact" | "this land" | "this enchantment")
     {
         return None;
     }
@@ -11133,7 +9517,7 @@ fn audit_your_turn_grant_and_cost_modifier(members: &[Ability]) -> Option<String
         || right.is_empty()
         || [&left, &right]
             .iter()
-            .any(|text| text.contains([',', '"', ':']) || text.contains(" as long as "))
+            .any(|text| text.contains([',', '"', ':']))
     {
         return None;
     }
@@ -11258,10 +9642,7 @@ fn audit_conditional_animated_set_with_grants(members: &[Ability]) -> Option<Str
         return None;
     }
     let condition_text = describe_condition(condition);
-    let condition_text = condition_text.strip_prefix("as long as ").unwrap_or(&condition_text);
-    let lead = if condition_text == "it's your turn"
-        || condition_text.eq_ignore_ascii_case("during your turn")
-    {
+    let lead = if condition_text == "it's your turn" {
         "During your turn".to_string()
     } else {
         format!("As long as {condition_text}")
@@ -11318,7 +9699,6 @@ fn audit_conditional_subtype_and_grant_pair(members: &[Ability]) -> Option<Strin
         .filter(|head| head.eq_ignore_ascii_case(subject))
         .and_then(|_| grant_reading[subject.len()..].strip_prefix(" have "))?;
     let condition = describe_condition(condition);
-    let condition = condition.strip_prefix("as long as ").unwrap_or(&condition);
     let lead = if condition == "it's your turn" {
         "During your turn".to_string()
     } else {
@@ -11407,13 +9787,7 @@ fn audit_source_and_set_shared_grant(members: &[Ability], readings: &[String]) -
         let right = set_readings[index].trim().trim_end_matches('.');
         let (left_head, predicate) = left.split_once(" has ")?;
         let right_head = right.strip_suffix(&format!(" have {predicate}"))?;
-        let (lead, source_subject, set_subject) = match left_head.rsplit_once(", ") {
-            Some((lead, source_subject)) => {
-                let set_subject = right_head.strip_prefix(lead)?.strip_prefix(", ")?;
-                (format!("{lead}, "), source_subject, set_subject)
-            }
-            None => (String::new(), left_head, right_head),
-        };
+        let (lead, source_subject, set_subject) = (String::new(), left_head, right_head);
         let source_subject = lowercase_first(source_subject);
         if !source_subject.starts_with("this ") || set_subject.contains(',') || predicate.contains('"') {
             return None;
@@ -11556,24 +9930,12 @@ fn audit_attached_anthem_then_conditional_riders(
         if line.contains('"') {
             return None;
         }
-        let leading_host = format!("As long as {host_lower} is ");
         let trailing_host = format!(" as long as {host_lower} is ");
-        let (quality, predicate) = if let Some(rest) = line
-            .strip_prefix(leading_host.as_str())
-            .or_else(|| line.strip_prefix("As long as it's "))
-        {
-            rest.split_once(", it ")?
-        } else {
-            let rest = line.strip_prefix(&format!("{host} "))?;
-            let (predicate, quality) = rest
-                .rsplit_once(trailing_host.as_str())
-                .or_else(|| rest.rsplit_once(" as long as it's "))?;
-            (quality, predicate)
-        };
+        let rest = line.strip_prefix(&format!("{host} "))?;
+        let (predicate, quality) = rest.rsplit_once(trailing_host.as_str())?;
         if quality.is_empty()
             || predicate.is_empty()
             || quality.contains(',')
-            || predicate.contains(" as long as ")
         {
             return None;
         }
@@ -11621,7 +9983,7 @@ fn audit_otherwise_conditional_pair(members: &[Ability], readings: &[String]) ->
         || positive.is_empty()
         || negative.is_empty()
         || shown_condition.contains(',')
-        || [positive, negative].iter().any(|text| text.contains(" as long as ") || text.contains('"'))
+        || [positive, negative].iter().any(|text| text.contains('"'))
     {
         return None;
     }
@@ -11782,8 +10144,8 @@ fn audit_attached_anthem_grants_and_subtypes_group(members: &[Ability]) -> Optio
             }
         })
         .collect::<Option<Vec<_>>>()?;
-    let subject = filter.description();
-    let subject = strip_leading_article(&subject);
+    let subject = filter.describe();
+    let subject = subject.without_article();
     let head = format!(
         "{} gets {}/{} and has {}",
         capitalize_first(subject),
@@ -11916,15 +10278,12 @@ fn audit_zone_split_targeting_ban_pair(members: &[Ability]) -> Option<String> {
         return None;
     }
     let noun = on_battlefield.description();
-    let noun = noun.trim_start_matches("a ").trim_start_matches("an ");
-    let noun = noun.strip_suffix(" card").unwrap_or(noun);
+    let noun = noun.as_str();
     if noun.is_empty() || noun.contains(' ') {
         return None;
     }
     let reading = describe_restriction(&crate::effect::Restriction::BeTargetedFrom(battlefield, sources));
-    let (_, sources_text) = reading
-        .split_once(" can't be the targets of ")
-        .or_else(|| reading.split_once(" can't be the target of "))?;
+    let (_, sources_text) = reading.split_once(" can't be the targets of ")?;
     Some(format!(
         "{} on the battlefield and {noun} cards in graveyards can't be the targets of {}",
         capitalize_first(&pluralize_noun_phrase(noun)),
@@ -12007,7 +10366,7 @@ fn audit_play_grant_with_any_type_mana_rider(def: &CardDefinition, members: &[Ab
     }
     let line = audit_single_static_reading(def, grant_member)?;
     let line = line.trim().trim_end_matches('.');
-    if line.is_empty() || line.contains("mana of any") {
+    if line.is_empty() {
         return None;
     }
     Some(format!("{line}, and mana of any type can be spent to cast it"))
@@ -12066,9 +10425,7 @@ fn audit_attached_combat_activation_ban_with_ignore(members: &[Ability]) -> Opti
                 let _payer_scope = ironsmith_core::filter_model::PayerPossessiveScope::install(true);
                 lowercase_first(describe_total_cost(cost).trim().trim_end_matches('.'))
             };
-            // A sequenced structural cost ("..., then exile those cards") has
-            // no single verb phrase to quote.
-            if cost_text.is_empty() || cost_text.contains(" then ") {
+            if cost_text.is_empty() {
                 return None;
             }
             format!(
@@ -12352,7 +10709,7 @@ fn audit_grants_and_chosen_name_type(members: &[Ability], readings: &[String]) -
     let (subject, characteristics) = chosen_line.split_once("'s ")?;
     let first = first_line.trim().trim_end_matches('.').strip_prefix(subject)?.strip_prefix(' ')?;
     let second = second_line.trim().trim_end_matches('.').strip_prefix(subject)?.strip_prefix(' ')?;
-    if first.is_empty() || second.is_empty() || first.contains(". ") || second.contains(". ") {
+    if first.is_empty() || second.is_empty() {
         return None;
     }
     Some(format!("{subject} {first}, it {second}, and its {characteristics}"))
@@ -12539,7 +10896,6 @@ fn audit_conditional_source_animation_with_grants(members: &[Ability], subject: 
         })
         .collect::<Option<Vec<_>>>()?;
     let condition_text = describe_condition(condition);
-    let condition_text = condition_text.strip_prefix("as long as ").unwrap_or(&condition_text);
     let kinds = subtypes.iter().map(|subtype| subtype.to_string()).collect::<Vec<_>>().join(" ");
     Some(format!(
         "As long as {condition_text}, {} is a creature in addition to its other types and is {} with base power and toughness {power}/{toughness} and has {}",
@@ -12599,11 +10955,11 @@ fn audit_source_conditional_protection_pair(def: &CardDefinition, members: &[Abi
     };
     if left_head != right_head
         || left_condition != right_condition
-        || [left, right].iter().any(|text| text.contains(" as long as ") || text.contains('"') || text.is_empty())
+        || [left, right].iter().any(|text| text.contains('"') || text.is_empty())
     {
         return None;
     }
-    let pronoun = if left_condition.starts_with("this ") || left_condition.starts_with("it ") {
+    let pronoun = if left_condition.starts_with("this ") {
         "it".to_string()
     } else {
         lowercase_first(left_head)
@@ -12681,7 +11037,7 @@ fn audit_graveyard_cast_with_cost_increase_pair(
     let reading = reading.trim().trim_end_matches('.');
     let rest = reading.strip_prefix("This spell costs ")?;
     let (amount, tail) = rest.split_once(" more to cast")?;
-    if amount.is_empty() || tail.contains(". ") {
+    if amount.is_empty() {
         return None;
     }
     Some(format!(
@@ -12743,7 +11099,7 @@ fn audit_anthem_and_granted_block_exception_pair(
     let allowed = allowed.trim().trim_end_matches('.');
     let left = audit_single_static_reading(def, anthem_member)?;
     let left = left.trim().trim_end_matches('.');
-    if !left.contains(" get ") && !left.contains(" gets ") {
+    if !left.contains(" get ") {
         return None;
     }
     Some(format!("{left} and can't be blocked except by {allowed}"))
@@ -12970,108 +11326,6 @@ fn audit_targeting_permission_and_ward_suppression_pair(
     ))
 }
 
-/// "As long as this creature is untapped, noncreature artifacts you control
-/// can't be enchanted, they have indestructible, and other players can't gain
-/// control of them. This effect doesn't remove Auras already attached to
-/// those artifacts." (Guardian Beast): one condition gates a new-Aura
-/// attachment ban, a keyword grant and a control-change ban on one set of
-/// objects; the printed line names the set once and refers back with
-/// "they"/"them".
-fn audit_conditional_attach_keyword_control_guard_group(
-    def: &CardDefinition,
-    members: &[Ability],
-) -> Option<String> {
-    use crate::effect::Restriction as R;
-    use crate::static_abilities::StaticAbilityId as Id;
-    use ironsmith_core::StaticAbilityPayload as P;
-    if members.len() != 3 {
-        return None;
-    }
-    let mut enchant = None;
-    let mut control = None;
-    let mut grant = None;
-    for member in members {
-        match audit_member_payload(member)? {
-            P::Conditional { ability, condition, .. } => {
-                let P::RuleRestriction { restriction, additional_restrictions, .. } = &ability.payload else {
-                    return None;
-                };
-                if !additional_restrictions.is_empty() {
-                    return None;
-                }
-                match restriction {
-                    R::BeAttachedByNew(hosts, attachments) if enchant.is_none() => {
-                        enchant = Some((member, condition, hosts, attachments));
-                    }
-                    R::GainControl(objects, players) if control.is_none() => {
-                        control = Some((condition, objects, players));
-                    }
-                    _ => return None,
-                }
-            }
-            P::GrantObjectAbilityForFilter(granted) if grant.is_none() => {
-                grant = Some((member, granted));
-            }
-            _ => return None,
-        }
-    }
-    let (enchant_member, condition, hosts, attachments) = enchant?;
-    let (control_condition, objects, players) = control?;
-    let (grant_member, granted) = grant?;
-    let ironsmith_core::AbilityKind::Static(keyword) = &granted.ability.kind else {
-        return None;
-    };
-    let same_set = |filter: &ObjectFilter| {
-        filter.card_types == hosts.card_types
-            && filter.excluded_card_types == hosts.excluded_card_types
-            && filter.controller == hosts.controller
-    };
-    let other_players = PlayerFilter::Excluding {
-        base: Box::new(PlayerFilter::Any),
-        excluded: Box::new(PlayerFilter::You),
-    };
-    if control_condition != condition
-        || granted.condition.as_ref() != Some(condition)
-        || !granted.additional_abilities.is_empty()
-        || keyword.id != Some(Id::Indestructible)
-        || !same_set(objects)
-        || !same_set(&granted.filter)
-        || hosts.card_types.as_slice() != [CardType::Artifact]
-        || attachments.subtypes.as_slice() != [Subtype::Aura]
-        || *players != other_players
-    {
-        return None;
-    }
-    // The grant reads "<objects> have <keyword> as long as <condition>" or
-    // "As long as <condition>, <objects> have <keyword>".
-    let _ = enchant_member;
-    let grant_reading = audit_single_static_reading(def, grant_member)?;
-    let grant_reading = grant_reading.trim().trim_end_matches('.');
-    let (condition_text, objects_text, keyword_text) = if let Some(rest) = grant_reading
-        .strip_prefix("As long as ")
-        .or_else(|| grant_reading.strip_prefix("as long as "))
-    {
-        let (condition, body) = rest.split_once(", ")?;
-        let (objects, keyword) = body.split_once(" have ")?;
-        (condition.to_string(), objects, keyword.trim())
-    } else {
-        let (objects, rest) = grant_reading.split_once(" have ")?;
-        let (keyword, condition) = rest.split_once(" as long as ")?;
-        (condition.trim().to_string(), objects, keyword.trim())
-    };
-    if condition_text.is_empty()
-        || objects_text.is_empty()
-        || keyword_text.is_empty()
-        || [condition_text.as_str(), objects_text, keyword_text].iter().any(|text| text.contains(['.', '"']))
-    {
-        return None;
-    }
-    Some(format!(
-        "As long as {condition_text}, {} can't be enchanted, they have {keyword_text}, and other players can't gain control of them. This effect doesn't remove Auras already attached to those artifacts",
-        lowercase_first(objects_text)
-    ))
-}
-
 /// "If you removed a creature card with flying from the draft with cards
 /// named Animus of Predation, this creature has flying. The same is true for
 /// first strike, double strike, ..." (Animus of Predation): one source
@@ -13293,9 +11547,7 @@ fn audit_attached_source_unattackable_and_grant(def: &CardDefinition, members: &
     });
     // The granted ability names its granting Equipment by the card's name.
     let grant_reading = substitute_granting_source_surface(grant_reading, def);
-    let (_, quoted) = grant_reading
-        .split_once(" has \"")
-        .or_else(|| grant_reading.split_once(" have \""))?;
+    let (_, quoted) = grant_reading.split_once(" has \"")?;
     let quoted = quoted.trim().trim_end_matches('.');
     if !quoted.ends_with('"') || quoted[..quoted.len() - 1].contains('"') {
         return None;

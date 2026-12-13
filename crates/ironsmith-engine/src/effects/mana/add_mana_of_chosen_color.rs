@@ -1,12 +1,17 @@
 //! Add mana of the chosen color effect implementation.
 
+use crate::effects::ManaProductionCapability as _;
 use crate::effects::EffectExecutor;
 use crate::effects::{ExecutionContext, ExecutionError};
 use crate::game_state::GameState;
 use crate::mana::ManaSymbol;
 pub type AddManaOfChosenColorEffect = ironsmith_core::AddManaOfChosenColorEffect;
 
-impl EffectExecutor for AddManaOfChosenColorEffect {
+crate::effect_defaults!(AddManaOfChosenColorEffect => AddManaOfChosenColorEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, EffectForecast
+);
+
+impl crate::effects::ManaProductionCapability for AddManaOfChosenColorEffect {
     fn mana_production(&self) -> Option<crate::mana_payment::program::ManaProduction<'_>> {
         use crate::mana_payment::program::ManaProduction;
         Some(ManaProduction::ChosenColor {
@@ -18,17 +23,6 @@ impl EffectExecutor for AddManaOfChosenColorEffect {
 
     fn directly_produces_mana(&self) -> bool {
         true
-    }
-
-    #[crate::effects::project_effect_outcome]
-    fn execute_with_outputs(
-        &self,
-        game: &mut GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<crate::effects::CompletedEffectOutputs, ExecutionError> {
-        use super::production_resolution::{execute_production, ManaOutputProjection, ManaChoiceMenu};
-        execute_production(self.mana_production().expect("mana production descriptor"),
-            game, ctx, ManaOutputProjection::AuthoredCount, ManaChoiceMenu::AvailableColors)
     }
 
     fn producible_mana_symbols(
@@ -55,5 +49,18 @@ impl EffectExecutor for AddManaOfChosenColorEffect {
             }
         }
         Some(symbols)
+    }
+}
+
+impl EffectExecutor for AddManaOfChosenColorEffect {
+    #[crate::effects::project_effect_outcome]
+    fn execute_with_outputs(
+        &self,
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<crate::effects::CompletedEffectOutputs, ExecutionError> {
+        use super::production_resolution::{execute_production, ManaOutputProjection, ManaChoiceMenu};
+        execute_production(self.mana_production().expect("mana production descriptor"),
+            game, ctx, ManaOutputProjection::AuthoredCount, ManaChoiceMenu::AvailableColors)
     }
 }

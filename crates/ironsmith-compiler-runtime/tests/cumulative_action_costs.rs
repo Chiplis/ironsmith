@@ -92,7 +92,7 @@ fn resolve_event(game: &mut GameState, event: TriggerEvent, dm: &mut Choices) {
     game.queue_trigger_event(Default::default(), event);
     put_triggers_on_stack_with_dm(game, &mut TriggerQueue::new(), dm).unwrap();
     assert_eq!(game.stack.len(), 1);
-    resolve_stack_entry_with(game, dm).unwrap();
+    resolve_stack_entry_with(game, dm).unwrap().expect_complete();
 }
 
 #[test]
@@ -300,7 +300,7 @@ fn all_upkeep_triggers_ignore_a_blinked_stable_identity_successor() {
         let exile = game.move_object(original, Zone::Exile, cause.clone()).unwrap();
         let successor = game.move_object(exile, Zone::Battlefield, cause).unwrap();
         assert_ne!(original, successor);
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.counter_count(successor, CounterType::Age), 0);
         assert_eq!(dm.boolean_calls, 0);
         assert!(game.battlefield.contains(&successor));
@@ -325,7 +325,7 @@ fn vortex_draws_capture_observers_before_replacement_additions_create_new_ones()
         for event in outcome.events { game.queue_trigger_event(Default::default(), event); }
         put_triggers_on_stack_with_dm(&mut game, &mut TriggerQueue::new(), &mut dm).unwrap();
         assert_eq!(game.stack.len(), 1, "only the first created observer sees the second original draw");
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.player(A).unwrap().life, 21);
     }
 }

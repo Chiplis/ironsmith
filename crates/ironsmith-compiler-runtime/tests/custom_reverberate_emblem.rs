@@ -53,7 +53,7 @@ mod gameplay {
    let mut game=GameState::new(vec!["A".into(),"B".into()],20);game.turn.phase=ironsmith::game_state::Phase::FirstMain;game.turn.step=None;game.turn.active_player=A;game.turn.priority_player=Some(A);
    let planeswalker=game.create_object_from_definition(&source,A,Zone::Battlefield);game.object_mut(planeswalker).unwrap().counters.insert(ironsmith::object::CounterType::Loyalty,7);
    let ultimate=compute_legal_actions(&game,A).unwrap().into_iter().find(|action|matches!(action,LegalAction::ActivateAbility{source,ability_index:2} if *source==planeswalker)).expect("actual ultimate is legal");
-   let mut dm=Choices{pay:paid};action(&mut game,ultimate,&mut dm);resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+   let mut dm=Choices{pay:paid};action(&mut game,ultimate,&mut dm);resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
    // The emblem remains after the planeswalker that supplied it has departed.
    if game.object(planeswalker).is_some_and(|object|object.zone==Zone::Battlefield){let _=game.move_object_by_effect(planeswalker,Zone::Graveyard);}
    let spell=ironsmith_compiler_runtime::compile_to_runtime_definition("Recipient with distinct mana value","Mana cost: {2}\nType: Sorcery\nYou gain 2 life.",false).unwrap();
@@ -61,8 +61,8 @@ mod gameplay {
    let cast=compute_legal_actions(&game,A).unwrap().into_iter().find(|action|matches!(action,LegalAction::CastSpell{spell_id,..} if *spell_id==id)).unwrap();action(&mut game,cast,&mut dm);
    assert_eq!(game.player(A).unwrap().mana_pool.total(),available-if accepted{4}else{2},"recipient value2, independent of planeswalker value3 or emblem value0");
    assert_eq!(game.stack.len(),if accepted{2}else{1},"paid copy is an actual cast trigger, not immediate continuation");
-   if accepted {resolve_stack_entry_with(&mut game,&mut dm).unwrap();assert_eq!(game.stack.len(),2,"trigger creates exactly one copy");}
-   while !game.stack.is_empty(){resolve_stack_entry_with(&mut game,&mut dm).unwrap();}
+   if accepted {resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();assert_eq!(game.stack.len(),2,"trigger creates exactly one copy");}
+   while !game.stack.is_empty(){resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();}
    assert_eq!(game.player(A).unwrap().life,if accepted{24}else{22});
   }}
  }

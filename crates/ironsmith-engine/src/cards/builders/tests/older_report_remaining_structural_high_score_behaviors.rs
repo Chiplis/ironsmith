@@ -98,7 +98,7 @@ fn resolve_entries_with(
         .expect("the matching trigger should go on the stack");
     while !game.stack_is_empty() {
         crate::game_loop::resolve_stack_entry_with(game, decisions)
-            .expect("the matching trigger should resolve");
+            .expect("the matching trigger should resolve").expect_complete();
     }
 }
 
@@ -406,7 +406,7 @@ fn run_tireless_provisioner_mode(mode: &'static str) {
     crate::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut decisions)
         .expect("Provisioner's landfall trigger should go on the stack");
     crate::game_loop::resolve_stack_entry_with(&mut game, &mut decisions)
-        .expect("Provisioner's chosen token mode should resolve");
+        .expect("Provisioner's chosen token mode should resolve").expect_complete();
 
     let tokens = game
         .objects_in_zone(Zone::Battlefield)
@@ -511,7 +511,7 @@ fn run_tireless_provisioner_mode(mode: &'static str) {
     );
     if mode == "Food" {
         crate::game_loop::resolve_stack_entry_with(&mut game, &mut activation_decisions)
-            .expect("Food's life-gain ability should resolve");
+            .expect("Food's life-gain ability should resolve").expect_complete();
         assert_eq!(game.life_total(alice), 23);
         assert_eq!(game.player(alice).expect("Alice").mana_pool.total(), 0);
     } else {
@@ -609,7 +609,7 @@ fn unassuming_sage_case(accept_optional: bool, available_mana: u32) {
     crate::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut decisions)
         .expect("Sage's ETB trigger should go on the stack");
     crate::game_loop::resolve_stack_entry_with(&mut game, &mut decisions)
-        .expect("Sage's ETB trigger should resolve");
+        .expect("Sage's ETB trigger should resolve").expect_complete();
 
     let roles = game
         .objects_in_zone(Zone::Battlefield)
@@ -788,7 +788,7 @@ fn wall_of_corpses_can_target_only_the_attacker_it_blocks_and_resolves_from_lki(
         "sacrificing the Wall is an activation cost"
     );
     crate::game_loop::resolve_stack_entry_with(&mut game, &mut decisions)
-        .expect("the ability should resolve using the sacrificed Wall's LKI");
+        .expect("the ability should resolve using the sacrificed Wall's LKI").expect_complete();
     assert_eq!(
         game.find_object_by_stable_id(blocked_stable)
             .and_then(|id| game.object(id))
@@ -866,7 +866,7 @@ fn activate_tezzeret(
         .expect("Tezzeret's target should be accepted");
     }
     crate::game_loop::resolve_stack_entry_with(game, &mut decisions)
-        .expect("Tezzeret's loyalty ability should resolve");
+        .expect("Tezzeret's loyalty ability should resolve").expect_complete();
     legal_targets
 }
 

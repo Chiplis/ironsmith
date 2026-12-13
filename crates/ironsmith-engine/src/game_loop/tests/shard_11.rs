@@ -3400,7 +3400,7 @@ pub(super) fn test_copied_blitz_creature_spell_schedules_blitz_delayed_triggers(
     for _ in 0..8 {
         if game.stack_is_empty() { break; }
         resolve_stack_entry_with_dm_and_triggers(&mut game, &mut dm, &mut trigger_queue)
-            .expect("resolve blitz sacrifice/death draw trigger");
+            .expect("resolve blitz sacrifice/death draw trigger").expect_complete();
         put_triggers_on_stack(&mut game, &mut trigger_queue)
             .expect("publish actual granted death draw triggers");
     }

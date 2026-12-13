@@ -106,7 +106,7 @@ fn serin_compound_grant_supplies_hand_price_and_attacking_static_action_without_
             ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut dm).unwrap();
             if game.stack_is_empty() { break; }
             assert!(step<39,"entry work did not settle");
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
         }
         let entered=game.find_object_by_stable_id(stable).unwrap();
         assert_eq!(game.object(entered).unwrap().zone,Zone::Battlefield);

@@ -477,6 +477,19 @@ impl GameState {
         Ok(())
     }
 
+    /// CR 901.5 and 901.14a. The starting planes are set after every
+    /// player's opening-hand actions, including in a subgame (CR 730.2).
+    pub fn set_starting_planes_after_opening_hands(&mut self) -> Result<(), String> {
+        if self.planechase.is_some() && self.face_up_planar_objects().is_empty() {
+            if self.grand_melee().is_some() {
+                self.reveal_grand_melee_starting_planes()?;
+            } else {
+                self.reveal_starting_plane()?;
+            }
+        }
+        Ok(())
+    }
+
     /// Reveal the starting plane without causing encounter or planeswalk triggers.
     pub fn reveal_starting_plane(&mut self) -> Result<ObjectId, String> {
         if self.grand_melee().is_some() {

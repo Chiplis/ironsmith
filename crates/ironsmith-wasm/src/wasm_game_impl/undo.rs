@@ -135,6 +135,7 @@ impl WasmGame {
                 | LegalAction::PlayLandBackFace { .. }
                 | LegalAction::KeepOpeningHand
                 | LegalAction::TakeMulligan
+                | LegalAction::ChoosePregameTeammate { .. }
                 | LegalAction::ContinuePregame
                 | LegalAction::BeginGame
                 | LegalAction::UsePregameAction { .. }

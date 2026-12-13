@@ -24,25 +24,19 @@ impl ManaRetainedEffect {
     }
 }
 
-impl EffectExecutor for ManaRetainedEffect {
+crate::effect_defaults!(ManaRetainedEffect => ManaRetainedEffect;
+    CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for ManaRetainedEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
         for effect in &self.effects {
             visitor(effect);
         }
     }
+}
 
-    fn execute(
-        &self,
-        game: &mut GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<EffectOutcome, ExecutionError> {
-        let saved = ctx.mana.retention;
-        ctx.mana.retention = Some(self.duration);
-        let result = SequenceEffect::new(self.effects.clone()).execute_child(game, ctx);
-        ctx.mana.retention = saved;
-        result
-    }
-
+impl crate::effects::TargetingCapability for ManaRetainedEffect {
     fn get_target_spec(&self) -> Option<&crate::target::ChooseSpec> {
         super::target_metadata::first_target_spec(&[&self.effects])
     }
@@ -57,6 +51,20 @@ impl EffectExecutor for ManaRetainedEffect {
 
     fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
         super::target_metadata::first_target_count(&[&self.effects])
+    }
+}
+
+impl EffectExecutor for ManaRetainedEffect {
+    fn execute(
+        &self,
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<EffectOutcome, ExecutionError> {
+        let saved = ctx.mana.retention;
+        ctx.mana.retention = Some(self.duration);
+        let result = SequenceEffect::new(self.effects.clone()).execute_child(game, ctx);
+        ctx.mana.retention = saved;
+        result
     }
 }
 

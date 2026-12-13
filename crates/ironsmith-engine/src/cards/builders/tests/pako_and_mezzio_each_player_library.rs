@@ -68,7 +68,7 @@ fn resolve_attack_trigger(game: &mut crate::GameState, source: ObjectId, defende
         .expect("attack trigger should go on the stack");
     let mut decisions = crate::decision::SelectFirstDecisionMaker;
     crate::game_loop::resolve_stack_entry_with(game, &mut decisions)
-        .expect("attack trigger should resolve");
+        .expect("attack trigger should resolve").expect_complete();
 }
 
 fn exiled_id(game: &crate::GameState, stable: StableId) -> ObjectId {

@@ -120,6 +120,8 @@ pub struct PreventNextTimeDamageEffect {
     pub portion: ironsmith_core::NextTimeDamagePreventionPortion,
     /// Only a combat damage event uses the shield ("would deal combat damage").
     pub combat_only: bool,
+    /// An unused shield expires when the current combat phase ends (CR 615.3).
+    pub this_combat: bool,
 }
 
 impl PreventNextTimeDamageEffect {
@@ -132,6 +134,25 @@ impl PreventNextTimeDamageEffect {
             follow_up_effects: Vec::new(),
             portion: ironsmith_core::NextTimeDamagePreventionPortion::All,
             combat_only: false,
+            this_combat: false,
+        }
+    }
+
+    fn register_shield(&self, game: &mut GameState, replacement: ReplacementEffect) {
+        if self.this_combat && game.turn.phase != crate::game_state::Phase::Combat {
+            return;
+        }
+        let manager = &mut game.effect_store.replacement_effects;
+        let id = match self.portion {
+            // A full shield covers every simultaneous assignment in the occurrence.
+            ironsmith_core::NextTimeDamagePreventionPortion::All
+            | ironsmith_core::NextTimeDamagePreventionPortion::ReflectOnly => {
+                manager.add_next_damage_occurrence_effect(replacement)
+            }
+            _ => manager.add_one_shot_effect(replacement),
+        };
+        if self.this_combat {
+            manager.expire_at_end_of_combat(id);
         }
     }
 
@@ -161,6 +182,28 @@ impl PreventNextTimeDamageEffect {
     pub fn reflecting_only_from_source_matching(mut self, filter: ObjectFilter) -> Self {
         self.reflect_source_filter = Some(filter);
         self
+    }
+}
+
+crate::effect_defaults!(PreventNextTimeDamageEffect => PreventNextTimeDamageEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for PreventNextTimeDamageEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        if let PreventNextTimeDamageSource::Target(spec) = &self.source
+            && spec.is_target()
+        {
+            return Some(spec);
+        }
+        match &self.target {
+            PreventNextTimeDamageTarget::Target(spec) => Some(spec),
+            _ => None,
+        }
+    }
+
+    fn target_description(&self) -> &'static str {
+        "damage prevention target"
     }
 }
 
@@ -283,9 +326,7 @@ impl EffectExecutor for PreventNextTimeDamageEffect {
                     action,
                 )
             };
-            game.effect_store
-                .replacement_effects
-                .add_next_damage_occurrence_effect(replacement);
+            self.register_shield(game, replacement);
             return Ok(EffectOutcome::resolved());
         }
         // A partial shield prevents only part of the next matching damage
@@ -334,8 +375,8 @@ impl EffectExecutor for PreventNextTimeDamageEffect {
                     replacement_action,
                 )
             };
-            return crate::effects::ApplyReplacementEffect::one_shot(replacement)
-                .execute_child(game, ctx);
+            self.register_shield(game, replacement);
+            return Ok(EffectOutcome::resolved());
         }
         // The shield prevents the damage (CR 615.1); what happens to the
         // prevented damage runs afterward as a prevention follow-up that reads
@@ -386,21 +427,8 @@ impl EffectExecutor for PreventNextTimeDamageEffect {
         // "The next time ... would deal damage" covers every part of that one
         // damage occurrence (e.g. trample damage to blockers and a player),
         // not just the first event committed from it.
-        game.effect_store
-            .replacement_effects
-            .add_next_damage_occurrence_effect(replacement);
+        self.register_shield(game, replacement);
         Ok(EffectOutcome::resolved())
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        match &self.target {
-            PreventNextTimeDamageTarget::Target(spec) => Some(spec),
-            _ => None,
-        }
-    }
-
-    fn target_description(&self) -> &'static str {
-        "damage prevention target"
     }
 }
 
@@ -423,7 +451,7 @@ mod tests {
         let source = ObjectId::from_raw(10);
 
         // Make the source a permanent so it's in the candidate pool.
-        game.battlefield.push(source);
+        game.project_battlefield_entry(source);
 
         let mut dm = SelectFirstDecisionMaker;
         let mut ctx = ExecutionContext::new(source, alice, &mut dm);
@@ -505,7 +533,7 @@ mod tests {
         let bob = PlayerId::from_index(1);
         let source = ObjectId::from_raw(10);
 
-        game.battlefield.push(source);
+        game.project_battlefield_entry(source);
 
         let mut dm = SelectFirstDecisionMaker;
         let mut ctx = ExecutionContext::new(source, alice, &mut dm);
@@ -736,7 +764,7 @@ mod tests {
             )
             .unwrap();
         assert!(game.effect_store.replacement_effects.effects().is_empty());
-        game.battlefield.push(source);
+        game.project_battlefield_entry(source);
         let mut dm = Pause(false);
         let mut ctx = ExecutionContext::new(source, PlayerId(0), &mut dm);
         let output = effect.execute(&mut game, &mut ctx).unwrap();

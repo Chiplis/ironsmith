@@ -102,7 +102,7 @@ fn resolve(game: &mut GameState, queue: &mut TriggerQueue, dm: &mut ProbeDm) -> 
         if game.stack.is_empty() {
             return Ok(());
         }
-        resolve_stack_entry_with(game, dm).map_err(|e| e.to_string())?;
+        resolve_stack_entry_with(game, dm).map_err(|e| e.to_string())?.expect_complete();
     }
     Err("fixture resolution bound exceeded".into())
 }
@@ -334,7 +334,7 @@ fn conqueror(
         if paid != 2 {
             return Err("Shatter payment incorrect".into());
         }
-        resolve_stack_entry_with(&mut g, &mut dm).map_err(|e| format!("Shatter failed: {e}"))?;
+        resolve_stack_entry_with(&mut g, &mut dm).map_err(|e| format!("Shatter failed: {e}"))?.expect_complete();
         if count(&g, artifact.name(), Zone::Graveyard) != 1 {
             return Err("Shatter did not destroy witness".into());
         }

@@ -8,6 +8,24 @@ use crate::target::ChooseSpec;
 
 pub use ironsmith_core::AssignNoCombatDamageEffect;
 
+crate::effect_defaults!(AssignNoCombatDamageEffect => AssignNoCombatDamageEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for AssignNoCombatDamageEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        self.source.is_target().then_some(&self.source)
+    }
+
+    fn get_target_count(&self) -> Option<ChoiceCount> {
+        self.source.is_target().then(|| self.source.count())
+    }
+
+    fn target_description(&self) -> &'static str {
+        "creature that assigns no combat damage"
+    }
+}
+
 impl EffectExecutor for AssignNoCombatDamageEffect {
     fn execute(
         &self,
@@ -30,18 +48,6 @@ impl EffectExecutor for AssignNoCombatDamageEffect {
         }
 
         Ok(EffectOutcome::resolved())
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        self.source.is_target().then_some(&self.source)
-    }
-
-    fn get_target_count(&self) -> Option<ChoiceCount> {
-        self.source.is_target().then(|| self.source.count())
-    }
-
-    fn target_description(&self) -> &'static str {
-        "creature that assigns no combat damage"
     }
 }
 

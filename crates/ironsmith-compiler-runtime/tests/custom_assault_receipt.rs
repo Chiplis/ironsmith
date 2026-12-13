@@ -22,9 +22,9 @@ fn source_attack_payment_and_intervening_if_control_the_named_receipt(){
   game.remove_summoning_sickness(source);game.turn.active_player=A;game.turn.phase=ironsmith::game_state::Phase::Combat;game.turn.step=Some(ironsmith::game_state::Step::DeclareAttackers);game.mark_combat_phase_started();
   let mut combat=ironsmith::combat_state::CombatState::default();let mut queue=ironsmith::triggers::TriggerQueue::new();ironsmith::game_loop::apply_attacker_declarations(&mut game,&mut combat,&mut queue,&[ironsmith::decision::AttackerDeclaration{creature:source,target:ironsmith::combat_state::AttackTarget::Player(B)}]).unwrap();ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut dm).unwrap();
   assert_eq!(game.stack.len(),usize::from(initial==0));if response{game.object_mut(source).unwrap().counters.insert(CounterType::PlusOnePlusOne,1);}
-  if !game.stack.is_empty(){ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();}
+  if !game.stack.is_empty(){ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();}
   let paid=accept&&initial==0&&!response;assert_eq!(game.counter_count(source,CounterType::PlusOnePlusOne),if initial>0||response||paid{1}else{0});assert_eq!(game.player(A).unwrap().mana_pool.total(),if paid{0}else{2});
-  flush(&mut game,&mut dm);assert_eq!(game.stack.len(),usize::from(paid));if paid{ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();}
+  flush(&mut game,&mut dm);assert_eq!(game.stack.len(),usize::from(paid));if paid{ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();}
   assert_eq!(game.current_has_static_ability_id(source,ironsmith::static_abilities::StaticAbilityId::Flying),paid);
  }}}
 }

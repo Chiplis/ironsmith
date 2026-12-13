@@ -56,6 +56,10 @@ impl TriggerMatcher for PlayerShufflesLibraryTrigger {
         true
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         if self.caused_by_effect {
             if self.source_controller_shuffles {

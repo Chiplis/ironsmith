@@ -63,6 +63,10 @@ impl TriggerMatcher for TokensCreatedTrigger {
             .map_or(1, |created| u32::try_from(created.total_count()).expect("published token groups passed checked creation preflight").max(1))
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         let subject = match &self.player {
             PlayerFilter::You => "you".to_string(),

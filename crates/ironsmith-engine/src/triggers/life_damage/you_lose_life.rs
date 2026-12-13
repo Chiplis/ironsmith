@@ -23,6 +23,10 @@ impl TriggerMatcher for YouLoseLifeTrigger {
         Some(vec![EventKind::LifeLoss])
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         "Whenever you lose life".to_string()
     }

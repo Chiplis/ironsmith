@@ -7,6 +7,7 @@ use crate::filter::ObjectFilterExt as _;
 use crate::target::ObjectFilter;
 use crate::target::{PlayerFilter, PlayerFilterExt};
 use crate::triggers::TriggerEvent;
+use crate::triggers::{TriggerClauseReading, TriggerEventKind, TriggerQualifierKind};
 use crate::triggers::matcher_trait::{
     SimultaneousTriggerKey, TriggerContext, TriggerMatcher, current_turn_matches_player_filter,
 };
@@ -189,7 +190,24 @@ impl TriggerMatcher for DealsDamageTrigger {
         }
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
+        self.reading().text()
+    }
+
+    fn clause_reading(&self) -> Option<TriggerClauseReading> {
+        Some(self.reading())
+    }
+}
+
+impl DealsDamageTrigger {
+    /// The display sentence in typed parts: "<source> deal(s) <damage kind>
+    /// [to <recipient>]", or the passive "<player> is dealt <damage kind>
+    /// [by <source>]".
+    fn reading(&self) -> TriggerClauseReading {
         let grouped_sources = self.filter.union_is_one_or_more();
         let mut surface_filter = self.filter.clone();
         surface_filter.set_union_one_or_more(false);
@@ -225,26 +243,29 @@ impl TriggerMatcher for DealsDamageTrigger {
             source_description
         };
         let verb = if grouped_sources { "deal" } else { "deals" };
+        let (active_event, passive_kind) = if self.combat_only {
+            (TriggerEventKind::DealsCombatDamage, "combat damage")
+        } else if self.noncombat_only {
+            (TriggerEventKind::DealsNoncombatDamage, "noncombat damage")
+        } else {
+            (TriggerEventKind::DealsDamage, "damage")
+        };
         if self.source_surface == ironsmith_core::trigger_model::DamageSourceSurface::PassiveBy
             && let Some(player) = &self.damaged_player
         {
-            let damage_kind = if self.combat_only {
-                "combat damage"
-            } else if self.noncombat_only {
-                "noncombat damage"
-            } else {
-                "damage"
-            };
-            return format!(
-                "Whenever {} is dealt {damage_kind} by {source_description}",
-                player.description()
-            );
+            return TriggerClauseReading::whenever(
+                TriggerEventKind::IsDealtDamage,
+                player.description(),
+                format!("is dealt {passive_kind} by"),
+            )
+            .with_subject_player(player.clone())
+            .with_object(source_description);
         }
         let during_turn = match self.during_turn.as_ref() {
-            Some(PlayerFilter::You) => " during your turn",
-            Some(PlayerFilter::Opponent) => " during an opponent's turn",
-            Some(PlayerFilter::NotYou) => " during a turn other than yours",
-            Some(PlayerFilter::Any | PlayerFilter::Active) => " during a player's turn",
+            Some(PlayerFilter::You) => "during your turn",
+            Some(PlayerFilter::Opponent) => "during an opponent's turn",
+            Some(PlayerFilter::NotYou) => "during a turn other than yours",
+            Some(PlayerFilter::Any | PlayerFilter::Active) => "during a player's turn",
             Some(_) | None => "",
         };
         let player_description = |player: &PlayerFilter| {
@@ -259,8 +280,37 @@ impl TriggerMatcher for DealsDamageTrigger {
                 player.description()
             }
         };
-        if self.combat_only {
-            format!("Whenever {source_description} {verb} combat damage{during_turn}")
+        // "<source> deal(s) <damage kind> [to <recipient>]".
+        let active = |recipient: Option<String>| {
+            let mut reading = match recipient {
+                Some(recipient) => TriggerClauseReading::whenever(
+                    active_event,
+                    source_description.clone(),
+                    format!("{verb} {passive_kind} to"),
+                )
+                .with_object(recipient),
+                None => TriggerClauseReading::whenever(
+                    active_event,
+                    source_description.clone(),
+                    format!("{verb} {passive_kind}"),
+                ),
+            };
+            reading.subject_plural = grouped_sources;
+            reading
+        };
+        // "<player> is/are dealt <damage kind>": damage from any source.
+        let passive = |player: &PlayerFilter, verb: &str| {
+            let mut reading = TriggerClauseReading::whenever(
+                TriggerEventKind::IsDealtDamage,
+                player_description(player),
+                format!("{verb} dealt {passive_kind}"),
+            )
+            .with_subject_player(player.clone());
+            reading.subject_plural = self.damaged_player_one_or_more;
+            reading
+        };
+        let reading = if self.combat_only {
+            active(None)
         } else if self.noncombat_only {
             if let Some(player) = &self.damaged_player {
                 if self.source_surface == ironsmith_core::trigger_model::DamageSourceSurface::Filter
@@ -271,51 +321,38 @@ impl TriggerMatcher for DealsDamageTrigger {
                     } else {
                         "is"
                     };
-                    return format!(
-                        "Whenever {} {verb} dealt noncombat damage{during_turn}",
-                        player_description(player)
-                    );
+                    passive(player, verb)
+                } else {
+                    active(Some(player_description(player)))
                 }
-                format!(
-                    "Whenever {} {} noncombat damage to {}{}",
-                    source_description,
-                    verb,
-                    player_description(player),
-                    during_turn,
-                )
             } else {
-                format!("Whenever {source_description} {verb} noncombat damage{during_turn}")
+                active(None)
             }
         } else if let Some(player) = &self.damaged_player {
             if self.source_surface == ironsmith_core::trigger_model::DamageSourceSurface::Filter
                 && self.filter == ObjectFilter::default()
             {
-                let player_description = player_description(player);
-                if player_description == "you" {
-                    return format!("Whenever you are dealt damage{during_turn}");
-                }
-                return format!(
-                    "Whenever {} is dealt damage{during_turn}",
-                    player_description
-                );
-            }
-            // "Whenever one or more Pirates you control deal damage to your
-            // opponents": both sides grouped into one batch event.
-            let recipient = if grouped_sources
-                && self.damaged_player_one_or_more
-                && *player == PlayerFilter::Opponent
-            {
-                "your opponents".to_string()
+                // "Whenever you are dealt damage"; a quantified opponent
+                // keeps the singular verb this sentence always had.
+                let verb = if *player == PlayerFilter::You { "are" } else { "is" };
+                passive(player, verb)
             } else {
-                player_description(player)
-            };
-            format!(
-                "Whenever {} {} damage to {}{}",
-                source_description, verb, recipient, during_turn,
-            )
+                // "Whenever one or more Pirates you control deal damage to
+                // your opponents": both sides grouped into one batch event.
+                let recipient = if grouped_sources
+                    && self.damaged_player_one_or_more
+                    && *player == PlayerFilter::Opponent
+                {
+                    "your opponents".to_string()
+                } else {
+                    player_description(player)
+                };
+                active(Some(recipient))
+            }
         } else {
-            format!("Whenever {source_description} {verb} damage{during_turn}")
-        }
+            active(None)
+        };
+        reading.with_qualifier(TriggerQualifierKind::DuringTurn, during_turn)
     }
 }
 

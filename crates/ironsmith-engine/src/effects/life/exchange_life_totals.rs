@@ -87,6 +87,20 @@ impl ExchangeLifeTotalsEffect {
     }
 }
 
+crate::effect_defaults!(ExchangeLifeTotalsEffect => ExchangeLifeTotalsEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for ExchangeLifeTotalsEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        self.target_spec.as_ref()
+    }
+
+    fn target_description(&self) -> &'static str {
+        "player whose life total is exchanged"
+    }
+}
+
 impl EffectExecutor for ExchangeLifeTotalsEffect {
     fn execute(
         &self,
@@ -163,14 +177,6 @@ impl EffectExecutor for ExchangeLifeTotalsEffect {
         );
 
         Ok(outcome)
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        self.target_spec.as_ref()
-    }
-
-    fn target_description(&self) -> &'static str {
-        "player whose life total is exchanged"
     }
 }
 

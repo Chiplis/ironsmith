@@ -63,7 +63,7 @@ fn settle(game: &mut GameState, dm: &mut impl DecisionMaker) -> usize {
         if game.stack_is_empty() {
             return count;
         }
-        resolve_stack_entry_with(game, dm).unwrap();
+        resolve_stack_entry_with(game, dm).unwrap().expect_complete();
         stack(game, dm);
     }
     panic!("phasing did not settle")
@@ -402,7 +402,7 @@ fn kings_targeting_body_responds_to_an_actual_spell_before_it_resolves() {
         assert!(state.pending_cast.is_none() && state.pending_method_selection.is_none());
         put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
         assert_eq!(game.stack.len(), 2);
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert!(game.is_phased_out(source));
         settle(&mut game, &mut dm);
         assert!(game.battlefield.contains(&source));
@@ -437,7 +437,7 @@ fn war_doctor_attack_uses_time_counters_and_exiles_the_creature_its_damage_would
         let mut dm = TargetChoice(victim);
         put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
         assert_eq!(game.stack.len(), 1);
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         ironsmith::game_loop::check_and_apply_sbas_with(&mut game, &mut queue, &mut dm).unwrap();
         let exiled = game.find_object_by_stable_id(stable).unwrap();
         assert_eq!(game.object(exiled).unwrap().zone, Zone::Exile);
@@ -504,7 +504,7 @@ fn time_and_tide_does_not_enable_a_new_phase_out_observer() {
         );
         let spell = game.create_object_from_definition(&spell, A, Zone::Stack);
         game.push_to_stack(ironsmith::game_state::StackEntry::new(spell, A));
-        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         assert!(!game.is_phased_out(source) && game.is_phased_out(other));
         assert_eq!(
             settle(&mut game, &mut SelectFirstDecisionMaker),
@@ -550,7 +550,7 @@ fn authored_sequential_phase_in_then_out_is_not_silently_made_simultaneous() {
         );
         let spell = game.create_object_from_definition(&spell, A, Zone::Stack);
         game.push_to_stack(ironsmith::game_state::StackEntry::new(spell, A));
-        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         assert!(!game.is_phased_out(source));
         assert!(
             game.is_phased_out(incoming),

@@ -15,7 +15,6 @@ fn normalize_bare_counter_spell_nouns(line: &str) -> String {
             remainder = &remainder[end..];
             if remainder.is_empty()
                 || remainder.starts_with('.')
-                || remainder.starts_with(" unless ")
             {
                 output.push_str(" spell");
             }
@@ -47,49 +46,6 @@ fn bare_counter_spell_nouns_preserve_coordinated_types() {
     );
 }
 
-fn compact_repeated_counter_recipient_damage_source(line: &str) -> Option<String> {
-    let lower = line.to_ascii_lowercase();
-    for marker in [" counter on ", " counters on "] {
-        let Some(marker_idx) = lower.find(marker) else {
-            continue;
-        };
-        let recipient_start = marker_idx + marker.len();
-        let Some(relative_deals_idx) = lower[recipient_start..].find_lit(" deals ") else {
-            continue;
-        };
-        let deals_idx = recipient_start + relative_deals_idx;
-        let Some(relative_conjunction_idx) = lower[recipient_start..deals_idx].rfind(" and ")
-        else {
-            continue;
-        };
-        let conjunction_idx = recipient_start + relative_conjunction_idx;
-        let source_start = conjunction_idx + " and ".len();
-        let recipient = line[recipient_start..conjunction_idx].trim();
-        let repeated_source = line[source_start..deals_idx].trim();
-        let singular_source_surface = recipient.chars().next().is_some_and(char::is_uppercase)
-            || [
-                "this creature",
-                "this permanent",
-                "this artifact",
-                "this enchantment",
-                "this land",
-                "that creature",
-                "that permanent",
-            ]
-            .iter()
-            .any(|surface| recipient.eq_ignore_ascii_case(surface));
-        if recipient.is_empty()
-            || !singular_source_surface
-            || !recipient.eq_ignore_ascii_case(repeated_source)
-        {
-            continue;
-        }
-
-        return Some(format!("{}it{}", &line[..source_start], &line[deals_idx..]));
-    }
-    None
-}
-
 fn compact_each_player_exile_sacrifice_return_surface(line: &str) -> Option<String> {
     let trimmed = line.trim().trim_end_matches('.');
     for (card_noun, permanent_noun) in [("creature", "creatures"), ("artifact", "artifacts")] {
@@ -103,36 +59,6 @@ fn compact_each_player_exile_sacrifice_return_surface(line: &str) -> Option<Stri
         }
     }
     None
-}
-
-fn compact_each_player_and_controlled_creatures_damage(line: &str) -> Option<String> {
-    let trimmed = line.trim().trim_end_matches('.');
-    let (source, tail) = trimmed.rsplit_once(" deals ")?;
-    let amount = tail.strip_suffix(" damage to each player and each creature they control")?;
-    if source.is_empty() || amount.is_empty() {
-        return None;
-    }
-    Some(format!(
-        "{source} deals {amount} damage to each creature and each player."
-    ))
-}
-
-fn restore_draw_exile_time_counter_granted_cast_surface(line: &str) -> Option<String> {
-    const PREFIX: &str = "Draw a card. You exile a card from your hand, then put a number of time counters on the exiled card equal to its mana value. The exiled card gains \"";
-    const SUFFIX: &str = "\" For each other card in your exile, remove a time counter from it.";
-    let start = line.find(PREFIX)?;
-    let leading = &line[..start];
-    let inner = line[start + PREFIX.len()..].strip_suffix(SUFFIX)?;
-    if !inner.starts_with("When the last time counter is removed from this card")
-        || !inner.contains_lit("you may cast it without paying its mana cost")
-        || !inner.contains_lit("If you cast a creature")
-        || !inner.ends_with("it gains haste until end of turn.")
-    {
-        return None;
-    }
-    Some(format!(
-        "{leading}Draw a card, then exile a card from your hand and put a number of time counters on it equal to its mana value. It gains \"{inner}\" Then remove a time counter from each other card you own in exile."
-    ))
 }
 
 fn restore_sacrificed_power_damage_replacement_surface(line: &str) -> Option<String> {
@@ -175,38 +101,6 @@ fn restore_sacrificed_power_each_opponent_draw_surface(line: &str) -> Option<Str
         "{}{} deals damage equal to the sacrificed creature's power to each opponent. Then draw cards equal to the sacrificed creature's power.",
         &line[..start],
         capitalize_first(source),
-    ))
-}
-
-fn compact_distributed_player_and_controlled_object_damage(line: &str) -> Option<String> {
-    let trimmed = line.trim().trim_end_matches('.');
-    let lower = trimmed.to_ascii_lowercase();
-    let marker = "for each player, ";
-    let marker_index = lower.find(marker)?;
-    let (prefix, rest) = if marker_index == 0 {
-        ("", &trimmed[marker.len()..])
-    } else {
-        let prefix = &trimmed[..marker_index];
-        if !(prefix.ends_with(": ") || prefix.ends_with(", ")) {
-            return None;
-        }
-        (prefix, &trimmed[marker_index + marker.len()..])
-    };
-    let (source, rest) = rest.split_once_lit(" deals ")?;
-    let (amount, rest) = rest.split_once_lit(" damage to that player and ")?;
-    let repeated_prefix = format!("{amount} damage to each ");
-    let controlled = rest.strip_prefix(&repeated_prefix)?;
-    let controlled = controlled.strip_suffix(" that player controls")?;
-    if source.is_empty() || amount.is_empty() || controlled.is_empty() {
-        return None;
-    }
-    let source = if prefix.is_empty() {
-        source.to_string()
-    } else {
-        capitalize_first(source)
-    };
-    Some(format!(
-        "{prefix}{source} deals {amount} damage to each {controlled} and each player."
     ))
 }
 
@@ -276,19 +170,6 @@ fn restore_malformed_source_power_damage_pair(line: &str) -> Option<String> {
     ))
 }
 
-fn restore_same_target_delayed_exile_surface(line: &str) -> Option<String> {
-    let suffix =
-        ". If it would go from battlefield into graveyard this turn, it goes to exile instead";
-    let first = line.trim_end_matches('.').strip_suffix(suffix)?;
-    let target = first.rsplit_once(" to target ")?.1.trim();
-    if target.is_empty() || target.contains('.') || target.contains(',') {
-        return None;
-    }
-    Some(format!(
-        "{first}. If that {target} would die this turn, exile it instead."
-    ))
-}
-
 fn restore_embedded_conditional_ability_punctuation(line: &str) -> Option<String> {
     let first = " deals combat damage to a player you may sacrifice this if you do create ";
     let (prefix, tail) = line.split_once(first)?;
@@ -297,35 +178,6 @@ fn restore_embedded_conditional_ability_punctuation(line: &str) -> Option<String
     }
     Some(format!(
         "{prefix} deals combat damage to a player, you may sacrifice this. If you do, create {tail}"
-    ))
-}
-
-fn restore_reflexive_fight_damage_source(line: &str) -> Option<String> {
-    let (first, second) = line.split_once_lit(". If you do, ")?;
-    if !(first.contains_lit("you may have that creature deal damage equal to its power to target ")
-        && second.starts_with("target ")
-        && second.contains_lit(" deals damage equal to its power to this creature"))
-    {
-        return None;
-    }
-    let tail = second
-        .split_once_lit(" deals damage equal to its power to this creature")?
-        .1;
-    Some(format!(
-        "{first}. If you do, that creature deals damage equal to its power to this creature{tail}"
-    ))
-}
-
-fn restore_x_mode_basis_header(line: &str) -> Option<String> {
-    let rest = line.strip_prefix("{T}: Choose one —")?;
-    if !(rest.contains_lit("Scry X")
-        && rest.contains_lit("deals X damage")
-        && rest.contains_lit("You gain X life"))
-    {
-        return None;
-    }
-    Some(format!(
-        "{{T}}: Choose one. X is the number of spells you've cast this turn —{rest}"
     ))
 }
 
@@ -350,18 +202,6 @@ fn restore_nested_token_trigger_rule(line: &str) -> Option<String> {
     Some(format!(
         "{prefix} and it has \"When this token leaves the battlefield, return the exiled card to its owner's graveyard.\"{suffix}"
     ))
-}
-
-fn restore_removed_counter_damage_source(line: &str) -> Option<String> {
-    let (cost, effect) = line.split_once_lit(": ")?;
-    if !cost
-        .to_ascii_lowercase()
-        .contains_lit("remove all charge counters from this artifact")
-        || !effect.starts_with("It deals damage equal to the number of charge counters removed this way to target creature")
-    {
-        return None;
-    }
-    Some(format!("{cost}: This artifact{}", &effect["It".len()..]))
 }
 
 fn restore_previous_target_card_comparison(line: &str) -> Option<String> {
@@ -451,16 +291,6 @@ fn restore_tapped_source_exile_untap(line: &str) -> Option<String> {
     ))
 }
 
-fn remove_single_token_rule_terminal_period(line: &str) -> Option<String> {
-    if !(line.to_ascii_lowercase().contains_lit("create ")
-        && line.contains_lit(" token with \"Whenever ")
-        && line.ends_with(".\""))
-    {
-        return None;
-    }
-    Some(format!("{}\"", &line[..line.len() - 2]))
-}
-
 fn restore_sacrifice_mana_value_damage_pair(line: &str) -> Option<String> {
     let (cost, body) = line.split_once_lit(": ")?;
     let cost_lower = cost.to_ascii_lowercase();
@@ -469,9 +299,6 @@ fn restore_sacrifice_mana_value_damage_pair(line: &str) -> Option<String> {
     {
         return None;
     }
-    let body = body
-        .strip_prefix("Choose target battle or opponent, ")
-        .unwrap_or(body);
     let (source, _) = body.split_once_lit(" deals X damage to target battle or opponent")?;
     if !body.contains_lit("where X is the sacrificed creature's mana value")
         || !body.contains_lit("you gain X life")
@@ -716,11 +543,7 @@ fn remove_inline_synthetic_target_choice(line: &str) -> Option<String> {
         {
             continue;
         }
-        let clause = prefix
-            .rsplit_once(": ")
-            .map(|(_, clause)| clause)
-            .unwrap_or(prefix)
-            .trim_start();
+        let clause = prefix.trim_start();
         let is_intro = ["when ", "whenever ", "at ", "if "]
             .iter()
             .any(|intro| clause.to_ascii_lowercase().starts_with(intro));
@@ -729,10 +552,7 @@ fn remove_inline_synthetic_target_choice(line: &str) -> Option<String> {
         } else {
             (
                 " and ",
-                remainder
-                    .strip_prefix("and ")
-                    .or_else(|| remainder.strip_prefix("And "))
-                    .unwrap_or(remainder),
+                remainder.strip_prefix("and ").unwrap_or(remainder),
             )
         };
         return Some(format!("{prefix}{separator}{remainder}"));
@@ -869,19 +689,6 @@ fn restore_source_linked_exile_return_surface(line: &str) -> Option<String> {
     ]
     .into_iter()
     .find(|noun| lower.contains(&format!("this {noun}")));
-    if lower.starts_with("when ")
-        && lower.contains_lit(" dies, put those cards in exile into their owners' hands")
-    {
-        let subject = line["When ".len()..].split_once_lit(" dies")?.0.trim();
-        if !subject.is_empty() && !subject.contains(',') {
-            return Some(line.replace(
-                &format!("When {subject} dies, put those cards in exile into their owners' hands"),
-                &format!(
-                    "When a {subject} dies, put the cards exiled with it into their owners' hands"
-                ),
-            ));
-        }
-    }
     let source = source?;
     let phrase = "Put those cards in exile into their owners' hands";
     if line.contains(phrase) {
@@ -891,67 +698,6 @@ fn restore_source_linked_exile_return_surface(line: &str) -> Option<String> {
         ));
     }
     None
-}
-
-fn compact_revealed_any_number_battlefield_remainder(line: &str) -> Option<String> {
-    let trimmed = line.trim().trim_end_matches('.');
-    if !trimmed.starts_with("Reveal the top ") {
-        return None;
-    }
-    let (reveal, selection_and_rest) = trimmed.split_once_lit(". You may put any number of ")?;
-    let (selection, _) = selection_and_rest
-        .strip_suffix(". Put the rest into your graveyard")?
-        .split_once_lit(" from among them onto the battlefield")?;
-    Some(format!(
-        "{reveal}. Put any number of {selection} from among them onto the battlefield. Then put all cards revealed this way that weren't put onto the battlefield into your graveyard."
-    ))
-}
-
-fn compact_dynamic_target_pump_and_keyword(line: &str) -> Option<String> {
-    let remainder = line.strip_prefix("Choose target creature, target creature gets ")?;
-    if !(remainder.contains_lit(" for each ") || remainder.contains_lit(" where X is "))
-        || !remainder.contains_lit(" until end of turn, and it gains ")
-    {
-        return None;
-    }
-    Some(format!(
-        "Target creature gets {}",
-        remainder.to_string()
-    ))
-}
-
-fn compact_repeated_chosen_player_surface(line: &str) -> Option<String> {
-    let (choice, consequence) = line.split_once_lit(". ")?;
-    let chosen = choice.strip_prefix("Choose ")?.trim();
-    if !chosen.starts_with("target ")
-        || !consequence
-            .to_ascii_lowercase()
-            .contains(&chosen.to_ascii_lowercase())
-    {
-        return None;
-    }
-    let replacement = if chosen.contains_lit("player") || chosen.contains_lit("opponent") {
-        "that player"
-    } else {
-        return None;
-    };
-    Some(format!(
-        "{choice}. {}",
-        consequence.replacen(chosen, replacement, 1)
-    ))
-}
-
-fn compact_target_opponent_hidden_two_card_partition(line: &str) -> Option<String> {
-    const PREFIX: &str = "Look at the top two cards of target opponent's library, then exile one of them face down. Put the remaining tagged cards on the bottom of target opponent's library in any order. ";
-    let permission = line.strip_prefix(PREFIX)?;
-    if !(permission.starts_with("You may play the exiled card for as long as it remains exiled")
-        || permission.starts_with("You may play that card for as long as it remains exiled"))
-    {
-        return None;
-    }
-    Some(format!(
-        "Look at the top two cards of target opponent's library. Exile one of them face down and put the other on the bottom of that library. {permission}"
-    ))
 }
 
 fn compact_player_choice_then_generic_sacrifice(line: &str) -> Option<String> {
@@ -1000,9 +746,6 @@ fn restore_sacrificed_count_that_much_damage_surface(line: &str) -> Option<Strin
         return None;
     }
     let (subject, target) = action.split_once(" deals X damage to ")?;
-    if subject.contains(", ") || target.contains(" X ") {
-        return None;
-    }
     Some(format!(
         "{head}if you sacrificed one or more {plural} this turn, {subject} deals that much damage to {target}{period}"
     ))
@@ -1014,7 +757,7 @@ fn restore_sacrificed_count_that_much_damage_surface(line: &str) -> Option<Strin
 fn restore_tap_x_untapped_surface(line: &str) -> Option<String> {
     let (head, rest) = line.split_once("you may tap any number of untapped ")?;
     let (tapped, followup) = rest.split_once(". If you do, ")?;
-    if tapped.contains(". ") || !followup.contains("+X/") {
+    if !followup.contains("+X/") {
         return None;
     }
     Some(format!(
@@ -1033,16 +776,11 @@ fn restore_triggering_permanent_mana_value_reference(line: &str) -> Option<Strin
     if !line.contains_lit(SPELL_REF) {
         return None;
     }
-    let trigger_start = if line.starts_with("When") {
-        0
-    } else {
-        line.find("— When").map(|idx| idx + "— ".len())?
-    };
-    let trigger_line = &line[trigger_start..];
-    let (head, _) = trigger_line.split_once(", ")?;
-    if head.contains("cast") || head.contains("spell") || head.contains("copy") {
+    if !line.starts_with("When") {
         return None;
     }
+    let trigger_line = line;
+    let (head, _) = trigger_line.split_once(", ")?;
     let subject = ["Whenever a ", "Whenever an ", "Whenever another ", "When a ", "When an ", "When another "]
         .into_iter()
         .find_map(|prefix| head.strip_prefix(prefix))?;
@@ -1093,18 +831,12 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
             && !moved.contains_lit(". ")
             && let Some(placement) = moved
                 .strip_prefix("it onto the battlefield")
-                .or_else(|| moved.strip_prefix("that card onto the battlefield"))
         {
             normalized = format!(
                 "{before}{actor} searches their library for {selection}, puts it onto the battlefield{placement}, then shuffles{tail}"
             );
             break;
         }
-    }
-    if let Some((prefix, action)) = normalized.split_once_lit(". If it was blocking, ")
-        && let Some(action) = action.strip_suffix(" instead.")
-    {
-        normalized = format!("{prefix}. If it's blocking, instead {action}.");
     }
     if let Some((prefix, action)) = normalized.split_once_lit(". If it was blocking, instead ") {
         normalized = format!("{prefix}. If it's blocking, instead {action}");
@@ -1120,19 +852,10 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     if let Some(compact) = compact_each_player_exile_sacrifice_return_surface(&normalized) {
         normalized = compact;
     }
-    if let Some(compact) = compact_each_player_and_controlled_creatures_damage(&normalized) {
-        normalized = compact;
-    }
-    if let Some(compact) = restore_draw_exile_time_counter_granted_cast_surface(&normalized) {
-        normalized = compact;
-    }
     if let Some(compact) = restore_sacrificed_power_damage_replacement_surface(&normalized) {
         normalized = compact;
     }
     if let Some(compact) = restore_sacrificed_power_each_opponent_draw_surface(&normalized) {
-        normalized = compact;
-    }
-    if let Some(compact) = compact_distributed_player_and_controlled_object_damage(&normalized) {
         normalized = compact;
     }
     if let Some(compact) = compact_repeated_life_value_basis(&normalized) {
@@ -1144,25 +867,13 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     if let Some(compact) = restore_malformed_source_power_damage_pair(&normalized) {
         normalized = compact;
     }
-    if let Some(compact) = restore_same_target_delayed_exile_surface(&normalized) {
-        normalized = compact;
-    }
     if let Some(compact) = restore_embedded_conditional_ability_punctuation(&normalized) {
-        normalized = compact;
-    }
-    if let Some(compact) = restore_reflexive_fight_damage_source(&normalized) {
-        normalized = compact;
-    }
-    if let Some(compact) = restore_x_mode_basis_header(&normalized) {
         normalized = compact;
     }
     if let Some(compact) = restore_conditional_temporary_token_haste(&normalized) {
         normalized = compact;
     }
     if let Some(compact) = restore_nested_token_trigger_rule(&normalized) {
-        normalized = compact;
-    }
-    if let Some(compact) = restore_removed_counter_damage_source(&normalized) {
         normalized = compact;
     }
     if let Some(compact) = restore_previous_target_card_comparison(&normalized) {
@@ -1192,9 +903,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     if let Some(compact) = restore_split_card_front_surface(&normalized) {
         normalized = compact;
     }
-    if let Some(compact) = remove_single_token_rule_terminal_period(&normalized) {
-        normalized = compact;
-    }
     if let Some(reordered) = reorder_equal_damage_recipient(&normalized) {
         normalized = reordered;
     }
@@ -1217,18 +925,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     if let Some(restored) = restore_source_linked_exile_return_surface(&normalized) {
         normalized = restored;
     }
-    if let Some(compact) = compact_revealed_any_number_battlefield_remainder(&normalized) {
-        normalized = compact;
-    }
-    if let Some(compact) = compact_dynamic_target_pump_and_keyword(&normalized) {
-        normalized = compact;
-    }
-    if let Some(compact) = compact_repeated_chosen_player_surface(&normalized) {
-        normalized = compact;
-    }
-    if let Some(compact) = compact_target_opponent_hidden_two_card_partition(&normalized) {
-        normalized = compact;
-    }
     if let Some(compact) = compact_player_choice_then_generic_sacrifice(&normalized) {
         normalized = compact;
     }
@@ -1238,36 +934,9 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     if let Some(compact) = normalize_leaked_negative_result_id(&normalized) {
         normalized = compact;
     }
-    if normalized.starts_with("Cone of Cold — When this creature enters, choose target creature an opponent controls. If effect #")
-        && normalized.contains_lit(" its count is between 1 and 9 inclusive, tap that creature. Then if effect #")
-        && normalized.ends_with(" its count is between 10 and 20 inclusive, tap that creature. That creature doesn't untap during its controller's next untap step.")
-    {
-        normalized = "Cone of Cold — When this creature enters, choose target creature an opponent controls, then roll a d20.\n1—9 | Tap that creature.\n10—20 | Tap that creature. That creature doesn't untap during its controller's next untap step.".to_string();
-    }
-    if let Some(choice_start) = normalized.find_lit("Choose target opponent ")
-        && let Some(relative_period) = normalized[choice_start..].find_lit(". ")
-        && let choice_end = choice_start + relative_period
-        && let choice = &normalized[choice_start..choice_end]
-        && let followup = &normalized[choice_end + 2..]
-        && let Some(target_phrase) = choice.strip_prefix("Choose ")
-        && followup.contains(&format!(" damage to {target_phrase}"))
-    {
-        normalized = format!(
-            "{}{}. {}",
-            &normalized[..choice_start],
-            choice,
-            followup.replace(
-                &format!(" damage to {target_phrase}"),
-                " damage to that player"
-            )
-        );
-    }
     // Delayed-copy rendering owns the typed spell/ability reference and its
     // authored pronoun. A prose-only rewrite here would erase that decision.
     if let Some(compact) = compact_same_subject_pt_then_gain_surface(&normalized) {
-        normalized = compact;
-    }
-    if let Some(compact) = compact_repeated_counter_recipient_damage_source(&normalized) {
         normalized = compact;
     }
     if normalized.trim_end_matches('.')
@@ -1275,9 +944,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     {
         return "This creature's toughness is equal to the number of Knights you control."
             .to_string();
-    }
-    if normalized.eq_ignore_ascii_case("Destroy all nonbasic lands. For each land destroyed this way, its controller may search its controller's library for a basic land card. For each tagged 'searched' object, put them onto the battlefield. If you do, shuffle that player's library") {
-        return "Destroy all nonbasic lands. For each land destroyed this way, its controller may search their library for a basic land card and put it onto the battlefield. Then each player who searched their library this way shuffles".to_string();
     }
     // Coordinated player actions must retain the subject on both verbs when
     // the second action is conditional or introduces a second effect.
@@ -1300,28 +966,13 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     if let Some(compact) = compact_three_way_looked_card_distribution(&normalized) {
         normalized = compact;
     }
-    if let Some(compact) = compact_looked_card_battlefield_rest_bottom(&normalized) {
-        normalized = compact;
-    }
     if let Some(compact) = compact_delirium_same_name_search_exile(&normalized) {
         normalized = compact;
     }
     if let Some(compact) = compact_delirium_exiled_card_same_name_search_exile(&normalized) {
         normalized = compact;
     }
-    if let Some(compact) = compact_count_based_power_boost(&normalized) {
-        normalized = compact;
-    }
-    if let Some(compact) = compact_exile_wheel_then_untap_lands(&normalized) {
-        normalized = compact;
-    }
-    if let Some(compact) = compact_search_reveal_hand_discard_random_shuffle(&normalized) {
-        normalized = compact;
-    }
     if let Some(compact) = compact_domain_dynamic_mana_value_return_surface(&normalized) {
-        normalized = compact;
-    }
-    if let Some(compact) = compact_choose_graveyard_return_with_counter_surface(&normalized) {
         normalized = compact;
     }
     if let Some(compact) = normalize_single_returned_animation_surface(&normalized) {
@@ -1337,9 +988,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
         normalized = compact;
     }
     if let Some(compact) = compact_valiant_looked_card_battlefield_or_hand_surface(&normalized) {
-        normalized = compact;
-    }
-    if let Some(compact) = compact_opponent_library_creature_steal_surface(&normalized) {
         normalized = compact;
     }
     if let Some(compact) = compact_countered_spell_draw_trigger_surface(&normalized) {
@@ -1456,45 +1104,18 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     if let Some(compact) = compact_temporary_additional_block_surface(&normalized) {
         normalized = compact;
     }
-    if let Some(compact) = compact_target_cant_block_carry_surface(&normalized) {
-        normalized = compact;
-    }
     if let Some(compact) = compact_period_cant_block_carry_surface(&normalized) {
         normalized = compact;
     }
     if let Some(compact) = normalize_you_may_becomes_copy_surface(&normalized) {
         normalized = compact;
     }
-    if let Some(compact) = compact_token_redundant_mana_ability_surface(&normalized) {
-        normalized = compact;
-    }
     normalized = normalize_braced_numeric_damage_amounts(normalized);
     if let Some(compact) = compact_vivid_elemental_spectacle_surface(&normalized) {
         normalized = compact;
     }
-    if let Some(defender_attack) =
-        normalize_this_creature_gets_gains_can_attack_surface(&normalized)
-    {
-        normalized = defender_attack;
-    }
     if let Some(gain_control) = normalize_for_each_opponent_gain_control_followup(&normalized) {
         normalized = gain_control;
-    }
-    normalized = normalize_split_damage_pairs(&normalized);
-    if let Some(ordered) = normalize_gets_replacement_instead_order(&normalized) {
-        normalized = ordered;
-    }
-    if let Some(replacement) = normalize_spell_damage_replacement_surfaces(&normalized) {
-        normalized = replacement;
-    }
-    if let Some(adamant) = normalize_adamant_damage_replacement_surface(&normalized) {
-        normalized = adamant;
-    }
-    if let Some(kicked) = normalize_kicked_also_damage_surface(&normalized) {
-        normalized = kicked;
-    }
-    if let Some(delayed) = normalize_delayed_player_planeswalker_damage_surface(&normalized) {
-        normalized = delayed;
     }
     for (from, to) in [
         (
@@ -1533,25 +1154,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     ] {
         normalized = normalized.replace(from, to);
     }
-    if let Some(rest) = normalized.strip_prefix("Whenever a Splinter enters, choose one or both") {
-        normalized = format!("When this creature enters, choose one or both{rest}");
-    }
-    if let Some(rest) = normalized.strip_prefix("Whenever target creature gains ")
-        && rest.contains_lit(" until end of turn")
-    {
-        normalized = format!("Target creature gains {rest}");
-    }
-    if let Some(rest) =
-        normalized.strip_prefix("Whenever this creature enters or attacks, this creature deals ")
-        && let Some((amount, gain_tail)) = rest.split_once_lit(" damage to any target. You gain ")
-    {
-        let gain_tail = gain_tail.trim_end_matches('.');
-        if gain_tail == format!("{amount} life") {
-            normalized = format!(
-                "Whenever this creature enters or attacks, it deals {amount} damage to any target and you gain {amount} life"
-            );
-        }
-    }
     for prefix in [
         "When this creature enters or this creature attacks, this creature deals ",
         "When this permanent enters or this creature attacks, this creature deals ",
@@ -1568,15 +1170,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
             }
         }
     }
-    if let Some(compacted) = compact_repeated_process_once_surface(&normalized) {
-        normalized = compacted;
-    }
-    if let Some(compacted) = compact_until_next_turn_token_copy_haste_surface(&normalized) {
-        normalized = compacted;
-    }
-    if let Some(attached_with_pt) = normalize_attached_creature_with_base_pt(&normalized) {
-        normalized = attached_with_pt;
-    }
     if let Some(transform) = normalize_ability_loss_transform_surface(&normalized) {
         normalized = transform;
     }
@@ -1586,11 +1179,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
         .join(" ")
         .to_ascii_lowercase();
     let lower_compact_trimmed = lower_compact.trim_end_matches('.').to_string();
-    if let Some(normalized) =
-        normalize_untap_target_creature_gets_and_gains_split(&lower_compact_trimmed)
-    {
-        return normalized;
-    }
     if lower_compact_trimmed == "whenever a creature enters, lose 1 life, then add {b}" {
         return "Whenever a creature enters, you lose 1 life and add {B}.".to_string();
     }
@@ -1757,9 +1345,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     {
         return "When this creature enters, you discard a card. Draw a card. If this spell's spectacle cost was paid, instead you discard your hand. You draw three cards.".to_string();
     }
-    if let Some(animation) = normalize_temporary_animation_oracle_surface(&normalized) {
-        return animation;
-    }
     if lower_compact
         == "each player loses 1 life. for each player, that player discards a card. each player sacrifices a creature that player controls of their choice. each player sacrifices a land that player controls of their choice."
     {
@@ -1775,12 +1360,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
             == "{t}, sacrifice this creature: for each player, exile all cards in that player's hand face down. each player draws seven cards. at the beginning of the next end step, each player discards their hand. return those cards in exile to their owners' hands."
     {
         let compact = "Each player exiles all cards from their hand face down and draws seven cards. At the beginning of the next end step, each player discards their hand and returns to their hand each card they exiled this way.";
-        if lower_compact.starts_with("{t}, sacrifice this artifact:") {
-            return format!("{{T}}, Sacrifice this artifact: {compact}");
-        }
-        if lower_compact.starts_with("{t}, sacrifice this creature:") {
-            return format!("{{T}}, Sacrifice this creature: {compact}");
-        }
         return compact.to_string();
     }
     if lower_compact
@@ -1834,20 +1413,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     if lower_compact == "ward pay 3 life" {
         return "Ward—Pay 3 life".to_string();
     }
-    if lower_compact.starts_with("undaunted — spells cost") {
-        return "Undaunted".to_string();
-    }
-    let has_myriad_cleanup_surface = lower_compact.contains_lit("exile at end of combat")
-        || lower_compact.contains_lit("exile that token at end of combat")
-        || lower_compact.contains_lit("exile those tokens at end of combat");
-    if (lower_compact.starts_with(
-        "whenever this creature attacks, for each opponent other than defending player, you may create a token that's a copy of this creature, tapped, attacking",
-    ) || lower_compact.starts_with(
-        "whenever this creature attacks, for each opponent other than defending player, you may create a tapped token that's a copy of this creature, attacking",
-    )) && has_myriad_cleanup_surface
-    {
-        return "Myriad".to_string();
-    }
     if lower_compact
         == "target player reveals a card at random from their hand. ignite memories deals damage to that player equal to that card's mana value."
     {
@@ -1860,9 +1425,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
         == "you may have this creature enter as a copy of any creature on the battlefield except it has changeling."
     {
         return "You may have this creature enter as a copy of any creature on the battlefield, except it has changeling.".to_string();
-    }
-    if lower_compact.starts_with("enters with a ") && lower_compact.contains_lit(" counter on it.") {
-        return lowercase_first(&normalized);
     }
     if lower_compact == "create a 1/1 red satyr creature token. it has \"this token can't block.\""
     {
@@ -1891,17 +1453,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     if lower_compact == "modular sunburst" {
         return "Modular—sunburst".to_string();
     }
-    if lower_compact.starts_with(
-        "at the beginning of your upkeep, remove a time counter from it. when the last time counter is removed, sacrifice this enchantment",
-    )
-    {
-        return "Vanishing".to_string();
-    }
-    if let Some((cost, effect)) = normalized.split_once_lit(": ")
-        && effect.eq_ignore_ascii_case("Each player draws a card. Each player discards a card.")
-    {
-        return format!("{cost}: Each player draws a card, then discards a card.");
-    }
     if let Some(rewritten) = normalize_granted_activated_ability_clause(&normalized) {
         normalized = rewritten;
     }
@@ -1909,9 +1460,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
         normalized = rewritten;
     }
     if let Some(rewritten) = normalize_enchanted_creature_dies_clause(&normalized) {
-        normalized = rewritten;
-    }
-    if let Some(rewritten) = normalize_pump_and_gain_until_end_of_turn(&normalized) {
         normalized = rewritten;
     }
     if let Some(rewritten) = normalize_same_name_search_bundle_clause(&normalized) {
@@ -1932,13 +1480,7 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     if let Some(rewritten) = normalize_zero_zero_token_with_base_pt(&normalized) {
         normalized = rewritten;
     }
-    if let Some(rewritten) = normalize_search_you_own_clause(&normalized) {
-        normalized = rewritten;
-    }
     if let Some(rewritten) = normalize_inline_earthbend_phrasing(&normalized) {
-        normalized = rewritten;
-    }
-    if let Some(rewritten) = normalize_reveal_tagged_draw_clause(&normalized) {
         normalized = rewritten;
     }
     if let Some(rewritten) = normalize_sacrifice_implied_choice(&normalized) {
@@ -1969,26 +1511,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     if let Some(rest) = normalized.strip_prefix("Burn the Accursed deals ") {
         normalized = format!("Deal {rest}");
     }
-    if let Some(rest) = normalized.strip_prefix("burn the accursed deals ") {
-        normalized = format!("deal {rest}");
-    }
-    if let Some(rest) =
-        normalized.strip_prefix("target player reveals a card at random from their hand. ")
-    {
-        normalized = format!("Target player reveals a card at random from their hand. {rest}");
-    }
-    if let Some(rest) = normalized.strip_prefix("ignite memories deals ") {
-        normalized = format!("Ignite Memories deals {rest}");
-    }
-    if normalized.eq_ignore_ascii_case(
-        "Whenever you cast a spell, until end of turn, you don't lose this mana as steps and phases end.",
-    ) || normalized.eq_ignore_ascii_case(
-        "Whenever you cast a spell, until end of turn, you don't lose this mana as steps and phases end",
-    ) {
-        normalized =
-            "Whenever you cast a spell, add {R}. Until end of turn, you don't lose this mana as steps and phases end."
-                .to_string();
-    }
     for duplicated_subject in [
         "you may You may repeat this process any number of times",
         "You may You may repeat this process any number of times",
@@ -2001,7 +1523,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     if let Some((prefix, tail)) = normalized.split_once_lit("Sacrifice this: ")
         && let Some((source, rest)) = tail.split_once_lit(" deals ")
         && !source.trim().is_empty()
-        && !source.eq_ignore_ascii_case("this")
     {
         normalized = format!("{prefix}Sacrifice this: This deals {rest}");
     }
@@ -2013,72 +1534,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
         normalized = format!(
             "{prefix}: Exile this card and target {target_kind} unless that {target_kind}'s controller pays {rest}"
         );
-    }
-    if let Some((left, right)) = normalized.split_once_lit(". ") {
-        let left_trimmed = left.trim_end_matches('.');
-        let right_trimmed = right.trim();
-        let left_lower = left_trimmed.to_ascii_lowercase();
-        let right_lower = right_trimmed.to_ascii_lowercase();
-
-        if left_lower.contains_lit("if you do,")
-            && left_lower.contains_lit(" gets ")
-            && right_lower.starts_with("deal ")
-        {
-            if let Some(rest) = right_trimmed.strip_prefix("Deal ") {
-                normalized = format!("{left_trimmed} and deals {rest}");
-            } else if let Some(rest) = right_trimmed.strip_prefix("deal ") {
-                normalized = format!("{left_trimmed} and deals {rest}");
-            }
-        }
-    }
-    if let Some((tap_clause, untap_clause)) = normalized.split_once_lit(". ")
-        && tap_clause.to_ascii_lowercase().starts_with("tap up to ")
-        && tap_clause
-            .to_ascii_lowercase()
-            .contains_lit(" target creatures")
-        && (untap_clause
-            .eq_ignore_ascii_case("creature can't untap during its controller's next untap step.")
-            || untap_clause.eq_ignore_ascii_case(
-                "creature can't untap during its controller's next untap step",
-            ))
-    {
-        normalized = format!(
-            "{tap_clause}. Those creatures don't untap during their controller's next untap step."
-        );
-    }
-    if let Some((tap_clause, untap_clause)) = normalized.split_once_lit(". ")
-        && (untap_clause
-            .eq_ignore_ascii_case("permanent can't untap during its controller's next untap step.")
-            || untap_clause.eq_ignore_ascii_case(
-                "permanent can't untap during its controller's next untap step",
-            )
-            || untap_clause
-                .eq_ignore_ascii_case("land can't untap during its controller's next untap step.")
-            || untap_clause
-                .eq_ignore_ascii_case("land can't untap during its controller's next untap step"))
-    {
-        let tap_lower = tap_clause.to_ascii_lowercase();
-        if tap_lower.contains_lit("tap target creature")
-            || tap_lower.contains_lit("tap up to one target creature")
-        {
-            normalized = format!(
-                "{tap_clause}. That creature doesn't untap during its controller's next untap step."
-            );
-        } else if tap_lower.contains_lit("tap target land")
-            || tap_lower.contains_lit("tap up to one target land")
-        {
-            normalized = format!(
-                "{tap_clause}. That land doesn't untap during its controller's next untap step."
-            );
-        } else if tap_lower.contains_lit("tap target nonland permanent")
-            || tap_lower.contains_lit("tap up to one target nonland permanent")
-            || tap_lower.contains_lit("tap target permanent")
-            || tap_lower.contains_lit("tap up to one target permanent")
-        {
-            normalized = format!(
-                "{tap_clause}. That permanent doesn't untap during its controller's next untap step."
-            );
-        }
     }
     // A duplicated return-destination suffix is a join artifact.
     // A may-untap's combat-removal rider is part of the same optional
@@ -2092,8 +1547,7 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
         ),
     ] {
         if let Some(idx) = normalized.find(needle) {
-            let sentence_start = normalized[..idx].rfind(". ").map_or(0, |i| i + 2);
-            if normalized[sentence_start..idx].contains_lit("may untap") {
+            if normalized[..idx].contains_lit("may untap") {
                 normalized = normalized.replacen(needle, replacement, 1);
             }
         }
@@ -2101,21 +1555,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     // The unblocked-attacker rider is one coordinated clause in oracle:
     // "... assigns no combat damage this turn and defending player loses N".
 
-    if let Some(rest) = normalized.strip_prefix("Target player discards ")
-        && let Some((discard_count, loss_tail)) = rest.split_once_lit(" cards. target player loses ")
-        && let Some(loss_amount) = loss_tail.strip_suffix(" life.")
-    {
-        normalized =
-            format!("Target player discards {discard_count} cards and loses {loss_amount} life.");
-    }
-    if let Some(rest) = normalized
-        .strip_prefix("Whenever this creature attacks, choose another target attacking creature. ")
-        && rest
-            .to_ascii_lowercase()
-            .starts_with("another target attacking creature can't be blocked this turn")
-    {
-        normalized = format!("Whenever this creature attacks, {}", rest.trim());
-    }
     if let Some((prefix, rest)) =
         split_once_ascii_ci(&normalized, "for each opponent, that player sacrifices ")
         && let Some((sacrifice_tail, pay_tail)) =
@@ -2225,23 +1664,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
             "{left}: Target creature doesn't untap during its controller's next untap step"
         );
     }
-    if let Some((heading, tail)) = split_once_ascii_ci(&normalized, ": ")
-        && let Some(rest) = strip_prefix_ascii_ci(tail, "Whenever a creature blocks, deal ")
-        && let Some(dmg) = rest.strip_suffix(" damage to that object's controller.")
-    {
-        normalized = format!(
-            "{heading}: Whenever a creature blocks, deal {dmg} damage to that creature's controller.",
-            heading = heading.trim_end_matches(':').trim()
-        );
-    } else if let Some((heading, tail)) = split_once_ascii_ci(&normalized, ": ")
-        && let Some(rest) = strip_prefix_ascii_ci(tail, "Whenever a creature blocks, deal ")
-        && let Some(dmg) = rest.strip_suffix(" damage to that object's controller")
-    {
-        normalized = format!(
-            "{heading}: Whenever a creature blocks, deal {dmg} damage to that creature's controller",
-            heading = heading.trim_end_matches(':').trim()
-        );
-    }
     if let Some(amount) = strip_prefix_ascii_ci(
         &normalized,
         "Whenever enchanted land is tapped for mana, add ",
@@ -2260,36 +1682,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
         && right.eq_ignore_ascii_case("Untap it.")
     {
         normalized = format!("{}. Untap that creature.", left.trim_end_matches('.'));
-    } else if let Some((left, right)) = normalized.split_once_lit(". ")
-        && left.to_ascii_lowercase().contains_lit("target creature")
-        && right.eq_ignore_ascii_case("Untap it")
-    {
-        normalized = format!("{}. Untap that creature", left.trim_end_matches('.'));
-    }
-    if let Some((left, right)) = normalized.split_once_lit(". ")
-        && left.to_ascii_lowercase().contains_lit("target creature")
-        && right.eq_ignore_ascii_case("Tap it.")
-    {
-        normalized = format!("{}. Tap it.", left.trim_end_matches('.'));
-    } else if let Some((left, right)) = normalized.split_once_lit(". ")
-        && left.to_ascii_lowercase().contains_lit("target creature")
-        && right.eq_ignore_ascii_case("Tap it")
-    {
-        normalized = format!("{}. Tap it", left.trim_end_matches('.'));
-    }
-    if let Some((left, right)) = normalized.split_once_lit(". ")
-        && (left.eq_ignore_ascii_case("Untap one or two target creatures")
-            || left.eq_ignore_ascii_case("Untap up to two target creatures"))
-        && let Some(buff_clause) = strip_suffix_ascii_ci(right.trim(), " until end of turn.")
-            .or_else(|| strip_suffix_ascii_ci(right.trim(), " until end of turn"))
-        && let Some(buff) = strip_prefix_ascii_ci(buff_clause.trim(), "it gets ")
-            .or_else(|| strip_prefix_ascii_ci(buff_clause.trim(), "It gets "))
-    {
-        return format!(
-            "{}. They each get {} until end of turn.",
-            left.trim_end_matches('.'),
-            buff.trim()
-        );
     }
     if let Some((prefix, suffix)) =
         normalized.split_once_lit(", reveal it, put it on top of library, then shuffle")
@@ -2307,23 +1699,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
         && lower_normalized.contains_lit("if it's a permanent, exile it")
     {
         return normalized;
-    }
-    if let Some(tail) = strip_prefix_ascii_ci(
-        &normalized,
-        "You take an extra turn after this one. At the beginning of your next end step, ",
-    )
-    .or_else(|| {
-        // A delayed trigger armed from the next turn on fires in the extra turn.
-        strip_prefix_ascii_ci(
-            &normalized,
-            "You take an extra turn after this one. At the beginning of the end step on your next turn, ",
-        )
-    }) && tail
-        .trim()
-        .trim_end_matches('.')
-        .eq_ignore_ascii_case("you lose the game")
-    {
-        return "Take an extra turn after this one. At the beginning of that turn's end step, you lose the game".to_string();
     }
     if let Some(amount) =
         strip_prefix_ascii_ci(&normalized, "At the beginning of your upkeep, deal ").and_then(
@@ -2343,20 +1718,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     {
         return "You may cast noncreature spells as though they had flash".to_string();
     }
-    if let Some((left, right)) = normalized.split_once_lit(". ")
-        && left.starts_with("Deal ")
-        && left.contains_lit("damage to target opponent or planeswalker")
-        && (right.starts_with("target opponent discards ")
-            || right.starts_with("Target opponent discards "))
-    {
-        let discard_tail = right
-            .strip_prefix("target opponent discards ")
-            .or_else(|| right.strip_prefix("Target opponent discards "))
-            .unwrap_or(right);
-        return format!(
-            "{left}. That player or that planeswalker's controller discards {discard_tail}"
-        );
-    }
     if lower_normalized == "creatures have can't block"
         || lower_normalized == "all creatures have can't block"
     {
@@ -2371,22 +1732,12 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     if lower_normalized == "enchant opponent's creature" {
         return "Enchant creature an opponent controls".to_string();
     }
-    if lower_normalized.starts_with(
-        "choose target creature you control. you choose a nonbasic land type. all nonbasic land of the chosen land types you control becomes a copy of it and gain haste until end of turn",
-    ) {
-        return "Choose a nonbasic land type. Each land you control of that type becomes a copy of target creature you control until end of turn and gains haste until end of turn".to_string();
-    }
     if lower_normalized
         == "enchanted creature has at the beginning of your upkeep, sacrifice this creature."
         || lower_normalized
             == "enchanted creature has at the beginning of your upkeep, sacrifice this creature"
     {
         return "Enchanted creature has \"At the beginning of your upkeep, sacrifice this creature.\"".to_string();
-    }
-    if lower_normalized.starts_with(
-        "when enchanted creature dies, choose target creature an opponent controls. return this card to the battlefield attached to that creature",
-    ) {
-        return "When enchanted creature dies, its controller chooses target creature one of their opponents controls. Return this card from its owner's graveyard to the battlefield attached to that creature".to_string();
     }
     if lower_normalized
         == "{u}{u}: return target aura card from your graveyard to the battlefield attached to this creature. activate only during your upkeep and only if this isn't enchanted."
@@ -2405,72 +1756,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     {
         return "Destroy all nonland permanents your opponents control".to_string();
     }
-    let is_simple_mass_noun = |noun: &str| {
-        matches!(
-            noun.trim_end_matches('.'),
-            "artifact"
-                | "artifacts"
-                | "creature"
-                | "creatures"
-                | "land"
-                | "lands"
-                | "enchantment"
-                | "enchantments"
-                | "spacecraft"
-                | "spacecrafts"
-        )
-    };
-    if let Some(rest) = normalized.strip_prefix("Destroy all ")
-        && let Some((first, second)) = rest.split_once_lit(". Destroy all ")
-    {
-        let first = first.trim().trim_end_matches('.');
-        let second = second.trim().trim_end_matches('.');
-        if is_simple_mass_noun(first) && is_simple_mass_noun(second) {
-            return format!(
-                "Destroy all {} and {}",
-                pluralize_noun_phrase(first),
-                pluralize_noun_phrase(second)
-            );
-        }
-    }
-    if let Some(rest) = normalized.strip_prefix("Exile all ")
-        && let Some((first, second)) = rest.split_once_lit(". Exile all ")
-    {
-        let first = first.trim().trim_end_matches('.');
-        let second = second.trim().trim_end_matches('.');
-        if is_simple_mass_noun(first) && is_simple_mass_noun(second) {
-            return format!(
-                "Exile all {} and {}",
-                pluralize_noun_phrase(first),
-                pluralize_noun_phrase(second)
-            );
-        }
-    }
-    if let Some(rest) = normalized.strip_prefix("For each tagged 'destroyed_")
-        && let Some((_, tail)) = rest.split_once_lit("' object, ")
-    {
-        return format!("For each object destroyed this way, {tail}");
-    }
-    if let Some(rest) = normalized.strip_prefix("For each tagged 'exiled_")
-        && let Some((_, tail)) = rest.split_once_lit("' object, ")
-    {
-        return format!("For each object exiled this way, {tail}");
-    }
-    if let Some(rest) = normalized.strip_prefix("For each object destroyed this way, Create ")
-        && let Some((token_text, tail)) =
-            rest.split_once_lit(" under that object's controller's control")
-    {
-        return format!(
-            "For each object destroyed this way, its controller creates {token_text}{tail}"
-        );
-    }
-    if let Some(rest) = normalized.strip_prefix("For each object destroyed this way, Create ")
-        && let Some((token_text, tail)) = rest.split_once_lit(" under that player's control")
-    {
-        return format!(
-            "For each object destroyed this way, that player creates {token_text}{tail}"
-        );
-    }
     if normalized
         == "For each creature you control with a +1/+1 counter on it, Put a +1/+1 counter on that object"
         || normalized
@@ -2478,69 +1763,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     {
         return "Put a +1/+1 counter on each creature you control with a +1/+1 counter on it"
             .to_string();
-    }
-    if let Some(prefix) = normalized.strip_suffix(
-        " and tag it as 'revealed_0'. If the tagged object 'revealed_0' matches land, Return it to its owner's hand",
-    ) {
-        return format!("{prefix}. If it's a land card, that player puts it into their hand");
-    }
-    if let Some(prefix) = normalized.strip_suffix(
-        " and tag it as 'revealed_0'. If the tagged object 'revealed_0' matches land, Return it to its owner's hand.",
-    ) {
-        return format!("{prefix}. If it's a land card, that player puts it into their hand");
-    }
-    if let Some(prefix) = normalized.strip_suffix(
-        " and tag it as 'revealed_0'. If the tagged object 'revealed_0' matches creature, Return it to its owner's hand",
-    ) {
-        return format!("{prefix}. If it's a creature card, put it into your hand");
-    }
-    if let Some(prefix) = normalized.strip_suffix(
-        " and tag it as 'revealed_0'. If the tagged object 'revealed_0' matches creature, Return it to its owner's hand.",
-    ) {
-        return format!("{prefix}. If it's a creature card, put it into your hand");
-    }
-    if let Some(rest) = normalized.strip_prefix("For each player, Deal ")
-        && let Some((amount, per_player_tail)) =
-            rest.split_once_lit(" damage to that player. For each ")
-        && let Some((per_player_filter, repeated_damage)) = per_player_tail.split_once_lit(", Deal ")
-        && repeated_damage.trim_end_matches('.') == format!("{amount} damage to that object")
-    {
-        let each_filter = per_player_filter
-            .trim_end_matches(" that player controls")
-            .trim();
-        return format!("{} {amount} damage to each {each_filter} and each player", crate::compiled_text::render_effects::deal_lead());
-    }
-    if let Some((cost, effect)) = normalized.split_once_lit(": ")
-        && let Some(rest) = effect.strip_prefix("For each player, Deal ")
-        && let Some((amount, per_player_tail)) =
-            rest.split_once_lit(" damage to that player. For each ")
-        && let Some((per_player_filter, repeated_damage)) = per_player_tail.split_once_lit(", Deal ")
-        && repeated_damage.trim_end_matches('.') == format!("{amount} damage to that object")
-    {
-        let each_filter = per_player_filter
-            .trim_end_matches(" that player controls")
-            .trim();
-        return format!("{cost}: Deal {amount} damage to each {each_filter} and each player");
-    }
-    if let Some(rest) = normalized.strip_prefix("Each player creates 1 ")
-        && let Some((token_desc, tail)) = rest.split_once_lit(" under that player's control for each ")
-        && let Some((each_filter, ending)) = tail
-            .split_once_lit(" that player controls.")
-            .or_else(|| tail.split_once_lit(" that player controls"))
-    {
-        return format!(
-            "Each player creates a {token_desc} for each {each_filter} they control{ending}"
-        );
-    }
-    if let Some(rest) = normalized.strip_prefix("Each player creates 1 ")
-        && let Some((token_desc, tail)) = rest.split_once_lit(" under that player's control")
-    {
-        return format!("Each player creates a {token_desc}{tail}");
-    }
-    if let Some(rest) = normalized.strip_prefix("For each player, Create ")
-        && let Some((token_desc, tail)) = rest.split_once_lit(" under that player's control")
-    {
-        return format!("Each player creates {token_desc}{tail}");
     }
     if let Some(rest) = strip_prefix_ascii_ci(
         &normalized,
@@ -2582,186 +1804,12 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
         );
         return normalize_zero_zero_token_with_base_pt(&rewritten).unwrap_or(rewritten);
     }
-    if let Some(rest) = normalized.strip_prefix("you choose any number ")
-        && let Some((chosen, tail)) = split_choose_sacrifice_tail(rest)
-    {
-        let chosen_plural = normalize_choose_sacrifice_subject(chosen);
-        let tail = tail
-            .trim_start_matches('.')
-            .trim_start()
-            .trim_end_matches('.');
-        if tail.is_empty() {
-            return format!("Sacrifice any number of {chosen_plural}");
-        }
-        let rewritten = format!(
-            "Sacrifice any number of {chosen_plural}. {}.",
-            capitalize_first(tail)
-        );
-        return normalize_zero_zero_token_with_base_pt(&rewritten).unwrap_or(rewritten);
-    }
-    if let Some(rest) = normalized.strip_prefix("For each opponent, Deal ")
-        && let Some(amount) = rest
-            .strip_suffix(" damage to that player")
-            .or_else(|| rest.strip_suffix(" damage to that player."))
-    {
-        return format!("{} {amount} damage to each opponent", crate::compiled_text::render_effects::deal_lead());
-    }
-    if let Some(rest) = normalized.strip_prefix("Investigate. ")
-        && rest.starts_with("target creature gets +")
-    {
-        return format!("Investigate, then {rest}");
-    }
-    if let Some(rest) = normalized.strip_prefix("For each opponent, Deal ")
-        && let Some((amount, tail)) = rest.split_once_lit(" damage to that player. ")
-        && (tail.eq_ignore_ascii_case("you gain 1 life")
-            || tail.eq_ignore_ascii_case("you gain 1 life."))
-    {
-        return format!("{} {amount} damage to each opponent and you gain 1 life", crate::compiled_text::render_effects::deal_lead());
-    }
-    if let Some((cost, effect)) = normalized.split_once_lit(": ")
-        && let Some(rest) = effect.strip_prefix("For each opponent, Deal ")
-        && let Some(amount) = rest
-            .strip_suffix(" damage to that player")
-            .or_else(|| rest.strip_suffix(" damage to that player."))
-    {
-        return format!("{cost}: Deal {amount} damage to each opponent");
-    }
-    if let Some((cost, effect)) = normalized.split_once_lit(": ")
-        && let Some(rest) = effect.strip_prefix("For each opponent, Deal ")
-        && let Some((amount, tail)) = rest.split_once_lit(" damage to that player. ")
-        && (tail.eq_ignore_ascii_case("you gain 1 life")
-            || tail.eq_ignore_ascii_case("you gain 1 life."))
-    {
-        return format!("{cost}: Deal {amount} damage to each opponent and you gain 1 life");
-    }
-    if let Some(draw_tail) = normalized.strip_prefix("You draw ")
-        && let Some(count) = draw_tail.strip_suffix(" cards. Proliferate")
-    {
-        return format!("Draw {count} cards, then proliferate");
-    }
-    if let Some(draw_tail) = normalized.strip_prefix("You draw ")
-        && let Some(count) = draw_tail.strip_suffix(" cards. Proliferate.")
-    {
-        return format!("Draw {count} cards, then proliferate");
-    }
-    if let Some(rest) = normalized.strip_prefix("For each creature, Deal ")
-        && let Some(amount) = rest
-            .strip_suffix(" damage to that object")
-            .or_else(|| rest.strip_suffix(" damage to that object."))
-    {
-        return format!("{} {amount} damage to each creature", crate::compiled_text::render_effects::deal_lead());
-    }
-    if let Some(rest) = normalized.strip_prefix("For each ")
-        && let Some((filter, tail)) = rest.split_once_lit(", Deal ")
-        && let Some(amount) = tail
-            .strip_suffix(" damage to that object")
-            .or_else(|| tail.strip_suffix(" damage to that object."))
-        && !filter.starts_with("player")
-        && !filter.starts_with("opponent")
-        && !filter.starts_with("tagged ")
-    {
-        return format!("{} {amount} damage to each {filter}", crate::compiled_text::render_effects::deal_lead());
-    }
-    if let Some((cost, effect)) = normalized.split_once_lit(": ")
-        && let Some(rest) = effect.strip_prefix("For each ")
-        && let Some((filter, tail)) = rest.split_once_lit(", Deal ")
-        && let Some(amount) = tail
-            .strip_suffix(" damage to that object")
-            .or_else(|| tail.strip_suffix(" damage to that object."))
-        && !filter.starts_with("player")
-        && !filter.starts_with("opponent")
-        && !filter.starts_with("tagged ")
-    {
-        return format!("{cost}: Deal {amount} damage to each {filter}");
-    }
-    if let Some(tail) =
-        normalized.strip_prefix("For each player, that player discards their hand. you draw ")
-    {
-        return format!("Each player discards their hand, then draws {tail}");
-    }
-    if let Some(tail) = normalized.strip_prefix(
-        "For each player, that player discards their hand. For each player, that player draws ",
-    ) {
-        return format!("Each player discards their hand, then draws {tail}");
-    }
     if normalized
         == "For each player, that player draws a card. For each player, that player discards a card"
         || normalized
             == "For each player, that player draws a card. For each player, that player discards a card."
     {
         return "Each player draws a card, then discards a card".to_string();
-    }
-    if let Some(tail) = normalized.strip_prefix("You discard your hand. you draw ") {
-        let draw_tail = tail.trim_end_matches('.');
-        return format!("Discard your hand, then draw {draw_tail}");
-    }
-    if let Some(tail) = normalized.strip_prefix("Each player discards their hand. Create ")
-        && let Some(token_clause) = tail
-            .strip_suffix(" under that player's control")
-            .or_else(|| tail.strip_suffix(" under that player's control."))
-    {
-        let normalized_clause = if token_clause.ends_with(" token") {
-            format!("{} tokens", token_clause.trim_end_matches(" token"))
-        } else {
-            token_clause.to_string()
-        };
-        return format!("Each player discards their hand, then creates {normalized_clause}");
-    }
-    if let Some(tail) = normalized.strip_prefix(
-        "For each player, Put a card from that player's hand on the bottom of that player's library. that player shuffles that player's graveyard into that player's library. For each player, that player draws ",
-    ) {
-        return format!("Each player shuffles their hand and graveyard into their library, then draws {tail}");
-    }
-    if let Some(tail) = normalized.strip_prefix(
-        "For each player, Put a card from that player's hand on the bottom of that player's library. that player shuffles their graveyard into their library. For each player, that player draws ",
-    ) {
-        return format!("Each player shuffles their hand and graveyard into their library, then draws {tail}");
-    }
-    if let Some(rest) = normalized.strip_prefix("For each player, that player sacrifices ")
-        && let Some((lands, damage_tail)) =
-            rest.split_once_lit(" lands that player controls. For each creature, Deal ")
-        && let Some(amount) = damage_tail
-            .strip_suffix(" damage to that object")
-            .or_else(|| damage_tail.strip_suffix(" damage to that object."))
-    {
-        return format!(
-            "Each player sacrifices {lands} lands of their choice. Deal {amount} damage to each creature"
-        );
-    }
-    if let Some(rest) = normalized.strip_prefix("For each white or blue creature, Deal ")
-        && let Some(amount) = rest
-            .strip_suffix(" damage to that object")
-            .or_else(|| rest.strip_suffix(" damage to that object."))
-    {
-        return format!("{} {amount} damage to each white and/or blue creature", crate::compiled_text::render_effects::deal_lead());
-    }
-    if let Some(rest) = normalized.strip_prefix("For each opponent's creature, Deal ")
-        && let Some((amount, tail)) = rest.split_once_lit(" damage to that object. ")
-        && (tail.eq_ignore_ascii_case("an opponent's creature can't block until end of turn")
-            || tail.eq_ignore_ascii_case("an opponent's creature cant block until end of turn")
-            || tail.eq_ignore_ascii_case("an opponent's creature can't block this turn")
-            || tail.eq_ignore_ascii_case("an opponent's creature cant block this turn"))
-    {
-        return format!(
-            "{} {amount} damage to each creature your opponents control. Creatures your opponents control can't block this turn", crate::compiled_text::render_effects::deal_lead()
-        );
-    }
-    if let Some(rest) = normalized.strip_prefix("For each opponent's creature, Deal ")
-        && let Some(amount) = rest.strip_suffix(" damage to that object")
-    {
-        return format!("{} {amount} damage to each creature your opponents control", crate::compiled_text::render_effects::deal_lead());
-    }
-    if let Some(rest) = normalized.strip_prefix("For each opponent's creature, Deal ")
-        && let Some(amount) = rest
-            .strip_suffix(" damage to each opponent.")
-            .or_else(|| rest.strip_suffix(" damage to each opponent"))
-    {
-        return format!("{} {amount} damage to each creature your opponents control", crate::compiled_text::render_effects::deal_lead());
-    }
-    if let Some(rest) = normalized.strip_prefix("For each creature or planeswalker, Deal ")
-        && let Some(amount) = rest.strip_suffix(" damage to that object")
-    {
-        return format!("{} {amount} damage to each creature and each planeswalker", crate::compiled_text::render_effects::deal_lead());
     }
     if lower_normalized == "an opponent's creature can't block until end of turn"
         || lower_normalized == "an opponent's creature cant block until end of turn"
@@ -2774,19 +1822,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
         || lower_normalized == "target players creature gets -2/-2 until end of turn"
     {
         return "Creatures target player controls get -2/-2 until end of turn".to_string();
-    }
-    if let Some((first, second)) = normalized.split_once_lit(". ")
-        && first.starts_with("Deal ")
-        && (second.eq_ignore_ascii_case("creature can't block until end of turn")
-            || second.eq_ignore_ascii_case("creature cant block until end of turn")
-            || second.eq_ignore_ascii_case("permanent can't block until end of turn")
-            || second.eq_ignore_ascii_case("permanent cant block until end of turn"))
-        && let Some(rest) = first.strip_prefix("Deal ")
-        && let Some((amount, targets)) = rest.split_once_lit(" damage to ")
-    {
-        return format!(
-            "{} {amount} damage to each of {targets}. Those creatures can't block this turn", crate::compiled_text::render_effects::deal_lead()
-        );
     }
     if lower_normalized == "opponent's creatures get -1/-0"
         || lower_normalized == "opponent's creatures get -1/-0."
@@ -2867,12 +1902,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     {
         return "Add one mana of any color in your commander's color identity".to_string();
     }
-    if let Some((cost, tail)) = split_once_ascii_ci(&normalized, ": ")
-        && (tail.eq_ignore_ascii_case("Add 1 mana of commander's color identity")
-            || tail.eq_ignore_ascii_case("Add 1 mana of commander's color identity."))
-    {
-        return format!("{cost}: Add one mana of any color in your commander's color identity");
-    }
     if lower_normalized == "return this permanent from graveyard to the battlefield tapped"
         || lower_normalized == "return this permanent from graveyard to the battlefield tapped."
         || lower_normalized == "return this creature from graveyard to the battlefield tapped"
@@ -2881,27 +1910,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
         || lower_normalized == "return this source from graveyard to the battlefield tapped."
     {
         return "Return this card from your graveyard to the battlefield tapped".to_string();
-    }
-    if let Some((cost, tail)) = split_once_ascii_ci(&normalized, ": ")
-        && (tail
-            .eq_ignore_ascii_case("Return this permanent from graveyard to the battlefield tapped")
-            || tail.eq_ignore_ascii_case(
-                "Return this permanent from graveyard to the battlefield tapped.",
-            )
-            || tail.eq_ignore_ascii_case(
-                "Return this creature from graveyard to the battlefield tapped",
-            )
-            || tail.eq_ignore_ascii_case(
-                "Return this creature from graveyard to the battlefield tapped.",
-            )
-            || tail.eq_ignore_ascii_case(
-                "Return this source from graveyard to the battlefield tapped",
-            )
-            || tail.eq_ignore_ascii_case(
-                "Return this source from graveyard to the battlefield tapped.",
-            ))
-    {
-        return format!("{cost}: Return this card from your graveyard to the battlefield tapped");
     }
     if lower_normalized == "target player sacrifices target player's creature" {
         return "Target player sacrifices a creature of their choice".to_string();
@@ -2939,61 +1947,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
             trailing_clause
         );
     }
-    if let Some((draw_count, gain_tail)) = normalized
-        .strip_prefix("Draw ")
-        .and_then(|rest| rest.split_once_lit(" card. you gain "))
-        && let Some(life_amount) = gain_tail.strip_suffix(" life")
-    {
-        return format!("You draw {draw_count} card and gain {life_amount} life");
-    }
-    if let Some((draw_count, gain_tail)) = normalized
-        .strip_prefix("Draw ")
-        .and_then(|rest| rest.split_once_lit(" cards. you gain "))
-        && let Some(life_amount) = gain_tail.strip_suffix(" life")
-    {
-        return format!("You draw {draw_count} cards and gain {life_amount} life");
-    }
-    if let Some((prefix, tail)) =
-        normalized.split_once_lit(", its controller draws a card. its controller loses ")
-        && let Some((life_amount, rest)) = tail.split_once_lit(" life. Draw a card. you lose ")
-        && let Some(rest_amount) = rest
-            .strip_suffix(" life")
-            .or_else(|| rest.strip_suffix(" life."))
-        && life_amount.trim() == rest_amount.trim()
-    {
-        return format!(
-            "{prefix}, you and its controller each draw a card and lose {} life",
-            life_amount.trim()
-        );
-    }
-    if let Some((prefix, tail)) =
-        normalized.split_once_lit(", you draw a card. the attacking player draws a card. you lose ")
-        && let Some((life_amount, rest)) = tail.split_once_lit(" life. the attacking player loses ")
-        && let Some(rest_amount) = rest
-            .strip_suffix(" life")
-            .or_else(|| rest.strip_suffix(" life."))
-        && life_amount.trim() == rest_amount.trim()
-    {
-        return format!(
-            "{prefix}, you and the attacking player each draw a card and lose {} life",
-            life_amount.trim()
-        );
-    }
-    if let Some(rest) = normalized.strip_prefix("Target player sacrifices target player's ")
-        && let Some((first_kind, tail)) =
-            rest.split_once_lit(". target player sacrifices target player's ")
-        && let Some((second_kind, damage_tail)) = tail.split_once_lit(". Deal ")
-        && let Some(amount) = damage_tail
-            .strip_suffix(" damage to target player")
-            .or_else(|| damage_tail.strip_suffix(" damage to target player."))
-    {
-        return format!(
-            "Target player sacrifices {} and {} of their choice. Deal {} damage to that player",
-            first_kind.trim(),
-            second_kind.trim(),
-            amount.trim()
-        );
-    }
     if lower_normalized == "target player sacrifices target player's attacking or blocking creature"
         || lower_normalized
             == "target player sacrifices target player's attacking/blocking creature"
@@ -3024,14 +1977,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
         "this creature is put into your graveyard from the battlefield: at the beginning of the next end step, you lose 1 life. return this creature to its owner's hand",
     ) {
         return "When this creature is put into your graveyard from the battlefield, at the beginning of the next end step, you lose 1 life and return this card to your hand.".to_string();
-    }
-    if let Some(rest) = strip_prefix_ascii_ci(&normalized, "Whenever a ")
-        && let Some(subject) =
-            rest.strip_suffix(" you own dies, put it on top of its owner's library.")
-    {
-        return format!(
-            "Whenever a {subject} is put into your graveyard from the battlefield, put that card on top of your library."
-        );
     }
     if let Some((subject, condition)) =
         normalized.split_once_lit(" has Doesn't untap during your untap step as long as ")
@@ -3114,187 +2059,10 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     {
         return "Exile that player's graveyard".to_string();
     }
-    if let Some(rest) = normalized.strip_prefix("Exile all card in target opponent's graveyard. ") {
-        return format!("Exile target opponent's graveyard. {rest}");
-    }
-    if let Some(rest) = normalized.strip_prefix("Exile all card in target opponent's graveyards. ")
-    {
-        return format!("Exile target opponent's graveyard. {rest}");
-    }
-    if let Some(rest) = normalized.strip_prefix("Exile all card from target opponent's graveyard. ")
-    {
-        return format!("Exile target opponent's graveyard. {rest}");
-    }
-    if let Some(rest) =
-        normalized.strip_prefix("Exile all cards from target opponent's graveyard. ")
-    {
-        return format!("Exile target opponent's graveyard. {rest}");
-    }
-    if let Some(rest) =
-        normalized.strip_prefix("Exile all card from target opponent's graveyards. ")
-    {
-        return format!("Exile target opponent's graveyard. {rest}");
-    }
-    if let Some(rest) =
-        normalized.strip_prefix("Exile all cards from target opponent's graveyards. ")
-    {
-        return format!("Exile target opponent's graveyard. {rest}");
-    }
-    if let Some(rest) = normalized.strip_prefix("Exile all card in target player's graveyard. ") {
-        return format!("Exile target player's graveyard. {rest}");
-    }
-    if let Some(rest) = normalized.strip_prefix("Exile all card in target player's graveyards. ") {
-        return format!("Exile target player's graveyard. {rest}");
-    }
-    if let Some(rest) = normalized.strip_prefix("Exile all card from target player's graveyard. ") {
-        return format!("Exile target player's graveyard. {rest}");
-    }
-    if let Some(rest) = normalized.strip_prefix("Exile all cards from target player's graveyard. ")
-    {
-        return format!("Exile target player's graveyard. {rest}");
-    }
-    if let Some(rest) = normalized.strip_prefix("Exile all card from target player's graveyards. ")
-    {
-        return format!("Exile target player's graveyard. {rest}");
-    }
-    if let Some(rest) = normalized.strip_prefix("Exile all cards from target player's graveyards. ")
-    {
-        return format!("Exile target player's graveyard. {rest}");
-    }
-    if let Some(rest) = normalized.strip_prefix("Exile all card in that player's graveyard. ") {
-        return format!("Exile that player's graveyard. {rest}");
-    }
-    if let Some(rest) = normalized.strip_prefix("Exile all card in that player's graveyards. ") {
-        return format!("Exile that player's graveyard. {rest}");
-    }
-    if let Some(rest) = normalized.strip_prefix("Exile all card from that player's graveyard. ") {
-        return format!("Exile that player's graveyard. {rest}");
-    }
-    if let Some(rest) = normalized.strip_prefix("Exile all cards from that player's graveyard. ") {
-        return format!("Exile that player's graveyard. {rest}");
-    }
-    if let Some(rest) = normalized.strip_prefix("Exile all cards in that player's graveyard. ") {
-        return format!("Exile that player's graveyard. {rest}");
-    }
-    if let Some(rest) = normalized.strip_prefix("Exile all card from that player's graveyards. ") {
-        return format!("Exile that player's graveyard. {rest}");
-    }
-    if let Some(rest) = normalized.strip_prefix("Exile all cards from that player's graveyards. ") {
-        return format!("Exile that player's graveyard. {rest}");
-    }
-    if let Some(rest) = normalized.strip_prefix("Token creatures get ") {
-        return format!("Creature tokens get {rest}");
-    }
-    if let Some(rest) = normalized.strip_prefix(
-        "When this creature enters, target opponent chooses exactly 1 target player's creature in the battlefield. Destroy it",
-    ) {
-        return format!("When this creature enters, target opponent chooses a creature they control. Destroy that creature{rest}");
-    }
     if normalized
         == "Whenever this creature blocks creature, permanent can't untap until your next turn"
     {
         return "Whenever this creature blocks a creature, that creature doesn't untap during its controller's next untap step".to_string();
-    }
-    if let Some(kind) = strip_prefix_ascii_ci(&normalized, "you may put ").and_then(|rest| {
-        rest.strip_suffix(" card in your hand onto the battlefield")
-            .or_else(|| rest.strip_suffix(" card in your hand onto the battlefield."))
-    }) {
-        let kind = kind.trim();
-        let noun = if kind.is_empty() {
-            "card".to_string()
-        } else {
-            format!("{kind} card")
-        };
-        let rendered_noun =
-            if kind.starts_with("target ") || kind.starts_with("a ") || kind.starts_with("an ") {
-                noun
-            } else {
-                with_indefinite_article(&noun)
-            };
-        return format!("You may put {rendered_noun} from your hand onto the battlefield");
-    }
-    if let Some(kind) = strip_prefix_ascii_ci(&normalized, "you may put ").and_then(|rest| {
-        rest.strip_suffix(" in your hand onto the battlefield")
-            .or_else(|| rest.strip_suffix(" in your hand onto the battlefield."))
-    }) {
-        let kind = kind.trim();
-        let rendered_kind =
-            if kind.starts_with("target ") || kind.starts_with("a ") || kind.starts_with("an ") {
-                kind.to_string()
-            } else {
-                with_indefinite_article(kind)
-            };
-        return format!("You may put {rendered_kind} from your hand onto the battlefield");
-    }
-    if let Some((cost, rest)) = split_once_ascii_ci(&normalized, ": ")
-        && let Some(kind) = strip_prefix_ascii_ci(rest.trim(), "you may put ").and_then(|tail| {
-            tail.strip_suffix(" card in your hand onto the battlefield")
-                .or_else(|| tail.strip_suffix(" card in your hand onto the battlefield."))
-        })
-    {
-        let kind = kind.trim();
-        let noun = if kind.is_empty() {
-            "card".to_string()
-        } else {
-            format!("{kind} card")
-        };
-        let rendered_noun =
-            if kind.starts_with("target ") || kind.starts_with("a ") || kind.starts_with("an ") {
-                noun
-            } else {
-                with_indefinite_article(&noun)
-            };
-        return format!("{cost}: You may put {rendered_noun} from your hand onto the battlefield");
-    }
-    if let Some((cost, rest)) = split_once_ascii_ci(&normalized, ": ")
-        && let Some(kind) = strip_prefix_ascii_ci(rest.trim(), "you may put ").and_then(|tail| {
-            tail.strip_suffix(" in your hand onto the battlefield")
-                .or_else(|| tail.strip_suffix(" in your hand onto the battlefield."))
-        })
-    {
-        let kind = kind.trim();
-        let rendered_kind =
-            if kind.starts_with("target ") || kind.starts_with("a ") || kind.starts_with("an ") {
-                kind.to_string()
-            } else {
-                with_indefinite_article(kind)
-            };
-        return format!("{cost}: You may put {rendered_kind} from your hand onto the battlefield");
-    }
-    if let Some(rest) = normalized
-        .strip_prefix("you may Put target planeswalker card in your hand onto the battlefield")
-    {
-        return format!(
-            "You may put a planeswalker card from your hand onto the battlefield{rest}"
-        );
-    }
-    if normalized.starts_with(
-        "When this creature enters, for each another creature you control, Put a +1/+1 counter on that object",
-    ) || normalized.starts_with(
-        "When this creature enters, for each another creature you control, Put 1 +1/+1 counter on that object",
-    ) {
-        return "When this creature enters, put a +1/+1 counter on each other creature you control"
-            .to_string();
-    }
-    if normalized.starts_with(
-        "When this permanent enters, for each another creature you control, Put a +1/+1 counter on that object",
-    ) || normalized.starts_with(
-        "When this permanent enters, for each another creature you control, Put 1 +1/+1 counter on that object",
-    ) {
-        return "When this permanent enters, for each other creature you control, Put a +1/+1 counter on that object."
-            .to_string();
-    }
-    if normalized.starts_with("For each player, that player loses 1 life for each ") {
-        let rest = normalized
-            .trim_start_matches("For each player, that player loses 1 life for each ")
-            .to_string();
-        return format!("Each player loses 1 life for each {rest}");
-    }
-    if normalized.starts_with("For each player, that player gains 1 life for each ") {
-        let rest = normalized
-            .trim_start_matches("For each player, that player gains 1 life for each ")
-            .to_string();
-        return format!("Each player gains 1 life for each {rest}");
     }
     if let Some((prefix, tail)) =
         split_once_ascii_ci(&normalized, ", for each player, that player ")
@@ -3321,29 +2089,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     {
         return format!("Each player {rest}");
     }
-    if let Some(rest) = normalized.strip_prefix("for each player, that player ")
-        && !rest.trim().is_empty()
-    {
-        return format!("each player {rest}");
-    }
-    if let Some(rest) = normalized.strip_prefix("For each opponent, that player ")
-        && !rest.trim().is_empty()
-    {
-        return format!("Each opponent {rest}");
-    }
-    if let Some(rest) = normalized.strip_prefix("for each opponent, that player ")
-        && !rest.trim().is_empty()
-    {
-        return format!("each opponent {rest}");
-    }
-    if let Some(rest) = normalized.strip_prefix("For each ")
-        && let Some((subject, tail)) = rest.split_once_lit(", Put ")
-        && let Some(counter_clause) = tail
-            .strip_suffix(" counter on that object")
-            .or_else(|| tail.strip_suffix(" counter on that object."))
-    {
-        return format!("Put {counter_clause} counter on each {subject}");
-    }
     if matches!(
         normalized.as_str(),
         "attacking creature can't untap until your next turn"
@@ -3352,50 +2097,12 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
         return "Each attacking creature doesn't untap during its controller's next untap step"
             .to_string();
     }
-    if let Some(rest) =
-        normalized.strip_prefix("Prevent all combat damage that would be dealt this turn. ")
-        && matches!(
-            rest,
-            "attacking creature can't untap until your next turn."
-                | "attacking creature cant untap until your next turn."
-                | "attacking creature can't untap until your next turn"
-                | "attacking creature cant untap until your next turn"
-        )
-    {
-        return "Prevent all combat damage that would be dealt this turn. Each attacking creature doesn't untap during its controller's next untap step".to_string();
-    }
     if normalized == "An opponent's creature enter tapped."
         || normalized == "An opponent's creature enter tapped"
         || normalized == "An opponent's creature enters tapped."
         || normalized == "An opponent's creature enters tapped"
     {
         return "Creatures your opponents control enter tapped".to_string();
-    }
-    if let Some(subject) = normalized.strip_suffix(" have flashback as long as it's your turn") {
-        return format!(
-            "During your turn, {} have flashback. Its flashback cost is equal to its mana cost",
-            subject.trim()
-        );
-    }
-    if let Some(subject) = normalized.strip_suffix(" has flashback as long as it's your turn") {
-        return format!(
-            "During your turn, {} has flashback. Its flashback cost is equal to its mana cost",
-            subject.trim()
-        );
-    }
-    if let Some((subject, tail)) = normalized.split_once_lit(" has \"If damage would be dealt to ")
-        && let Some((damage_target, effect_text)) = tail.split_once_lit(", ")
-        && let Some(effect_text) = effect_text.strip_suffix("\" as long as you're the monarch")
-    {
-        let damage_target = if damage_target == "this" {
-            subject.trim()
-        } else {
-            damage_target.trim()
-        };
-        return format!(
-            "If damage would be dealt to {damage_target} while you're the monarch, {}",
-            effect_text.trim()
-        );
     }
     if let Some((subject, tail)) = normalized.split_once_lit(" has \"If damage would be dealt to ")
         && let Some((damage_target, effect_text)) = tail.split_once_lit(", ")
@@ -3420,60 +2127,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
             prefix.trim_end_matches('.').trim()
         );
     }
-    if let Some((types, tail)) = normalized.split_once_lit(" creatures get ")
-        && types.contains_lit(" or ")
-        && looks_like_creature_type_list_subject(types)
-    {
-        let type_items = types
-            .split(" or ")
-            .map(str::trim)
-            .filter(|item| {
-                item.chars()
-                    .next()
-                    .is_some_and(|ch| ch.is_ascii_uppercase())
-            })
-            .collect::<Vec<_>>();
-        if type_items.len() >= 2 {
-            let listed = join_with_and(
-                &type_items
-                    .iter()
-                    .map(|item| with_indefinite_article(item))
-                    .collect::<Vec<_>>(),
-            );
-            return format!(
-                "Each creature that's {} gets {}",
-                listed,
-                tail.trim_end_matches('.').trim()
-            );
-        }
-    }
-    if let Some((types, tail)) = normalized.split_once_lit(" creatures have ")
-        && types.contains_lit(" or ")
-        && looks_like_creature_type_list_subject(types)
-    {
-        let type_items = types
-            .split(" or ")
-            .map(str::trim)
-            .filter(|item| {
-                item.chars()
-                    .next()
-                    .is_some_and(|ch| ch.is_ascii_uppercase())
-            })
-            .collect::<Vec<_>>();
-        if type_items.len() >= 2 {
-            let listed = join_with_and(
-                &type_items
-                    .iter()
-                    .map(|item| with_indefinite_article(item))
-                    .collect::<Vec<_>>(),
-            );
-            return format!(
-                "Each creature that's {} has {}",
-                listed,
-                tail.trim_end_matches('.').trim()
-            );
-        }
-    }
 
     if lower == "attacks each combat if able" {
         return "This creature attacks each combat if able".to_string();
@@ -3493,52 +2146,9 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     if lower == "destroy target artifact or enchantment or creature with flying" {
         return "Destroy target artifact, enchantment, or creature with flying".to_string();
     }
-    if let Some(rest) = normalized.strip_prefix("Can't be blocked by creatures with power ") {
-        return format!("This creature can't be blocked by creatures with power {rest}");
-    }
-    if let Some(rest) = normalized.strip_prefix("Can't be blocked by more than ") {
-        if let Some(noun) = rest.strip_prefix("1 creature") {
-            return format!("This creature can't be blocked by more than one creature{noun}");
-        }
-        return format!("This creature can't be blocked by more than {rest}");
-    }
-    if let Some(rest) =
-        normalized.strip_prefix("As long as this creature is equipped, this creature gets ")
-    {
-        return format!("As long as this creature is equipped, it gets {rest}");
-    }
-    if let Some(rest) =
-        normalized.strip_prefix("As long as this creature is enchanted, this creature gets ")
-    {
-        return format!("As long as this creature is enchanted, it gets {rest}");
-    }
-    if let Some(rest) = normalized.strip_prefix("Sliver creatures get ") {
-        return format!("All Sliver creatures get {rest}");
-    }
-    if let Some(rest) = normalized.strip_prefix("Sliver creatures gain ") {
-        return format!("All Sliver creatures gain {rest}");
-    }
     if let Some(rest) = normalized.strip_prefix("Sliver creatures have ") {
         return format!(
             "All Sliver creatures have {}",
-            normalize_keyword_predicate_case(rest)
-        );
-    }
-    if let Some(rest) = normalized.strip_prefix("Creatures get ") {
-        return format!("All creatures get {rest}");
-    }
-    if let Some(rest) = normalized.strip_prefix("Creatures gain ") {
-        return format!("All creatures gain {rest}");
-    }
-    if let Some(rest) = normalized.strip_prefix("Until end of turn, creatures gain ") {
-        return format!("Until end of turn, all creatures gain {rest}");
-    }
-    if let Some(rest) = normalized.strip_prefix("creatures get ") {
-        return format!("all creatures get {rest}");
-    }
-    if let Some(rest) = normalized.strip_prefix("creatures have ") {
-        return format!(
-            "All creatures have {}",
             normalize_keyword_predicate_case(rest)
         );
     }
@@ -3566,59 +2176,8 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
         return "Whenever you cast a noncreature spell, put a +1/+1 counter on this creature"
             .to_string();
     }
-    if let Some(rest) =
-        normalized.strip_prefix("When this creature enters, If you attacked this turn, Deal ")
-        && let Some(amount) = rest.strip_suffix(" damage to any target")
-    {
-        return format!(
-            "Raid — When this creature enters, if you attacked this turn, this creature deals {amount} damage to any target"
-        );
-    }
-    if let Some(rest) = normalized.strip_prefix("{")
-        && rest.contains_lit("}, Discard a card: Target attacking creature gets ")
-        && rest.ends_with(" until end of turn")
-    {
-        return format!("Bloodrush — {{{rest}");
-    }
-    if let Some(rest) = normalized.strip_prefix("up to two target creatures get ") {
-        return format!("Up to two target creatures each get {rest}");
-    }
     if let Some(rest) = normalized.strip_prefix("Up to two target creatures get ") {
         return format!("Up to two target creatures each get {rest}");
-    }
-    if let Some(rest) = normalized.strip_prefix("one or two target creatures get ") {
-        return format!("One or two target creatures each get {rest}");
-    }
-    if let Some(rest) = normalized.strip_prefix("two target creatures get ") {
-        return format!("Two target creatures each get {rest}");
-    }
-    if let Some(rest) = normalized.strip_prefix("Two target creatures get ") {
-        return format!("Two target creatures each get {rest}");
-    }
-    if let Some(rest) =
-        normalized.strip_prefix("When this creature enters, draw a card and you lose ")
-    {
-        return format!("When this creature enters, you draw a card and you lose {rest}");
-    }
-    if let Some(rest) = normalized.strip_prefix("When this creature enters, you draw ")
-        && let Some((count, tail)) = rest.split_once_lit(". target opponent draws ")
-        && tail.trim_end_matches('.') == count
-    {
-        return format!("When this creature enters, you and target opponent each draw {count}");
-    }
-    if let Some(rest) = normalized.strip_prefix("You draw ")
-        && let Some((count, tail)) = rest.split_once_lit(". target opponent draws ")
-        && tail.trim_end_matches('.') == count
-    {
-        return format!("You and target opponent each draw {count}");
-    }
-    if let Some(rest) = normalized.strip_prefix("Search your library for basic land you own") {
-        return format!("Search your library for a basic land card{rest}");
-    }
-    if let Some(rest) =
-        normalized.strip_prefix("Search your library for up to one basic land you own")
-    {
-        return format!("Search your library for a basic land card{rest}");
     }
     if normalized == "Counter target instant spell spell" {
         return "Counter target instant spell".to_string();
@@ -3664,11 +2223,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     {
         return "Return target artifact, creature, enchantment, or planeswalker to its owner's hand".to_string();
     }
-    if let Some(rest) = normalized.strip_prefix("this creature gets ")
-        && let Some((pt, tail)) = rest.split_once_lit(" for each Equipment attached to this creature")
-    {
-        return format!("This creature gets {pt} for each Equipment attached to it{tail}");
-    }
     if normalized
         == "Whenever this creature or Whenever another Ally you control enters, creatures you control get +1/+1 until end of turn"
     {
@@ -3678,17 +2232,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
         == "whenever this creature or whenever another ally you control enters, creatures you control get +1/+1 until end of turn"
     {
         return "Whenever this creature or another Ally you control enters, creatures you control get +1/+1 until end of turn".to_string();
-    }
-    if let Some(rest) = normalized.strip_prefix("Whenever This creature or Whenever another ") {
-        return format!("Whenever this creature or another {rest}");
-    }
-    if let Some(rest) = normalized.strip_prefix("Whenever This or Whenever another ") {
-        return format!("Whenever this or another {rest}");
-    }
-    if let Some(rest) = normalized.strip_prefix("When this creature enters or another ")
-        && rest.contains_lit(" enters")
-    {
-        return format!("Whenever this creature or another {rest}");
     }
     for article in ["a", "an"] {
         let marker = format!("When this creature enters or {article} ");
@@ -3700,67 +2243,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
                 "Whenever this creature or another {subject} you control enters,{effect_clause}"
             );
         }
-    }
-    if let Some(rest) = normalized.strip_prefix("When this enters or another ")
-        && rest.contains_lit(" enters")
-    {
-        return format!("Whenever this or another {rest}");
-    }
-    if let Some(rest) =
-        normalized.strip_prefix("When this creature leaves the battlefield or another ")
-        && rest.contains_lit(" leaves the battlefield")
-    {
-        return format!("Whenever this creature or another {rest}");
-    }
-    if let Some(rest) = normalized.strip_prefix("When this leaves the battlefield or another ")
-        && rest.contains_lit(" leaves the battlefield")
-    {
-        return format!("Whenever this or another {rest}");
-    }
-    if let Some(rest) = normalized.strip_prefix("When this creature enters or a ")
-        && let Some((subject, effect_clause)) = rest.split_once_lit(
-            " you control other than this is put into a graveyard from the battlefield,",
-        )
-    {
-        return format!(
-            "When this creature enters and whenever another {subject} you control is put into a graveyard from the battlefield,{effect_clause}"
-        );
-    }
-    if let Some((left, right)) = normalized.split_once_lit(" or Whenever another ")
-        && left.starts_with("Whenever ")
-    {
-        return format!("{left} or another {right}");
-    }
-    if let Some((left, right)) = normalized.split_once_lit(" or whenever another ")
-        && left.starts_with("whenever ")
-    {
-        return format!("{left} or another {right}");
-    }
-    if let Some(rest) = lower.strip_prefix("whenever this creature or whenever another ") {
-        return format!("Whenever this creature or another {rest}");
-    }
-    if let Some(rest) = lower.strip_prefix("whenever this or whenever another ") {
-        return format!("Whenever this or another {rest}");
-    }
-    if let Some(rest) = lower.strip_prefix("when this creature leaves the battlefield or another ")
-        && rest.contains_lit(" leaves the battlefield")
-    {
-        return format!("Whenever this creature or another {rest}");
-    }
-    if let Some(rest) = lower.strip_prefix("when this leaves the battlefield or another ")
-        && rest.contains_lit(" leaves the battlefield")
-    {
-        return format!("Whenever this or another {rest}");
-    }
-    if let Some(rest) = normalized
-        .strip_prefix("At the beginning of your upkeep, tap this creature unless you lose ")
-    {
-        return format!("At the beginning of your upkeep, tap this creature unless you pay {rest}");
-    }
-    if let Some(rest) =
-        lower.strip_prefix("at the beginning of your upkeep, tap this creature unless you lose ")
-    {
-        return format!("At the beginning of your upkeep, tap this creature unless you pay {rest}");
     }
     if normalized == "Whenever this creature becomes blocked, the defending player discards a card"
     {
@@ -3786,33 +2268,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
             }
         }
     }
-    if let Some(rest) = normalized.strip_prefix("Whenever you cast spell ") {
-        if let Some((kind, tail)) = rest.split_once(',') {
-            let kind = kind.trim();
-            let needs_article = !kind.is_empty()
-                && !kind.starts_with("a ")
-                && !kind.starts_with("an ")
-                && !matches!(kind, "a" | "an" | "another");
-            if needs_article {
-                return format!(
-                    "Whenever you cast {} spell,{}",
-                    with_indefinite_article(kind),
-                    tail
-                );
-            }
-            return format!("Whenever you cast {kind} spell,{tail}");
-        }
-        let kind = rest.trim();
-        if !kind.is_empty() {
-            let needs_article = !kind.starts_with("a ")
-                && !kind.starts_with("an ")
-                && !matches!(kind, "a" | "an" | "another");
-            if needs_article {
-                return format!("Whenever you cast {} spell", with_indefinite_article(kind));
-            }
-            return format!("Whenever you cast {kind} spell");
-        }
-    }
     if let Some(rest) = normalized.strip_prefix("Whenever you cast ")
         && let Some((kind, tail)) = rest.split_once_lit(" spell,")
     {
@@ -3828,22 +2283,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
                 tail
             );
         }
-    }
-    if let Some(kind) = normalized
-        .strip_prefix("Whenever you cast ")
-        .and_then(|tail| tail.strip_suffix(" spell"))
-    {
-        let kind = kind.trim();
-        if !kind.is_empty()
-            && !kind.starts_with("a ")
-            && !kind.starts_with("an ")
-            && !matches!(kind, "a" | "an" | "another")
-        {
-            return format!("Whenever you cast {} spell", with_indefinite_article(kind));
-        }
-    }
-    if let Some(rest) = normalized.strip_prefix("Whenever you cast spell with mana value ") {
-        return format!("Whenever you cast a spell with mana value {rest}");
     }
     for owner_phrase in ["you don't own", "you dont own"] {
         let marker = format!("Whenever you cast a {owner_phrase}, for each ");
@@ -3862,35 +2301,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
             }
         }
     }
-    if let Some(rest) = normalized.strip_prefix("Whenever one or more ")
-        && let Some(tail) = rest.strip_suffix(
-            " deal combat damage to a player: Exile card in that player's library. If that doesn't happen, create a Treasure token.",
-        )
-    {
-        return format!(
-            "Whenever one or more {tail} deal combat damage to a player, exile the top card of that player's library. If you don't, create a Treasure token."
-        );
-    }
-    if let Some((prefix, rest)) = normalized.split_once_lit(" have the first ")
-        && let Some((kind, tail)) = rest.split_once_lit(" spell you cast each turn costs ")
-        && let Some(amount) = tail.strip_suffix(" less to cast")
-        && let Ok(amount) = amount.trim().parse::<u32>()
-    {
-        return format!(
-            "{prefix} have \"The first {} spell you cast each turn costs {{{amount}}} less to cast.\"",
-            capitalize_first(kind.trim())
-        );
-    }
-    if let Some((prefix, rest)) = normalized.split_once_lit(" has the first ")
-        && let Some((kind, tail)) = rest.split_once_lit(" spell you cast each turn costs ")
-        && let Some(amount) = tail.strip_suffix(" less to cast")
-        && let Ok(amount) = amount.trim().parse::<u32>()
-    {
-        return format!(
-            "{prefix} has \"The first {} spell you cast each turn costs {{{amount}}} less to cast.\"",
-            capitalize_first(kind.trim())
-        );
-    }
     if normalized == "When this creature enters, you sacrifice a creature" {
         return "When this creature enters, sacrifice a creature".to_string();
     }
@@ -3902,38 +2312,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     }
     if normalized == "Trample, Haste" {
         return "Trample, haste".to_string();
-    }
-    if let Some(rest) =
-        normalized.strip_prefix("Whenever you cast an instant or sorcery spell, deal ")
-    {
-        return format!(
-            "Whenever you cast an instant or sorcery spell, this creature deals {rest}"
-        );
-    }
-    if let Some(rest) = lower.strip_prefix("whenever you cast an instant or sorcery spell, deal ") {
-        return format!(
-            "Whenever you cast an instant or sorcery spell, this creature deals {rest}"
-        );
-    }
-    if let Some(rest) = normalized.strip_prefix("Whenever you cast a noncreature spell, it deals ")
-    {
-        return format!("Whenever you cast a noncreature spell, this creature deals {rest}");
-    }
-    if let Some(rest) = lower.strip_prefix("whenever you cast a noncreature spell, deal ") {
-        return format!("Whenever you cast a noncreature spell, this creature deals {rest}");
-    }
-    if let Some(rest) = lower.strip_prefix("whenever a land you control enters, deal ") {
-        return format!("Whenever a land you control enters, this creature deals {rest}");
-    }
-    if let Some(rest) = normalized.strip_prefix("{T}: Deal ") {
-        return format!("{{T}}: This creature deals {rest}");
-    }
-    if let Some(rest) = normalized
-        .strip_prefix("Search your library for a card, put it on top of library, then shuffle. ")
-    {
-        return format!(
-            "Search your library for a card, then shuffle and put that card on top. {rest}"
-        );
     }
     if normalized == "target creature gains Deathtouch and gains Indestructible until end of turn" {
         return "Target creature gains deathtouch and indestructible until end of turn".to_string();
@@ -3947,53 +2325,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     if normalized == "This creature enters with 2 +1/+1 counters" {
         return "This creature enters with two +1/+1 counters on it".to_string();
     }
-    if let Some(amount) = normalized
-        .strip_prefix("At the beginning of your upkeep, it deals ")
-        .and_then(|rest| rest.strip_suffix(" damage to you"))
-    {
-        return format!(
-            "At the beginning of your upkeep, this creature deals {amount} damage to you"
-        );
-    }
-    if let Some(rest) = normalized.strip_prefix("Search your library for a ")
-        && let Some((tribe, tail)) = rest.split_once_lit(" with mana value ")
-        && let Some(value) = tail.strip_suffix(" card, put it onto the battlefield, then shuffle")
-    {
-        return format!(
-            "Search your library for a {tribe} permanent card with mana value {value}, put it onto the battlefield, then shuffle"
-        );
-    }
-    if let Some((cost, rest)) = normalized.split_once_lit(": Search your library for a ")
-        && let Some((tribe, tail)) = rest.split_once_lit(" with mana value ")
-        && let Some(value) = tail.strip_suffix(" card, put it onto the battlefield, then shuffle")
-    {
-        return format!(
-            "{cost}: Search your library for a {tribe} permanent card with mana value {value}, put it onto the battlefield, then shuffle"
-        );
-    }
-    if let Some((left, right)) = split_once_ascii_ci(&normalized, ". ")
-        && let Some(draw_tail) = strip_prefix_ascii_ci(left.trim(), "target player draws ")
-        && let Some(loss_tail) = strip_prefix_ascii_ci(right.trim(), "target player loses ")
-        && loss_tail
-            .trim_end_matches('.')
-            .to_ascii_lowercase()
-            .ends_with(" life")
-    {
-        let draw_tail = draw_tail.trim();
-        let draw_tail = draw_tail
-            .strip_suffix(" cards")
-            .map(|count| format!("{} cards", render_small_number_or_raw(count.trim())))
-            .unwrap_or_else(|| draw_tail.to_string());
-        return format!(
-            "Target player draws {draw_tail} and loses {}",
-            loss_tail.trim().trim_end_matches('.')
-        );
-    }
-    if let Some((left, right)) = normalized.split_once_lit(" and target player loses ")
-        && left.starts_with("target player draws ")
-    {
-        return format!("{left} and loses {right}");
-    }
     if let Some((first, second)) = split_once_ascii_ci(&normalized, ". ")
         && let Some(first_buff) = strip_prefix_ascii_ci(first.trim(), "target creature gets ")
             .and_then(|rest| rest.strip_suffix(" until end of turn"))
@@ -4004,10 +2335,7 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
         .or_else(|| {
             strip_prefix_ascii_ci(second.trim(), "other creatures with the same name as it get ")
         })
-        .and_then(|rest| {
-            rest.strip_suffix(" until end of turn")
-                .or_else(|| rest.strip_suffix(" until end of turn."))
-        })
+        .and_then(|rest| rest.strip_suffix(" until end of turn."))
         && first_buff.eq_ignore_ascii_case(second_buff)
     {
         return format!(
@@ -4025,13 +2353,7 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
         if let Some((second, tail)) = split_once_ascii_ci(rest, ". ")
             && second.trim().eq_ignore_ascii_case(&expected_second)
         {
-            let reference = if target_desc.eq_ignore_ascii_case("creature")
-                || target_desc.to_ascii_lowercase().ends_with(" creature")
-            {
-                "that creature"
-            } else {
-                "that object"
-            };
+            let reference = "that object";
             let merged = format!(
                 "Exile target {target_desc} and all other {other_desc} its controller controls with the same name as {reference}"
             );
@@ -4041,13 +2363,7 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
             );
         }
         if rest.trim().eq_ignore_ascii_case(&expected_second) {
-            let reference = if target_desc.eq_ignore_ascii_case("creature")
-                || target_desc.to_ascii_lowercase().ends_with(" creature")
-            {
-                "that creature"
-            } else {
-                "that object"
-            };
+            let reference = "that object";
             return format!(
                 "Exile target {target_desc} and all other {other_desc} its controller controls with the same name as {reference}"
             );
@@ -4057,102 +2373,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
         normalized.strip_prefix("Destroy target black or red attacking or blocking creature")
     {
         return format!("Destroy target black or red creature that's attacking or blocking{rest}");
-    }
-    if let Some((left, right)) = normalized.split_once_lit(". ")
-        && let Some(target_desc) = left.strip_prefix("Destroy target ")
-        && let Some(other_desc) = right.strip_prefix("Destroy all other ")
-        && let Some((shares_desc, tail)) =
-            other_desc.split_once_lit(" that shares a color with that object")
-        && shares_desc.eq_ignore_ascii_case(target_desc)
-    {
-        return format!(
-            "Destroy target {target_desc} and each other {shares_desc} that shares a color with it{tail}"
-        );
-    }
-    if let Some(tail) = normalized.strip_prefix("you draw ")
-        && let Some(count) = tail.strip_suffix(" cards")
-    {
-        return format!("Draw {} cards", render_small_number_or_raw(count));
-    }
-    if let Some(tail) = normalized
-        .strip_prefix("Counter target spell, then its controller mills ")
-        .and_then(|rest| rest.strip_suffix(" cards"))
-    {
-        return format!(
-            "Counter target spell. Its controller mills {} cards",
-            render_small_number_or_raw(tail)
-        );
-    }
-    if let Some(tail) = normalized
-        .strip_prefix("Counter target spell, then its controller mills ")
-        .and_then(|rest| rest.strip_suffix(" card"))
-    {
-        return format!(
-            "Counter target spell. Its controller mills {} card",
-            render_small_number_or_raw(tail)
-        );
-    }
-    if let Some(rest) = normalized.strip_prefix("target creature you control gets ")
-        && let Some((pt, tail)) =
-            rest.split_once_lit(" until end of turn, then it fights target creature you don't control")
-    {
-        return format!(
-            "Target creature you control gets {pt} until end of turn. It fights target creature you don't control{tail}"
-        );
-    }
-    if let Some(rest) = normalized.strip_prefix("Target creature you control gets ")
-        && let Some((pt, tail)) =
-            rest.split_once_lit(" until end of turn, then it fights target creature you don't control")
-    {
-        return format!(
-            "Target creature you control gets {pt} until end of turn. It fights target creature you don't control{tail}"
-        );
-    }
-    if let Some(rest) = normalized
-        .strip_prefix("this creature gets ")
-        .or_else(|| normalized.strip_prefix("This creature gets "))
-        && let Some((pt, cond)) = rest.split_once_lit(" as long as ")
-        && let Some((keyword, right_cond)) = cond.split_once_lit(" and has ")
-        && let Some((granted, repeated_cond)) = right_cond.split_once_lit(" as long as ")
-    {
-        let keyword = keyword.trim().trim_end_matches('.');
-        let repeated_cond = repeated_cond.trim().trim_end_matches('.');
-        if keyword.eq_ignore_ascii_case(repeated_cond) {
-            return format!(
-                "As long as {keyword}, this creature gets {pt} and has {}",
-                normalize_keyword_predicate_case(granted)
-            );
-        }
-    }
-    if let Some(rest) = normalized.strip_prefix("Create ")
-        && let Some((token_desc, tail)) = rest.split_once_lit(" token, tapped")
-    {
-        return format!("Create a tapped {token_desc} token{tail}");
-    }
-    if let Some(rest) = normalized.strip_prefix("Create ")
-        && let Some((token_desc, tail)) = rest.split_once_lit(" tokens, tapped")
-    {
-        return format!("Create tapped {token_desc} tokens{tail}");
-    }
-    if let Some((left, right)) = normalized.split_once_lit(". ")
-        && left.contains_lit(" deals ")
-        && right.starts_with("Deal ")
-        && right.ends_with(" damage to you")
-    {
-        return format!("{left} and {}", lowercase_first(right));
-    }
-    if let Some(rest) = normalized.strip_prefix("For each player, that player ") {
-        return format!("Each player {rest}");
-    }
-    if let Some(rest) = normalized.strip_prefix("For each opponent, that player ") {
-        return format!("Each opponent {rest}");
-    }
-    if let Some(tail) = normalized
-        .strip_prefix("Whenever this creature blocks or becomes blocked by a creature, it deals ")
-    {
-        return format!(
-            "Whenever this creature blocks or becomes blocked by a creature, this creature deals {tail}"
-        );
     }
 
     normalized = normalize_bare_counter_spell_nouns(&normalized);
@@ -4181,38 +2401,10 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
     if let Some(mapped) = normalize_trigger_colon_clause(&normalized) {
         normalized = mapped;
     }
-    if let Some((head, tail)) = normalized.split_once_lit(", ")
-        && (head.starts_with("When ")
-            || head.starts_with("Whenever ")
-            || head.starts_with("At the beginning "))
-        && !tail.is_empty()
-        && tail
-            .chars()
-            .next()
-            .is_some_and(|ch| ch.is_ascii_uppercase())
-        && should_lowercase_trigger_effect_tail(tail)
-    {
-        normalized = format!("{head}, {}", lowercase_first(tail));
-    }
-    if let Some((head, tail)) = normalized.split_once_lit(", ")
-        && head
-            .to_ascii_lowercase()
-            .starts_with("whenever a creature blocks ")
-        && tail
-            .to_ascii_lowercase()
-            .starts_with("blocking creatures get ")
-    {
-        let normalized_tail =
-            tail.to_string();
-        normalized = format!("{head}, {normalized_tail}");
-    }
     // Run these cross-sentence structural repairs after the generic sentence
     // cleanup too: several of those passes legitimately factor ForEach and
     // conditional scaffolding, producing the exact compact shapes certified
     // by these matchers only at the end of normalization.
-    if let Some(compact) = restore_draw_exile_time_counter_granted_cast_surface(&normalized) {
-        normalized = compact;
-    }
     if let Some(compact) = restore_sacrificed_power_damage_replacement_surface(&normalized) {
         normalized = compact;
     }
@@ -4287,74 +2479,6 @@ pub(crate) fn normalize_common_semantic_phrasing(line: &str) -> String {
         normalized = normalized.replace(keyword, types);
     }
     normalized
-}
-
-pub(crate) fn normalize_reveal_match_filter(filter: &str) -> String {
-    let mut normalized = filter.trim().to_string();
-    if !normalized.ends_with("card") && !normalized.ends_with("cards") {
-        normalized.push_str(" card");
-    }
-    let lower = normalized.to_ascii_lowercase();
-    if lower.starts_with("a ")
-        || lower.starts_with("an ")
-        || lower.starts_with("the ")
-        || lower.starts_with("that ")
-        || lower.starts_with("this ")
-        || lower.starts_with("those ")
-        || lower.starts_with("these ")
-    {
-        return normalized;
-    }
-    let article = if lower
-        .chars()
-        .next()
-        .is_some_and(|ch| matches!(ch, 'a' | 'e' | 'i' | 'o' | 'u'))
-    {
-        "an"
-    } else {
-        "a"
-    };
-    format!("{article} {normalized}")
-}
-
-pub(crate) fn normalize_reveal_tagged_draw_clause(line: &str) -> Option<String> {
-    for prefix in [
-        "Reveal the top card of your library and tag it as 'revealed_0'. If the tagged object 'revealed_0' matches ",
-        "you may Reveal the top card of your library and tag it as 'revealed_0'. If the tagged object 'revealed_0' matches ",
-    ] {
-        let Some(start) = line.find(prefix) else {
-            continue;
-        };
-        let rest = &line[start + prefix.len()..];
-        let (filter, suffix) = if let Some(filter) = rest.strip_prefix("")
-            && let Some(stripped) = filter.strip_suffix(", you draw a card.")
-        {
-            (stripped, ".")
-        } else if let Some(filter) = rest.strip_prefix("")
-            && let Some(stripped) = filter.strip_suffix(", you draw a card")
-        {
-            (stripped, "")
-        } else {
-            continue;
-        };
-
-        let before = &line[..start];
-        let reveal_clause = if prefix.starts_with("you may ") {
-            format!(
-                "you may reveal the top card of your library. If it's {}, draw a card{}",
-                normalize_reveal_match_filter(filter),
-                suffix
-            )
-        } else {
-            format!(
-                "Reveal the top card of your library. If it's {}, draw a card{}",
-                normalize_reveal_match_filter(filter),
-                suffix
-            )
-        };
-        return Some(format!("{before}{reveal_clause}"));
-    }
-    None
 }
 
 pub(crate) fn strip_square_bracketed_segments(text: &str) -> String {
@@ -4494,8 +2618,7 @@ fn normalize_else_branch_otherwise_surface(line: &str) -> String {
     }
     let has_antecedent = before.contains_lit(" if ")
         || before.contains_lit(" unless ")
-        || before.contains_lit(" may ")
-        || before.starts_with("if ");
+        || before.contains_lit(" may ");
     if !has_antecedent {
         return line.to_string();
     }
@@ -4523,8 +2646,7 @@ pub(crate) fn normalize_search_outside_game_reveal_surface(line: &str) -> String
     let Some(start) = line.find(PREFIX) else {
         return line.to_string();
     };
-    let sentence_start = start == 0 || line[..start].ends_with(". ");
-    if !sentence_start {
+    if start != 0 {
         return line.to_string();
     }
     let after_prefix = &line[start + PREFIX.len()..];
@@ -4583,8 +2705,7 @@ fn normalize_choose_target_player_search_scaffold(line: &str) -> String {
             let Some(idx) = normalized.find(upper).or_else(|| normalized.find(lower)) else {
                 break;
             };
-            let sentence_start =
-                idx == 0 || normalized[..idx].ends_with(". ") || normalized[..idx].ends_with(": ");
+            let sentence_start = idx == 0;
             if !sentence_start {
                 break;
             }
@@ -4614,10 +2735,9 @@ fn normalize_redundant_choose_target_opponent_scaffold(line: &str) -> String {
             let Some(idx) = normalized.find(prefix) else {
                 break;
             };
-            let sentence_start =
-                idx == 0 || normalized[..idx].ends_with(". ") || normalized[..idx].ends_with(": ");
+            let sentence_start = idx == 0;
             let rest = &normalized[idx + prefix.len()..];
-            let rest_sentence = rest.split(". ").next().unwrap_or(rest);
+            let rest_sentence = rest;
             if !sentence_start || !rest_sentence.contains_lit("target opponent") {
                 break;
             }
@@ -4654,7 +2774,7 @@ fn normalize_lose_all_then_gain_abilities(line: &str) -> String {
         None => (after, ""),
     };
     let granted = granted.trim_end();
-    if granted.is_empty() || granted.contains(" loses ") {
+    if granted.is_empty() {
         return line.to_string();
     }
     // A quoted grant that ends the list keeps its own closing period inside

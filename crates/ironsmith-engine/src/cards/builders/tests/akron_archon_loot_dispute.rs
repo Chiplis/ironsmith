@@ -259,7 +259,7 @@ fn loot_dispute_entry_takes_the_initiative_and_creates_exactly_one_treasure() {
         crate::game_loop::resolve_stack_entry(&mut game)
             .expect("Loot Dispute's ETB trigger should resolve");
     }
-    assert_eq!(game.initiative, Some(alice));
+    assert_eq!(game.initiative(), Some(alice));
     assert_eq!(token_count(&game, alice, "Treasure"), 1);
 }
 

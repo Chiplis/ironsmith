@@ -925,10 +925,7 @@ pub(super) fn sacrificed_count_noun_for_reveal_split(filter: &ObjectFilter) -> O
         bare.controller = None;
     }
     let description = bare.description();
-    let description = description
-        .strip_suffix(" on the battlefield")
-        .unwrap_or(&description);
-    Some(pluralize_noun_phrase(strip_leading_article(description)))
+    Some(pluralize_noun_phrase(strip_leading_article(&description)))
 }
 
 pub(super) fn any_number_revealed_choice_text(
@@ -954,12 +951,7 @@ pub(super) fn any_number_revealed_choice_text(
     }
 
     let description = base.description();
-    let mut card_desc = description
-        .split(" in ")
-        .next()
-        .unwrap_or(description.as_str())
-        .trim()
-        .to_string();
+    let mut card_desc = description.trim().to_string();
     card_desc = normalize_looked_card_filter_description(&base, &card_desc);
     if !card_desc.contains(" card") {
         card_desc = format!("{card_desc} card");
@@ -1067,10 +1059,7 @@ pub(super) fn describe_look_at_top_then_cast_matching_rest_bottom(
     }
 
     let mut chosen = describe_choose_filter_from_looked_cards(look_at_top, choose)?;
-    if let Some(rest) = chosen.strip_prefix("a nonland card with ") {
-        let rest = rest.strip_suffix(" card").unwrap_or(rest);
-        chosen = format!("a spell with {rest}");
-    } else if chosen.starts_with("a nonland ") && chosen.contains(" with ") {
+    if chosen.starts_with("a nonland ") && chosen.contains(" with ") {
         let suffix = chosen.split_once(" with ")?.1;
         let suffix = suffix.strip_suffix(" card").unwrap_or(suffix);
         chosen = format!("a spell with {suffix}");
@@ -1436,7 +1425,7 @@ pub(super) fn looked_set_sentence(
     } else {
         "Look at"
     };
-    let mut sentence = if count_text == "that many" || count_text.starts_with("twice ") {
+    let mut sentence = if count_text == "that many" {
         format!("{opener} {count_text} {noun} from the top of {owner} library")
     } else {
         format!("{opener} the top {count_text} {noun} of {owner} library")
@@ -1934,29 +1923,12 @@ pub(crate) fn describe_look_at_top_then_reveal_put_matching_into_hand_rest_grave
 }
 
 pub(crate) fn describe_choose_name_then_reveal_matching_hand_rest_graveyard(
-    choose_name: &crate::effects::ChooseCardNameEffect,
-    look_at_top: &crate::effects::LookAtTopCardsEffect,
-    reveal_tagged: &crate::effects::RevealTaggedEffect,
-    distribute: &crate::effects::ForEachTaggedEffect,
+    _choose_name: &crate::effects::ChooseCardNameEffect,
+    _look_at_top: &crate::effects::LookAtTopCardsEffect,
+    _reveal_tagged: &crate::effects::RevealTaggedEffect,
+    _distribute: &crate::effects::ForEachTaggedEffect,
 ) -> Option<String> {
-    if choose_name.chooser != PlayerFilter::You {
-        return None;
-    }
-    let filter =
-        for_each_moves_matching_to_hand_else_graveyard(distribute, look_at_top.tag.as_str())?;
-    if !filter_is_only_same_name_as_tag(filter, choose_name.tag.as_str()) {
-        return None;
-    }
-    let choose_text = describe_effect(&Effect::new(choose_name.clone()));
-    let choose_text = choose_text
-        .strip_prefix("You choose ")
-        .map(|selection| format!("Choose {selection}"))?;
-    let reveal_text = describe_look_at_top_then_reveal_put_matching_into_hand_rest_graveyard(
-        look_at_top,
-        reveal_tagged,
-        distribute,
-    )?;
-    Some(format!("{choose_text}. {reveal_text}"))
+    None
 }
 
 pub(crate) fn describe_look_at_top_then_reveal_put_matching_into_hand_rest_bottom(
@@ -2250,18 +2222,7 @@ pub(super) fn describe_look_at_top_choose_battlefield_rest_bottom(
         "their".to_string()
     };
     let selection = describe_looked_battlefield_selection(choose)?;
-    // "Put up to one land card" reads as Oracle's "You may put a land card"
-    // (same choice: zero or one card).
-    let (put_prefix, selection) = match selection.strip_prefix("up to one ") {
-        Some(rest)
-            if ironsmith_core::semantic_audit::semantic_audit_active()
-                && look_at_top.player == PlayerFilter::You
-                && !rest.starts_with("of ") =>
-        {
-            ("You may put", with_indefinite_article(rest))
-        }
-        _ => ("Put", selection),
-    };
+    let put_prefix = "Put";
     let control_suffix = match move_to_zone.battlefield_controller {
         crate::effects::BattlefieldController::Preserve => "",
         crate::effects::BattlefieldController::Owner => " under its owner's control",
@@ -2385,15 +2346,11 @@ pub(super) fn describe_looked_battlefield_selection(
     });
 
     let raw = filter.description();
-    let raw = raw.split(" in ").next().unwrap_or(raw.as_str()).trim();
+    let raw = raw.trim();
     let mut card_desc = normalize_looked_card_filter_description(&filter, raw);
     card_desc = normalize_battlefield_looked_card_description(&filter, &card_desc);
     if !card_desc.contains(" card") {
-        if let Some((head, tail)) = card_desc.split_once(" with ") {
-            card_desc = format!("{head} card with {tail}");
-        } else {
-            card_desc.push_str(" card");
-        }
+        card_desc.push_str(" card");
     }
 
     let plural = pluralize_noun_phrase(&card_desc);
@@ -2440,22 +2397,6 @@ pub(super) fn normalize_battlefield_looked_card_description(
     card_desc: &str,
 ) -> String {
     let mut card_desc = card_desc.to_string();
-    if (filter.card_types == [CardType::Artifact, CardType::Creature]
-        || (filter.any_of.len() == 2
-            && filter
-                .any_of
-                .iter()
-                .any(|branch| branch.card_types == [CardType::Artifact])
-            && filter
-                .any_of
-                .iter()
-                .any(|branch| branch.card_types == [CardType::Creature])))
-        && let Some(rest) = card_desc
-            .strip_prefix("artifacts or creatures")
-            .or_else(|| card_desc.strip_prefix("artifact or creature"))
-    {
-        card_desc = format!("artifact and/or creature card{rest}");
-    }
 
     if !card_desc.contains("mana value")
         && let Some(suffix) = common_looked_filter_mana_value_suffix(filter)
@@ -2686,7 +2627,7 @@ pub(super) fn toughness_life_basis_matches_power_draw(
     matches!(
         (power_spec.base(), toughness_spec.base()),
         (ChooseSpec::Tagged(tag), ChooseSpec::Source)
-            if tag.as_str() == "__it__" || tag.as_str().starts_with("sacrifice_cost_")
+            if tag.as_str() == "__it__"
     )
 }
 
@@ -2809,19 +2750,7 @@ pub(super) fn describe_target_player_lose_then_you_gain_life(
             "{label} loses {amount} life and you gain {amount} life"
         ));
     }
-    let where_x = match lose.amount.unhinted() {
-        Value::PowerOf(spec)
-            if matches!(spec.unhinted(), ChooseSpec::Tagged(_))
-                && matches!(
-                    spec.source_reference_surface(),
-                    Some(crate::target::SourceReferenceSurface::ThisPermanentType(surface))
-                        if surface.eq_ignore_ascii_case("it")
-                ) =>
-        {
-            "its power".to_string()
-        }
-        _ => describe_where_x_basis(&lose.amount)?,
-    };
+    let where_x = describe_where_x_basis(&lose.amount)?;
     Some(format!(
         "{label} loses X life and you gain X life, where X is {where_x}"
     ))
@@ -3126,7 +3055,6 @@ pub(super) fn describe_choose_filter_from_tagged_cards(
     if choose_count_is_any_number(choose) {
         let plural = match card_desc.strip_suffix(" card") {
             Some(head) => format!("{head} cards"),
-            None if card_desc.ends_with(" cards") => card_desc.clone(),
             None => return None,
         };
         return Some(format!("any number of {plural}"));
@@ -3798,8 +3726,6 @@ pub(crate) fn describe_may_search_then_put_onto_battlefield(
     };
     let pronoun = if choose.count.max == Some(1) {
         "it"
-    } else if selection.contains(" cards") {
-        "those cards"
     } else {
         "them"
     };
@@ -4405,9 +4331,6 @@ pub(super) fn describe_condition_for_searched_card(
     {
         let desc = filter.description();
         let stripped = strip_leading_article(&desc).to_ascii_lowercase();
-        if let Some(rest) = stripped.strip_prefix("permanent with mana value ") {
-            return format!("its mana value is {}", rest.trim());
-        }
         if stripped == "land" {
             return "it's a land card".to_string();
         }
@@ -4509,12 +4432,9 @@ pub(crate) fn describe_may_choose_reveal_and_move_to_hand(
         }
     };
     ensure_selection_mentions_card(&mut chosen);
-    let chosen_mentions_owner = chosen.to_ascii_lowercase().contains(" own");
     let location = match choose.filter.owner.as_ref() {
         Some(owner) if owner == actor && choose_from_outside_or_exile => {
-            if chosen_mentions_owner {
-                "from outside the game or in exile".to_string()
-            } else if actor_text == "you" {
+            if actor_text == "you" {
                 "you own from outside the game or in exile".to_string()
             } else {
                 format!(
@@ -4575,10 +4495,7 @@ pub(crate) fn describe_may_have_you_create_tokens(
     }
 
     let inner = describe_effect_list(&may.effects);
-    let Some(rest) = inner
-        .strip_prefix("You create ")
-        .or_else(|| inner.strip_prefix("Create "))
-    else {
+    let Some(rest) = inner.strip_prefix("You create ") else {
         return None;
     };
 
@@ -4640,34 +4557,9 @@ pub(crate) fn describe_may_enlist(may: &crate::effects::MayEffect) -> Option<Str
                 if matches!(spec.as_ref(), ChooseSpec::Tagged(tag) if tag.as_str() == "enlisted_creature")
         )
     {
-        let enlisted_full = choose.filter.description();
-        let enlisted_desc = strip_leading_article(&enlisted_full);
-        let enlisted = if enlisted_desc.starts_with("another ") {
-            enlisted_desc.to_string()
-        } else {
-            with_indefinite_article(&enlisted_desc)
-        };
-        return Some(format!(
-            "you may tap {enlisted}. When you do, this creature gets +X/+0 until end of turn, where X is that creature's power"
-        ));
-    }
-
-    let tag_text = describe_effect(unwrap_effect(&may.effects[0])).to_ascii_lowercase();
-    let choose_text = describe_effect(unwrap_effect(&may.effects[1])).to_ascii_lowercase();
-    let tap_text = describe_effect(unwrap_effect(&may.effects[2])).to_ascii_lowercase();
-    let pump_text = describe_effect(unwrap_effect(&may.effects[3])).to_ascii_lowercase();
-    if tag_text == "tag the triggering object as 'enlist_attacker'"
-        && choose_text.starts_with("you choose exactly 1 ")
-        && choose_text.contains(" and tags it as 'enlisted_creature'")
-        && tap_text == "tap target tagged object 'enlisted_creature'"
-        && pump_text
-            == "the tagged object 'enlist_attacker' gets +1/+0 until end of turn for each the tagged object 'enlisted_creature''s power"
-    {
-        let enlisted = choose_text
-            .trim_start_matches("you choose exactly 1 ")
-            .split(" and tags it as 'enlisted_creature'")
-            .next()
-            .unwrap_or("another nonattacking creature you control");
+        let enlisted_full = choose.filter.describe();
+        let enlisted_desc = enlisted_full.without_article();
+        let enlisted = with_indefinite_article(&enlisted_desc);
         return Some(format!(
             "you may tap {enlisted}. When you do, this creature gets +X/+0 until end of turn, where X is that creature's power"
         ));
@@ -4677,64 +4569,9 @@ pub(crate) fn describe_may_enlist(may: &crate::effects::MayEffect) -> Option<Str
 }
 
 pub(crate) fn describe_may_search_choose_for_each_with_shuffle(
-    may: &crate::effects::MayEffect,
-    shuffle: &crate::effects::ShuffleLibraryEffect,
+    _may: &crate::effects::MayEffect,
+    _shuffle: &crate::effects::ShuffleLibraryEffect,
 ) -> Option<String> {
-    let choose = may
-        .effects
-        .first()?
-        .downcast_ref::<crate::effects::ChooseObjectsEffect>()?;
-    let (choose, for_each) = if let Some(reveal) = may
-        .effects
-        .get(1)
-        .and_then(|effect| effect.downcast_ref::<crate::effects::RevealTaggedEffect>())
-    {
-        if reveal.tag != choose.tag {
-            return None;
-        }
-        let mut revealed_choose = choose.clone();
-        revealed_choose.reveal = true;
-        let for_each = may
-            .effects
-            .get(2)?
-            .downcast_ref::<crate::effects::ForEachTaggedEffect>()?;
-        (revealed_choose, for_each)
-    } else {
-        let for_each = may
-            .effects
-            .get(1)?
-            .downcast_ref::<crate::effects::ForEachTaggedEffect>()?;
-        (choose.clone(), for_each)
-    };
-
-    if may.effects.len() != if choose.reveal { 3 } else { 2 } {
-        return None;
-    }
-
-    let compact = describe_search_choose_for_each(&choose, for_each, Some(shuffle), false)?;
-    let compact = if choose_search_zones(&choose).is_some_and(|zones| zones.len() > 1) {
-        if let Some(prefix) = compact
-            .strip_suffix(", then shuffle your library")
-            .or_else(|| compact.strip_suffix(", then shuffle"))
-        {
-            format!("{prefix}. If you search your library this way, shuffle")
-        } else {
-            compact
-        }
-    } else {
-        compact
-    };
-    let actor = describe_player_filter(may.decider.as_ref().unwrap_or(&choose.chooser));
-    if let Some(rest) = compact.strip_prefix("Search ") {
-        if actor == "you" {
-            return Some(format!("You may search {}", lowercase_first(rest)));
-        }
-        return Some(format!(
-            "{} may search {}",
-            capitalize_first(&actor),
-            lowercase_first(rest)
-        ));
-    }
     None
 }
 

@@ -118,6 +118,10 @@ impl TriggerMatcher for CounterRemovedFromTrigger {
         i32::try_from(event.amount).ok()
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(if self.last { crate::triggers::TriggerLead::When } else { crate::triggers::TriggerLead::Whenever })
+    }
+
     fn display(&self) -> String {
         let exiled_source = self.filter.source && self.filter.zone == Some(crate::zone::Zone::Exile);
         let zone = if exiled_source { " while it's exiled" } else { "" };

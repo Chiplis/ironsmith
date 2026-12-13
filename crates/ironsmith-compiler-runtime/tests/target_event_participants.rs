@@ -128,7 +128,7 @@ fn pending(game: &mut GameState, dm: &mut Choices) {
     put_triggers_on_stack_with_dm(game, &mut TriggerQueue::new(), dm).unwrap();
 }
 fn resolve(game: &mut GameState, dm: &mut Choices) {
-    resolve_stack_entry_with(game, dm).unwrap();
+    resolve_stack_entry_with(game, dm).unwrap().expect_complete();
     ironsmith::game_loop::check_and_apply_sbas_with(game, &mut TriggerQueue::new(), dm).unwrap();
     pending(game, dm);
 }

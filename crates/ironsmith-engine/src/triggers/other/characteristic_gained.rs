@@ -15,6 +15,10 @@ impl TriggerMatcher for CharacteristicGainedTrigger {
             && (!self.filter.source || event.permanent == ctx.source_id)
             && self.filter.matches_snapshot(&event.snapshot, &ctx.filter_ctx, ctx.game))
     }
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         use ironsmith_core::trigger_model::GainedCharacteristic as C;
         let (article, name) = match self.characteristic {

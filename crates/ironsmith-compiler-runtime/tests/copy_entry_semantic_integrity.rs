@@ -358,7 +358,7 @@ fn chameleons_other_printed_ability_requires_real_discard_mana_and_sorcery_timin
         }
         assert_eq!(casting.stack.len(), 1);
         assert_eq!(casting.player(A).unwrap().mana_pool.total(), 0, "actual 2U payment");
-        ironsmith::game_loop::resolve_stack_entry_with(&mut casting, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut casting, &mut dm).unwrap().expect_complete();
         let permanent = casting.find_object_by_stable_id(stable).unwrap();
         assert_eq!(casting.object(permanent).unwrap().zone, Zone::Battlefield);
         assert_eq!(casting.current_name(permanent).as_deref(), Some(CHAMELEON));

@@ -59,6 +59,10 @@ impl SurveilEffect {
     }
 }
 
+crate::effect_defaults!(SurveilEffect => SurveilEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for SurveilEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(

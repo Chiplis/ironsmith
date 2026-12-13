@@ -162,7 +162,7 @@ impl DecisionMaker for Resolve {
     }
     fn decide_mana_payment(&mut self, _: &GameState, context: &ManaPaymentContext) -> ironsmith::mana_payment::ManaPaymentResponse { confirm_mana(context) }
 }
-fn resolve(game: &mut GameState, choices: &mut Resolve) { resolve_stack_entry_with(game, choices).unwrap(); }
+fn resolve(game: &mut GameState, choices: &mut Resolve) { resolve_stack_entry_with(game, choices).unwrap().expect_complete(); }
 
 #[test]
 fn indefinite_color_bodies_pay_their_actual_cost_and_survive_cleanup() {

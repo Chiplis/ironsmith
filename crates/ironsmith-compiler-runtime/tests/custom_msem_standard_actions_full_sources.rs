@@ -106,7 +106,7 @@ fn actual_anomalion_activated_permutate_removes_a_nonplus_counter_and_excludes_t
  for definition in actual("Anomalion") {for accepted in [false,true] {
   let mut game=play::game();let source=game.create_object_from_definition(&definition,A,Zone::Battlefield);let initial_source_counters=game.counter_count(source,CounterType::PlusOnePlusOne);let donor=game.create_object_from_definition(&body(1),A,Zone::Battlefield);let recipient=game.create_object_from_definition(&body(2),A,Zone::Battlefield);game.add_counters(donor,CounterType::Flying,1);
   play::give_mana(&mut game,A,ironsmith::mana::ManaSymbol::Green,3);play::give_mana(&mut game,A,ironsmith::mana::ManaSymbol::White,3);
-  let index=play::activated_at(&definition,0);let mut dm=Choices{answers:VecDeque::from(vec![accepted]),wanted:vec![donor,recipient],..Choices::default()};activate(&mut game,source,index,&mut dm);ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+  let index=play::activated_at(&definition,0);let mut dm=Choices{answers:VecDeque::from(vec![accepted]),wanted:vec![donor,recipient],..Choices::default()};activate(&mut game,source,index,&mut dm);ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
   assert_eq!(game.counter_count(donor,CounterType::Flying),u32::from(!accepted));assert_eq!(game.counter_count(donor,CounterType::PlusOnePlusOne),0);assert_eq!(game.counter_count(recipient,CounterType::PlusOnePlusOne),if accepted{2}else{0});assert_eq!(game.counter_count(source,CounterType::PlusOnePlusOne),initial_source_counters);
  }}
 }
@@ -114,7 +114,7 @@ fn actual_anomalion_activated_permutate_removes_a_nonplus_counter_and_excludes_t
 fn actual_vetas_loyalty_augur_preserves_the_viewed_card_across_all_optional_outcomes(){
  for definition in actual("Vetas of Distant Groves") {for (sacrifice,graveyard) in [(true,false),(false,false),(false,true)] {
   let mut game=play::game();let source=game.create_object_from_definition(&definition,A,Zone::Battlefield);let donor=game.create_object_from_definition(&body(1),A,Zone::Battlefield);let viewed=game.create_object_from_definition(&body(2),A,Zone::Library);let viewed_stable=game.object(viewed).unwrap().stable_id;let donor_stable=game.object(donor).unwrap().stable_id;
-  let mut dm=Choices{answers:VecDeque::from(if sacrifice{vec![true]}else{vec![false,graveyard]}),..Choices::default()};activate(&mut game,source,play::activated_at(&definition,0),&mut dm);ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+  let mut dm=Choices{answers:VecDeque::from(if sacrifice{vec![true]}else{vec![false,graveyard]}),..Choices::default()};activate(&mut game,source,play::activated_at(&definition,0),&mut dm);ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
   let viewed=game.find_object_by_stable_id(viewed_stable).unwrap();assert_eq!(game.object(viewed).unwrap().zone,if sacrifice{Zone::Hand}else if graveyard{Zone::Graveyard}else{Zone::Library});let donor=game.find_object_by_stable_id(donor_stable).unwrap();assert_eq!(game.object(donor).unwrap().zone,if sacrifice{Zone::Graveyard}else{Zone::Battlefield});assert_eq!(game.counter_count(source,CounterType::Loyalty),4,"real +1 loyalty cost still paid");
  }}
 }

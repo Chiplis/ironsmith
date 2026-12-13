@@ -132,6 +132,10 @@ mod tests {
             card: Object,
             tag: TagKey,
         }
+        crate::effect_defaults!(Nested => Native;
+            EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+        );
+
         impl crate::effects::EffectExecutor for Nested {
             fn execute(
                 &self,

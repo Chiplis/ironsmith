@@ -6,7 +6,16 @@ export class CardGlintRenderQueue {
     Object.assign(this,{paint,concurrency,maxBytes});
     this.entries=new Map(); this.pending=[]; this.running=0; this.backgroundRunning=0; this.bytes=0;
   }
-  key(face){return JSON.stringify(face);}
+  key(face){
+    // CardGlint only changes the indicator when current colors differ from
+    // the printed set. Keep every actual override, including colorless [].
+    const {colors,currentColors}=face;
+    if (Array.isArray(colors) && Array.isArray(currentColors)
+        && colors.length===currentColors.length && colors.every(color=>currentColors.includes(color))) {
+      return JSON.stringify({...face,currentColors:undefined});
+    }
+    return JSON.stringify(face);
+  }
   peek(face){return this.entries.get(this.key(face))?.result;}
   has(face){return this.entries.has(this.key(face));}
   render(face,{background=false,signal}={}){

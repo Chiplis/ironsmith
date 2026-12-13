@@ -54,6 +54,10 @@ impl ExchangeZonesEffect {
     }
 }
 
+crate::effect_defaults!(ExchangeZonesEffect => ExchangeZonesEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for ExchangeZonesEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(

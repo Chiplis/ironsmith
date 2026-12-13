@@ -162,7 +162,7 @@ mod tests {
         game.stack.push(StackEntry::new(spell_id, alice));
 
         let mut dm = ChooseBoltDm;
-        resolve_stack_entry_with(&mut game, &mut dm).expect("consultation should resolve");
+        resolve_stack_entry_with(&mut game, &mut dm).expect("consultation should resolve").expect_complete();
 
         let hand_names: Vec<_> = game
             .player(alice)

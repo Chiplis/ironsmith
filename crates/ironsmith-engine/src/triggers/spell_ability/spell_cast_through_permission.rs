@@ -33,12 +33,29 @@ impl TriggerMatcher for SpellCastThroughPermissionTrigger {
         })
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        // The sentences without a reading are passive "Whenever" forms.
+        Some(self.clause_reading().map_or(crate::triggers::TriggerLead::Whenever, |reading| reading.lead))
+    }
+
     fn display(&self) -> String {
-        if self.include_land_plays {
-            "Whenever you play a land or cast a spell this way".into()
-        } else {
-            "When you cast a spell this way".into()
+        match self.clause_reading() {
+            Some(reading) => reading.text(),
+            None => "Whenever you play a land or cast a spell this way".into(),
         }
+    }
+
+    /// "When you cast a spell this way"; the land-play disjunction has no
+    /// single verb and keeps its whole sentence.
+    fn clause_reading(&self) -> Option<crate::triggers::TriggerClauseReading> {
+        if self.include_land_plays {
+            return None;
+        }
+        let mut reading = crate::triggers::TriggerClauseReading::whenever(crate::triggers::TriggerEventKind::CastsSpell, "you", "cast")
+            .with_subject_player(crate::target::PlayerFilter::You)
+            .with_object("a spell this way");
+        reading.lead = crate::triggers::TriggerLead::When;
+        Some(reading)
     }
 }
 

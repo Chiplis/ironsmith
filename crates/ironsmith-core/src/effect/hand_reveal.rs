@@ -11,7 +11,7 @@ use crate::tag::TagKeyWalk;
 use crate::PlayerFilter;
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, TagKeyWalk, Hash)]
 pub enum HandRevealDuration {
     /// "for as long as this creature remains on the battlefield"
     #[default]
@@ -22,7 +22,7 @@ pub enum HandRevealDuration {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct PlayWithHandRevealedEffect {
     /// Whose hand is revealed, resolved once as the effect resolves.
     pub player: PlayerFilter,
@@ -55,7 +55,7 @@ impl PlayWithHandRevealedEffect {
 /// play it as a land meanwhile. The state belongs to that hand object, so it
 /// ends as soon as the card leaves the hand (CR 400.7).
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, Eq, TagKeyWalk, Hash)]
 pub struct RevealSourceInHandUntilOwnersNextTurnEffect {
     /// "and can't play it".
     pub cant_play: bool,

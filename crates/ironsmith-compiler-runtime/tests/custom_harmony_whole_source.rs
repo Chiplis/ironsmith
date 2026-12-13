@@ -46,7 +46,7 @@ fn harmonize(game:&mut GameState,program:&CardDefinition,dm:&mut dyn DecisionMak
  for effect in program.spell_effect.as_ref().unwrap().all_effects(){let outcome=execute_effect(game,effect,&mut context).unwrap();completed+=outcome.events.iter().filter(|event|event.downcast::<ironsmith::events::NamedActionEvent>().is_some_and(|action|action.label=="tune ensemble")).count();}
  completed
 }
-fn settle(game:&mut GameState){let mut queue=ironsmith::triggers::TriggerQueue::new();ironsmith::game_loop::drain_pending_trigger_events_with_dm(game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();ironsmith::game_loop::put_triggers_on_stack_with_dm(game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();while !game.stack.is_empty(){ironsmith::game_loop::resolve_stack_entry_with(game,&mut SelectFirstDecisionMaker).unwrap();}}
+fn settle(game:&mut GameState){let mut queue=ironsmith::triggers::TriggerQueue::new();ironsmith::game_loop::drain_pending_trigger_events_with_dm(game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();ironsmith::game_loop::put_triggers_on_stack_with_dm(game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();while !game.stack.is_empty(){ironsmith::game_loop::resolve_stack_entry_with(game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();}}
 #[test]
 fn actual_fiddler_harmony_queues_normally_and_checks_current_controller_and_zone(){
  for (index,donor) in actual_source("New Alores Fiddler_EAU").into_iter().enumerate(){let program=harmony_program()[index].clone();
@@ -131,13 +131,13 @@ fn actual_conductor_can_choose_distinct_occurrences_but_never_duplicate_the_only
   ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();
   ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();
   assert_eq!(game.stack.len(),1,"one selectable Harmony occurrence cannot fill both choice positions");
-  while !game.stack.is_empty(){ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();}
+  while !game.stack.is_empty(){ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();}
   game.create_object_from_definition(&donor,A,Zone::Battlefield);
   assert_eq!(harmonize(&mut game,&program,&mut choices),1);
   ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();
   ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();
   assert_eq!(game.stack.len(),2,"Conductor's own Scry and Fiddler's life program are distinct occurrences");
-  while !game.stack.is_empty(){ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();}
+  while !game.stack.is_empty(){ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();}
   assert_eq!(game.player(A).unwrap().life,22);
  }
 }

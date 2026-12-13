@@ -188,7 +188,7 @@ fn resolve_ability(
             .with_targets(targets)
             .with_target_assignments(assignments),
     );
-    resolve_stack_entry_with(game, dm).unwrap();
+    resolve_stack_entry_with(game, dm).unwrap().expect_complete();
 }
 
 #[test]
@@ -240,7 +240,7 @@ fn izzet_chemister_casts_only_its_linked_exiles_for_free() {
         );
         let mana_before = game.player(A).unwrap().mana_pool.clone();
         let hand_before = game.player(A).unwrap().hand.len();
-        resolve_stack_entry_with(&mut game, &mut TakeEverything).unwrap();
+        resolve_stack_entry_with(&mut game, &mut TakeEverything).unwrap().expect_complete();
         assert_eq!(game.player(A).unwrap().hand.len(), hand_before + 1);
         assert_eq!(game.player(A).unwrap().mana_pool, mana_before);
     }
@@ -284,7 +284,7 @@ fn hellcarver_chooses_none_or_several_original_exiles_and_casts_each_selected_sp
                 Default::default(),
             );
             game.push_to_stack(StackEntry::ability(source,A,body).with_triggering_event(damage));
-            resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+            resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
             assert_eq!(dm.offered,spell_names,"only the five original nonland exiles are offered, not an unrelated exile");
             assert_eq!(game.stack.len(),if take_two{2}else{0},"the original optional any-number choice controls the number of actual casts");
             let cast_names:std::collections::HashSet<_>=game.stack.iter().map(|entry|game.object(entry.object_id).unwrap().name.to_string()).collect();
@@ -293,7 +293,7 @@ fn hellcarver_chooses_none_or_several_original_exiles_and_casts_each_selected_sp
             assert_eq!(game.object(unrelated).unwrap().zone,Zone::Exile);
             for (index,stable) in original.into_iter().enumerate(){let id=game.find_object_by_stable_id(stable).unwrap();assert_eq!(game.object(id).unwrap().zone,if take_two&&index<2{Zone::Stack}else{Zone::Exile});}
             for stable in [permanent,hand]{let id=game.find_object_by_stable_id(stable).unwrap();assert_eq!(game.object(id).unwrap().zone,Zone::Graveyard,"the preceding sacrifice/discard instructions execute once");}
-            while !game.stack.is_empty(){resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();}
+            while !game.stack.is_empty(){resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();}
             assert_eq!(game.player(A).unwrap().life,if take_two{25}else{20},"both selected original spells actually resolve, without paying their printed costs");
         }
     }

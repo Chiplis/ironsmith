@@ -19,6 +19,16 @@ fn freeze_tagged_filter_context(
     frozen
 }
 
+crate::effect_defaults!(RegisterFutureZoneReplacementEffect => RegisterFutureZoneReplacementEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability
+);
+
+impl crate::effects::EffectForecast for RegisterFutureZoneReplacementEffect {
+    fn primary_execution_category(&self) -> EffectExecutionCategory {
+        EffectExecutionCategory::ReplacementRegistration
+    }
+}
+
 impl EffectExecutor for RegisterFutureZoneReplacementEffect {
     fn execute(
         &self,
@@ -73,10 +83,6 @@ impl EffectExecutor for RegisterFutureZoneReplacementEffect {
             }.execute(game, ctx)?;
 
         Ok(EffectOutcome::from_status(OutcomeStatus::Succeeded))
-    }
-
-    fn primary_execution_category(&self) -> EffectExecutionCategory {
-        EffectExecutionCategory::ReplacementRegistration
     }
 }
 

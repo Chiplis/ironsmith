@@ -9,6 +9,10 @@ use crate::game_state::GameState;
 
 pub use ironsmith_core::GrantTapUncontrolledLandsForManaEffect;
 
+crate::effect_defaults!(GrantTapUncontrolledLandsForManaEffect => GrantTapUncontrolledLandsForManaEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for GrantTapUncontrolledLandsForManaEffect {
     fn execute(
         &self,

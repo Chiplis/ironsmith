@@ -2969,6 +2969,18 @@ impl Effect {
         self.2.executor.ptr_eq(&Arc::downgrade(&self.0)).then_some(instruction)
     }
 
+    /// Walk executable operands, including untargeted scalar players.
+    pub(crate) fn references_player(&self, player: &crate::PlayerFilter) -> bool {
+        if self.0.directly_mentions_player_filter(player)
+            || crate::effects::cards::scalar_mentions_player(self, player)
+        {
+            return true;
+        }
+        let mut found = false;
+        self.visit_child_effects(&mut |child| found = found || child.references_player(player));
+        found
+    }
+
     /// Create a new effect from an EffectExecutor implementation.
     pub fn new<E: EffectExecutor + 'static>(executor: E) -> Self {
         let executor: Arc<dyn EffectExecutor> = Arc::new(executor);

@@ -37,6 +37,10 @@ impl TriggerMatcher for BeginningOfDrawStepTrigger {
         ctx.matches_player(&self.player, player)
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::At)
+    }
+
     fn display(&self) -> String {
         match &self.player {
             PlayerFilter::You => "At the beginning of your draw step".to_string(),

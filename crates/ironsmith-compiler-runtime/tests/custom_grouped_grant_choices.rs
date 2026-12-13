@@ -24,7 +24,7 @@ fn full_source_chooses_one_complete_grant_after_casting_without_losing_target_or
         let mut progress=ironsmith::game_loop::apply_priority_response_with_dm(&mut game,&mut queue,&mut state,&ironsmith::game_loop::PriorityResponse::PriorityAction(action),&mut dm).unwrap();
         for _ in 0..32 {if !state.has_pending_action(){break;}let ironsmith::GameProgress::NeedsDecisionCtx(ctx)=progress else{panic!("{progress:?}")};progress=ironsmith::game_loop::apply_decision_context_with_dm(&mut game,&mut queue,&mut state,&ctx,&mut dm).unwrap();}
         assert!(!state.has_pending_action());assert_eq!(dm.choices,0,"choice is made at resolution, after declaring the one common target");
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();assert_eq!(dm.choices,1);assert_eq!(dm.targets,1,"both alternatives use the one original target announcement");
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();assert_eq!(dm.choices,1);assert_eq!(dm.targets,1,"both alternatives use the one original target announcement");
         assert_eq!(game.current_has_static_ability_id(target,ironsmith_core::StaticAbilityId::Lifelink),mode==0);
         let marker=game.current_abilities(target).unwrap().iter().any(|ability|matches!(&ability.kind,ironsmith::ability::AbilityKind::Static(rule) if rule.compiled_model().is_some_and(|model|matches!(&model.payload,ironsmith_core::StaticAbilityPayload::CustomKeywordIdentity {name} if name.as_str()=="winnow"))));
         assert_eq!(marker,mode==1,"the chosen custom marker and rule form one indivisible alternative");

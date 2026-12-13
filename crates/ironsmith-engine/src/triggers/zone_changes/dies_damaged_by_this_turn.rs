@@ -183,6 +183,14 @@ impl TriggerMatcher for DiesDamagedByThisTurnTrigger {
             .is_some_and(|zc| zc.is_dies())
     }
 
+    fn display_names_this_turn(&self) -> bool {
+        true
+    }
+
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         let source_text = match self.damager_source {
             DamagerSource::ThisCreature => "this creature",

@@ -92,8 +92,8 @@ export function cardGlintActionsCovered(regions,rulesView) {
       : regions.some(r => r.lineIndex===lineIndex)));
 }
 
-// Font sizes in the painter's 488px coordinate space. Interactive inspectors
-// can choose the scrollable frame when fitting the printed face gets too small.
+// Font sizes in the painter's 488px coordinate space. Only granted abilities
+// can switch the inspector to scrolling when the extra text gets too small.
 export function cardGlintRulesFontSize(result) {
   if (!result) return null;
   const {api,face,canvas}=result,context=canvas.getContext('2d');

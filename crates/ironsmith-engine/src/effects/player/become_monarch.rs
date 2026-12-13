@@ -22,6 +22,10 @@ impl BecomeMonarchEffect {
     }
 }
 
+crate::effect_defaults!(BecomeMonarchEffect => BecomeMonarchEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for BecomeMonarchEffect {
     fn execute(
         &self,
@@ -32,7 +36,7 @@ impl EffectExecutor for BecomeMonarchEffect {
         // Eligibility belongs to the checked designation owner. A cached
         // prohibition must not hide an incomplete continuous-state refresh.
         game.set_monarch(Some(player_id))?;
-        if game.monarch == Some(player_id) {
+        if game.monarch() == Some(player_id) {
             Ok(EffectOutcome::resolved())
         } else {
             Ok(EffectOutcome::prevented())
@@ -57,7 +61,7 @@ mod tests {
             .expect("resolve become-monarch effect");
 
         assert_eq!(result.status, crate::effect::OutcomeStatus::Succeeded);
-        assert_eq!(game.monarch, Some(alice));
+        assert_eq!(game.monarch(), Some(alice));
     }
 
     #[test]
@@ -72,6 +76,6 @@ mod tests {
             .execute(&mut game, &mut ctx)
             .expect("resolve become-monarch effect for chosen player");
 
-        assert_eq!(game.monarch, Some(bob));
+        assert_eq!(game.monarch(), Some(bob));
     }
 }

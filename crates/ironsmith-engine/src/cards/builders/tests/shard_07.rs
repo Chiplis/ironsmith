@@ -1768,7 +1768,7 @@ pub(super) fn resolve_winds_of_qal_sisma(
         game,
         &mut crate::decision::SelectFirstDecisionMaker,
     )
-    .expect("Winds of Qal Sisma should resolve");
+    .expect("Winds of Qal Sisma should resolve").expect_complete();
 }
 
 #[cfg(ironsmith_runtime_parser_tests)]
@@ -1923,7 +1923,7 @@ pub(super) fn activate_radiant_kavu(
         None,
     );
     crate::game_loop::resolve_stack_entry_with(game, &mut dm)
-        .expect("Radiant Kavu activated ability should resolve");
+        .expect("Radiant Kavu activated ability should resolve").expect_complete();
 }
 
 #[cfg(ironsmith_runtime_parser_tests)]
@@ -2238,7 +2238,7 @@ pub(super) fn resolve_heavy_fog(game: &mut crate::game_state::GameState, control
         game,
         &mut crate::decision::SelectFirstDecisionMaker,
     )
-    .expect("Heavy Fog should resolve");
+    .expect("Heavy Fog should resolve").expect_complete();
 }
 
 #[cfg(ironsmith_runtime_parser_tests)]

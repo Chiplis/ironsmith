@@ -104,7 +104,7 @@ fn resolve_ability(
             .with_targets(targets)
             .with_target_assignments(assignments),
     );
-    resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap();
+    resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
 }
 
 #[test]

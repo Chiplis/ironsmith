@@ -80,7 +80,7 @@ fn delayed_damage_uses_the_later_targeted_land_and_keeps_the_original_creature()
             game.move_object_by_effect(land, Zone::Graveyard).unwrap();
         }
         let mut pass = crate::decision::AutoPassDecisionMaker;
-        crate::game_loop::run_priority_loop_with(&mut game, &mut queue, &mut pass).unwrap();
+        crate::game_loop::run_priority_loop_with(&mut game, &mut queue, &mut pass).unwrap().expect_complete();
         let deals_damage = removal == 0 || removal == 3;
         if removal != 2 {
             assert_eq!(game.damage_on(victim), if deals_damage { 3 } else { 0 });

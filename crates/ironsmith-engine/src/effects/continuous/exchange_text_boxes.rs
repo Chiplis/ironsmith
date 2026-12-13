@@ -46,6 +46,24 @@ fn current_text_box_overlay(
     )
 }
 
+crate::effect_defaults!(ExchangeTextBoxesEffect => ExchangeTextBoxesEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for ExchangeTextBoxesEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        self.target.is_target().then_some(&self.target)
+    }
+
+    fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
+        Some(self.target.count())
+    }
+
+    fn target_description(&self) -> &'static str {
+        "creatures whose text boxes are exchanged"
+    }
+}
+
 impl EffectExecutor for ExchangeTextBoxesEffect {
     fn execute(
         &self,
@@ -118,18 +136,6 @@ impl EffectExecutor for ExchangeTextBoxesEffect {
         ]);
 
         Ok(EffectOutcome::resolved())
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        self.target.is_target().then_some(&self.target)
-    }
-
-    fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
-        Some(self.target.count())
-    }
-
-    fn target_description(&self) -> &'static str {
-        "creatures whose text boxes are exchanged"
     }
 }
 

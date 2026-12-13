@@ -131,7 +131,7 @@ fn scenario(
     if game.stack.len() != 1 || game.player(PlayerId(0)).unwrap().mana_pool.total() != 0 {
         return Err("normal four-mana cast did not complete".into());
     }
-    resolve_stack_entry_with(&mut game, &mut dm).map_err(|e| e.to_string())?;
+    resolve_stack_entry_with(&mut game, &mut dm).map_err(|e| e.to_string())?.expect_complete();
     if !game
         .battlefield
         .iter()

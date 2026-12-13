@@ -28,7 +28,7 @@ fn level_range_triggers_are_event_time_gated() {
    assert!(ironsmith::triggers::check_triggers(&game,&event).into_iter().all(|entry|entry.source!=source),"{name}: later events cannot find the lost tier ability");
    let mut queue=ironsmith::triggers::TriggerQueue::new();queue.add(retained);
    ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut ironsmith::decision::SelectFirstDecisionMaker).unwrap();assert_eq!(game.stack.len(),1);
-   ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut ironsmith::decision::SelectFirstDecisionMaker).unwrap();
+   ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut ironsmith::decision::SelectFirstDecisionMaker).unwrap().expect_complete();
    if name=="Lighthouse Chronologist"{assert_eq!(game.turn_store.extra_turns,vec![A]);}else{assert_eq!(game.damage_on(defender),6);}
   }
  }

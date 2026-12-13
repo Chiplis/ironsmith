@@ -23,6 +23,10 @@ fn iterator(tagged: bool, tag: &str, effects: Vec<Effect>) -> Effect {
 
 #[derive(Debug, Clone)]
 struct AssertBinding { source: ObjectId, controller: PlayerId, object: ObjectId, player: PlayerId, tagged: bool }
+crate::effect_defaults!(AssertBinding => Native;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for AssertBinding {
     fn execute(&self, _game: &mut GameState, ctx: &mut ExecutionContext) -> Result<EffectOutcome, ExecutionError> {
         assert_eq!(ctx.source, self.source);
@@ -463,6 +467,10 @@ fn pending_dynamic_draw_retries_from_the_rolled_back_original_quantity() {
 struct AssertRetainedWrapperResult {
     id: crate::effect::EffectId, tag: String, source: ObjectId, random: u64, other_original: ObjectId,
 }
+crate::effect_defaults!(AssertRetainedWrapperResult => Native;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for AssertRetainedWrapperResult {
     fn execute(&self, game: &mut GameState, ctx: &mut ExecutionContext) -> Result<EffectOutcome, ExecutionError> {
         assert_eq!(ctx.source, self.source);

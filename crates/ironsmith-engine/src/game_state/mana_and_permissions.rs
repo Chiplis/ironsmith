@@ -5333,10 +5333,10 @@ impl GameState {
     ///
     /// Use `None` to clear the designation.
     pub fn set_initiative(&mut self, initiative: Option<PlayerId>) {
-        if initiative.is_some() && initiative != self.initiative {
+        if initiative.is_some() && initiative != self.initiative() {
             self.record_ui_effect_event("initiative", initiative, None, Vec::new(), None, None);
         }
-        self.initiative = initiative;
+        self.update_designations(|d| d.initiative = initiative);
     }
 
     /// Reconcile any Ring-bearers that are no longer valid.
@@ -5423,12 +5423,12 @@ impl GameState {
 
     /// Returns true if the given player is currently the monarch.
     pub fn is_monarch(&self, player: PlayerId) -> bool {
-        self.monarch == Some(player)
+        self.monarch() == Some(player)
     }
 
     /// Returns true if the given player currently has the initiative.
     pub fn has_initiative(&self, player: PlayerId) -> bool {
-        self.initiative == Some(player)
+        self.initiative() == Some(player)
     }
 
     /// Returns the player's active dungeon progress, if any.

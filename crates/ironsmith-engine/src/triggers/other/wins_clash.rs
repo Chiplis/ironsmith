@@ -54,6 +54,10 @@ impl TriggerMatcher for WinsClashTrigger {
         Some(vec![EventKind::KeywordAction])
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         match (&self.player, self.surface) {
             (PlayerFilter::You, ironsmith_core::ClashWinTriggerSurface::ClashAndWin) => {

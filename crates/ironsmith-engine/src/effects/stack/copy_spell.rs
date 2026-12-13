@@ -697,6 +697,20 @@ pub(crate) fn proposed_spell_copy_count(
     }
 }
 
+crate::effect_defaults!(CopySpellEffect => CopySpellEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for CopySpellEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        Some(&self.target)
+    }
+
+    fn target_description(&self) -> &'static str {
+        "spell to copy"
+    }
+}
+
 impl EffectExecutor for CopySpellEffect {
     fn execute(
         &self,
@@ -899,14 +913,6 @@ impl EffectExecutor for CopySpellEffect {
         ))
     
         })
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.target)
-    }
-
-    fn target_description(&self) -> &'static str {
-        "spell to copy"
     }
 }
 

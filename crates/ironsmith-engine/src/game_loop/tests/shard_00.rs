@@ -1378,7 +1378,7 @@ pub(super) fn feast_of_the_victorious_dead_gains_life_and_distributes_counters_f
         "Feast should trigger at the beginning of your end step after creatures died"
     );
     let mut dm = ChooseAllLegalObjects;
-    resolve_stack_entry_with(&mut game, &mut dm).expect("Feast trigger should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("Feast trigger should resolve").expect_complete();
 
     assert_eq!(
         game.player(alice).expect("Alice exists").life,
@@ -1514,7 +1514,7 @@ pub(super) fn wondrous_crucible_end_step_randomly_exiles_nonland_and_declining_c
         "Wondrous Crucible should trigger at the beginning of your end step"
     );
     let mut dm = DeclineMay;
-    resolve_stack_entry_with(&mut game, &mut dm).expect("Wondrous Crucible trigger should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("Wondrous Crucible trigger should resolve").expect_complete();
 
     assert_eq!(
         game.irreversible_random_count(),
@@ -1565,7 +1565,7 @@ pub(super) fn wondrous_crucible_end_step_accepting_may_casts_copy_without_paying
         1
     );
     let mut dm = AcceptMay;
-    resolve_stack_entry_with(&mut game, &mut dm).expect("Wondrous Crucible trigger should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("Wondrous Crucible trigger should resolve").expect_complete();
 
     assert_eq!(
         count_named_objects_in_zone(&game, Zone::Exile, "Crucible Spark"),
@@ -1620,7 +1620,7 @@ pub(super) fn wondrous_crucible_end_step_with_no_nonland_graveyard_card_mills_bu
         1
     );
     let mut dm = AcceptMay;
-    resolve_stack_entry_with(&mut game, &mut dm).expect("Wondrous Crucible trigger should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("Wondrous Crucible trigger should resolve").expect_complete();
 
     assert_eq!(
         count_named_objects_in_zone(&game, Zone::Graveyard, "Only Plains"),
@@ -1676,7 +1676,7 @@ pub(super) fn colfenors_urn_death_trigger_exiles_only_toughness_four_or_greater_
     put_triggers_on_stack_with_dm(&mut game, &mut trigger_queue, &mut dm)
         .expect("Colfenor's Urn death trigger should go on the stack");
     resolve_stack_entry_with(&mut game, &mut dm)
-        .expect("Colfenor's Urn death trigger should resolve");
+        .expect("Colfenor's Urn death trigger should resolve").expect_complete();
 
     assert_eq!(
         count_named_objects_in_zone(&game, Zone::Exile, "Large Creature"),
@@ -2134,7 +2134,7 @@ pub(super) fn activate_aether_refinery(
         dm,
     )
     .expect("Aether Refinery activation should go on the stack");
-    resolve_stack_entry_with(game, dm).expect("Aether Refinery activation should resolve");
+    resolve_stack_entry_with(game, dm).expect("Aether Refinery activation should resolve").expect_complete();
 }
 
 #[cfg(ironsmith_runtime_parser_tests)]
@@ -2487,7 +2487,7 @@ pub(super) fn lost_monarch_of_ifnir_second_main_trigger_mills_and_may_return_cre
     put_lost_monarch_second_main_trigger_on_stack(&mut game);
     let mut dm = SelectFirstDecisionMaker;
     resolve_stack_entry_with(&mut game, &mut dm)
-        .expect("condition-true second-main trigger should resolve");
+        .expect("condition-true second-main trigger should resolve").expect_complete();
 
     assert_eq!(
         game.player(alice).expect("alice exists").library.len(),
@@ -2532,7 +2532,7 @@ pub(super) fn lost_monarch_of_ifnir_second_main_return_is_optional() {
     put_lost_monarch_second_main_trigger_on_stack(&mut game);
     let mut dm = AutoPassDecisionMaker;
     resolve_stack_entry_with(&mut game, &mut dm)
-        .expect("declined second-main trigger should resolve");
+        .expect("declined second-main trigger should resolve").expect_complete();
 
     assert_eq!(
         game.object(creature_id).expect("creature card exists").zone,
@@ -2645,7 +2645,7 @@ pub(super) fn rampaging_aetherhood_upkeep_pays_energy_and_adds_that_many_counter
         energy_to_pay: 3,
     };
     resolve_stack_entry_with(&mut game, &mut dm)
-        .expect("Rampaging Aetherhood upkeep trigger should resolve");
+        .expect("Rampaging Aetherhood upkeep trigger should resolve").expect_complete();
 
     assert_eq!(
         game.player(alice).expect("alice exists").energy_counters,
@@ -2675,7 +2675,7 @@ pub(super) fn rampaging_aetherhood_payment_choice_cannot_pay_zero() {
         energy_to_pay: 0,
     };
     resolve_stack_entry_with(&mut game, &mut dm)
-        .expect("Rampaging Aetherhood upkeep trigger should resolve");
+        .expect("Rampaging Aetherhood upkeep trigger should resolve").expect_complete();
 
     assert_eq!(
         game.player(alice).expect("alice exists").energy_counters,
@@ -2705,7 +2705,7 @@ pub(super) fn rampaging_aetherhood_declining_payment_gets_energy_without_counter
         energy_to_pay: 4,
     };
     resolve_stack_entry_with(&mut game, &mut dm)
-        .expect("Rampaging Aetherhood upkeep trigger should resolve when payment is declined");
+        .expect("Rampaging Aetherhood upkeep trigger should resolve when payment is declined").expect_complete();
 
     assert_eq!(
         game.player(alice).expect("alice exists").energy_counters,
@@ -2879,7 +2879,7 @@ pub(super) fn sarulf_realm_eater_upkeep_removes_all_plus_one_counters_and_exiles
     let mut dm = SarulfUpkeepDecisionMaker {
         remove_counters: true,
     };
-    resolve_stack_entry_with(&mut game, &mut dm).expect("Sarulf upkeep trigger should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("Sarulf upkeep trigger should resolve").expect_complete();
 
     assert_eq!(
         game.counter_count(sarulf_id, crate::object::CounterType::PlusOnePlusOne),
@@ -2938,7 +2938,7 @@ pub(super) fn sarulf_realm_eater_declining_upkeep_removal_skips_exile_branch() {
         remove_counters: false,
     };
     resolve_stack_entry_with(&mut game, &mut dm)
-        .expect("declined Sarulf upkeep trigger should resolve");
+        .expect("declined Sarulf upkeep trigger should resolve").expect_complete();
 
     assert_eq!(
         game.counter_count(sarulf_id, crate::object::CounterType::PlusOnePlusOne),
@@ -3055,7 +3055,7 @@ pub(super) fn assaultron_dominator_enters_trigger_gets_two_energy() {
 
     let mut dm = AutoPassDecisionMaker;
     resolve_stack_entry_with(&mut game, &mut dm)
-        .expect("Assaultron Dominator enters trigger should resolve");
+        .expect("Assaultron Dominator enters trigger should resolve").expect_complete();
 
     assert_eq!(
         game.player(alice).expect("alice exists").energy_counters,
@@ -3095,7 +3095,7 @@ pub(super) fn assaultron_dominator_attack_trigger_pays_energy_and_chooses_each_c
             mode_index,
         };
         resolve_stack_entry_with(&mut game, &mut dm)
-            .expect("Assaultron Dominator attack trigger should resolve");
+            .expect("Assaultron Dominator attack trigger should resolve").expect_complete();
 
         assert_eq!(
             game.player(alice).expect("alice exists").energy_counters,
@@ -3140,7 +3140,7 @@ pub(super) fn assaultron_dominator_attack_trigger_puts_counter_on_that_attacking
         mode_index: 1,
     };
     resolve_stack_entry_with(&mut game, &mut dm)
-        .expect("Assaultron Dominator attack trigger should resolve");
+        .expect("Assaultron Dominator attack trigger should resolve").expect_complete();
 
     assert_eq!(
         game.player(alice).expect("alice exists").energy_counters,
@@ -3179,7 +3179,7 @@ pub(super) fn assaultron_dominator_declining_energy_payment_adds_no_counter() {
         mode_index: 0,
     };
     resolve_stack_entry_with(&mut game, &mut dm)
-        .expect("Assaultron Dominator attack trigger should resolve when payment is declined");
+        .expect("Assaultron Dominator attack trigger should resolve when payment is declined").expect_complete();
 
     assert_eq!(
         game.player(alice).expect("alice exists").energy_counters,

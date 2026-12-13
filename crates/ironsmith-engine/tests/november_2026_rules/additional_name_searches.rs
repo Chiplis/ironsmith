@@ -122,7 +122,7 @@ fn name_slots_refer_to_the_chosen_permanents_or_the_target_opponents_tapped_nonl
                             searches: vec![],
                         };
                         g.push_to_stack(entry);
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_complete();
                         assert_eq!(dm.offers, if optional { 5 } else { 0 }, "{slug}");
                         assert_eq!(dm.searches.len(), slots, "{slug}");
                         let player = g.player(owner).unwrap();
@@ -189,7 +189,7 @@ fn reap_intellect_makes_one_choice_across_all_permitted_zones_and_shuffles_the_t
                     take,
                     searches: vec![],
                 };
-                ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_complete();
                 let mut expected = vec![];
                 if x > 0 && !blocked {
                     expected.push(('s', A, b));
@@ -307,7 +307,7 @@ fn dichotomancy_with_a_legal_target_resolves_even_if_nothing_is_tapped() {
         g.stack.last().unwrap().targets.as_slice(),
         &[Target::Player(b)]
     );
-    ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_complete();
     assert!(g.stack.is_empty());
     assert_eq!(events(&g), vec![('h', b, b)]);
     assert!(

@@ -3315,8 +3315,10 @@ pub(super) fn compile_subject_verb_early(
                 follow_up_effects,
                 portion,
                 combat_only,
+                this_combat,
             },
         ) => {
+            let mut choices = Vec::new();
             let source_spec = match source {
                 PreventNextTimeDamageSourceAst::Choice => {
                     crate::effects::PreventNextTimeDamageSource::Choice
@@ -3328,8 +3330,9 @@ pub(super) fn compile_subject_verb_early(
                     )?)
                 }
                 PreventNextTimeDamageSourceAst::Target(target) => {
-                    let (spec, _) =
+                    let (spec, source_choices) =
                         resolve_target_spec_with_choices(target, &current_reference_env(ctx))?;
+                    choices.extend(source_choices);
                     crate::effects::PreventNextTimeDamageSource::Target(spec)
                 }
                 PreventNextTimeDamageSourceAst::Filter(filter) => {
@@ -3339,7 +3342,7 @@ pub(super) fn compile_subject_verb_early(
                     )?)
                 }
             };
-            let (target_spec, mut choices) = match target {
+            let (target_spec, recipient_choices) = match target {
                 PreventNextTimeDamageTargetAst::AnyTarget => (
                     crate::effects::PreventNextTimeDamageTarget::Omitted,
                     Vec::new(),
@@ -3374,6 +3377,7 @@ pub(super) fn compile_subject_verb_early(
                     }
                 }
             };
+            choices.extend(recipient_choices);
             let mut effect =
                 crate::effects::PreventNextTimeDamageEffect::new(source_spec, target_spec)
                     .with_portion(match portion {
@@ -3386,6 +3390,7 @@ pub(super) fn compile_subject_verb_early(
                         }
                         other => other.clone(),
                     });
+            effect.this_combat = *this_combat;
             if *combat_only {
                 effect = effect.combat_damage_only();
             }

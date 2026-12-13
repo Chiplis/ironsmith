@@ -1,5 +1,6 @@
-import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
+import {Component,createRef,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {cardGlintFace} from '@/lib/card-glint/card.mjs';
+import {prepareCardTextMotion} from '@/lib/card-glint/text-motion.mjs';
 import {renderCardGlint,peekCardGlintFrame,renderCardGlintWithoutRules} from '@/lib/card-glint/session.mjs';
 import {peekScryfallPrintingMetadata,resolveScryfallPrintingMetadata} from '@/lib/scryfall';
 import CardGlintInteractions,{CardGlintRuleHelpers} from './CardGlintInteractions';
@@ -35,14 +36,64 @@ function paintDisplayCanvas(target, source) {
   context.drawImage(step,0,0,width,height);
 }
 
+function sameContent(a,b,allowColorChange) {
+  return a.name === b.name && a.layout === b.layout && a.typeLine === b.typeLine
+    && a.rulesText === b.rulesText && a.manaSymbols.join() === b.manaSymbols.join()
+    && a.power === b.power && a.toughness === b.toughness
+    && a.loyalty === b.loyalty && a.defense === b.defense
+    && a.reverseStats?.power === b.reverseStats?.power && a.reverseStats?.toughness === b.reverseStats?.toughness
+    && (allowColorChange || (a.currentColors ?? a.colors).join() === (b.currentColors ?? b.colors).join())
+    && a.faces?.length === b.faces?.length
+    && (!a.faces || a.faces.every((part,index)=>sameContent(part,b.faces[index],allowColorChange)));
+}
+
+function canRetainFrame(previous,next) {
+  if (!previous || previous.stackKey !== next.stackKey || previous.faceIndex !== next.faceIndex) return false;
+  // A printing can fill in the subtype or printed colors of a sparse hand
+  // snapshot. The game content is unchanged when only that lookup settled.
+  if (previous.card === next.card) return true;
+  return previous.card.id === next.card.id && previous.card.stable_id === next.card.stable_id
+    && sameContent(previous.face,next.face,Boolean(next.stackKey));
+}
+
+// Measure the *previous* DOM before React replaces it. Printing metadata can
+// change the fallback's wrapping in the very commit that installs the canvas.
+class FrameFallback extends Component {
+  root=createRef();
+
+  getSnapshotBeforeUpdate(previous) {
+    const {result,animate,name}=this.props;
+    if(previous.result || !result || !animate || name!==previous.name
+      || window.matchMedia('(prefers-reduced-motion: reduce)').matches)return null;
+    try {
+      return prepareCardTextMotion(this.root.current,result);
+    } catch(error) {
+      // An unsupported printing must never block the finished renderer.
+      console.warn('[card-glint] Text motion unavailable',error);
+      return null;
+    }
+  }
+
+  componentDidUpdate(previous,_,start) {
+    if(this.props.result!==previous.result || !this.props.animate)this.cancel?.();
+    if(start)this.cancel=start(()=>{this.cancel=null;});
+  }
+
+  componentWillUnmount(){this.cancel?.();}
+
+  render(){
+    return this.props.result?null:<div className="card-frame-fallback" ref={this.root}>{this.props.children}</div>;
+  }
+}
+
 // In the inspector, a card with Build choices is drawn by the WebGL renderer
 // over its static face, which still provides the interaction regions.
-export default function CardGlintFrame({snapshot,imageUrl,faceIndex=0,fallback,rulesView,onActivate,highlighted,details,inspector=false,keywordHelpers=false}) {
+export default function CardGlintFrame({snapshot,imageUrl,stackKey,faceIndex=0,fallback,allowScroll=false,rulesView,onActivate,highlighted,details,inspector=false,pending=false,deferUpgrade=false,keywordHelpers=false}) {
   const canvas = useRef(null), [finished,setFinished] = useState(null), [metadata,setMetadata] = useState(null);
   const interactive=Boolean(rulesView);
   const [displayWidth,setDisplayWidth] = useState(null);
   useLayoutEffect(() => {
-    if (!interactive) return;
+    if (!allowScroll) return;
     const host=canvas.current?.parentElement?.parentElement;
     if (!host) return;
     // Layout width, not the on-screen box: a preview that is still growing out
@@ -51,46 +102,59 @@ export default function CardGlintFrame({snapshot,imageUrl,faceIndex=0,fallback,r
     const measure=()=>setDisplayWidth(host.offsetWidth||host.getBoundingClientRect().width);
     const observer=new ResizeObserver(measure);observer.observe(host);measure();
     return ()=>observer.disconnect();
-  }, [interactive]);
+  }, [allowScroll]);
   const card = useMemo(() => JSON.parse(snapshot), [snapshot]);
-  const printing = metadata && metadata.imageUrl === imageUrl ? metadata.printing : peekScryfallPrintingMetadata(imageUrl);
+  const cachedPrinting = peekScryfallPrintingMetadata(imageUrl);
+  const printing = cachedPrinting !== undefined ? cachedPrinting
+    : metadata?.imageUrl === imageUrl ? metadata?.printing : undefined;
+  // A hand or hover preview already has an interactive DOM fallback. A
+  // provisional canvas followed by the real printing would reveal it twice.
+  const waitForPrinting = inspector || (!interactive && !stackKey);
   useEffect(() => {
-    if (!imageUrl || peekScryfallPrintingMetadata(imageUrl) !== undefined) return;
+    if (!imageUrl || cachedPrinting !== undefined) return;
     let cancelled = false;
-    // A stalled lookup must not hold the fallback forever: paint undecorated.
-    const grace = setTimeout(() => setMetadata(current => current?.imageUrl === imageUrl ? current : {imageUrl,printing:null}), 2000);
+    const grace = waitForPrinting ? null : setTimeout(() => setMetadata({imageUrl,printing:null}), 2000);
     resolveScryfallPrintingMetadata(imageUrl).then(printing => {if (!cancelled) setMetadata({imageUrl,printing});})
       .catch(() => {if (!cancelled) setMetadata({imageUrl,printing:null});})
       .finally(() => clearTimeout(grace));
     return () => {cancelled = true; clearTimeout(grace);};
-  }, [imageUrl]);
-  const face = useMemo(() => cardGlintFace(card,{imageUrl,faceIndex,printing}), [card,imageUrl,faceIndex,printing]);
-  // `undefined` means the printing lookup is still in flight (null: settled,
-  // none). Painting before it settles shows an undecorated frame that is
-  // replaced moments later, so the fallback stays up until the real one.
-  const printingPending = printing === undefined;
+  }, [imageUrl,cachedPrinting,waitForPrinting]);
+  const request = useMemo(()=>({card,stackKey,faceIndex,face:cardGlintFace(card,{imageUrl,faceIndex,printing})}),
+    [card,stackKey,imageUrl,faceIndex,printing]);
+  const {face} = request;
+  const framePending = pending || printing === undefined;
   useLayoutEffect(() => {
-    if (printingPending) return undefined;
+    if (framePending) return undefined;
     let cancelled = false;
-    const paint = result => {
-      if (cancelled) return;
-      paintDisplayCanvas(canvas.current,result.canvas);
-      setFinished({face,result});
-    };
+    const complete = result => {if (!cancelled) setFinished({face,result});};
     const cached = peekCardGlintFrame(face);
-    if (cached) {paint(cached);return () => {cancelled=true;};}
+    if (cached) {complete(cached);return;}
     renderCardGlint(face).catch(error=>{
       if (!cancelled && interactive && error.message==='Magic rules text does not fit the available area.')
         return renderCardGlintWithoutRules(face);
       throw error;
-    }).then(paint).catch(error => {
+    }).then(complete).catch(error => {
       if (!cancelled) {console.error('[card-glint] Card render failed',face.name,error); setFinished({face,error});}
     });
     return () => {cancelled = true;};
-  }, [face,imageUrl,printing,printingPending,interactive]);
+  }, [face,framePending,interactive]);
   // A warmed face is ready on its first render. Mounting the text fallback
   // before the layout effect paints this cache hit needlessly runs its fitter.
-  const result = printingPending ? undefined : finished?.face === face ? finished.result : peekCardGlintFrame(face);
+  const exact = framePending ? undefined : finished?.face === face ? finished.result : peekCardGlintFrame(face);
+  const error = finished?.face === face ? finished.error : undefined;
+  // Composition continues during interaction. Pin the surface that was
+  // actually visible (including a cold fallback), never a pending upgrade.
+  const candidate = useMemo(()=>({request,result:exact}),[request,exact]);
+  const [displayed,setDisplayed] = useState(candidate);
+  const retain = !error && (!exact || deferUpgrade) && canRetainFrame(displayed?.request,request);
+  // Invalidate obsolete rules immediately. The new rules can paint even
+  // while held, since replacing obsolete content is not a cosmetic upgrade.
+  const next = retain ? displayed : exact ? candidate : null;
+  if (next !== displayed) setDisplayed(next);
+  const {request:shown,result} = next ?? candidate;
+  const updating = Boolean(stackKey && !exact && result);
+  const liveColors = face.currentColors ?? face.colors;
+  const changingColor = updating && liveColors.join() !== (shown.face.currentColors ?? shown.face.colors).join();
   // The painted texture is the inspector tier (732px wide). Showing it in a
   // small slot leaves the minification to the compositor, whose bilinear
   // sampling without mipmaps skips texels past 2x: on a 1x display a hand
@@ -102,6 +166,7 @@ export default function CardGlintFrame({snapshot,imageUrl,faceIndex=0,fallback,r
     const target = canvas.current;
     if (!target || !source) return;
     const repaint = () => paintDisplayCanvas(target,source);
+    repaint();
     const observer = new ResizeObserver(repaint);
     observer.observe(target);
     let media;
@@ -114,9 +179,9 @@ export default function CardGlintFrame({snapshot,imageUrl,faceIndex=0,fallback,r
     watchRatio();
     return () => {observer.disconnect(); media?.removeEventListener('change',onRatio);};
   }, [source]);
-  const presentation = inspector ? cardPresentation(card) : null;
+  const presentation = inspector ? cardPresentation(shown.card) : null;
   const [{cardFinishEffects}] = useBattlefieldAppearance();
-  const [liveCanvas,live] = useCardGlintLive(face,presentation,{enabled:Boolean(presentation)&&cardFinishEffects});
+  const [liveCanvas,live] = useCardGlintLive(shown.face,presentation,{enabled:Boolean(presentation)&&cardFinishEffects});
   const foil = live.mode === 'live' && live.current;
   const onPointerMove = event => {
     const box = event.currentTarget.getBoundingClientRect();
@@ -127,25 +192,31 @@ export default function CardGlintFrame({snapshot,imageUrl,faceIndex=0,fallback,r
   const helperView = useMemo(() => keywordHelpers && !rulesView && !result?.rulesOmitted
     ? {lines:String(result?.face.rulesText||'').split('\n').filter(line=>line.trim()),actions:new Map()} : null,
   [keywordHelpers,rulesView,result]);
-  const paintedFontSize=useMemo(()=>rulesView&&!result?.rulesOmitted?cardGlintRulesFontSize(result):null,[result,rulesView]);
-  const readable=!rulesView || paintedFontSize==null || displayWidth==null || paintedFontSize*displayWidth/488>=12;
+  const paintedFontSize=useMemo(()=>allowScroll&&!result?.rulesOmitted?cardGlintRulesFontSize(result):null,[result,allowScroll]);
+  const readable=!allowScroll || paintedFontSize==null || displayWidth==null || paintedFontSize*displayWidth/488>=12;
   const covered=cardGlintActionsCovered(regions,rulesView);
   const kind=result?.api.faceFrame(result.face);
-  const scrollable=Boolean(result&&rulesView&&(result.rulesOmitted||!readable||!covered)&&!result.face.faces?.length
+  const overlayRules=Boolean(result&&rulesView&&(result.rulesOmitted||!readable||!covered)&&!result.face.faces?.length
     && ['normal','planeswalker','planeswalker-large','saga'].includes(kind));
-  const ready = Boolean(result && (scrollable || !result.rulesOmitted && readable && covered));
+  const ready = Boolean(result && (overlayRules || !result.rulesOmitted && readable && covered));
   return <>
-    {!ready && fallback}
+    <FrameFallback result={ready?result:null} name={face.name} animate={!overlayRules && !allowScroll && !stackKey && !foil}>
+      {fallback(face)}
+    </FrameFallback>
     <div className="card-glint-surface" style={{display:ready?'block':'none'}}
       onPointerMove={presentation ? onPointerMove : undefined} onPointerLeave={presentation ? () => live.pointer(null) : undefined}>
-      <canvas ref={canvas} data-card-glint-frame={ready?'ready':result?'unavailable':finished?.face===face&&finished.error?'error':'pending'}
-        data-card-glint-error={finished?.face===face?finished.error?.message:undefined}
-        aria-label={`${face.name}: ${face.typeLine}. ${face.rulesText}`} role="img"/>
+      <canvas ref={canvas} data-card-glint-colors={stackKey ? liveColors.join('') || 'C' : undefined}
+        data-card-glint-frame={updating?'updating':ready?'ready':result?'unavailable':error?'error':'pending'}
+        data-card-glint-error={error?.message}
+        aria-label={`${shown.face.name}: ${shown.face.typeLine}. ${shown.face.rulesText}`} role="img"/>
+      {changingColor && <span className="card-glint-pending-colors">
+        {(liveColors.length ? liveColors : ['C']).map(color=><span key={color} data-color={color}>{color}</span>)}
+      </span>}
       {presentation && <canvas ref={liveCanvas} className="card-glint-surface__live" aria-hidden="true"
-        data-card-glint-finish={foil?presentation.finish:undefined} style={{visibility:foil&&!scrollable?'visible':'hidden'}}/>}
-      {ready && scrollable && <CardGlintScrollableRules result={result} rulesView={rulesView}
+        data-card-glint-finish={foil?presentation.finish:undefined} style={{visibility:foil&&!overlayRules?'visible':'hidden'}}/>}
+      {ready && overlayRules && <CardGlintScrollableRules allowScroll={allowScroll} result={result} rulesView={rulesView}
         onActivate={onActivate} highlighted={highlighted} name={face.name}/>}
-      {ready && rulesView && !scrollable && <CardGlintInteractions result={result} regions={regions} rulesView={rulesView}
+      {ready && rulesView && !overlayRules && <CardGlintInteractions result={result} regions={regions} rulesView={rulesView}
         onActivate={onActivate} highlighted={highlighted} name={face.name}/>}
       {ready && helperView && <div className="mse-card-interactions"><CardGlintRuleHelpers result={result} rulesView={helperView} name={face.name}/></div>}
       {details && <span className="mse-card-live-details">{details}</span>}

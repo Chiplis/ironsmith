@@ -58,6 +58,22 @@ impl GainControlEffect {
     }
 }
 
+crate::effect_defaults!(GainControlEffect => GainControlEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for GainControlEffect {
+    fn supports_additional_target_role(&self, spec: &ChooseSpec) -> bool { self.target == *spec }
+
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        Some(&self.target)
+    }
+
+    fn target_description(&self) -> &'static str {
+        "permanent to gain control of"
+    }
+}
+
 impl EffectExecutor for GainControlEffect {
     fn execute(
         &self,
@@ -122,20 +138,11 @@ impl EffectExecutor for GainControlEffect {
             |event| event.kind() == crate::events::EventKind::ControlChanged));
         Ok(outcome)
     }
-
-    fn supports_additional_target_role(&self, spec: &ChooseSpec) -> bool { self.target == *spec }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.target)
-    }
-
-    fn target_description(&self) -> &'static str {
-        "permanent to gain control of"
-    }
 }
 
 #[cfg(test)]
 mod tests {
+    use crate::effects::TargetingCapability as _;
     use super::*;
     use crate::card::{CardBuilder, PowerToughness};
     use crate::effects::ResolvedTarget;

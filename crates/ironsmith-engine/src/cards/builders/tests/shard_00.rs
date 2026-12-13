@@ -408,7 +408,7 @@ pub(super) fn rayne_academy_chancellor_targeting_trigger_draws_conditionally_at_
             crate::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut trigger_queue, &mut dm)
                 .expect("Rayne trigger should go on the stack");
             crate::game_loop::resolve_stack_entry_with(&mut game, &mut dm)
-                .expect("Rayne trigger should resolve");
+                .expect("Rayne trigger should resolve").expect_complete();
         }
 
         (matching_count, alice_hand_count(&game, alice))

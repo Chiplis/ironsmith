@@ -11,7 +11,11 @@ use crate::snapshot::ObjectSnapshot;
 use crate::target::ChooseSpec;
 pub type ReturnAllToBattlefieldEffect = ironsmith_core::ReturnAllToBattlefieldEffect;
 
-impl EffectExecutor for ReturnAllToBattlefieldEffect {
+crate::effect_defaults!(ReturnAllToBattlefieldEffect => ReturnAllToBattlefieldEffect;
+    EffectStructure, TargetingCapability, CostCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::PreparedActionCapability for ReturnAllToBattlefieldEffect {
     fn supports_simultaneous_player_action(&self) -> bool {
         true
     }
@@ -25,6 +29,9 @@ impl EffectExecutor for ReturnAllToBattlefieldEffect {
             objects: resolve_objects_from_spec(game, &ChooseSpec::all(self.filter.clone()), ctx)?,
         }))
     }
+}
+
+impl EffectExecutor for ReturnAllToBattlefieldEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,

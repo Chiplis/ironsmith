@@ -33,7 +33,7 @@ fn persistent_registration_is_player_scoped_and_not_multiplied_by_cards_or_sourc
  for entry in &entries {assert_eq!(entry.controller,A);assert_eq!(entry.source_kind,ironsmith::triggers::TriggeredAbilitySourceKind::GameRule);assert!(entry.source_snapshot.is_none());assert!(entry.ability.intervening_if.is_some());}
  let mut queue=ironsmith::triggers::TriggerQueue::new();for entry in entries {queue.add(entry);}
  ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut ironsmith::decision::SelectFirstDecisionMaker).unwrap();assert_eq!(game.stack.len(),2);
- while !game.stack.is_empty(){ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut ironsmith::decision::SelectFirstDecisionMaker).unwrap();}
+ while !game.stack.is_empty(){ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut ironsmith::decision::SelectFirstDecisionMaker).unwrap().expect_complete();}
  assert_eq!(game.player(A).unwrap().hand.len(),2);assert_eq!(game.effect_store.delayed_triggers.len(),1);
  assert!(ironsmith::triggers::check_delayed_triggers(&mut game,&hit(creature,B)).is_empty(),"no marked card means no trigger");
 }
@@ -44,7 +44,7 @@ fn last_card_departure_invalidates_intervening_condition_and_exile_return_loses_
  let entries=ironsmith::triggers::check_delayed_triggers(&mut game,&hit(source,B));assert_eq!(entries.len(),1);let mut queue=ironsmith::triggers::TriggerQueue::new();for entry in entries {queue.add(entry);}
  ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut ironsmith::decision::SelectFirstDecisionMaker).unwrap();
  let grave=game.move_object_by_effect(card,Zone::Graveyard).unwrap();let returned=game.move_object_by_effect(grave,Zone::Exile).unwrap();assert!(!game.has_custom_status(returned,"charted"));assert!(!game.has_custom_status(card,"charted"));
- ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut ironsmith::decision::SelectFirstDecisionMaker).unwrap();assert!(game.player(A).unwrap().hand.is_empty());
+ ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut ironsmith::decision::SelectFirstDecisionMaker).unwrap().expect_complete();assert!(game.player(A).unwrap().hand.is_empty());
  assert!(!game.apply_custom_status_in_zone(source,"charted",Zone::Exile),"exile-only designation cannot be applied to battlefield source");
 }
 

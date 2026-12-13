@@ -418,6 +418,18 @@ fn filter_references_tagged_pool(effect: &ChooseObjectsEffect) -> bool {
     })
 }
 
+pub(super) fn can_choose_sideboard_owner(
+    effect: &ChooseObjectsEffect,
+    game: &GameState,
+    chooser: PlayerId,
+    owner: PlayerId,
+) -> bool {
+    // A delegated choice from someone else's already revealed pool does not
+    // require the controlled player to access their own sideboard.
+    game.can_access_own_sideboard(chooser)
+        || (owner != chooser && !effect.is_search && filter_references_tagged_pool(effect))
+}
+
 fn graveyard_candidate_players(
     effect: &ChooseObjectsEffect,
     game: &GameState,
@@ -774,6 +786,7 @@ fn collect_candidates_in_zone(
             let owner_ids = library_candidate_players(effect, game, ctx, &filter_ctx, chooser_id)?;
             let sideboard_ids: Vec<ObjectId> = owner_ids
                 .iter()
+                .filter(|&&owner| can_choose_sideboard_owner(effect, game, chooser_id, owner))
                 .filter_map(|owner_id| game.player(*owner_id))
                 .flat_map(|player| player.sideboard.iter().copied())
                 .collect();
@@ -921,42 +934,34 @@ fn normalize_chosen_objects(
 
 fn normalize_chosen_distinct_names(
     game: &GameState,
+    filter: &ObjectFilter,
     chosen: Vec<ObjectId>,
     candidates: &[ObjectId],
     min: usize,
     max: usize,
     fill_to_min: bool,
 ) -> Vec<ObjectId> {
-    let mut names = std::collections::HashSet::new();
     let mut normalized = Vec::new();
+    let add_if_compatible = |id, selected: &mut Vec<ObjectId>| {
+        selected.push(id);
+        if !super::selection_relations::allows(game, filter, selected, false) {
+            selected.pop();
+        }
+    };
     for id in chosen {
-        if normalized.len() >= max {
+        if normalized.len() == max {
             break;
         }
-        let Some(object) = game.object(id) else {
-            continue;
-        };
-        let name = object.name.to_ascii_lowercase();
-        if names.insert(name) {
-            normalized.push(id);
-        }
+        add_if_compatible(id, &mut normalized);
     }
-
-    if fill_to_min && normalized.len() < min {
-        for id in candidates {
-            if normalized.len() >= min || normalized.len() >= max {
+    if fill_to_min {
+        for &id in candidates {
+            if normalized.len() >= min {
                 break;
             }
-            let Some(object) = game.object(*id) else {
-                continue;
-            };
-            let name = object.name.to_ascii_lowercase();
-            if names.insert(name) {
-                normalized.push(*id);
-            }
+            add_if_compatible(id, &mut normalized);
         }
     }
-
     normalized
 }
 
@@ -1446,6 +1451,12 @@ fn snapshot_chosen_objects(game: &GameState, chosen: &[ObjectId]) -> Vec<ObjectS
         .collect()
 }
 
+pub(super) enum FixedChoiceAvailability {
+    Available,
+    Impossible,
+    Private { can_accept: bool },
+}
+
 /// Whether this choice asks for a fixed number of objects that the chooser
 /// cannot supply.
 ///
@@ -1458,18 +1469,18 @@ fn snapshot_chosen_objects(game: &GameState, chosen: &[ObjectId]) -> Vec<ObjectS
 /// Only fixed counts are judged here. Searches may legally fail to find, and
 /// their candidate set includes hidden library cards this function does not
 /// collect; X-based and "up to" counts have no hard floor to miss.
-pub(crate) fn fixed_choice_requirement_is_unmet(
+pub(super) fn fixed_choice_availability(
     effect: &ChooseObjectsEffect,
     game: &GameState,
     ctx: &ExecutionContext,
-) -> Result<bool, ExecutionError> {
+) -> Result<FixedChoiceAvailability, ExecutionError> {
     if effect.is_search
         || effect.count.dynamic_x
         || effect.count.up_to_x
         || effect.count_value.is_some()
         || effect.count.min == 0
     {
-        return Ok(false);
+        return Ok(FixedChoiceAvailability::Available);
     }
 
     let chooser_id =
@@ -1486,10 +1497,16 @@ pub(crate) fn fixed_choice_requirement_is_unmet(
         bare == ObjectFilter::default() && branches.iter().all(identity_independent)
     }
     // Matching a specific card identity in a hidden hand remains private.
-    if (hidden_hand_choice(effect, game, ctx, chooser_id)? && !identity_independent(&effect.filter))
-        || hidden_library_pool_choice(effect, game, ctx, chooser_id)?
-    {
-        return Ok(false);
+    let zones = effective_search_zones(effect, game, chooser_id)?;
+    let private_choice = !filter_references_tagged_pool(effect)
+        && (zones.contains(&Zone::OutsideGame) && game.can_access_own_sideboard(chooser_id)
+            || zones.contains(&Zone::Hand) && !identity_independent(&effect.filter));
+    if !private_choice {
+        let concealed_hand = hidden_hand_choice(effect, game, ctx, chooser_id)?
+            && !identity_independent(&effect.filter);
+        if concealed_hand || hidden_library_pool_choice(effect, game, ctx, chooser_id)? {
+            return Ok(FixedChoiceAvailability::Available);
+        }
     }
     let mut candidates = collect_candidates(effect, game, ctx, chooser_id, None)?;
     if !game.source_snapshot_is_exempt_from_range(Some(ctx.source), ctx.source_snapshot.as_ref()) {
@@ -1497,7 +1514,19 @@ pub(crate) fn fixed_choice_requirement_is_unmet(
             .retain(|object| game.object_is_within_range(chooser_id, *object, Some(ctx.source)));
     }
 
-    Ok(candidates.len() < effect.count.min)
+    let required = effect.count.min;
+    let can_accept = candidates.len() >= required
+        && (!super::selection_relations::has_relations(&effect.filter)
+            || super::selection_relations::find_group(game, &effect.filter, &candidates, required, true).is_some());
+    // Publish the same optional prompt regardless of the contents of a private
+    // zone. Only the chooser learns whether the complete selection is possible.
+    Ok(if private_choice {
+        FixedChoiceAvailability::Private { can_accept }
+    } else if can_accept {
+        FixedChoiceAvailability::Available
+    } else {
+        FixedChoiceAvailability::Impossible
+    })
 }
 
 pub(crate) fn run_choose_objects(
@@ -2305,6 +2334,12 @@ fn run_choose_objects_phase_with_outputs(
                             outcome
                         });
                     }
+                    if chosen.iter().any(|id| {
+                        !candidates.contains(id)
+                            && game.object(*id).is_some_and(|obj| obj.zone == Zone::OutsideGame)
+                    }) {
+                        return Err(ExecutionError::InvalidTarget);
+                    }
                     if (effect.is_search || hidden_library_pool)
                         && !effect.count.is_random()
                         && let Some(rejected) = chosen.iter().copied().find(|id| {
@@ -2420,6 +2455,7 @@ fn run_choose_objects_phase_with_outputs(
                     let chosen = if effect.filter.distinct_names && !chose_placeholder {
                         normalize_chosen_distinct_names(
                             game,
+                            &effect.filter,
                             chosen,
                             &candidates,
                             min,

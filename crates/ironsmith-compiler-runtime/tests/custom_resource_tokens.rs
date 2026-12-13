@@ -82,7 +82,7 @@ fn forebode_omen_enters_tapped_and_pays_discard_tap_and_sacrifice_before_drawing
         assert!(!game.battlefield.contains(&omen), "sacrifice is paid before resolution");
         assert_eq!(game.object(game.find_object_by_stable_id(discard_stable).unwrap()).unwrap().zone, Zone::Graveyard);
         assert_eq!(game.object(draw).unwrap().zone, Zone::Library, "draw waits for resolution");
-        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         assert_eq!(game.object(game.find_object_by_stable_id(draw_stable).unwrap()).unwrap().zone, Zone::Hand);
     }
 }
@@ -101,7 +101,7 @@ fn idolize_rule_only_idol_cost_and_sorcery_timing_are_preserved() {
         activate(&mut game, idol);
         assert!(!game.battlefield.contains(&idol));
         assert_eq!(game.counter_count(target, ironsmith::object::CounterType::PlusOnePlusOne), 0);
-        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         assert_eq!(game.counter_count(target, ironsmith::object::CounterType::PlusOnePlusOne), 1);
         assert_eq!(game.player(A).unwrap().mana_pool.total(), 0);
     }

@@ -68,6 +68,20 @@ fn execute_token_instruction_with_outputs(
     ))
 }
 
+crate::effect_defaults!(IncubateEffect => IncubateEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for IncubateEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        self.controller_target.as_ref()
+    }
+
+    fn target_description(&self) -> &'static str {
+        "player to incubate"
+    }
+}
+
 impl EffectExecutor for IncubateEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
@@ -85,14 +99,6 @@ impl EffectExecutor for IncubateEffect {
             },
             |game, ctx| execute_token_instruction_with_outputs(self, game, ctx),
         )
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        self.controller_target.as_ref()
-    }
-
-    fn target_description(&self) -> &'static str {
-        "player to incubate"
     }
 }
 

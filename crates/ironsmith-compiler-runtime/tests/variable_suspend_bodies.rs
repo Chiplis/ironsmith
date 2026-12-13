@@ -116,7 +116,7 @@ fn resolve_all(game: &mut GameState, choices: &mut impl DecisionMaker) {
     for _ in 0..16 {
         queue(game, choices);
         if game.stack_is_empty() { return; }
-        resolve_stack_entry_with(game, choices).unwrap();
+        resolve_stack_entry_with(game, choices).unwrap().expect_complete();
     }
     panic!("bounded Suspend scenario did not settle");
 }
@@ -350,7 +350,7 @@ fn upkeep_and_last_counter_cast_keep_the_body_trigger_and_grant_haste() {
         let mut choices = Choices { accept: true, ..Default::default() };
         put_triggers_on_stack_with_dm(&mut game, &mut triggers, &mut choices).unwrap();
         assert_eq!(game.stack.len(), 1);
-        resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+        resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
         assert_eq!(game.counter_count(exiled, CounterType::Time), 0);
         assert_eq!(queue(&mut game, &mut choices), 2, "last-counter cast and draw are separate triggers");
         resolve_all(&mut game, &mut choices);

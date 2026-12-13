@@ -73,7 +73,7 @@ fn settle(game: &mut GameState) {
     for _ in 0..24 {
         put_triggers_on_stack_with_dm(game, &mut queue, &mut SelectFirstDecisionMaker).unwrap();
         if game.stack_is_empty() { refresh(game); return; }
-        resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
     }
     panic!("scenario must settle");
 }
@@ -113,7 +113,7 @@ fn act(game: &mut GameState, action: LegalAction, dm: &mut Targets) {
         progress = apply_decision_context_with_dm(game, &mut queue, &mut state, &context, dm).unwrap();
     }
     assert!(state.pending_cast.is_none() && state.pending_activation.is_none() && state.pending_mana_ability.is_none());
-    while !game.stack_is_empty() { resolve_stack_entry_with(game, dm).unwrap(); }
+    while !game.stack_is_empty() { resolve_stack_entry_with(game, dm).unwrap().expect_complete(); }
     settle(game);
 }
 fn activate(game: &mut GameState, source: ObjectId, cost: u32, target: Option<ObjectId>, forbidden: Option<ObjectId>) {

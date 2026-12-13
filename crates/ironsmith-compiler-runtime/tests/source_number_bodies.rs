@@ -109,7 +109,7 @@ fn activate(game: &mut GameState, source: ObjectId, dm: &mut Choices) {
     let index = game.current_abilities(source).unwrap().iter().position(|ability| matches!(ability.kind, ironsmith::ability::AbilityKind::Activated(_))).unwrap();
     announce(game, A, LegalAction::ActivateAbility { source, ability_index: index }, dm);
 }
-fn resolve(game: &mut GameState, dm: &mut Choices) { resolve_stack_entry_with(game, dm).unwrap(); }
+fn resolve(game: &mut GameState, dm: &mut Choices) { resolve_stack_entry_with(game, dm).unwrap().expect_complete(); }
 fn event(game: &mut GameState, event: TriggerEvent, dm: &mut Choices) -> usize {
     let entries = check_triggers(game, &event); let count = entries.len();
     let mut queue = TriggerQueue::new(); for entry in entries { queue.add(entry); }

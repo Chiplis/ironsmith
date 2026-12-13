@@ -13,6 +13,10 @@ use crate::object::CounterType;
 use crate::snapshot::ObjectSnapshot;
 pub use ironsmith_core::ProliferateEffect;
 
+crate::effect_defaults!(ProliferateEffect => ProliferateEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 /// Effect that proliferates (adds counters to permanents/players with counters).
 ///
 /// For each permanent with counters and each player with counters, adds one

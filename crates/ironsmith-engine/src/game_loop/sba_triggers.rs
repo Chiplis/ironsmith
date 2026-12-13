@@ -3091,7 +3091,7 @@ mod tests {
         assert_eq!(game.stack[0].target_assignments.len(), 1);
 
         resolve_stack_entry_with_dm_and_triggers(&mut game, &mut dm, &mut trigger_queue)
-            .expect("Kavu trigger should resolve");
+            .expect("Kavu trigger should resolve").expect_complete();
         let exiled_id = game
             .find_object_by_stable_id(graveyard_target_stable_id)
             .expect("target should still exist after moving zones");
@@ -3329,7 +3329,7 @@ mod tests {
             if round < 2 {
                 assert_eq!(game.stack.len(), 1, "triggers until the action is taken");
                 crate::game_loop::resolve_stack_entry_with(&mut game, &mut dm)
-                    .expect("the limited ability resolves");
+                    .expect("the limited ability resolves").expect_complete();
             } else {
                 assert!(
                     game.stack.is_empty(),
@@ -3351,7 +3351,7 @@ mod tests {
             trigger_queue.add(trigger);
         }
         put_triggers_on_stack(&mut game, &mut trigger_queue).expect("next turn trigger");
-        crate::game_loop::resolve_stack_entry_with(&mut game, &mut dm).expect("resolves");
+        crate::game_loop::resolve_stack_entry_with(&mut game, &mut dm).expect("resolves").expect_complete();
         assert_eq!(
             (dm.prompts, life(&game)),
             (3, 22),

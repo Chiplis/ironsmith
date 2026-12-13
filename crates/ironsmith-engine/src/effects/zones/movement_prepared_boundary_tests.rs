@@ -31,6 +31,10 @@ fn counter_replacement(game: &mut GameState, source: ObjectId, name: &str, effec
 
 #[derive(Debug, Clone)]
 struct AddLaterOriginalCounter(StableId);
+crate::effect_defaults!(AddLaterOriginalCounter => Native;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for AddLaterOriginalCounter {
     fn execute(&self, game: &mut GameState, ctx: &mut ExecutionContext)
         -> Result<EffectOutcome, ExecutionError> {
@@ -82,6 +86,10 @@ fn arrival_counter_instead_prefix_waits_for_later_counter_original_before_entry_
 
 #[derive(Debug, Clone)]
 struct FailWithPendingChoice;
+crate::effect_defaults!(FailWithPendingChoice => Native;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for FailWithPendingChoice {
     fn execute(&self, game: &mut GameState, ctx: &mut ExecutionContext)
         -> Result<EffectOutcome, ExecutionError> {
@@ -236,6 +244,10 @@ fn every_sacrifice_adapter_keeps_typed_failure_when_its_addition_also_has_pendin
 
 #[derive(Debug, Clone)]
 struct ObserveMillSibling { sibling: StableId, zone: Zone }
+crate::effect_defaults!(ObserveMillSibling => Native;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for ObserveMillSibling {
     fn execute(&self, game: &mut GameState, _: &mut ExecutionContext)
         -> Result<EffectOutcome, ExecutionError> {

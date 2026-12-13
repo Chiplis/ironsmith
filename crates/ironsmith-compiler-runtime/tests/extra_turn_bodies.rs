@@ -135,7 +135,7 @@ fn cast(game: &mut GameState, definition: &CardDefinition, dm: &mut Choices) {
     announce(game, action, dm);
 }
 fn resolve(game: &mut GameState, dm: &mut Choices) {
-    resolve_stack_entry_with(game, dm).unwrap();
+    resolve_stack_entry_with(game, dm).unwrap().expect_complete();
 }
 fn activation(game: &GameState, source: ObjectId, ordinal: usize) -> Option<LegalAction> {
     let index = game.current_abilities(source).unwrap().iter().enumerate()

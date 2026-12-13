@@ -127,7 +127,7 @@ fn soldevi_sentry_lets_the_chosen_opponent_draw_when_it_regenerates() {
         put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
         assert_eq!(game.stack.len(), 1, "the reflexive trigger waits for the stack");
         assert_eq!(game.stack.last().unwrap().controller, A);
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(
             game.player(B).unwrap().hand.len(),
             hand_before + 1,

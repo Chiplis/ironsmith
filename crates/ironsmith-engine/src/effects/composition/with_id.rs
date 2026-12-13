@@ -1,5 +1,6 @@
 //! WithId effect implementation.
 
+use crate::effects::PreparedActionCapability as _;
 use crate::effect::EffectOutcome;
 use crate::effects::{CostExecutableEffect, CostValidationError, EffectExecutor};
 use crate::effects::{ExecutionContext, ExecutionError};
@@ -214,18 +215,62 @@ fn finish_recording_outcome(
     }
 }
 
-impl EffectExecutor for WithIdEffect {
-    fn supports_replacement_draw_continuation(&self) -> bool {
-        crate::effects::replacement::replacement_effect_supported(&self.effect)
-    }
-    fn prepare_replacement_draw_continuation_with_outputs(
-        &self, game: &mut GameState, ctx: &mut ExecutionContext,
-    ) -> Result<crate::effects::SimultaneousEffectCommit<crate::effects::CompletedEffectOutputs>, ExecutionError> {
-        let parent = crate::effects::ExecutionContextCheckpoint::capture(ctx);
-        let cursor = self.select_prepared_action_program(game, ctx)?;
-        super::object_iteration::prepare_iteration_continuation(cursor, game, ctx, parent)
+crate::effect_defaults!(WithIdEffect => WithIdEffect;
+    ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for WithIdEffect {
+    fn transparent_cost_precheck_child_effect(&self) -> Option<&crate::effect::Effect> {
+        None
     }
 
+    fn visit_child_effects(&self, visitor: &mut dyn FnMut(&crate::effect::Effect)) {
+        visitor(&self.effect);
+    }
+
+    fn transparent_child_effect(&self) -> Option<&crate::effect::Effect> {
+        Some(&self.effect)
+    }
+}
+
+impl crate::effects::TargetingCapability for WithIdEffect {
+    fn get_target_spec(&self) -> Option<&crate::target::ChooseSpec> {
+        // Delegate to inner effect
+        self.effect.0.get_target_spec()
+    }
+
+    fn decision_related_object_specs(&self) -> Vec<crate::target::ChooseSpec> {
+        self.effect.0.decision_related_object_specs()
+    }
+
+    fn target_description(&self) -> &'static str {
+        // Delegate to inner effect
+        self.effect.0.target_description()
+    }
+
+    fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
+        // Delegate to inner effect
+        self.effect.0.get_target_count()
+    }
+}
+
+impl crate::effects::CostCapability for WithIdEffect {
+    fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
+        self.effect
+            .0
+            .as_cost_executable()
+            .map(|_| self as &dyn CostExecutableEffect)
+    }
+
+    fn cost_description(&self) -> Option<String> { self.effect.0.cost_description() }
+    fn cost_description_parts(&self) -> Option<crate::effects::CostDescriptionParts> { self.effect.0.cost_description_parts() }
+    fn references_cost_x(&self) -> bool { self.effect.0.references_cost_x() }
+    fn max_cost_x(&self, game: &GameState, source: crate::ids::ObjectId, controller: crate::ids::PlayerId) -> Option<u32> {
+        self.effect.0.max_cost_x(game, source, controller)
+    }
+}
+
+impl crate::effects::PreparedActionCapability for WithIdEffect {
     fn supports_prepared_action_program(&self) -> bool {
         self.effect.0.supports_prepared_action_program()
     }
@@ -247,10 +292,6 @@ impl EffectExecutor for WithIdEffect {
         )))
     }
 
-    fn transparent_cost_precheck_child_effect(&self) -> Option<&crate::effect::Effect> {
-        None
-    }
-
     fn supports_damage_action_cohort(&self) -> bool {
         self.effect.0.supports_damage_action_cohort()
     }
@@ -260,27 +301,6 @@ impl EffectExecutor for WithIdEffect {
     ) {
         visitor(crate::effects::PreparedSelectionBinding::Outcome(self.id));
         self.effect.0.visit_prepared_selection_bindings(visitor);
-    }
-
-    fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
-        self.effect
-            .0
-            .as_cost_executable()
-            .map(|_| self as &dyn CostExecutableEffect)
-    }
-
-    fn cost_description(&self) -> Option<String> { self.effect.0.cost_description() }
-    fn references_cost_x(&self) -> bool { self.effect.0.references_cost_x() }
-    fn max_cost_x(&self, game: &GameState, source: crate::ids::ObjectId, controller: crate::ids::PlayerId) -> Option<u32> {
-        self.effect.0.max_cost_x(game, source, controller)
-    }
-
-    fn visit_child_effects(&self, visitor: &mut dyn FnMut(&crate::effect::Effect)) {
-        visitor(&self.effect);
-    }
-
-    fn transparent_child_effect(&self) -> Option<&crate::effect::Effect> {
-        Some(&self.effect)
     }
 
     fn supports_simultaneous_player_action(&self) -> bool {
@@ -301,6 +321,19 @@ impl EffectExecutor for WithIdEffect {
         })?;
         Ok(Box::new(WithIdProposal { id: self.id, inner }))
     }
+}
+
+impl EffectExecutor for WithIdEffect {
+    fn supports_replacement_draw_continuation(&self) -> bool {
+        crate::effects::replacement::replacement_effect_supported(&self.effect)
+    }
+    fn prepare_replacement_draw_continuation_with_outputs(
+        &self, game: &mut GameState, ctx: &mut ExecutionContext,
+    ) -> Result<crate::effects::SimultaneousEffectCommit<crate::effects::CompletedEffectOutputs>, ExecutionError> {
+        let parent = crate::effects::ExecutionContextCheckpoint::capture(ctx);
+        let cursor = self.select_prepared_action_program(game, ctx)?;
+        super::object_iteration::prepare_iteration_continuation(cursor, game, ctx, parent)
+    }
 
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
@@ -314,25 +347,6 @@ impl EffectExecutor for WithIdEffect {
             ctx,
             crate::effects::EffectExecutionPurpose::Action,
         )
-    }
-
-    fn get_target_spec(&self) -> Option<&crate::target::ChooseSpec> {
-        // Delegate to inner effect
-        self.effect.0.get_target_spec()
-    }
-
-    fn decision_related_object_specs(&self) -> Vec<crate::target::ChooseSpec> {
-        self.effect.0.decision_related_object_specs()
-    }
-
-    fn target_description(&self) -> &'static str {
-        // Delegate to inner effect
-        self.effect.0.target_description()
-    }
-
-    fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
-        // Delegate to inner effect
-        self.effect.0.get_target_count()
     }
 }
 

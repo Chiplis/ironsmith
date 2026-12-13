@@ -27,6 +27,7 @@ function wrapSymbolWithTooltip(sym, rendered, ui) {
   const wrapped = (
     <span
       className="inline-flex shrink-0 items-center justify-center align-middle"
+      data-mana-symbol={sym}
       aria-label={ui(label)}
     >
       {rendered}

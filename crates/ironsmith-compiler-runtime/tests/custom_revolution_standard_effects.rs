@@ -35,7 +35,7 @@ fn revolution_master_searches_only_matching_cards_and_can_fail_to_find() {
         ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game, &mut queue, &mut SelectFirstDecisionMaker).unwrap();
         assert_eq!(queue.entries.len(), 1);
         ironsmith::game_loop::put_triggers_on_stack(&mut game, &mut queue).unwrap();
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SearchChoice(decline)).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SearchChoice(decline)).unwrap().expect_complete();
         assert_eq!(game.player(a).unwrap().hand.len(), usize::from(matching && !decline), "matching={matching} decline={decline}");
         if matching && !decline { assert_eq!(game.object(game.player(a).unwrap().hand[0]).unwrap().name, "Frost Breath"); }
         assert!(game.player(a).unwrap().library.contains(&other));

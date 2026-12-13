@@ -50,7 +50,7 @@ fn four_disjunctive_prices_remain_independent_and_pay_only_selected_branch() {
             for stable in materials {
                 assert_eq!(game.object(game.find_object_by_stable_id(stable).unwrap()).unwrap().zone, if branch == 2 { Zone::Exile } else { Zone::Graveyard });
             }
-            resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             assert_eq!(game.player(A).unwrap().life, if branch == 3 { 19 } else { 21 });
             assert!(game.battlefield.contains(&source));
         }

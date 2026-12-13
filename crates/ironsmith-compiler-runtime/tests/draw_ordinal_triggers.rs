@@ -93,7 +93,7 @@ fn settle(game: &mut GameState, choices: &mut Choices) {
     for _ in 0..16 {
         queue(game, choices);
         if game.stack_is_empty() { return; }
-        resolve_stack_entry_with(game, choices).unwrap();
+        resolve_stack_entry_with(game, choices).unwrap().expect_complete();
     }
     panic!("bounded ordinal scenario did not settle");
 }

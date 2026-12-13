@@ -23,11 +23,35 @@ fn active_players_in_turn_order(game: &GameState, start: PlayerId) -> Vec<Player
     )
 }
 
-impl crate::effects::EffectExecutor for BidLifeEffect {
+crate::effect_defaults!(BidLifeEffect => BidLifeEffect;
+    CostCapability, PreparedActionCapability, ManaProductionCapability
+);
+
+impl crate::effects::EffectStructure for BidLifeEffect {
+    fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
+        for effect in &self.winner_effects {
+            visitor(effect);
+        }
+    }
+}
+
+impl crate::effects::TargetingCapability for BidLifeEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        self.target.as_ref()
+    }
+
+    fn target_description(&self) -> &'static str {
+        "creature to auction"
+    }
+}
+
+impl crate::effects::EffectForecast for BidLifeEffect {
     fn forecast_children(&self) -> crate::effects::ForecastChildren {
         crate::effects::ForecastChildren::Chosen
     }
+}
 
+impl crate::effects::EffectExecutor for BidLifeEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -179,19 +203,5 @@ impl crate::effects::EffectExecutor for BidLifeEffect {
                 ))
             },
         )
-    }
-
-    fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
-        for effect in &self.winner_effects {
-            visitor(effect);
-        }
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        self.target.as_ref()
-    }
-
-    fn target_description(&self) -> &'static str {
-        "creature to auction"
     }
 }

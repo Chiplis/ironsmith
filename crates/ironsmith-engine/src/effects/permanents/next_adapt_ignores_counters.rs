@@ -21,6 +21,20 @@ impl NextAdaptIgnoresCountersEffect {
     }
 }
 
+crate::effect_defaults!(NextAdaptIgnoresCountersEffect => NextAdaptIgnoresCountersEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for NextAdaptIgnoresCountersEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        Some(&self.target)
+    }
+
+    fn target_description(&self) -> &'static str {
+        "creature"
+    }
+}
+
 impl EffectExecutor for NextAdaptIgnoresCountersEffect {
     fn execute(
         &self,
@@ -48,13 +62,5 @@ impl EffectExecutor for NextAdaptIgnoresCountersEffect {
             count += 1;
         }
         Ok(EffectOutcome::count(count))
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.target)
-    }
-
-    fn target_description(&self) -> &'static str {
-        "creature"
     }
 }

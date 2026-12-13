@@ -11,18 +11,11 @@ pub use ironsmith_core::PutCounterOfChosenKindEffect;
 
 use super::kind_selection::{choose_binding, counter_label, kinds_on, put_kind_on_recipients};
 
-impl EffectExecutor for PutCounterOfChosenKindEffect {
-    #[crate::effects::project_effect_outcome]
-    fn execute_with_outputs(
-        &self,
-        game: &mut GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<crate::effects::CompletedEffectOutputs, ExecutionError> {
-        let mut program = super::ForEachCounterKindPutOrRemoveEffect::one_kind(self.target.clone());
-        program.put_only = true;
-        program.execute_child_with_outputs(game, ctx)
-    }
+crate::effect_defaults!(PutCounterOfChosenKindEffect => PutCounterOfChosenKindEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
 
+impl crate::effects::TargetingCapability for PutCounterOfChosenKindEffect {
     fn get_target_spec(&self) -> Option<&ChooseSpec> {
         Some(&self.target)
     }
@@ -36,8 +29,35 @@ impl EffectExecutor for PutCounterOfChosenKindEffect {
     }
 }
 
+impl EffectExecutor for PutCounterOfChosenKindEffect {
+    #[crate::effects::project_effect_outcome]
+    fn execute_with_outputs(
+        &self,
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<crate::effects::CompletedEffectOutputs, ExecutionError> {
+        let mut program = super::ForEachCounterKindPutOrRemoveEffect::one_kind(self.target.clone());
+        program.put_only = true;
+        program.execute_child_with_outputs(game, ctx)
+    }
+}
+
 pub use ironsmith_core::PutCounterOfKindChosenFromEffect;
 pub use ironsmith_core::PutCounterOfRandomKindEffect;
+
+crate::effect_defaults!(PutCounterOfRandomKindEffect => PutCounterOfRandomKindEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for PutCounterOfRandomKindEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        self.recipient.is_target().then_some(&self.recipient)
+    }
+
+    fn target_description(&self) -> &'static str {
+        "target permanent"
+    }
+}
 
 impl EffectExecutor for PutCounterOfRandomKindEffect {
     #[crate::effects::project_effect_outcome]
@@ -94,9 +114,15 @@ impl EffectExecutor for PutCounterOfRandomKindEffect {
             },
         )
     }
+}
 
+crate::effect_defaults!(PutCounterOfKindChosenFromEffect => PutCounterOfKindChosenFromEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for PutCounterOfKindChosenFromEffect {
     fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        self.recipient.is_target().then_some(&self.recipient)
+        self.recipients.is_target().then_some(&self.recipients)
     }
 
     fn target_description(&self) -> &'static str {
@@ -170,14 +196,6 @@ impl EffectExecutor for PutCounterOfKindChosenFromEffect {
                 )
             },
         )
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        self.recipients.is_target().then_some(&self.recipients)
-    }
-
-    fn target_description(&self) -> &'static str {
-        "target permanent"
     }
 }
 

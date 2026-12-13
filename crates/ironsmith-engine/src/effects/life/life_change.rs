@@ -215,6 +215,10 @@ pub(crate) fn execute_life_changes(
 #[derive(Debug, Clone)]
 struct LifeChanges(Vec<Event>);
 
+crate::effect_defaults!(LifeChanges => LifeChanges;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for LifeChanges {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(

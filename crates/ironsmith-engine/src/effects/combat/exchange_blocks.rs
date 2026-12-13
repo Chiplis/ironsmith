@@ -122,6 +122,20 @@ fn swap_in(list: &mut [ObjectId], first: ObjectId, second: ObjectId) {
     }
 }
 
+crate::effect_defaults!(ExchangeBlocksEffect => ExchangeBlocksEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for ExchangeBlocksEffect {
+    fn get_target_spec(&self) -> Option<&crate::target::ChooseSpec> {
+        Some(&self.target)
+    }
+
+    fn target_description(&self) -> &'static str {
+        "blocking creature"
+    }
+}
+
 impl EffectExecutor for ExchangeBlocksEffect {
     fn execute(
         &self,
@@ -187,13 +201,5 @@ impl EffectExecutor for ExchangeBlocksEffect {
             }
             Ok(EffectOutcome::count(2))
         })
-    }
-
-    fn get_target_spec(&self) -> Option<&crate::target::ChooseSpec> {
-        Some(&self.target)
-    }
-
-    fn target_description(&self) -> &'static str {
-        "blocking creature"
     }
 }

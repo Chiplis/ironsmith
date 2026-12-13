@@ -31,7 +31,7 @@ pub(crate) fn describe_exact_keyword_condition(
     subject: &str,
     filter: &ObjectFilter,
 ) -> Option<String> {
-    describe_exact_keyword_condition_with_verb(subject, filter, "has")
+    describe_exact_keyword_condition_with_verb(subject, filter, None)
 }
 
 /// [`describe_exact_keyword_condition`] negated: "it doesn't have first
@@ -40,13 +40,13 @@ pub(crate) fn describe_exact_keyword_condition_negated(
     subject: &str,
     filter: &ObjectFilter,
 ) -> Option<String> {
-    describe_exact_keyword_condition_with_verb(subject, filter, "doesn't have")
+    describe_exact_keyword_condition_with_verb(subject, filter, Some("doesn't have"))
 }
 
 fn describe_exact_keyword_condition_with_verb(
     subject: &str,
     filter: &ObjectFilter,
-    verb: &str,
+    verb: Option<&str>,
 ) -> Option<String> {
     let [ability] = filter.static_abilities.as_slice() else {
         return None;
@@ -57,7 +57,18 @@ fn describe_exact_keyword_condition_with_verb(
         return None;
     }
     let label = describe_source_condition_static_ability(*ability)?;
-    Some(format!("{subject} {verb} {label}"))
+    Some(match verb {
+        Some(verb) => format!("{subject} {verb} {label}"),
+        None => condition_clause(
+            if subject == "it" {
+                ConditionSubject::It
+            } else {
+                ConditionSubject::Named(subject.to_string())
+            },
+            ConditionVerb::Has,
+            &label,
+        ),
+    })
 }
 
 pub(crate) fn describe_source_matches_keyword_condition(filter: &ObjectFilter) -> Option<String> {
@@ -72,12 +83,10 @@ pub(crate) fn describe_source_matches_keyword_condition(filter: &ObjectFilter) -
     let label = describe_source_condition_static_ability(filter.static_abilities[0])?;
     let mut subject_filter = filter.clone();
     subject_filter.static_abilities.clear();
-    let subject = subject_filter.description();
-    let subject = strip_leading_article(&subject);
+    let subject = subject_filter.describe();
+    let subject = subject.without_article();
     if subject == "permanent" || subject == "source" {
-        Some(format!("{this_src} has {label}", this_src = ironsmith_core::filter_model::this_src()))
-    } else if subject.starts_with("this ") {
-        Some(format!("{subject} has {label}"))
+        Some(condition_clause(ConditionSubject::Source(ironsmith_core::filter_model::this_src().to_string()), ConditionVerb::Has, &label))
     } else {
         Some(format!("this {subject} has {label}"))
     }
@@ -154,13 +163,9 @@ fn describe_single_basic_land_subtype_choice(filter: &ObjectFilter) -> Option<St
         return None;
     }
 
-    let description = filter.description();
-    let described = strip_indefinite_article(&description);
-    let choices = described
-        .split(" or ")
-        .map(with_indefinite_article)
-        .collect::<Vec<_>>();
-    (choices.len() == filter.subtypes.len()).then(|| choices.join(" or "))
+    let description = filter.describe();
+    let described = description.without_article();
+    (filter.subtypes.len() == 1).then(|| with_indefinite_article(described))
 }
 
 fn describe_phase_step_value_comparison(
@@ -356,15 +361,14 @@ fn describe_history_filter_subject(filter: &ObjectFilter, historical_default: &s
     if historical_default == "card" {
         subject_filter.nontoken = false;
     }
+    // A creature subtype names the creature by itself ("a Soldier died this
+    // turn").
+    if !subject_filter.subtypes.is_empty() && subject_filter.card_types == [CardType::Creature] {
+        subject_filter.card_types.clear();
+    }
     let mut subject = describe_for_each_filter(&subject_filter);
     if subject == "permanent" && historical_default == "card" {
         subject = "card".to_string();
-    }
-    if !subject_filter.subtypes.is_empty()
-        && subject_filter.card_types == [CardType::Creature]
-        && let Some(stripped) = subject.strip_suffix(" creature")
-    {
-        subject = stripped.to_string();
     }
     subject
 }
@@ -456,7 +460,7 @@ fn triggering_spell_ordinal_fragment(
             && let Some(surface) = filter.source_surface.as_ref()
         {
             spell = format!("{spell} other than {}", surface.display_text());
-        } else if !spell.starts_with("other ") {
+        } else {
             spell = format!("other {spell}");
         }
     }
@@ -673,9 +677,11 @@ fn describe_turn_history_value_comparison_prose(
             Equal => format!("exactly {count}"),
             _ => return None,
         };
-        return Some(format!(
-            "{this_perm} has dealt {quantity} damage this turn"
-        , this_perm = ironsmith_core::filter_model::this_perm()));
+        return Some(condition_clause(
+            ConditionSubject::Source(ironsmith_core::filter_model::this_perm().to_string()),
+            ConditionVerb::HasDone,
+            &format!("dealt {quantity} damage this turn"),
+        ));
     }
     // "Whenever you play a land, if it wasn't the first land you played this
     // turn": the just-played land is counted, so any count other than one.
@@ -899,12 +905,6 @@ fn describe_turn_history_value_comparison_prose(
                 return Some(format!(
                     "{count_text} or more {plural} were put into graveyards from anywhere this turn"
                 ));
-            }
-            if !is_present
-                && !is_absent
-                && let Some(rest) = action.strip_prefix("was ")
-            {
-                return Some(format!("{count_text} or more {plural} were {rest} this turn"));
             }
             Some(quantified_history(subject, plural, &action))
         }
@@ -1652,14 +1652,14 @@ fn describe_turn_history_condition(condition: &ironsmith_core::TurnHistoryCondit
             format!("a player cast {count} or more spells last turn")
         }
         TurnHistoryCondition::SourceCrewedByAtLeast { count, filter } => {
-            let crew = with_indefinite_article(strip_indefinite_article(&filter.description()));
+            let crew = with_indefinite_article(filter.describe().without_article());
             if *count == 1 {
                 format!("{crew} crewed it this turn")
             } else {
                 let count = small_number_word(*count).unwrap_or_else(|| count.to_string());
                 format!(
                     "at least {count} {} crewed it this turn",
-                    pluralize_noun_phrase(strip_indefinite_article(&filter.description()))
+                    pluralize_noun_phrase(filter.describe().without_article())
                 )
             }
         }
@@ -1692,7 +1692,7 @@ fn describe_turn_history_condition(condition: &ironsmith_core::TurnHistoryCondit
         TurnHistoryCondition::TriggeringObjectEnlistedThisCombat => {
             "it enlisted a creature this combat".to_string()
         }
-        TurnHistoryCondition::TriggeringObjectWasCast => "it was cast".to_string(),
+        TurnHistoryCondition::TriggeringObjectWasCast => condition_clause(ConditionSubject::It, ConditionVerb::Was, "cast"),
         TurnHistoryCondition::TriggeringObjectWasCastByController => "you cast it".to_string(),
         TurnHistoryCondition::CastFromZone(origin) => describe_cast_from_zone(origin, false),
         TurnHistoryCondition::TriggeringObjectWasCastFromZone(zone) => {
@@ -1827,7 +1827,7 @@ fn describe_turn_history_condition(condition: &ironsmith_core::TurnHistoryCondit
             format!("each player has {amount} or less life")
         }
         TurnHistoryCondition::AnotherOpponentControlsPotentialTarget { filter } => {
-            let object = pluralize_noun_phrase(strip_indefinite_article(&filter.description()));
+            let object = pluralize_noun_phrase(filter.describe().without_article());
             format!("another opponent controls one or more {object} that spell could target")
         }
         TurnHistoryCondition::TriggeringAttackerBlockers {
@@ -1835,12 +1835,12 @@ fn describe_turn_history_condition(condition: &ironsmith_core::TurnHistoryCondit
             required_count,
             prohibited,
         } => {
-            let mut required_object = required.description();
-            if let Some(rest) = required_object.strip_prefix("another ") {
-                required_object = format!("other {rest}");
-            }
+            // "at least one other creature": the count is the determiner.
+            let required_object = required
+                .describe()
+                .with_exclusion_word(ironsmith_core::filter_model::FilterExclusionWord::Other);
             let prohibited_object =
-                pluralize_noun_phrase(strip_indefinite_article(&prohibited.description()));
+                pluralize_noun_phrase(prohibited.describe().without_article());
             let count = if *required_count == 1 {
                 "at least one".to_string()
             } else {
@@ -2034,10 +2034,11 @@ fn describe_source_attachment_target_condition(
     if bare != ObjectFilter::default() {
         return None;
     }
-    Some(format!(
-        "{this_perm} is attached to {}",
-        ensure_indefinite_article(&filter.description())
-    , this_perm = ironsmith_core::filter_model::this_perm()))
+    Some(condition_clause(
+        ConditionSubject::Source(ironsmith_core::filter_model::this_perm().to_string()),
+        ConditionVerb::Is,
+        &format!("attached to {}", ensure_indefinite_article(&filter.description())),
+    ))
 }
 
 fn describe_attachment_state_disjunction(condition: &Condition) -> Option<String> {
@@ -2205,7 +2206,285 @@ fn triggering_object_possessive() -> String {
     }
 }
 
+/// The verb of a single-clause condition, as its renderer chose it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ConditionVerb {
+    /// "is" ("it's" after the pronoun).
+    Is,
+    /// "was".
+    Was,
+    /// "has" followed by what the subject possesses ("it has flying").
+    Has,
+    /// "has" as the auxiliary of a perfect ("this creature has dealt damage").
+    HasDone,
+    /// "hasn't", the denied perfect ("this permanent hasn't dealt damage
+    /// yet").
+    HasNotDone,
+    /// "have", of the player addressed as "you" ("you have no cards in
+    /// hand").
+    Have,
+    /// "controls" ("that player controls a commander").
+    Controls,
+    /// A completed action, by its past tense and base form ("discarded" /
+    /// "didn't discard").
+    Did { past: &'static str, base: &'static str },
+}
+
+/// Who or what a single-clause condition is about.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum ConditionSubject {
+    /// The pronoun "it".
+    It,
+    /// The trigger's event object, named "that object".
+    ThatObject,
+    /// The ability's own source ("this creature", "this permanent").
+    Source(String),
+    /// Any other noun phrase ("that creature", "a land card").
+    Named(String),
+    /// The ability's controller, addressed as "you".
+    You,
+    /// The player an enclosing instruction or event already names, "that
+    /// player".
+    ThatPlayer,
+}
+
+impl ConditionSubject {
+    pub(crate) fn text(&self) -> &str {
+        match self {
+            Self::It => "it",
+            Self::You => "you",
+            Self::ThatObject => "that object",
+            Self::ThatPlayer => "that player",
+            Self::Source(text) | Self::Named(text) => text,
+        }
+    }
+}
+
+/// A condition that is one subject-verb-predicate clause, in the parts its
+/// renderer assembled it from. A composer that needs the clause negated, in
+/// another tense or under a shared subject asks for these parts (see
+/// [`describe_condition_clause`]) instead of taking the finished text apart.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct ConditionClause {
+    pub(crate) subject: ConditionSubject,
+    pub(crate) verb: ConditionVerb,
+    /// Everything after the verb.
+    pub(crate) predicate: String,
+    /// A qualifier that closes the predicate and that coordinated predicates
+    /// share ("attacking or blocking alone").
+    pub(crate) shared_tail: Option<&'static str>,
+}
+
+impl ConditionClause {
+    pub(crate) fn new(subject: ConditionSubject, verb: ConditionVerb, predicate: &str) -> Self {
+        Self { subject, verb, predicate: predicate.to_string(), shared_tail: None }
+    }
+
+    fn predicate_with_tail(&self) -> String {
+        match self.shared_tail {
+            Some(tail) => format!("{} {tail}", self.predicate),
+            None => self.predicate.clone(),
+        }
+    }
+
+    /// The clause as its renderer prints it.
+    pub(crate) fn text(&self) -> String {
+        let predicate = self.predicate_with_tail();
+        match (&self.subject, self.verb) {
+            (ConditionSubject::It, ConditionVerb::Is) => format!("it's {predicate}"),
+            (subject, verb) => {
+                let verb = match verb {
+                    ConditionVerb::Is => "is",
+                    ConditionVerb::Was => "was",
+                    ConditionVerb::Has | ConditionVerb::HasDone => "has",
+                    ConditionVerb::HasNotDone => "hasn't",
+                    ConditionVerb::Have => "have",
+                    ConditionVerb::Controls => "controls",
+                    ConditionVerb::Did { past, .. } => past,
+                };
+                format!("{} {verb} {predicate}", subject.text())
+            }
+        }
+    }
+
+    /// The clause denied by its own verb ("it isn't a creature", "that card
+    /// wasn't put onto the battlefield this way", "it doesn't have rampage").
+    pub(crate) fn negated_text(&self) -> String {
+        let verb = match self.verb {
+            ConditionVerb::Is => "isn't",
+            ConditionVerb::Was => "wasn't",
+            ConditionVerb::Has => "doesn't have",
+            ConditionVerb::HasDone => "hasn't",
+            ConditionVerb::HasNotDone => "has",
+            ConditionVerb::Have => "don't have",
+            ConditionVerb::Controls => "doesn't control",
+            ConditionVerb::Did { base, .. } => return format!(
+                "{} didn't {base} {}",
+                self.subject.text(),
+                self.predicate_with_tail()
+            ),
+        };
+        format!("{} {verb} {}", self.subject.text(), self.predicate_with_tail())
+    }
+
+    /// The clause with its subject read as the plural pronoun "they" ("they
+    /// control a commander", "they have no cards in hand"), when its verb
+    /// has a plural form here.
+    pub(crate) fn text_about_them(&self) -> Option<String> {
+        let verb = match self.verb {
+            ConditionVerb::Controls => "control",
+            ConditionVerb::Has => "have",
+            _ => return None,
+        };
+        Some(format!("they {verb} {}", self.predicate_with_tail()))
+    }
+
+    /// The clause as a relative clause on its subject ("who has three or
+    /// more poison counters", "who didn't discard a card this way" when
+    /// `negated`).
+    pub(crate) fn relative_text(&self, negated: bool) -> Option<String> {
+        let predicate = self.predicate_with_tail();
+        match (self.verb, negated) {
+            (ConditionVerb::Has, false) => Some(format!("who has {predicate}")),
+            (ConditionVerb::Controls, false) => Some(format!("who controls {predicate}")),
+            (ConditionVerb::Did { past, .. }, false) => Some(format!("who {past} {predicate}")),
+            (ConditionVerb::Did { base, .. }, true) => Some(format!("who didn't {base} {predicate}")),
+            _ => None,
+        }
+    }
+}
+
+thread_local! {
+    /// How many `describe_condition` calls are on the stack.
+    static CONDITION_DEPTH: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// Open requests for a condition's clause parts: the depth of the
+    /// `describe_condition` call each one is about, and the parts that call's
+    /// renderer reported.
+    static CONDITION_CLAUSE_REQUESTS: std::cell::RefCell<Vec<(usize, Option<ConditionClause>)>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Render a single-clause condition from its parts and report the parts to
+/// the composer that asked for this condition's clause, if one did.
+pub(crate) fn condition_clause(
+    subject: ConditionSubject,
+    verb: ConditionVerb,
+    predicate: &str,
+) -> String {
+    report_condition_clause(ConditionClause::new(subject, verb, predicate))
+}
+
+/// A clause about `player`, whose finished wording is `text`: the parts are
+/// reported when the player is the one an enclosing instruction names and
+/// `text` is exactly "that player <verb> <predicate>".
+fn that_player_condition_clause(
+    player: &PlayerFilter,
+    verb: ConditionVerb,
+    predicate: &str,
+    text: String,
+) -> String {
+    if *player == PlayerFilter::IteratedPlayer {
+        let clause = ConditionClause::new(ConditionSubject::ThatPlayer, verb, predicate);
+        if clause.text() == text {
+            return report_condition_clause(clause);
+        }
+    }
+    text
+}
+
+/// [`condition_clause`] for parts that are already assembled.
+pub(crate) fn report_condition_clause(clause: ConditionClause) -> String {
+    let text = clause.text();
+    let depth = CONDITION_DEPTH.with(|depth| depth.get());
+    CONDITION_CLAUSE_REQUESTS.with(|requests| {
+        if let Some((requested_depth, slot)) = requests.borrow_mut().last_mut()
+            && *requested_depth == depth
+        {
+            *slot = Some(clause);
+        }
+    });
+    text
+}
+
+/// A condition's text together with its clause parts, when its renderer
+/// built it as one subject-verb-predicate clause.
+pub(crate) fn describe_condition_clause(condition: &Condition) -> (String, Option<ConditionClause>) {
+    struct Request;
+    impl Drop for Request {
+        fn drop(&mut self) {
+            CONDITION_CLAUSE_REQUESTS.with(|requests| {
+                requests.borrow_mut().pop();
+            });
+        }
+    }
+    let depth = CONDITION_DEPTH.with(|depth| depth.get()) + 1;
+    CONDITION_CLAUSE_REQUESTS.with(|requests| requests.borrow_mut().push((depth, None)));
+    let request = Request;
+    let text = describe_condition(condition);
+    let clause = CONDITION_CLAUSE_REQUESTS
+        .with(|requests| requests.borrow_mut().last_mut().and_then(|(_, slot)| slot.take()));
+    drop(request);
+    // Parts reported for a clause that the renderer went on to extend or
+    // replace are not this condition's parts.
+    let clause = clause.filter(|clause| clause.text() == text);
+    (text, clause)
+}
+
+/// The window an activation timing names ("during your draw step", "as an
+/// instant"), as a timing-restriction condition states it.
+pub(crate) fn describe_activation_timing_window(
+    timing: &crate::ability::ActivationTiming,
+) -> &'static str {
+    match timing {
+        crate::ability::ActivationTiming::AnyTime => "any time",
+        crate::ability::ActivationTiming::AsInstant => "as an instant",
+        crate::ability::ActivationTiming::SorcerySpeed => "sorcery speed",
+        crate::ability::ActivationTiming::DuringCombat => "during combat",
+        crate::ability::ActivationTiming::OncePerTurn => "once per turn",
+        crate::ability::ActivationTiming::DuringOpponentsTurn => "during opponents' turns",
+        crate::ability::ActivationTiming::AnyTimeByEnchantedCreatureController => "by the controller of the enchanted creature",
+        crate::ability::ActivationTiming::AnyTimeByOpponents => "by an opponent",
+        crate::ability::ActivationTiming::AnyTimeBySourceOwner => "by its owner",
+        crate::ability::ActivationTiming::SorcerySpeedByOpponents => {
+            "by an opponent at sorcery speed"
+        }
+        crate::ability::ActivationTiming::DeclareAttackersStepByAttackedPlayer => {
+            "by the attacked player during the declare attackers step"
+        }
+        crate::ability::ActivationTiming::AnyPlayerDuringTheirTurnBeforeEndStep => {
+            "during the activating player's turn before the end step"
+        }
+        crate::ability::ActivationTiming::AnyPlayerDuringTheirTurn => {
+            "during the activating player's turn"
+        }
+        crate::ability::ActivationTiming::DuringSourceOwnersUpkeep => {
+            "during this card's owner's upkeep"
+        }
+        crate::ability::ActivationTiming::DuringYourUpkeep => "during your upkeep",
+        crate::ability::ActivationTiming::DuringOpponentsUpkeep => {
+            "during an opponent's upkeep"
+        }
+        crate::ability::ActivationTiming::DuringAnyUpkeep => "during any upkeep step",
+        crate::ability::ActivationTiming::AnyTimeByGrantingPlayer(_) => {
+            "by the player who granted it"
+        }
+        timing => timing.step_window_phrase().unwrap_or("any time"),
+    }
+}
+
 pub(crate) fn describe_condition(condition: &Condition) -> String {
+    struct Depth;
+    impl Drop for Depth {
+        fn drop(&mut self) {
+            CONDITION_DEPTH.with(|depth| depth.set(depth.get() - 1));
+        }
+    }
+    CONDITION_DEPTH.with(|depth| depth.set(depth.get() + 1));
+    let _depth = Depth;
+    describe_condition_body(condition)
+}
+
+fn describe_condition_body(condition: &Condition) -> String {
     use crate::effect::ValueComparisonOperator;
 
     if matches!(condition, Condition::ValueComparison {
@@ -2429,9 +2708,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             )
         {
             let subject = match surface {
-                crate::target::SourceReferenceSurface::ThisPermanentType(noun)
-                    if !noun.starts_with("this ") =>
-                {
+                crate::target::SourceReferenceSurface::ThisPermanentType(noun) => {
                     format!("this {noun}")
                 }
                 other => other.display_text(),
@@ -2501,28 +2778,6 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             // this spell" (Silumgar's Scorn, Scaleguard Sentinels).
             if let Some(text) = describe_behold_or_controlled_subtype_condition(left, right) {
                 return text;
-            }
-            // "If it's a land or double-faced card" (Invasion of Pyrulea):
-            // both arms test the same tagged card against one card kind each.
-            if let (
-                Condition::TaggedObjectMatches(left_tag, left_filter),
-                Condition::TaggedObjectMatches(right_tag, right_filter),
-            ) = (left.as_ref(), right.as_ref())
-                && left_tag == right_tag
-                && left_filter.tagged_constraints.is_empty()
-                && right_filter.tagged_constraints.is_empty()
-                && let Some(left_head) = strip_indefinite_article(&left_filter.description())
-                    .strip_suffix(" card")
-                    .map(str::to_string)
-                && let Some(right_head) = strip_indefinite_article(&right_filter.description())
-                    .strip_suffix(" card")
-                    .map(str::to_string)
-                && !left_head.is_empty()
-                && !right_head.is_empty()
-                && !left_head.contains(' ')
-                && !right_head.contains(' ')
-            {
-                return format!("it's {} or {right_head} card", with_indefinite_article(&left_head));
             }
             // "you've played a land or cast a spell this turn from anywhere
             // other than your hand" (Spider-Man 2099): one played-from-zone
@@ -2668,10 +2923,9 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             stripped == *all
         }
     {
-        let noun = pluralize_noun_phrase(strip_indefinite_article(&all.description()));
+        let noun = pluralize_noun_phrase(all.describe().without_article());
         let location = if all.zone == Some(Zone::Battlefield)
             && all.controller.is_none()
-            && !noun.contains(" on the battlefield")
         {
             " on the battlefield"
         } else {
@@ -2713,7 +2967,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
     {
         let description = filter.description();
         let noun = strip_indefinite_article(&description).trim().to_string();
-        let card = if noun.ends_with(" card") { noun } else { format!("{noun} card") };
+        let card = format!("{noun} card");
         return format!("{} was milled this way", with_indefinite_article(&card));
     }
     // "If you do, an opponent guesses ... If they guessed wrong, ..." (The
@@ -3000,7 +3254,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
     {
         return format!(
             "you return {} this way",
-            with_indefinite_article(strip_indefinite_article(&filter.description()))
+            with_indefinite_article(filter.describe().without_article())
         );
     }
     // "If it comes up heads, ..." after a single coin flip (Odds // Ends).
@@ -3038,11 +3292,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
         partner.zone = None;
         partner.in_combat_with = None;
         let described = partner.description();
-        let article = if described.starts_with("a ") || described.starts_with("an ") {
-            ""
-        } else {
-            "a "
-        };
+        let article = "a ";
         return format!("it's blocking or blocked by {article}{described}");
     }
     if let Some(attachment) = describe_attachment_state_disjunction(condition) {
@@ -3094,7 +3344,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             described.attacking = false;
             format!(
                 "{} is attacking",
-                with_indefinite_article(strip_indefinite_article(&described.description()))
+                with_indefinite_article(described.describe().without_article())
             )
         }
         Condition::PlayerControls { player, filter } => {
@@ -3144,10 +3394,15 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                 && filter.subtypes.is_empty()
                 && filter.owner.is_none()
             {
-                return format!(
-                    "{} {} a commander",
-                    subject,
-                    player_verb(&subject, "control", "controls")
+                return that_player_condition_clause(
+                    player,
+                    ConditionVerb::Controls,
+                    "a commander",
+                    format!(
+                        "{} {} a commander",
+                        subject,
+                        player_verb(&subject, "control", "controls")
+                    ),
                 );
             }
             if matches!(
@@ -3200,7 +3455,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             }
             if described_filter.could_be_targeted_by.is_some() {
                 let described =
-                    strip_indefinite_article(&described_filter.description()).to_string();
+                    described_filter.describe().without_article().to_string();
                 let noun = pluralize_noun_phrase(&described);
                 return format!(
                     "{} {} one or more {}",
@@ -3213,7 +3468,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                 described_filter.counter_requirement_surface();
             if plural_counter_subject {
                 let described =
-                    strip_indefinite_article(&described_filter.description()).to_string();
+                    described_filter.describe().without_article().to_string();
                 let noun = pluralize_noun_phrase(&described);
                 return format!(
                     "{} {} one or more {}",
@@ -3279,7 +3534,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                     );
                 }
             }
-            let described = with_indefinite_article(strip_indefinite_article(&described_filter.description()));
+            let described = with_indefinite_article(described_filter.describe().without_article());
             format!(
                 "{} {} {}",
                 subject,
@@ -3318,21 +3573,24 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             }
             // Exiled cards are counted by owner ("if they own three or more
             // exiled cards with hit counters on them", Etrata).
-            if filter.zone == Some(Zone::Exile) && described_filter.controller.is_none() {
-                let described =
-                    strip_indefinite_article(&described_filter.description()).to_string();
+            if filter.zone == Some(Zone::Exile)
+                && described_filter.controller.is_none()
+                && described_filter.owner.is_none()
+            {
+                // The zone is stated once, as the leading "exiled".
+                let mut cards = described_filter.clone();
+                cards.zone = None;
+                cards.set_explicit_card_noun(true);
+                let described = cards.describe().without_article().to_string();
                 let noun = pluralize_noun_phrase(&described);
-                if let Some(noun) = noun.strip_suffix(" in exile") {
-                    let count_text =
-                        small_number_word(*count).unwrap_or_else(|| count.to_string());
-                    return format!(
-                        "{} {} {} or more exiled {}",
-                        subject,
-                        player_verb(&subject, "own", "owns"),
-                        count_text,
-                        noun
-                    );
-                }
+                let count_text = small_number_word(*count).unwrap_or_else(|| count.to_string());
+                return format!(
+                    "{} {} {} or more exiled {}",
+                    subject,
+                    player_verb(&subject, "own", "owns"),
+                    count_text,
+                    noun
+                );
             }
             if *count == 1
                 && let Some(choice) =
@@ -3345,9 +3603,9 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                     choice
                 );
             }
-            let described = strip_indefinite_article(&described_filter.description()).to_string();
+            let described = described_filter.describe().without_article().to_string();
             // "you control a Vampire": one or more is any.
-            if *count == 1 && !described.starts_with("other ") {
+            if *count == 1 {
                 return format!(
                     "{} {} {}",
                     subject,
@@ -3365,12 +3623,17 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                     player_verb(&subject, "control", "controls"),
                 );
             }
-            format!(
-                "{} {} {} or more {}",
-                subject,
-                player_verb(&subject, "control", "controls"),
-                count_text,
-                noun
+            that_player_condition_clause(
+                player,
+                ConditionVerb::Controls,
+                &format!("{count_text} or more {noun}"),
+                format!(
+                    "{} {} {} or more {}",
+                    subject,
+                    player_verb(&subject, "control", "controls"),
+                    count_text,
+                    noun
+                ),
             )
         }
         Condition::VoteOptionGetsMoreVotes(option) => {
@@ -3462,7 +3725,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             {
                 described_filter.controller = None;
             }
-            let described = strip_indefinite_article(&described_filter.description()).to_string();
+            let described = described_filter.describe().without_article().to_string();
             let noun = if *count == 1 {
                 described
             } else {
@@ -3492,7 +3755,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             {
                 described_filter.controller = None;
             }
-            let described = strip_indefinite_article(&described_filter.description()).to_string();
+            let described = described_filter.describe().without_article().to_string();
             let noun = pluralize_noun_phrase(&described);
             let count_text = small_number_word(*count)
                 .unwrap_or_else(|| count.to_string());
@@ -3533,7 +3796,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             {
                 described_filter.controller = None;
             }
-            let mut subject = strip_indefinite_article(&described_filter.description()).to_string();
+            let mut subject = described_filter.describe().without_article().to_string();
             if !subject.ends_with('s') {
                 subject.push('s');
             }
@@ -3554,7 +3817,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             {
                 described_filter.controller = None;
             }
-            let mut subject = strip_indefinite_article(&described_filter.description()).to_string();
+            let mut subject = described_filter.describe().without_article().to_string();
             if !subject.ends_with('s') {
                 subject.push('s');
             }
@@ -3575,7 +3838,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             {
                 described_filter.controller = None;
             }
-            let mut subject = strip_indefinite_article(&described_filter.description()).to_string();
+            let mut subject = described_filter.describe().without_article().to_string();
             if !subject.ends_with('s') {
                 subject.push('s');
             }
@@ -3589,7 +3852,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
         Condition::AnOpponentControlsMoreThanPlayer { player, filter } => {
             let compared_player = describe_player_filter(player);
             let described_filter = filter.clone();
-            let mut subject = strip_indefinite_article(&described_filter.description()).to_string();
+            let mut subject = described_filter.describe().without_article().to_string();
             if !subject.ends_with('s') {
                 subject.push('s');
             }
@@ -3607,7 +3870,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             {
                 "creature cards in their graveyard".to_string()
             } else {
-                let mut subject = strip_indefinite_article(&filter.description()).to_string();
+                let mut subject = filter.describe().without_article().to_string();
                 if !subject.ends_with('s') {
                     subject.push('s');
                 }
@@ -3766,11 +4029,22 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
         Condition::LifeTotalOrGreater(n) => format!("you have {n} or more life"),
         Condition::CardsInHandOrMore(n) => {
             let count = number_word(*n).unwrap_or_else(|| n.to_string());
-            format!("you have {count} or more cards in hand")
+            condition_clause(
+                ConditionSubject::You,
+                ConditionVerb::Have,
+                &format!("{count} or more cards in hand"),
+            )
         }
         Condition::PlayerCardsInHandOrMore { player, count } => {
             let subject = describe_player_filter(player);
             let count_text = number_word(*count).unwrap_or_else(|| count.to_string());
+            if *player == PlayerFilter::You {
+                return condition_clause(
+                    ConditionSubject::You,
+                    ConditionVerb::Have,
+                    &format!("{count_text} or more cards in hand"),
+                );
+            }
             format!(
                 "{} {} {} or more cards in hand",
                 subject,
@@ -3780,6 +4054,18 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
         }
         Condition::PlayerCardsInHandOrFewer { player, count } => {
             let subject = describe_player_filter(player);
+            if *player == PlayerFilter::You {
+                let count_text = number_word(*count).unwrap_or_else(|| count.to_string());
+                return condition_clause(
+                    ConditionSubject::You,
+                    ConditionVerb::Have,
+                    &if *count == 0 {
+                        "no cards in hand".to_string()
+                    } else {
+                        format!("{count_text} or fewer cards in hand")
+                    },
+                );
+            }
             if *count == 0 {
                 return format!(
                     "{} {} no cards in hand",
@@ -3844,11 +4130,16 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             let subject = describe_player_filter(player);
             let count_text =
                 small_number_word(*count).unwrap_or_else(|| count.to_string());
-            format!(
-                "{} {} {} or more poison counters",
-                subject,
-                player_verb(&subject, "have", "has"),
-                count_text
+            that_player_condition_clause(
+                player,
+                ConditionVerb::Has,
+                &format!("{count_text} or more poison counters"),
+                format!(
+                    "{} {} {} or more poison counters",
+                    subject,
+                    player_verb(&subject, "have", "has"),
+                    count_text
+                ),
             )
         }
         Condition::PlayerHasCountersOrMore {
@@ -3867,12 +4158,12 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
         }
         Condition::TopCardOfYourLibraryMatches(filter) => {
             // The zone is implied by "the top card of your library".
-            let description = filter.description();
-            let description = description
-                .strip_suffix(" in your library")
-                .or_else(|| description.strip_suffix(" in library"))
-                .unwrap_or(&description);
-            let object_text = with_indefinite_article(description);
+            let mut card = filter.clone();
+            if card.zone == Some(Zone::Library) && card.owner.is_none() {
+                card.zone = None;
+                card.set_explicit_card_noun(true);
+            }
+            let object_text = with_indefinite_article(&card.description());
             format!("the top card of your library is {object_text}")
         }
         Condition::YourTurn => "it's your turn".to_string(),
@@ -3897,8 +4188,8 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
         } => {
             let mut object_filter = victim.clone();
             object_filter.zone = None;
-            let object_description = object_filter.description();
-            let object = strip_leading_article(&object_description);
+            let object_description = object_filter.describe();
+            let object = object_description.without_article();
             let subject = if *count <= 1 {
                 with_indefinite_article(object)
             } else {
@@ -3970,7 +4261,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             let mut object_filter = filter.clone();
             object_filter.zone = None;
             let controller = object_filter.controller.take();
-            let object = with_indefinite_article(strip_leading_article(&object_filter.description()));
+            let object = with_indefinite_article(object_filter.describe().without_article());
             if let Some(controller) = controller {
                 if filter.has_you_had_entry_surface() {
                     format!(
@@ -3991,7 +4282,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             let mut object_filter = filter.clone();
             object_filter.zone = None;
             let controller = object_filter.controller.take();
-            let object = with_indefinite_article(strip_leading_article(&object_filter.description()));
+            let object = with_indefinite_article(object_filter.describe().without_article());
             if let Some(controller) = controller {
                 if filter.has_you_had_entry_surface() {
                     format!(
@@ -4038,9 +4329,9 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             };
             format!("this spell was cast from {zone_text}")
         }
-        Condition::ThisSpellWasForetold => "this spell was foretold".to_string(),
+        Condition::ThisSpellWasForetold => condition_clause(ConditionSubject::Source("this spell".to_string()), ConditionVerb::Was, "foretold"),
         Condition::ThisSpellWasCastFromNonHand => {
-            "this spell was cast from anywhere other than your hand".to_string()
+            condition_clause(ConditionSubject::Source("this spell".to_string()), ConditionVerb::Was, "cast from anywhere other than your hand")
         }
         Condition::PlayerTappedLandForManaThisTurn { player } => {
             format!(
@@ -4065,9 +4356,10 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             }
         }
         Condition::YouChoseAnotherRingBearer => "you chose a creature other than this creature as your Ring-bearer".into(),
-        Condition::SourceIsRingBearer { player } => format!(
-            "this creature is {} Ring-bearer",
-            describe_possessive_player_filter(player)
+        Condition::SourceIsRingBearer { player } => condition_clause(
+            ConditionSubject::Source("this creature".to_string()),
+            ConditionVerb::Is,
+            &format!("{} Ring-bearer", describe_possessive_player_filter(player)),
         ),
         Condition::PlayerSpentManaToCastSpellsThisTurnAtLeast { player, amount } => format!(
             "{} spent at least {} mana to cast spells this turn", describe_player_filter(player), amount),
@@ -4118,9 +4410,9 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
         // "As this creature enters, if it was kicked, ..." (Monstrous
         // War-Leech): the entering permanent is the spell that was kicked.
         Condition::ThisSpellWasKicked if entering_source_reads_as_it() => {
-            "it was kicked".to_string()
+            condition_clause(ConditionSubject::It, ConditionVerb::Was, "kicked")
         }
-        Condition::ThisSpellWasKicked => "this spell was kicked".to_string(),
+        Condition::ThisSpellWasKicked => condition_clause(ConditionSubject::Source("this spell".to_string()), ConditionVerb::Was, "kicked"),
         Condition::NamedPaymentOutcome {label,paid,payer}=>{
             let status=if *paid {"paid"}else{"not paid"};
             match payer {Some(player)=>format!("the {label} payment was {status} by {}",player.description()),None=>format!("the {label} payment was {status}")}
@@ -4158,7 +4450,6 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                     }
                 };
             }
-            let display_label = label.display_label();
             if label.kind == crate::cost::OptionalCostKind::CollectEvidence {
                 return "evidence was collected".to_string();
             }
@@ -4168,16 +4459,14 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                     |subtype| format!("{} was beheld", with_indefinite_article(subtype)),
                 );
             }
-            if display_label.eq_ignore_ascii_case("gift")
-                || display_label.to_ascii_lowercase().starts_with("gift ")
-            {
+            if label.kind == crate::cost::OptionalCostKind::Gift {
                 return "the gift was promised".to_string();
             }
-            if display_label.eq_ignore_ascii_case("bargain") {
-                return "this spell was bargained".to_string();
+            if label.kind == crate::cost::OptionalCostKind::Bargain {
+                return condition_clause(ConditionSubject::Source("this spell".to_string()), ConditionVerb::Was, "bargained");
             }
             if label.kind == crate::cost::OptionalCostKind::Teamwork {
-                return "this spell was cast using teamwork".to_string();
+                return condition_clause(ConditionSubject::Source("this spell".to_string()), ConditionVerb::Was, "cast using teamwork");
             }
             if let Some(cost) = label.strip_prefix("Kicker ") {
                 return format!("it was kicked with its {cost} kicker");
@@ -4206,7 +4495,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             )
         }
         Condition::YouHaveFullParty => "you have a full party".to_string(),
-        Condition::ThisSpellCastOrderThisGame(1) => "this spell is the first spell you've cast this game".to_string(),
+        Condition::ThisSpellCastOrderThisGame(1) => condition_clause(ConditionSubject::Source("this spell".to_string()), ConditionVerb::Is, "the first spell you've cast this game"),
         Condition::ThisSpellCastOrderThisGame(order) => format!("this spell is spell number {order} you've cast this game"),
         Condition::TargetSpellCastOrderThisTurn(2) => {
             "the target spell was the second spell cast this turn".to_string()
@@ -4278,8 +4567,8 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
         Condition::SourceBlockedOrBecameBlockedSinceLastUpkeep => {
             "this creature has blocked or been blocked since your last upkeep".to_string()
         }
-        Condition::SourceIsTapped => format!("{this_src} is tapped", this_src = ironsmith_core::filter_model::this_src()).to_string(),
-        Condition::SourceIsSaddled => format!("{this_src} is saddled", this_src = ironsmith_core::filter_model::this_src()).to_string(),
+        Condition::SourceIsTapped => condition_clause(ConditionSubject::Source(ironsmith_core::filter_model::this_src().to_string()), ConditionVerb::Is, "tapped"),
+        Condition::SourceIsSaddled => condition_clause(ConditionSubject::Source(ironsmith_core::filter_model::this_src().to_string()), ConditionVerb::Is, "saddled"),
         Condition::SourceCrewedByExactly { count, filter } => {
             let count_text = small_number_word(*count).unwrap_or_else(|| count.to_string());
             let filter_text = if *count == 1 {
@@ -4287,9 +4576,11 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             } else {
                 pluralize_noun_phrase(&filter.description())
             };
-            format!(
-                "{this_src} was crewed by exactly {count_text} {filter_text}"
-            , this_src = ironsmith_core::filter_model::this_src())
+            condition_clause(
+                ConditionSubject::Source(ironsmith_core::filter_model::this_src().to_string()),
+                ConditionVerb::Was,
+                &format!("crewed by exactly {count_text} {filter_text}"),
+            )
         }
         Condition::SourceDevouredCreaturesOrMore(count) => {
             if *count == 1 {
@@ -4298,7 +4589,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                 format!("{this_src} devoured {count} or more creatures", this_src = ironsmith_core::filter_model::this_src())
             }
         }
-        Condition::SourceIsFaceDown => format!("{this_src} is transformed", this_src = ironsmith_core::filter_model::this_src()).to_string(),
+        Condition::SourceIsFaceDown => condition_clause(ConditionSubject::Source(ironsmith_core::filter_model::this_src().to_string()), ConditionVerb::Is, "transformed"),
         Condition::SourceMatches(filter) => {
             // "unless it was unattached from a Ninja" (Shuriken): the granted
             // ability's source named as the object it was unattached from.
@@ -4339,7 +4630,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                 state.modified = false;
                 if state.zone == Some(Zone::Battlefield) { state.zone = None; }
                 if state == ObjectFilter::default() {
-                    return format!("{this_src} is modified", this_src = ironsmith_core::filter_model::this_src()).to_string();
+                    return condition_clause(ConditionSubject::Source(ironsmith_core::filter_model::this_src().to_string()), ConditionVerb::Is, "modified");
                 }
             }
             // "unless it's attacking or blocking" (Tromokratis): a bare
@@ -4375,7 +4666,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             let mut was_dealt_damage = ObjectFilter::creature();
             was_dealt_damage.was_dealt_damage_this_turn = true;
             if *filter == was_dealt_damage {
-                return "this creature was dealt damage this turn".to_string();
+                return condition_clause(ConditionSubject::Source("this creature".to_string()), ConditionVerb::Was, "dealt damage this turn");
             }
             let mut dealt_damage_to_opponent = ObjectFilter::creature();
             dealt_damage_to_opponent.dealt_damage_to_player_this_turn =
@@ -4418,15 +4709,19 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                     ironsmith_core::CounterConstraint::Any => {
                         "it has no counters on it".to_string()
                     }
-                    _ => format!("{this_perm} is {}", ensure_indefinite_article(&filter.description()), this_perm = ironsmith_core::filter_model::this_perm()),
+                    _ => condition_clause(
+                        ConditionSubject::Source(ironsmith_core::filter_model::this_perm().to_string()),
+                        ConditionVerb::Is,
+                        &ensure_indefinite_article(&filter.description()),
+                    ),
                 };
             }
             let desc = filter.description();
             let stripped = strip_leading_article(&desc).to_ascii_lowercase();
             if stripped == "permanent" {
-                format!("{this_src} is a permanent", this_src = ironsmith_core::filter_model::this_src()).to_string()
+                condition_clause(ConditionSubject::Source(ironsmith_core::filter_model::this_src().to_string()), ConditionVerb::Is, "a permanent")
             } else {
-                format!("{this_perm} is {}", ensure_indefinite_article(&desc), this_perm = ironsmith_core::filter_model::this_perm())
+                condition_clause(ConditionSubject::Source(ironsmith_core::filter_model::this_perm().to_string()), ConditionVerb::Is, &ensure_indefinite_article(&desc))
             }
         }
         Condition::AttachedToSourceMatches(filter) => {
@@ -4472,6 +4767,57 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             {
                 return "enchanted Equipment is attached to a creature".to_string();
             }
+            // "if enchanted creature is red" (Ray of Frost), "if enchanted
+            // creature has flying" (Earthbind), "if enchanted permanent is
+            // tapped" (Volition Reins): one quality of the attached object
+            // is a predicate of "enchanted <kind>".
+            if ironsmith_core::semantic_audit::semantic_audit_active() {
+                let mut kind = filter.clone();
+                kind.zone = None;
+                kind.union_surface = Default::default();
+                let colors = kind.colors.take();
+                let keywords = std::mem::take(&mut kind.static_abilities);
+                let markers = std::mem::take(&mut kind.ability_markers);
+                let tapped = std::mem::take(&mut kind.tapped);
+                let color_names = colors.map_or_else(Vec::new, |colors| {
+                    [
+                        (crate::color::Color::White, "white"),
+                        (crate::color::Color::Blue, "blue"),
+                        (crate::color::Color::Black, "black"),
+                        (crate::color::Color::Red, "red"),
+                        (crate::color::Color::Green, "green"),
+                    ]
+                    .into_iter()
+                    .filter(|(color, _)| colors.contains(*color))
+                    .map(|(_, name)| name)
+                    .collect()
+                });
+                let keyword = match (keywords.as_slice(), markers.as_slice()) {
+                    ([keyword], []) => describe_source_condition_static_ability(*keyword).map(str::to_string),
+                    ([], [marker]) => Some(marker.clone()),
+                    _ => None,
+                };
+                let is_creature = {
+                    let mut creature = ObjectFilter::default();
+                    creature.card_types = vec![CardType::Creature];
+                    kind == creature
+                };
+                let qualities = usize::from(colors.is_some())
+                    + keywords.len()
+                    + markers.len()
+                    + usize::from(tapped);
+                if qualities == 1 {
+                    if is_creature && let [color] = color_names.as_slice() {
+                        return format!("enchanted creature is {color}");
+                    }
+                    if is_creature && let Some(keyword) = keyword {
+                        return format!("enchanted creature has {keyword}");
+                    }
+                    if tapped && kind == ObjectFilter::default() {
+                        return "enchanted permanent is tapped".to_string();
+                    }
+                }
+            }
             let desc = filter.description();
             format!(
                 "the permanent {this_src} is attached to is {}",
@@ -4497,7 +4843,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                 };
                 format!(
                     "the number of {} attached to {host} is {}",
-                    pluralize_noun_phrase(strip_indefinite_article(&attachment.description())),
+                    pluralize_noun_phrase(attachment.describe().without_article()),
                     describe_comparison(comparison)
                 )
             }
@@ -4520,29 +4866,38 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             }
             crate::effect::SourceCounterThresholdSurface::SourceHas => {
                 if *count == 1 {
-                    format!(
-                        "{this_src} has {} on it",
-                        with_indefinite_article(&format!(
-                            "{} counter",
-                            counter_type.description()
-                        ))
-                    , this_src = ironsmith_core::filter_model::this_src())
+                    condition_clause(
+                        ConditionSubject::Source(ironsmith_core::filter_model::this_src().to_string()),
+                        ConditionVerb::Has,
+                        &format!(
+                            "{} on it",
+                            with_indefinite_article(&format!(
+                                "{} counter",
+                                counter_type.description()
+                            ))
+                        ),
+                    )
                 } else {
                     // Oracle text spells small thresholds ("five or more").
                     let count_text =
                         small_number_word(*count).unwrap_or_else(|| count.to_string());
-                    format!(
-                        "{this_src} has {count_text} or more {} counters on it",
-                        counter_type.description()
-                    , this_src = ironsmith_core::filter_model::this_src())
+                    condition_clause(
+                        ConditionSubject::Source(ironsmith_core::filter_model::this_src().to_string()),
+                        ConditionVerb::Has,
+                        &format!(
+                            "{count_text} or more {} counters on it",
+                            counter_type.description()
+                        ),
+                    )
                 }
             }
-            crate::effect::SourceCounterThresholdSurface::SourceHasOneOrMore => format!(
-                "{this_src} has one or more {} counters on it",
-                counter_type.description()
-            , this_src = ironsmith_core::filter_model::this_src()),
+            crate::effect::SourceCounterThresholdSurface::SourceHasOneOrMore => condition_clause(
+                ConditionSubject::Source(ironsmith_core::filter_model::this_src().to_string()),
+                ConditionVerb::Has,
+                &format!("one or more {} counters on it", counter_type.description()),
+            ),
         },
-        Condition::SourceHasCountersAtLeast(1) => format!("{this_src} has counters on it", this_src = ironsmith_core::filter_model::this_src()).to_string(),
+        Condition::SourceHasCountersAtLeast(1) => condition_clause(ConditionSubject::Source(ironsmith_core::filter_model::this_src().to_string()), ConditionVerb::Has, "counters on it"),
         Condition::SourceHasCountersAtLeast(count) => {
             let count_text = small_number_word(*count).unwrap_or_else(|| count.to_string());
             format!("there are {count_text} or more counters on it")
@@ -4709,21 +5064,19 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             // "If the card's mana value is 4 or greater" (Demonlord
             // Belzenlok): a bare mana-value test on the moved card names no
             // card type.
-            if tag.as_str().starts_with("moved_")
-                && filter.mana_value.is_some()
+            if tag.kind().is_result_of(crate::tag::TagRole::Moved)
                 && (ObjectFilter::from(ironsmith_core::filter_model::ObjectFilterFields {
                     mana_value: None,
                     zone: None,
                     union_surface: Default::default(),
                     ..ironsmith_core::filter_model::ObjectFilterFields::from(filter.clone())
                 })) == ObjectFilter::default()
+                && let Some(mana_value) = filter.mana_value.as_ref()
             {
-                let mut bare = filter.clone();
-                bare.zone = None;
-                let description = bare.description();
-                if let Some((_, rest)) = description.split_once(" with mana value ") {
-                    return format!("the card's mana value is {}", rest.trim());
-                }
+                return format!(
+                    "the card's mana value is {}",
+                    describe_filter_comparison_tail(mana_value)
+                );
             }
             // "if it has a single target" (Grip of Chaos, Captured by the
             // Consulate): only the triggering stack object's target count.
@@ -4738,7 +5091,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                     bare == ObjectFilter::default()
                 }
             {
-                return "it has a single target".to_string();
+                return condition_clause(ConditionSubject::It, ConditionVerb::Has, "a single target");
             }
             // "if its power is greater than this creature's power" (Ensign
             // Harry Kim, Pelt Collector; Hulkling for toughness): the
@@ -4774,7 +5127,11 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             {
                 let mut card = filter.clone();
                 card.zone = None;
-                return format!("it's {}", ensure_indefinite_article(&card.description()));
+                return condition_clause(
+                    ConditionSubject::It,
+                    ConditionVerb::Is,
+                    &ensure_indefinite_article(&card.description()),
+                );
             }
             // "if that spell targets only this creature" (Ink-Treader
             // Nephilim), "if it targets ... other permanents you control"
@@ -4784,7 +5141,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                     || filter.targets_player.is_some()
                     || filter.targets_only_object.is_some()
                     || filter.targets_only_player.is_some())
-                && let Some(rest) = strip_leading_article(&filter.description())
+                && let Some(rest) = filter.describe().without_article()
                     .strip_prefix("spell that ")
                     .map(str::to_string)
             {
@@ -4792,7 +5149,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             }
             // "If the discarded card was multicolored" (Stormscale Anarch):
             // the card paid by a discard cost.
-            if (tag.as_str() == "discarded_cost" || tag.as_str().starts_with("discard_cost_"))
+            if (tag.as_str() == "discarded_cost" || tag.kind().is_result_of(crate::tag::TagRole::DiscardCost))
                 && filter.tagged_constraints.is_empty()
             {
                 let mut card = filter.clone();
@@ -4812,7 +5169,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             }
             // "If the token is an Aura, untap Yenna" (Yenna, Redtooth
             // Regent): a subtype check on the token the ability just created.
-            if tag.as_str().starts_with("created_")
+            if tag.kind().is_result_of(crate::tag::TagRole::Created)
                 && let [subtype] = filter.subtypes.as_slice()
                 && (ObjectFilter::from(ironsmith_core::filter_model::ObjectFilterFields {
                     subtypes: Vec::new(),
@@ -4846,7 +5203,11 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                     ..ironsmith_core::filter_model::ObjectFilterFields::from(filter.clone())
                 })) == ObjectFilter::default()
             {
-                return "it's a spell with lesser mana value".to_string();
+                return condition_clause(
+                    ConditionSubject::It,
+                    ConditionVerb::Is,
+                    "a spell with lesser mana value",
+                );
             }
             if tag.as_str() == ironsmith_core::tag::SURVEIL_PUT_INTO_GRAVEYARD_TAG {
                 let mut card = filter.clone();
@@ -4862,7 +5223,11 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                 && filter.prior_effect_action_surface()
                     == Some(crate::effect::PriorEffectAction::PutOntoBattlefield)
             {
-                return "that card was put onto the battlefield this way".into();
+                return condition_clause(
+                    ConditionSubject::Named("that card".to_string()),
+                    ConditionVerb::Was,
+                    "put onto the battlefield this way",
+                );
             }
             // "if that creature entered this turn" (Samut, Vizier of
             // Naktamun): a bare entered-this-turn check on the referenced
@@ -4898,7 +5263,11 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                 })) == ObjectFilter::default()
                 && matches!(filter.zone, None | Some(Zone::Battlefield))
             {
-                return if filter.renowned { "it's renowned" } else { "it's modified" }.to_string();
+                return condition_clause(
+                    ConditionSubject::It,
+                    ConditionVerb::Is,
+                    if filter.renowned { "renowned" } else { "modified" },
+                );
             }
             // "if it has the least power or is tied for least power among
             // creatures on the battlefield" (Wretched Banquet).
@@ -4941,12 +5310,13 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                     ..ironsmith_core::filter_model::ObjectFilterFields::from(filter.clone())
                 })) == ObjectFilter::default()
             {
-                return format!(
-                    "it's {}",
-                    with_indefinite_article(&format!(
+                return condition_clause(
+                    ConditionSubject::It,
+                    ConditionVerb::Is,
+                    &with_indefinite_article(&format!(
                         "{} card",
                         filter.card_types[0].name()
-                    ))
+                    )),
                 );
             }
             if filter.was_blocked_this_turn {
@@ -4954,7 +5324,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                 plain.was_blocked_this_turn = false;
                 if plain.zone == Some(Zone::Battlefield) { plain.zone = None; }
                 plain.set_demonstrative_antecedent_surface(None);
-                if plain == ObjectFilter::default() { return "it was blocked this turn".into(); }
+                if plain == ObjectFilter::default() { return condition_clause(ConditionSubject::It, ConditionVerb::Was, "blocked this turn"); }
             }
 
             if let [constraint] = filter.tagged_constraints.as_slice()
@@ -4964,7 +5334,11 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                 let mut remainder = filter.clone();
                 remainder.tagged_constraints.clear();
                 if remainder == ObjectFilter::default() {
-                    return "that card has the chosen name".into();
+                    return condition_clause(
+                        ConditionSubject::Named("that card".to_string()),
+                        ConditionVerb::Has,
+                        "the chosen name",
+                    );
                 }
             }
             // "if it's equipped" / "if it's enchanted": the triggering
@@ -4990,7 +5364,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                     && bare_attached == ObjectFilter::default()
                     && rest == ObjectFilter::default()
                 {
-                    return format!("it's {adjective}");
+                    return condition_clause(ConditionSubject::It, ConditionVerb::Is, adjective);
                 }
             }
             if filter.attacked_this_turn {
@@ -5033,7 +5407,11 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                 plain.attacking = false;
                 if plain.zone == Some(Zone::Battlefield) { plain.zone = None; }
                 if plain == ObjectFilter::default() {
-                    return "it's attacking one of your opponents".into();
+                    return condition_clause(
+                        ConditionSubject::It,
+                        ConditionVerb::Is,
+                        "attacking one of your opponents",
+                    );
                 }
             }
             if filter.zone == Some(Zone::Exile) && filter.has_plural_pronoun_reference_surface() {
@@ -5050,16 +5428,30 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                 remainder.zone = None;
                 if remainder == ObjectFilter::default() {
                     return match zone {
-                        Zone::Exile => "it's exiled".to_string(),
-                        Zone::Battlefield => "this object is on the battlefield".to_string(),
-                        _ => format!("it's in {}", zone.name()),
+                        Zone::Exile => {
+                            condition_clause(ConditionSubject::It, ConditionVerb::Is, "exiled")
+                        }
+                        Zone::Battlefield => condition_clause(
+                            ConditionSubject::Named("this object".to_string()),
+                            ConditionVerb::Is,
+                            "on the battlefield",
+                        ),
+                        _ => condition_clause(
+                            ConditionSubject::It,
+                            ConditionVerb::Is,
+                            &format!("in {}", zone.name()),
+                        ),
                     };
                 }
             }
             if matches!(tag.as_str(), "equipped" | "enchanted")
                 && let Some(states) = exact_attachment_state_reference(tag, filter)
             {
-                return format!("it's {}", states.join(" or "));
+                return condition_clause(
+                    ConditionSubject::It,
+                    ConditionVerb::Is,
+                    &states.join(" or "),
+                );
             }
             if filter.zone == Some(Zone::Hand)
                 && filter.prior_effect_action_surface()
@@ -5067,7 +5459,11 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                 && filter.demonstrative_antecedent_surface()
                     == Some(ironsmith_core::DemonstrativeAntecedentSurface::Card)
             {
-                return "that card is returned to its owner's hand this way".to_string();
+                return condition_clause(
+                    ConditionSubject::Named("that card".to_string()),
+                    ConditionVerb::Is,
+                    "returned to its owner's hand this way",
+                );
             }
             if filter.ability_markers.len() == 1
             {
@@ -5075,7 +5471,11 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                 let ability = remainder.ability_markers.remove(0);
                 remainder.set_trailing_candidate_ability_condition_surface(false);
                 if remainder == ObjectFilter::default() {
-                    return format!("it has {ability}");
+                    return condition_clause(
+                        ConditionSubject::It,
+                        ConditionVerb::Has,
+                        &ability.to_string(),
+                    );
                 }
             }
             // Revealed/exiled card predicates can retain the generic
@@ -5114,15 +5514,11 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                         .map(|supertype| supertype.to_string().to_ascii_lowercase())
                         .collect::<Vec<_>>()
                         .join(" ");
-                    let subject = filter
-                        .demonstrative_antecedent_surface()
-                        .map(|surface| surface.phrase().to_string())
-                        .unwrap_or_else(|| "it".to_string());
-                    return if subject == "it" {
-                        format!("it's {adjectives}")
-                    } else {
-                        format!("{subject} is {adjectives}")
+                    let subject = match filter.demonstrative_antecedent_surface() {
+                        Some(surface) => ConditionSubject::Named(surface.phrase().to_string()),
+                        None => ConditionSubject::It,
                     };
+                    return condition_clause(subject, ConditionVerb::Is, &adjectives);
                 }
             }
             // "if a black card was milled this way" (Grist, the Plague
@@ -5132,23 +5528,20 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                 this_way_action_from_tag(tag)
                 && let Some(colors) = bare_color_adjective_words(filter)
             {
-                return format!(
-                    "{} card was {action} this way",
-                    with_indefinite_article(&colors)
+                return condition_clause(
+                    ConditionSubject::Named(format!("{} card", with_indefinite_article(&colors))),
+                    ConditionVerb::Was,
+                    &format!("{action} this way"),
                 );
             }
             if !matches!(tag.as_str(), "equipped" | "enchanted")
                 && let Some(colors) = bare_color_adjective_words(filter)
             {
-                let subject = filter
-                    .demonstrative_antecedent_surface()
-                    .map(|surface| surface.phrase().to_string())
-                    .unwrap_or_else(|| "it".to_string());
-                return if subject == "it" {
-                    format!("it's {colors}")
-                } else {
-                    format!("{subject} is {colors}")
+                let subject = match filter.demonstrative_antecedent_surface() {
+                    Some(surface) => ConditionSubject::Named(surface.phrase().to_string()),
+                    None => ConditionSubject::It,
                 };
+                return condition_clause(subject, ConditionVerb::Is, &colors);
             }
             let mut same_name_comparison_set = filter.clone();
             let before = same_name_comparison_set.tagged_constraints.len();
@@ -5161,7 +5554,11 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                 });
             if same_name_comparison_set.tagged_constraints.len() != before {
                 let comparison = ensure_indefinite_article(&same_name_comparison_set.description());
-                return format!("it has the same name as {comparison}");
+                return condition_clause(
+                    ConditionSubject::It,
+                    ConditionVerb::Has,
+                    &format!("the same name as {comparison}"),
+                );
             }
             if let Some(surface) = filter.demonstrative_antecedent_surface() {
                 let mut quality = filter.clone();
@@ -5180,11 +5577,19 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                         expected.card_types.push(CardType::Creature);
                     }
                     if quality == expected {
-                        return format!("{} has {ability}", surface.phrase());
+                        return condition_clause(
+                            ConditionSubject::Named(surface.phrase().to_string()),
+                            ConditionVerb::Has,
+                            &ability.to_string(),
+                        );
                     }
                 }
                 let description = ensure_indefinite_article(&quality.description());
-                return format!("{} is {description}", surface.phrase());
+                return condition_clause(
+                    ConditionSubject::Named(surface.phrase().to_string()),
+                    ConditionVerb::Is,
+                    &description,
+                );
             }
             if tagged_condition_is_known_card_reference(tag)
                 && simple_type_identity_condition_filter(filter)
@@ -5197,12 +5602,12 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                     identity.nontoken = false;
                 }
                 let description = ensure_indefinite_article(&identity.description());
-                let card_description = if description.ends_with(" card") {
-                    description
-                } else {
-                    format!("{description} card")
-                };
-                return format!("it's {card_description}");
+                let card_description = format!("{description} card");
+                return condition_clause(
+                    ConditionSubject::It,
+                    ConditionVerb::Is,
+                    &card_description,
+                );
             }
             if let Some(surface) = filter.shared_type_antecedent_surface()
                 && let [constraint] = filter.tagged_constraints.as_slice()
@@ -5250,7 +5655,11 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                 rest.union_surface = Default::default();
                 let controlled = format!("it's controlled by {}", describe_player_filter(controller));
                 if rest == ObjectFilter::default() {
-                    return controlled;
+                    return condition_clause(
+                        ConditionSubject::It,
+                        ConditionVerb::Is,
+                        &format!("controlled by {}", describe_player_filter(controller)),
+                    );
                 }
                 let targets_player = rest.targets_player.take();
                 let targets_object = rest.targets_object.take();
@@ -5288,7 +5697,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                     ..ironsmith_core::filter_model::ObjectFilterFields::from(filter.clone())
                 })) == ObjectFilter::default()
             {
-                return "it's that card".to_string();
+                return condition_clause(ConditionSubject::It, ConditionVerb::Is, "that card");
             }
             // An untyped, zone-unrestricted predicate on the triggering
             // object ("if it shares a card type with the exiled card",
@@ -5321,9 +5730,10 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                 && filter.all_card_types.is_empty()
                 && simple_type_identity_condition_filter(filter)
             {
-                return format!(
-                    "it's {}",
-                    with_indefinite_article(&describe_card_type_word_local(*card_type))
+                return condition_clause(
+                    ConditionSubject::It,
+                    ConditionVerb::Is,
+                    &with_indefinite_article(&describe_card_type_word_local(*card_type)),
                 );
             }
             let desc = if tagged_condition_is_known_card_reference(tag) {
@@ -5346,69 +5756,6 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             {
                 return "any of those cards remain exiled".to_string();
             }
-            if tag.as_str().starts_with("exiled_")
-                && filter.zone.is_none()
-                && filter.controller.is_none()
-                && filter.owner.is_none()
-                && filter.card_types.len() == 1
-                && filter.all_card_types.is_empty()
-                && filter.excluded_card_types.is_empty()
-                && filter.subtypes.is_empty()
-                && filter.excluded_subtypes.is_empty()
-                && filter.supertypes.is_empty()
-                && filter.excluded_supertypes.is_empty()
-                && filter.colors.is_none()
-                && filter.excluded_colors.is_empty()
-                && !filter.colorless
-                && !filter.multicolored
-                && !filter.monocolored
-                && filter.all_colors.is_none()
-                && filter.exactly_two_colors.is_none()
-                && !filter.historic
-                && !filter.nonhistoric
-                && !filter.token
-                && !filter.nontoken
-                && filter.face_down.is_none()
-                && !filter.other
-                && !filter.tapped
-                && !filter.untapped
-                && !filter.attacking
-                && !filter.nonattacking
-                && !filter.blocking
-                && !filter.nonblocking
-                && !filter.blocked
-                && !filter.unblocked
-                && !filter.entered_since_your_last_turn_ended
-                && filter.controlled_continuously_since_turn_began.is_none()
-                && filter.power.is_none()
-                && filter.toughness.is_none()
-                && filter.mana_value.is_none()
-                && filter.mana_value_eq_counters_on_source.is_none()
-                && !filter.has_mana_cost
-                && !filter.has_tap_activated_ability
-                && !filter.has_non_mana_activated_ability
-                && !filter.no_abilities
-                && !filter.no_x_in_cost
-                && !filter.has_x_in_cost
-                && filter.with_counter.is_none()
-                && filter.without_counter.is_none()
-                && filter.name.is_none()
-                && filter.excluded_name.is_none()
-                && filter.alternative_cast.is_none()
-                && filter.static_abilities.is_empty()
-                && filter.excluded_static_abilities.is_empty()
-                && filter.ability_markers.is_empty()
-                && filter.excluded_ability_markers.is_empty()
-                && !filter.is_commander
-                && !filter.noncommander
-                && filter.tagged_constraints.is_empty()
-                && filter.specific.is_none()
-                && filter.any_of.is_empty()
-                && !filter.source
-            {
-                let card_type = describe_card_type_word_local(filter.card_types[0]);
-                return format!("at least one {card_type} card was exiled this way");
-            }
             if let Some(condition) = describe_attached_object_color_condition(tag, filter) {
                 return condition;
             }
@@ -5427,26 +5774,9 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             if let Some(would) = filter.would_act_on.as_ref() {
                 return format!("it would {}", would.description());
             }
-            if tag.as_str().starts_with("countered_")
-                && strip_leading_article(&desc)
-                    .eq_ignore_ascii_case("permanent")
-            {
-                return "a permanent's ability is countered this way".to_string();
-            }
-            // Counter-target tags identify the object chosen for the counter
-            // effect as well as the later result. When a trailing condition
-            // supplies a pure characteristic predicate (`if it's
-            // legendary`), render that state before the generic tag-name
-            // heuristic turns `counters_*` into a historical action clause.
-            if tag.as_str().starts_with("counters_")
-                && let Some(condition) =
-                    describe_implicit_tagged_object_quality_condition("it", filter)
-            {
-                return condition;
-            }
             // "If the sacrificed creature's toughness was 4 or greater"
             // (Witch's Oven): a stat threshold on the cost-sacrificed object.
-            if tag.as_str().starts_with("sacrifice_cost")
+            if tag.kind().is_named(crate::tag::TagRole::SacrificeCost)
                 && let [card_type] = filter.card_types.as_slice()
                 && let Some(text) = {
                     let mut rest = filter.clone();
@@ -5541,19 +5871,31 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             if let Some(action) = this_way_action_from_tag(tag) {
                 let object = describe_player_tagged_object_text(tag, filter);
                 if action == "put" && filter.zone == Some(Zone::Battlefield) {
-                    return format!("{object} is put onto the battlefield this way");
+                    return condition_clause(
+                        ConditionSubject::Named(object),
+                        ConditionVerb::Is,
+                        "put onto the battlefield this way",
+                    );
                 }
                 if action == "put" {
                     return describe_implicit_tagged_object_fallback_condition("it", &desc);
                 }
                 return if action == "died" {
                     format!("{object} died this way")
-                } else if action.starts_with("dealt ") {
+                } else if tag.kind().is_named(crate::tag::TagRole::Damaged) {
                     // Oracle states damage results in the present: "If a
                     // Werewolf is dealt damage this way".
-                    format!("{object} is {action} this way")
+                    condition_clause(
+                        ConditionSubject::Named(object),
+                        ConditionVerb::Is,
+                        &format!("{action} this way"),
+                    )
                 } else {
-                    format!("{object} was {action} this way")
+                    condition_clause(
+                        ConditionSubject::Named(object),
+                        ConditionVerb::Was,
+                        &format!("{action} this way"),
+                    )
                 };
             }
             // A condition over the declared choice set ("Choose target creature
@@ -5569,26 +5911,38 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                 bare.zone = None;
                 bare == ObjectFilter::default()
             } {
-                return "it's at least one of the chosen colors".to_string();
+                return condition_clause(
+                    ConditionSubject::It,
+                    ConditionVerb::Is,
+                    "at least one of the chosen colors",
+                );
             }
             if is_implicit_reference_tag(tag.as_str()) || tag.as_str() == "__chosen_objects__" {
                 // Keep implicit tags oracle-like: use pronouns rather than exposing tag keys.
                 if tag.as_str() == "triggering" && is_aura_only_filter(filter) {
-                    return "that enchantment is an Aura".to_string();
+                    return condition_clause(
+                        ConditionSubject::Named("that enchantment".to_string()),
+                        ConditionVerb::Is,
+                        "an Aura",
+                    );
                 }
-                let subject = if matches!(tag.as_str(), "triggering" | "damaged") {
-                    "that object"
+                let subject_part = if matches!(tag.as_str(), "triggering" | "damaged") {
+                    ConditionSubject::ThatObject
                 } else {
-                    "it"
+                    ConditionSubject::It
                 };
-                let card_context = is_generated_internal_tag(tag.as_str())
-                    || tag.as_str().starts_with("exiled_")
-                    || tag.as_str().starts_with("revealed_");
+                let subject = subject_part.text();
+                let card_context = is_generated_internal_tag(tag.as_str());
                 // A type identity of the referenced object reads with the
                 // pronoun, the trigger's own event object included ("If
                 // it's a Spider", Aunt May; "if it's not a token").
-                let is_clause =
-                    |noun_phrase: &str| format!("it's {}", with_indefinite_article(noun_phrase));
+                let is_clause = |noun_phrase: &str| {
+                    condition_clause(
+                        ConditionSubject::It,
+                        ConditionVerb::Is,
+                        &with_indefinite_article(noun_phrase),
+                    )
+                };
 
                 if let Some(state_clause) =
                     describe_implicit_tagged_object_state_condition(subject, filter)
@@ -5714,18 +6068,18 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                     let mut rest = filter.clone();
                     rest.attached_to_object = None;
                     rest.union_surface = Default::default();
+                    let phrase = filter.describe();
                     if rest == ObjectFilter::default()
-                        && let Some(host) = strip_leading_article(&desc)
-                            .trim()
-                            .strip_prefix("permanent attached to ")
+                        && phrase.has_generic_head()
+                        && let Some(attachment) = phrase.after_leading_head()
                     {
                         // The pronoun reads naturally for the trigger's own
                         // event object too ("if it's attached to ...").
-                        return if subject == "it" || subject == "that object" {
-                            format!("it's attached to {host}")
-                        } else {
-                            format!("{subject} is attached to {host}")
-                        };
+                        return condition_clause(
+                            ConditionSubject::It,
+                            ConditionVerb::Is,
+                            attachment.trim_start(),
+                        );
                     }
                 }
                 if matches!(filter.controller, Some(PlayerFilter::Opponent))
@@ -5818,39 +6172,23 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                     };
                     return format!("{possessive} power {comparison}");
                 }
-                let mut without_mana_value = filter.clone();
-                without_mana_value.mana_value = None;
-                if card_context
-                    && without_mana_value == ObjectFilter::permanent_card()
-                    && let Some((_, rest)) = stripped.split_once(" with mana value ")
-                {
-                    return if subject == "it" {
-                        format!("it's a permanent card with mana value {}", rest.trim())
-                    } else {
-                        format!(
-                            "{subject} is a permanent card with mana value {}",
-                            rest.trim()
-                        )
-                    };
-                }
-                if let Some((_, rest)) = stripped.split_once(" with mana value ") {
+                if let Some(mana_value) = &filter.mana_value {
                     let possessive = if subject == "it" {
                         "its".to_string()
                     } else {
                         triggering_object_possessive()
                     };
-                    return format!("{possessive} mana value is {}", rest.trim());
+                    return format!(
+                        "{possessive} mana value is {}",
+                        describe_filter_comparison_tail(mana_value)
+                    );
                 }
                 if stripped == "land" {
                     let noun = if card_context { "land card" } else { "land" };
                     return is_clause(noun);
                 }
                 if stripped == "permanent" {
-                    return if subject == "it" {
-                        "it's a permanent".to_string()
-                    } else {
-                        "that object is a permanent".to_string()
-                    };
+                    return condition_clause(subject_part.clone(), ConditionVerb::Is, "a permanent");
                 }
                 if stripped == "creature" {
                     let noun = if card_context {
@@ -5870,11 +6208,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                         | "equipped creature"
                 ) && let Some((quality, _)) = stripped.split_once(' ')
                 {
-                    return if subject == "it" {
-                        format!("it's {quality}")
-                    } else {
-                        format!("{subject} is {quality}")
-                    };
+                    return condition_clause(subject_part.clone(), ConditionVerb::Is, quality);
                 }
                 if filter.subtypes.len() == 1
                     && filter.zone.is_none()
@@ -5921,7 +6255,11 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             if matches!(tag.as_str(), "equipped" | "enchanted")
                 && let Some(states) = exact_attachment_state_reference(tag, filter)
             {
-                return format!("it was {}", states.join(" or "));
+                return condition_clause(
+                    ConditionSubject::It,
+                    ConditionVerb::Was,
+                    &states.join(" or "),
+                );
             }
             // "If the exploited creature had power 3 or greater" (Henry Wu):
             // the exploit trigger's tagged creature is named by its action.
@@ -5929,10 +6267,11 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                 && filter.demonstrative_antecedent_surface()
                     == Some(ironsmith_core::DemonstrativeAntecedentSurface::Creature)
             {
-                let described = describe_last_known_tagged_object_condition(tag, filter);
-                if let Some(rest) = described.strip_prefix("that creature ") {
-                    return format!("the exploited creature {rest}");
-                }
+                return describe_last_known_tagged_object_condition_about(
+                    tag,
+                    filter,
+                    Some("the exploited creature"),
+                );
             }
             // "if an Aura you controlled was attached to it" (Dawn Evangel).
             if tag.as_str() == "triggering"
@@ -5976,7 +6315,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
         }
         Condition::TaggedObjectWasCast(tag) => {
             if is_implicit_reference_tag(tag.as_str()) {
-                "it was cast".to_string()
+                condition_clause(ConditionSubject::It, ConditionVerb::Was, "cast")
             } else {
                 format!("the tagged object '{}' was cast", tag.as_str())
             }
@@ -5997,7 +6336,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             filter,
             mode,
         } => {
-            let sacrifice_result = tag.as_str().starts_with("sacrificed_")
+            let sacrifice_result = tag.kind().is_result_of(crate::tag::TagRole::Sacrificed)
                 || crate::cards::is_sentence_helper_tag(tag.as_str(), "sacrificed");
             if *mode == crate::effect::TaggedObjectMatchMode::LastKnown
                 && (!sacrifice_result || filter.demonstrative_antecedent_surface().is_some())
@@ -6016,20 +6355,13 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                 && filter.prior_effect_action_surface()
                     == Some(crate::effect::PriorEffectAction::Returned)
             {
-                let mut returned_filter = filter.clone();
-                returned_filter.set_prior_effect_action_surface(None);
-                let object = describe_nonbattlefield_card_filter_without_zone(
-                    &returned_filter,
-                    Zone::Hand,
-                );
                 return format!(
-                    "{} returned {} to {} hand this way",
+                    "{} {}",
                     describe_player_filter(player),
-                    with_indefinite_article(&object),
-                    describe_possessive_player_filter(player),
+                    describe_returned_to_hand_this_way_predicate(player, filter)
                 );
             }
-            let action = tag_action_from_name(tag.as_str())
+            let action = tag_action_from_name(tag)
                 .or_else(|| sacrifice_result.then_some("sacrificed"));
             if filter.zone == Some(Zone::Hand) && action.is_none_or(|action| action == "put") {
                 // "If you put an artifact card into your hand this way"
@@ -6049,13 +6381,23 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                 } else {
                     ""
                 };
-                format!(
+                let text = format!(
                     "{} {} {}{} this way",
                     describe_player_filter(player),
                     action,
                     object_text,
                     destination
-                )
+                );
+                if tag.kind().is_named(crate::tag::TagRole::Discarded) {
+                    that_player_condition_clause(
+                        player,
+                        ConditionVerb::Did { past: "discarded", base: "discard" },
+                        &format!("{object_text}{destination} this way"),
+                        text,
+                    )
+                } else {
+                    text
+                }
             } else {
                 format!(
                     "{} had the tagged object '{}' matching {}",
@@ -6068,12 +6410,12 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
         Condition::PlayerTaggedObjectEnteredBattlefieldThisTurn { player, tag } => {
             // The object just returned to the battlefield: "If it entered
             // under your control, ..." (Hallowed Respite, Phelia).
-            if tag.as_str().starts_with("returned_") {
+            if tag.kind().is_result_of(crate::tag::TagRole::Returned) {
                 format!(
                     "it entered under {} control",
                     describe_possessive_player_filter(player)
                 )
-            } else if let Some(action) = tag_action_from_name(tag.as_str()) {
+            } else if let Some(action) = tag_action_from_name(tag) {
                 format!("{} {} it this way", describe_player_filter(player), action)
             } else if is_implicit_reference_tag(tag.as_str()) {
                 // "If it entered under your control, ..." (Hallowed Respite,
@@ -6155,7 +6497,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
         Condition::TriggeringObjectTappedForAttack => {
             "it's being declared as an attacker".to_string()
         }
-        Condition::TriggeringObjectWasSacrificed => "it was sacrificed".to_string(),
+        Condition::TriggeringObjectWasSacrificed => condition_clause(ConditionSubject::It, ConditionVerb::Was, "sacrificed"),
         Condition::TriggeringNamedActionPaidMana {label,required} => format!("{} was spent to perform the {label} action",required.iter().map(|symbol|describe_mana_symbol(*symbol)).collect::<String>()),
         Condition::TriggeringKeywordActionIs(action) => match action {
             crate::events::KeywordActionKind::ArtSticker => "it's an art sticker".to_string(),
@@ -6177,10 +6519,10 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                 uncontrolled.controller = None;
                 format!(
                     "{} the chosen player controls",
-                    pluralize_noun_phrase(strip_indefinite_article(&uncontrolled.description()))
+                    pluralize_noun_phrase(uncontrolled.describe().without_article())
                 )
             } else {
-                strip_indefinite_article(&filter.description()).to_string()
+                filter.describe().without_article().to_string()
             },
             if *strict {
                 " but isn't tied for most common"
@@ -6214,8 +6556,12 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             "{} or more mana was spent to activate that ability",
             amount
         ),
-        Condition::SourceCaseSolved => "this Case is solved".to_string(),
-        Condition::SourceClassLevelAtLeast(level) => format!("this Class is level {level} or higher"),
+        Condition::SourceCaseSolved => condition_clause(ConditionSubject::Source("this Case".to_string()), ConditionVerb::Is, "solved"),
+        Condition::SourceClassLevelAtLeast(level) => condition_clause(
+            ConditionSubject::Source("this Class".to_string()),
+            ConditionVerb::Is,
+            &format!("level {level} or higher"),
+        ),
         Condition::SoulbondPairingPossible => "you control both this creature and that creature and both are unpaired".to_string(),
         Condition::EvolveEnteringCreatureIsLarger => "that creature's power is greater than this creature's power and/or that creature's toughness is greater than this creature's toughness".to_string(),
         Condition::TriggeringObjectHadCounters {
@@ -6274,9 +6620,13 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             ..
         } => {
             let card = filter.description();
-            format!(
-                "this card is in your graveyard with {} directly above it",
-                with_indefinite_article(&card)
+            condition_clause(
+                ConditionSubject::Source("this card".to_string()),
+                ConditionVerb::Is,
+                &format!(
+                    "in your graveyard with {} directly above it",
+                    with_indefinite_article(&card)
+                ),
             )
         }
         Condition::SourceInGraveyardWithCardsAbove { filter, count, .. } => {
@@ -6284,8 +6634,10 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             let cards = crate::compiled_text::pluralize_noun_phrase_for_trigger(
                 &filter.description(),
             );
-            format!(
-                "this card is in your graveyard with {count} or more {cards} above it"
+            condition_clause(
+                ConditionSubject::Source("this card".to_string()),
+                ConditionVerb::Is,
+                &format!("in your graveyard with {count} or more {cards} above it"),
             )
         }
         Condition::SourceIsInExactZone(zone) => format!(
@@ -6303,15 +6655,15 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             }
         ),
         Condition::SourceIsInZone(zone) => match zone {
-            Zone::Hand => "this card is in your hand".to_string(),
-            Zone::Graveyard => "this card is in your graveyard".to_string(),
-            Zone::Library => "this card is in your library".to_string(),
-            Zone::Exile => "this card is exiled".to_string(),
-            Zone::Command => "this card is in the command zone".to_string(),
-            Zone::Ante => "this card is in ante".to_string(),
-            Zone::OutsideGame => "this card is outside the game".to_string(),
-            Zone::Battlefield => "this object is on the battlefield".to_string(),
-            Zone::Stack => "this object is on the stack".to_string(),
+            Zone::Hand => condition_clause(ConditionSubject::Source("this card".to_string()), ConditionVerb::Is, "in your hand"),
+            Zone::Graveyard => condition_clause(ConditionSubject::Source("this card".to_string()), ConditionVerb::Is, "in your graveyard"),
+            Zone::Library => condition_clause(ConditionSubject::Source("this card".to_string()), ConditionVerb::Is, "in your library"),
+            Zone::Exile => condition_clause(ConditionSubject::Source("this card".to_string()), ConditionVerb::Is, "exiled"),
+            Zone::Command => condition_clause(ConditionSubject::Source("this card".to_string()), ConditionVerb::Is, "in the command zone"),
+            Zone::Ante => condition_clause(ConditionSubject::Source("this card".to_string()), ConditionVerb::Is, "in ante"),
+            Zone::OutsideGame => condition_clause(ConditionSubject::Source("this card".to_string()), ConditionVerb::Is, "outside the game"),
+            Zone::Battlefield => condition_clause(ConditionSubject::Source("this object".to_string()), ConditionVerb::Is, "on the battlefield"),
+            Zone::Stack => condition_clause(ConditionSubject::Source("this object".to_string()), ConditionVerb::Is, "on the stack"),
         },
         // A static "during your turn" gate (Kaito, Bane of Nightmares) is a
         // turn-ownership condition, not an activation-timing label.
@@ -6319,42 +6671,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             "it's your turn".to_string()
         }
         Condition::ActivationTiming(timing) => {
-            let label = match timing {
-                crate::ability::ActivationTiming::AnyTime => "any time",
-                crate::ability::ActivationTiming::AsInstant => "as an instant",
-                crate::ability::ActivationTiming::SorcerySpeed => "sorcery speed",
-                crate::ability::ActivationTiming::DuringCombat => "during combat",
-                crate::ability::ActivationTiming::OncePerTurn => "once per turn",
-                crate::ability::ActivationTiming::DuringOpponentsTurn => "during opponents' turns",
-                crate::ability::ActivationTiming::AnyTimeByEnchantedCreatureController => "by the controller of the enchanted creature",
-                crate::ability::ActivationTiming::AnyTimeByOpponents => "by an opponent",
-                crate::ability::ActivationTiming::AnyTimeBySourceOwner => "by its owner",
-                crate::ability::ActivationTiming::SorcerySpeedByOpponents => {
-                    "by an opponent at sorcery speed"
-                }
-                crate::ability::ActivationTiming::DeclareAttackersStepByAttackedPlayer => {
-                    "by the attacked player during the declare attackers step"
-                }
-                crate::ability::ActivationTiming::AnyPlayerDuringTheirTurnBeforeEndStep => {
-                    "during the activating player's turn before the end step"
-                }
-                crate::ability::ActivationTiming::AnyPlayerDuringTheirTurn => {
-                    "during the activating player's turn"
-                }
-                crate::ability::ActivationTiming::DuringSourceOwnersUpkeep => {
-                    "during this card's owner's upkeep"
-                }
-                crate::ability::ActivationTiming::DuringYourUpkeep => "during your upkeep",
-                crate::ability::ActivationTiming::DuringOpponentsUpkeep => {
-                    "during an opponent's upkeep"
-                }
-                crate::ability::ActivationTiming::DuringAnyUpkeep => "during any upkeep step",
-                crate::ability::ActivationTiming::AnyTimeByGrantingPlayer(_) => {
-                    "by the player who granted it"
-                }
-                timing => timing.step_window_phrase().unwrap_or("any time"),
-            };
-            format!("timing restriction: {label}")
+            format!("timing restriction: {}", describe_activation_timing_window(timing))
         }
         Condition::EachCurrentDesignatedAbilityActivatedByYou { designation } => {
             format!("you have activated each of {this_perm}'s activated abilities with designation {designation}", this_perm = ironsmith_core::filter_model::this_perm())
@@ -6369,16 +6686,16 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             "this ability has been activated fewer times this turn than the counted number"
                 .to_string()
         }
-        Condition::SourceIsEquipped => format!("{this_perm} is equipped", this_perm = ironsmith_core::filter_model::this_perm()).to_string(),
-        Condition::SourceIsEnchanted => format!("{this_perm} is enchanted", this_perm = ironsmith_core::filter_model::this_perm()).to_string(),
-        Condition::SourceIsMonstrous => format!("{this_perm} is monstrous", this_perm = ironsmith_core::filter_model::this_perm()).to_string(),
-        Condition::SourceHasDealtDamageSinceEntered => format!("{this_perm} has dealt damage", this_perm = ironsmith_core::filter_model::this_perm()).to_string(),
+        Condition::SourceIsEquipped => condition_clause(ConditionSubject::Source(ironsmith_core::filter_model::this_perm().to_string()), ConditionVerb::Is, "equipped"),
+        Condition::SourceIsEnchanted => condition_clause(ConditionSubject::Source(ironsmith_core::filter_model::this_perm().to_string()), ConditionVerb::Is, "enchanted"),
+        Condition::SourceIsMonstrous => condition_clause(ConditionSubject::Source(ironsmith_core::filter_model::this_perm().to_string()), ConditionVerb::Is, "monstrous"),
+        Condition::SourceHasDealtDamageSinceEntered => condition_clause(ConditionSubject::Source(ironsmith_core::filter_model::this_perm().to_string()), ConditionVerb::HasDone, "dealt damage"),
         Condition::SourceHasDealtCombatDamageSinceEntered => {
-            format!("{this_perm} has dealt combat damage", this_perm = ironsmith_core::filter_model::this_perm()).to_string()
+            condition_clause(ConditionSubject::Source(ironsmith_core::filter_model::this_perm().to_string()), ConditionVerb::HasDone, "dealt combat damage")
         }
-        Condition::SourceIsHarnessed => format!("{this_perm} is harnessed", this_perm = ironsmith_core::filter_model::this_perm()).to_string(),
-        Condition::SourceIsPrepared => "this creature is prepared".to_string(),
-        Condition::SourceIsRenowned => "this creature is renowned".to_string(),
+        Condition::SourceIsHarnessed => condition_clause(ConditionSubject::Source(ironsmith_core::filter_model::this_perm().to_string()), ConditionVerb::Is, "harnessed"),
+        Condition::SourceIsPrepared => condition_clause(ConditionSubject::Source("this creature".to_string()), ConditionVerb::Is, "prepared"),
+        Condition::SourceIsRenowned => condition_clause(ConditionSubject::Source("this creature".to_string()), ConditionVerb::Is, "renowned"),
         Condition::EnchantedPermanentIsCreature => {
             "enchanted permanent is a creature".to_string()
         }
@@ -6443,16 +6760,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                             }
                             rest.other |= other;
                             let described = rest.description();
-                            Some(
-                                if described.starts_with("a ")
-                                    || described.starts_with("an ")
-                                    || described.starts_with("another ")
-                                {
-                                    described
-                                } else {
-                                    with_indefinite_article(&described)
-                                },
-                            )
+                            Some(with_indefinite_article(&described))
                         })
                         .collect::<Option<Vec<_>>>()
                 {
@@ -6489,7 +6797,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                         && !nontoken
                         && filter.zone == Some(Zone::Battlefield)
                     {
-                        return "it has the same name as a permanent".to_string();
+                        return condition_clause(ConditionSubject::It, ConditionVerb::Has, "the same name as a permanent");
                     }
                     if rest == ObjectFilter::default()
                         && let Some((noun, place)) = location
@@ -6498,7 +6806,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                     }
                 }
                 let objects =
-                    pluralize_noun_phrase(strip_indefinite_article(&filter.description()));
+                    pluralize_noun_phrase(filter.describe().without_article());
                 // "you control a legendary creature" / "you control two or
                 // more Elves": a battlefield count over your own permanents.
                 let controls = match filter.controller {
@@ -6518,8 +6826,8 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                     let mut base = filter.clone();
                     base.controller = None;
                     base.zone = None;
-                    let description = base.description();
-                    let noun = strip_indefinite_article(&description);
+                    let description = base.describe();
+                    let noun = description.without_article();
                     return match comparison {
                         ironsmith_core::Comparison::Equal(n) => {
                             let amount = ironsmith_core::cardinal_word(*n as u32)
@@ -6567,14 +6875,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                         return format!("{controls} {commander}");
                     }
                     if *n == 1 {
-                        let described = if description.starts_with("a ")
-                            || description.starts_with("an ")
-                            || description.starts_with("another ")
-                        {
-                            description
-                        } else {
-                            with_indefinite_article(&description)
-                        };
+                        let described = with_indefinite_article(&description);
                         return format!("{controls} {described}");
                     }
                     let amount = ironsmith_core::cardinal_word(*n as u32)
@@ -6606,17 +6907,13 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                             ironsmith_core::filter_model::this_perm()
                         );
                     }
-                    let description = filter.description();
-                    let noun = strip_indefinite_article(&description);
+                    let description = filter.describe();
+                    let noun = description.without_article();
                     if let Some((head, tail)) = noun.split_once(" that entered ")
                         && !head.is_empty()
                     {
                         if *n == 1 {
-                            let head = if head.starts_with("another ") {
-                                head.to_string()
-                            } else {
-                                with_indefinite_article(head)
-                            };
+                            let head = with_indefinite_article(head);
                             return format!("{head} entered {tail}");
                         }
                         let amount = ironsmith_core::cardinal_word(*n as u32)
@@ -6639,22 +6936,20 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                         filter.zone,
                         Some(Zone::Graveyard | Zone::Hand | Zone::Library | Zone::Exile)
                     ) && noun.contains(" in ");
+                    // A combat state already places the objects.
                     let on_battlefield = filter.zone == Some(Zone::Battlefield)
                         && filter.controller.is_none()
-                        && !noun.contains(" on the battlefield")
-                        && !noun.contains(" control")
-                        && !noun.contains(" that ")
-                        && !noun.contains(" who ")
-                        && !noun.contains("attacking")
-                        && !noun.contains("blocking");
+                        && !(filter.attacking
+                            || filter.attacking_alone
+                            || filter.attacking_battle
+                            || filter.nonattacking
+                            || filter.blocking
+                            || filter.blocking_alone
+                            || filter.nonblocking);
                     if in_zone || on_battlefield {
                         let tail = if on_battlefield { " on the battlefield" } else { "" };
                         if *n == 1 {
-                            let described = if noun.starts_with("another ") {
-                                noun.clone()
-                            } else {
-                                with_indefinite_article(&noun)
-                            };
+                            let described = with_indefinite_article(&noun);
                             return format!("there is {described}{tail}");
                         }
                         let amount = ironsmith_core::cardinal_word(*n as u32)
@@ -6676,7 +6971,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                         rest == ObjectFilter::default()
                     }
                 {
-                    return "it has the same name as a permanent".to_string();
+                    return condition_clause(ConditionSubject::It, ConditionVerb::Has, "the same name as a permanent");
                 }
                 // "there are no cards in your library" (Living Conundrum): a
                 // zero count over a library or graveyard is an existential.
@@ -6686,7 +6981,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                         | ironsmith_core::Comparison::LessThanOrEqual(0)
                         | ironsmith_core::Comparison::LessThan(1)
                 ) && matches!(filter.zone, Some(Zone::Graveyard | Zone::Library))
-                    && strip_indefinite_article(&filter.description()).contains(" in ")
+                    && filter.describe().without_article().contains(" in ")
                 {
                     return format!("there are no {objects}");
                 }
@@ -6726,7 +7021,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                 if let ironsmith_core::Comparison::GreaterThanOrEqual(1) = comparison {
                     return format!(
                         "at least one {}",
-                        strip_indefinite_article(&filter.description())
+                        filter.describe().without_article()
                     );
                 }
                 if let ironsmith_core::Comparison::GreaterThanOrEqual(n) = comparison
@@ -6790,14 +7085,18 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                         if attached.zone == Some(Zone::Battlefield) {
                             attached.zone = None;
                         }
-                        let description = attached.description();
-                        let noun = strip_indefinite_article(&description);
+                        let description = attached.describe();
+                        let noun = description.without_article();
                         let noun = if plural { pluralize_relative_object_phrase(noun) } else { noun.to_string() };
                         let mut aura = ObjectFilter::default();
                         aura.subtypes = vec![crate::types::Subtype::Aura];
                         aura.union_surface = attached.union_surface.clone();
                         if attached == aura {
-                            format!("{this_perm} is enchanted by {quantity} {noun}", this_perm = ironsmith_core::filter_model::this_perm())
+                            condition_clause(
+                                ConditionSubject::Source(ironsmith_core::filter_model::this_perm().to_string()),
+                                ConditionVerb::Is,
+                                &format!("enchanted by {quantity} {noun}"),
+                            )
                         } else {
                             format!("{quantity} {noun} {} attached to {this_perm}", if plural { "are" } else { "is" }, this_perm = ironsmith_core::filter_model::this_perm())
                         }
@@ -6820,7 +7119,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                         let counted = match count {
                             Count::MatchingFilter(filter) => format!(
                                 "the number of {}",
-                                pluralize_noun_phrase(strip_indefinite_article(&filter.description()))
+                                pluralize_noun_phrase(filter.describe().without_article())
                             ),
                             Count::SourcePower => format!("{this_perm}'s power", this_perm = ironsmith_core::filter_model::this_perm()).to_string(),
                             other => format!(
@@ -7060,7 +7359,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             ) = (left.unhinted(), operator, right.unhinted())
                 && let [constraint] = filter.tagged_constraints.as_slice()
                 && constraint.relation == crate::filter::TaggedOpbjectRelation::IsTaggedObject
-                && constraint.tag.as_str().contains("sacrifice_cost")
+                && constraint.tag.kind().has_role(crate::tag::TagRole::SacrificeCost)
             {
                 let mut quality = filter.clone();
                 quality.tagged_constraints.clear();
@@ -7070,7 +7369,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                 {
                     subtype.to_string()
                 } else {
-                    strip_leading_article(&quality.description()).to_string()
+                    quality.describe().without_article().to_string()
                 };
                 return format!(
                     "you sacrificed {} this way",
@@ -7118,8 +7417,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                     // "If cards with five or more different mana values are
                     // exiled with Azor's Gateway" (Azor's Gateway).
                     Value::DistinctManaValues(_)
-                        if plural.starts_with("permanents exiled with ")
-                            || plural.starts_with("cards exiled with ") =>
+                        if plural.starts_with("cards exiled with ") =>
                     {
                         let (_, source) = plural.split_once(" exiled with ").unwrap_or_default();
                         format!(
@@ -7220,7 +7518,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                 let count_text = number_word(*count).unwrap_or_else(|| count.to_string());
                 return format!(
                     "you control {count_text} or more {} with the same name as one another",
-                    pluralize_noun_phrase(strip_leading_article(&objects.description()))
+                    pluralize_noun_phrase(objects.describe().without_article())
                 );
             }
             // "If you lost life this way" (Mister Negative): one exact
@@ -7298,7 +7596,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                     } else {
                         "you control"
                     },
-                    pluralize_noun_phrase(strip_leading_article(&objects.description()))
+                    pluralize_noun_phrase(objects.describe().without_article())
                 );
             }
             // "there are five or more mana values among cards in your
@@ -7357,7 +7655,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                     Value::Fixed(1),
                 ) if filter == &sole_creature_card
             ) {
-                return "this card is the only creature card in your graveyard".to_string();
+                return condition_clause(ConditionSubject::Source("this card".to_string()), ConditionVerb::Is, "the only creature card in your graveyard");
             }
             if matches!(
                 (left.unhinted(), operator, right.unhinted()),
@@ -7368,7 +7666,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                 ) if matches!(
                     spec.base(),
                     ChooseSpec::Tagged(tag)
-                        if tag.as_str() == "triggering" || tag.as_str().starts_with("destroyed_")
+                        if tag.as_str() == "triggering" || tag.kind().is_result_of(crate::tag::TagRole::Destroyed)
                 )
             ) {
                 // The object left the battlefield earlier (it was destroyed
@@ -7699,11 +7997,16 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                 let subject = describe_player_filter(player);
                 let count_text =
                     small_number_word(*count as u32).unwrap_or_else(|| count.to_string());
-                return format!(
-                    "{} {} {} or more poison counters",
-                    subject,
-                    player_verb(&subject, "have", "has"),
-                    count_text
+                return that_player_condition_clause(
+                    player,
+                    ConditionVerb::Has,
+                    &format!("{count_text} or more poison counters"),
+                    format!(
+                        "{} {} {} or more poison counters",
+                        subject,
+                        player_verb(&subject, "have", "has"),
+                        count_text
+                    ),
                 );
             }
             if let (
@@ -7925,7 +8228,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                     subject_filter.attacking = false;
                     subject_filter.zone = None;
                     let subject =
-                        strip_indefinite_article(&subject_filter.description()).to_string();
+                        subject_filter.describe().without_article().to_string();
                     return format!("{} is attacking", with_indefinite_article(&subject));
                 }
                 if let Some(counter) = filter.with_counter {
@@ -7933,34 +8236,33 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                     subject_filter.with_counter = None;
                     subject_filter.zone = None;
                     let subject =
-                        strip_indefinite_article(&subject_filter.description()).to_string();
+                        subject_filter.describe().without_article().to_string();
                     let noun = pluralize_relative_object_phrase(&subject);
                     return format!(
                         "{count_text} or more {noun} have {} on them",
                         describe_counter_constraint_phrase(counter)
                     );
                 }
-                let subject = strip_indefinite_article(&filter.description()).to_string();
+                let subject = filter.describe().without_article().to_string();
                 let noun = pluralize_relative_object_phrase(&subject);
-                // Combat state needs no battlefield existential: "if two or
-                // more creatures are attacking you".
-                if let Some((head, state)) = noun.split_once(" that are attacking ")
-                    && !head.contains(' ')
-                {
-                    return format!("{count_text} or more {head} are attacking {state}");
-                }
                 // "if three or more creatures are attacking" (Lethargy Trap).
-                if let Some(head) = noun.strip_prefix("attacking ")
-                    && !head.contains(' ')
-                    && !head.is_empty()
-                {
-                    return format!("{count_text} or more {head} are attacking");
+                if filter.attacking {
+                    let mut attackers = filter.clone();
+                    attackers.attacking = false;
+                    let head = pluralize_relative_object_phrase(
+                        attackers.describe().without_article(),
+                    );
+                    if !head.contains(' ') && !head.is_empty() {
+                        return format!("{count_text} or more {head} are attacking");
+                    }
                 }
                 // "if you control two or more Vampires": a count of your own
                 // battlefield permanents reads with you as the subject.
-                if filter.controller == Some(PlayerFilter::You)
-                    && let Some(owned) = noun.strip_suffix(" you control")
-                {
+                if filter.controller == Some(PlayerFilter::You) {
+                    let mut owned = filter.clone();
+                    owned.controller = None;
+                    let owned =
+                        pluralize_relative_object_phrase(owned.describe().without_article());
                     return format!("you control {count_text} or more {owned}");
                 }
                 return format!("there are {} or more {} on the battlefield", count_text, noun);
@@ -7978,14 +8280,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                     *name = title_case_card_name_fragment(name);
                 }
                 let object_text = described_filter.description();
-                let object_text = if object_text.starts_with("a ")
-                    || object_text.starts_with("an ")
-                    || object_text.starts_with("the ")
-                {
-                    object_text
-                } else {
-                    with_indefinite_article(&object_text)
-                };
+                let object_text = with_indefinite_article(&object_text);
                 return format!("{object_text} is on the battlefield");
             }
             if let (
@@ -8053,7 +8348,11 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                 } else {
                     "fewer"
                 };
-                return format!("that player controls {count} or {comparison} {objects}");
+                return condition_clause(
+                    ConditionSubject::ThatPlayer,
+                    ConditionVerb::Controls,
+                    &format!("{count} or {comparison} {objects}"),
+                );
             }
             if let (
                 Value::SpellsCastThisTurnMatching {
@@ -8143,9 +8442,8 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                     None => "damage",
                 };
                 let source = describe_choose_spec(source);
-                let verb = if source.eq_ignore_ascii_case("you") { "have" } else { "has" };
                 return format!(
-                    "{source} {verb} dealt {count} or more {damage} to {} this turn",
+                    "{source} has dealt {count} or more {damage} to {} this turn",
                     describe_player_filter(player)
                 );
             }
@@ -8160,16 +8458,24 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                 && matches!(query.recipients, ironsmith_core::DamageHistoryRecipients::Any)
                 && let ironsmith_core::DamageHistorySources::Matching(filter) = &query.sources
             {
-                let description = filter.description();
-                let source = match description.strip_prefix("a permanent") {
-                    Some("") => Some("a source".to_string()),
-                    Some(" you control" | " you controlled") => {
-                        Some("a source you controlled".to_string())
+                // An untyped source filter names any source, by who
+                // controlled it.
+                let mut untyped = filter.clone();
+                let controller = untyped.controller.take();
+                if untyped.zone == Some(Zone::Battlefield) {
+                    untyped.zone = None;
+                }
+                let source = if untyped == ObjectFilter::default() {
+                    match controller {
+                        None => Some("a source".to_string()),
+                        Some(PlayerFilter::You) => Some("a source you controlled".to_string()),
+                        Some(PlayerFilter::Opponent) => {
+                            Some("a source an opponent controlled".to_string())
+                        }
+                        _ => None,
                     }
-                    Some(" an opponent controls") => {
-                        Some("a source an opponent controlled".to_string())
-                    }
-                    _ => None,
+                } else {
+                    None
                 };
                 if let Some(source) = source {
                     return format!("{source} dealt {count} or more damage this turn");
@@ -8290,29 +8596,41 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                 && let Value::Fixed(count) = right.unhinted()
                 && *count >= 1
             {
-                let described = describe_value(left);
                 let count_text =
                     small_number_word(*count as u32).unwrap_or_else(|| count.to_string());
                 if *count >= 2
-                    && let Some(rest) = described.strip_prefix("the number of card types among ")
+                    && let Value::CardTypesAmong(filter) = left.unhinted()
                 {
                     // "cards exiled with this creature" is a standing link
                     // (Keen-Eyed Curator); only a one-shot result is past.
-                    let tense = if rest.contains("sacrificed")
-                        || (rest.contains("exiled") && !rest.contains("exiled with "))
-                        || rest.contains("this way")
-                    {
+                    let tense = if count_filter_names_sacrificed_objects(filter) {
                         "were"
                     } else {
                         "are"
                     };
-                    return format!("there {tense} {count_text} or more card types among {rest}");
+                    return format!(
+                        "there {tense} {count_text} or more card types among {}",
+                        describe_count_filter_value_subject(filter)
+                    );
                 }
                 if *count >= 2
-                    && let Some(rest) = described.strip_prefix("the number of ")
-                    && let Some(objects) = rest.strip_suffix(" returned this way")
+                    && let Value::PriorEffectMetric { query, .. }
+                    | Value::PendingPriorEffectMetric(query) = left.unhinted()
+                    && matches!(
+                        query.metric,
+                        crate::effect::EffectMetric::Count
+                            | crate::effect::EffectMetric::ChosenCount
+                            | crate::effect::EffectMetric::AffectedCount
+                    )
+                    && let Ok(basis) = prior_effect_acted_basis(query, true)
+                    && basis.action == crate::effect::PriorEffectAction::Returned
                 {
-                    if objects.ends_with(" you control") {
+                    let objects = basis.noun;
+                    if query
+                        .filter
+                        .as_ref()
+                        .is_some_and(|filter| filter.controller == Some(PlayerFilter::You))
+                    {
                         return format!("you return {count_text} or more {objects} this way");
                     }
                     return format!("{count_text} or more {objects} were returned this way");
@@ -8320,17 +8638,28 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                 // "If you have seven or more land cards in your hand"
                 // (Sasaya, Orochi Ascendant).
                 if *count >= 2
-                    && let Some(rest) = described.strip_prefix("the number of ")
-                    && let Some(objects) = rest.strip_suffix(" in your hand")
-                    && objects.ends_with(" cards")
+                    && let Value::Count(filter) = left.unhinted()
+                    && filter.zone == Some(Zone::Hand)
+                    && filter.owner == Some(PlayerFilter::You)
                 {
-                    return format!("you have {count_text} or more {objects} in your hand");
+                    let mut cards = filter.clone();
+                    cards.zone = None;
+                    cards.owner = None;
+                    cards.set_explicit_card_noun(true);
+                    return format!(
+                        "you have {count_text} or more {} in your hand",
+                        describe_count_filter_value_subject(&cards)
+                    );
                 }
                 if *count == 1
-                    && let Some(rest) = described.strip_prefix("the number of graveyards with ")
-                    && let Some(amount) = rest.strip_suffix(" cards in them")
+                    && let Value::CountPlayersWithCardsInGraveyardAtLeast(
+                        PlayerFilter::Any,
+                        minimum,
+                    ) = left.unhinted()
                 {
-                    return format!("a graveyard has {amount} cards in it");
+                    let minimum = ironsmith_core::cardinal_word(*minimum)
+                        .unwrap_or_else(|| minimum.to_string());
+                    return format!("a graveyard has {minimum} or more cards in it");
                 }
             }
             // A literal bound reads as "N or less"/"N or greater" in oracle
@@ -8338,11 +8667,20 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             if let Value::Fixed(count) = right.unhinted() {
                 // "If you put fewer than two lands onto the battlefield this
                 // way" (Expand the Sphere).
-                let described = describe_value(left);
+                let (_, counted_objects) = describe_value_counted_objects(left);
                 if *operator == crate::effect::ValueComparisonOperator::LessThan
                     && *count >= 2
-                    && let Some(rest) = described.strip_prefix("the number of ")
-                    && let Some(objects) = rest.strip_suffix(" put onto the battlefield this way")
+                    && let Value::PriorEffectMetric { query, .. }
+                    | Value::PendingPriorEffectMetric(query) = left.unhinted()
+                    && matches!(
+                        query.metric,
+                        crate::effect::EffectMetric::Count
+                            | crate::effect::EffectMetric::ChosenCount
+                            | crate::effect::EffectMetric::AffectedCount
+                    )
+                    && let Ok(basis) = prior_effect_acted_basis(query, true)
+                    && basis.action == crate::effect::PriorEffectAction::PutOntoBattlefield
+                    && let objects = basis.noun.as_str()
                     && !objects.contains(' ')
                 {
                     let count_text =
@@ -8389,8 +8727,13 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                         // "if there are four or more creature cards exiled
                         // with this artifact" (Negative Zone Portal).
                         if *count >= 2
-                            && let Some(objects) = described.strip_prefix("the number of ")
-                            && objects.contains(" exiled with ")
+                            && let Some(objects) = counted_objects.as_deref()
+                            && let Value::Count(filter) = left.unhinted()
+                            && filter.tagged_constraints.iter().any(|constraint| {
+                                constraint.relation
+                                    == crate::filter::TaggedOpbjectRelation::IsTaggedObject
+                                    && constraint.tag.as_str() == crate::tag::SOURCE_EXILED_TAG
+                            })
                         {
                             let count_text = small_number_word(*count as u32)
                                 .unwrap_or_else(|| count.to_string());
@@ -8402,7 +8745,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                         // "if there are no cards exiled with this enchantment"
                         // (Search the City): a count bounded by zero is absence.
                         if *count == 0
-                            && let Some(objects) = described.strip_prefix("the number of ")
+                            && let Some(objects) = counted_objects.as_deref()
                         {
                             return format!("there are no {objects}");
                         }
@@ -8454,7 +8797,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
         Condition::SourceAttackedBattleThisTurn => {
             "it attacked a battle this turn".to_string()
         }
-        Condition::SourceSuspected => "this creature is suspected".to_string(),
+        Condition::SourceSuspected => condition_clause(ConditionSubject::Source("this creature".to_string()), ConditionVerb::Is, "suspected"),
         Condition::SourceDealtCombatDamageToPlayerThisTurn => {
             "it dealt combat damage to a player this turn".to_string()
         }
@@ -8485,13 +8828,17 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
         Condition::SourceChosenOption(option) => {
             format!("the chosen option is {}", option)
         }
-        Condition::SourceIsUntapped => format!("{this_src} is untapped", this_src = ironsmith_core::filter_model::this_src()).to_string(),
-        Condition::SourceIsAttacking => format!("{this_src} is attacking", this_src = ironsmith_core::filter_model::this_src()).to_string(),
-        Condition::SourceIsBlocking => format!("{this_src} is blocking", this_src = ironsmith_core::filter_model::this_src()).to_string(),
+        Condition::SourceIsUntapped => condition_clause(ConditionSubject::Source(ironsmith_core::filter_model::this_src().to_string()), ConditionVerb::Is, "untapped"),
+        Condition::SourceIsAttacking => condition_clause(ConditionSubject::Source(ironsmith_core::filter_model::this_src().to_string()), ConditionVerb::Is, "attacking"),
+        Condition::SourceIsBlocking => condition_clause(ConditionSubject::Source(ironsmith_core::filter_model::this_src().to_string()), ConditionVerb::Is, "blocking"),
         Condition::SourceIsSoulbondPaired => {
-            "this creature is paired with another creature".to_string()
+            condition_clause(ConditionSubject::Source("this creature".to_string()), ConditionVerb::Is, "paired with another creature")
         }
-        Condition::SourceSoulbondPartnerMatches(filter) => format!("this creature is paired with {}", filter.description()),
+        Condition::SourceSoulbondPartnerMatches(filter) => condition_clause(
+            ConditionSubject::Source("this creature".to_string()),
+            ConditionVerb::Is,
+            &format!("paired with {}", filter.description()),
+        ),
         Condition::TurnHistory(condition) => describe_turn_history_condition(condition),
         Condition::PlayerGraveyardHasCardsAtLeast { player, count } => {
             format!("{player:?}'s graveyard has {count} or more cards")
@@ -8736,7 +9083,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             {
                 "no colored mana was spent to cast it".to_string()
             } else if let Condition::SourceIsTapped = inner.as_ref() {
-                format!("{this_src} is untapped", this_src = ironsmith_core::filter_model::this_src()).to_string()
+                condition_clause(ConditionSubject::Source(ironsmith_core::filter_model::this_src().to_string()), ConditionVerb::Is, "untapped")
             } else if let Condition::SourceIsRenowned = inner.as_ref() {
                 "this creature isn't renowned".to_string()
             } else if let Condition::YourTurn = inner.as_ref() {
@@ -8853,16 +9200,18 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                 } else if *filter == ObjectFilter::creature() {
                     format!("{this_perm} isn't a creature", this_perm = ironsmith_core::filter_model::this_perm()).to_string()
                 } else {
-                    let positive = describe_condition(inner);
-                    negate_simple_self_state_condition(&positive)
-                        .unwrap_or_else(|| format!("it isn't the case that {positive}"))
+                    negate_self_state_condition(inner)
                 }
             } else if let Condition::ThisSpellWasKicked = inner.as_ref() {
                 "this creature wasn't kicked".to_string()
             } else if let Condition::CreatureDiedThisTurn = inner.as_ref() {
                 "no creatures died this turn".to_string()
             } else if let Condition::SourceHasDealtDamageSinceEntered = inner.as_ref() {
-                format!("{this_perm} hasn't dealt damage yet", this_perm = ironsmith_core::filter_model::this_perm()).to_string()
+                condition_clause(
+                    ConditionSubject::Source(ironsmith_core::filter_model::this_perm().to_string()),
+                    ConditionVerb::HasNotDone,
+                    "dealt damage yet",
+                )
             } else if let Condition::PlayerIsMonarch {
                 player: PlayerFilter::Any,
             } = inner.as_ref()
@@ -8873,25 +9222,19 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             } else if let Condition::AttackedThisTurn = inner.as_ref() {
                 "you didn't attack with a creature this turn".to_string()
             } else if let Condition::CardsInHandOrMore(1) = inner.as_ref() {
-                "you have no cards in hand".to_string()
+                condition_clause(ConditionSubject::You, ConditionVerb::Have, "no cards in hand")
             } else if let Condition::ThisSpellPaidLabel(label) = inner.as_ref()
                 && label.kind == crate::cost::OptionalCostKind::CollectEvidence
             {
                 "evidence wasn't collected".to_string()
             } else if let Condition::ThisSpellPaidLabel(label) = inner.as_ref()
-                && label.display_label().eq_ignore_ascii_case("tribute")
+                && label.kind == crate::cost::OptionalCostKind::Tribute
             {
                 "tribute wasn't paid".to_string()
             } else if let Condition::ThisSpellPaidLabel(label) = inner.as_ref()
-                && label.display_label().eq_ignore_ascii_case("gift")
+                && label.kind == crate::cost::OptionalCostKind::Gift
             {
                 "the gift wasn't promised".to_string()
-            } else if let Condition::ThisSpellPaidLabel(label) = inner.as_ref()
-                && label
-                    .display_label()
-                    .eq_ignore_ascii_case("CastAtSorceryTiming")
-            {
-                "you cast this spell any time a sorcery couldn't have been cast".to_string()
             } else if matches!(
                 inner.as_ref(),
                 Condition::ThisSpellWasCastAtSorceryTiming
@@ -8926,19 +9269,11 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                     label.display_label().to_ascii_lowercase()
                 )
             } else if let Condition::TaggedObjectMatchedLastKnown(tag, filter) = inner.as_ref() {
-                let positive = describe_last_known_tagged_object_condition(tag, filter);
-                if let Some(rest) = positive.strip_prefix("it was ") {
-                    format!("it wasn't {rest}")
-                } else if let Some(rest) = positive.strip_prefix("it had ") {
-                    format!("it didn't have {rest}")
-                } else if let Some((before, after)) = positive.split_once(" was ") {
-                    format!("{before} wasn't {after}")
-                } else if let Some((before, after)) = positive.split_once(" were ") {
-                    format!("{before} weren't {after}")
-                } else if let Some((before, after)) = positive.split_once(" had ") {
-                    format!("{before} didn't have {after}")
-                } else {
-                    format!("it isn't the case that {positive}")
+                match last_known_tagged_object_reading(tag, filter) {
+                    LastKnownReading::Pronoun(LastKnownVerb::Was, state) => {
+                        format!("it wasn't {}", state.text())
+                    }
+                    reading => format!("it isn't the case that {}", reading.into_text()),
                 }
             } else if let Condition::TaggedObjectMatches(tag, filter) = inner.as_ref()
                 && crate::cards::is_sentence_helper_tag(tag.as_str(), "revealed")
@@ -8957,30 +9292,26 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                     excluded.to_string().to_ascii_lowercase()
                 )
             } else if let Condition::TaggedObjectMatches(tag, _) = inner.as_ref() {
-                let positive = describe_condition(inner);
-                // The trigger's event object is denied with "it's not"
-                // ("if it's not a token", Vaultborn Tyrant; "if it's not a
-                // Kree", Captain Marvel).
-                if let Some(rest) = positive.strip_prefix("it's ") {
-                    if tag.as_str() == "triggering" {
-                        format!("it's not {rest}")
-                    } else {
-                        format!("it isn't {rest}")
+                let (positive, clause) = describe_condition_clause(inner);
+                match clause {
+                    // The trigger's event object is denied with "it's not"
+                    // ("if it's not a token", Vaultborn Tyrant; "if it's not a
+                    // Kree", Captain Marvel).
+                    Some(ConditionClause {
+                        subject: ConditionSubject::It,
+                        verb: ConditionVerb::Is,
+                        predicate,
+                        shared_tail: None,
+                    }) if tag.as_str() == "triggering" => format!("it's not {predicate}"),
+                    Some(clause)
+                        if matches!(
+                            clause.verb,
+                            ConditionVerb::Is | ConditionVerb::Was | ConditionVerb::Has
+                        ) =>
+                    {
+                        clause.negated_text()
                     }
-                } else if let Some((before, after)) = positive.split_once(" has ") {
-                    format!("{before} doesn't have {after}")
-                } else if let Some((before, after)) = positive.split_once(" have ") {
-                    format!("{before} don't have {after}")
-                } else if let Some((before, after)) = positive.split_once(" is ") {
-                    format!("{before} isn't {after}")
-                } else if let Some((before, after)) = positive.split_once(" are ") {
-                    format!("{before} aren't {after}")
-                } else if let Some((before, after)) = positive.split_once(" was ") {
-                    format!("{before} wasn't {after}")
-                } else if let Some((before, after)) = positive.split_once(" were ") {
-                    format!("{before} weren't {after}")
-                } else {
-                    format!("it isn't the case that {positive}")
+                    _ => format!("it isn't the case that {positive}"),
                 }
             } else if let Condition::PlayerTaggedObjectMatches {
                 player,
@@ -9088,9 +9419,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                 // semantic text pipeline removes parentheticals, so keep the
                 // fallback flat rather than silently collapsing the predicate to
                 // the single word "not".
-                let positive = describe_condition(inner);
-                negate_simple_self_state_condition(&positive)
-                    .unwrap_or_else(|| format!("it isn't the case that {positive}"))
+                negate_self_state_condition(inner)
             }
         }
         Condition::And(left, right) => {
@@ -9225,11 +9554,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                     })
                     .collect::<Vec<_>>()
                     .join(", ");
-                let last = if last.starts_with("has ") {
-                    (*last).to_string()
-                } else {
-                    format!("is {last}")
-                };
+                let last = format!("is {last}");
                 return format!("{this_perm} {init}, and {last}", this_perm = ironsmith_core::filter_model::this_perm());
             }
             // "as long as it's attacking alone": the source is attacking and
@@ -9271,7 +9596,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                 && is_implicit_reference_tag(tag.as_str())
             {
                 if minimum == 1 {
-                    return "it was dealt damage this turn".to_string();
+                    return condition_clause(ConditionSubject::It, ConditionVerb::Was, "dealt damage this turn");
                 }
                 return format!("{minimum} or more damage was dealt to it this turn");
             }
@@ -9326,9 +9651,7 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             let cast_outside_sorcery_timing = |cast: &Condition, timing: &Condition| {
                 matches!(cast, Condition::SourceWasCast)
                     && matches!(timing, Condition::Not(inner)
-                        if matches!(inner.as_ref(), Condition::ThisSpellWasCastAtSorceryTiming)
-                            || matches!(inner.as_ref(), Condition::ThisSpellPaidLabel(label)
-                                if label.display_label().eq_ignore_ascii_case("CastAtSorceryTiming")))
+                        if matches!(inner.as_ref(), Condition::ThisSpellWasCastAtSorceryTiming))
             };
             if cast_outside_sorcery_timing(left, right)
                 || cast_outside_sorcery_timing(right, left)
@@ -9446,39 +9769,26 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
             if let (Condition::TaggedObjectMatchedLastKnown(left_tag, _), Condition::TaggedObjectMatchedLastKnown(right_tag, _)) = (left.as_ref(), right.as_ref())
                 && left_tag == right_tag
             {
-                let left_text = describe_condition(left);
-                let right_text = describe_condition(right);
-                if let (Some(left_state), Some(right_state)) = (left_text.strip_prefix("it was "), right_text.strip_prefix("it was ")) {
+                if let (
+                    (_, Some(left_clause @ ConditionClause { subject: ConditionSubject::It, verb: ConditionVerb::Was, .. })),
+                    (_, Some(right_clause @ ConditionClause { subject: ConditionSubject::It, verb: ConditionVerb::Was, .. })),
+                ) = (describe_condition_clause(left), describe_condition_clause(right))
+                {
                     // "it was attacking or blocking alone": a shared
                     // trailing qualifier.
-                    if let (Some(left_state), Some(right_state)) = (
-                        left_state.strip_suffix(" alone"),
-                        right_state.strip_suffix(" alone"),
-                    ) {
-                        return format!("it was {left_state} or {right_state} alone");
+                    if let Some(tail) = left_clause.shared_tail
+                        && right_clause.shared_tail == Some(tail)
+                    {
+                        return format!(
+                            "it was {} or {} {tail}",
+                            left_clause.predicate, right_clause.predicate
+                        );
                     }
-                    return format!("it was {left_state} or {right_state}");
-                }
-            }
-            if let (Condition::TaggedObjectMatches(left_tag, _), Condition::TaggedObjectMatches(right_tag, _)) = (left.as_ref(), right.as_ref())
-                && left_tag == right_tag
-            {
-                let left_text = describe_condition(left);
-                let right_text = describe_condition(right);
-                if let (Some(left_state), Some(right_state)) = (
-                    left_text.strip_prefix("that object is "), right_text.strip_prefix("that object is "),
-                ) {
-                    return format!("it's {left_state} or {right_state}");
-                }
-                // "If it's a land or double-faced card" (Invasion of
-                // Pyrulea): both arms test the same revealed card.
-                if let (Some(left_state), Some(right_state)) = (
-                    left_text.strip_prefix("it's "),
-                    right_text.strip_suffix(" was revealed this way"),
-                ) && !left_state.contains(" was ")
-                    && !right_state.contains(" was ")
-                {
-                    return format!("it's {left_state} or {right_state}");
+                    return format!(
+                        "it was {} or {}",
+                        left_clause.predicate_with_tail(),
+                        right_clause.predicate_with_tail()
+                    );
                 }
             }
             if matches!(left.as_ref(), Condition::PlayerControls { player: PlayerFilter::You, .. })
@@ -9488,12 +9798,15 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                     mode: crate::effect::TaggedObjectMatchMode::CurrentOrLastKnown,
                     ..
                 } = right.as_ref()
+                && filter.zone == Some(Zone::Hand)
                 && filter.prior_effect_action_surface()
                     == Some(crate::effect::PriorEffectAction::Returned)
             {
-                let returned = describe_condition(right);
-                let returned = returned.strip_prefix("you ").unwrap_or(&returned);
-                return format!("{} or {returned}", describe_condition(left));
+                return format!(
+                    "{} or {}",
+                    describe_condition(left),
+                    describe_returned_to_hand_this_way_predicate(&PlayerFilter::You, filter)
+                );
             }
             if let (
                 Condition::TurnHistory(
@@ -9547,7 +9860,6 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                     [format!("{this_src} is ", this_src = ironsmith_core::filter_model::this_src()), format!("{this_perm} is ", this_perm = ironsmith_core::filter_model::this_perm()), "it's ".to_string()]
                         .iter()
                         .find_map(|prefix| text.strip_prefix(prefix.as_str()))
-                        .filter(|state| !state.contains(" or ") && !state.contains(" and "))
                         .map(str::to_string)
                 };
                 if let (Some(left_state), Some(right_state)) =
@@ -9604,12 +9916,17 @@ pub(crate) fn describe_condition(condition: &Condition) -> String {
                     number_word(*left_count).unwrap_or_else(|| left_count.to_string());
                 let right_count =
                     number_word(*right_count).unwrap_or_else(|| right_count.to_string());
-                return format!(
-                    "{} {} exactly {} or exactly {} cards in hand",
-                    subject,
-                    player_verb(&subject, "have", "has"),
-                    left_count,
-                    right_count,
+                return that_player_condition_clause(
+                    left_player,
+                    ConditionVerb::Has,
+                    &format!("exactly {left_count} or exactly {right_count} cards in hand"),
+                    format!(
+                        "{} {} exactly {} or exactly {} cards in hand",
+                        subject,
+                        player_verb(&subject, "have", "has"),
+                        left_count,
+                        right_count,
+                    ),
                 );
             }
             let is_you_life_change = |condition: &Condition, gained: bool| {
@@ -9684,7 +10001,104 @@ fn is_last_known_bare_permanent_condition(condition: &Condition) -> bool {
     bare == ObjectFilter::permanent() || bare == ObjectFilter::default()
 }
 
+/// A last-known reading of a tagged object: either a predicate of the bare
+/// pronoun ("it" + "was a Human") that a caller may restate with the
+/// object's authored antecedent ("that creature was a Human"), or a sentence
+/// that already names its own subject.
+enum LastKnownReading {
+    Pronoun(LastKnownVerb, LastKnownState),
+    Sentence(String),
+}
+
+/// The verb of a last-known predicate.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum LastKnownVerb {
+    Was,
+    Wasnt,
+    Had,
+    DidntHave,
+}
+
+impl LastKnownVerb {
+    fn text(self) -> &'static str {
+        match self {
+            Self::Was => "was",
+            Self::Wasnt => "wasn't",
+            Self::Had => "had",
+            Self::DidntHave => "didn't have",
+        }
+    }
+}
+
+/// What follows the verb of a last-known predicate.
+struct LastKnownState {
+    state: String,
+    /// The state held of the object alone ("attacking alone", CR 506.5).
+    alone: bool,
+}
+
+impl LastKnownState {
+    fn of(state: impl Into<String>) -> Self {
+        Self { state: state.into(), alone: false }
+    }
+
+    fn text(&self) -> String {
+        if self.alone { format!("{} alone", self.state) } else { self.state.clone() }
+    }
+}
+
+impl LastKnownReading {
+    fn into_text(self) -> String {
+        match self {
+            Self::Pronoun(verb, state) => format!("it {} {}", verb.text(), state.text()),
+            Self::Sentence(sentence) => sentence,
+        }
+    }
+}
+
 fn describe_last_known_tagged_object_condition(tag: &TagKey, filter: &ObjectFilter) -> String {
+    describe_last_known_tagged_object_condition_about(tag, filter, None)
+}
+
+/// [`describe_last_known_tagged_object_condition`], naming the object by
+/// `antecedent` wherever the reading would name it by the filter's own
+/// demonstrative ("the exploited creature had power 3 or greater").
+fn describe_last_known_tagged_object_condition_about(
+    tag: &TagKey,
+    filter: &ObjectFilter,
+    antecedent: Option<&str>,
+) -> String {
+    match last_known_tagged_object_reading_about(tag, filter, antecedent) {
+        LastKnownReading::Pronoun(LastKnownVerb::Was, state) => {
+            report_condition_clause(ConditionClause {
+                subject: ConditionSubject::It,
+                verb: ConditionVerb::Was,
+                predicate: state.state,
+                shared_tail: state.alone.then_some("alone"),
+            })
+        }
+        reading => reading.into_text(),
+    }
+}
+
+fn last_known_tagged_object_reading(tag: &TagKey, filter: &ObjectFilter) -> LastKnownReading {
+    last_known_tagged_object_reading_about(tag, filter, None)
+}
+
+fn last_known_tagged_object_reading_about(
+    tag: &TagKey,
+    filter: &ObjectFilter,
+    antecedent: Option<&str>,
+) -> LastKnownReading {
+    use LastKnownReading::Sentence;
+    use LastKnownVerb::{DidntHave, Had, Was, Wasnt};
+    #[allow(non_snake_case)]
+    fn Pronoun(verb: LastKnownVerb, state: impl Into<String>) -> LastKnownReading {
+        LastKnownReading::Pronoun(verb, LastKnownState::of(state))
+    }
+    let antecedent_phrase = |surface: ironsmith_core::DemonstrativeAntecedentSurface| {
+        antecedent.unwrap_or(surface.phrase()).to_string()
+    };
     // "if it wasn't cast this way" (Beseech the Mirror): the referenced card
     // is identical to the spell an earlier cast instruction produced.
     if filter.prior_effect_action_surface() == Some(crate::effect::PriorEffectAction::Cast)
@@ -9698,10 +10112,10 @@ fn describe_last_known_tagged_object_condition(tag: &TagKey, filter: &ObjectFilt
             ..ironsmith_core::filter_model::ObjectFilterFields::from(filter.clone())
         })) == ObjectFilter::default()
     {
-        return "it was cast this way".to_string();
+        return Pronoun(Was, "cast this way");
     }
     if filter.has_nonbasic_land_type {
-        return "that land had a nonbasic land type".to_string();
+        return Sentence("that land had a nonbasic land type".to_string());
     }
     // "if it didn't have decayed" (Wilhelt, the Rotcleaver): a permanent
     // lacking one keyword is that keyword's absence.
@@ -9712,7 +10126,7 @@ fn describe_last_known_tagged_object_condition(tag: &TagKey, filter: &ObjectFilt
             bare.zone = None;
         }
         if bare == ObjectFilter::permanent() || bare == ObjectFilter::default() {
-            return format!("it didn't have {marker}");
+            return Pronoun(DidntHave, marker.to_string());
         }
     }
     // A bare controller predicate reads as agency in oracle: "If you
@@ -9730,7 +10144,7 @@ fn describe_last_known_tagged_object_condition(tag: &TagKey, filter: &ObjectFilt
                 .demonstrative_antecedent_surface()
                 .map(|surface| surface.phrase().to_string())
                 .unwrap_or_else(|| "it".to_string());
-            return format!("you controlled {subject}");
+            return Sentence(format!("you controlled {subject}"));
         }
     }
     // "If that spell was all colors" (Jenson Carthalion).
@@ -9739,21 +10153,24 @@ fn describe_last_known_tagged_object_condition(tag: &TagKey, filter: &ObjectFilt
         remainder.all_colors = None;
         remainder.set_demonstrative_antecedent_surface(None);
         if remainder == ObjectFilter::default() {
-            let subject = filter
-                .demonstrative_antecedent_surface()
-                .map(|surface| surface.phrase().to_string())
-                .unwrap_or_else(|| "it".to_string());
-            let verb = if all_colors { "was" } else { "wasn't" };
-            return format!("{subject} {verb} all colors");
+            let verb = if all_colors { Was } else { Wasnt };
+            return match filter.demonstrative_antecedent_surface() {
+                Some(surface) => Sentence(format!(
+                    "{} {} all colors",
+                    antecedent_phrase(surface),
+                    verb.text()
+                )),
+                None => Pronoun(verb, "all colors"),
+            };
         }
     }
     if let Some(surface) = filter.demonstrative_antecedent_surface() {
         let mut quality = filter.clone();
         quality.set_demonstrative_antecedent_surface(None);
         if let Some(property) =
-            describe_demonstrative_object_property(surface.phrase(), &quality, true)
+            describe_demonstrative_object_property(&antecedent_phrase(surface), &quality, true)
         {
-            return property;
+            return Sentence(property);
         }
         if let Some(power) = &filter.power {
             let mut remainder = filter.clone();
@@ -9761,11 +10178,7 @@ fn describe_last_known_tagged_object_condition(tag: &TagKey, filter: &ObjectFilt
             remainder.set_demonstrative_antecedent_surface(None);
             if remainder == ObjectFilter::default() {
                 let comparison = describe_filter_comparison_clause(power);
-                return format!(
-                    "{} had power {}",
-                    surface.phrase(),
-                    comparison.strip_prefix("is ").unwrap_or(&comparison)
-                );
+                return Sentence(format!("{} had power {}", antecedent_phrase(surface), comparison));
             }
         }
         if let Some(toughness) = &filter.toughness {
@@ -9774,20 +10187,22 @@ fn describe_last_known_tagged_object_condition(tag: &TagKey, filter: &ObjectFilt
             remainder.set_demonstrative_antecedent_surface(None);
             if remainder == ObjectFilter::default() {
                 let comparison = describe_filter_comparison_clause(toughness);
-                return format!(
-                    "{} had toughness {}",
-                    surface.phrase(),
-                    comparison.strip_prefix("is ").unwrap_or(&comparison)
-                );
+                return Sentence(format!("{} had toughness {}", antecedent_phrase(surface), comparison));
             }
         }
     }
     if let Some(surface) = filter.demonstrative_antecedent_surface() {
         let mut unhinted = filter.clone();
         unhinted.set_demonstrative_antecedent_surface(None);
-        let described = describe_last_known_tagged_object_condition(tag, &unhinted);
-        if let Some(tail) = described.strip_prefix("it ") {
-            return format!("{} {tail}", surface.phrase());
+        if let LastKnownReading::Pronoun(verb, state) =
+            last_known_tagged_object_reading(tag, &unhinted)
+        {
+            return Sentence(format!(
+                "{} {} {}",
+                antecedent_phrase(surface),
+                verb.text(),
+                state.text()
+            ));
         }
     }
     // "If the sacrificed permanent was a Vehicle" names the cost object.
@@ -9815,16 +10230,22 @@ fn describe_last_known_tagged_object_condition(tag: &TagKey, filter: &ObjectFilt
                     .map(ToString::to_string)
                     .collect::<Vec<_>>()
                     .join(" or ");
-                return format!(
+                return Sentence(format!(
                     "{} was {}",
                     surface.description(),
                     with_indefinite_article(&names)
-                );
+                ));
             }
         }
-        let described = describe_last_known_tagged_object_condition(tag, &unhinted);
-        if let Some(tail) = described.strip_prefix("it ") {
-            return format!("{} {tail}", surface.description());
+        if let LastKnownReading::Pronoun(verb, state) =
+            last_known_tagged_object_reading(tag, &unhinted)
+        {
+            return Sentence(format!(
+                "{} {} {}",
+                surface.description(),
+                verb.text(),
+                state.text()
+            ));
         }
     }
     // "if it was attacking alone" / "blocking alone" (CR 506.5): the
@@ -9843,28 +10264,39 @@ fn describe_last_known_tagged_object_condition(tag: &TagKey, filter: &ObjectFilt
                 bare.blocking = false;
             }
             if bare == ObjectFilter::default() {
-                return if attacking_alone {
-                    "it was attacking alone".to_string()
-                } else {
-                    "it was blocking alone".to_string()
-                };
+                return LastKnownReading::Pronoun(
+                    Was,
+                    LastKnownState {
+                        state: if attacking_alone { "attacking" } else { "blocking" }.to_string(),
+                        alone: true,
+                    },
+                );
             }
         }
     }
     // A bare state filter is an adjective predicate in oracle ("If it was
     // tapped"), not a classified noun ("it was a tapped permanent").
     {
-        let description = filter.description();
-        let stripped = strip_indefinite_article(&description);
-        let adjective = stripped
-            .strip_suffix(" permanent")
-            .or_else(|| stripped.strip_suffix(" object"))
-            .unwrap_or(stripped);
-        if matches!(
-            adjective,
-            "tapped" | "untapped" | "attacking" | "blocking" | "attacking or blocking"
-        ) {
-            return format!("it was {adjective}");
+        let mut rest = filter.clone();
+        if matches!(rest.zone, Some(Zone::Battlefield)) {
+            rest.zone = None;
+        }
+        rest.union_surface = Default::default();
+        let state = match (rest.tapped, rest.untapped, rest.attacking, rest.blocking) {
+            (true, false, false, false) => Some("tapped"),
+            (false, true, false, false) => Some("untapped"),
+            (false, false, true, false) => Some("attacking"),
+            (false, false, false, true) => Some("blocking"),
+            _ => None,
+        };
+        if let Some(state) = state {
+            rest.tapped = false;
+            rest.untapped = false;
+            rest.attacking = false;
+            rest.blocking = false;
+            if rest == ObjectFilter::default() {
+                return Pronoun(Was, state);
+            }
         }
     }
     // A bare color set is an adjective predicate in oracle ("If it was blue
@@ -9882,7 +10314,7 @@ fn describe_last_known_tagged_object_condition(tag: &TagKey, filter: &ObjectFilt
                 .map(|color| color.name().to_ascii_lowercase())
                 .collect::<Vec<_>>();
             if !color_words.is_empty() {
-                return format!("it was {}", color_words.join(" or "));
+                return Pronoun(Was, color_words.join(" or "));
             }
         }
     }
@@ -9896,78 +10328,57 @@ fn describe_last_known_tagged_object_condition(tag: &TagKey, filter: &ObjectFilt
             bare.zone = None;
         }
         if bare == ObjectFilter::default() {
-            let comparison = describe_filter_comparison_clause(mana_value);
-            let comparison = comparison.strip_prefix("is ").unwrap_or(&comparison);
+            let comparison = describe_filter_comparison_tail(mana_value);
             if crate::cards::is_sentence_helper_tag(tag.as_str(), "exiled") {
-                return format!("it had mana value {comparison}");
+                return Pronoun(Had, format!("mana value {comparison}"));
             }
-            return format!("its mana value was {comparison}");
+            return Sentence(format!("its mana value was {comparison}"));
         }
     }
     // "If that Equipment was attached to a creature" (Unforge): an
     // untyped attachment state reads as the state itself, not as a
     // reclassified "permanent attached to ...".
-    {
-        let description = filter.description();
-        let bare = strip_leading_article(&description).trim();
-        if let Some(rest) = bare.strip_prefix("permanent ")
-            && rest.starts_with("attached to ")
+    if filter.attached_to_object.is_some() || filter.attached_to_player.is_some() {
+        let mut bare = filter.clone();
+        bare.attached_to_object = None;
+        bare.attached_to_player = None;
+        if matches!(bare.zone, Some(Zone::Battlefield)) {
+            bare.zone = None;
+        }
+        let phrase = filter.describe();
+        if (bare == ObjectFilter::default() || bare == ObjectFilter::permanent())
+            && phrase.has_generic_head()
+            && let Some(attachment) = phrase.after_leading_head()
         {
-            return format!("it was {rest}");
+            return Pronoun(Was, attachment.trim_start());
         }
     }
     // Last-known predicates retain an explicit pronoun subject. Action tags
     // describe how that object reached its last-known state, but must not
     // replace `it was` with a new event-subject sentence.
     if this_way_action_from_tag(tag).is_some() {
-        return format!(
-            "it was {}",
-            ensure_indefinite_article(&filter.description())
-        );
-    }
-    if tag.as_str().starts_with("countered_")
-        && filter.zone == Some(Zone::Stack)
-        && matches!(
-            filter.stack_kind,
-            None | Some(crate::filter::StackObjectKind::Spell)
-        )
-    {
-        return format!(
-            "it was {}",
-            ensure_indefinite_article(&filter.description())
-        );
+        return Pronoun(Was, ensure_indefinite_article(&filter.description()));
     }
     // "if its power was 3 or greater" (Deathknell Berserker): a last-known
     // power/toughness check reads in the past.
     if is_implicit_reference_tag(tag.as_str())
         && let Some(pt) = describe_implicit_tagged_object_pt_condition_in_tense("it", filter, true)
     {
-        return pt;
+        return Sentence(pt);
     }
-    let current = describe_condition(&Condition::TaggedObjectMatches(tag.clone(), filter.clone()));
-    if let Some(rest) = current.strip_prefix("that object is ") {
-        return format!("it was {rest}");
+    let (current, clause) = describe_condition_clause(&Condition::TaggedObjectMatches(
+        tag.clone(),
+        filter.clone(),
+    ));
+    match clause {
+        Some(ConditionClause {
+            subject: ConditionSubject::It | ConditionSubject::ThatObject,
+            verb: ConditionVerb::Is,
+            predicate,
+            shared_tail: None,
+        }) => Pronoun(Was, predicate),
+        _ => Sentence(current),
     }
-    if let Some(rest) = current.strip_prefix("that object are ") {
-        return format!("it was {rest}");
-    }
-    if let Some(rest) = current.strip_prefix("that object's ") {
-        let current = format!("its {rest}");
-        if let Some((before, after)) = current.split_once(" is ") {
-            return format!("{before} was {after}");
-        }
-        if let Some((before, after)) = current.split_once(" are ") {
-            return format!("{before} were {after}");
-        }
-        return current;
-    }
-    if let Some(rest) = current.strip_prefix("it's ") {
-        return format!("it was {rest}");
-    }
-    if let Some(rest) = current.strip_prefix("it is ") {
-        return format!("it was {rest}");
-    }
-    current
 }
 
 /// Render a characteristic-only predicate against an explicitly preserved
@@ -9980,8 +10391,7 @@ fn describe_demonstrative_object_property(
     past: bool,
 ) -> Option<String> {
     fn comparison_tail(comparison: &ironsmith_core::FilterComparison) -> String {
-        let clause = describe_filter_comparison_clause(comparison);
-        clause.strip_prefix("is ").unwrap_or(&clause).to_string()
+        describe_filter_comparison_tail(comparison)
     }
 
     if filter.attacking {
@@ -10100,16 +10510,23 @@ pub(crate) fn describe_implicit_tagged_object_state_condition_in_tense(
             (true, false) => "was",
             (true, true) => "wasn't",
         };
+        let tense = if past { ConditionVerb::Was } else { ConditionVerb::Is };
         if subject == "it" {
-            if !past && !negated {
-                format!("it's {state}")
+            if !negated {
+                condition_clause(ConditionSubject::It, tense, state)
             } else {
                 format!("it {verb} {state}")
             }
+        } else if negated {
+            if named_subject {
+                format!("{subject} {verb} {state}")
+            } else {
+                format!("that object {verb} {state}")
+            }
         } else if named_subject {
-            format!("{subject} {verb} {state}")
+            condition_clause(ConditionSubject::Named(subject.to_string()), tense, state)
         } else {
-            format!("that object {verb} {state}")
+            condition_clause(ConditionSubject::ThatObject, tense, state)
         }
     };
     if filter.tapped {
@@ -10123,7 +10540,11 @@ pub(crate) fn describe_implicit_tagged_object_state_condition_in_tense(
         return Some(state(false, true, "attacking a battle"));
     }
     if filter.attacking {
-        return Some(if past { "it was attacking".to_string() } else { "it's attacking".to_string() });
+        return Some(condition_clause(
+            ConditionSubject::It,
+            if past { ConditionVerb::Was } else { ConditionVerb::Is },
+            "attacking",
+        ));
     }
     if filter.nonattacking {
         return Some(state(true, false, "attacking"));
@@ -10254,19 +10675,19 @@ pub(crate) fn describe_implicit_tagged_object_quality_condition(
     }
 
     if filter.supertypes.as_slice() == [crate::types::Supertype::Legendary] {
-        return Some(if subject == "it" {
-            "it's legendary".to_string()
-        } else {
-            "that object is legendary".to_string()
-        });
+        return Some(condition_clause(
+            if subject == "it" { ConditionSubject::It } else { ConditionSubject::ThatObject },
+            ConditionVerb::Is,
+            "legendary",
+        ));
     }
 
     if filter.historic {
-        return Some(if subject == "it" {
-            "it was historic".to_string()
-        } else {
-            "that object was historic".to_string()
-        });
+        return Some(condition_clause(
+            if subject == "it" { ConditionSubject::It } else { ConditionSubject::ThatObject },
+            ConditionVerb::Was,
+            "historic",
+        ));
     }
     if filter.nonhistoric {
         return Some(if subject == "it" {
@@ -10315,11 +10736,7 @@ pub(crate) fn describe_implicit_tagged_object_pt_condition_in_tense(
 ) -> Option<String> {
     let (is, are, arent) = if past { ("was", "were", "weren't") } else { ("is", "are", "aren't") };
     let comparison = |comparison: &ironsmith_core::FilterComparison| {
-        let clause = describe_filter_comparison_clause(comparison);
-        match clause.strip_prefix("is ") {
-            Some(rest) => format!("{is} {rest}"),
-            None => clause,
-        }
+        format!("{is} {}", describe_filter_comparison_tail(comparison))
     };
     let mut base = filter.clone();
     base.power = None;
@@ -10413,41 +10830,49 @@ pub(crate) fn describe_implicit_tagged_object_pt_condition_in_tense(
     None
 }
 
+/// The comparison as a predicate: "is 3 or greater".
 pub(crate) fn describe_filter_comparison_clause(
     comparison: &ironsmith_core::FilterComparison,
 ) -> String {
+    format!("is {}", describe_filter_comparison_tail(comparison))
+}
+
+/// The comparison without its copula: "3 or greater", "less than X".
+pub(crate) fn describe_filter_comparison_tail(
+    comparison: &ironsmith_core::FilterComparison,
+) -> String {
     match comparison {
-        ironsmith_core::FilterComparison::GreaterThan(n) => format!("is greater than {n}"),
-        ironsmith_core::FilterComparison::GreaterThanOrEqual(n) => format!("is {n} or greater"),
-        ironsmith_core::FilterComparison::Equal(n) => format!("is {n}"),
-        ironsmith_core::FilterComparison::LessThan(n) => format!("is less than {n}"),
-        ironsmith_core::FilterComparison::LessThanOrEqual(n) => format!("is {n} or less"),
-        ironsmith_core::FilterComparison::NotEqual(n) => format!("is not {n}"),
+        ironsmith_core::FilterComparison::GreaterThan(n) => format!("greater than {n}"),
+        ironsmith_core::FilterComparison::GreaterThanOrEqual(n) => format!("{n} or greater"),
+        ironsmith_core::FilterComparison::Equal(n) => format!("{n}"),
+        ironsmith_core::FilterComparison::LessThan(n) => format!("less than {n}"),
+        ironsmith_core::FilterComparison::LessThanOrEqual(n) => format!("{n} or less"),
+        ironsmith_core::FilterComparison::NotEqual(n) => format!("not {n}"),
         ironsmith_core::FilterComparison::OneOf(values) => {
             let values = values.iter().map(i32::to_string).collect::<Vec<_>>();
-            format!("is {}", join_with_or(&values))
+            format!("{}", join_with_or(&values))
         }
         ironsmith_core::FilterComparison::LessThanExpr(value) => {
-            format!("is less than {}", describe_value(value))
+            format!("less than {}", describe_value(value))
         }
         // A literal bound reads as "N or less"/"N or greater" in oracle; the
         // spelled-out comparative only survives for computed values.
         ironsmith_core::FilterComparison::LessThanOrEqualExpr(value) => match value.as_ref() {
-            Value::Fixed(n) => format!("is {n} or less"),
-            value => format!("is less than or equal to {}", describe_value(value)),
+            Value::Fixed(n) => format!("{n} or less"),
+            value => format!("less than or equal to {}", describe_value(value)),
         },
         ironsmith_core::FilterComparison::GreaterThanExpr(value) => {
-            format!("is greater than {}", describe_value(value))
+            format!("greater than {}", describe_value(value))
         }
         ironsmith_core::FilterComparison::GreaterThanOrEqualExpr(value) => match value.as_ref() {
-            Value::Fixed(n) => format!("is {n} or greater"),
-            value => format!("is greater than or equal to {}", describe_value(value)),
+            Value::Fixed(n) => format!("{n} or greater"),
+            value => format!("greater than or equal to {}", describe_value(value)),
         },
         ironsmith_core::FilterComparison::EqualExpr(value) => {
-            format!("is equal to {}", describe_value(value))
+            format!("equal to {}", describe_value(value))
         }
         ironsmith_core::FilterComparison::NotEqualExpr(value) => {
-            format!("is not equal to {}", describe_value(value))
+            format!("not equal to {}", describe_value(value))
         }
     }
 }
@@ -10456,26 +10881,17 @@ pub(crate) fn describe_implicit_tagged_object_fallback_condition(
     subject: &str,
     desc: &str,
 ) -> String {
-    if desc.contains("object-predicate-debug") {
-        return if subject == "it" {
-            "it has the stated quality".to_string()
-        } else {
-            "that object has the stated quality".to_string()
-        };
-    }
     let phrase = ensure_indefinite_article(desc);
     if subject == "it" {
-        format!("it's {phrase}")
+        condition_clause(ConditionSubject::It, ConditionVerb::Is, &phrase)
     } else {
-        format!("{subject} is {phrase}")
+        condition_clause(ConditionSubject::Named(subject.to_string()), ConditionVerb::Is, &phrase)
     }
 }
 
 pub(crate) fn tagged_condition_is_known_card_reference(tag: &crate::TagKey) -> bool {
     let tag = tag.as_str();
-    tag.starts_with("exiled_")
-        || tag.starts_with("revealed_")
-        || tag == crate::tag::SOURCE_EXILED_TAG
+    tag == crate::tag::SOURCE_EXILED_TAG
         || crate::cards::is_sentence_helper_tag(tag, "exiled")
         || crate::cards::is_sentence_helper_tag(tag, "revealed")
 }
@@ -10604,13 +11020,9 @@ fn describe_player_owned_and_controlled_object(
     let mut described_filter = filter.clone();
     described_filter.controller = None;
     described_filter.owner = None;
-    let description = described_filter.description();
-    let object = strip_indefinite_article(&description);
-    if object.starts_with("this ") || object.starts_with("that ") || object.starts_with("the ") {
-        Some(object.to_string())
-    } else {
-        Some(with_indefinite_article(object))
-    }
+    let description = described_filter.describe();
+    let object = description.without_article();
+    Some(with_indefinite_article(object))
 }
 
 fn describe_shared_player_owned_and_controlled_condition(
@@ -10667,7 +11079,7 @@ fn describe_player_controls_other_than_source(
     }
     base.other = false;
     base.source_surface = None;
-    let object = strip_indefinite_article(&base.description()).to_string();
+    let object = base.describe().without_article().to_string();
 
     if negated {
         Some(format!(
@@ -10717,9 +11129,11 @@ fn describe_shared_you_control_and_hand_condition(
     }
 
     let left_text = describe_condition(left);
-    let right_text = describe_condition(right);
-    let right_predicate = right_text.strip_prefix("you ")?;
-    Some(format!("{left_text} and {right_predicate}"))
+    let (_, right_clause) = describe_condition_clause(right);
+    let right_clause = right_clause.filter(|clause| {
+        clause.subject == ConditionSubject::You && clause.verb == ConditionVerb::Have
+    })?;
+    Some(format!("{left_text} and have {}", right_clause.predicate))
 }
 
 pub(crate) fn describe_source_exploited_triggering_condition(
@@ -10751,89 +11165,6 @@ pub(crate) fn describe_source_exploited_triggering_condition(
     } else {
         None
     }
-}
-
-pub(crate) fn compact_repeated_process_once_surface(line: &str) -> Option<String> {
-    let trimmed = line.trim();
-    let without_period = trimmed.trim_end_matches('.');
-
-    if let Some(first_pass) = compact_repeated_unless_joined_with_and_loses(without_period) {
-        return Some(format!(
-            "{}. Repeat this process once.",
-            normalize_repeated_process_first_pass_surface(&first_pass)
-        ));
-    }
-
-    if let Some((left, right)) = without_period.split_once(", then ") {
-        let first_pass = left.trim();
-        if !first_pass.is_empty()
-            && first_pass.eq_ignore_ascii_case(right.trim())
-            && first_pass.to_ascii_lowercase().contains(" unless ")
-        {
-            return Some(format!(
-                "{}. Repeat this process once.",
-                normalize_repeated_process_first_pass_surface(first_pass)
-            ));
-        }
-    }
-
-    let sentences = without_period
-        .split(". ")
-        .map(str::trim)
-        .filter(|sentence| !sentence.is_empty())
-        .collect::<Vec<_>>();
-    if sentences.len() < 2 || sentences.len() % 2 != 0 {
-        return None;
-    }
-
-    let half = sentences.len() / 2;
-    if sentences[..half] != sentences[half..] {
-        return None;
-    }
-
-    let first_pass = sentences[..half].join(". ");
-    if half == 1 && !first_pass.to_ascii_lowercase().contains(" unless ") {
-        return None;
-    }
-
-    Some(format!(
-        "{}. Repeat this process once.",
-        normalize_repeated_process_first_pass_surface(&first_pass)
-    ))
-}
-
-pub(crate) fn compact_repeated_unless_joined_with_and_loses(line: &str) -> Option<String> {
-    let (first_pass, repeated_tail) = line.split_once(" and loses ")?;
-    if !first_pass.to_ascii_lowercase().contains(" unless ") {
-        return None;
-    }
-    let (_, first_tail) = first_pass.split_once(" loses ")?;
-    first_tail
-        .eq_ignore_ascii_case(repeated_tail.trim())
-        .then(|| first_pass.trim().to_string())
-}
-
-pub(crate) fn normalize_repeated_process_first_pass_surface(first_pass: &str) -> String {
-    first_pass
-        .to_string()
-}
-
-pub(crate) fn compact_until_next_turn_token_copy_haste_surface(line: &str) -> Option<String> {
-    let rest = line.trim().strip_prefix(
-        "Until your next turn, at the beginning of combat on your turn, exile target ",
-    )?;
-    let (target, rest) = rest.split_once(
-        " from your graveyard, create a token that's a copy of that card, with base power and toughness 1/1, then it gains haste",
-    )?;
-    if !rest.trim().trim_end_matches('.').is_empty() {
-        return None;
-    }
-
-    let target = target
-        .trim();
-    Some(format!(
-        "At the beginning of combat on your turn, exile target {target} from your graveyard. Create a token that's a copy of that card, except it's 1/1. It gains haste until your next turn."
-    ))
 }
 
 pub(crate) fn describe_source_neither_attacked_nor_entered_condition(
@@ -10885,11 +11216,15 @@ pub(crate) fn describe_source_exiled_with_counter_condition(
 
     let (counter_type, count) = parts(left, right).or_else(|| parts(right, left))?;
     if *counter_type == CounterType::Time && count >= 1 {
-        return Some("this card is suspended".to_string());
+        return Some(condition_clause(ConditionSubject::Source("this card".to_string()), ConditionVerb::Is, "suspended"));
     }
-    Some(format!(
-        "this card is exiled with {} on it",
-        describe_put_counter_phrase(&Value::Fixed(count as i32), *counter_type)
+    Some(condition_clause(
+        ConditionSubject::Source("this card".to_string()),
+        ConditionVerb::Is,
+        &format!(
+            "exiled with {} on it",
+            describe_put_counter_phrase(&Value::Fixed(count as i32), *counter_type)
+        ),
     ))
 }
 
@@ -10949,7 +11284,7 @@ pub(crate) fn describe_player_quantity_comparison(
             let verb = player_verb(&subject, "control", "controls");
             Some(format!(
                 "{subject} {verb} {relation} {} than {}",
-                pluralize_noun_phrase(strip_indefinite_article(&objects.description())),
+                pluralize_noun_phrase(objects.describe().without_article()),
                 describe_player_filter(other)
             ))
         }
@@ -11421,7 +11756,7 @@ fn describe_damage_presence_comparison(
                     ironsmith_core::DamageHistorySources::Matching(source),
                     ironsmith_core::DamageHistoryRecipients::Players(player),
                 ) => {
-                    let source = with_indefinite_article(strip_leading_article(&source.description()));
+                    let source = with_indefinite_article(source.describe().without_article());
                     let player = describe_player_filter(player);
                     let verb = match (player == "you", present) {
                         (true, true) => "were",
@@ -11539,41 +11874,49 @@ fn describe_each_quality_control_condition(condition: &Condition) -> Option<Stri
 /// Negate a single-clause self-state condition ("this creature is prepared",
 /// "this permanent has dealt damage") into its direct negative form ("this
 /// creature isn't prepared", "this permanent hasn't dealt damage") instead of
-/// the "it isn't the case that ..." scaffold. Only definite self subjects
-/// ("this ..."/"it ...") qualify; indefinite or compound conditions keep the
-/// scaffold because their negation scope differs.
-fn negate_simple_self_state_condition(positive: &str) -> Option<String> {
-    if !(positive.starts_with("this ") || positive.starts_with("it ")) {
-        return None;
+/// the "it isn't the case that ..." scaffold. Only a clause about the source
+/// itself or about "it" qualifies; any other condition keeps the scaffold
+/// because its negation scope differs.
+/// What a player did with a card they returned to their hand by the prior
+/// effect, without the player ("returned a Squirrel card to your hand this
+/// way").
+fn describe_returned_to_hand_this_way_predicate(
+    player: &PlayerFilter,
+    filter: &ObjectFilter,
+) -> String {
+    let mut returned_filter = filter.clone();
+    returned_filter.set_prior_effect_action_surface(None);
+    let object = describe_nonbattlefield_card_filter_without_zone(&returned_filter, Zone::Hand);
+    format!(
+        "returned {} to {} hand this way",
+        with_indefinite_article(&object),
+        describe_possessive_player_filter(player),
+    )
+}
+
+fn negate_self_state_condition(inner: &Condition) -> String {
+    let (positive, clause) = describe_condition_clause(inner);
+    match clause {
+        Some(
+            clause @ ConditionClause {
+                subject: ConditionSubject::Source(_),
+                verb:
+                    ConditionVerb::Is
+                    | ConditionVerb::Was
+                    | ConditionVerb::Has
+                    | ConditionVerb::HasDone,
+                ..
+            },
+        )
+        | Some(
+            clause @ ConditionClause {
+                subject: ConditionSubject::It,
+                verb: ConditionVerb::Was | ConditionVerb::Has | ConditionVerb::HasDone,
+                ..
+            },
+        ) => clause.negated_text(),
+        _ => format!("it isn't the case that {positive}"),
     }
-    if [" and ", " or ", ",", " if ", " unless ", " not ", "n't ", " no "]
-        .iter()
-        .any(|needle| positive.contains(needle))
-    {
-        return None;
-    }
-    let words: Vec<&str> = positive.split(' ').collect();
-    // Subject is "it" or "this <noun>"; the verb follows.
-    let verb_idx = if words.first() == Some(&"it") { 1 } else { 2 };
-    let verb = *words.get(verb_idx)?;
-    let rest = words.get(verb_idx + 1..)?;
-    if rest.is_empty() {
-        return None;
-    }
-    let subject = words[..verb_idx].join(" ");
-    let rest_text = rest.join(" ");
-    let negated_verb = match verb {
-        "is" => "isn't",
-        "was" => "wasn't",
-        "has" => {
-            let next = rest[0];
-            let participle = next.ends_with("ed")
-                || matches!(next, "dealt" | "been" | "become" | "dealt," | "gotten");
-            if participle { "hasn't" } else { "doesn't have" }
-        }
-        _ => return None,
-    };
-    Some(format!("{subject} {negated_verb} {rest_text}"))
 }
 
 #[cfg(test)]

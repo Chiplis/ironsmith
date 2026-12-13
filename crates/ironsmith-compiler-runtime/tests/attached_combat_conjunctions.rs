@@ -115,7 +115,7 @@ fn creature(game: &mut GameState, owner: PlayerId, name: &str) -> ObjectId {
 fn enter_aura(game: &mut GameState, definition: &CardDefinition, host: ObjectId) -> ObjectId {
     let mut dm = Choices { target: Some(host) };
     cast(game, definition, CastingMethod::Normal, &mut dm);
-    resolve_stack_entry_with(game, &mut dm).unwrap();
+    resolve_stack_entry_with(game, &mut dm).unwrap().expect_complete();
     let aura = game
         .battlefield
         .iter()

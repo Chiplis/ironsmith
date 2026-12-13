@@ -1,11 +1,16 @@
 //! Add mana of any color effect implementation.
 
+use crate::effects::ManaProductionCapability as _;
 use crate::color::Color;
 use crate::effects::EffectExecutor;
 use crate::effects::{ExecutionContext, ExecutionError};
 use crate::game_state::GameState;
 use crate::mana::ManaSymbol;
 pub use ironsmith_core::AddManaOfAnyColorEffect;
+
+crate::effect_defaults!(AddManaOfAnyColorEffect => AddManaOfAnyColorEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, EffectForecast
+);
 
 /// Effect that adds mana of any color(s) to a player's mana pool.
 ///
@@ -26,7 +31,7 @@ pub use ironsmith_core::AddManaOfAnyColorEffect;
 /// // Add X mana of any color
 /// let effect = AddManaOfAnyColorEffect::you(Value::X);
 /// ```
-impl EffectExecutor for AddManaOfAnyColorEffect {
+impl crate::effects::ManaProductionCapability for AddManaOfAnyColorEffect {
     fn mana_production(&self) -> Option<crate::mana_payment::program::ManaProduction<'_>> {
         use crate::mana_payment::program::ManaProduction;
         if self.available_colors_chosen_at_deck_construction {
@@ -60,6 +65,52 @@ impl EffectExecutor for AddManaOfAnyColorEffect {
             .is_none_or(|colors| !colors.is_empty())
     }
 
+    fn producible_mana_symbols(
+        &self,
+        game: &GameState,
+        source: crate::ids::ObjectId,
+        controller: crate::ids::PlayerId,
+    ) -> Option<Vec<ManaSymbol>> {
+        if self.available_colors_chosen_at_deck_construction {
+            let circled = game.deck_construction_chosen_colors(source);
+            return Some(
+                Color::ALL
+                    .into_iter()
+                    .filter(|color| circled.contains(*color))
+                    .map(ManaSymbol::from_color)
+                    .collect(),
+            );
+        }
+        if let Some(card_name) = &self.available_colors_chosen_while_drafting_named {
+            let drafted = game.draft_chosen_colors(controller, card_name);
+            return Some(
+                Color::ALL
+                    .into_iter()
+                    .filter(|color| drafted.contains(*color))
+                    .map(ManaSymbol::from_color)
+                    .collect(),
+            );
+        }
+        let symbols = if let Some(colors) = &self.available_colors {
+            colors
+                .iter()
+                .copied()
+                .map(ManaSymbol::from_color)
+                .collect::<Vec<_>>()
+        } else {
+            vec![
+                ManaSymbol::White,
+                ManaSymbol::Blue,
+                ManaSymbol::Black,
+                ManaSymbol::Red,
+                ManaSymbol::Green,
+            ]
+        };
+        Some(symbols)
+    }
+}
+
+impl EffectExecutor for AddManaOfAnyColorEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -110,50 +161,6 @@ impl EffectExecutor for AddManaOfAnyColorEffect {
         }
         execute_production(self.mana_production().expect("mana production descriptor"),
             game, ctx, ManaOutputProjection::AuthoredCount, if self.available_colors.is_none() { ManaChoiceMenu::AnyColor } else { ManaChoiceMenu::AvailableColors })
-    }
-
-    fn producible_mana_symbols(
-        &self,
-        game: &GameState,
-        source: crate::ids::ObjectId,
-        controller: crate::ids::PlayerId,
-    ) -> Option<Vec<ManaSymbol>> {
-        if self.available_colors_chosen_at_deck_construction {
-            let circled = game.deck_construction_chosen_colors(source);
-            return Some(
-                Color::ALL
-                    .into_iter()
-                    .filter(|color| circled.contains(*color))
-                    .map(ManaSymbol::from_color)
-                    .collect(),
-            );
-        }
-        if let Some(card_name) = &self.available_colors_chosen_while_drafting_named {
-            let drafted = game.draft_chosen_colors(controller, card_name);
-            return Some(
-                Color::ALL
-                    .into_iter()
-                    .filter(|color| drafted.contains(*color))
-                    .map(ManaSymbol::from_color)
-                    .collect(),
-            );
-        }
-        let symbols = if let Some(colors) = &self.available_colors {
-            colors
-                .iter()
-                .copied()
-                .map(ManaSymbol::from_color)
-                .collect::<Vec<_>>()
-        } else {
-            vec![
-                ManaSymbol::White,
-                ManaSymbol::Blue,
-                ManaSymbol::Black,
-                ManaSymbol::Red,
-                ManaSymbol::Green,
-            ]
-        };
-        Some(symbols)
     }
 }
 

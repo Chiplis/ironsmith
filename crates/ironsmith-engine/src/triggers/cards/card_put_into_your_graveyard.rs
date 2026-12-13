@@ -34,6 +34,10 @@ impl TriggerMatcher for CardPutIntoYourGraveyardTrigger {
         zc.destination_objects().len() as u32
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         "Whenever a card is put into your graveyard from anywhere".to_string()
     }

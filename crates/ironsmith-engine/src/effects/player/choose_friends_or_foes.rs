@@ -10,6 +10,10 @@ use crate::game_state::GameState;
 
 pub type ChooseFriendsOrFoesEffect = ironsmith_core::ChooseFriendsOrFoesEffect;
 
+crate::effect_defaults!(ChooseFriendsOrFoesEffect => ChooseFriendsOrFoesEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for ChooseFriendsOrFoesEffect {
     fn execute(
         &self,

@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   findOpeningHandMulliganAction,
+  findPregameActions,
   isOpeningHandDecision,
 } from "../src/lib/opening-hand-actions.js";
 
@@ -29,4 +30,11 @@ test("ignores non-opening-hand priority decisions", () => {
   const stray = { index: 2, kind: "take_mulligan", label: "Mulligan" };
   assert.equal(isOpeningHandDecision([passPriority, cast, stray], passPriority), false);
   assert.equal(findOpeningHandMulliganAction([passPriority, cast, stray], passPriority), null);
+});
+
+
+test("surfaces the choice of next teammate beside the other pregame actions", () => {
+  const teammate = {index: 2, action_ref: {kind: "choose_pregame_teammate", player: 1}};
+  const reveal = {index: 3, kind: "use_pregame_action"};
+  assert.deepEqual(findPregameActions([keepHand, mulligan, teammate, reveal]), [teammate, reveal]);
 });

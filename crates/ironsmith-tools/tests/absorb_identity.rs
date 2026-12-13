@@ -169,7 +169,7 @@ fn absorb_identity_returns_to_owner_and_copies_all_or_none_from_battlefield() {
                 if change == 3 {
                     game.set_current_controller(target, bob).expect("finite controller fixture must refresh successfully");
                 }
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 let current = game.find_object_by_stable_id(stable).unwrap();
                 assert_eq!(
                     game.object(current).unwrap().zone,

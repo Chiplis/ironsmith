@@ -26,6 +26,20 @@ impl ScaleXValueEffect {
     }
 }
 
+crate::effect_defaults!(ScaleXValueEffect => ScaleXValueEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for ScaleXValueEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        Some(&self.target)
+    }
+
+    fn target_description(&self) -> &'static str {
+        "stack object with X value"
+    }
+}
+
 impl EffectExecutor for ScaleXValueEffect {
     fn execute(
         &self,
@@ -62,14 +76,6 @@ impl EffectExecutor for ScaleXValueEffect {
         }
 
         Ok(EffectOutcome::resolved())
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.target)
-    }
-
-    fn target_description(&self) -> &'static str {
-        "stack object with X value"
     }
 }
 

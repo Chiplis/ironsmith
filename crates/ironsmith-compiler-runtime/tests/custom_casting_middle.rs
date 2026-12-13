@@ -96,7 +96,7 @@ fn kindle_uses_full_life_and_mana_cost_with_graveyard_and_sorcery_restrictions()
         assert_eq!(game.player(A).unwrap().mana_pool.total(), 0);
         assert_eq!(game.object(game.find_object_by_stable_id(stable).unwrap()).unwrap().zone, Zone::Exile);
         assert!(game.battlefield.is_empty(), "tokens wait for the ability to resolve");
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.battlefield.len(), 3);
         for id in &game.battlefield {
             let token = game.object(*id).unwrap();
@@ -138,7 +138,7 @@ fn settle(game: &mut GameState) {
     let mut queue = ironsmith::triggers::TriggerQueue::new();
     ironsmith::game_loop::drain_pending_trigger_events_with_dm(game, &mut queue, &mut SelectFirstDecisionMaker).unwrap();
     ironsmith::game_loop::put_triggers_on_stack(game, &mut queue).unwrap();
-    while !game.stack.is_empty() {ironsmith::game_loop::resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap();}
+    while !game.stack.is_empty() {ironsmith::game_loop::resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();}
 }
 #[test]
 fn shimmer_creates_a_full_tapped_attacking_copy_and_exiles_only_it_at_next_end_step() {
@@ -239,7 +239,7 @@ fn selected_land_play_price_uses_allowance_on_success_without_restricting_instan
             LegalAction::CastSpell {spell_id, casting_method: ironsmith::alternative_cast::CastingMethod::Normal, ..} if *spell_id == next)), "ordinary price remains available");
         ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game, &mut queue, &mut dm).unwrap();
         ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
-        while !game.stack.is_empty() {ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();}
+        while !game.stack.is_empty() {ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();}
         assert_eq!(game.player(A).unwrap().life, 22, "MSEM702.215b spends only the allowance; no land-play observer fires");
         let allowance=ironsmith_compiler_runtime::compile_to_runtime_definition("Additional land permission","Type: Enchantment\nYou may play an additional land on each of your turns.",false).unwrap();
         game.create_object_from_definition(&allowance,A,Zone::Battlefield);
@@ -294,7 +294,7 @@ fn showcase_bard_token_copy_casts_the_card_its_spell_exiled() {
             let ironsmith::GameProgress::NeedsDecisionCtx(ctx) = progress else { panic!("{progress:?}") };
             progress = apply_decision_context_with_dm(&mut game, &mut queue, &mut state, &ctx, &mut dm).unwrap();
         }
-        while !game.stack.is_empty() { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap(); }
+        while !game.stack.is_empty() { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete(); }
         let exiled = game.find_object_by_stable_id(stable).unwrap();
         assert_eq!(game.object(exiled).unwrap().zone, Zone::Exile, "a paid showcase cost exiles the resolving card");
         let bard = game.battlefield.iter().copied().find(|id| game.object(*id).is_some_and(|object|
@@ -306,11 +306,11 @@ fn showcase_bard_token_copy_casts_the_card_its_spell_exiled() {
             ironsmith::ability::AbilityKind::Triggered(trigger) => Some(trigger), _ => None,
         }).expect("the attack trigger");
         game.push_to_stack(ironsmith::game_state::StackEntry::ability(bard, A, trigger.effects.clone()));
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert!(game.stack.iter().any(|entry| game.object(entry.object_id).is_some_and(|object|
             object.kind == ironsmith::object::ObjectKind::SpellCopy && object.name == game.object(exiled).unwrap().name)),
             "the copy of the exiled card is cast");
-        while !game.stack.is_empty() { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap(); }
+        while !game.stack.is_empty() { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete(); }
         assert_eq!(game.player(A).unwrap().hand.len(), hand_before + 1, "the cast copy resolves and draws a card");
         assert_eq!(game.object(exiled).unwrap().zone, Zone::Exile, "only a copy is cast; the card stays exiled");
     }

@@ -7,6 +7,10 @@ use crate::game_state::GameState;
 
 pub use ironsmith_core::RedirectEnteringSourceEffect;
 
+crate::effect_defaults!(RedirectEnteringSourceEffect => RedirectEnteringSourceEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for RedirectEnteringSourceEffect {
     fn execute(
         &self,

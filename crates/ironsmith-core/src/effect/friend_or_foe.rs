@@ -6,7 +6,7 @@
 use crate::tag::TagKeyWalk;
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct ChooseFriendsOrFoesEffect {
     pub friends_tag: crate::tag::TagKey,
     pub foes_tag: crate::tag::TagKey,

@@ -41,16 +41,6 @@ pub(super) fn normalize_sentence_surface_style(line: &str) -> String {
     normalized
 }
 
-pub(super) fn normalize_debug_safe_legacy_surface(line: &str) -> String {
-    let lower = line.to_ascii_lowercase();
-    if lower.starts_with("exile all nonland cards in target player's graveyard or nonbasic cards in target player's graveyard")
-        && lower.contains("with the same name as that object card")
-    {
-        return "Exile all cards from target player's graveyard other than basic land cards. For each card exiled this way, search that player's library for all cards with the same name as that card and exile them. Then that player shuffles.".to_string();
-    }
-    line.to_string()
-}
-
 pub(super) fn capitalize_sentence_boundaries(input: &str) -> String {
     let mut output = String::with_capacity(input.len());
     let mut capitalize_next = false;
@@ -110,10 +100,7 @@ fn normalize_keyword_only_comma_line(line: &str) -> Option<String> {
         .trim()
         .trim_end_matches('.')
         .split(',')
-        .map(|part| {
-            let part = part.trim();
-            part.strip_prefix("and ").unwrap_or(part)
-        })
+        .map(str::trim)
         .filter(|part| !part.is_empty())
         .collect::<Vec<_>>();
     if parts.len() < 2 || !parts.iter().all(|part| is_keyword_phrase(part)) {
@@ -224,20 +211,11 @@ pub(super) fn is_render_heading_prefix(prefix: &str) -> bool {
         || prefix.starts_with("static ability ")
         || prefix.starts_with("keyword ability ")
         || prefix.starts_with("mana ability ")
-        || prefix.starts_with("ability ")
         || prefix.starts_with("alternative cast ")
 }
 
-pub(super) fn normalize_granted_activated_ability_clause(text: &str) -> Option<String> {
-    let (prefix, rest) = text.split_once(" gain \"{T}, choose ")?;
-    let (choice, suffix) = rest.split_once(": this spell fights ")?;
-    let (fought, tail) = suffix.split_once('"')?;
-    if fought != choice {
-        return None;
-    }
-    Some(format!(
-        "{prefix} gain \"{{T}}: This creature fights {choice}\"{tail}"
-    ))
+pub(super) fn normalize_granted_activated_ability_clause(_text: &str) -> Option<String> {
+    None
 }
 
 pub(super) fn normalize_granted_beginning_trigger_clause(_text: &str) -> Option<String> {

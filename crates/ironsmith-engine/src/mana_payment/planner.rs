@@ -5379,8 +5379,7 @@ fn safe_search_state_key(game: &GameState, payer: crate::ids::PlayerId) -> u64 {
             unit.source_chosen_creature_type.hash(hasher);
             // Different abilities of one source can produce identical colors
             // with different spending rules. Preserve the complete payload.
-            crate::trigger_identity::hash_debug(hasher, &unit.restrictions)
-                .expect("hash-only formatting is infallible");
+            crate::trigger_identity::restrictions_key(&unit.restrictions).hash(hasher);
         })
         .hash(&mut hasher);
         unordered_digest(&player.mana_source_provenance, |unit, hasher| {
@@ -9277,6 +9276,10 @@ mod retained_payment_error_tests {
 
     #[derive(Debug, Clone)]
     struct PromptThenFinish { fail: bool }
+    crate::effect_defaults!(PromptThenFinish => Native;
+        EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+    );
+
     impl EffectExecutor for PromptThenFinish {
         fn execute(&self, game: &mut GameState, ctx: &mut ExecutionContext)
             -> Result<crate::effect::EffectOutcome, ExecutionError>

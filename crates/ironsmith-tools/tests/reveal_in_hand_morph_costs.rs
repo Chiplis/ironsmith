@@ -143,7 +143,7 @@ fn finish(game: &mut GameState, queue: &mut TriggerQueue, choices: &mut Choices)
         drain_pending_trigger_events(game, queue);
         put_triggers_on_stack_with_dm(game, queue, choices).unwrap();
         if game.stack.is_empty() { return; }
-        resolve_stack_entry_with(game, choices).unwrap();
+        resolve_stack_entry_with(game, choices).unwrap().expect_complete();
     }
     panic!("native stack failed to finish");
 }

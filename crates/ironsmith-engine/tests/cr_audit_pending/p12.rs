@@ -377,7 +377,7 @@ fn run_turn(g: &mut GameState, dm: &mut Script) {
     let mut combat = CombatState::default();
     let mut queue = TriggerQueue::new();
     ironsmith::game_loop::execute_turn_with(g, &mut combat, &mut queue, dm)
-        .unwrap_or_else(|e| panic!("turn must run: {e:?}"));
+        .unwrap_or_else(|e| panic!("turn must run: {e:?}")).expect_complete();
 }
 
 /// Advances to and runs `n` further turns (the current turn must already be complete).
@@ -2444,7 +2444,7 @@ fn cr_702_109a_dash_haste_and_return_at_end_step() {
     let mut dm = AttackNamed { inner: dm, name: "Kolaghan Skirmisher" };
     let mut combat = CombatState::default();
     let mut queue = TriggerQueue::new();
-    ironsmith::game_loop::execute_turn_with(&mut g, &mut combat, &mut queue, &mut dm).unwrap();
+    ironsmith::game_loop::execute_turn_with(&mut g, &mut combat, &mut queue, &mut dm).unwrap().expect_complete();
     assert_eq!(
         life(&g, BOB),
         18,
@@ -2628,7 +2628,7 @@ fn cr_702_103c_copy_of_bestowed_aura_spell_is_bestowed() {
     let mut dm = TargetSpellNamed { inner: dm, spell: "Hopeful Eidolon" };
     let mut combat = CombatState::default();
     let mut queue = TriggerQueue::new();
-    ironsmith::game_loop::execute_turn_with(&mut g, &mut combat, &mut queue, &mut dm).unwrap();
+    ironsmith::game_loop::execute_turn_with(&mut g, &mut combat, &mut queue, &mut dm).unwrap().expect_complete();
     assert_eq!(dm.inner.plays.len(), 0, "fixture: both cast {:?}", dm.inner.actions_taken);
     let copies: Vec<ObjectId> = named(&g, "Hopeful Eidolon")
         .into_iter()

@@ -43,6 +43,10 @@ impl TriggerMatcher for PlayerAttackDeclarationTrigger {
             PlayerAttackGrouping::Pair => None,
         }
     }
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         if self.grouping == PlayerAttackGrouping::AttackerAnyTarget {
             return format!("Whenever {} {}",

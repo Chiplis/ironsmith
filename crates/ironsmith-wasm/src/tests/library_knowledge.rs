@@ -53,7 +53,7 @@ fn resolve(
     wasm.game.push_to_stack(entry);
     let mut dm = WasmReplayDecisionMaker::new(answers);
     ironsmith::game_loop::resolve_stack_entry_with(&mut wasm.game, &mut dm)
-        .unwrap_or_else(|error| panic!("{} should resolve: {error:?}", spell.name()));
+        .unwrap_or_else(|error| panic!("{} should resolve: {error:?}", spell.name())).expect_complete();
     let (pending, _, _, _) = dm.finish();
     assert!(pending.is_none(), "{} left a prompt: {pending:#?}", spell.name());
 }

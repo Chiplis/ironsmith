@@ -684,7 +684,7 @@ pub fn compute_trigger_identity(trigger_ability: &TriggeredAbility) -> TriggerId
 /// for trigger history even when two sources have matching abilities.
 pub(crate) fn compute_trigger_matching_identity(trigger_ability: &TriggeredAbility) -> TriggerIdentity {
     let mut hasher = DefaultHasher::new();
-    trigger_ability.trigger.display().hash(&mut hasher);
+    trigger_ability.trigger.hash_matcher(&mut hasher);
     trigger_ability
         .effects
         .all_effects()
@@ -693,13 +693,13 @@ pub(crate) fn compute_trigger_matching_identity(trigger_ability: &TriggeredAbili
     trigger_ability.choices.len().hash(&mut hasher);
     trigger_ability.intervening_if.is_some().hash(&mut hasher);
     for effect in trigger_ability.effects.all_effects() {
-        let _ = crate::trigger_identity::hash_debug(&mut hasher, effect);
+        crate::trigger_identity::hash_effect(&mut hasher, effect);
     }
     for choice in &trigger_ability.choices {
-        let _ = crate::trigger_identity::hash_debug(&mut hasher, choice);
+        choice.hash(&mut hasher);
     }
     if let Some(condition) = &trigger_ability.intervening_if {
-        let _ = crate::trigger_identity::hash_debug(&mut hasher, condition);
+        condition.hash(&mut hasher);
     }
     TriggerIdentity(hasher.finish())
 }
@@ -747,7 +747,7 @@ fn shared_trigger_identity(
 /// Compute a structural identity for a delayed trigger.
 pub fn compute_delayed_trigger_identity(delayed: &DelayedTrigger) -> TriggerIdentity {
     let mut hasher = DefaultHasher::new();
-    delayed.trigger.display().hash(&mut hasher);
+    delayed.trigger.hash_matcher(&mut hasher);
     delayed.effects.all_effects().len().hash(&mut hasher);
     delayed.one_shot.hash(&mut hasher);
     delayed.not_before_turn.hash(&mut hasher);
@@ -755,9 +755,9 @@ pub fn compute_delayed_trigger_identity(delayed: &DelayedTrigger) -> TriggerIden
     delayed.expires_at_end_of_combat.hash(&mut hasher);
     delayed.controller.hash(&mut hasher);
     delayed.persistent_player_rule.hash(&mut hasher);
-    format!("{:?}", delayed.intervening_if).hash(&mut hasher);
+    delayed.intervening_if.hash(&mut hasher);
     for effect in delayed.effects.all_effects() {
-        let _ = crate::trigger_identity::hash_debug(&mut hasher, effect);
+        crate::trigger_identity::hash_effect(&mut hasher, effect);
     }
     TriggerIdentity(hasher.finish())
 }
@@ -1261,7 +1261,7 @@ fn add_monarch_designation_triggers(
     trigger_event: &TriggerEvent,
     triggered: &mut Vec<TriggeredAbilityEntry>,
 ) {
-    let Some(monarch) = game.monarch else {
+    let Some(monarch) = game.monarch() else {
         return;
     };
 
@@ -1345,7 +1345,7 @@ fn add_initiative_designation_triggers(
     trigger_event: &TriggerEvent,
     triggered: &mut Vec<TriggeredAbilityEntry>,
 ) {
-    let Some(initiative) = game.initiative else {
+    let Some(initiative) = game.initiative() else {
         return;
     };
 
@@ -1793,23 +1793,17 @@ pub(crate) fn check_triggers_batch(
 }
 
 pub(crate) fn triggered_ability_refers_to_trigger_player(ability: &TriggeredAbility) -> bool {
-    fn contains_player_reference(value: &impl std::fmt::Debug) -> bool {
-        let debug = format!("{value:?}");
-        debug.contains("IteratedPlayer")
-            || debug.contains("TaggedPlayer(\"__it__\")")
-            || debug.contains("TaggedPlayer(TagKey(\"__it__\"))")
+    use ironsmith_core::tag::TagKeyWalk;
+    let needles = [PlayerFilter::IteratedPlayer, PlayerFilter::TaggedPlayer("__it__".into())];
+    if needles.iter().any(|needle| {
+        ability.effects.all_effects().iter().any(|effect| effect.references_player(needle))
+            || ability.choices.iter().any(|choice| choice.mentions_player_filter(needle))
+    }) {
+        return true;
     }
-
-    ability
-        .effects
-        .all_effects()
-        .iter()
-        .any(contains_player_reference)
-        || ability.choices.iter().any(contains_player_reference)
-        || ability
-            .intervening_if
-            .as_ref()
-            .is_some_and(contains_player_reference)
+    ability.intervening_if.as_ref().is_some_and(|condition| {
+        needles.iter().any(|needle| condition.contains_player_reference(needle))
+    })
 }
 
 fn snapshot_may_subscribe_to_event(snapshot: &ObjectSnapshot, event_kind: EventKind) -> bool {
@@ -2046,7 +2040,7 @@ fn add_ward_triggers(
         let mut hasher = DefaultHasher::new();
         crate::targeting::WARD_TRIGGER_ID.hash(&mut hasher);
         instance.hash(&mut hasher);
-        ward.cost.display().hash(&mut hasher);
+        crate::trigger_identity::hash_cost(&mut hasher, &ward.cost);
         triggered.push(TriggeredAbilityEntry {
             linked_exile_owner: None,
             source_number_owner: None,
@@ -2822,7 +2816,7 @@ fn check_battlefield_trigger_subscriber(
             triggering_event: trigger_event.clone(),
             source_stable_id: obj.stable_id,
             source_name: obj.name.to_string(),
-            source_snapshot: Some(source_snapshot.clone()),
+            source_snapshot: Some(source_snapshot.clone().for_queued_ability(subscriber.ability_index)),
             tagged_objects: tagged_objects_for_matched_trigger_with_view(
                 game,
                 trigger_event,
@@ -3332,7 +3326,7 @@ fn collect_lookback_source_triggers(
                     triggering_event: trigger_event.clone(),
                     source_stable_id: source_snapshot.stable_id,
                     source_name: source_snapshot.name.to_string(),
-                    source_snapshot: Some(source_snapshot.clone()),
+                    source_snapshot: Some(source_snapshot.clone().for_queued_ability(ability_index)),
                     tagged_objects: tagged_objects_for_matched_trigger(
                         game,
                         trigger_event,
@@ -3529,7 +3523,7 @@ fn check_triggers_with_view_and_registry(
                     triggering_event: trigger_event.clone(),
                     source_stable_id: snapshot.stable_id,
                     source_name: snapshot.name.to_string(),
-                    source_snapshot: Some(snapshot.clone()),
+                    source_snapshot: Some(snapshot.clone().for_queued_ability(ability_index)),
                     tagged_objects: tagged_objects_for_matched_trigger(
                         game,
                         trigger_event,
@@ -3617,7 +3611,7 @@ fn check_triggers_with_view_and_registry(
                     triggering_event: trigger_event.clone(),
                     source_stable_id: snapshot.stable_id,
                     source_name: snapshot.name.to_string(),
-                    source_snapshot: Some(snapshot.clone()),
+                    source_snapshot: Some(snapshot.clone().for_queued_ability(ability_index)),
                     tagged_objects: tagged_objects_for_matched_trigger(
                         game,
                         trigger_event,
@@ -4949,7 +4943,7 @@ fn collect_object_trigger_occurrences(
                     triggering_event: trigger_event.clone(),
                     source_stable_id: obj.stable_id,
                     source_name: obj.name.to_string(),
-                    source_snapshot: ignore_functional_zone.then(|| ObjectSnapshot::from_object_with_calculated_characteristics(obj, game)),
+                    source_snapshot: ignore_functional_zone.then(|| ObjectSnapshot::from_object_with_calculated_characteristics(obj, game).for_queued_ability(ability_index)),
                     tagged_objects: tagged_objects_for_matched_trigger(
                         game,
                         trigger_event,
@@ -5152,13 +5146,13 @@ pub fn generate_step_trigger_events_for_active_players(game: &GameState) -> Vec<
     }
     let events = |make: fn(PlayerId) -> TriggerEvent| active_player_events(game, make);
     match (game.turn.phase, game.turn.step) {
-        (Phase::Beginning, Some(Step::Upkeep)) => events(|active| {
+        (_, Some(Step::Upkeep)) => events(|active| {
             TriggerEvent::new_with_provenance(
                 BeginningOfUpkeepEvent::new(active),
                 crate::provenance::ProvNodeId::default(),
             )
         }),
-        (Phase::Beginning, Some(Step::Draw)) => events(|active| {
+        (_, Some(Step::Draw)) => events(|active| {
             TriggerEvent::new_with_provenance(
                 BeginningOfDrawStepEvent::new(active),
                 crate::provenance::ProvNodeId::default(),
@@ -5170,7 +5164,7 @@ pub fn generate_step_trigger_events_for_active_players(game: &GameState) -> Vec<
                 crate::provenance::ProvNodeId::default(),
             )
         }),
-        (Phase::Combat, Some(Step::BeginCombat)) => active_player_events(game, |active| {
+        (_, Some(Step::BeginCombat)) => active_player_events(game, |active| {
             let added_combat_order = game.turn_store.added_combat_order
                 .filter(|_| game.turn_store.active_added_step.is_none());
             TriggerEvent::new_with_provenance(
@@ -5178,13 +5172,13 @@ pub fn generate_step_trigger_events_for_active_players(game: &GameState) -> Vec<
                 crate::provenance::ProvNodeId::default(),
             )
         }),
-        (Phase::Combat, Some(Step::DeclareAttackers)) => events(|active| {
+        (_, Some(Step::DeclareAttackers)) => events(|active| {
             TriggerEvent::new_with_provenance(
                 BeginningOfDeclareAttackersStepEvent::new(active),
                 crate::provenance::ProvNodeId::default(),
             )
         }),
-        (Phase::Combat, Some(Step::EndCombat)) => vec![TriggerEvent::new_with_provenance(
+        (_, Some(Step::EndCombat)) => vec![TriggerEvent::new_with_provenance(
             EndOfCombatEvent::new(),
             crate::provenance::ProvNodeId::default(),
         )],
@@ -5199,13 +5193,13 @@ pub fn generate_step_trigger_events_for_active_players(game: &GameState) -> Vec<
                 )
             })
         }
-        (Phase::Ending, Some(Step::End)) => events(|active| {
+        (_, Some(Step::End)) => events(|active| {
             TriggerEvent::new_with_provenance(
                 BeginningOfEndStepEvent::new(active),
                 crate::provenance::ProvNodeId::default(),
             )
         }),
-        (Phase::Ending, Some(Step::Cleanup)) => events(|active| {
+        (_, Some(Step::Cleanup)) => events(|active| {
             TriggerEvent::new_with_provenance(
                 BeginningOfCleanupStepEvent::new(active),
                 crate::provenance::ProvNodeId::default(),

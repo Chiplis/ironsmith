@@ -190,7 +190,7 @@ fn cast(collect: bool) -> Outcome {
     assert_eq!(game.stack.len(), 1, "{result:?}");
     assert!(dm.offered_evidence);
     assert_eq!(game.player(alice).unwrap().mana_pool.total(), 0);
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     Outcome { game, dm }
 }
 

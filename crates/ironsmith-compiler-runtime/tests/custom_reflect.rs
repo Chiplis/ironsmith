@@ -100,7 +100,7 @@ fn transformed_graveyard_price_pays_full_cost_uses_back_face_and_preserves_count
         execute_effect(&mut countered, &Effect::new(ironsmith::effects::CounterEffect::new(ChooseSpec::SpecificObject(stack))), &mut EffectContext::new_default(stack, A)).unwrap();
         let arrival = countered.find_object_by_stable_id(stable).unwrap();
         assert_eq!(countered.object(arrival).unwrap().zone, Zone::Graveyard, "Reflected only applies on the battlefield");
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         let permanent = game.find_object_by_stable_id(stable).unwrap();
         assert_eq!(game.object(permanent).unwrap().zone, Zone::Battlefield);
         assert!(game.object(permanent).unwrap().card_types.contains(&ironsmith::types::CardType::Artifact));

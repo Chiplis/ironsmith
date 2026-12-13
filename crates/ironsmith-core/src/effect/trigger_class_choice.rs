@@ -1,7 +1,7 @@
 //! Choose retained triggered-ability occurrences by an externally invoked class.
 use crate::tag::TagKeyWalk;
 #[cfg_attr(feature="serde",derive(serde::Serialize,serde::Deserialize))]
-#[derive(Debug,Clone,PartialEq,TagKeyWalk)]
+#[derive(Debug,Clone,PartialEq,TagKeyWalk, Hash)]
 pub struct TriggerAbilitiesByClassEffect {
     pub class: String,
     pub sources: crate::ObjectFilter,

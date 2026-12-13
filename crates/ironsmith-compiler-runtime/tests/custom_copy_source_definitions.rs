@@ -32,7 +32,7 @@ fn exact_repository_warden_replaces_definition_not_copy_actor_count_or_original_
   let result=execute_effect(&mut game,&ironsmith::Effect::new(copy),&mut EffectContext::new_default(source,A)).unwrap();
   let copies=result.output_objects();assert_eq!(copies.len(),2);assert_eq!(game.stack.len(),3);
   for id in copies{let object=game.object(*id).unwrap();assert_eq!(object.name.as_str(),"Data-Point");assert_eq!(object.kind,ironsmith::object::ObjectKind::SpellCopy);assert_eq!(game.controller_of(object),B);assert_eq!(object.mana_cost.as_deref().unwrap().mana_value(),2);}
-  for _ in 0..2{ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();}
+  for _ in 0..2{ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();}
   assert_eq!(game.player(B).unwrap().hand.len(),2,"each supplied copy executes Data-Point's one-card program");assert!(game.player(A).unwrap().hand.is_empty());assert_eq!(game.stack.len(),1);assert_eq!(game.stack[0].object_id,original);assert_eq!(game.object(original).unwrap().name.as_str(),"Independent original");
  }
 }
@@ -43,7 +43,7 @@ fn replacement_definition_is_generic_and_never_found_in_original_copier_pool(){
  for (route,definition) in definitions(&source).into_iter().enumerate(){
   let mut game=GameState::new(vec!["A".into(),"B".into()],20);let provider=game.create_object_from_definition(&definition,A,Zone::Battlefield);let original=stack_spell(&mut game,&original[route],B);library(&mut game,B,4);
   let mut copy=ironsmith::effects::CopySpellEffect::single(ChooseSpec::SpecificObject(original));copy.copier=ironsmith::target::PlayerFilter::Specific(B);
-  let outcome=execute_effect(&mut game,&ironsmith::Effect::new(copy),&mut EffectContext::new_default(provider,A)).unwrap();let id=outcome.output_objects()[0];assert_eq!(game.object(id).unwrap().name.as_str(),"Different identity");ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();assert_eq!(game.player(B).unwrap().hand.len(),2);assert_eq!(game.player(B).unwrap().life,20);
+  let outcome=execute_effect(&mut game,&ironsmith::Effect::new(copy),&mut EffectContext::new_default(provider,A)).unwrap();let id=outcome.output_objects()[0];assert_eq!(game.object(id).unwrap().name.as_str(),"Different identity");ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();assert_eq!(game.player(B).unwrap().hand.len(),2);assert_eq!(game.player(B).unwrap().life,20);
  }
 }
 #[test]
@@ -53,7 +53,7 @@ fn spell_source_replacement_does_not_replace_ability_copies_or_override_original
   let ability=ironsmith_compiler_runtime::compile_to_runtime_definition("Independent ability","Type: Artifact\n{1}: You gain 3 life.",false).unwrap();let source=game.create_object_from_definition(&ability,B,Zone::Battlefield);
   let program=ability.abilities.iter().find_map(|a|if let ironsmith::ability::AbilityKind::Activated(a)=&a.kind{Some(a.effects.clone())}else{None}).unwrap();
   let mut entry=ironsmith::game_state::StackEntry::new(source,B);entry.is_ability=true;entry.ability_effects=Some(program);entry.ability_id=Some(game.new_object_id());game.stack.push(entry);
-  let outcome=execute_effect(&mut game,&ironsmith::Effect::new(ironsmith::effects::CopySpellEffect::single(ChooseSpec::Source)),&mut EffectContext::new_default(source,B)).unwrap();let id=outcome.output_objects()[0];assert_ne!(game.object(id).unwrap().name.as_str(),"Data-Point");assert!(game.stack.last().unwrap().is_ability);ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();assert_eq!(game.player(B).unwrap().life,23);
+  let outcome=execute_effect(&mut game,&ironsmith::Effect::new(ironsmith::effects::CopySpellEffect::single(ChooseSpec::Source)),&mut EffectContext::new_default(source,B)).unwrap();let id=outcome.output_objects()[0];assert_ne!(game.object(id).unwrap().name.as_str(),"Data-Point");assert!(game.stack.last().unwrap().is_ability);ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();assert_eq!(game.player(B).unwrap().life,23);
   game.stack.clear();let protected=ironsmith_compiler_runtime::compile_to_runtime_definition("Protected original","Type: Instant\nThis spell can't be copied.\nDraw a card.",false).unwrap();let target=stack_spell(&mut game,&protected,A);
   let outcome=execute_effect(&mut game,&ironsmith::Effect::new(ironsmith::effects::CopySpellEffect::single(ChooseSpec::SpecificObject(target))),&mut EffectContext::new_default(provider,A)).unwrap();assert!(outcome.output_objects().is_empty());assert_eq!(game.stack.len(),1);
  }
@@ -64,7 +64,7 @@ fn actual_warden_cast_copy_keeps_original_donor_move_alternative_price_and_origi
  let donors=simple("Independent cast donor",FIXED_DONOR);
  for (route,warden) in definitions(&actual_source()).into_iter().enumerate(){
   let mut game=GameState::new(vec!["A".into(),"B".into()],20);game.turn.active_player=A;game.turn.priority_player=Some(A);game.turn.phase=ironsmith::game_state::Phase::FirstMain;game.turn.step=None;game.create_object_from_definition(&warden,B,Zone::Battlefield);let donor=game.create_object_from_definition(&donors[route],A,Zone::Graveyard);let stable=game.object(donor).unwrap().stable_id;game.player_mut(A).unwrap().mana_pool.add(ironsmith::mana::ManaSymbol::Blue,1);game.player_mut(A).unwrap().mana_pool.add(ironsmith::mana::ManaSymbol::Colorless,1);library(&mut game,A,2);
-  let action=cast_action(&game,donor);announce(&mut game,action);assert_eq!(game.stack.len(),1);let copy=game.stack[0].object_id;assert_eq!(game.object(copy).unwrap().name.as_str(),"Data-Point");assert_eq!(game.player(A).unwrap().mana_pool.total(),0);assert_eq!(game.object(game.find_object_by_stable_id(stable).unwrap()).unwrap().zone,Zone::Exile);let origin=game.cast_origin_snapshot(copy).unwrap();assert_eq!(origin.object_id,donor);assert_eq!(origin.stable_id,stable);assert_eq!(origin.name,"Independent cast donor");assert_eq!(origin.zone,Zone::Graveyard);ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();assert_eq!(game.player(A).unwrap().hand.len(),1);
+  let action=cast_action(&game,donor);announce(&mut game,action);assert_eq!(game.stack.len(),1);let copy=game.stack[0].object_id;assert_eq!(game.object(copy).unwrap().name.as_str(),"Data-Point");assert_eq!(game.player(A).unwrap().mana_pool.total(),0);assert_eq!(game.object(game.find_object_by_stable_id(stable).unwrap()).unwrap().zone,Zone::Exile);let origin=game.cast_origin_snapshot(copy).unwrap();assert_eq!(origin.object_id,donor);assert_eq!(origin.stable_id,stable);assert_eq!(origin.name,"Independent cast donor");assert_eq!(origin.zone,Zone::Graveyard);ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();assert_eq!(game.player(A).unwrap().hand.len(),1);
  }
 }
 #[test]
@@ -110,7 +110,7 @@ fn effect_created_card_copy_uses_normal_cast_owner_and_preserves_free_price(){
   let effect=ironsmith::effects::CastTaggedEffect::new("saved",ironsmith::target::PlayerFilter::You).as_copy().without_paying_mana_cost();
   let outcome=execute_effect(&mut game,&ironsmith::Effect::new(effect),&mut ctx).unwrap();assert_eq!(outcome.output_objects().len(),1);
   let copy=outcome.output_objects()[0];assert_eq!(game.object(copy).unwrap().name.as_str(),"Data-Point");assert_eq!(game.object(copy).unwrap().kind,ironsmith::object::ObjectKind::SpellCopy);assert_eq!(game.object(donor).unwrap().zone,Zone::Graveyard);assert_eq!(game.player(A).unwrap().mana_pool.total(),0);
-  ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();assert_eq!(game.player(A).unwrap().hand.len(),1);
+  ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();assert_eq!(game.player(A).unwrap().hand.len(),1);
  }
 }
 #[test]

@@ -183,7 +183,7 @@ fn apply(game: &mut GameState, source: ObjectId, effect: Effect) -> EffectOutcom
     .unwrap()
 }
 fn resolve(game: &mut GameState, dm: &mut Choices) {
-    resolve_stack_entry_with(game, dm).unwrap();
+    resolve_stack_entry_with(game, dm).unwrap().expect_complete();
     put_triggers_on_stack_with_dm(game, &mut TriggerQueue::new(), dm).unwrap();
 }
 fn resolve_all(game: &mut GameState, dm: &mut Choices) {

@@ -492,7 +492,7 @@ fn bismuth_uses_damaged_players_library_but_controllers_life_and_decline_pays_no
             };
             combat_hit(&mut g, source, &mut dm);
             assert_eq!(g.stack.len(), 1);
-            ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_complete();
             let hit = g.find_object_by_stable_id(stable).unwrap();
             assert_eq!(g.object(own).unwrap().zone, Zone::Library);
             assert_eq!(
@@ -522,7 +522,7 @@ fn cruelclaw_discards_a_real_own_hand_card_and_never_pays_ordinary_mana() {
             ..Default::default()
         };
         combat_hit(&mut g, source, &mut dm);
-        ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_complete();
         assert_eq!(
             g.object(g.find_object_by_stable_id(stable).unwrap())
                 .unwrap()
@@ -547,7 +547,7 @@ fn nashi_exact_trigger_retains_one_shared_use_after_source_departure() {
         let enemy_stable = g.object(enemy).unwrap().stable_id;
         let mut dm = Choices::default();
         combat_hit(&mut g, source, &mut dm);
-        ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_complete();
         g.move_object_by_effect(source, Zone::Graveyard).unwrap();
         g.turn.phase = Phase::NextMain;
         g.turn.step = None;
@@ -649,7 +649,7 @@ fn inside_information_announces_x_but_its_later_spell_price_uses_that_spells_man
             ..Default::default()
         };
         announce(&mut g, action, &mut dm);
-        ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_complete();
         assert_eq!(g.player(A).unwrap().mana_pool.total(), 0);
         let card = g.find_object_by_stable_id(stable).unwrap();
         let options = casts(&g, A, card);
@@ -740,7 +740,7 @@ fn gwenom_retains_current_top_view_and_mandatory_price_for_the_whole_duration() 
         )
         .unwrap();
         put_triggers_on_stack_with_dm(&mut g, &mut q, &mut dm).unwrap();
-        resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_complete();
         g.move_object_by_effect(source, Zone::Graveyard).unwrap();
         g.turn.phase = Phase::NextMain;
         g.turn.step = None;
@@ -796,7 +796,7 @@ fn xanders_pact_uses_each_opponents_card_and_requires_the_spells_own_life_price(
             })
             .unwrap();
         announce(&mut g, action, &mut dm);
-        ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_complete();
         assert_eq!(g.object(own).unwrap().zone, Zone::Library);
         let their = g.find_object_by_stable_id(stable).unwrap();
         assert_eq!(g.object(their).unwrap().zone, Zone::Exile);
@@ -967,7 +967,7 @@ fn blue_mages_cane_keeps_job_token_attachment_defender_filter_and_paid_copy() {
         };
         put_triggers_on_stack_with_dm(&mut g, &mut q, &mut dm).unwrap();
         g.player_mut(A).unwrap().mana_pool.colorless = 3;
-        resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_complete();
         assert_eq!(
             g.player(A).unwrap().mana_pool.total(),
             0,
@@ -1162,7 +1162,7 @@ fn jadzi_magecraft_pays_one_for_the_revealed_spell_and_puts_lands_without_playin
             let mut dm = Choices::default();
             announce(&mut g, action, &mut dm);
             assert_eq!(g.stack.len(), 2, "magecraft is above the original spell");
-            ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_complete();
             let current = g.find_object_by_stable_id(stable).unwrap();
             assert_eq!(
                 g.object(current).unwrap().zone,
@@ -1216,7 +1216,7 @@ fn jadzi_discards_a_real_card_to_return_only_itself_to_its_owners_hand() {
         }
         assert!(!state.has_pending_action());
         assert_eq!(g.player(A).unwrap().graveyard.len(), 1);
-        ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_complete();
         assert_eq!(
             g.object(g.find_object_by_stable_id(stable).unwrap())
                 .unwrap()
@@ -1272,7 +1272,7 @@ fn journey_checks_eight_lands_after_putting_them_and_requires_the_optional_disca
                 ..Default::default()
             };
             announce(&mut g, action, &mut dm);
-            ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_complete();
             let current = g.find_object_by_stable_id(stable).unwrap();
             assert_eq!(
                 g.object(current).unwrap().zone,
@@ -1359,7 +1359,7 @@ fn journey_already_at_eight_lands_can_decline_land_put_and_independently_choose_
                 decisions: [false, accept_discard].into(),
                 descriptions: Vec::new(),
             };
-            ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_complete();
             assert!(
                 dm.decisions.is_empty(),
                 "the eight-land condition is independent of the declined first option"

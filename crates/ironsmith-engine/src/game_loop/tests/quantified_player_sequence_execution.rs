@@ -53,7 +53,7 @@ fn explicit_player_scope_tail_executes_once_instead_of_once_per_player() {
         triggered.effects.clone(),
     ));
     let mut dm = SelectFirstDecisionMaker;
-    resolve_stack_entry_with(&mut game, &mut dm).expect("entry trigger should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("entry trigger should resolve").expect_complete();
 
     assert_eq!(game.player(alice).expect("alice exists").library.len(), 0);
     assert_eq!(game.player(bob).expect("bob exists").library.len(), 1);

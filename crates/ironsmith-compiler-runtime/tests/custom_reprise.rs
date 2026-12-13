@@ -53,7 +53,7 @@ fn graveyard_text_source_is_exiled_as_cost_and_adds_its_program_once(){
         cast(&mut g,spell,if choose {vec![source]} else {vec![]}).unwrap();
         let moved=g.find_object_by_stable_id(stable).unwrap();
         assert_eq!(g.object(moved).unwrap().zone,if choose {Zone::Exile} else {Zone::Graveyard});
-        ironsmith::game_loop::resolve_stack_entry_with(&mut g,&mut SelectFirstDecisionMaker).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut g,&mut SelectFirstDecisionMaker).unwrap().expect_complete();
         assert_eq!(g.player(A).unwrap().life,if choose {25} else {21});
     }
 }
@@ -73,7 +73,7 @@ fn text_source_in_hand_is_not_eligible_for_graveyard_addition(){
     g.player_mut(A).unwrap().mana_pool.add(ManaSymbol::Colorless,2);
     cast(&mut g,spell,vec![source]).unwrap();
     assert_eq!(g.object(source).unwrap().zone,Zone::Hand);
-    ironsmith::game_loop::resolve_stack_entry_with(&mut g,&mut SelectFirstDecisionMaker).unwrap();assert_eq!(g.player(A).unwrap().life,21);
+    ironsmith::game_loop::resolve_stack_entry_with(&mut g,&mut SelectFirstDecisionMaker).unwrap().expect_complete();assert_eq!(g.player(A).unwrap().life,21);
 }
 #[test]
 fn required_targets_from_added_text_must_be_available_before_costs_are_paid(){
@@ -178,7 +178,7 @@ fn selected_source_dynamic_price_preserves_colored_pips_and_never_uses_receiving
    g.player_mut(A).unwrap().mana_pool.add(ManaSymbol::Colorless,3);
    if enough{g.player_mut(A).unwrap().mana_pool.add(if hybrid{ManaSymbol::White}else{ManaSymbol::Green},if hybrid{1}else{2});}
    let result=cast(&mut g,spell,vec![source]);let moved=g.find_object_by_stable_id(stable).unwrap();assert_eq!(result.is_ok(),enough,"colored source price cannot be paid with only receiving generic spell mana");assert_eq!(g.object(moved).unwrap().zone,if enough{Zone::Exile}else{Zone::Graveyard});
-   if enough{ironsmith::game_loop::resolve_stack_entry_with(&mut g,&mut SelectFirstDecisionMaker).unwrap();assert_eq!(g.player(A).unwrap().life,25);}
+   if enough{ironsmith::game_loop::resolve_stack_entry_with(&mut g,&mut SelectFirstDecisionMaker).unwrap().expect_complete();assert_eq!(g.player(A).unwrap().life,25);}
   }
  }}
 }
@@ -311,7 +311,7 @@ fn decline_resumes_original_splice_once_through_real_boolean_channel(){
   let progress=answer(&mut game,&mut queue,&mut state,&mut dm,progress,false);finish(&mut game,&mut queue,&mut state,&mut dm,progress);
   assert_eq!(dm.splice_prompts,1);assert_eq!(dm.views,2);assert_eq!(completed_offers(&game),0);assert_eq!(reveal_count(&game),1);
   assert_eq!(game.object(game.find_object_by_stable_id(stable[0]).unwrap()).unwrap().zone,Zone::Hand);
-  assert_eq!(game.stack.len(),1);resolve_stack_entry_with(&mut game,&mut dm).unwrap();assert_eq!(game.player(A).unwrap().life,25);
+  assert_eq!(game.stack.len(),1);resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();assert_eq!(game.player(A).unwrap().life,25);
  }
 }
 #[test]
@@ -329,7 +329,7 @@ fn accepted_offer_and_nested_decision_replay_only_the_private_child(){
   let progress=answer(&mut game,&mut queue,&mut state,&mut dm,progress,true);finish(&mut game,&mut queue,&mut state,&mut dm,progress);
   assert_eq!(game.object(game.find_object_by_stable_id(stable[0]).unwrap()).unwrap().zone,Zone::Exile);
   assert_eq!(game.player(A).unwrap().life,24);assert_eq!(completed_offers(&game),1);assert_eq!(reveal_count(&game),1);assert_eq!(dm.views,2);assert_eq!(dm.splice_prompts,1);
-  assert_eq!(game.stack.len(),1);resolve_stack_entry_with(&mut game,&mut dm).unwrap();assert_eq!(game.player(A).unwrap().life,29);
+  assert_eq!(game.stack.len(),1);resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();assert_eq!(game.player(A).unwrap().life,29);
  }
 }
 #[test]
@@ -342,7 +342,7 @@ fn quota_rechecks_next_frozen_donor_without_revealing_or_splicing_again(){
   assert_eq!(completed_offers(&game),1);assert_eq!(reveal_count(&game),2);assert_eq!(dm.views,2);assert_eq!(dm.splice_prompts,1);
   assert_eq!(game.object(game.find_object_by_stable_id(stable[0]).unwrap()).unwrap().zone,Zone::Exile);
   assert_eq!(game.object(game.find_object_by_stable_id(stable[1]).unwrap()).unwrap().zone,Zone::Hand);
-  assert_eq!(game.stack.len(),1);resolve_stack_entry_with(&mut game,&mut dm).unwrap();assert_eq!(game.player(A).unwrap().life,29);
+  assert_eq!(game.stack.len(),1);resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();assert_eq!(game.player(A).unwrap().life,29);
  }
 }
 #[test]
@@ -352,7 +352,7 @@ fn reprise_moving_source_cost_is_not_reinterpreted_as_a_hand_reveal_offer(){
   let progress=start(&mut game,&mut queue,&mut state,&mut dm,main);finish(&mut game,&mut queue,&mut state,&mut dm,progress);
   assert_eq!(completed_offers(&game),0);assert_eq!(reveal_count(&game),0);assert_eq!(dm.splice_prompts,1);
   assert_eq!(game.object(game.find_object_by_stable_id(stable[0]).unwrap()).unwrap().zone,Zone::Exile);
-  assert_eq!(game.stack.len(),1);resolve_stack_entry_with(&mut game,&mut dm).unwrap();assert_eq!(game.player(A).unwrap().life,25);
+  assert_eq!(game.stack.len(),1);resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();assert_eq!(game.player(A).unwrap().life,25);
  }
 }
 

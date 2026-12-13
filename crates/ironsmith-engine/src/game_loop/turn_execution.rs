@@ -12,18 +12,47 @@ pub fn execute_turn_with(
     combat: &mut CombatState,
     trigger_queue: &mut TriggerQueue,
     decision_maker: &mut impl DecisionMaker,
-) -> Result<(), GameLoopError> {
+) -> Result<ExecutionProgress<()>, GameLoopError> {
+    let mut capture = DecisionCapture::new(decision_maker);
+    if let Some(prompt) = capture.suspension() {
+        return Ok(ExecutionProgress::Pending(prompt));
+    }
+    let before = (game.clone(), trigger_queue.clone(), combat.clone());
+    let progress = drive_turn(game, combat, trigger_queue, &mut capture);
+    if matches!(progress, Ok(ExecutionProgress::Pending(_))) {
+        game.restore_execution_checkpoint(before.0, true);
+        *trigger_queue = before.1;
+        *combat = before.2;
+    }
+    progress
+}
+
+fn drive_turn(
+    game: &mut GameState,
+    combat: &mut CombatState,
+    trigger_queue: &mut TriggerQueue,
+    decision_maker: &mut DecisionCapture<'_>,
+) -> Result<ExecutionProgress<()>, GameLoopError> {
     use crate::turn_runner::{TurnAction, TurnRunner};
 
     let mut runner = TurnRunner::new();
 
     loop {
+        if let Some(prompt) = decision_maker.suspension() {
+            return Ok(ExecutionProgress::Pending(prompt));
+        }
         match runner.advance(game, trigger_queue)? {
             TurnAction::Continue => continue,
 
             TurnAction::RunPriority => {
-                run_priority_loop_with(game, trigger_queue, decision_maker)?;
-                runner.priority_done();
+                match run_priority_loop_with(game, trigger_queue, decision_maker)? {
+                    ExecutionProgress::Complete(()) => runner.priority_done(),
+                    ExecutionProgress::Pending(prompt) => return Ok(ExecutionProgress::Pending(prompt)),
+                    ExecutionProgress::GameOver(result) => {
+                        *combat = runner.combat().clone();
+                        return Ok(ExecutionProgress::GameOver(result));
+                    }
+                }
             }
 
             TurnAction::Decision(ctx) => {
@@ -111,12 +140,12 @@ pub fn execute_turn_with(
             TurnAction::TurnComplete => {
                 // Sync the runner's combat state back to the caller's combat ref
                 *combat = runner.combat().clone();
-                return Ok(());
+                return Ok(ExecutionProgress::Complete(()));
             }
 
-            TurnAction::GameOver(_) => {
+            TurnAction::GameOver(result) => {
                 *combat = runner.combat().clone();
-                return Err(GameLoopError::GameOver);
+                return Ok(ExecutionProgress::GameOver(result));
             }
         }
     }
@@ -308,7 +337,7 @@ pub(super) fn generate_damage_triggers(
     }
 
     // CR 510.2: every assignment below is one simultaneous damage event.
-    let previous_batch_start = game.turn_store.turn_history.begin_simultaneous_batch();
+    let previous_batch_start = game.history_for_publication().begin_simultaneous_batch();
     let mut damage_batch_groups = std::collections::HashMap::new();
     // "Whenever one or more opponents lose life": every player's combat
     // life loss is part of the same event (CR 510.2), so it triggers once.
@@ -371,9 +400,7 @@ pub(super) fn generate_damage_triggers(
             game.record_combat_damage_object_batch_hit(event.source, object_id);
         }
     }
-    game.turn_store
-        .turn_history
-        .end_simultaneous_batch(previous_batch_start);
+    game.history_for_publication().end_simultaneous_batch(previous_batch_start);
     game.clear_combat_damage_player_batch_hits();
     game.clear_combat_damage_object_batch_hits();
 }
@@ -508,7 +535,7 @@ fn queue_incremental_combat_damage_event(
 fn can_batch_combat_damage_trigger_events(game: &GameState) -> bool {
     !game.may_have_triggered_abilities_for_event_kind(crate::events::EventKind::Damage)
         && !game.may_have_triggered_abilities_for_event_kind(crate::events::EventKind::LifeLoss)
-        && game.initiative.is_none()
+        && game.initiative().is_none()
         && !matches!(game.player_speed(game.turn.active_player), Some(1..=3))
 }
 
@@ -758,7 +785,7 @@ mod tests {
     #[test]
     fn initiative_keeps_incremental_combat_damage_trigger_path() {
         let mut game = crate::tests::test_helpers::setup_two_player_game();
-        game.initiative = Some(PlayerId::from_index(1));
+        game.set_initiative(Some(PlayerId::from_index(1)));
 
         assert!(!can_batch_combat_damage_trigger_events(&game));
     }

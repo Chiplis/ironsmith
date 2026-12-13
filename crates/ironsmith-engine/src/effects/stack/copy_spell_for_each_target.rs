@@ -37,6 +37,20 @@ fn candidate_matches(
     }
 }
 
+crate::effect_defaults!(CopySpellForEachTargetEffect => CopySpellForEachTargetEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for CopySpellForEachTargetEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        Some(&self.target)
+    }
+
+    fn target_description(&self) -> &'static str {
+        "stack object to copy"
+    }
+}
+
 impl crate::effects::EffectExecutor for CopySpellForEachTargetEffect {
     fn execute(
         &self,
@@ -245,14 +259,6 @@ impl crate::effects::EffectExecutor for CopySpellForEachTargetEffect {
         Ok(EffectOutcome::with_objects(created_ids).with_events(events))
     
         })
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.target)
-    }
-
-    fn target_description(&self) -> &'static str {
-        "stack object to copy"
     }
 }
 

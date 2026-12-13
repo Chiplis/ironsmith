@@ -42,7 +42,7 @@ fn nahiri_requirement_can_include_her_controller_and_applies_only_to_the_announc
  for definition in support::definitions(&support::row(CLUSTER,"Nahiri, the Unforgiving")) {
   let mut game=play::game();let nahiri=game.create_object_from_definition(&definition,play::A,ironsmith::Zone::Battlefield);
   let body=play::vanilla("Attack requirement witness","{0}","Soldier",2,2);let chosen=game.create_object_from_definition(&body,play::B,ironsmith::Zone::Battlefield);let unrelated=game.create_object_from_definition(&body,play::B,ironsmith::Zone::Battlefield);
-  let mut dm=play::Script{targets:vec![ironsmith::Target::Object(chosen)],..Default::default()};play::activate(&mut game,nahiri,play::activated_at(&definition,0),&mut dm);ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();game.refresh_continuous_state().unwrap();
+  let mut dm=play::Script{targets:vec![ironsmith::Target::Object(chosen)],..Default::default()};play::activate(&mut game,nahiri,play::activated_at(&definition,0),&mut dm);ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();game.refresh_continuous_state().unwrap();
   let required:std::collections::BTreeSet<_>=game.required_attack_players_this_turn(chosen).collect();
   assert!(required.contains(&play::A),"a creature controlled by B can be required to attack Nahiri's controller A");assert!(required.contains(&play::C),"the requirement also permits another legal player");
   assert!(game.can_attack_defending_player(chosen,play::A));assert!(game.can_attack_defending_player(chosen,play::C));assert!(!game.can_attack_defending_player(chosen,play::B),"the creature still cannot attack its own controller");

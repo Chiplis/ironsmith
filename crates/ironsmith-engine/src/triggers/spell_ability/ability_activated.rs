@@ -325,7 +325,28 @@ impl TriggerMatcher for AbilityActivatedTrigger {
         Some(vec![EventKind::AbilityActivated])
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        // The sentences without a reading are passive "Whenever" forms.
+        Some(self.clause_reading().map_or(crate::triggers::TriggerLead::Whenever, |reading| reading.lead))
+    }
+
     fn display(&self) -> String {
+        match self.display_parts() {
+            Ok(reading) => reading.text(),
+            Err(passive) => passive,
+        }
+    }
+
+    fn clause_reading(&self) -> Option<crate::triggers::TriggerClauseReading> {
+        self.display_parts().ok()
+    }
+}
+
+impl AbilityActivatedTrigger {
+    /// "Whenever <activator> activate(s) <ability ...>" in typed parts; `Err`
+    /// carries the passive "an ability of equipped creature is activated"
+    /// sentence, which has no activating subject.
+    fn display_parts(&self) -> Result<crate::triggers::TriggerClauseReading, String> {
         let subject = self.activator.description();
         let verb = activate_verb(&subject);
         let mut source_filter = self.filter.clone();
@@ -381,15 +402,14 @@ impl TriggerMatcher for AbilityActivatedTrigger {
                 source_description.as_str(),
                 "an equipped creature" | "the equipped creature" | "equipped creature"
             );
+        // Everything after the verb (or, for the passive form, the whole
+        // sentence): the later riders attach to it.
         let mut text = if passive_attached {
             format!("Whenever {ability} of equipped creature is activated")
         } else if source_filter == ObjectFilter::default() {
-            format!("Whenever {subject} {verb} {ability}")
+            ability
         } else {
-            format!(
-                "Whenever {subject} {verb} {ability} of {}",
-                source_description
-            )
+            format!("{ability} of {}", source_description)
         };
         if self.filter.has_x_in_cost {
             text.push_str(" with {X} in its activation cost");
@@ -411,7 +431,19 @@ impl TriggerMatcher for AbilityActivatedTrigger {
             Some(false) => text.push_str(" without {T} in its activation cost"),
             None => {}
         }
-        text
+        if passive_attached {
+            return Err(text);
+        }
+        Ok(crate::triggers::TriggerClauseReading {
+            lead: crate::triggers::TriggerLead::Whenever,
+            event: crate::triggers::TriggerEventKind::ActivatesAbility,
+            subject: crate::triggers::TriggerNounPhrase::bare(subject),
+            subject_plural: false,
+            subject_player: Some(self.activator.clone()),
+            verb: verb.to_string(),
+            object: Some(crate::triggers::TriggerNounPhrase::bare(text)),
+            qualifiers: Vec::new(),
+        })
     }
 }
 

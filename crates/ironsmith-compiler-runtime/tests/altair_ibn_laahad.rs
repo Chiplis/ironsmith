@@ -193,7 +193,7 @@ fn flush_triggers(game: &mut GameState, dm: &mut Choices) -> usize {
             return resolved;
         }
         assert!(resolved < 20, "unexpected recurring trigger");
-        resolve_stack_entry_with(game, dm).unwrap();
+        resolve_stack_entry_with(game, dm).unwrap().expect_complete();
         resolved += 1;
     }
 }
@@ -241,7 +241,7 @@ fn altair_full_attack_exiles_the_optional_assassin_then_copies_all_owned_memorie
             vec![Target::Object(target)],
             "owner, zone, and Assassin creature filters are conjunctive"
         );
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert!(
             game.object(target).is_none(),
             "exile must create a new zone identity"
@@ -325,7 +325,7 @@ fn altair_zero_targets_still_copies_and_each_token_chooses_its_own_defender() {
         attack(&mut game, source, &mut dm);
         assert_eq!(dm.target_prompts, 1);
         assert!(game.stack[0].targets.is_empty());
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(tokens(&game).len(), 3);
         assert_eq!(dm.chosen_defenders, 3);
         let combat = game.combat.as_ref().unwrap();
@@ -367,7 +367,7 @@ fn altair_illegal_chosen_target_counters_the_whole_trigger_including_old_memorie
         let hand = game.move_object_by_effect(target, Zone::Hand).unwrap();
         let returned = game.move_object_by_effect(hand, Zone::Graveyard).unwrap();
         assert_ne!(target, returned);
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert!(
             tokens(&game).is_empty(),
             "all chosen targets illegal means no effects (CR 608.2b)"
@@ -392,7 +392,7 @@ fn altair_trigger_keeps_its_controller_after_source_leaves_and_copies_etbs_not_a
             } else {
                 game.set_current_controller(source, bob()).unwrap();
             }
-            resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             assert_eq!(tokens(&game).len(), 1);
             assert_eq!(game.current_controller(tokens(&game)[0]), Some(alice()));
             assert_eq!(
@@ -419,7 +419,7 @@ fn altair_memory_pool_is_rechecked_each_attack_and_removed_counters_stop_copying
         }
         let mut dm = Choices::default();
         attack(&mut game, source, &mut dm);
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         let old_tokens = tokens(&game);
         assert_eq!(old_tokens.len(), 2);
         end_combat(&mut game, &mut dm);
@@ -428,7 +428,7 @@ fn altair_memory_pool_is_rechecked_each_attack_and_removed_counters_stop_copying
         game.untap(source);
         game.turn.step = Some(Step::DeclareAttackers);
         attack(&mut game, source, &mut dm);
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         let new_tokens = tokens(&game);
         assert_eq!(new_tokens.len(), 1);
         assert!(!old_tokens.contains(&new_tokens[0]));
@@ -443,7 +443,7 @@ fn altair_first_strike_deals_three_damage_once_in_a_real_declared_combat() {
         let (mut game, source) = setup(&definition, alice());
         let mut dm = Choices::default();
         attack(&mut game, source, &mut dm);
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert!(tokens(&game).is_empty(), "no memories means no copies");
         let combat = game.combat.clone().unwrap();
         game.turn.step = Some(Step::CombatDamage);

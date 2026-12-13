@@ -52,6 +52,10 @@ impl TriggerMatcher for PermanentTurnedFaceUpTrigger {
         true
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         if let Some(player) = &self.player {
             format!(

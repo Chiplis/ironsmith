@@ -12,6 +12,17 @@ import Workspace from "../src/components/layout/Workspace";
 import "../src/index.css";
 
 const keyboardPermanent = new URLSearchParams(window.location.search).has("permanent");
+const piles = new URLSearchParams(window.location.search).has("piles");
+function forests(tappedCount) {
+  const ids = [30, 31, 32, 33];
+  return [ids.slice(0, tappedCount), ids.slice(tappedCount)].flatMap((members, index) =>
+    members.length ? [{
+      id: members[0], stable_id: members[0], member_ids: members, member_stable_ids: members,
+      count: members.length, tapped: index === 0, owner: 0, controller: 0,
+      name: "Forest", lane: "lands", type_line: "Basic Land — Forest", card_types: ["land"],
+      produced_mana: ["G"], oracle_text: "{T}: Add {G}.",
+    }] : []);
+}
 const keyboardTargets = new URLSearchParams(window.location.search).has("keyboardTargets");
 
 const unsummon = {
@@ -50,6 +61,7 @@ const castAction = {
 };
 
 if (keyboardPermanent) Object.assign(unsummon, {
+  ...(piles ? { mana_cost: "{1}{G}", oracle_text: "", colors: ["G"] } : {}),
   name: "Grizzly Bears", card_types: ["creature"], type_line: "Creature — Bear", power: 2, toughness: 2,
 });
 
@@ -66,6 +78,18 @@ const castActions = new URLSearchParams(window.location.search).has("two")
   : [castAction];
 
 const priorityDecision = { kind: "priority", player: 0, actions: castActions };
+const lighting = new URLSearchParams(window.location.search).has("lighting");
+const hand = lighting ? [unsummon, { ...bears, id: 6, stable_id: 6 }, {
+  id: 7, stable_id: 7, name: "Island", card_types: ["land"], type_line: "Basic Land — Island",
+}, { ...unsummon, id: 8, stable_id: 8 }] : [unsummon];
+if (lighting) {
+  priorityDecision.actions = [
+    ...castActions,
+    { kind: "play_land", object_id: 7, index: 1, label: "Play Island", action_ref: { kind: "play_land", land_id: 7 } },
+    { ...castAction, object_id: 8, index: 2, payment_proven: false, action_ref: { kind: "cast_spell", spell_id: 8 } },
+    { kind: "pass_priority", index: 3, label: "Pass priority", action_ref: { kind: "pass_priority" } },
+  ];
+}
 const targetsDecision = {
   kind: "targets",
   player: 0,
@@ -115,11 +139,17 @@ export function Fixture() {
   // The engine's part of the exchange: casting Unsummon asks for a target.
   const [decision, setDecision] = useState(priorityDecision);
 
+  const [tappedCount, setTappedCount] = useState(0);
+  const [played, setPlayed] = useState(false);
+  useEffect(() => {
+    if (piles) window.__setTappedCount = setTappedCount;
+    return () => { delete window.__setTappedCount; };
+  }, []);
   const state = useMemo(() => ({
     perspective: 0,
     priority_player: 0,
     active_player: 0,
-    snapshot_id: 1,
+    snapshot_id: 1 + tappedCount,
     phase: "Main",
     step: "Main",
     cancelable: true,
@@ -145,18 +175,22 @@ export function Fixture() {
       name: id ? "Bob" : "Alice",
       life: 20,
       can_view_hand: id === 0,
-      hand_cards: id === 0 && decision.kind === "priority" ? [unsummon] : [],
-      hand_size: id === 0 && decision.kind === "priority" ? 1 : 0,
-      battlefield: id === 1 ? [bears] : [],
+      hand_cards: id === 0 && !played && decision.kind === "priority" ? hand : [],
+      hand_size: id === 0 && !played && decision.kind === "priority" ? hand.length : 0,
+      battlefield: id === 1 ? [bears] : piles ? [
+        ...forests(tappedCount),
+        ...(played ? [{ ...bears, id: 50, stable_id: 5, owner: 0, controller: 0 }] : []),
+      ] : [],
       graveyard_cards: [],
       exile_cards: [],
       command_cards: [],
       mana_pool: {},
     })),
-  }), [decision]);
+  }), [decision, tappedCount, played]);
 
   const dispatch = useCallback(async (command) => {
     window.__dispatched.push(command);
+    if (command?.type === "priority_action" && piles && keyboardPermanent) setPlayed(true);
     if (command?.type === "priority_action" && !keyboardPermanent) setDecision(targetsDecision);
   }, []);
 

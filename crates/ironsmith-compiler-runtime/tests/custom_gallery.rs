@@ -28,13 +28,13 @@ fn unlocking_is_targetless_and_locks_on_resolution_instead_of_announcement() {
   assert!(!game.has_custom_status(source,"unlocked work named portrait: dawn"));
   game.stack.pop(); // Countering the ability prevents the unlock designation.
   assert!(legal(&game,play::A,source,second));
-  play::activate(&mut game,source,second,&mut dm);resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+  play::activate(&mut game,source,second,&mut dm);resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
   assert!(game.has_custom_status(source,"unlocked work"));
   assert!(game.has_custom_status(source,"unlocked work named canvas, dusk"),"actual statuses: {:?}",game.custom_status_names(source));
   assert!(!game.has_custom_status(source,"unlocked work named portrait: dawn"));
   assert!(!legal(&game,play::A,source,first));assert!(!legal(&game,play::A,source,second));
   let base=play::activated_at(&definition,0);assert!(legal(&game,play::A,source,base),"top-box ability remains normal");
-  play::activate(&mut game,source,base,&mut dm);resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+  play::activate(&mut game,source,base,&mut dm);resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
   assert_eq!(game.player(play::A).unwrap().life,23);
  }
 }
@@ -45,7 +45,7 @@ fn unlocked_work_grants_survive_type_control_changes_but_do_not_copy() {
   let creature=play::vanilla("Witness","{0}","Soldier",2,2);
   let a=game.create_object_from_definition(&creature,play::A,Zone::Battlefield);let b=game.create_object_from_definition(&creature,play::B,Zone::Battlefield);
   assert_eq!(game.current_characteristics(a).unwrap().power,Some(2));
-  let second=play::activated_at(&definition,2);let mut dm=play::Script::default();play::activate(&mut game,source,second,&mut dm);resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+  let second=play::activated_at(&definition,2);let mut dm=play::Script::default();play::activate(&mut game,source,second,&mut dm);resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
   assert_eq!(game.current_characteristics(a).unwrap().power,Some(3));assert_eq!(game.current_characteristics(b).unwrap().power,Some(2));
   let snapshot=game.object(source).unwrap().clone();let copy=game.create_object_from_definition(&definition,play::A,Zone::Battlefield);game.object_mut(copy).unwrap().copy_copiable_values_from(&snapshot);
   assert!(!game.has_custom_status(copy,"unlocked work"));assert!(legal(&game,play::A,copy,second));
@@ -64,7 +64,7 @@ fn a_new_battlefield_incarnation_has_no_unlocked_work_and_sorcery_timing_is_enfo
   let mut game=play::game();let source=game.create_object_from_definition(&definition,play::A,Zone::Battlefield);
   let first=play::activated_at(&definition,1);game.turn.phase=ironsmith::game_state::Phase::Combat;
   assert!(!legal(&game,play::A,source,first));game.turn.phase=ironsmith::game_state::Phase::FirstMain;
-  let mut dm=play::Script::default();play::activate(&mut game,source,first,&mut dm);resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+  let mut dm=play::Script::default();play::activate(&mut game,source,first,&mut dm);resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
   assert!(game.has_custom_status(source,"unlocked work"));
   let exiled=game.move_object_by_effect(source,Zone::Exile).unwrap();let returned=game.move_object_by_effect(exiled,Zone::Battlefield).unwrap();
   assert_ne!(returned,source);assert!(!game.has_custom_status(returned,"unlocked work"));assert!(legal(&game,play::A,returned,first));

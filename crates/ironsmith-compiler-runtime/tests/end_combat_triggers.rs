@@ -49,7 +49,7 @@ fn resolve(game: &mut GameState, queue: &mut TriggerQueue) {
         if game.stack_is_empty() {
             return;
         }
-        resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
     }
     panic!("end-combat work did not settle");
 }

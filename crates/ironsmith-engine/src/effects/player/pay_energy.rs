@@ -13,7 +13,53 @@ pub type PayEnergyEffect = ironsmith_core::PayEnergyEffect;
 pub type PayAnyEnergyEffect = ironsmith_core::PayAnyEnergyEffect;
 pub type PayAnyLifeEffect = ironsmith_core::PayAnyLifeEffect;
 
-impl EffectExecutor for PayEnergyEffect {
+crate::effect_defaults!(PayEnergyEffect => PayEnergyEffect;
+    EffectStructure, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for PayEnergyEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        if self.player.is_target() {
+            Some(&self.player)
+        } else {
+            None
+        }
+    }
+
+    fn target_description(&self) -> &'static str {
+        "player to pay energy"
+    }
+}
+
+impl crate::effects::CostCapability for PayEnergyEffect {
+    fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
+        Some(self)
+    }
+
+    fn references_cost_x(&self) -> bool {
+        matches!(self.amount.unhinted(), Value::X)
+    }
+
+    fn max_cost_x(&self, game: &GameState, source: ObjectId, controller: PlayerId) -> Option<u32> {
+        if !self.references_cost_x() {
+            return None;
+        }
+        let ctx = ExecutionContext::new_default(source, controller);
+        let payer = resolve_player_from_spec(game, &self.player, &ctx).ok()?;
+        Some(game.player(payer)?.energy_counters)
+    }
+
+    fn cost_description(&self) -> Option<String> {
+        self.cost_description_parts().map(|parts| parts.text())
+    }
+
+    fn cost_description_parts(&self) -> Option<crate::effects::CostDescriptionParts> {
+        use crate::effects::{CostDescriptionParts, CostVerb};
+        self.paid_energy_surface().map(|paid| CostDescriptionParts::new(CostVerb::Pay, paid))
+    }
+}
+
+impl crate::effects::PreparedActionCapability for PayEnergyEffect {
     fn supports_simultaneous_player_action(&self) -> bool {
         true
     }
@@ -37,11 +83,9 @@ impl EffectExecutor for PayEnergyEffect {
         );
         crate::effects::counters::capture_counter_payment(game, ctx, vec![event])
     }
+}
 
-    fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
-        Some(self)
-    }
-
+impl EffectExecutor for PayEnergyEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -76,35 +120,6 @@ impl EffectExecutor for PayEnergyEffect {
             ctx.provenance,
         );
         crate::effects::counters::execute_counter_removal_cost_with_outputs(game, ctx, event)
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        if self.player.is_target() {
-            Some(&self.player)
-        } else {
-            None
-        }
-    }
-
-    fn target_description(&self) -> &'static str {
-        "player to pay energy"
-    }
-
-    fn references_cost_x(&self) -> bool {
-        matches!(self.amount.unhinted(), Value::X)
-    }
-
-    fn max_cost_x(&self, game: &GameState, source: ObjectId, controller: PlayerId) -> Option<u32> {
-        if !self.references_cost_x() {
-            return None;
-        }
-        let ctx = ExecutionContext::new_default(source, controller);
-        let payer = resolve_player_from_spec(game, &self.player, &ctx).ok()?;
-        Some(game.player(payer)?.energy_counters)
-    }
-
-    fn cost_description(&self) -> Option<String> {
-        self.paid_energy_surface().map(|paid| format!("Pay {paid}"))
     }
 }
 
@@ -174,6 +189,24 @@ impl CostExecutableEffect for PayEnergyEffect {
     }
 }
 
+crate::effect_defaults!(PayAnyEnergyEffect => PayAnyEnergyEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for PayAnyEnergyEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        if self.player.is_target() {
+            Some(&self.player)
+        } else {
+            None
+        }
+    }
+
+    fn target_description(&self) -> &'static str {
+        "player to pay energy"
+    }
+}
+
 impl EffectExecutor for PayAnyEnergyEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
@@ -228,7 +261,13 @@ impl EffectExecutor for PayAnyEnergyEffect {
             .with_execution_fact(ExecutionFact::ChosenNumber(chosen));
         Ok(outcome.project_aggregate(aggregate))
     }
+}
 
+crate::effect_defaults!(PayAnyLifeEffect => PayAnyLifeEffect;
+    EffectStructure, CostCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for PayAnyLifeEffect {
     fn get_target_spec(&self) -> Option<&ChooseSpec> {
         if self.player.is_target() {
             Some(&self.player)
@@ -238,7 +277,65 @@ impl EffectExecutor for PayAnyEnergyEffect {
     }
 
     fn target_description(&self) -> &'static str {
-        "player to pay energy"
+        "player to pay life"
+    }
+}
+
+impl crate::effects::PreparedActionCapability for PayAnyLifeEffect {
+    fn supports_simultaneous_player_action(&self) -> bool {
+        // A retained payment belongs to one source acquisition, not a
+        // distributed per-player payment round.
+        !self.source_owned
+    }
+
+    fn prepare_simultaneous_player_action(
+        &self,
+        game: &GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<Box<dyn crate::effects::SimultaneousEffectProposal>, ExecutionError> {
+        let checked = game
+            .continuous_query_snapshot()
+            .map_err(ExecutionError::ContinuousDiscovery)?;
+        let game = &checked;
+        let player_id = resolve_player_from_spec(game, &self.player, ctx)?;
+        if !game.can_lose_life(player_id) && self.min_amount > 0 {
+            return Ok(Box::new(PayAnyLifeProposal {
+                player: player_id,
+                amount: 0,
+                acknowledged: false,
+                prepared: None,
+            }));
+        }
+        let available = game
+            .player(player_id)
+            .map(|player| player.life)
+            .unwrap_or(0)
+            .max(0) as u32;
+        let available = if game.can_lose_life(player_id) {
+            available
+        } else {
+            0
+        };
+        let available = if let Some(maximum) = &self.maximum {
+            available.min(resolve_nonnegative_u32(game, maximum, ctx)?)
+        } else { available };
+        if available < self.min_amount {
+            return Ok(Box::new(PayAnyLifeProposal {
+                player: player_id,
+                amount: 0,
+                acknowledged: false,
+                prepared: None,
+            }));
+        }
+        let amount = crate::effects::composition::scoped_choice::choose_bounded_payment_amount(
+            game, ctx, player_id, self.min_amount, available, "Choose how much life to pay",
+        ).unwrap_or(0);
+        Ok(Box::new(PayAnyLifeProposal {
+            player: player_id,
+            amount,
+            acknowledged: !ctx.decision_maker.awaiting_choice(),
+            prepared: None,
+        }))
     }
 }
 
@@ -302,74 +399,6 @@ impl EffectExecutor for PayAnyLifeEffect {
             .clone()
             .with_execution_fact(ExecutionFact::ChosenNumber(chosen));
         Ok(outcome.project_aggregate(aggregate))
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        if self.player.is_target() {
-            Some(&self.player)
-        } else {
-            None
-        }
-    }
-
-    fn supports_simultaneous_player_action(&self) -> bool {
-        // A retained payment belongs to one source acquisition, not a
-        // distributed per-player payment round.
-        !self.source_owned
-    }
-
-    fn prepare_simultaneous_player_action(
-        &self,
-        game: &GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<Box<dyn crate::effects::SimultaneousEffectProposal>, ExecutionError> {
-        let checked = game
-            .continuous_query_snapshot()
-            .map_err(ExecutionError::ContinuousDiscovery)?;
-        let game = &checked;
-        let player_id = resolve_player_from_spec(game, &self.player, ctx)?;
-        if !game.can_lose_life(player_id) && self.min_amount > 0 {
-            return Ok(Box::new(PayAnyLifeProposal {
-                player: player_id,
-                amount: 0,
-                acknowledged: false,
-                prepared: None,
-            }));
-        }
-        let available = game
-            .player(player_id)
-            .map(|player| player.life)
-            .unwrap_or(0)
-            .max(0) as u32;
-        let available = if game.can_lose_life(player_id) {
-            available
-        } else {
-            0
-        };
-        let available = if let Some(maximum) = &self.maximum {
-            available.min(resolve_nonnegative_u32(game, maximum, ctx)?)
-        } else { available };
-        if available < self.min_amount {
-            return Ok(Box::new(PayAnyLifeProposal {
-                player: player_id,
-                amount: 0,
-                acknowledged: false,
-                prepared: None,
-            }));
-        }
-        let amount = crate::effects::composition::scoped_choice::choose_bounded_payment_amount(
-            game, ctx, player_id, self.min_amount, available, "Choose how much life to pay",
-        ).unwrap_or(0);
-        Ok(Box::new(PayAnyLifeProposal {
-            player: player_id,
-            amount,
-            acknowledged: !ctx.decision_maker.awaiting_choice(),
-            prepared: None,
-        }))
-    }
-
-    fn target_description(&self) -> &'static str {
-        "player to pay life"
     }
 }
 
@@ -479,6 +508,7 @@ impl PayAnyLifeProposal {
 }
 #[cfg(test)]
 mod tests {
+    use crate::effects::CostCapability as _;
     use super::*;
     use crate::events::EventKind;
     use crate::ids::PlayerId;

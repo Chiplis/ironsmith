@@ -3,6 +3,10 @@ use crate::effects::{EffectExecutor, ExecutionContext, ExecutionError};
 use crate::game_state::{ActiveManaSpendPermission, GameState, ManaSpendPermissionSource};
 
 pub type RegisterManaSpendPermissionEffect = ironsmith_core::RegisterManaSpendPermissionEffect;
+crate::effect_defaults!(RegisterManaSpendPermissionEffect => RegisterManaSpendPermissionEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for RegisterManaSpendPermissionEffect {
     fn execute(&self, game: &mut GameState, ctx: &mut ExecutionContext) -> Result<EffectOutcome, ExecutionError> {
         let source = match self.until {

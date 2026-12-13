@@ -7,10 +7,17 @@ use crate::game_state::GameState;
 use crate::ids::{ObjectId, PlayerId};
 pub use ironsmith_core::RevealChosenPlayerEffect;
 
-impl EffectExecutor for RevealChosenPlayerEffect {
+crate::effect_defaults!(RevealChosenPlayerEffect => RevealChosenPlayerEffect;
+    EffectStructure, TargetingCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::CostCapability for RevealChosenPlayerEffect {
     fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
         Some(self)
     }
+}
+
+impl EffectExecutor for RevealChosenPlayerEffect {
     fn execute(
         &self,
         game: &mut GameState,

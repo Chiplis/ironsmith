@@ -42,6 +42,10 @@ impl ExileUntilMatchEffect {
     }
 }
 
+crate::effect_defaults!(ExileUntilMatchEffect => ExileUntilMatchEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for ExileUntilMatchEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(

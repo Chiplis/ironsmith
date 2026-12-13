@@ -1,6 +1,6 @@
 //! Announcement feasibility and tagged-consumer preflight share X cardinality.
 use ironsmith::{Effect, GameState, PlayerId, Zone};
-use ironsmith::effects::{ChooseObjectsEffect, EffectExecutor};
+use ironsmith::effects::{ChooseObjectsEffect, CostCapability};
 use ironsmith::target::{ChooseSpec, ObjectFilter, PlayerFilter};
 const A: PlayerId = PlayerId(0);
 #[test]

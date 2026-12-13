@@ -1,3 +1,4 @@
+import { playHoverCue } from "@/lib/audio/player";
 import { HAND_ACTIVATE_SELECTED_EVENT, handCardPriorityActions } from '@/lib/hand-priority-action';
 import { compressedHandSelection, reservedHandHalfWidth } from "@/lib/hand-selection-layout";
 import useUiText from "@/i18n/useUiText";
@@ -957,6 +958,11 @@ export default function HandZone({
   const interactionObjectId = keyboardNavigationActive
     ? keyboardSelectedObjectId
     : hoveredHandObjectId;
+  useEffect(() => {
+    if (interactionObjectId != null && activePointerIdRef.current == null && !dragState && !handHoverSuppressed) {
+      playHoverCue(interactionObjectId);
+    }
+  }, [interactionObjectId, dragState, handHoverSuppressed]);
   const activeFanObjectId = dragState || handHoverSuppressed
     ? null
     : keyboardNavigationActive
@@ -1337,7 +1343,7 @@ export default function HandZone({
     // never overlap during that transition.
     clearHover();
     clearAnchoredCardPreview();
-    window.dispatchEvent(new CustomEvent("ironsmith:hand-inspection", { detail: { locked: false } }));
+    window.dispatchEvent(new CustomEvent("ironsmith:hand-inspection", { detail: { locked: false, source: "hover" } }));
     if (hoverClearTimerRef.current) {
       clearTimeout(hoverClearTimerRef.current);
       hoverClearTimerRef.current = null;

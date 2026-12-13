@@ -44,6 +44,10 @@ impl TriggerMatcher for SpellCounteredTrigger {
             .is_some_and(|object| filter.matches(object, &ctx.filter_ctx, ctx.game))
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         match &self.controller {
             PlayerFilter::You => "Whenever a spell you've cast is countered".to_string(),

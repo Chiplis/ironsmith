@@ -50,7 +50,7 @@ fn settle(game: &mut GameState) {
         if game.stack.is_empty() {
             return;
         }
-        ironsmith::game_loop::resolve_stack_entry_with(game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(game, &mut dm).unwrap().expect_complete();
     }
     panic!("did not settle");
 }

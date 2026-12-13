@@ -163,6 +163,10 @@ fn winner_tags(winner: Option<PlayerId>) -> HashMap<TagKey, Vec<PlayerId>> {
     tags
 }
 
+crate::effect_defaults!(ClashEffect => ClashEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for ClashEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(

@@ -136,7 +136,7 @@ fn full_powder_body_keeps_equip_cost_target_and_sorcery_timing() {
         let mut choices = Choices { target: Some(Target::Object(host)), ..Default::default() };
         activate(&mut game, powder, index, &mut choices);
         assert_eq!(game.player(A).unwrap().mana_pool.total(), 0);
-        resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+        resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
         assert_eq!(game.object(powder).unwrap().attached_to, Some(AttachmentTarget::Object(host)));
         assert_eq!(choices.target_calls, 1);
         assert!(unattach_index(&game, host, powder).is_some());
@@ -183,7 +183,7 @@ fn each_powder_cost_uses_its_granter_even_under_another_players_control() {
                     _ => {}
                 }
                 game = game.clone();
-                resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+                resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
                 let expected = if aftermath == "host blinked" { (3, 0) } else { (0, 3) };
                 assert_eq!(damage(&mut game, source, recipient, true, false), expected, "{aftermath}");
                 assert_eq!(damage(&mut game, source, other_host, true, false), (3, 0));

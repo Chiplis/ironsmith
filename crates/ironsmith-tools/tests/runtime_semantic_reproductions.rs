@@ -76,7 +76,7 @@ fn resolve_pending(game: &mut GameState) -> Result<usize, String> {
         if game.stack.is_empty() {
             return Ok(resolved);
         }
-        resolve_stack_entry_with(game, &mut dm).map_err(|e| e.to_string())?;
+        resolve_stack_entry_with(game, &mut dm).map_err(|e| e.to_string())?.expect_complete();
         resolved += 1;
     }
     Err("bounded fixture exceeded 32 stack resolutions".into())
@@ -126,7 +126,7 @@ fn spinneret(definition: &CardDefinition, amount: u32) -> Result<Value, String> 
         )],
     ));
     resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker)
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| e.to_string())?.expect_complete();
     if game.player(player(1)).unwrap().life != 20 - amount as i32 {
         return Err("fixture damage was not applied".into());
     }
@@ -141,7 +141,7 @@ fn edge(definition: &CardDefinition, land: &CardDefinition, lands: usize) -> Res
     let source = game.create_object_from_definition(definition, player(0), Zone::Stack);
     game.push_to_stack(StackEntry::new(source, player(0)));
     resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker)
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| e.to_string())?.expect_complete();
     Ok(json!({"battlefield_lands_after": game.battlefield.len(),
               "library_after": game.player(player(0)).unwrap().library.len()}))
 }
@@ -213,7 +213,7 @@ fn lost_isle(definition: &CardDefinition, counters: u32) -> Result<Value, String
     }) {
         return Err("source was not exiled to pay activation cost".into());
     }
-    resolve_stack_entry_with(&mut game, &mut dm).map_err(|e| e.to_string())?;
+    resolve_stack_entry_with(&mut game, &mut dm).map_err(|e| e.to_string())?.expect_complete();
     Ok(
         json!({"drawn": game.player(player(0)).unwrap().hand.len(), "extra_turns": game.turn_store.extra_turns.len()}),
     )

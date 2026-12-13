@@ -330,6 +330,10 @@ fn delayed_on_spend_models_retain_controller_grouping_and_its_tagged_player_body
 #[derive(Debug, Clone)]
 struct UnencodedProgram;
 
+ironsmith::effect_defaults!(UnencodedProgram => Native;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl ironsmith::effects::EffectExecutor for UnencodedProgram {
     fn execute(
         &self,

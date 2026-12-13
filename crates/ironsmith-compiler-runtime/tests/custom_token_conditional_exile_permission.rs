@@ -71,7 +71,7 @@ fn control_duration_starts_only_when_true_and_never_resumes_after_failure() {
         }
         assert!(!state.has_pending_action());
         assert_eq!(game.player(A).unwrap().mana_pool.total(), 0);
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.player(A).unwrap().life, 21);
         assert_eq!(game.player(B).unwrap().life, 20);
     }

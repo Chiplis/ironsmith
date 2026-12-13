@@ -2466,7 +2466,7 @@ fn assert_card_name_resolution(game: &mut GameState, name: &'static str, legal: 
     let entry = game.stack.last().unwrap().object_id;
     let result = ironsmith::game_loop::resolve_stack_entry_with(game, &mut SubmitCardName(name));
     if legal {
-        result.unwrap();
+        result.unwrap().expect_complete();
         assert!(game.stack.is_empty());
     } else {
         assert!(matches!(result, Err(ironsmith::GameLoopError::ExecutionFailed(
@@ -10651,7 +10651,7 @@ fn cr_603_5_optional_and_unless_choices_happen_only_when_trigger_resolves() {
                 if source_leaves {
                     game.move_object_by_effect(source, Zone::Exile).unwrap();
                 }
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 assert_eq!(dm.asked, vec![alice]);
                 assert!(game.stack.is_empty());
                 let expected = if unless {
@@ -10939,7 +10939,7 @@ fn cr_603_3c_modal_trigger_announces_only_legal_modes_and_their_targets() {
                     if source_leaves {
                         game.move_object_by_effect(source, Zone::Exile).unwrap();
                     }
-                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                     assert_eq!(
                         dm.prompts,
                         vec!["mode", "target"],
@@ -11562,7 +11562,7 @@ fn cr_603_7b_controller_selects_the_event_for_simultaneous_one_shot_occurrences(
         );
         assert_eq!(game.stack.len(), 1);
         assert_eq!(game.stack[0].controller, bob);
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(dm.asked, 1);
         for (name, stable) in subjects {
             let id = game
@@ -12800,7 +12800,7 @@ fn cr_603_12_reflexive_trigger_checks_action_now_but_chooses_targets_after_paren
                     optional_calls: 0,
                     target_calls: 0,
                 };
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 assert!(
                     game.stack.is_empty(),
                     "Reflexive trigger cannot be pushed as an immediate child resolution"
@@ -12836,7 +12836,7 @@ fn cr_603_12_reflexive_trigger_checks_action_now_but_chooses_targets_after_paren
                         (game.stack[0].object_id, game.stack[0].controller),
                         (source, alice)
                     );
-                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                     assert_eq!(game.damage_on(target), 2);
                 }
                 assert_eq!(
@@ -13592,7 +13592,7 @@ fn cr_605_3a_and_605_4a_payment_during_resolution_activates_mana_and_immediate_m
                 red_before_confirmation: None,
                 resumed_plan_payable: None,
             };
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             assert_eq!(
                 dm.resumed_plan_payable,
                 accept.then_some(true),
@@ -14099,7 +14099,7 @@ fn cr_605_3a_mana_ability_can_be_activated_during_payment_already_funded_from_po
             initial_green,
             calls: 0,
         };
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(dm.calls, 2);
         assert!(game.is_tapped(source));
         assert_eq!(game.player(alice).unwrap().mana_pool.green, initial_green);
@@ -14350,7 +14350,7 @@ fn cr_605_3a_payment_can_activate_currently_zero_output_mana_ability_for_other_e
             creatures,
             calls: 0,
         };
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(dm.calls, if creatures == 0 { 3 } else { 2 });
         assert!(game.is_tapped(source));
         assert_eq!(game.is_tapped(funder), creatures == 0);
@@ -16653,7 +16653,7 @@ fn cr_107_3h_pay_referenced_x_mana_cost_uses_stack_x_or_zero_elsewhere() {
             offers: 0,
             payments: 0,
         };
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!((dm.offers, dm.payments), (1, 1));
         assert_eq!(game.player(alice).unwrap().mana_pool.green, 0);
         assert_eq!(
@@ -16914,7 +16914,7 @@ fn cr_118_3_and_118_12a_unless_composite_payment_is_all_or_nothing() {
                     ))],
                 ));
                 let mut dm = Willingness { accept, calls: 0 };
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 let paid = accept && !initially_tapped && life >= 2;
                 assert_eq!(dm.calls, 1);
                 assert_eq!(
@@ -17081,7 +17081,7 @@ fn cr_118_3c_mandatory_mana_payment_does_not_force_activation_of_a_mana_ability(
         ],
     ));
     let mut dm = RefuseFunding { source, calls: 0 };
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     assert_eq!(dm.calls, 1);
     assert!(!game.is_tapped(source));
     assert_eq!(game.player(alice).unwrap().mana_pool.green, 0);
@@ -17417,7 +17417,7 @@ fn cr_118_11_12_if_you_do_follows_draw_cost_acknowledgment_when_draw_is_skipped(
                 ],
             ));
             let mut dm = AcceptCost { accept, offers: 0 };
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             assert_eq!(dm.offers, 1);
             let drawn = usize::from(accept && !skip_draw);
             assert_eq!(game.player(alice).unwrap().hand.len(), drawn);
@@ -17503,7 +17503,7 @@ fn cr_118_12b_if_you_search_does_not_require_finding_or_moving_a_card() {
                 offers: 0,
                 searches: 0,
             };
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             assert_eq!(dm.offers, 1);
             assert_eq!(dm.searches, usize::from(accept));
             let found = usize::from(accept && find);
@@ -17656,7 +17656,7 @@ fn cr_118_12_optional_entry_cost_stays_paid_when_replacement_changes_controller(
                 ],
             ));
             let mut dm = ChooseEntry { accept, offers: 0 };
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             assert_eq!(dm.offers, 1);
             let in_hand = |stable| {
                 game.player(alice).unwrap().hand.iter().any(|id| {
@@ -17852,7 +17852,7 @@ fn cr_118_3_resolution_cost_cannot_sacrifice_one_permanent_twice() {
                 cost,
             ))],
         ));
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut Accept).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut Accept).unwrap().expect_complete();
         let paid = resources == 2;
         assert_eq!(
             game.player(alice).unwrap().life,
@@ -17914,7 +17914,7 @@ fn cr_118_12_and_121_3_draw_cost_acknowledgment_survives_an_empty_library() {
                     ),
                 ],
             ));
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut Accept).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut Accept).unwrap().expect_complete();
             assert_eq!(game.player(alice).unwrap().hand.len(), usize::from(!empty));
             assert_eq!(
                 game.player(alice)
@@ -18325,7 +18325,7 @@ fn cr_118_13b_resolution_phyrexian_cost_allows_each_pip_to_use_mana_or_life() {
                     offers: 0,
                     payments: 0,
                 };
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 assert_eq!(dm.offers, 1);
                 assert_eq!(
                     dm.payments,
@@ -18562,7 +18562,7 @@ fn cr_118_14_cast_permission_conversion_does_not_leak_to_other_routes_or_resolut
         !game.can_pay_mana_cost_with_reason(alice, Some(stack), &red, 0, PaymentReason::Effect),
         "Casting-only permission cannot convert the same spell's separate resolving cost"
     );
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut Accept).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut Accept).unwrap().expect_complete();
     assert_eq!(game.player(alice).unwrap().life, 25);
     assert_eq!(game.player(alice).unwrap().mana_pool.blue, 1);
     assert!(game.stack.is_empty());
@@ -19585,7 +19585,7 @@ fn cr_123_5c_meld_public_departure_retains_all_stickers_on_the_owners_chosen_car
                     false,
                 ))],
             ));
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             let cards = game.objects_in_zone(destination);
             assert_eq!(
                 cards.len(),
@@ -19744,7 +19744,7 @@ fn cr_123_5c_merged_public_departure_puts_stickers_on_one_chosen_component() {
                 &mut game,
                 &mut ChooseCard { name: chosen },
             )
-            .unwrap();
+            .unwrap().expect_complete();
             let cards = game.objects_in_zone(destination);
             assert_eq!(cards.len(), 2);
             for name in ["Recipient Host", "Mutating Visitor"] {
@@ -20695,7 +20695,7 @@ fn cr_201_4g_choosing_either_interchangeable_name_also_chooses_the_other() {
             ],
         ));
         ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SubmitCardName(chosen))
-            .unwrap();
+            .unwrap().expect_complete();
         assert!(
             game.chosen_named_option(source).is_some(),
             "A real card name was chosen before checking its equivalence"
@@ -21501,7 +21501,7 @@ fn audit_aura_entry_with_named_host(
         ],
     ));
     let mut dm = FallbackChoice { fallback, calls: 0 };
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     let current = game
         .find_object_by_stable_id(stable)
         .expect("Aura must remain a card in some zone");
@@ -21773,7 +21773,7 @@ fn cr_303_4h_entry_characteristics_override_the_old_aura_attachment_restriction(
                     ],
                 ));
                 let mut dm = CountEntryChoices { host, calls: 0 };
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 let current = game.find_object_by_stable_id(stable).unwrap();
                 let object = game.object(current).unwrap();
                 assert_eq!(object.owner, bob);
@@ -22810,7 +22810,7 @@ fn cr_310_9a_f_and_310_12a_battle_protector_entry_choices_and_replacement_are_ty
                                 )],
                             ));
                             ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm)
-                                .unwrap();
+                                .unwrap().expect_complete();
                             let current = game.find_object_by_stable_id(stable).unwrap();
                             assert_eq!(game.object(current).unwrap().zone, Zone::Battlefield);
                             assert_eq!(game.current_controller(current), Some(controller));
@@ -22966,7 +22966,7 @@ fn cr_310_9a_and_310_4b_entry_copy_uses_the_battle_templates_type_and_printed_de
                             .under_you_control(),
                         )],
                     ));
-                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                     let current = game.find_object_by_stable_id(stable).unwrap();
                     assert_eq!(game.object(current).unwrap().zone, Zone::Battlefield);
                     assert_eq!(
@@ -23459,7 +23459,7 @@ fn cr_508_5_battle_defending_player_reference_survives_combat_and_zone_changes()
                         .under_you_control(),
                     )],
                 ));
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 let returned = game.find_object_by_stable_id(battle_stable).unwrap();
                 assert_ne!(returned, battle);
                 assert_eq!(dm.calls, 1);
@@ -25843,7 +25843,7 @@ fn cr_508_7a_b_c_e_reselection_keeps_history_bypasses_restrictions_and_respects_
                                 false,
                             ))],
                         ));
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         assert_eq!(dm.calls, 1);
                         let selected = allowed
                             .iter()
@@ -32727,7 +32727,7 @@ fn cr_202_2b_locked_room_without_mana_cost_is_colorless_through_native_door_tran
                             )],
                         ));
                         ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut LockDoor)
-                            .unwrap();
+                            .unwrap().expect_complete();
                     }
                     let neither = phase == 0 || phase == 4;
                     assert_eq!(game.room_has_no_unlocked_door(room), neither);
@@ -33017,7 +33017,7 @@ fn cr_709_5h_i_room_unlock_triggers_use_each_designation_event_before_later_inst
                                 vec![unlock.clone()],
                             ));
                             ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm)
-                                .unwrap();
+                                .unwrap().expect_complete();
                             ironsmith::game_loop::try_drain_pending_trigger_events(
                                 &mut game, &mut queue,
                             )
@@ -33052,7 +33052,7 @@ fn cr_709_5h_i_room_unlock_triggers_use_each_designation_event_before_later_inst
                         }
                         game.stack
                             .push(StackEntry::ability(observer, actor, effects));
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         if mode == 2 {
                             assert!(
                                 !game.is_room_fully_unlocked(room)
@@ -33285,7 +33285,7 @@ fn cr_709_5b_d_copied_room_spells_and_permanents_keep_both_halves_but_not_unlock
                                 &mut game,
                                 &mut LockFirst,
                             )
-                            .unwrap();
+                            .unwrap().expect_complete();
                             assert!(game.room_has_no_unlocked_door(donor));
                         }
                         if path == 0 {
@@ -36754,7 +36754,7 @@ fn cr_712_21a_b_meld_departure_order_belongs_to_owner_or_exiling_player() {
                         actor,
                         vec![Effect::new(effect)],
                     ));
-                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                     assert!(game.object(melded).is_none());
                     if dm.calls.is_empty() {
                         mismatches.push(format!("meld order missing choice owner={owner:?}, actor={actor:?}, mode={mode}, rats_first={rats_first}"));
@@ -37299,7 +37299,7 @@ fn cr_712_21d_one_chosen_departure_replacement_moves_both_meld_cards_together() 
                                 false,
                             ))],
                         ));
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         assert!(game.object(melded).is_none());
                         let required = if exile { Zone::Exile } else { Zone::Library };
                         if dm.calls != vec![controller] {
@@ -37473,7 +37473,7 @@ fn cr_712_21c_dies_references_find_both_meld_cards_with_one_optional_choice_and_
                             expected: controller,
                             calls: 0,
                         };
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         if dm.calls != usize::from(optional) {
                             mismatches.push(format!("meld optional choice owner={owner:?}, controller={controller:?}, optional={optional}, accept={accept}, disturbance={disturbance}: calls={}, required{}",dm.calls,usize::from(optional)));
                         }
@@ -37605,7 +37605,7 @@ fn cr_109_5_you_may_in_a_dies_trigger_is_chosen_by_the_ability_controller() {
                         controller_accepts: accept,
                         players: vec![],
                     };
-                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                     if dm.players != vec![controller] {
                         mismatches.push(format!("you-may chooser melded={melded}, owner={owner:?}, controller={controller:?}, accept={accept}: asked={:?}, requiredone controller choice",dm.players));
                     }
@@ -37787,7 +37787,7 @@ fn cr_903_9b_c_meld_commander_hand_library_replacement_moves_only_the_commander_
                                 calls: vec![],
                             };
                             ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm)
-                                .unwrap();
+                                .unwrap().expect_complete();
                             assert!(game.object(melded).is_none());
                             let commander_name = if commander_index == 0 {
                                 "Bruna, the Fading Light"
@@ -37930,7 +37930,7 @@ fn cr_903_9a_meld_commander_graveyard_exile_sba_choice_is_per_component_and_per_
                             accept,
                             calls: vec![],
                         };
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         assert!(
                             dm.calls.is_empty(),
                             "graveyard/exile commander return is an SBA,not a replacement during resolution"
@@ -38008,7 +38008,7 @@ fn cr_903_9a_meld_commander_graveyard_exile_sba_choice_is_per_component_and_per_
                                 ],
                             ));
                             ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm)
-                                .unwrap();
+                                .unwrap().expect_complete();
                             assert_eq!(
                                 dm.calls.len(),
                                 calls,
@@ -38164,7 +38164,7 @@ fn cr_608_2c_hand_result_counts_and_gates_exclude_a_meld_component_redirected_to
                             accept,
                             calls: 0,
                         };
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         assert_eq!(dm.calls, 1);
                         assert_eq!(
                             game.player(owner).unwrap().hand.len(),
@@ -38280,7 +38280,7 @@ fn cr_714_2b_c_702_155a_saga_chapters_cross_thresholds_and_read_ahead_restricts_
                             actor,
                             calls: 0,
                         };
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         let saga = game.find_object_by_stable_id(stable).unwrap();
                         assert_eq!(game.counter_count(saga, CounterType::Lore), chapter as u32);
                         assert_eq!(dm.calls, usize::from(read_ahead));
@@ -38447,7 +38447,7 @@ fn cr_714_3c_precombat_lore_uses_current_controller_and_requires_a_chapter_abili
                             ));
                             let mut dm = EntryChoice { calls: 0 };
                             ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm)
-                                .unwrap();
+                                .unwrap().expect_complete();
                             let saga = game.find_object_by_stable_id(stable).unwrap();
                             let entry_lore = if read_ahead && !chapters { 0 } else { 1 };
                             assert_eq!(game.counter_count(saga, CounterType::Lore), entry_lore);
@@ -38750,7 +38750,7 @@ fn cr_714_4_final_chapter_resolution_or_countering_causes_sacrifice_by_current_c
                             ))],
                         ));
                         let mut dm = ChapterThree { owner, calls: 0 };
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         assert_eq!(dm.calls, 1);
                         let saga = game.find_object_by_stable_id(stable).unwrap();
                         assert_eq!(game.counter_count(saga, CounterType::Lore), 3);
@@ -38951,7 +38951,7 @@ fn cr_714_3a_b_saga_entry_lore_is_modified_before_entry_and_read_ahead_chapters_
                     actor,
                     calls: 0,
                 };
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 let saga = game.find_object_by_stable_id(stable).unwrap();
                 let required_lore = chapter as u32 * if doubled { 2 } else { 1 };
                 assert_eq!(dm.calls, usize::from(entry_mode != 0));
@@ -43583,7 +43583,7 @@ fn cr_723_4_5_8_9_decision_routing_preserves_rules_player_and_private_informatio
                             PlayerFilter::You,
                         ))],
                     ));
-                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut router).unwrap();
+                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut router).unwrap().expect_complete();
                     let actual_decider = if *rules_player == target {
                         decider
                     } else {
@@ -43670,7 +43670,7 @@ fn cr_723_5_chained_player_control_routes_the_intermediate_players_choices_to_th
                     PlayerFilter::You,
                 ))],
             ));
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut router).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut router).unwrap().expect_complete();
             let actual_trace = trace.lock().unwrap().clone();
             if actual_trace != vec![(root, target)] {
                 discrepancies.push(format!("decision root={root:?},middle={middle:?},target={target:?},accept={accept}:trace{actual_trace:?},required{:?}",vec![(root,target)]));
@@ -44207,7 +44207,7 @@ fn cr_725_1_2_3_monarch_end_step_trigger_is_sourceless_and_keeps_its_original_re
                 for countered in [false, true] {
                     let other = PlayerId::from_index(1 - monarch.0);
                     let mut game = GameState::new(vec!["Alice".into(), "Bob".into()], 20);
-                    assert_eq!(game.monarch, None);
+                    assert_eq!(game.monarch(), None);
                     game.turn.active_player = if own_end { monarch } else { other };
                     game.turn.phase = Phase::NextMain;
                     let def =
@@ -44227,7 +44227,7 @@ fn cr_725_1_2_3_monarch_end_step_trigger_is_sourceless_and_keeps_its_original_re
                         vec![Effect::new(BecomeMonarchEffect::you())],
                     ));
                     ironsmith::game_loop::resolve_stack_entry(&mut game).unwrap();
-                    assert_eq!(game.monarch, Some(monarch));
+                    assert_eq!(game.monarch(), Some(monarch));
                     game.stack.push(StackEntry::ability(
                         observer,
                         other,
@@ -44238,7 +44238,7 @@ fn cr_725_1_2_3_monarch_end_step_trigger_is_sourceless_and_keeps_its_original_re
                         ))],
                     ));
                     ironsmith::game_loop::resolve_stack_entry(&mut game).unwrap();
-                    assert_eq!(game.monarch, Some(monarch));
+                    assert_eq!(game.monarch(), Some(monarch));
                     let mut queue = TriggerQueue::new();
                     let mut runner = TurnRunner::from_state_for_sync(TurnRunnerState::EndStep);
                     assert!(matches!(
@@ -44265,7 +44265,7 @@ fn cr_725_1_2_3_monarch_end_step_trigger_is_sourceless_and_keeps_its_original_re
                             ))],
                         ));
                         ironsmith::game_loop::resolve_stack_entry(&mut game).unwrap();
-                        assert_eq!(game.monarch, Some(other));
+                        assert_eq!(game.monarch(), Some(other));
                     }
                     if own_end && countered {
                         game.stack.push(StackEntry::ability(
@@ -44455,7 +44455,7 @@ fn cr_725_2_combat_damage_transfer_uses_current_or_last_known_creature_controlle
                             None
                         };
                         assert_eq!(
-                            game.monarch, expected,
+                            game.monarch(), expected,
                             "actor={actor:?},monarch={has_monarch},combat={combat_damage},controllerchange={change_controller},departure={departure}"
                         );
                         cases += 1;
@@ -44508,7 +44508,7 @@ fn cr_725_4_monarch_departure_selects_the_first_eligible_survivor_or_no_monarch(
                         vec![Effect::new(BecomeMonarchEffect::you())],
                     ));
                     ironsmith::game_loop::resolve_stack_entry(&mut game).unwrap();
-                    assert_eq!(game.monarch, Some(monarch));
+                    assert_eq!(game.monarch(), Some(monarch));
                     let mut builder = CardDefinitionBuilder::new(
                         CardId::new(),
                         "Surviving monarch-change observer and restriction",
@@ -44545,7 +44545,7 @@ fn cr_725_4_monarch_departure_selects_the_first_eligible_survivor_or_no_monarch(
                     };
                     game.mark_players_lost_simultaneously(&lost).unwrap();
                     assert_eq!(
-                        game.monarch, expected,
+                        game.monarch(), expected,
                         "monarch={monarch:?},active={active:?},mask={ban_mask},lost={lost:?}"
                     );
                     let mut queue = TriggerQueue::new();
@@ -44636,7 +44636,7 @@ fn cr_725_5_monarch_dependent_static_control_waits_for_a_monarch_and_tracks_chan
                         ))],
                     ));
                     ironsmith::game_loop::resolve_stack_entry(&mut game).unwrap();
-                    assert_eq!(game.monarch, Some(monarch));
+                    assert_eq!(game.monarch(), Some(monarch));
                     assert_eq!(game.current_controller(creature), Some(monarch));
                     assert_eq!(game.current_controller(aura), Some(aura_owner));
                 }
@@ -44689,7 +44689,7 @@ fn cr_726_4_simultaneous_departures_assign_initiative_once_using_the_original_ac
                         vec!["Alice".into(), "Bob".into(), "Carol".into(), "Dana".into()],
                         20,
                     );
-                    assert_eq!(game.initiative, None);
+                    assert_eq!(game.initiative(), None);
                     game.turn.active_player = active;
                     let def = CardDefinitionBuilder::new(CardId::new(), "Initiative grant source")
                         .card_types(vec![CardType::Artifact])
@@ -44702,7 +44702,7 @@ fn cr_726_4_simultaneous_departures_assign_initiative_once_using_the_original_ac
                         vec![Effect::new(TakeInitiativeEffect::you())],
                     ));
                     ironsmith::game_loop::resolve_stack_entry(&mut game).unwrap();
-                    assert_eq!(game.initiative, Some(holder));
+                    assert_eq!(game.initiative(), Some(holder));
                     let mut queue = TriggerQueue::new();
                     ironsmith::game_loop::try_drain_pending_trigger_events(&mut game, &mut queue)
                         .unwrap();
@@ -44712,7 +44712,7 @@ fn cr_726_4_simultaneous_departures_assign_initiative_once_using_the_original_ac
                     ironsmith::game_loop::put_triggers_on_stack(&mut game, &mut queue).unwrap();
                     cr_audit_counter_sourceless_initiative_triggers(&mut game, source, holder);
                     assert!(game.stack.is_empty());
-                    assert_eq!(game.initiative, Some(holder));
+                    assert_eq!(game.initiative(), Some(holder));
                     assert!(game.active_dungeon(holder).is_none());
                     let mut lost = vec![holder];
                     if active_also_leaves && holder != active {
@@ -44752,8 +44752,8 @@ fn cr_726_4_simultaneous_departures_assign_initiative_once_using_the_original_ac
                             .unwrap()
                     };
                     game.mark_players_lost_simultaneously(&lost).unwrap();
-                    if game.initiative != Some(expected) {
-                        discrepancies.push(format!("successor holder={holder:?},active={active:?},lost={lost:?}:initiative{:?},required{expected:?}",game.initiative));
+                    if game.initiative() != Some(expected) {
+                        discrepancies.push(format!("successor holder={holder:?},active={active:?},lost={lost:?}:initiative{:?},required{expected:?}",game.initiative()));
                     }
                     ironsmith::game_loop::try_drain_pending_trigger_events(&mut game, &mut queue)
                         .unwrap();
@@ -44808,7 +44808,7 @@ fn cr_726_1_2_3_5_retaking_initiative_creates_one_counterable_undercity_trigger_
                 let other = PlayerId::from_index((actor_index + 1) % 3);
                 let mut game =
                     GameState::new(vec!["Alice".into(), "Bob".into(), "Carol".into()], 20);
-                assert_eq!(game.initiative, None);
+                assert_eq!(game.initiative(), None);
                 let def = CardDefinitionBuilder::new(CardId::new(), "Initiative action observer")
                     .card_types(vec![CardType::Artifact])
                     .with_ability(Ability::triggered(
@@ -44837,7 +44837,7 @@ fn cr_726_1_2_3_5_retaking_initiative_creates_one_counterable_undercity_trigger_
                     .collect();
                 game.stack.push(StackEntry::ability(source, actor, program));
                 ironsmith::game_loop::resolve_stack_entry(&mut game).unwrap();
-                assert_eq!(game.initiative, recipients.last().copied());
+                assert_eq!(game.initiative(), recipients.last().copied());
                 assert!(game.active_dungeon(actor).is_none());
                 assert!(
                     game.active_dungeon(other).is_none(),
@@ -44874,7 +44874,7 @@ fn cr_726_1_2_3_5_retaking_initiative_creates_one_counterable_undercity_trigger_
                     ironsmith::game_loop::resolve_stack_entry(&mut game).unwrap();
                 }
                 assert_eq!(game.player(actor).unwrap().energy_counters, takes as u32);
-                assert_eq!(game.initiative, recipients.last().copied());
+                assert_eq!(game.initiative(), recipients.last().copied());
                 cases += 1;
             }
         }
@@ -45021,7 +45021,7 @@ fn cr_726_2_initiative_combat_transfer_groups_creatures_by_controller_in_a_damag
                         ironsmith::game_loop::resolve_stack_entry(&mut game).unwrap();
                     }
                     assert_eq!(
-                        game.initiative,
+                        game.initiative(),
                         if transfers == 1 {
                             Some(actor)
                         } else if has_initiative {
@@ -45115,7 +45115,7 @@ fn cr_726_2_initiative_upkeep_trigger_keeps_the_player_who_had_initiative_at_tri
                         vec![Effect::new(TakeInitiativeEffect::you())],
                     ));
                     ironsmith::game_loop::resolve_stack_entry(&mut game).unwrap();
-                    assert_eq!(game.initiative, Some(other));
+                    assert_eq!(game.initiative(), Some(other));
                     ironsmith::game_loop::try_drain_pending_trigger_events(&mut game, &mut queue)
                         .unwrap();
                     assert_eq!(queue.entries.len(), 1);
@@ -46073,7 +46073,7 @@ fn cr_727_3_729_3_short_opening_libraries_lose_at_first_upkeep_state_based_actio
                 if subgame {
                     game.begin_subgame(None, healthy, vec![]).unwrap();
                     // The host has accepted these hands; no mulligan is taken in this fixture.
-                    game.complete_subgame_starting_procedure();
+                    game.complete_subgame_starting_procedure().unwrap();
                 } else {
                     let mut ctx = EffectContext::new_default(source, healthy);
                     RestartGameEffect::new(None)
@@ -47316,7 +47316,7 @@ fn cr_730_3a_b_component_order_is_chosen_by_owner_or_exiling_player_and_controls
                                 vec![Effect::new(effect)],
                             ));
                             ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm)
-                                .unwrap();
+                                .unwrap().expect_complete();
                             if dm.calls.len() != 1 {
                                 discrepancies.push(format!("order choices owner={owner:?} actor={actor:?} top={spell_on_top} count={count} reverse={reverse} mode={mode}:calls{},required1",dm.calls.len()));
                                 cases += 1;
@@ -47515,7 +47515,7 @@ fn cr_730_3d_one_selected_replacement_controls_every_physical_component_of_a_mer
                                 ))],
                             ));
                             ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm)
-                                .unwrap();
+                                .unwrap().expect_complete();
                             if dm.calls != vec![controller] {
                                 discrepancies.push(format!("replacement chooser owner={owner:?} controller={controller:?} actor={actor:?} top={spell_on_top} count={count} exile={exile}:calls{:?},requiredone controller choice",dm.calls));
                             }
@@ -47674,7 +47674,7 @@ fn cr_903_9b_c_730_3d_merged_commander_replacement_preserves_other_components_an
                                     calls: vec![],
                                 };
                                 ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm)
-                                    .unwrap();
+                                    .unwrap().expect_complete();
                                 let expected_choice =
                                     vec![(owner, Some(components[commander_index].1.clone()))];
                                 if dm.calls != expected_choice {
@@ -47860,7 +47860,7 @@ fn cr_608_2c_merged_hand_result_counts_and_gates_exclude_commander_components_re
                                     calls: 0,
                                 };
                                 ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm)
-                                    .unwrap();
+                                    .unwrap().expect_complete();
                                 assert_eq!(dm.calls, 1);
                                 assert_eq!(
                                     game.player(owner).unwrap().hand.len(),
@@ -47957,7 +47957,7 @@ fn cr_903_9a_merged_commander_public_zone_return_is_offered_only_at_sba_and_once
                                     calls: vec![],
                                 };
                                 ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm)
-                                    .unwrap();
+                                    .unwrap().expect_complete();
                                 assert!(
                                     dm.calls.is_empty(),
                                     "public-zone command return is not a replacement during resolution"
@@ -48029,7 +48029,7 @@ fn cr_903_9a_merged_commander_public_zone_return_is_offered_only_at_sba_and_once
                                     ironsmith::game_loop::resolve_stack_entry_with(
                                         &mut game, &mut dm,
                                     )
-                                    .unwrap();
+                                    .unwrap().expect_complete();
                                     assert_eq!(dm.calls.len(), 1);
                                     ironsmith::game_loop::check_and_apply_sbas_with(
                                         &mut game, &mut queue, &mut dm,
@@ -48923,7 +48923,7 @@ fn cr_702_140b_c_illegal_mutate_targets_resolve_as_creatures_while_control_chang
                 }
                 let legal = mode == 0 || mode == 5;
                 let mut dm = Order { top, calls: vec![] };
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 let mut queue = TriggerQueue::new();
                 ironsmith::game_loop::try_drain_pending_trigger_events(&mut game, &mut queue)
                     .unwrap();
@@ -49099,7 +49099,7 @@ fn cr_702_140f_400_7a_effects_modifying_the_mutating_spell_continue_on_its_merge
                     ironsmith::game_loop::resolve_stack_entry(&mut game).unwrap();
                 }
                 ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut Order { top })
-                    .unwrap();
+                    .unwrap().expect_complete();
                 let permanent = if fallback {
                     game.find_object_by_stable_id(stable).unwrap()
                 } else {
@@ -51211,7 +51211,7 @@ fn cr_121_2a_616_1g_draw_instruction_modifiers_precede_individual_draw_replaceme
                             actor,
                             vec![Effect::draw(count)],
                         ));
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         let actual = game.player(actor).unwrap().life - 20;
                         let required = count + i32::from(quantity_modifier && count > 0);
                         if actual != required || dm.competing != 0 {
@@ -51441,7 +51441,7 @@ fn cr_audit_replaced_draw_followups(reveal: bool) {
                     ],
                 ));
                 let mut dm = PublicViews::default();
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 let total = match mode {
                     0 => count,
                     1 => 2 * count,
@@ -51624,7 +51624,7 @@ fn cr_121_7_unreplaced_simultaneous_damage_happens_before_replacement_and_preven
                         actor,
                         vec![Effect::new(damage)],
                     ));
-                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                     assert_eq!(
                         dm.observed.len(),
                         3,
@@ -51944,7 +51944,7 @@ fn cr_audit_as_draw_reveal_decisions(check_timing: bool) {
                         actor,
                         vec![Effect::draw(count)],
                     ));
-                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                     assert_eq!(dm.decisions.len(), usize::from(count != 0));
                     for (hand, library) in &dm.decisions {
                         if check_timing && (*hand != 1 || *library != 7) {
@@ -52377,7 +52377,7 @@ fn cr_701_17b_optional_milling_checks_the_actual_millers_library_even_when_anoth
                                 PlayerFilter::Specific(chooser),
                             ))],
                         ));
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         assert_eq!(dm.offers.len(), 1);
                         if dm.offers[0] != legal {
                             discrepancies.push(format!("chooser={chooser:?},own={own},other={other},count={count},filter={filter_kind},accept={accept}:offer{},required{legal};miller={player:?}",dm.offers[0]));
@@ -52914,7 +52914,7 @@ fn cr_123_6a_b_name_stickers_preserve_existing_words_and_ignore_suggested_blanks
                                 ))],
                             ));
                             ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm)
-                                .unwrap();
+                                .unwrap().expect_complete();
                             let word = if step == 0 { "Bright" } else { "Calm" };
                             required = if required.is_empty() {
                                 word.to_string()
@@ -53095,7 +53095,7 @@ fn cr_123_6b_two_name_stickers_allow_every_word_position_and_use_the_current_con
                                 KeywordActionKind::NameSticker,
                             ))],
                         ));
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         let actual = game.current_name(target).unwrap();
                         let words = actual
                             .split_whitespace()
@@ -57180,7 +57180,7 @@ fn cr_110_2b_109_5_614_12a_stolen_permanent_spells_use_current_controller_for_en
                     let mut dm = EntryChoice {
                         players: Vec::new(),
                     };
-                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                     let permanent = game.find_object_by_stable_id(stable).unwrap();
                     assert_eq!(game.object(permanent).unwrap().zone, Zone::Battlefield);
                     assert_eq!(game.object(permanent).unwrap().owner, owner);
@@ -57539,7 +57539,7 @@ fn cr_614_12a_entry_choices_finish_before_the_card_enters_the_battlefield() {
                     old,
                     observations: Vec::new(),
                 };
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 let current = game.find_object_by_stable_id(stable).unwrap();
                 assert_ne!(current, old);
                 assert!(game.object(old).is_none());
@@ -57981,7 +57981,7 @@ fn cr_712_14a_single_faced_transformed_entry_attempts_leave_cards_and_choices_un
                             vec![Effect::new(entry)],
                         ));
                         let mut dm = Choice { players: vec![] };
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         let current = game.find_object_by_stable_id(stable).unwrap();
                         let object = game.object(current).unwrap();
                         let enters =
@@ -58177,7 +58177,7 @@ fn cr_616_1c_f_competing_copy_replacements_precede_other_entry_replacements() {
                             first,
                             menus: vec![],
                         };
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         let current = game.find_object_by_stable_id(stable).unwrap();
                         let last = 1 - first;
                         let amount = if last == 0 { 2 } else { 5 };
@@ -58294,8 +58294,8 @@ fn cr_712_13a_702_145b_resolving_daybound_spells_with_nonpermanent_backs_go_to_g
                             }))],
                         ));
                         ironsmith::game_loop::resolve_stack_entry(&mut game).unwrap();
-                        assert!(game.has_day_night);
-                        assert_eq!(game.is_night, night);
+                        assert!(game.has_day_night());
+                        assert_eq!(game.is_night(), night);
                         let front_id = CardId::new();
                         let back_id = CardId::new();
                         let mut front =
@@ -58625,7 +58625,7 @@ fn cr_614_12b_simultaneous_entry_choices_cannot_overcommit_combined_life_costs()
                                 .under_owner_control(),
                             )],
                         ));
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         let paid = if accept {
                             count.min((life / 2) as usize)
                         } else {
@@ -59600,7 +59600,7 @@ fn cr_702_82b_later_devour_instances_preserve_earlier_sacrifices_for_references(
                             resources: resources.clone(),
                             choose,
                         };
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         let current = game.find_object_by_stable_id(stable).unwrap();
                         assert_ne!(current, old);
                         assert_eq!(game.current_controller(current), Some(actor));
@@ -63060,7 +63060,7 @@ fn cr_603_11_607_2h_same_effect_reveal_static_and_trigger_keep_their_link() {
                                 vec![Effect::draw(1)],
                             ));
                             ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm)
-                                .unwrap();
+                                .unwrap().expect_complete();
                             assert_eq!(dm.offers.len(), 1);
                             assert_eq!(game.player(holder).unwrap().hand.len(), 3);
                             ironsmith::put_triggers_on_stack(&mut game, &mut queue).unwrap();
@@ -64666,7 +64666,7 @@ fn cr_115_7a_change_all_targets_is_atomic_when_one_slot_has_no_alternative() {
                     assert!(ironsmith::compute_legal_actions(&game,caster).unwrap().contains(&action));
                     cr_audit_complete_priority_action(&mut game,caster,action).unwrap();assert_eq!(game.stack.len(),2);
                     let mut retarget=SelectSlots{wanted:[c,d],old:[a,b],decisions:0,issues:vec![]};
-                    ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut retarget).unwrap();
+                    ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut retarget).unwrap().expect_complete();
                     assert!(retarget.issues.is_empty(),"{:?}",retarget.issues);assert_eq!(retarget.decisions,usize::from(pattern!=2));
                     assert_eq!(game.stack.len(),1);assert_eq!(game.stack[0].object_id,spell);
                     let expected=match (pattern,choose_new) {(1,_)=>[c,d],(0,true)=>[a,d],_=>[a,b]};
@@ -67197,7 +67197,7 @@ fn cr_115_7d_e_retargeting_checks_the_final_target_set_for_objects_and_players()
                         issues: vec![],
                     };
                     ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut retarget)
-                        .unwrap();
+                        .unwrap().expect_complete();
                     assert_eq!(retarget.seen, 1);
                     assert_eq!(game.stack.len(), 1);
                     assert_eq!(game.stack[0].object_id, spell);
@@ -67466,7 +67466,7 @@ fn cr_115_7f_retargeting_preserves_announced_damage_division_and_does_not_reprom
                         .collect::<Vec<_>>()
                         .try_into()
                         .unwrap();
-                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                     assert_eq!(game.stack.len(), 1);
                     assert_eq!(game.stack[0].object_id, spell);
                     assert_eq!(dm.target_calls, 2);
@@ -67495,7 +67495,7 @@ fn cr_115_7f_retargeting_preserves_announced_damage_division_and_does_not_reprom
                             "{label}: announced shares changed during retargeting"
                         ));
                     }
-                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                     assert!(game.stack.is_empty());
                     if dm.distribution_calls != 1 {
                         discrepancies.push(format!(
@@ -67820,7 +67820,7 @@ fn cr_115_8_retargeting_keeps_chosen_modes_for_spells_and_real_abilities() {
                         assert_eq!((dm.mode_calls, dm.target_calls), (1, 1));
                         assert!(game.stack.last().unwrap().targets.is_empty());
                         dm.wanted = wanted.clone();
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         assert_eq!(game.stack.len(), 1);
                         assert_eq!(game.stack[0].target_id(), identity);
                         let label = format!(
@@ -67838,7 +67838,7 @@ fn cr_115_8_retargeting_keeps_chosen_modes_for_spells_and_real_abilities() {
                                 game.stack[0].targets
                             ));
                         }
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         assert!(game.stack.is_empty());
                         for issue in &dm.issues {
                             discrepancies.push(format!("{label}: {issue}"));
@@ -68696,7 +68696,7 @@ fn cr_608_2c_distributed_damage_keeps_object_shares_in_mixed_target_groups() {
                                         .contains(a)
                                 }));
                                 ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm)
-                                    .unwrap();
+                                    .unwrap().expect_complete();
                                 assert!(game.stack.is_empty());
                                 assert_eq!(dm.target_calls, 1);
                                 let label = format!(
@@ -68927,7 +68927,7 @@ fn cr_608_2b_c_distributed_damage_keeps_legal_shares_below_the_original_target_m
                                 .unwrap();
                                 assert!(game.stack.last().unwrap().targets.is_empty());
                                 ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm)
-                                    .unwrap();
+                                    .unwrap().expect_complete();
                                 match target {
                                     Target::Object(id) => assert!(game.object(*id).is_none()),
                                     Target::Player(p) => {
@@ -68939,7 +68939,7 @@ fn cr_608_2b_c_distributed_damage_keeps_legal_shares_below_the_original_target_m
                             }
                             assert_eq!(dm.target_calls, 1);
                             ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm)
-                                .unwrap();
+                                .unwrap().expect_complete();
                             assert!(game.stack.is_empty());
                             let label = format!(
                                 "origin={origin} caster={caster:?} players={players} invalid={invalid} required={required} budget={budget}"
@@ -69134,7 +69134,7 @@ fn cr_115_5_actual_stack_spells_and_abilities_cannot_retarget_to_themselves() {
                     seen: 0,
                     issues: vec![],
                 };
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 assert_eq!(dm.seen, usize::from(profile < 3));
                 let label = format!("origin={origin} caster={caster:?} profile={profile}");
                 for issue in dm.issues {
@@ -69297,7 +69297,7 @@ fn cr_115_5_distinct_abilities_from_the_same_source_can_target_each_other() {
                 forbidden: Some(Target::Object(subject)),
                 seen: 0,
             };
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             assert_eq!(dm.seen, usize::from(profile < 2));
             assert_eq!(
                 game.stack.last().unwrap().targets,
@@ -69424,7 +69424,7 @@ fn cr_115_5_an_ability_may_target_its_physical_source_permanent() {
                     must_include: Some(Target::Object(physical)),
                     seen: 0,
                 };
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut retarget).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut retarget).unwrap().expect_complete();
                 assert_eq!(retarget.seen, usize::from(profile < 2));
                 assert_eq!(
                     game.stack.last().unwrap().targets,
@@ -69825,7 +69825,7 @@ fn cr_115_1e_702_43a_b_keyword_modular_targets_before_optional_resolution_and_us
                             }
                             while !game.stack.is_empty() {
                                 ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm)
-                                    .unwrap();
+                                    .unwrap().expect_complete();
                             }
                             if dm.booleans != instances {
                                 discrepancies.push(format!(
@@ -70018,7 +70018,7 @@ fn cr_115_1e_keyword_only_mutate_announces_a_target_only_for_its_alternative_cas
                             .map(|m| m.name())
                             .collect::<Vec<_>>()
                     );
-                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                     // Public resolution queues lifecycle notifications. Drain them at the
                     // ordinary post-resolution boundary before reading mutation history.
                     ironsmith::game_loop::try_drain_pending_trigger_events(&mut game, &mut q)
@@ -70343,7 +70343,7 @@ fn cr_702_43a_modular_keeps_its_controller_and_predeath_counters_after_source_re
                                         ironsmith::game_loop::resolve_stack_entry_with(
                                             &mut game, &mut dm,
                                         )
-                                        .unwrap();
+                                        .unwrap().expect_complete();
                                     }
                                     if dm.booleans != instances {
                                         discrepancies.push(format!(
@@ -70587,7 +70587,7 @@ fn cr_115_7b_changing_a_target_changes_one_occurrence_even_with_repeated_origina
                             )
                             .unwrap();
                             ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm)
-                                .unwrap();
+                                .unwrap().expect_complete();
                             assert_eq!(dm.announcements, 1);
                             assert_eq!(dm.options, 1);
                             let mut expected = original;
@@ -70961,7 +70961,7 @@ fn cr_115_7c_change_any_targets_allows_zero_one_or_every_original_occurrence() {
                                 };
                                 dm.wanted = expected;
                                 ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm)
-                                    .unwrap();
+                                    .unwrap().expect_complete();
                                 assert_eq!(game.stack.len(), 1);
                                 let label = format!(
                                     "strict={strict} players={players} origin={origin} caster={caster:?} grouped={grouped} repeated={repeated} pattern={pattern}"
@@ -71233,7 +71233,7 @@ fn cr_115_7b_compiled_change_a_target_cannot_change_every_target_of_a_multitarge
                         )
                         .unwrap();
                         ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut choose)
-                            .unwrap();
+                            .unwrap().expect_complete();
                         assert_eq!(game.stack.len(), 1);
                         assert_eq!(game.stack[0].target_id(), identity);
                         let final_targets = game.stack[0].targets.clone();
@@ -71852,7 +71852,7 @@ fn cr_116_2a_granted_land_play_permissions_include_another_players_hand() {
                         cr_audit_announce_target_domain_program(
                             &mut game, other, 1, effects, &mut dm,
                         );
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         assert!(game.stack.is_empty());
                         assert_eq!(game.turn.priority_player, Some(other));
                         let grants = game
@@ -72071,7 +72071,7 @@ fn cr_116_2g_chosen_companion_action_pays_three_and_obeys_its_special_timing() {
                         preparation,
                         &mut dm,
                     );
-                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                     assert_eq!(game.turn.priority_player, Some(other));
                     let card = game.find_object_by_stable_id(stable).unwrap();
                     assert_eq!(
@@ -72712,7 +72712,7 @@ fn cr_audit_prepare_special_permanent(
         )),
         dm,
     );
-    ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap().expect_complete();
     let card = game.find_object_by_stable_id(stable).unwrap();
     assert_eq!(game.object(card).unwrap().zone, Zone::Battlefield);
     assert_eq!(game.object(card).unwrap().owner, owner);
@@ -72744,7 +72744,7 @@ fn cr_audit_prepare_special_permanent(
         dm,
     );
     if !occupied {
-        ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap().expect_complete();
     }
     assert_eq!(game.stack.len(), usize::from(occupied));
     assert_eq!(game.turn.priority_player, Some(other));
@@ -73719,7 +73719,7 @@ fn cr_116_2i_planar_roll_special_actions_count_only_paid_actions_and_obey_timing
                             Effect::new(RollPlanarDieEffect::new(PlayerFilter::Specific(roller))),
                             &mut dm,
                         );
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         assert_eq!(game.planar_die_roll_cost(actor), Some(0));
                         assert_eq!(game.planar_die_roll_cost(other), Some(0));
                         assert_eq!(game.face_up_planar_objects(), &[plane]);
@@ -73747,7 +73747,7 @@ fn cr_116_2i_planar_roll_special_actions_count_only_paid_actions_and_obey_timing
                         &mut dm,
                     );
                     if window != 4 {
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                     }
                     let mut state = PriorityLoopState::new(2);
                     if window != 5 {
@@ -74001,7 +74001,7 @@ fn cr_116_2c_end_effect_payment_belongs_to_the_resolution_player_after_control_c
                             &mut q,
                         )
                         .unwrap();
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         assert_eq!(
                             game.current_card_types(source),
                             Some(vec![CardType::Enchantment])
@@ -74052,7 +74052,7 @@ fn cr_116_2c_end_effect_payment_belongs_to_the_resolution_player_after_control_c
                                 &mut dm,
                             );
                             ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm)
-                                .unwrap();
+                                .unwrap().expect_complete();
                         }
                         assert_eq!(
                             game.controller_of_id(source),
@@ -74070,7 +74070,7 @@ fn cr_116_2c_end_effect_payment_belongs_to_the_resolution_player_after_control_c
                         let occupied = window == 2 || window == 3;
                         if !occupied {
                             ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm)
-                                .unwrap();
+                                .unwrap().expect_complete();
                         }
                         let mut state = PriorityLoopState::new(2);
                         let special =
@@ -74488,7 +74488,7 @@ fn cr_116_2d_ignore_effect_actions_follow_current_static_abilities_after_loss_an
                         cr_audit_announce_target_domain_effect(
                             &mut game, other, 1, effect, &mut dm,
                         );
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         game.update_cant_effects();
                         let abilities = game.current_abilities(source).unwrap();
                         let has_permission=abilities.iter().any(|a|matches!(&a.kind,ironsmith::AbilityKind::Static(s) if s.id()==ironsmith::static_abilities::StaticAbilityId::AnyPlayerMayPayManaToIgnoreSourceEffectUntilEndOfTurn));
@@ -74657,7 +74657,7 @@ fn cr_116_2c_delayed_trigger_prepayment_works_after_source_departure_and_stops_t
                         &mut dm,
                     );
                     let stable = game.object(source).unwrap().stable_id;
-                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                     let current = game.find_object_by_stable_id(stable).unwrap();
                     assert_eq!(
                         game.object(current).unwrap().zone,
@@ -74721,7 +74721,7 @@ fn cr_116_2c_delayed_trigger_prepayment_works_after_source_departure_and_stops_t
                         &mut dm,
                     );
                     if !occupied {
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         assert!(matches!(
                             ironsmith::game_loop::advance_priority_with_dm(
                                 &mut game, &mut queue, &mut dm
@@ -75086,7 +75086,7 @@ fn cr_702_26b_phased_out_auras_cannot_offer_or_collect_ignore_effect_payments() 
                                 &mut game, other, 1, effect, &mut dm,
                             );
                             ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm)
-                                .unwrap();
+                                .unwrap().expect_complete();
                             if mode != 0 {
                                 assert!(game.is_phased_out(aura));
                                 assert_eq!(game.is_phased_out(host), mode == 2 || mode == 4);
@@ -75102,7 +75102,7 @@ fn cr_702_26b_phased_out_auras_cannot_offer_or_collect_ignore_effect_payments() 
                                     &mut dm,
                                 );
                                 ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm)
-                                    .unwrap();
+                                    .unwrap().expect_complete();
                             }
                             let visible = mode == 0 || mode == 3 || mode == 4;
                             assert_eq!(game.is_phased_out(aura), !visible);
@@ -75535,7 +75535,7 @@ fn cr_810_9d_each_team_chooses_one_head_for_a_life_setting_instruction_through_w
                             "no life-setting choice is made during announcement: {label}"
                         );
                         let stable = game.object(source).unwrap().stable_id;
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         assert!(game.stack.is_empty());
                         let current = game.find_object_by_stable_id(stable).unwrap();
                         assert_eq!(
@@ -75612,7 +75612,7 @@ fn cr_810_9d_each_team_chooses_one_head_for_a_life_setting_instruction_through_w
                         );
                         while !game.stack.is_empty() {
                             ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut first)
-                                .unwrap();
+                                .unwrap().expect_complete();
                         }
                         for player in heads {
                             let expected = u32::from(chosen.contains(&player));
@@ -75723,7 +75723,7 @@ fn cr_904_13b_archenemy_commander_opponents_start_at_and_use_one_shared_sixty_li
             for (index, effect) in effects.into_iter().enumerate() {
                 let origin = (index % 2) as u8;
                 cr_audit_announce_target_domain_effect(&mut game, arch, origin, effect, &mut dm);
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 let expected = [67, 64, 62][index];
                 for player in &allies {
                     let actual = game.player(*player).unwrap().life;
@@ -75755,7 +75755,7 @@ fn cr_904_13b_archenemy_commander_opponents_start_at_and_use_one_shared_sixty_li
                 Effect::gain_life(4),
                 &mut dm,
             );
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             assert_eq!(game.player(arch).unwrap().life, 64);
             for player in &allies {
                 let actual = game.player(*player).unwrap().life;
@@ -75835,7 +75835,7 @@ fn cr_810_11_additional_heads_raise_shared_life_and_poison_loss_thresholds() {
                     ),
                     &mut dm,
                 );
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 for (team, members) in teams.iter().enumerate() {
                     for player in members {
                         assert_eq!(
@@ -75875,7 +75875,7 @@ fn cr_810_11_additional_heads_raise_shared_life_and_poison_loss_thresholds() {
                     ),
                     &mut dm,
                 );
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 assert!(
                     game.players.iter().all(|p| p.is_in_game()),
                     "poison loss waits for SBA"
@@ -76156,7 +76156,7 @@ fn cr_119_2_119_3_loss_and_normal_damage_can_take_life_below_signed_storage() {
                 for amount in [i32::MAX, 21] {
                     cr_audit_announce_target_domain_effect(&mut game, caster, 1,
                         Effect::lose_life_player(amount, PlayerFilter::Specific(recipient)), &mut dm);
-                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                     ironsmith::apply_state_based_actions(&mut game).unwrap();
                     assert!(game.player(recipient).unwrap().is_in_game());
                 }
@@ -76210,7 +76210,7 @@ fn cr_119_2_119_3_gain_loss_and_damage_adjust_positive_zero_and_negative_life() 
                         let mut dm = ironsmith::decision::SelectFirstDecisionMaker;
                         cr_audit_announce_target_domain_effect(&mut game, caster, 1,
                             Effect::lose_life_player(20 - starting, PlayerFilter::Specific(recipient)), &mut dm);
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         ironsmith::apply_state_based_actions(&mut game).unwrap();
                         assert_eq!(game.player(recipient).unwrap().life, starting);
                         assert!(game.player(recipient).unwrap().is_in_game());
@@ -76221,7 +76221,7 @@ fn cr_119_2_119_3_gain_loss_and_damage_adjust_positive_zero_and_negative_life() 
                             _ => Effect::deal_damage(amount, ChooseSpec::Player(PlayerFilter::Specific(recipient))),
                         };
                         cr_audit_announce_target_domain_effect(&mut game, caster, origin, effect, &mut dm);
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         ironsmith::apply_state_based_actions(&mut game).unwrap();
                         assert!(game.player(recipient).unwrap().is_in_game());
                         let required = starting + if operation == 0 { amount } else { -amount };
@@ -76277,7 +76277,7 @@ fn cr_audit_resolve_life_event_observers(
     ironsmith::game_loop::put_triggers_on_stack_with_dm(game, &mut queue, &mut dm).unwrap();
     assert!(game.stack.len() <= 24, "only the native observer triggers can be stacked: {label}");
     while !game.stack.is_empty() {
-        ironsmith::game_loop::resolve_stack_entry_with(game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(game, &mut dm).unwrap().expect_complete();
     }
     for (player, each) in [(recipient, 11), (other, 110)] {
         let actual = game.player(player).unwrap().energy_counters;
@@ -76319,7 +76319,7 @@ fn cr_119_9_real_life_gain_triggers_count_occurrences_instead_of_points_or_whole
                         };
                         let mut dm = ironsmith::decision::SelectFirstDecisionMaker;
                         cr_audit_announce_target_domain_effect(&mut game, caster, origin, effect, &mut dm);
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         let multiplier = if program == 2 { 2 } else { 1 };
                         assert_eq!(game.player(recipient).unwrap().life, 20 + amount * multiplier);
                         assert_eq!(game.player(other).unwrap().life, 20);
@@ -76376,7 +76376,7 @@ fn cr_119_9_702_15e_f_simultaneous_lifelink_triggers_once_per_source_with_redund
                             let effect = Effect::new(DealDamageBySourcesEffect::new(sources, amount.into(), targets));
                             let mut dm = ironsmith::decision::SelectFirstDecisionMaker;
                             cr_audit_announce_target_domain_effect(&mut game, caster, origin, effect, &mut dm);
-                            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                             // With two recipients, the owner both loses N damage
                             // and gains 2N life; either way its net gain is N.
                             let total = count as i32 * amount;
@@ -76420,7 +76420,7 @@ fn cr_119_6_zero_and_negative_life_actually_remove_unprotected_players_at_sba() 
                         } else if protection == 2 {
                             cr_audit_announce_target_domain_effect(&mut game, caster, 1,
                                 Effect::cant_until(Restriction::LoseGameForZeroLife(PlayerFilter::Specific(victim)), Until::EndOfTurn), &mut dm);
-                            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                             game.update_cant_effects();
                             assert!(game.can_lose_game(victim), "zero-life protection leaves other loss causes possible");
                             assert!(game.can_gain_life(victim) && game.can_lose_life(victim));
@@ -76431,7 +76431,7 @@ fn cr_119_6_zero_and_negative_life_actually_remove_unprotected_players_at_sba() 
                             Effect::lose_life_player(20 - final_life, PlayerFilter::Specific(victim))
                         };
                         cr_audit_announce_target_domain_effect(&mut game, caster, origin, effect, &mut dm);
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         assert_eq!(game.player(victim).unwrap().life, final_life);
                         assert!(game.players.iter().all(|p| p.is_in_game()), "loss waits for SBA");
                         let loses = final_life <= 0 && !protected;
@@ -76448,7 +76448,7 @@ fn cr_119_6_zero_and_negative_life_actually_remove_unprotected_players_at_sba() 
                         if protected {
                             cr_audit_announce_target_domain_effect(&mut game, caster, origin,
                                 Effect::poison_counters_player(10, PlayerFilter::Specific(victim)), &mut dm);
-                            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                             assert_eq!(game.player(victim).unwrap().poison_counters, 10);
                             assert!(game.player(victim).unwrap().is_in_game());
                             ironsmith::apply_state_based_actions(&mut game).unwrap();
@@ -76480,7 +76480,7 @@ fn cr_audit_install_life_permission(
     let mut dm = ironsmith::decision::SelectFirstDecisionMaker;
     cr_audit_announce_target_domain_effect(game, caster, 1,
         Effect::cant_until(restriction, Until::EndOfTurn), &mut dm);
-    ironsmith::game_loop::resolve_stack_entry_with(game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(game, &mut dm).unwrap().expect_complete();
     game.update_cant_effects();
     assert_eq!(game.can_gain_life(affected), kind != 1 && kind != 3);
     assert_eq!(game.can_lose_life(affected), kind != 2 && kind != 3);
@@ -76509,7 +76509,7 @@ fn cr_119_7_119_8_native_life_exchanges_are_all_or_nothing_under_directional_pro
                                 if !equal {
                                     cr_audit_announce_target_domain_effect(&mut game, caster, 1,
                                         Effect::gain_life_player(10, ChooseSpec::Player(PlayerFilter::Specific(higher))), &mut dm);
-                                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                                 }
                                 cr_audit_install_life_permission(&mut game, caster, restricted, permission);
                                 // Observers are installed only after setup and restriction.
@@ -76528,7 +76528,7 @@ fn cr_119_7_119_8_native_life_exchanges_are_all_or_nothing_under_directional_pro
                                 let label = format!("exchange higher={higher:?} caster={caster:?} origin={origin} restricted={restricted:?} permission={permission} reverse={reverse} equal={equal}");
                                 cr_audit_announce_target_domain_effect(&mut game, caster, origin,
                                     Effect::exchange_life_totals(PlayerFilter::Specific(first), PlayerFilter::Specific(second)), &mut dm);
-                                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                                 let required = if blocked { before } else { [before[1], before[0]] };
                                 let actual = players.map(|p| game.player(p).unwrap().life);
                                 if actual != required { discrepancies.push(format!("{label}: totals={actual:?}, required={required:?}")); }
@@ -76541,7 +76541,7 @@ fn cr_119_7_119_8_native_life_exchanges_are_all_or_nothing_under_directional_pro
                                 }
                                 ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
                                 assert!(game.stack.len() <= 2);
-                                while !game.stack.is_empty() { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap(); }
+                                while !game.stack.is_empty() { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete(); }
                                 for player in players {
                                     let actual = game.player(player).unwrap().energy_counters;
                                     if actual != changes as u32 { discrepancies.push(format!("{label}: {player:?} energy={actual}, required={changes}")); }
@@ -76585,7 +76585,7 @@ fn cr_119_7_119_8_native_gain_and_payment_costs_obey_life_permissions() {
                             cr_audit_protect_life_arithmetic_player(&mut game, actor);
                             cr_audit_announce_target_domain_effect(&mut game, actor, 1,
                                 Effect::lose_life_player(20 - starting, PlayerFilter::Specific(actor)), &mut dm);
-                            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         }
                         cr_audit_install_life_permission(&mut game, actor, affected, permission);
                         let cost = if family == 0 {
@@ -76607,7 +76607,7 @@ fn cr_119_7_119_8_native_gain_and_payment_costs_obey_life_permissions() {
                         if completed != required { discrepancies.push(format!("{label}: completed={completed}, required={required}")); }
                         if completed {
                             assert_eq!(game.stack.len(), 1);
-                            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         }
                         let required_energy = u32::from(required);
                         let actual_energy = game.player(actor).unwrap().energy_counters;
@@ -76663,7 +76663,7 @@ fn cr_119_7_forbidden_gains_do_not_apply_modifier_or_instead_replacements() {
                             let mut dm = ironsmith::decision::SelectFirstDecisionMaker;
                             cr_audit_announce_target_domain_effect(&mut game, caster, origin,
                                 Effect::gain_life_player(amount, ChooseSpec::Player(PlayerFilter::Specific(recipient))), &mut dm);
-                            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                             let applies = amount > 0 && permission != 1;
                             let required_life = 20 + if applies && !instead { amount + 1 } else { 0 };
                             let required_energy = if applies && instead { 3 } else { 0 };
@@ -76711,7 +76711,7 @@ fn cr_119_4b_zero_life_activation_costs_are_paid_under_shared_nonpositive_totals
                         let mut dm = ironsmith::decision::SelectFirstDecisionMaker;
                         cr_audit_announce_target_domain_effect(&mut game, payer, 1,
                             Effect::lose_life_player(30 - life, PlayerFilter::Specific(payer)), &mut dm);
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         if permission < 4 {
                             cr_audit_install_life_permission(&mut game, payer, payer, permission);
                         } else {
@@ -76738,7 +76738,7 @@ fn cr_119_4b_zero_life_activation_costs_are_paid_under_shared_nonpositive_totals
                         if offered != required { discrepancies.push(format!("{label}: offered={offered}, required={required}")); }
                         let completed = cr_audit_complete_priority_action(&mut game, payer, action).is_ok();
                         if completed != required { discrepancies.push(format!("{label}: completed={completed}, required={required}")); }
-                        if completed { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap(); }
+                        if completed { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete(); }
                         let required_life = life - if required { amount as i32 } else { 0 };
                         for (team, members) in teams.iter().enumerate() {
                             for member in members {
@@ -76798,7 +76798,7 @@ fn cr_701_10d_compiled_double_life_instructions_gain_or_lose_the_required_differ
                     let mut dm = ironsmith::decision::SelectFirstDecisionMaker;
                     cr_audit_announce_target_domain_effect(&mut game, caster, 1,
                         Effect::lose_life_player(20 - starting, PlayerFilter::Specific(recipient)), &mut dm);
-                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                     let source = game.create_object_from_definition(&definition, caster, if origin == 0 { Zone::Hand } else { Zone::Battlefield });
                     let action = if origin == 0 {
                         ironsmith::compute_legal_actions(&game, caster).unwrap().into_iter()
@@ -76808,7 +76808,7 @@ fn cr_701_10d_compiled_double_life_instructions_gain_or_lose_the_required_differ
                     if wording == 2 {
                         assert_eq!(game.stack.last().unwrap().targets, vec![Target::Player(recipient)]);
                     }
-                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                     let required = if wording == 0 { starting + 2 } else { starting * 2 };
                     let actual = game.player(recipient).unwrap().life;
                     if actual != required { discrepancies.push(format!("life-compiler origin={origin} wording={wording} caster={seat} starting={starting}: life={actual}, required={required}")); }
@@ -76856,7 +76856,7 @@ fn cr_701_10e_doubling_adds_each_selected_kind_to_permanents_and_players() {
                                     else { Effect::poison_counters_player(amount, PlayerFilter::Specific(owner)) }
                                 } else { Effect::put_counters(kind, amount, target.clone()) };
                                 cr_audit_announce_target_domain_effect(&mut game, caster, 0, effect, &mut dm);
-                                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                             }
                             let mut queue = TriggerQueue::new();
                             ironsmith::game_loop::try_drain_pending_trigger_events(&mut game, &mut queue).unwrap();
@@ -76875,7 +76875,7 @@ fn cr_701_10e_doubling_adds_each_selected_kind_to_permanents_and_players() {
                             let counter_type = if selected == 2 { None } else { Some(kinds[selected]) };
                             cr_audit_announce_target_domain_effect(&mut game, caster, origin,
                                 Effect::double_counters(counter_type, target), &mut dm);
-                            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                             let label = format!("counter seat={seat} caster={caster_seat} origin={origin} player={player_target} selected={selected} initial={initial}");
                             let mut expected_triggers = 0usize;
                             for (index, kind) in kinds.into_iter().enumerate() {
@@ -76891,7 +76891,7 @@ fn cr_701_10e_doubling_adds_each_selected_kind_to_permanents_and_players() {
                             if actual != expected_triggers { discrepancies.push(format!("{label}: placement triggers={actual}, required={expected_triggers}")); }
                             ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
                             assert!(game.stack.len() <= 7);
-                            while !game.stack.is_empty() { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap(); }
+                            while !game.stack.is_empty() { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete(); }
                             let actual = game.player(caster).unwrap().life;
                             let required = 20 + expected_triggers as i32;
                             if actual != required { discrepancies.push(format!("{label}: resolved placement-observer life={actual}, required={required}")); }
@@ -76934,7 +76934,7 @@ fn cr_701_10e_repeated_counter_doubling_must_not_stop_at_the_unsigned_storage_bo
                     else { Effect::put_counters(kind, 1, target.clone()) };
                 let mut dm = ironsmith::decision::SelectFirstDecisionMaker;
                 cr_audit_announce_target_domain_effect(&mut game, caster, 0, initial, &mut dm);
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 let mut required = 1u64;
                 for iteration in 1..=32 {
                     let before = if player_target { game.player(recipient).unwrap().counter_count(kind) } else { game.counter_count(object, kind) };
@@ -76988,15 +76988,15 @@ fn cr_701_10f_native_mana_doubling_adds_the_current_amount_of_all_six_types() {
                     for index in 0..6 { before[index] = if profile == 7 { index as u64 + 1 } else if profile > 0 && index + 1 == profile { 3 } else { 0 }; }
                     let mana = symbols.iter().zip(before).flat_map(|(symbol, n)| std::iter::repeat_n(*symbol, n as usize)).collect();
                     cr_audit_announce_target_domain_effect(&mut game, caster, 0, Effect::add_mana_player(mana, PlayerFilter::Specific(recipient)), &mut dm);
-                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                     cr_audit_announce_target_domain_effect(&mut game, caster, 0,
                         Effect::add_mana_player(vec![ManaSymbol::Colorless; 2], PlayerFilter::Specific(other)), &mut dm);
-                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                     assert_eq!(counts(&game, recipient), before);
                     let effect = Effect::new(DoubleManaPoolEffect::new(PlayerFilter::Specific(recipient)));
                     if origin == 0 {
                         cr_audit_announce_target_domain_effect(&mut game, caster, 0, effect, &mut dm);
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                     } else {
                         let definition = CardDefinitionBuilder::new(CardId::new(), "Native mana-doubling ability")
                             .card_types(vec![CardType::Artifact])
@@ -77129,12 +77129,12 @@ fn cr_701_10a_b_compiled_pt_doubling_freezes_resolution_values_as_additive_modif
                                     let effect = Effect::new(ApplyContinuousEffect::new(EffectTarget::Specific(creature),
                                         Modification::ModifyPowerToughness { power: 1, toughness: 2 }, Until::EndOfTurn));
                                     cr_audit_announce_target_domain_effect(&mut game, caster, 1, effect, &mut dm);
-                                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                                     assert_eq!(game.stack.len(), 1, "the announced doubling remains below the response");
                                 }
                                 let at_resolution = (power + i32::from(respond), toughness + 2 * i32::from(respond));
                                 assert_eq!((game.current_power(creature), game.current_toughness(creature)), (Some(at_resolution.0), Some(at_resolution.1)));
-                                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                                 let delta = (if axes != 1 { at_resolution.0 } else { 0 }, if axes != 0 { at_resolution.1 } else { 0 });
                                 let label = format!("pt caster={caster_seat} owner={owner_seat} origin={origin} axes={axes} power={power} toughness={toughness} respond={respond}");
                                 let actual = (game.current_power(creature), game.current_toughness(creature));
@@ -77142,7 +77142,7 @@ fn cr_701_10a_b_compiled_pt_doubling_freezes_resolution_values_as_additive_modif
                                 if actual != required { discrepancies.push(format!("{label}: after double={actual:?}, required={required:?}")); }
                                 cr_audit_announce_target_domain_effect(&mut game, caster, 1,
                                     Effect::new(SetBasePowerToughnessEffect::new(ChooseSpec::SpecificObject(creature), 10, 11, Until::EndOfTurn)), &mut dm);
-                                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                                 let actual = (game.current_power(creature), game.current_toughness(creature));
                                 let required = (Some(10 + i32::from(respond) + delta.0), Some(11 + 2 * i32::from(respond) + delta.1));
                                 if actual != required { discrepancies.push(format!("{label}: after later base setting={actual:?}, required={required:?}")); }
@@ -77194,7 +77194,7 @@ fn cr_701_10c_compound_doubling_keeps_negative_and_mixed_sign_characteristics_be
                         let stable = game.object(creature).unwrap().stable_id;
                         cr_audit_announce_compiled_pt_instruction(&mut game, caster, origin, &definition, creature);
                         let mut dm = ironsmith::decision::SelectFirstDecisionMaker;
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         let required = (power * if axes != 1 { 2 } else { 1 }, toughness * if axes != 0 { 2 } else { 1 });
                         let actual = (game.current_power(creature), game.current_toughness(creature));
                         let label = format!("signed-pt caster={caster_seat} owner={owner_seat} origin={origin} axes={axes} power={power} toughness={toughness}");
@@ -77325,7 +77325,7 @@ fn cr_701_10g_damage_doubling_replaces_one_event_and_updates_its_damage_and_life
                                 let effect = Effect::new(DealDamageBySourcesEffect::new(vec![ChooseSpec::SpecificObject(source)], amount.into(), target));
                                 let mut dm = ironsmith::decision::SelectFirstDecisionMaker;
                                 cr_audit_announce_target_domain_effect(&mut game, caster, origin, effect, &mut dm);
-                                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                                 let factor = if matching { 1i32 << copies } else { 1 };
                                 let required_damage = amount * factor;
                                 let label = format!("damage-double caster={caster_seat} owner={owner_seat} origin={origin} player={player_target} amount={amount} copies={copies} matching={matching}");
@@ -77341,7 +77341,7 @@ fn cr_701_10g_damage_doubling_replaces_one_event_and_updates_its_damage_and_life
                                 assert!(queue.entries.iter().all(|e| e.controller == owner));
                                 ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
                                 assert!(game.stack.len() <= 2);
-                                while !game.stack.is_empty() { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap(); }
+                                while !game.stack.is_empty() { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete(); }
                                 let actual = game.player(owner).unwrap().energy_counters;
                                 let required = if amount == 0 { 0 } else { 11 };
                                 if actual != required { discrepancies.push(format!("{label}: resolved observer energy={actual}, required={required}")); }
@@ -77456,12 +77456,12 @@ fn cr_701_11a_b_compiled_pt_tripling_freezes_twice_resolution_values_as_additive
                                     let effect = Effect::new(ApplyContinuousEffect::new(EffectTarget::Specific(creature),
                                         Modification::ModifyPowerToughness { power: 1, toughness: 2 }, Until::EndOfTurn));
                                     cr_audit_announce_target_domain_effect(&mut game, caster, 1, effect, &mut dm);
-                                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                                     assert_eq!(game.stack.len(), 1, "the announced tripling remains below the response");
                                 }
                                 let at_resolution = (power + i32::from(respond), toughness + 2 * i32::from(respond));
                                 assert_eq!((game.current_power(creature), game.current_toughness(creature)), (Some(at_resolution.0), Some(at_resolution.1)));
-                                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                                 let delta = (if axes != 1 { 2 * at_resolution.0 } else { 0 }, if axes != 0 { 2 * at_resolution.1 } else { 0 });
                                 let label = format!("triple-stats caster={caster_seat} owner={owner_seat} origin={origin} axes={axes} power={power} toughness={toughness} respond={respond}");
                                 let actual = (game.current_power(creature), game.current_toughness(creature));
@@ -77469,7 +77469,7 @@ fn cr_701_11a_b_compiled_pt_tripling_freezes_twice_resolution_values_as_additive
                                 if actual != required { discrepancies.push(format!("{label}: after triple={actual:?}, required={required:?}")); }
                                 cr_audit_announce_target_domain_effect(&mut game, caster, 1,
                                     Effect::new(SetBasePowerToughnessEffect::new(ChooseSpec::SpecificObject(creature), 10, 11, Until::EndOfTurn)), &mut dm);
-                                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                                 let actual = (game.current_power(creature), game.current_toughness(creature));
                                 let required = (Some(10 + i32::from(respond) + delta.0), Some(11 + 2 * i32::from(respond) + delta.1));
                                 if actual != required { discrepancies.push(format!("{label}: after later base setting={actual:?}, required={required:?}")); }
@@ -77521,7 +77521,7 @@ fn cr_701_11c_compound_tripling_keeps_negative_and_mixed_sign_characteristics_be
                         let stable = game.object(creature).unwrap().stable_id;
                         cr_audit_announce_compiled_pt_instruction(&mut game, caster, origin, &definition, creature);
                         let mut dm = ironsmith::decision::SelectFirstDecisionMaker;
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         let required = (power * if axes != 1 { 3 } else { 1 }, toughness * if axes != 0 { 3 } else { 1 });
                         let actual = (game.current_power(creature), game.current_toughness(creature));
                         let label = format!("triple-signed-stats caster={caster_seat} owner={owner_seat} origin={origin} axes={axes} power={power} toughness={toughness}");
@@ -77693,7 +77693,7 @@ fn cr_701_12a_b_control_exchange_uses_current_controllers_and_changes_both_sides
                             for index in 0..2 {
                                 cr_audit_announce_target_domain_effect(&mut game, caster, 1,
                                     Effect::new(ApplyContinuousEffect::new(EffectTarget::Specific(subjects[index]), Modification::ChangeController(before[index]), Until::Forever)), &mut dm);
-                                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                             }
                             assert_eq!(subjects.map(|id| game.current_controller(id)), before.map(Some));
                             let mut queue = TriggerQueue::new();
@@ -77722,7 +77722,7 @@ fn cr_701_12a_b_control_exchange_uses_current_controllers_and_changes_both_sides
                                     Effect::new(PhaseOutEffect::all(ObjectFilter::specific(subjects[index])))
                                 } else { Effect::move_to_zone(ChooseSpec::SpecificObject(subjects[index]), Zone::Hand, false) };
                                 cr_audit_announce_target_domain_effect(&mut game, caster, 1, effect, &mut dm);
-                                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                                 assert_eq!(game.stack.len(), 1);
                                 if stage <= 2 { assert!(game.is_phased_out(subjects[index])); }
                                 else { let id = game.find_object_by_stable_id(stable[index]).unwrap(); assert_eq!(game.object(id).unwrap().zone, Zone::Hand); }
@@ -77730,10 +77730,10 @@ fn cr_701_12a_b_control_exchange_uses_current_controllers_and_changes_both_sides
                                 // separate from the exchange being audited.
                                 ironsmith::game_loop::try_drain_pending_trigger_events(&mut game, &mut queue).unwrap();
                                 ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
-                                while game.stack.len() > 1 { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap(); }
+                                while game.stack.len() > 1 { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete(); }
                             }
                             let baseline = players.map(|p| game.player(p).unwrap().energy_counters);
-                            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                             let succeeds = stage == 0 && before[0] != before[1];
                             let required = if succeeds { [before[1], before[0]] } else { before };
                             let label = format!("control-exchange caster={caster:?} profile={profile} owners_reverse={owners_reverse} origin={origin} reverse={reverse} stage={stage}");
@@ -77751,7 +77751,7 @@ fn cr_701_12a_b_control_exchange_uses_current_controllers_and_changes_both_sides
                             }
                             ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
                             assert!(game.stack.len() <= 2);
-                            while !game.stack.is_empty() { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap(); }
+                            while !game.stack.is_empty() { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete(); }
                             for (index, player) in players.into_iter().enumerate() {
                                 let expected = baseline[index] + u32::from(succeeds && before.contains(&player));
                                 let actual = game.player(player).unwrap().energy_counters;
@@ -77761,7 +77761,7 @@ fn cr_701_12a_b_control_exchange_uses_current_controllers_and_changes_both_sides
                                 let index = stage - 1;
                                 cr_audit_announce_target_domain_effect(&mut game, caster, 1,
                                     Effect::new(PhaseInEffect::all(ObjectFilter::specific(subjects[index]))), &mut dm);
-                                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                                 assert!(!game.is_phased_out(subjects[index]));
                                 for side in 0..2 {
                                     let actual = game.current_controller(subjects[side]);
@@ -77811,10 +77811,10 @@ fn cr_701_12c_life_exchange_freezes_both_previous_totals_and_applies_replacement
                             let mut dm = ironsmith::decision::SelectFirstDecisionMaker;
                             cr_audit_announce_target_domain_effect(&mut game, caster, 1,
                                 Effect::gain_life_player(10, ChooseSpec::Player(PlayerFilter::Specific(higher))), &mut dm);
-                            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                             cr_audit_announce_target_domain_effect(&mut game, caster, 1,
                                 Effect::lose_life_player(20 - initial_lower, PlayerFilter::Specific(lower)), &mut dm);
-                            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                             assert_eq!((game.player(lower).unwrap().life, game.player(higher).unwrap().life), (initial_lower, 30));
                             if permission == 1 { cr_audit_install_life_permission(&mut game, caster, lower, 1); }
                             if permission == 2 { cr_audit_install_life_permission(&mut game, caster, higher, 2); }
@@ -77839,7 +77839,7 @@ fn cr_701_12c_life_exchange_freezes_both_previous_totals_and_applies_replacement
                             }
                             cr_audit_announce_target_domain_effect(&mut game, caster, origin,
                                 Effect::exchange_life_totals(PlayerFilter::Specific(lower), PlayerFilter::Specific(higher)), &mut dm);
-                            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                             let difference = 30 - initial_lower;
                             let expected_lower = if permission != 0 || replacement == 2 { initial_lower } else { initial_lower + difference * if replacement == 1 { 2 } else { 1 } };
                             let expected_higher = if permission != 0 || replacement == 3 { 30 } else { 30 - difference * if replacement == 1 { 2 } else { 1 } };
@@ -77854,7 +77854,7 @@ fn cr_701_12c_life_exchange_freezes_both_previous_totals_and_applies_replacement
                             }
                             ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
                             assert!(game.stack.len() <= 2);
-                            while !game.stack.is_empty() { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap(); }
+                            while !game.stack.is_empty() { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete(); }
                             for player in players {
                                 let expected = if permission != 0 { 0 } else if player == lower { if replacement == 2 { 3 } else { 1 } }
                                     else if player == higher { if replacement == 3 { 5 } else { 10 } } else { 0 };
@@ -77921,12 +77921,12 @@ fn cr_701_12a_compiled_source_control_exchange_requires_both_sides_to_be_present
                 let effect = if stage <= 2 { Effect::new(PhaseOutEffect::all(ObjectFilter::specific(subjects[index]))) }
                     else { Effect::move_to_zone(ChooseSpec::SpecificObject(subjects[index]), Zone::Hand, false) };
                 cr_audit_announce_target_domain_effect(&mut game, actor, 1, effect, &mut dm);
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 assert_eq!(game.stack.len(), 1);
                 if stage <= 2 { assert!(game.is_phased_out(subjects[index])); }
                 else { let current = game.find_object_by_stable_id(stable[index]).unwrap(); assert_eq!(game.object(current).unwrap().zone, Zone::Hand); }
             }
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             let required = if stage == 0 { [other, actor] } else { owners };
             let label = format!("compiled-control-exchange actor={seat} stage={stage}");
             for index in 0..2 {
@@ -77939,7 +77939,7 @@ fn cr_701_12a_compiled_source_control_exchange_requires_both_sides_to_be_present
                 let index = stage - 1;
                 cr_audit_announce_target_domain_effect(&mut game, actor, 1,
                     Effect::new(PhaseInEffect::all(ObjectFilter::specific(subjects[index]))), &mut dm);
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 assert!(!game.is_phased_out(subjects[index]));
                 for side in 0..2 {
                     let actual = game.current_controller(subjects[side]);
@@ -77998,7 +77998,7 @@ fn cr_701_12f_whole_private_zone_exchange_works_with_either_or_both_zones_empty(
                             let mut dm = ironsmith::decision::SelectFirstDecisionMaker;
                             cr_audit_announce_target_domain_effect(&mut game, caster, origin,
                                 Effect::new(ExchangeZonesEffect::new(PlayerFilter::Specific(recipient), zones[first], zones[second])), &mut dm);
-                            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                             for (stable, owner, destination, old, moved) in expected {
                                 let current = game.find_object_by_stable_id(stable).unwrap();
                                 let object = game.object(current).unwrap();
@@ -78070,7 +78070,7 @@ fn cr_701_12d_e_702_65_aura_swap_preserves_ownership_and_transfers_only_a_legal_
                                 if foreign_source_owner {
                                     cr_audit_announce_target_domain_effect(&mut game, actor, 1,
                                         Effect::new(ApplyContinuousEffect::new(EffectTarget::Specific(outgoing), Modification::ChangeController(actor), Until::Forever)), &mut first);
-                                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut first).unwrap();
+                                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut first).unwrap().expect_complete();
                                 }
                                 assert_eq!(game.current_controller(outgoing), Some(actor));
                                 let incoming = if incoming_profile == 3 { None } else {
@@ -78102,14 +78102,14 @@ fn cr_701_12d_e_702_65_aura_swap_preserves_ownership_and_transfers_only_a_legal_
                                         _ => Effect::new(PhaseOutEffect::all(ObjectFilter::specific(host))),
                                     };
                                     cr_audit_announce_target_domain_effect(&mut game, actor, 1, effect, &mut dm);
-                                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                                     ironsmith::apply_state_based_actions(&mut game).unwrap();
                                     assert_eq!(game.stack.len(), 1);
                                     if stage == 1 { assert_eq!(game.current_controller(outgoing), Some(other)); }
                                     if stage == 2 || stage == 5 { assert!(game.is_phased_out(outgoing)); }
                                 }
                                 assert_eq!(dm.seen, 0, "the hand choice is made only during Aura swap resolution");
-                                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                                 let legal_incoming = incoming_profile == 0 || (incoming_profile == 1 && host_owner == actor);
                                 let offered = !foreign_source_owner && stage <= 1 && legal_incoming;
                                 let succeeds = offered && !decline;
@@ -78185,7 +78185,7 @@ fn cr_701_12g_stat_exchanges_freeze_both_old_values_and_create_setting_effects_e
                                 for i in 0..2 {
                                     cr_audit_announce_target_domain_effect(&mut game, caster, 1,
                                         Effect::pump(pumps[i].0, pumps[i].1, ChooseSpec::SpecificObject(subjects[i]), Until::EndOfTurn), &mut dm);
-                                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                                 }
                                 let before = subjects.map(|id| (game.calculated_power(id).unwrap(), game.calculated_toughness(id).unwrap()));
                                 let axes = [left_toughness, right_toughness];
@@ -78195,7 +78195,7 @@ fn cr_701_12g_stat_exchanges_freeze_both_old_values_and_create_setting_effects_e
                                 let (left, right) = if reverse { (operands[1].clone(), operands[0].clone()) } else { (operands[0].clone(), operands[1].clone()) };
                                 cr_audit_announce_target_domain_effect(&mut game, caster, origin,
                                     Effect::new(ExchangeValuesEffect::new(left, right, Until::EndOfTurn)), &mut dm);
-                                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                                 for i in 0..2 {
                                     let mut expected = before[i];
                                     if axes[i] { expected.1 = old[1 - i] + pumps[i].1; } else { expected.0 = old[1 - i] + pumps[i].0; }
@@ -78208,7 +78208,7 @@ fn cr_701_12g_stat_exchanges_freeze_both_old_values_and_create_setting_effects_e
                                     let (p, t) = if i == 0 { (30, 31) } else { (40, 41) };
                                     cr_audit_announce_target_domain_effect(&mut game, caster, 1,
                                         Effect::new(SetBasePowerToughnessEffect::new(ChooseSpec::SpecificObject(subjects[i]), p, t, Until::Forever)), &mut dm);
-                                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                                     assert_eq!((game.calculated_power(subjects[i]), game.calculated_toughness(subjects[i])), (Some(p + pumps[i].0), Some(t + pumps[i].1)));
                                 }
                                 ironsmith::turn::execute_cleanup_step(&mut game);
@@ -78254,19 +78254,19 @@ fn cr_701_12a_g_compiled_life_stat_exchange_cancels_when_its_source_phases_out_o
                     let effect = if stage == 1 { Effect::new(PhaseOutEffect::all(ObjectFilter::specific(source))) }
                         else { Effect::move_to_zone(ChooseSpec::SpecificObject(source), Zone::Hand, false) };
                     cr_audit_announce_target_domain_effect(&mut game, actor, 1, effect, &mut dm);
-                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                     assert_eq!(game.stack.len(), 1);
                     if stage == 1 { assert!(game.is_phased_out(source)); }
                     else { let current = game.find_object_by_stable_id(stable).unwrap(); assert_eq!(game.object(current).unwrap().zone, Zone::Hand); }
                 }
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 let expected_life = if stage == 0 { old_stat } else { 20 };
                 let label = format!("numeric-source-swap stat={stat} actor={seat} stage={stage}");
                 let actual_life = game.player(actor).unwrap().life;
                 if actual_life != expected_life { discrepancies.push(format!("{label}: life={actual_life}, required={expected_life}")); }
                 if stage == 1 {
                     cr_audit_announce_target_domain_effect(&mut game, actor, 1, Effect::new(PhaseInEffect::all(ObjectFilter::specific(source))), &mut dm);
-                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                     assert!(!game.is_phased_out(source));
                 }
                 if stage <= 1 {
@@ -78313,7 +78313,7 @@ fn cr_701_12g_life_stat_exchange_uses_gain_loss_replacements_triggers_and_direct
                                 let mut dm = ironsmith::decision::SelectFirstDecisionMaker;
                                 cr_audit_announce_target_domain_effect(&mut game, caster, 1,
                                     Effect::lose_life_player(20 - old_life, PlayerFilter::Specific(player)), &mut dm);
-                                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                                 assert_eq!(game.player(player).unwrap().life, old_life);
                                 let creature_def = CardDefinitionBuilder::new(CardId::new(), "Native life-stat subject")
                                     .card_types(vec![CardType::Creature])
@@ -78343,7 +78343,7 @@ fn cr_701_12g_life_stat_exchange_uses_gain_loss_replacements_triggers_and_direct
                                 let (left, right) = if reverse { (stat, life) } else { (life, stat) };
                                 cr_audit_announce_target_domain_effect(&mut game, caster, origin,
                                     Effect::new(ExchangeValuesEffect::new(left, right, Until::Forever)), &mut dm);
-                                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                                 let blocked = (permission == 1 && old_stat > old_life) || (permission == 2 && old_stat < old_life);
                                 let changes_life = !blocked && old_stat != old_life;
                                 let expected_life = if blocked || replacement == 2 { old_life }
@@ -78359,7 +78359,7 @@ fn cr_701_12g_life_stat_exchange_uses_gain_loss_replacements_triggers_and_direct
                                     discrepancies.push(format!("{label}: life trigger controllers={:?}, required={expected_triggers} for {player:?}", queue.entries.iter().map(|e| e.controller).collect::<Vec<_>>()));
                                 }
                                 ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
-                                while !game.stack.is_empty() { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap(); }
+                                while !game.stack.is_empty() { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete(); }
                                 let expected_energy = if !changes_life { 0 } else if replacement == 2 { 3 } else if old_stat > old_life { 1 } else { 10 };
                                 let actual_energy = game.player(player).unwrap().energy_counters;
                                 if actual_energy != expected_energy { discrepancies.push(format!("{label}: energy={actual_energy}, required={expected_energy}")); }
@@ -78432,12 +78432,12 @@ fn cr_701_12h_612_3_5_text_exchange_moves_printed_rules_but_preserves_other_char
                                 for (id, ability) in [(subjects[0], StaticAbility::trample()), (subjects[1], StaticAbility::deathtouch())] {
                                     cr_audit_announce_target_domain_effect(game, actor, 1,
                                         Effect::new(ApplyContinuousEffect::new(EffectTarget::Specific(id), Modification::AddAbility(ability), Until::EndOfTurn)), dm);
-                                    ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap();
+                                    ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap().expect_complete();
                                 }
                             } else if layer_profile >= 3 {
                                 cr_audit_announce_target_domain_effect(game, actor, 1,
                                     Effect::new(ApplyContinuousEffect::new(EffectTarget::Specific(subjects[0]), Modification::RemoveAllAbilities, Until::EndOfTurn)), dm);
-                                ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap();
+                                ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap().expect_complete();
                             }
                         };
                         if layer_profile == 1 || layer_profile == 3 { apply_layer(&mut game, &mut dm); }
@@ -78445,7 +78445,7 @@ fn cr_701_12h_612_3_5_text_exchange_moves_printed_rules_but_preserves_other_char
                         effect.duration = Until::EndOfTurn;
                         cr_audit_announce_target_domain_effect(&mut game, actor, origin, Effect::new(effect), &mut dm);
                         assert_eq!(dm.calls, 1);
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         if layer_profile == 2 || layer_profile == 4 { apply_layer(&mut game, &mut dm); }
                         for i in 0..2 {
                             let c = game.calculated_characteristics(subjects[i]).unwrap();
@@ -78465,7 +78465,7 @@ fn cr_701_12h_612_3_5_text_exchange_moves_printed_rules_but_preserves_other_char
                         let mut queue = TriggerQueue::new();
                         if !removed {
                             cr_audit_complete_priority_action_with_dm(&mut game, owners[0], LegalAction::ActivateAbility { source: subjects[0], ability_index: 1 }, &mut dm, &mut queue).unwrap();
-                            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                             assert_eq!(game.player(owners[0]).unwrap().life, 23, "the gained ability's you is the new host's controller");
                         } else {
                             assert!(!ironsmith::compute_legal_actions(&game, owners[0]).unwrap().iter().any(|a| matches!(a, LegalAction::ActivateAbility { source, .. } if *source == subjects[0])));
@@ -78477,7 +78477,7 @@ fn cr_701_12h_612_3_5_text_exchange_moves_printed_rules_but_preserves_other_char
                             assert_eq!(game.turn.priority_player, Some(owners[1]));
                         }
                         cr_audit_complete_priority_action_with_dm(&mut game, owners[1], LegalAction::ActivateAbility { source: subjects[1], ability_index: 1 }, &mut dm, &mut queue).unwrap();
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         assert_eq!((game.calculated_power(subjects[0]), game.calculated_power(subjects[1])), (Some(2), Some(8)), "the transferred this-creature reference is the new host");
                         ironsmith::turn::execute_cleanup_step(&mut game);
                         for i in 0..2 { assert_eq!(game.calculated_characteristics(subjects[i]).unwrap().compiled_card_text.as_ref(), original_text[i].as_ref()); }
@@ -78525,7 +78525,7 @@ fn cr_611_2b_702_26f_compiled_text_exchange_never_starts_or_persists_after_its_d
                         .find(|a| matches!(a, LegalAction::CastSpell { spell_id, .. } if *spell_id == source_card)).unwrap();
                     cr_audit_complete_priority_action_with_dm(&mut game, actor, action, &mut dm, &mut queue).unwrap();
                     assert_eq!(dm.calls, 0);
-                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                     let source = game.find_object_by_stable_id(source_stable).unwrap();
                     assert_eq!(game.object(source).unwrap().zone, Zone::Battlefield);
                     ironsmith::game_loop::try_drain_pending_trigger_events(&mut game, &mut queue).unwrap();
@@ -78537,11 +78537,11 @@ fn cr_611_2b_702_26f_compiled_text_exchange_never_starts_or_persists_after_its_d
                         let effect = if phase { Effect::new(PhaseOutEffect::all(ObjectFilter::specific(source))) }
                             else { Effect::move_to_zone(ChooseSpec::SpecificObject(source), Zone::Hand, false) };
                         cr_audit_announce_target_domain_effect(game, actor, 1, effect, dm);
-                        ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap().expect_complete();
                     };
                     let phase_in = |game: &mut GameState, dm: &mut CrAuditTextExchangeTargets, id| {
                         cr_audit_announce_target_domain_effect(game, actor, 1, Effect::new(PhaseInEffect::all(ObjectFilter::specific(id))), dm);
-                        ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap().expect_complete();
                         assert!(!game.is_phased_out(id));
                     };
                     if stage == 1 || stage == 2 || stage == 7 {
@@ -78550,7 +78550,7 @@ fn cr_611_2b_702_26f_compiled_text_exchange_never_starts_or_persists_after_its_d
                         if stage != 1 { assert!(game.is_phased_out(source)); }
                         if stage == 7 { phase_in(&mut game, &mut dm, source); }
                     }
-                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                     let label = format!("text-duration actor={seat} same_controller={same_controller} reverse={reverse} stage={stage}");
                     let check = |game: &GameState, swapped: bool, phase: &str, discrepancies: &mut Vec<String>| {
                         for i in 0..2 {
@@ -78570,7 +78570,7 @@ fn cr_611_2b_702_26f_compiled_text_exchange_never_starts_or_persists_after_its_d
                         let effect = if stage == 6 { Effect::new(PhaseOutEffect::all(ObjectFilter::specific(subjects[0]))) }
                             else { Effect::move_to_zone(ChooseSpec::SpecificObject(subjects[0]), Zone::Hand, false) };
                         cr_audit_announce_target_domain_effect(&mut game, actor, 1, effect, &mut dm);
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         check(&game, true, "after-recipient-unavailable", &mut discrepancies);
                         if stage == 6 { phase_in(&mut game, &mut dm, subjects[0]); check(&game, true, "after-recipient-phase-in", &mut discrepancies); }
                     }
@@ -78644,12 +78644,12 @@ fn cr_701_12g_706_2_die_exchange_uses_old_base_stat_and_keeps_natural_and_final_
                                     if layers != 0 {
                                         cr_audit_announce_target_domain_effect(&mut game, owner, 1,
                                             Effect::pump(3, 4, ChooseSpec::SpecificObject(host), Until::EndOfTurn), &mut setup);
-                                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut setup).unwrap();
+                                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut setup).unwrap().expect_complete();
                                     }
                                     if layers == 2 {
                                         cr_audit_announce_target_domain_effect(&mut game, owner, 1,
                                             Effect::new(ApplyContinuousEffect::new(EffectTarget::Specific(host), Modification::SwitchPowerToughness, Until::EndOfTurn)), &mut setup);
-                                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut setup).unwrap();
+                                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut setup).unwrap().expect_complete();
                                     }
                                     let count = if roll_profile == 1 { 2 } else { 1 };
                                     let sides = if roll_profile == 2 { 20 } else { 6 };
@@ -78680,7 +78680,7 @@ fn cr_701_12g_706_2_die_exchange_uses_old_base_stat_and_keeps_natural_and_final_
                                     if count == 2 { game.force_next_die_roll(4); }
                                     let mut dm = CrAuditDieExchangeChoice { roller, accept, multiple: count == 2, die_index, toughness, booleans: 0, options: 0 };
                                     cr_audit_announce_target_domain_program(&mut game, owner, origin, program, &mut dm);
-                                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                                     let label = format!("die-stat-swap owner={seat} origin={origin} toughness={toughness} roll={roll_profile} base={base} layers={layers} accept={accept} other_roller={other_roller}");
                                     let expected_prompts = (usize::from(eligible), if swaps { 1 + usize::from(count == 2) } else { 0 });
                                     if (dm.booleans, dm.options) != expected_prompts { discrepancies.push(format!("{label}: choice calls={}/{}, required={expected_prompts:?}", dm.booleans, dm.options)); }
@@ -78701,7 +78701,7 @@ fn cr_701_12g_706_2_die_exchange_uses_old_base_stat_and_keeps_natural_and_final_
                                     let expected_triggers = count as usize + 3;
                                     if entries.len() != expected_triggers || entries.iter().any(|e| e.controller != roller) { discrepancies.push(format!("{label}: roll-observer triggers={}, required={expected_triggers}", entries.len())); }
                                     ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
-                                    while !game.stack.is_empty() { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap(); }
+                                    while !game.stack.is_empty() { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete(); }
                                     let energy = game.player(roller).unwrap().energy_counters;
                                     if energy != count + 1110 { discrepancies.push(format!("{label}: resolved roll-trigger energy={energy}, required={}", count + 1110)); }
                                     assert_eq!(game.object(observer).unwrap().owner, roller);
@@ -78757,7 +78757,7 @@ fn cr_706_7_planar_rolls_trigger_generic_roll_abilities_but_never_numeric_result
                         let mut dm = CrAuditDieExchangeChoice { roller, accept, multiple: false, die_index: 0, toughness: false, booleans: 0, options: 0 };
                         game.force_next_die_roll(face);
                         cr_audit_announce_target_domain_effect(&mut game, actor, origin, Effect::new(RollPlanarDieEffect::new(PlayerFilter::Specific(roller))), &mut dm);
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         let label = format!("planar-numeric-ignore actor={seat} other_roller={other_roller} origin={origin} accept={accept} face={face}");
                         if (dm.booleans, dm.options) != (0, 0) { discrepancies.push(format!("{label}: planar roll offered a numeric exchange choice")); }
                         let c = game.calculated_characteristics(host).unwrap();
@@ -78767,7 +78767,7 @@ fn cr_706_7_planar_rolls_trigger_generic_roll_abilities_but_never_numeric_result
                         let observed = queue.entries.iter().filter(|e| e.source == observer).count();
                         if observed != 2 { discrepancies.push(format!("{label}: generic/numeric observer trigger count={observed}, required=2generic only")); }
                         ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
-                        while !game.stack.is_empty() { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap(); }
+                        while !game.stack.is_empty() { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete(); }
                         let energy = game.player(roller).unwrap().energy_counters;
                         if energy != 11 { discrepancies.push(format!("{label}: resolved observer energy={energy}, required=11")); }
                         assert_eq!(game.planar_die_roll_cost(actor), Some(0));
@@ -78853,7 +78853,7 @@ fn cr_702_65_aura_swap_pays_cost_before_optional_exchange_and_handles_both_movem
                                 if available != 0 {
                                     let mut setup = ironsmith::decision::SelectFirstDecisionMaker;
                                     cr_audit_announce_target_domain_effect(&mut game, actor, 0, Effect::add_mana(vec![ManaSymbol::Colorless]), &mut setup);
-                                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut setup).unwrap();
+                                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut setup).unwrap().expect_complete();
                                 }
                                 assert_eq!(game.player(actor).unwrap().mana_pool.colorless, available);
                                 if mode != 0 {
@@ -78884,7 +78884,7 @@ fn cr_702_65_aura_swap_pays_cost_before_optional_exchange_and_handles_both_movem
                                 if activated {
                                     assert_eq!(game.stack.len(), 1);
                                     assert!(game.stack.last().unwrap().targets.is_empty());
-                                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                                 }
                                 let swapped = can_pay && !decline && mode != 1;
                                 let outgoing_zone = if swapped { if mode == 2 && !incoming_side { Zone::Exile } else { Zone::Hand } } else { Zone::Battlefield };
@@ -78974,7 +78974,7 @@ fn cr_701_12e_702_65_aura_swap_checks_attachment_before_departure_then_applies_s
                     let mut dm = PickAura(incoming);
                     let mut queue = TriggerQueue::new();
                     cr_audit_complete_priority_action_with_dm(&mut game, actor, LegalAction::ActivateAbility { source: outgoing, ability_index: index }, &mut dm, &mut queue).unwrap();
-                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                     let current_out = game.find_object_by_stable_id(out_stable).unwrap();
                     let current_in = game.find_object_by_stable_id(in_stable).unwrap();
                     let label = format!("aura-lost-quality actor={seat} foreign_host={foreign_host} natural_dragon={natural_dragon} requires_dragon={requires_dragon}");
@@ -79073,7 +79073,7 @@ fn cr_audit_same_owner_exile_hand_exchange(compiled: bool) {
                         }
                         assert_eq!(game.stack.len(), 1);
                         assert!(game.stack.last().unwrap().targets.is_empty());
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         assert!(game.stack.is_empty());
                         let label = format!("exile-hand-swap compiled={compiled} recipient={seat} other_caster={other_caster} origin={origin} reverse={reverse} counts={hand_count}/{exile_count}");
                         for (stable, old, expected_zone, old_zone, index) in members {
@@ -79153,7 +79153,7 @@ fn cr_701_14c_d_self_fight_is_one_combined_noncombat_damage_event_with_replaceme
                         if power != 3 {
                             cr_audit_announce_target_domain_effect(&mut game, actor, 1,
                                 Effect::pump(power - 3, 0, ChooseSpec::SpecificObject(fighter), Until::EndOfTurn), &mut dm);
-                            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         }
                         assert_eq!(game.calculated_power(fighter), Some(power));
                         let observer_def = CardDefinitionBuilder::new(CardId::new(), "Native self-fight event observer")
@@ -79178,7 +79178,7 @@ fn cr_701_14c_d_self_fight_is_one_combined_noncombat_damage_event_with_replaceme
                             cr_audit_complete_priority_action_with_dm(&mut game, actor, LegalAction::ActivateAbility { source: fighter, ability_index: index }, &mut dm, &mut queue).unwrap();
                             assert_eq!(game.stack.last().unwrap().targets, vec![ironsmith::Target::Object(fighter)]);
                         }
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         let expected_damage = if power <= 0 { 0 } else { match replacement { 1 => power * 2 + 1, 2 => power * 2 - 2, _ => power * 2 } };
                         let expected_life = 20 + if profile > 0 { expected_damage } else { 0 };
                         let label = format!("self-fight actor={seat} origin={origin} power={power} replacement={replacement} keywords={profile}");
@@ -79190,7 +79190,7 @@ fn cr_701_14c_d_self_fight_is_one_combined_noncombat_damage_event_with_replaceme
                         if queue.entries.len() != expected_triggers { discrepancies.push(format!("{label}: damage/gain/combat triggers={}, required={expected_triggers}", queue.entries.len())); }
                         assert!(queue.entries.iter().all(|e| e.controller == actor && e.source == observer));
                         ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
-                        while !game.stack.is_empty() { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap(); }
+                        while !game.stack.is_empty() { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete(); }
                         let expected_energy = if expected_damage == 0 { 1000 } else if profile > 0 { 1011 } else { 1001 };
                         if game.player(actor).unwrap().energy_counters != expected_energy { discrepancies.push(format!("{label}: resolved energy={}, required={expected_energy}", game.player(actor).unwrap().energy_counters)); }
                         game.validate_zone_consistency().unwrap();
@@ -79257,7 +79257,7 @@ fn cr_701_14a_d_fight_uses_resolution_power_and_simultaneous_noncombat_damage_be
                         let mut dm = PickPair(fighters);
                         cr_audit_announce_target_domain_effect(&mut game, actor, 1,
                             Effect::pump(power - 2, 0, ChooseSpec::SpecificObject(fighters[0]), Until::EndOfTurn), &mut dm);
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         let first = ChooseSpec::target(ChooseSpec::Object(ObjectFilter::specific(fighters[0])));
                         let second = ChooseSpec::target(ChooseSpec::Object(ObjectFilter::specific(fighters[1])));
                         cr_audit_announce_target_domain_program(&mut game, actor, origin, vec![
@@ -79267,10 +79267,10 @@ fn cr_701_14a_d_fight_uses_resolution_power_and_simultaneous_noncombat_damage_be
                         if respond {
                             cr_audit_announce_target_domain_effect(&mut game, actor, 1,
                                 Effect::pump(1, 0, ChooseSpec::SpecificObject(fighters[0]), Until::EndOfTurn), &mut dm);
-                            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                             assert_eq!(game.stack.len(), 1);
                         }
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         let dealt = (power + i32::from(respond)).max(0);
                         let label = format!("paired-fight actor={seat} same_controller={same_controller} origin={origin} power={power} respond={respond}");
                         let actual_damage = (game.damage_on(fighters[0]), game.damage_on(fighters[1]));
@@ -79292,7 +79292,7 @@ fn cr_701_14a_d_fight_uses_resolution_power_and_simultaneous_noncombat_damage_be
                             if game.object(current).unwrap().zone != expected_zone { discrepancies.push(format!("{label}: side{i} zone after lethal/deathtouch SBA={:?}, required={expected_zone:?}", game.object(current).unwrap().zone)); }
                         }
                         ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
-                        while !game.stack.is_empty() { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap(); }
+                        while !game.stack.is_empty() { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete(); }
                         let required_actor_energy = u32::from(dealt > 0) + u32::from(same_controller) + 1000 * (1 + u32::from(same_controller));
                         let required_other_energy = 1001 * u32::from(!same_controller);
                         if (game.player(actor).unwrap().energy_counters, game.player(other).unwrap().energy_counters) != (required_actor_energy, required_other_energy) { discrepancies.push(format!("{label}: resolved damage/combat trigger energy wrong")); }
@@ -79356,11 +79356,11 @@ fn cr_701_14b_compiled_fight_cancels_both_damage_assignments_after_invalid_fight
                     _ => Effect::new(ApplyContinuousEffect::new(EffectTarget::Specific(chosen), Modification::AddAbility(StaticAbility::shroud()), Until::EndOfTurn)),
                 };
                 cr_audit_announce_target_domain_effect(&mut game, actor, 1, effect, &mut dm);
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 assert_eq!(game.stack.len(), 1);
                 if stage <= 2 { assert!(game.is_phased_out(chosen)); }
             }
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             let fought = stage == 0 || stage == 8;
             let label = format!("invalid-fight actor={seat} stage={stage}");
             for i in 0..2 {
@@ -79377,7 +79377,7 @@ fn cr_701_14b_compiled_fight_cancels_both_damage_assignments_after_invalid_fight
                 if actual != expected { discrepancies.push(format!("{label}: {controller:?} damage/gain/combat triggers={actual}, required={expected}")); }
             }
             ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
-            while !game.stack.is_empty() { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap(); }
+            while !game.stack.is_empty() { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete(); }
             for controller in [actor, other] {
                 let expected_energy = if fought { 1011 } else { 0 };
                 if game.player(controller).unwrap().energy_counters != expected_energy { discrepancies.push(format!("{label}: {controller:?} resolved damage/gain/combat energy incorrect")); }
@@ -79385,7 +79385,7 @@ fn cr_701_14b_compiled_fight_cancels_both_damage_assignments_after_invalid_fight
             if stage <= 2 && stage != 0 {
                 let phased = fighters[(stage - 1) as usize];
                 cr_audit_announce_target_domain_effect(&mut game, actor, 1, Effect::new(PhaseInEffect::all(ObjectFilter::specific(phased))), &mut dm);
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 assert!(!game.is_phased_out(phased));
                 assert!(fighters.iter().all(|id| game.damage_on(*id) == 0));
             }
@@ -79445,7 +79445,7 @@ fn cr_701_13a_406_2_exile_moves_cards_from_legal_source_zones_and_ignores_indest
                             if stolen {
                                 cr_audit_announce_target_domain_effect(&mut game, caster, 1,
                                     Effect::new(ApplyContinuousEffect::new(EffectTarget::Specific(subject), Modification::ChangeController(other), Until::Forever)), &mut dm);
-                                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                                 assert_eq!(game.current_controller(subject), Some(other));
                             }
                             let mut sentinels = Vec::new();
@@ -79457,7 +79457,7 @@ fn cr_701_13a_406_2_exile_moves_cards_from_legal_source_zones_and_ignores_indest
                             // Ante membership is a native initial-state fixture
                             // for an optional ante game; ante selection is audited separately.
                             cr_audit_announce_target_domain_effect(&mut game, caster, origin, Effect::new(ironsmith::effects::ExileEffect::with_spec(ChooseSpec::SpecificObject(subject))), &mut dm);
-                            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                             let current = game.find_object_by_stable_id(stable).unwrap();
                             let object = game.object(current).unwrap();
                             let label = format!("exile-primitive owner={seat} other_caster={other_caster} origin={origin} zone={zone:?} indestructible={indestructible} stolen={stolen}");
@@ -79522,7 +79522,7 @@ fn cr_701_13a_exiling_an_actual_spell_removes_it_from_the_stack_even_if_it_canno
                         }
                         cr_audit_announce_target_domain_effect(&mut game, exiler, origin, Effect::new(ironsmith::effects::ExileEffect::with_spec(ChooseSpec::SpecificObject(spell))), &mut dm);
                         assert_eq!(game.stack.len(), 2);
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         let label = format!("stack-exile owner={seat} kind={kind} uncounterable={uncounterable} origin={origin} other_exiler={other_exiler}");
                         if !game.stack.is_empty() { discrepancies.push(format!("{label}: exiled spell remains as {} stack entries", game.stack.len())); }
                         let current = game.find_object_by_stable_id(stable).unwrap();
@@ -79535,7 +79535,7 @@ fn cr_701_13a_exiling_an_actual_spell_removes_it_from_the_stack_even_if_it_canno
                         ironsmith::game_loop::try_drain_pending_trigger_events(&mut game, &mut queue).unwrap();
                         if !queue.entries.is_empty() { discrepancies.push(format!("{label}: exiled creature still produced an ETB trigger")); }
                         ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
-                        while !game.stack.is_empty() { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap(); }
+                        while !game.stack.is_empty() { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete(); }
                         if (game.player(owner).unwrap().life, game.player(other).unwrap().life) != (20, 20) { discrepancies.push(format!("{label}: exiled spell/ETB effect still resolved")); }
                         let final_id = game.find_object_by_stable_id(stable).unwrap();
                         assert_eq!((game.object(final_id).unwrap().owner, game.object(final_id).unwrap().zone), (owner, Zone::Exile));
@@ -79574,7 +79574,7 @@ fn cr_406_7_reexiling_through_a_resolving_instruction_creates_a_new_card_and_cle
                 let sentinel = game.create_object_from_definition(&def, other, Zone::Exile);
                 let mut dm = CrAuditDeclineExileOptions;
                 cr_audit_announce_target_domain_effect(&mut game, caster, origin, Effect::new(ironsmith::effects::ExileEffect::with_spec(ChooseSpec::SpecificObject(card))), &mut dm);
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 for round in 0..3 {
                     let old = game.find_object_by_stable_id(stable).unwrap();
                     assert_eq!(game.object(old).unwrap().zone, Zone::Exile);
@@ -79582,10 +79582,10 @@ fn cr_406_7_reexiling_through_a_resolving_instruction_creates_a_new_card_and_cle
                         Effect::new(PutCountersEffect::new(CounterType::Time, 2, ChooseSpec::SpecificObject(old))),
                         Effect::new(PutCountersEffect::new(CounterType::Charge, 3, ChooseSpec::SpecificObject(old))),
                     ], &mut dm);
-                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                     assert_eq!((game.counter_count(old, CounterType::Time), game.counter_count(old, CounterType::Charge)), (2, 3));
                     cr_audit_announce_target_domain_effect(&mut game, caster, origin, Effect::new(ironsmith::effects::ExileEffect::with_spec(ChooseSpec::SpecificObject(old))), &mut dm);
-                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                     let current = game.find_object_by_stable_id(stable).unwrap();
                     let label = format!("same-zone-exile owner={seat} other_caster={other_caster} origin={origin} round={round}");
                     if current == old || game.object(old).is_some() { discrepancies.push(format!("{label}: the old exile object incarnation remains")); }
@@ -79630,14 +79630,14 @@ fn cr_701_13a_406_2_exile_handles_real_tokens_spell_copies_and_independent_stack
                     let token_definition = CardDefinitionBuilder::new(CardId::new(), "Native actually-created exile token")
                         .card_types(vec![CardType::Creature]).power_toughness(PowerToughness::fixed(2, 3)).build();
                     cr_audit_announce_target_domain_effect(&mut game, actor, origin, Effect::create_tokens(token_definition, 1), &mut dm);
-                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                     let tokens: Vec<_> = game.battlefield.iter().copied().filter(|id| game.object(*id).unwrap().kind == ObjectKind::Token).collect();
                     assert_eq!(tokens.len(), 1);
                     let token = tokens[0];
                     let stable = game.object(token).unwrap().stable_id;
                     cr_audit_announce_target_domain_effect(&mut game, actor, origin,
                         Effect::new(ironsmith::effects::ExileEffect::with_spec(ChooseSpec::SpecificObject(token))), &mut dm);
-                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                     let departed = game.find_object_by_stable_id(stable);
                     if departed.is_none_or(|id| game.object(id).unwrap().zone != Zone::Exile) { discrepancies.push(format!("{label}: token was not put into exile before SBA")); }
                     if let Some(id) = departed { assert_ne!(id, token); assert_eq!(game.object(id).unwrap().kind, ObjectKind::Token); }
@@ -79652,7 +79652,7 @@ fn cr_701_13a_406_2_exile_handles_real_tokens_spell_copies_and_independent_stack
                     let original = game.find_object_by_stable_id(original_stable).unwrap();
                     assert_eq!(game.object(original).unwrap().zone, Zone::Stack);
                     cr_audit_announce_target_domain_effect(&mut game, actor, 1, Effect::copy_spell(ChooseSpec::SpecificObject(original)), &mut dm);
-                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                     assert_eq!(game.stack.len(), 2);
                     let copy = game.stack.last().unwrap().object_id;
                     assert_ne!(copy, original);
@@ -79662,13 +79662,13 @@ fn cr_701_13a_406_2_exile_handles_real_tokens_spell_copies_and_independent_stack
                     if mode == 1 {
                         cr_audit_announce_target_domain_effect(&mut game, actor, origin,
                             Effect::new(ironsmith::effects::ExileEffect::with_spec(ChooseSpec::SpecificObject(copy))), &mut dm);
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         let departed = game.find_object_by_stable_id(copy_stable);
                         if departed.is_none_or(|id| game.object(id).unwrap().zone != Zone::Exile) { discrepancies.push(format!("{label}: copied spell was not put into exile before SBA")); }
                         if game.stack.len() != 1 || game.stack.last().is_none_or(|e| e.object_id != original) { discrepancies.push(format!("{label}: copied-spell exile failed to remove only that stack object")); }
                         ironsmith::apply_state_based_actions(&mut game).unwrap();
                         if game.find_object_by_stable_id(copy_stable).is_some() { discrepancies.push(format!("{label}: spell copy outside stack did not cease at SBA")); }
-                        while !game.stack.is_empty() { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap(); }
+                        while !game.stack.is_empty() { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete(); }
                         if game.player(actor).unwrap().life != 27 { discrepancies.push(format!("{label}: only the original spell should resolve once")); }
                     } else {
                         // Create a real activated/triggered ability above both
@@ -79680,7 +79680,7 @@ fn cr_701_13a_406_2_exile_handles_real_tokens_spell_copies_and_independent_stack
                         let ability_source = game.stack.last().unwrap().object_id;
                         assert_eq!(game.object(ability_source).unwrap().zone, Zone::Battlefield);
                         cr_audit_announce_target_domain_effect(&mut game, actor, origin, Effect::end_turn_player(PlayerFilter::Active), &mut dm);
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         if !game.stack.is_empty() { discrepancies.push(format!("{label}: ending procedure left spells/abilities on the stack")); }
                         let original_exiled = game.find_object_by_stable_id(original_stable).unwrap();
                         if game.object(original_exiled).unwrap().zone != Zone::Exile { discrepancies.push(format!("{label}: physical spell was not exiled by ending procedure")); }
@@ -79831,7 +79831,7 @@ fn cr_406_3a_b_face_down_exile_casting_requires_inspection_and_the_proposed_spel
                                 ObjectFilter::tagged("quality_exile_arrival").in_zone(Zone::Exile), PlayerFilter::You, PlayerFilter::Specific(owner)).permit_while_exiled())); }
                             program.push(Effect::new(grant));
                             cr_audit_announce_target_domain_program(&mut game, caster, origin, program, &mut dm);
-                            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                             assert!(game.stack.is_empty());
                             let exiled = game.find_object_by_stable_id(stable).unwrap();
                             assert_ne!(subject, exiled);
@@ -79866,7 +79866,7 @@ fn cr_406_3a_b_face_down_exile_casting_requires_inspection_and_the_proposed_spel
                                     if game.current_is_creature(stack) != is_creature { discrepancies.push(format!("{label}: proposed spell did not regain its printed type")); }
                                     assert_eq!(game.current_controller(stack), Some(caster));
                                     assert_eq!(game.object(stack).unwrap().owner, owner);
-                                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                                     let current = game.find_object_by_stable_id(stable).unwrap();
                                     assert_eq!(game.object(current).unwrap().zone, if is_creature { Zone::Battlefield } else { Zone::Graveyard });
                                     assert_eq!(game.player(caster).unwrap().life, if is_creature { 20 } else { 25 });
@@ -79942,7 +79942,7 @@ fn cr_406_3b_exile_permission_tests_the_resulting_bestow_spell_not_the_creature_
                             ObjectFilter::tagged("quality_exile_arrival").in_zone(Zone::Exile), PlayerFilter::You, PlayerFilter::Specific(owner)).permit_while_exiled())); }
                         program.push(Effect::new(grant));
                         cr_audit_announce_target_domain_program(&mut game, caster, origin, program, &mut dm);
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         let exiled = game.find_object_by_stable_id(stable).unwrap();
                         assert_eq!(game.object(exiled).unwrap().zone, Zone::Exile);
                         assert_eq!(game.is_face_down(exiled), visibility != 0);
@@ -79969,7 +79969,7 @@ fn cr_406_3b_exile_permission_tests_the_resulting_bestow_spell_not_the_creature_
                                 if branch.current_is_creature(stack) == bestowed { discrepancies.push(format!("{label}: stack creature quality disagrees with the chosen bestow method")); }
                                 assert_eq!(branch.object(stack).unwrap().owner, owner);
                                 assert_eq!(branch.current_controller(stack), Some(caster));
-                                ironsmith::game_loop::resolve_stack_entry_with(&mut branch, &mut dm).unwrap();
+                                ironsmith::game_loop::resolve_stack_entry_with(&mut branch, &mut dm).unwrap().expect_complete();
                                 let permanent = branch.find_object_by_stable_id(stable).unwrap();
                                 assert_eq!(branch.object(permanent).unwrap().zone, Zone::Battlefield);
                                 assert_eq!(branch.object(permanent).unwrap().attached_to, if bestowed { Some(AttachmentTarget::Object(host)) } else { None });
@@ -80026,7 +80026,7 @@ fn cr_406_3a_unqualified_face_down_exile_casts_open_before_ordinary_announcement
                             GrantPlayTaggedDuration::ForAsLongAsExiled, false, false)));
                         let mut dm = ironsmith::decision::SelectFirstDecisionMaker;
                         cr_audit_announce_target_domain_program(&mut game, caster, origin, effects, &mut dm);
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         let exiled = game.find_object_by_stable_id(stable).unwrap();
                         assert!(game.is_face_down(exiled));
                         assert_eq!(game.can_player_look_at_face_down_exiled_card(exiled, caster), entitled);
@@ -80060,7 +80060,7 @@ fn cr_406_3a_unqualified_face_down_exile_casts_open_before_ordinary_announcement
                             assert_eq!(game.current_is_creature(stack), creature);
                             assert_eq!(game.object(stack).unwrap().owner, owner);
                             assert_eq!(game.current_controller(stack), Some(caster));
-                            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                             let current = game.find_object_by_stable_id(stable).unwrap();
                             assert_eq!(game.object(current).unwrap().zone, if creature { Zone::Battlefield } else { Zone::Graveyard });
                             assert_eq!(game.player(caster).unwrap().life, if creature { 20 } else { 25 });
@@ -80114,7 +80114,7 @@ fn cr_406_3b_inspection_does_not_let_a_creature_spell_use_noncreature_exile_perm
                         grant.spell_filter = Some(quality); program.push(Effect::new(grant));
                         let mut dm = ironsmith::decision::SelectFirstDecisionMaker;
                         cr_audit_announce_target_domain_program(&mut game, caster, origin, program, &mut dm);
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         let exiled = game.find_object_by_stable_id(stable).unwrap();
                         assert_eq!(game.object(exiled).unwrap().zone, Zone::Exile);
                         assert_eq!(game.is_face_down(exiled), visibility != 0);
@@ -80135,7 +80135,7 @@ fn cr_406_3b_inspection_does_not_let_a_creature_spell_use_noncreature_exile_perm
                                     if creature { discrepancies.push(format!("{label}: actual announcement accepted a revealed creature spell under noncreature-only permission")); }
                                     assert_eq!(game.object(stack).unwrap().owner, owner);
                                     assert_eq!(game.current_controller(stack), Some(caster));
-                                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                                     let current = game.find_object_by_stable_id(stable).unwrap();
                                     assert_eq!(game.object(current).unwrap().zone, if creature { Zone::Battlefield } else { Zone::Graveyard });
                                     assert_eq!(game.player(caster).unwrap().life, if creature { 20 } else { 25 });
@@ -80205,7 +80205,7 @@ fn cr_406_4_uninspected_face_down_exile_choice_randomizes_within_the_eligible_pi
                                 PlayerFilter::Specific(owner)).permit_while_exiled())); }
                             let mut first = ironsmith::decision::SelectFirstDecisionMaker;
                             cr_audit_announce_target_domain_program(&mut game, actor, origin, program, &mut first);
-                            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut first).unwrap();
+                            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut first).unwrap().expect_complete();
                             let members = pile.iter().map(|stable| game.find_object_by_stable_id(*stable).unwrap()).collect::<Vec<_>>();
                             for id in &members {
                                 assert_eq!(game.object(*id).unwrap().zone, Zone::Exile);
@@ -80225,7 +80225,7 @@ fn cr_406_4_uninspected_face_down_exile_choice_randomizes_within_the_eligible_pi
                             cr_audit_announce_target_domain_effect(&mut game, actor, origin,
                                 Effect::new(ExileEffect::with_spec(ChooseSpec::All(ObjectFilter::default().in_zone(Zone::Library)
                                     .owned_by(PlayerFilter::Specific(actor)))).with_face_down(true)), &mut first);
-                            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut first).unwrap();
+                            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut first).unwrap().expect_complete();
                             let wanted = members[if last_member { pile_size-1 } else { 0 }];
                             let mut dm = AttemptSpecific { wanted, entitled, seen: 0 };
                             let before_random = game.irreversible_random_count();
@@ -80234,7 +80234,7 @@ fn cr_406_4_uninspected_face_down_exile_choice_randomizes_within_the_eligible_pi
                                     .owned_by(PlayerFilter::Specific(owner)), 1, PlayerFilter::You, "chosen_exile_pile_member"),
                                 Effect::new(MoveToZoneEffect::new(ChooseSpec::Tagged("chosen_exile_pile_member".into()), Zone::Graveyard, false)),
                             ], &mut dm);
-                            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                             let departed = pile.iter().filter_map(|stable| {
                                 let id = game.find_object_by_stable_id(*stable).unwrap();
                                 (game.object(id).unwrap().zone == Zone::Graveyard).then_some(*stable)
@@ -80311,28 +80311,28 @@ fn cr_audit_printed_exile_link_actions(definition: &ironsmith::cards::CardDefini
                                 Modification::AddAbilityGeneric(Ability::activated(ironsmith::cost::TotalCost::free(),
                                     vec![Effect::new(ExileEffect::all(ObjectFilter::land().in_zone(Zone::Graveyard).owned_by(PlayerFilter::You)))])), Until::Forever);
                             cr_audit_announce_target_domain_effect(&mut game, holder, 0, Effect::new(gain), &mut dm);
-                            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                             assert_eq!(game.current_abilities(sources[0]).unwrap().len(), 3);
                         }
                         if noise_order == 1 {
                             cr_audit_complete_priority_action(&mut game, holder, LegalAction::ActivateAbility { source: sources[0], ability_index: 2 }).unwrap();
-                            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         }
                         cr_audit_complete_priority_action(&mut game, holder, LegalAction::ActivateAbility { source: sources[0], ability_index: 0 }).unwrap();
                         let first_owner = game.stack.last().unwrap().linked_exile_owner.clone();
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         if noise_order == 2 {
                             cr_audit_complete_priority_action(&mut game, holder, LegalAction::ActivateAbility { source: sources[0], ability_index: 2 }).unwrap();
-                            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         }
                         let mut second_resources = Vec::new();
                         for _ in 0..second_amount { let id = game.create_object_from_definition(&resource, holder, Zone::Graveyard); second_resources.push(game.object(id).unwrap().stable_id); }
                         cr_audit_complete_priority_action(&mut game, holder, LegalAction::ActivateAbility { source: sources[1], ability_index: 0 }).unwrap();
                         let second_owner = game.stack.last().unwrap().linked_exile_owner.clone();
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         let case = format!("printed-exile-link {label} seat={seat} change={change_controller} first={first_amount} second={second_amount} noise={noise_order}");
                         cr_audit_complete_priority_action(&mut game, holder, LegalAction::ActivateAbility { source: sources[1], ability_index: 1 }).unwrap();
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         if game.player(holder).unwrap().life != 20+second_amount as i32 {
                             discrepancies.push(format!("{case}: second host's reader gained{}, required{second_amount}; pair={second_owner:?}", game.player(holder).unwrap().life-20));
                         }
@@ -80343,12 +80343,12 @@ fn cr_audit_printed_exile_link_actions(definition: &ironsmith::cards::CardDefini
                             assert_eq!(game.turn.priority_player, Some(other));
                             cr_audit_announce_target_domain_effect(&mut game, other, 0,
                                 Effect::new(ApplyContinuousEffect::new(EffectTarget::Specific(sources[0]), Modification::ChangeController(other), Until::Forever)), &mut dm);
-                            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                             assert_eq!(game.current_controller(sources[0]), Some(other)); other
                         } else { holder };
                         cr_audit_complete_priority_action(&mut game, reader, LegalAction::ActivateAbility { source: sources[0], ability_index: 1 }).unwrap();
                         let reader_owner = game.stack.last().unwrap().linked_exile_owner.clone();
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         let actual = game.player(reader).unwrap().life-if reader==holder { before_holder } else { before_other };
                         if actual != first_amount as i32 { discrepancies.push(format!("{case}: first host's reader gained{actual}, required{first_amount}; producer={first_owner:?}, reader={reader_owner:?}")); }
                         let untouched = if reader==holder { other } else { holder };
@@ -80436,14 +80436,14 @@ fn cr_607_1a_printed_self_granted_reader_links_to_the_original_printed_producer(
                         let reader=if change_controller {
                             cr_audit_complete_priority_action(&mut game,holder,LegalAction::PassPriority).unwrap();
                             cr_audit_announce_target_domain_effect(&mut game,other,0,Effect::new(ApplyContinuousEffect::new(EffectTarget::Specific(source),Modification::ChangeController(other),Until::Forever)),&mut dm);
-                            ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap(); other
+                            ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete(); other
                         } else { holder };
                         let label=format!("self-printed-link seat={seat} amount={amount} grant_first={grant_first} eot={end_of_turn} change={change_controller}");
                         for (index,nested) in [(1,false),(3,true)] {
                             let before=game.player(reader).unwrap().life;
                             let other_reader=if reader==holder {other}else{holder}; let before_other=game.player(other_reader).unwrap().life;
                             cr_audit_complete_priority_action(&mut game,reader,LegalAction::ActivateAbility{source,ability_index:index}).unwrap();
-                            ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+                            ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
                             let gain=game.player(reader).unwrap().life-before;
                             if gain!=amount as i32 { discrepancies.push(format!("{label} nested={nested}: reader gained{gain}, required{amount}")); }
                             if game.player(other_reader).unwrap().life!=before_other { discrepancies.push(format!("{label} nested={nested}: life was credited to the wrong controller")); }
@@ -80506,12 +80506,12 @@ fn cr_607_1b_607_4_transformed_reader_keeps_both_printed_producers_and_excludes_
                             if noise_stage==stage {
                                 let gained=Ability::activated(ironsmith::cost::TotalCost::free(),vec![Effect::new(ExileEffect::all(ObjectFilter::artifact().in_zone(Zone::Graveyard).owned_by(PlayerFilter::You)))]);
                                 cr_audit_announce_target_domain_effect(&mut game,holder,0,Effect::new(ApplyContinuousEffect::new(EffectTarget::Specific(source),Modification::AddAbilityGeneric(gained),Until::Forever)),&mut dm);
-                                ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+                                ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
                                 cr_audit_complete_priority_action(&mut game,holder,LegalAction::ActivateAbility{source,ability_index:if stage==1{1}else{2}}).unwrap();ironsmith::game_loop::resolve_stack_entry(&mut game).unwrap();
                             }
                             if stage==1 {
                                 cr_audit_announce_target_domain_effect(&mut game,holder,0,Effect::transform(ChooseSpec::SpecificObject(source)),&mut dm);
-                                ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+                                ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
                                 assert_eq!(game.find_object_by_stable_id(stable),Some(source));assert_eq!(game.current_name(source).as_deref(),Some("Cross-face linked back"));
                             }
                         }
@@ -80519,7 +80519,7 @@ fn cr_607_1b_607_4_transformed_reader_keeps_both_printed_producers_and_excludes_
                         let reader=if change_controller {
                             cr_audit_complete_priority_action(&mut game,holder,LegalAction::PassPriority).unwrap();
                             cr_audit_announce_target_domain_effect(&mut game,other,0,Effect::new(ApplyContinuousEffect::new(EffectTarget::Specific(source),Modification::ChangeController(other),Until::Forever)),&mut dm);
-                            ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();other
+                            ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();other
                         }else{holder};
                         cr_audit_complete_priority_action(&mut game,reader,LegalAction::ActivateAbility{source,ability_index:1}).unwrap();ironsmith::game_loop::resolve_stack_entry(&mut game).unwrap();
                         let expected=(front_amount+back_amount)as i32;let actual=game.player(reader).unwrap().life-20;
@@ -80573,12 +80573,12 @@ fn cr_406_3_608_2c_hauken_printed_private_exile_instruction_must_finish_resolvin
             let definition=if kind==1 {builder.mana_cost(ManaCost::new().add_generic(9)).power_toughness(PowerToughness::fixed(2,3)).build()}else if kind==0 {builder.mana_cost(ManaCost::new().add_generic(9)).with_spell_effect(vec![Effect::gain_life(7)]).build()}else{builder.build()};
             let library=game.create_object_from_definition(&definition,actor,Zone::Library);let card_stable=game.object(library).unwrap().stable_id;
             let mut dm=Accept;
-            cr_audit_announce_target_domain_effect(&mut game,actor,0,Effect::add_mana(vec![ManaSymbol::Blue;8]),&mut dm);ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+            cr_audit_announce_target_domain_effect(&mut game,actor,0,Effect::add_mana(vec![ManaSymbol::Blue;8]),&mut dm);ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
             let hand=game.create_object_from_definition(&front,actor,Zone::Hand);let host_stable=game.object(hand).unwrap().stable_id;
             let action=ironsmith::compute_legal_actions(&game,actor).unwrap().into_iter().find(|a|matches!(a,LegalAction::CastSpell{spell_id,..}if *spell_id==hand)).unwrap();let mut queue=TriggerQueue::new();
-            cr_audit_complete_priority_action_with_dm(&mut game,actor,action,&mut dm,&mut queue).unwrap();ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+            cr_audit_complete_priority_action_with_dm(&mut game,actor,action,&mut dm,&mut queue).unwrap();ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
             let host=game.find_object_by_stable_id(host_stable).unwrap();assert_eq!(game.player(actor).unwrap().mana_pool.total(),6);
-            cr_audit_announce_target_domain_effect(&mut game,actor,0,Effect::new(ApplyContinuousEffect::new(EffectTarget::Specific(host),Modification::AddAbility(StaticAbility::haste()),Until::EndOfTurn)),&mut dm);ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+            cr_audit_announce_target_domain_effect(&mut game,actor,0,Effect::new(ApplyContinuousEffect::new(EffectTarget::Specific(host),Modification::AddAbility(StaticAbility::haste()),Until::EndOfTurn)),&mut dm);ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
             // A separate actual game branch drives the supported exact-tag
             // draw/exile/look primitives. It does not repair the compiled card.
             let mut control=game.clone();
@@ -80588,7 +80588,7 @@ fn cr_406_3_608_2c_hauken_printed_private_exile_instruction_must_finish_resolvin
                 Effect::new(ExileEffect::with_spec(ChooseSpec::Tagged("hauken_native_chosen".into())).with_face_down(true)).tag("hauken_native_exiled"),
                 Effect::new(LookAtObjectsEffect::new(ObjectFilter::tagged("hauken_native_exiled").in_zone(Zone::Exile),PlayerFilter::You,PlayerFilter::You).permit_while_exiled()),
             ],&mut dm);
-            ironsmith::game_loop::resolve_stack_entry_with(&mut control,&mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut control,&mut dm).unwrap().expect_complete();
             let controlled=control.find_object_by_stable_id(card_stable).unwrap();assert_eq!(control.object(controlled).unwrap().zone,Zone::Exile);assert!(control.is_face_down(controlled));
             assert!(control.can_player_look_at_face_down_exiled_card(controlled,actor));assert!(!control.can_player_look_at_face_down_exiled_card(controlled,other));assert_eq!(control.player(actor).unwrap().mana_pool.total(),6);control.validate_zone_consistency().unwrap();controls+=1;
             let index=game.current_abilities(host).unwrap().iter().position(|a|matches!(a.kind,AbilityKind::Activated(_))).unwrap();let activation=LegalAction::ActivateAbility{source:host,ability_index:index};assert!(ironsmith::compute_legal_actions(&game,actor).unwrap().contains(&activation));
@@ -80601,7 +80601,8 @@ fn cr_406_3_608_2c_hauken_printed_private_exile_instruction_must_finish_resolvin
                     let entitled=current.is_some_and(|id|game.can_player_look_at_face_down_exiled_card(id,actor));
                     discrepancies.push(format!("{label}: legal printed ability failed to resolve: {error:?}; card_zone={zone:?}, inspection={entitled}, mana={}",game.player(actor).unwrap().mana_pool.total()));
                 }
-                Ok(())=>{
+                Ok(progress)=>{
+                    progress.expect_complete();
                     let current=game.find_object_by_stable_id(card_stable).unwrap();assert_eq!(game.object(current).unwrap().zone,Zone::Exile);assert!(game.is_face_down(current));
                     if !game.can_player_look_at_face_down_exiled_card(current,actor) {discrepancies.push(format!("{label}: the explicit private inspection instruction granted no entitlement"));}
                     if game.current_name(host).as_deref()!=Some("Hauken's Insight")||game.player(actor).unwrap().mana_pool.total()!=0 {discrepancies.push(format!("{label}: the accepted six-mana payment and transformation did not finish"));}
@@ -80664,7 +80665,7 @@ fn cr_audit_exile_processor_cost_observations() -> Vec<CrAuditExileProcessorCost
                         }
                         let mut dm = ironsmith::decision::SelectFirstDecisionMaker;
                         cr_audit_announce_target_domain_program(&mut game, actor, 0, program, &mut dm);
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         for stable in &resources {
                             let id = game.find_object_by_stable_id(*stable).unwrap();
                             assert_eq!(game.object(id).unwrap().zone, Zone::Exile);
@@ -80695,7 +80696,7 @@ fn cr_audit_exile_processor_cost_observations() -> Vec<CrAuditExileProcessorCost
                             let action = ironsmith::compute_legal_actions(&game, actor).unwrap().into_iter()
                                 .find(|a| matches!(a, LegalAction::CastSpell { spell_id, .. } if *spell_id == hand)).unwrap();
                             cr_audit_complete_priority_action_with_dm(&mut game, actor, action, &mut dm, &mut queue).unwrap();
-                            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         }
                         let source = game.find_object_by_stable_id(source_stable).unwrap();
                         let action = ironsmith::compute_legal_actions(&game, actor).unwrap().into_iter()
@@ -80747,7 +80748,7 @@ fn cr_audit_exile_processor_cost_observations() -> Vec<CrAuditExileProcessorCost
                             } else { assert_eq!(game.object(id).unwrap().zone,Zone::Graveyard); assert!(!game.is_face_down(id)); }
                         }
                         let random_delta = game.irreversible_random_count()-before_random;
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         assert_eq!(game.player(actor).unwrap().life,23); assert_eq!(game.player(owner).unwrap().life,20);
                         assert_eq!(game.object(game.find_object_by_stable_id(source_stable).unwrap()).unwrap().zone,
                             if origin==0 {Zone::Graveyard} else {Zone::Battlefield});
@@ -80847,7 +80848,7 @@ fn cr_406_4_two_eligible_exile_piles_keep_specific_and_random_choices_separate()
                                     ObjectFilter::tagged("distinct_pile_arrivals").in_zone(Zone::Exile),
                                     PlayerFilter::You,PlayerFilter::Specific(owner)).permit_while_exiled()));}
                                 cr_audit_announce_target_domain_program(&mut game,actor,origin,program,&mut first);
-                                ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut first).unwrap();
+                                ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut first).unwrap().expect_complete();
                             }
                             for pile in 0..2 {
                                 let can_inspect=if pile==selected_pile {inspected} else {!inspected};
@@ -80866,7 +80867,7 @@ fn cr_406_4_two_eligible_exile_piles_keep_specific_and_random_choices_separate()
                                     1,PlayerFilter::You,"chosen_pile_member"),
                                 Effect::new(MoveToZoneEffect::new(ChooseSpec::Tagged("chosen_pile_member".into()),Zone::Graveyard,false)),
                             ],&mut dm);
-                            ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+                            ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
                             let random_delta=game.irreversible_random_count()-before_random;
                             let mut departed=[Vec::new(),Vec::new()];
                             for pile in 0..2 {
@@ -80933,8 +80934,8 @@ fn cr_406_7_400_7_monarch_exile_duration_must_not_follow_a_new_exile_incarnation
                         let victim_stable=game.object(victim).unwrap().stable_id;
                         let mut dm=ironsmith::decision::SelectFirstDecisionMaker;
                         cr_audit_announce_target_domain_effect(&mut game,actor,0,Effect::new(BecomeMonarchEffect::you()),&mut dm);
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
-                        assert_eq!(game.monarch,Some(actor));
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
+                        assert_eq!(game.monarch(),Some(actor));
                         let until=Effect::new(ExileUntilEffect::new(ChooseSpec::SpecificObject(victim),ExileUntilDuration::OpponentBecomesMonarch));
                         let builder=CardDefinitionBuilder::new(CardId::new(),"Native monarch-duration instruction")
                             .mana_cost(ManaCost::new());
@@ -80950,30 +80951,30 @@ fn cr_406_7_400_7_monarch_exile_duration_must_not_follow_a_new_exile_incarnation
                         let cast=ironsmith::compute_legal_actions(&game,actor).unwrap().into_iter()
                             .find(|a|matches!(a,LegalAction::CastSpell{spell_id,..}if *spell_id==hand)).unwrap();
                         cr_audit_complete_priority_action_with_dm(&mut game,actor,cast,&mut dm,&mut queue).unwrap();
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
                         if origin==1 {
                             let source=game.find_object_by_stable_id(source_stable).unwrap();
                             let activation=ironsmith::compute_legal_actions(&game,actor).unwrap().into_iter()
                                 .find(|a|matches!(a,LegalAction::ActivateAbility{source:id,..}if *id==source)).unwrap();
                             cr_audit_complete_priority_action_with_dm(&mut game,actor,activation,&mut dm,&mut queue).unwrap();
-                            ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+                            ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
                         }
                         let first_exile=game.find_object_by_stable_id(victim_stable).unwrap();
                         assert_ne!(first_exile,victim);
                         assert_eq!(game.object(first_exile).unwrap().zone,Zone::Exile);
-                        assert_eq!(game.monarch,Some(actor));
+                        assert_eq!(game.monarch(),Some(actor));
                         match transition {
                             0=>{},
                             1=>{
                                 cr_audit_announce_target_domain_effect(&mut game,actor,0,
                                     Effect::new(ExileEffect::with_spec(ChooseSpec::SpecificObject(first_exile))),&mut dm);
-                                ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+                                ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
                             }
                             2|3=>{
                                 let intermediate=if transition==2 {Zone::Hand} else {Zone::Graveyard};
                                 cr_audit_announce_target_domain_effect(&mut game,actor,0,
                                     Effect::new(MoveToZoneEffect::new(ChooseSpec::SpecificObject(first_exile),intermediate,false)),&mut dm);
-                                ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+                                ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
                                 let current=game.find_object_by_stable_id(victim_stable).unwrap();
                                 assert_eq!(game.object(current).unwrap().zone,intermediate);
                                 // Exile the whole hand in the hidden-zone branch. This
@@ -80982,7 +80983,7 @@ fn cr_406_7_400_7_monarch_exile_duration_must_not_follow_a_new_exile_incarnation
                                 let spec=if transition==2 {ChooseSpec::All(ObjectFilter::default().in_zone(Zone::Hand)
                                     .owned_by(PlayerFilter::Specific(owner)))} else {ChooseSpec::SpecificObject(current)};
                                 cr_audit_announce_target_domain_effect(&mut game,actor,0,Effect::new(ExileEffect::with_spec(spec)),&mut dm);
-                                ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+                                ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
                             }
                             _=>unreachable!(),
                         }
@@ -80993,15 +80994,15 @@ fn cr_406_7_400_7_monarch_exile_duration_must_not_follow_a_new_exile_incarnation
                             let source=game.find_object_by_stable_id(source_stable).unwrap();
                             cr_audit_announce_target_domain_effect(&mut game,actor,0,
                                 Effect::new(ExileEffect::with_spec(ChooseSpec::SpecificObject(source))),&mut dm);
-                            ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+                            ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
                         }
                         let source=game.find_object_by_stable_id(source_stable).unwrap();
                         let source_zone=game.object(source).unwrap().zone;
                         assert_eq!(source_zone,if origin==0 {Zone::Graveyard} else if retire_source==1 {Zone::Exile} else {Zone::Battlefield});
                         cr_audit_announce_target_domain_effect(&mut game,actor,0,
                             Effect::new(BecomeMonarchEffect::new(PlayerFilter::Specific(opponent))),&mut dm);
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
-                        assert_eq!(game.monarch,Some(opponent));
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
+                        assert_eq!(game.monarch(),Some(opponent));
                         // The normal priority boundary settles decision-aware duration
                         // returns. Never call the private group-return dispatcher.
                         cr_audit_complete_priority_action_with_dm(&mut game,actor,LegalAction::PassPriority,&mut dm,&mut queue).unwrap();
@@ -81464,7 +81465,7 @@ fn cr_audit_preoccurring_monarch_duration_events(triggered: bool) -> Vec<String>
         assert_eq!(game.stack.len(),lower+1);
         resolve_one(game,queue,dm);
         assert_eq!(game.stack.len(),lower,"only the actual response resolves");
-        assert_eq!(game.monarch,Some(who));
+        assert_eq!(game.monarch(),Some(who));
     }
     let mut discrepancies=Vec::new();let mut cases=0;
     for seat in 0..2 {for foreign_owner in [false,true] {for event in 0..5 {
@@ -81511,7 +81512,7 @@ fn cr_audit_preoccurring_monarch_duration_events(triggered: bool) -> Vec<String>
         assert_eq!(game.stack.len(),1,"the actual producer is waiting on the stack");
         if event==2||event==4 {monarch(&mut game,actor,other,&mut queue,&mut dm);}
         if event==3||event==4 {
-            assert_eq!(game.monarch,Some(other));
+            assert_eq!(game.monarch(),Some(other));
             monarch(&mut game,actor,actor,&mut queue,&mut dm);
         }
         assert_eq!(game.stack.len(),1);
@@ -82245,13 +82246,13 @@ fn cr_505_5_703_4g_717_4_precombat_main_roll_is_a_turn_based_action_before_prior
                             game.face_up_attractions().iter().filter(|id|game.current_controller(**id)==Some(actor)&&game.attraction_lights(**id).unwrap().contains(&(result as u8))).count()
                         }else{0};
                         assert_eq!(queue.entries.len(),expected,"one actual Visit trigger for every matching controlled Attraction");actual_visit_triggers+=expected;
-                        ironsmith::game_loop::run_priority_loop_with(&mut game,&mut queue,&mut dm).unwrap();runner.priority_done();
+                        ironsmith::game_loop::run_priority_loop_with(&mut game,&mut queue,&mut dm).unwrap().expect_complete();runner.priority_done();
                         assert_eq!(game.player(actor).unwrap().life,20+expected as i32);assert_eq!(game.player(other).unwrap().life,20);
                         assert!(game.stack.is_empty());assert!(queue.entries.is_empty());reached=true;break;
                     }
                     if game.turn.step==Some(Step::Upkeep){saw_upkeep=true;}
                     if game.turn.step==Some(Step::Draw){saw_draw=true;}
-                    ironsmith::game_loop::run_priority_loop_with(&mut game,&mut queue,&mut dm).unwrap();runner.priority_done();
+                    ironsmith::game_loop::run_priority_loop_with(&mut game,&mut queue,&mut dm).unwrap().expect_complete();runner.priority_done();
                 },
                 other=>panic!("unexpected native turn progression {other:?}"),
             }
@@ -82350,13 +82351,13 @@ fn cr_505_5_703_4g_717_4_opened_cards_that_stop_being_attractions_do_not_cause_a
                             physical.iter().skip(transformed).filter(|id|game.attraction_lights(**id).unwrap().contains(&(result as u8))).count()
                         }else{0};
                         if count>0 {let result=*game.turn_store.turn_history.die_rolls_this_turn.get(&actor).unwrap().last().unwrap();assert!((1..=6).contains(&result));}
-                        ironsmith::game_loop::run_priority_loop_with(&mut game,&mut queue,&mut dm).unwrap();runner.priority_done();
+                        ironsmith::game_loop::run_priority_loop_with(&mut game,&mut queue,&mut dm).unwrap().expect_complete();runner.priority_done();
                         let required_life=20+if remaining>0{3+expected_visits as i32}else{0};let actual=game.player(actor).unwrap().life;
                         if actual!=required_life {discrepancies.push(format!("attraction-type-life seat={seat} opened={opened} mode={mode}: current_attractions={remaining}, actual{actual}, required{required_life}"));}
                         assert_eq!(game.player(other).unwrap().life,20);assert!(game.stack.is_empty());assert!(queue.entries.is_empty());reached=true;break;
                     }
                     if game.turn.step==Some(Step::Upkeep){saw_upkeep=true;}if game.turn.step==Some(Step::Draw){saw_draw=true;}
-                    ironsmith::game_loop::run_priority_loop_with(&mut game,&mut queue,&mut dm).unwrap();runner.priority_done();
+                    ironsmith::game_loop::run_priority_loop_with(&mut game,&mut queue,&mut dm).unwrap().expect_complete();runner.priority_done();
                 },
                 action=>panic!("unexpected type-loss lifecycle action {action:?}"),
             }

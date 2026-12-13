@@ -365,7 +365,11 @@ fn bind_chosen_name_trigger(
     })
 }
 
-impl EffectExecutor for ScheduleDelayedTriggerEffect {
+crate::effect_defaults!(ScheduleDelayedTriggerEffect => ScheduleDelayedTriggerEffect;
+    TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability
+);
+
+impl crate::effects::EffectStructure for ScheduleDelayedTriggerEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
         for effect in self.effects.all_effects() {
             visitor(effect);
@@ -374,7 +378,15 @@ impl EffectExecutor for ScheduleDelayedTriggerEffect {
             crate::ability::visit_total_cost_owned_effects(&prepayment.cost, visitor);
         }
     }
+}
 
+impl crate::effects::EffectForecast for ScheduleDelayedTriggerEffect {
+    fn primary_execution_category(&self) -> EffectExecutionCategory {
+        EffectExecutionCategory::DelayedTriggerRegistration
+    }
+}
+
+impl EffectExecutor for ScheduleDelayedTriggerEffect {
     fn execute(
         &self,
         game: &mut GameState,
@@ -778,10 +790,6 @@ impl EffectExecutor for ScheduleDelayedTriggerEffect {
         );
 
         Ok(EffectOutcome::resolved())
-    }
-
-    fn primary_execution_category(&self) -> EffectExecutionCategory {
-        EffectExecutionCategory::DelayedTriggerRegistration
     }
 }
 

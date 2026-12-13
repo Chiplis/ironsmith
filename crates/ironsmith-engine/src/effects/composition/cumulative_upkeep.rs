@@ -243,7 +243,11 @@ fn execute_payment_atomically(
     })
 }
 
-impl EffectExecutor for CumulativeUpkeepEffect {
+crate::effect_defaults!(CumulativeUpkeepEffect => CumulativeUpkeepEffect;
+    CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for CumulativeUpkeepEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
         for effect in &self.payment {
             visitor(effect);
@@ -252,7 +256,27 @@ impl EffectExecutor for CumulativeUpkeepEffect {
             visitor(effect);
         }
     }
+}
 
+impl crate::effects::TargetingCapability for CumulativeUpkeepEffect {
+    fn get_target_spec(&self) -> Option<&crate::target::ChooseSpec> {
+        super::target_metadata::first_target_spec(&[&self.payment, &self.failure])
+    }
+
+    fn decision_related_object_specs(&self) -> Vec<crate::target::ChooseSpec> {
+        super::target_metadata::related_object_specs(&[&self.payment, &self.failure])
+    }
+
+    fn target_description(&self) -> &'static str {
+        super::target_metadata::first_target_description(&[&self.payment, &self.failure], "target")
+    }
+
+    fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
+        super::target_metadata::first_target_count(&[&self.payment, &self.failure])
+    }
+}
+
+impl EffectExecutor for CumulativeUpkeepEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -427,22 +451,6 @@ impl EffectExecutor for CumulativeUpkeepEffect {
             },
         )
     }
-
-    fn get_target_spec(&self) -> Option<&crate::target::ChooseSpec> {
-        super::target_metadata::first_target_spec(&[&self.payment, &self.failure])
-    }
-
-    fn decision_related_object_specs(&self) -> Vec<crate::target::ChooseSpec> {
-        super::target_metadata::related_object_specs(&[&self.payment, &self.failure])
-    }
-
-    fn target_description(&self) -> &'static str {
-        super::target_metadata::first_target_description(&[&self.payment, &self.failure], "target")
-    }
-
-    fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
-        super::target_metadata::first_target_count(&[&self.payment, &self.failure])
-    }
 }
 
 #[cfg(test)]
@@ -497,6 +505,10 @@ mod tests {
 
     #[derive(Debug, Clone)]
     struct BooleanGatedLoseLifePayment;
+
+    crate::effect_defaults!(BooleanGatedLoseLifePayment => Native;
+        EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+    );
 
     impl EffectExecutor for BooleanGatedLoseLifePayment {
         fn execute(

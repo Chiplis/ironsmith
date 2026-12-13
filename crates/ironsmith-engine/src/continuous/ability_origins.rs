@@ -358,6 +358,17 @@ impl CalculatedAbilities {
     pub fn origin(&self, index: usize) -> Option<&AbilityOrigin> {
         self.origins.get(index)
     }
+    /// Copies and text-box replacements supply the card's own rules. Only
+    /// additional grants can require extra space in the inspector.
+    pub fn has_granted_abilities(&self) -> bool {
+        self.origins.iter().any(|origin| match origin {
+            AbilityOrigin::Effect { .. } => !origin.is_rules_text(),
+            AbilityOrigin::Borrowed { .. }
+            | AbilityOrigin::Temporary(_)
+            | AbilityOrigin::Counter { .. } => true,
+            _ => false,
+        })
+    }
     /// The effect whose text box these abilities were last replaced from.
     pub(super) fn current_effect_origin(&self) -> Option<AbilityEffectOrigin> {
         self.current_effect.clone()

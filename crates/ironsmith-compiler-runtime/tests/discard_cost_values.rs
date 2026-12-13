@@ -297,7 +297,7 @@ fn knollspine_discards_an_exact_x_mana_value_card_and_deals_announced_x() {
         assert_eq!(game.player(A).unwrap().mana_pool.total(), 2);
         assert_eq!(game.player(B).unwrap().life, 20);
         game.move_object_by_effect(source, Zone::Graveyard).unwrap();
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.player(B).unwrap().life, 17);
     }
 }
@@ -338,7 +338,7 @@ fn knollspine_noncontiguous_x_values_and_mana_bounds_do_not_waive_discard() {
         };
         activate(&mut game, action(&definition, source), &mut dm);
         assert!(dm.saw_x);
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.player(B).unwrap().life, 19);
         assert!(game.object(one).is_none(),"the exact one-value card is discarded");
         assert_eq!(game.object(paid).unwrap().zone,Zone::Hand,"the three-value card cannot substitute for announced X=1");
@@ -369,7 +369,7 @@ fn sanctum_historic_discard_accepts_artifacts_legendaries_and_sagas_but_not_fore
                 source,
                 ironsmith::static_abilities::StaticAbilityId::Indestructible
             ));
-            resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             assert!(game.current_has_static_ability_id(
                 source,
                 ironsmith::static_abilities::StaticAbilityId::Indestructible
@@ -414,7 +414,7 @@ fn krovikan_nonblack_cost_keeps_color_exclusion_and_black_branch_discards_only_a
             if black_branch {
                 dm.selections.push_back(vec!["Library filler".into()]);
             }
-            resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             assert_eq!(game.object(retained).unwrap().zone, Zone::Hand);
             assert_eq!(game.player(A).unwrap().hand.len(), 3);
             assert_eq!(
@@ -451,7 +451,7 @@ fn variable_count_discard_keeps_printed_gix_cost_and_announced_x_without_claimin
             assert_eq!(game.player(A).unwrap().mana_pool.total(), 0);
             // X=0 does not prompt for an object choice; remove the unused plan.
             dm.selections.clear();
-            resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             assert_eq!(game.player(A).unwrap().hand.len(), 3);
         }
     }
@@ -550,7 +550,7 @@ fn kozilek_printed_cost_and_target_value_work_independently_of_draw_difference_b
         activate(&mut game, action(&definition, source), &mut dm);
         assert!(dm.saw_x);
         assert_eq!(game.stack.len(), 2);
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert!(game.stack_is_empty());
         assert_eq!(game.player(B).unwrap().life, 20);
         assert!(
@@ -590,7 +590,7 @@ fn zero_x_mana_value_still_requires_and_discards_one_card() {
         };
         activate(&mut game, action(&definition, source), &mut dm);
         assert!(dm.saw_x && game.object(card).is_none());
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.player(B).unwrap().life, 20);
     }
 }

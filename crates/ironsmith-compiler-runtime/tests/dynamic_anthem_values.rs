@@ -151,7 +151,7 @@ fn crew_vehicle(game:&mut GameState,vehicle:ObjectId,controller:PlayerId) {
         progress=apply_decision_context_with_dm(game,&mut queue,&mut state,&ctx,&mut dm).unwrap();
     }
     assert!(!state.has_pending_action());assert!(game.is_tapped(crew));
-    resolve_stack_entry_with(game,&mut dm).unwrap();
+    resolve_stack_entry_with(game,&mut dm).unwrap().expect_complete();
     assert!(game.current_is_creature(vehicle));
 }
 

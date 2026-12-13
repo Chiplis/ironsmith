@@ -5549,7 +5549,7 @@ fn preserve_named_granting_source(mut ability: Ability) -> Ability {
 
 fn attached_object_abilities_grant(
     abilities: Vec<Ability>,
-    display: String,
+    display: crate::model::ast::AttachedGrantDisplay,
     condition: Option<crate::ConditionExpr>,
     protection_does_not_remove_controlled_attachments: bool,
 ) -> Result<StaticAbility, CardTextError> {
@@ -5562,11 +5562,12 @@ fn attached_object_abilities_grant(
     })?;
     // The parser builds the grant's `display` as "<subject> has ..."; the
     // generic "enchanted permanent" subject is a recorded surface.
-    let permanent_subject = display.trim_start().to_ascii_lowercase().starts_with("enchanted permanent ");
-    let mut grant = crate::static_abilities::AttachedAbilityGrant::new(first, display)
+    let permanent_subject = display.text.trim_start().to_ascii_lowercase().starts_with("enchanted permanent ");
+    let mut grant = crate::static_abilities::AttachedAbilityGrant::new(first, display.text)
         .with_additional_abilities(abilities.collect())
         .with_protection_attachment_exception(protection_does_not_remove_controlled_attachments)
-        .with_permanent_subject_surface(permanent_subject);
+        .with_permanent_subject_surface(permanent_subject)
+        .with_authored_parts(display.parts);
     if let Some(condition) = condition {
         grant = grant.with_condition(condition);
     }
@@ -5575,7 +5576,7 @@ fn attached_object_abilities_grant(
 
 fn lower_attached_keyword_action_grant(
     action: KeywordAction,
-    display: String,
+    display: crate::model::ast::AttachedGrantDisplay,
     condition: Option<crate::ConditionExpr>,
     protection_does_not_remove_controlled_attachments: bool,
 ) -> Result<StaticAbility, CardTextError> {
@@ -5661,7 +5662,7 @@ fn lower_static_set_quantifier_surface(
 
 fn lower_attached_static_ability_grant(
     ability: StaticAbilityAst,
-    display: String,
+    display: crate::model::ast::AttachedGrantDisplay,
     condition: Option<crate::ConditionExpr>,
 ) -> Result<StaticAbility, CardTextError> {
     let condition = condition.map(bind_attached_grant_condition);
@@ -5675,9 +5676,10 @@ fn lower_attached_static_ability_grant(
     }
 
     let granted = Ability::static_ability(lower_static_ability_ast(ability)?);
-    let permanent_subject = display.trim_start().to_ascii_lowercase().starts_with("enchanted permanent ");
-    let mut grant = crate::static_abilities::AttachedAbilityGrant::new(granted, display)
-        .with_permanent_subject_surface(permanent_subject);
+    let permanent_subject = display.text.trim_start().to_ascii_lowercase().starts_with("enchanted permanent ");
+    let mut grant = crate::static_abilities::AttachedAbilityGrant::new(granted, display.text)
+        .with_permanent_subject_surface(permanent_subject)
+        .with_authored_parts(display.parts);
     if let Some(condition) = condition {
         grant = grant.with_condition(condition);
     }
@@ -6015,9 +6017,15 @@ pub fn lower_static_ability_ast(ability: StaticAbilityAst) -> Result<StaticAbili
                 [rest @ .., last] => format!("{}, and {last}", rest.join(", ")),
             };
             let display = match (names.is_empty(), unblockable) {
-                (true, true) => "Equipped creature can't be blocked.".to_string(),
-                (false, true) => format!("Equipped creature has {joined} and can't be blocked."),
-                _ => format!("Equipped creature has {joined}."),
+                (true, true) => crate::model::ast::AttachedGrantDisplay::from(
+                    "Equipped creature can't be blocked.",
+                ),
+                (false, true) => {
+                    crate::model::ast::AttachedGrantDisplay::has("Equipped creature", &joined)
+                        .followed_by(" and can't be blocked.")
+                }
+                _ => crate::model::ast::AttachedGrantDisplay::has("Equipped creature", &joined)
+                    .followed_by("."),
             };
             attached_object_abilities_grant(lowered, display, None, false)
         }
@@ -6279,6 +6287,7 @@ pub(crate) fn lower_compiler_static_ability_core(
             })
         }
         crate::model::CompilerStaticAbilityPayloadCore::ConditionalDrawReplacement {
+            linked_exile_pair,
             condition,
             replacement_effects,
             optional,
@@ -6304,6 +6313,7 @@ pub(crate) fn lower_compiler_static_ability_core(
                 label,
                 payload:
                     crate::static_abilities::StaticAbilityPayload::ConditionalDrawReplacement {
+                        linked_exile_pair,
                         condition: resolve_intervening_if_without_trigger(&condition)?,
                         replacement_effects,
                         optional,

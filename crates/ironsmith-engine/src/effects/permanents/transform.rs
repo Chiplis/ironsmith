@@ -196,9 +196,23 @@ fn execute_transform_like_action_inner(
     Ok(outputs)
 }
 
-impl EffectExecutor for TransformEffect {
+crate::effect_defaults!(TransformEffect => TransformEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for TransformEffect {
     fn supports_additional_target_role(&self, spec: &ChooseSpec) -> bool { &self.target == spec }
 
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        Some(&self.target)
+    }
+
+    fn target_description(&self) -> &'static str {
+        TransformLikeAction::Transform.target_description()
+    }
+}
+
+impl EffectExecutor for TransformEffect {
     fn execute(
         &self,
         game: &mut GameState,
@@ -219,19 +233,25 @@ impl EffectExecutor for TransformEffect {
             ctx,
         )
     }
+}
+
+crate::effect_defaults!(ConvertEffect => ConvertEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for ConvertEffect {
+    fn supports_additional_target_role(&self, spec: &ChooseSpec) -> bool { &self.target == spec }
 
     fn get_target_spec(&self) -> Option<&ChooseSpec> {
         Some(&self.target)
     }
 
     fn target_description(&self) -> &'static str {
-        TransformLikeAction::Transform.target_description()
+        TransformLikeAction::Convert.target_description()
     }
 }
 
 impl EffectExecutor for ConvertEffect {
-    fn supports_additional_target_role(&self, spec: &ChooseSpec) -> bool { &self.target == spec }
-
     fn execute(
         &self,
         game: &mut GameState,
@@ -251,14 +271,6 @@ impl EffectExecutor for ConvertEffect {
             game,
             ctx,
         )
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.target)
-    }
-
-    fn target_description(&self) -> &'static str {
-        TransformLikeAction::Convert.target_description()
     }
 }
 

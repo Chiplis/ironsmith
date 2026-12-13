@@ -191,7 +191,11 @@ fn connive_body(target: ChooseSpec, player: PlayerFilter, count: Value) -> crate
     ]))
 }
 
-impl EffectExecutor for ConniveEffect {
+crate::effect_defaults!(ConniveEffect => ConniveEffect;
+    CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for ConniveEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&crate::effect::Effect)) {
         visitor(&connive_body(
             self.target.clone(),
@@ -199,7 +203,19 @@ impl EffectExecutor for ConniveEffect {
             self.count.clone(),
         ));
     }
+}
 
+impl crate::effects::TargetingCapability for ConniveEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        Some(&self.target)
+    }
+
+    fn target_description(&self) -> &'static str {
+        "creature to connive"
+    }
+}
+
+impl EffectExecutor for ConniveEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -264,14 +280,6 @@ impl EffectExecutor for ConniveEffect {
                 )
             },
         )
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.target)
-    }
-
-    fn target_description(&self) -> &'static str {
-        "creature to connive"
     }
 }
 

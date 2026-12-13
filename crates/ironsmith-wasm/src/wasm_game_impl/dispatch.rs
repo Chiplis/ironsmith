@@ -314,6 +314,7 @@ impl WasmGame {
             self.active_resolving_stack_object.clone(),
             battlefield_transitions,
             self.active_viewed_cards.as_ref(),
+            &self.active_audit_viewed_cards,
             cancelable,
             undo_land_stable_id,
             snapshot_id,
@@ -1232,7 +1233,13 @@ impl WasmGame {
             game_over_hash: hash_debug_value(&self.game_over),
             pending_cast_stack_id,
             active_resolving_stack_hash: hash_debug_value(&self.active_resolving_stack_object),
-            active_viewed_cards_hash: hash_debug_value(&self.active_viewed_cards),
+            active_viewed_cards_hash: hash_debug_value(&(
+                &self.active_viewed_cards,
+                self.active_viewed_cards.as_ref().filter(|view| view.public)
+                    .and(self.pending_decision.as_ref())
+                    .filter(|decision| matches!(decision, DecisionContext::SelectObjects(_)))
+                    .map(|_| self.active_audit_viewed_cards.as_slice()),
+            )),
             crypto_requirements_hash: hash_debug_value(&self.last_crypto_requirements),
             static_library_top_visibility_hash: self.static_library_top_visibility_hash(),
             cancelable,
@@ -1664,6 +1671,7 @@ impl WasmGame {
             runner: None,
             grand_melee_host_lanes: HashMap::new(),
             suspended_subgame_hosts: Vec::new(),
+            pending_puzzle_start: false,
             runner_awaiting_priority: false,
             runner_pending_decision: false,
             auto_cleanup_discard: true,
@@ -1849,7 +1857,37 @@ impl WasmGame {
                 team,
                 order.into_iter().map(PlayerId::from_index).collect(),
             )
-            .map_err(|error| JsValue::from_str(&error))
+            .map_err(|error| JsValue::from_str(&error))?;
+        if let Some(pregame) = self.pregame.as_mut() {
+            let order = self.game.team_apnap_player_order();
+            let reorder = |players: &mut [PlayerId]| {
+                players.sort_by_key(|player| order.iter().position(|seat| seat == player));
+            };
+            let pinned = usize::from(pregame.current_player_started_action);
+            match &mut pregame.stage {
+                PregameStage::OpeningActions { current_index, .. } => {
+                    reorder(&mut pregame.player_order[*current_index + pinned..]);
+                }
+                PregameStage::MulliganDecision { undecided_players, .. } => {
+                    reorder(&mut undecided_players[pinned..]);
+                    pregame.player_order = order;
+                }
+                PregameStage::MulliganRedraws { queue, mulliganers } => {
+                    reorder(queue);
+                    reorder(mulliganers);
+                    pregame.player_order = order;
+                }
+                PregameStage::BottomCards { queue, pending_order, resume_mulligan_decision, .. } => {
+                    let pinned = usize::from(pregame.current_player_started_action || pending_order.is_some());
+                    reorder(&mut queue[pinned..]);
+                    reorder(resume_mulligan_decision);
+                    pregame.player_order = order;
+                }
+                _ => pregame.player_order = order,
+            }
+            self.pending_decision = self.build_pregame_decision()?;
+        }
+        Ok(())
     }
 
     /// Reset game with custom player names and starting life.
@@ -1918,11 +1956,27 @@ impl WasmGame {
         Ok(())
     }
 
+    fn refresh_after_puzzle_edit(&mut self) -> Result<(), JsValue> {
+        if self.runner.is_none() && self.pending_decision.is_none() && self.pregame.is_none()
+            && self.game_over.is_none() && self.loaded_decks.is_empty()
+        {
+            self.pending_puzzle_start = true;
+            Ok(())
+        } else {
+            self.recompute_ui_decision()
+        }
+    }
+
     /// Finish a puzzle import after all requested zones have been populated.
     #[wasm_bindgen(js_name = finishPuzzleSetup)]
     pub fn finish_puzzle_setup(&mut self) -> Result<(), JsValue> {
         // Imported positions already supply their hands and battlefield.
         // Start the turn runner directly, without opening-hand decisions or draws.
+        if self.runner.is_some() {
+            // A live edit or an earlier finish already started this turn.
+            self.pending_puzzle_start = false;
+            return Ok(());
+        }
         if self.match_format == MatchFormatInput::Planechase
             && self.game.face_up_planar_objects().is_empty()
         {
@@ -3814,6 +3868,7 @@ impl WasmGame {
             self.active_resolving_stack_object.clone(),
             battlefield_transitions,
             self.active_viewed_cards.as_ref(),
+            &self.active_audit_viewed_cards,
             cancelable,
             undo_land_stable_id,
             snapshot_id,
@@ -3884,6 +3939,9 @@ impl WasmGame {
     /// Return the current UI state from the selected player perspective.
     #[wasm_bindgen(js_name = uiState)]
     pub fn ui_state(&mut self) -> Result<JsValue, JsValue> {
+        if self.pending_puzzle_start {
+            self.finish_puzzle_setup()?;
+        }
         self.recompute_stale_priority_decision()?;
         self.snapshot()
     }
@@ -4006,6 +4064,13 @@ impl WasmGame {
             return Err(JsValue::from_str(
                 "a face-down conspiracy may be inspected only by its controller",
             ));
+        }
+        if game.is_face_down(object_id)
+            && game.object(object_id).is_some_and(|card| card.zone == Zone::Exile)
+            && !object_visible_to_perspective(game, self.perspective, self.active_viewed_cards.as_ref(), object_id)
+            && !self.payment_disclosure_source_view().is_some_and(|view| view.contains_object(game, object_id))
+        {
+            return Err(JsValue::from_str("this face-down exiled card cannot be inspected"));
         }
         let definition = game
             .object(object_id)
@@ -4221,8 +4286,7 @@ impl WasmGame {
             return Err(JsValue::from_str("invalid player index"));
         };
         player.life = life;
-        self.recompute_ui_decision()?;
-        Ok(())
+        self.refresh_after_puzzle_edit()
     }
 
     /// Add a signed life delta (negative = damage, positive = gain).
@@ -4233,8 +4297,7 @@ impl WasmGame {
             return Err(JsValue::from_str("invalid player index"));
         };
         player.life += delta;
-        self.recompute_ui_decision()?;
-        Ok(())
+        self.refresh_after_puzzle_edit()
     }
 
     /// Mark a player as having forfeited the match.
@@ -4487,7 +4550,7 @@ impl WasmGame {
             player_id,
             ironsmith::zone::Zone::Hand,
         );
-        self.recompute_ui_decision()?;
+        self.refresh_after_puzzle_edit()?;
         Ok(object_id.0)
     }
 
@@ -4678,7 +4741,7 @@ impl WasmGame {
             let object_id = self
                 .add_card_to_zone_with_dm(player_id, &definition, zone, skip_triggers, &mut dm)
                 .map_err(|err| JsValue::from_str(&err))?;
-            self.recompute_ui_decision()?;
+            self.refresh_after_puzzle_edit()?;
             Ok(object_id)
         }
     }
@@ -4697,7 +4760,9 @@ impl WasmGame {
             || self.pending_decision.is_some() || !self.game.objects_in_deterministic_order().is_empty() {
             return Err(JsValue::from_str("Puzzle staging requires an empty resetEmpty runtime"));
         }
-        self.add_cards_to_zones_impl(cards_js, false)
+        let ids = self.add_cards_to_zones_impl(cards_js, false)?;
+        self.pending_puzzle_start = false;
+        Ok(ids)
     }
 
     /// Install validated planar decks for a puzzle before the first turn.
@@ -4898,7 +4963,7 @@ impl WasmGame {
                 object_ids.push(object_id);
             }
         }
-        if recompute { self.recompute_ui_decision()?; }
+        if recompute { self.refresh_after_puzzle_edit()?; }
         serde_wasm_bindgen::to_value(&object_ids).map_err(|e| {
             JsValue::from_str(&format!("failed to serialize addCardsToZones result: {e}"))
         })
@@ -5548,6 +5613,9 @@ impl WasmGame {
         let decode_started_at = PerfTimer::start();
         let command: UiCommand = serde_wasm_bindgen::from_value(command)
             .map_err(|error| JsValue::from_str(&format!("invalid command payload: {error}")))?;
+        if self.pending_puzzle_start {
+            self.finish_puzzle_setup()?;
+        }
         let result = self.dispatch_typed_command(command, decode_started_at.elapsed_ms());
         if result.is_err() && self.pending_decision_game.is_none() && self.pending_decision.is_some()
             && hash_debug_value(&self.pending_decision) == hash_debug_value(&prior_decision) {

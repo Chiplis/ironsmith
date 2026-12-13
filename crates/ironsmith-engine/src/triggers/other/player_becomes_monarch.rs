@@ -22,6 +22,10 @@ impl TriggerMatcher for PlayerBecomesMonarchTrigger {
     fn subscribed_kinds(&self) -> Option<Vec<EventKind>> {
         Some(vec![EventKind::MonarchChanged])
     }
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         format!(
             "Whenever {} {} the monarch",

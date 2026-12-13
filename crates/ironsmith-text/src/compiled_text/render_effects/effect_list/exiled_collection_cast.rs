@@ -233,36 +233,32 @@ pub(super) fn describe_source_linked_collection_cast(effects: &[&Effect]) -> Opt
         if filter.mana_value.is_some() {
             return None;
         }
-        let mut spell =
-            describe_cast_spell_filter(&filter, CastSpellFilterContext::EnclosingPermission);
-        if spell.contains("card") || !spell.ends_with("spell") {
-            // "a Hero or noncreature spell" (Scarlet Witch, Chaotic
-            // Avenger): describe each alternative as a spell noun and share
-            // the trailing "spell".
-            let mut residual = filter.clone();
-            residual.any_of.clear();
-            residual.union_surface = ObjectFilter::default().union_surface;
-            if residual != ObjectFilter::default() {
-                return None;
-            }
-            let branches = filter
-                .any_of
-                .iter()
-                .map(|branch| {
-                    let text = describe_cast_spell_filter(
-                        branch,
-                        CastSpellFilterContext::EnclosingPermission,
-                    );
-                    text.strip_suffix(" spell")
-                        .filter(|noun| !noun.is_empty() && !noun.contains("card"))
-                        .map(str::to_string)
-                })
-                .collect::<Option<Vec<_>>>()?;
-            if branches.len() < 2 {
-                return None;
-            }
-            spell = format!("{} spell", branches.join(" or "));
+        // "a Hero or noncreature spell" (Scarlet Witch, Chaotic
+        // Avenger): describe each alternative as a spell noun and share
+        // the trailing "spell".
+        let mut residual = filter.clone();
+        residual.any_of.clear();
+        residual.union_surface = ObjectFilter::default().union_surface;
+        if residual != ObjectFilter::default() {
+            return None;
         }
+        let branches = filter
+            .any_of
+            .iter()
+            .map(|branch| {
+                let text = describe_cast_spell_filter(
+                    branch,
+                    CastSpellFilterContext::EnclosingPermission,
+                );
+                text.strip_suffix(" spell")
+                    .filter(|noun| !noun.is_empty())
+                    .map(str::to_string)
+            })
+            .collect::<Option<Vec<_>>>()?;
+        if branches.len() < 2 {
+            return None;
+        }
+        let spell = format!("{} spell", branches.join(" or "));
         filter.any_of.clear();
         filter.union_surface = ObjectFilter::default().union_surface;
         Some(spell)
@@ -1327,7 +1323,7 @@ pub(super) fn describe_free_cast_any_number_from_outside_game(
     filter.owner = None;
     filter.excluded_card_types.clear();
     let spell = describe_cast_spell_filter(&filter, CastSpellFilterContext::EnclosingPermission);
-    if spell.contains("card") || !spell.ends_with("spell") {
+    if !spell.ends_with("spell") {
         return None;
     }
     let spells = pluralize_cast_spell_description(&spell);

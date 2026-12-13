@@ -70,6 +70,10 @@ fn lost_mana(
     Ok((symbols, units))
 }
 
+crate::effect_defaults!(AddManaLostThisWayEffect => AddManaLostThisWayEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for AddManaLostThisWayEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(

@@ -187,9 +187,9 @@ fn full_payment_is_required_before_choice_search_and_shuffle() {
                 assert_eq!(game.player(A).unwrap().mana_pool.total(), 3);
                 choices.decline = true;
                 choices.cancel_mana = false;
-                resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+                resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
             } else {
-                resolution.unwrap();
+                resolution.unwrap().expect_complete();
             }
             assert!(game.stack_is_empty());
             let paid = scenario == 0;
@@ -235,7 +235,7 @@ fn departed_returned_or_stolen_source_cannot_pay_and_never_spends_mana() {
             let current = game.find_object_by_stable_id(stable).unwrap();
             let zone = game.object(current).unwrap().zone;
             let controller = game.current_controller(current);
-            resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+            resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
             assert_eq!(game.player(A).unwrap().mana_pool.total(), 3);
             assert_eq!(choices.mana_calls, 0, "preflight must reject the complete cost");
             assert_eq!(game.object(current).unwrap().zone, zone);
@@ -252,7 +252,7 @@ fn successful_payment_with_no_matching_basics_still_searches_and_shuffles() {
         let stable = game.object(source).unwrap().stable_id;
         let library_count = game.player(A).unwrap().library.len();
         queue_combat_trigger(&mut game, source, &mut choices);
-        resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+        resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
         assert_eq!(game.player(A).unwrap().mana_pool.total(), 0);
         assert_eq!(game.object(game.find_object_by_stable_id(stable).unwrap()).unwrap().zone, Zone::Graveyard);
         assert_eq!(game.player(A).unwrap().library.len(), library_count);
@@ -284,7 +284,7 @@ fn pending_mana_or_sacrifice_addition_replays_without_partial_cost_or_reward() {
             queue_combat_trigger(&mut game, source, &mut choices);
             let stack_id = game.stack.last().unwrap().object_id;
             let library = game.player(A).unwrap().library.clone();
-            resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+            resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_pending();
             assert!(choices.pending);
             assert_eq!(game.stack.last().unwrap().object_id, stack_id);
             assert_eq!(game.player(A).unwrap().mana_pool.total(), 3);
@@ -295,7 +295,7 @@ fn pending_mana_or_sacrifice_addition_replays_without_partial_cost_or_reward() {
             choices.pending = false;
             choices.pause_mana = false;
             choices.pause_boolean_at = None;
-            resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+            resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
             assert!(game.stack_is_empty());
             assert_eq!(game.player(A).unwrap().mana_pool.total(), 0);
             assert_eq!(game.object(game.find_object_by_stable_id(stable).unwrap()).unwrap().zone, Zone::Graveyard);
@@ -336,7 +336,7 @@ fn sacrifice_execution_failure_is_typed_atomic_and_retryable() {
         assert_eq!(game.next_object_id_counter(), next_id);
         assert_no_reward(&game, &choices);
         game.set_token_creation_limits(Default::default());
-        resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+        resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
         assert!(game.stack_is_empty());
         assert_eq!(game.player(A).unwrap().mana_pool.total(), 0);
         assert_eq!(game.object(game.find_object_by_stable_id(stable).unwrap()).unwrap().zone, Zone::Graveyard);
@@ -368,7 +368,7 @@ fn replacement_modified_original_sacrifice_completes_the_cost() {
                 ),
             );
             queue_combat_trigger(&mut game, source, &mut choices);
-            resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+            resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
             assert!(game.stack_is_empty());
             assert_eq!(game.player(A).unwrap().mana_pool.total(), 0);
             let current = game.find_object_by_stable_id(stable).unwrap();
@@ -398,7 +398,7 @@ fn paid_cost_with_no_land_choice_keeps_an_empty_result_and_finishes_shuffle() {
         choices.objects.clear();
         let library = game.player(A).unwrap().library.clone();
         queue_combat_trigger(&mut game, source, &mut choices);
-        resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+        resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
         assert!(game.stack_is_empty());
         assert_eq!(game.player(A).unwrap().mana_pool.total(), 0);
         assert_eq!(game.object(game.find_object_by_stable_id(stable).unwrap()).unwrap().zone, Zone::Graveyard);

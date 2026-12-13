@@ -11,9 +11,19 @@ use crate::effects::{ExecutionContext, ExecutionError};
 use crate::game_state::GameState;
 pub use ironsmith_core::RevealTopEffect;
 
+crate::effect_defaults!(RevealTopEffect => RevealTopEffect;
+    EffectStructure, TargetingCapability, CostCapability, ManaProductionCapability, EffectForecast
+);
+
 /// Effect that reveals the top card of a player's library and tags it.
 ///
 /// This is a composable primitive for effects like Goblin Guide.
+impl crate::effects::PreparedActionCapability for RevealTopEffect {
+    fn is_read_only_simultaneous_player_action(&self) -> bool {
+        true
+    }
+}
+
 impl EffectExecutor for RevealTopEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
@@ -48,10 +58,6 @@ impl EffectExecutor for RevealTopEffect {
             );
         }
         Ok(result.attach_to_outputs(EffectOutcome::count(count)))
-    }
-
-    fn is_read_only_simultaneous_player_action(&self) -> bool {
-        true
     }
 }
 

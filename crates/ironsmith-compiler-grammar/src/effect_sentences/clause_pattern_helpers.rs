@@ -2155,6 +2155,7 @@ pub fn parse_prevent_next_time_damage_sentence(
             target,
             shape.portion,
             shape.combat_only,
+            shape.this_combat,
         )
     } else if shape.reflect_damage_to_source_controller {
         EffectAst::subject_verb_prevent_next_time_damage_with_reflection(source, target, true)

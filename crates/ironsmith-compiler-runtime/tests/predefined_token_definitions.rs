@@ -176,7 +176,7 @@ fn settle(game: &mut GameState, queue: &mut TriggerQueue, choices: &mut Choices)
         if game.stack_is_empty() {
             return;
         }
-        ironsmith::game_loop::resolve_stack_entry_with(game, choices).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(game, choices).unwrap().expect_complete();
         ironsmith::rules::state_based::apply_state_based_actions_with(game, choices).unwrap();
     }
     panic!("bounded token fixture did not settle");

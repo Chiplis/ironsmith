@@ -151,7 +151,7 @@ fn swaps_an_artifact_for_an_artifact_card_in_its_controllers_graveyard() {
         board.bob_relic,
         board.alice_relic
     );
-    ironsmith::game_loop::resolve_stack_entry_with(&mut board.game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut board.game, &mut dm).unwrap().expect_complete();
     assert_eq!(
         zone_of(&board.game, "Bob Rock"),
         Some(Zone::Graveyard),
@@ -209,7 +209,7 @@ fn nothing_happens_if_either_target_becomes_illegal() {
                 .game
                 .move_object(board.bob_rock, Zone::Hand, EventCause::effect());
         }
-        ironsmith::game_loop::resolve_stack_entry_with(&mut board.game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut board.game, &mut dm).unwrap().expect_complete();
         if remove_card {
             assert_eq!(
                 zone_of(&board.game, "Bob Rock"),

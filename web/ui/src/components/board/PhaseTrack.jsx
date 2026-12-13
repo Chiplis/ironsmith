@@ -138,7 +138,7 @@ export default function PhaseTrack({ compact = false, reserveCombatSpace = false
 
   const renderDot = (entry, kind, player, disabled) => {
     const key = `${kind}:${entry}`;
-    const mode = priorityStopMode(priorityStops, key, player.id);
+    const mode = priorityStopMode(priorityStops, key, player.id, state?.perspective);
     const label = phaseLabel(entry, kind);
     const status = STOP_STATUS[mode] || 'No stop';
     const name = realPlayers ? `${playerName(player)}'s turn` : 'Turn';

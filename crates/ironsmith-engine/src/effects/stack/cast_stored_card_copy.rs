@@ -15,6 +15,10 @@ impl CastStoredCardCopyEffect {
         Self { card: card.clone() }
     }
 }
+crate::effect_defaults!(CastStoredCardCopyEffect => CastStoredCardCopyEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for CastStoredCardCopyEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(

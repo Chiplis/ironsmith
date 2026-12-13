@@ -1068,11 +1068,10 @@ fn process_event_direct_inner(
                     }
                     TraitApplyResult::Prevented => TraitEventResult::Prevented,
                     TraitApplyResult::Replaced(effects) => TraitEventResult::Replaced {
-                        context: Box::new(ReplacementEventContext::new(
+                        context: Box::new(ReplacementEventContext::for_effect(
                             &game,
                             event.clone(),
-                            &state,
-                        )),
+                            &state, &chosen_effect)),
                         effects,
                         effect_id,
                         replacement: chosen_effect.replacement.clone(),
@@ -1181,7 +1180,7 @@ fn process_event_direct_inner(
             }
             TraitApplyResult::Prevented => TraitEventResult::Prevented,
             TraitApplyResult::Replaced(effects) => TraitEventResult::Replaced {
-                context: Box::new(ReplacementEventContext::new(&game, event.clone(), &state)),
+                context: Box::new(ReplacementEventContext::for_effect(&game, event.clone(), &state, &chosen_effect)),
                 effects,
                 effect_id,
                 replacement: chosen_effect.replacement.clone(),
@@ -1233,7 +1232,7 @@ fn tied_replacements_are_duplicate_regeneration_shields(
     let same_instead_payload =
         |effect: &ReplacementEffect| match (&effect.replacement, &first.replacement) {
             (ReplacementAction::Instead(a), ReplacementAction::Instead(b)) => {
-                a.len() == b.len() && format!("{a:?}") == format!("{b:?}")
+                crate::effects::cards::effects_equal(a, b)
             }
             _ => false,
         };
@@ -1247,7 +1246,7 @@ fn tied_replacements_are_duplicate_regeneration_shields(
                 && effect
                     .matcher
                     .as_ref()
-                    .is_some_and(|matcher| matcher.display() == "Regeneration shield")
+                    .is_some_and(|matcher| matcher.is_regeneration_shield())
         })
 }
 
@@ -3083,6 +3082,7 @@ fn trait_effect_matches_event(
 /// history. Consumers must not reconstruct this from the original instruction.
 #[derive(Debug, Clone)]
 pub struct ReplacementEventContext {
+    pub(crate) linked_exile_owner: Option<crate::linked_exile::LinkedExileOwner>,
     pub event: Event,
     /// Inputs retained by the enclosing move for prospective entry programs.
     pub entry_program_imports: std::collections::HashMap<crate::TagKey, Vec<crate::snapshot::ObjectSnapshot>>,
@@ -3127,11 +3127,20 @@ impl ReplacementEventContext {
         Self {
             event,
             entry_program_imports: Default::default(),
+            linked_exile_owner: None,
             affected_player,
             zone_change_context: state.zone_change_context.clone(),
             applied_effects: state.applied_effects.clone(),
             applied_effect_keys: state.applied_effect_keys.clone(),
         }
+    }
+
+    fn for_effect(game: &GameState, event: Event, state: &TraitEventProcessingState, effect: &ReplacementEffect) -> Self {
+        let mut context = Self::new(game, event, state);
+        context.linked_exile_owner = crate::linked_exile::LinkedExileOwner::capture(
+            effect.source, effect.linked_exile_pair, effect.ability_origin.as_ref().map(|origin| &origin.ability),
+        );
+        context
     }
 
     pub(crate) fn with_scope(
@@ -3144,6 +3153,7 @@ impl ReplacementEventContext {
         Self {
             event,
             entry_program_imports: Default::default(),
+            linked_exile_owner: None,
             affected_player,
             zone_change_context: None,
             applied_effects: scope.suppressed_replacement_effects.clone(),
@@ -7917,11 +7927,10 @@ fn process_with_dm_and_additional_effects_and_applied_state_inner(
                     TraitApplyResult::Prevented => return Ok(TraitEventResult::Prevented),
                     TraitApplyResult::Replaced(effects) => {
                         return Ok(TraitEventResult::Replaced {
-                            context: Box::new(ReplacementEventContext::new(
+                            context: Box::new(ReplacementEventContext::for_effect(
                                 &game,
                                 *boxed_event,
-                                &state,
-                            )),
+                                &state, &chosen_effect)),
                             effects,
                             effect_id,
                             replacement: chosen_effect.replacement.clone(),
@@ -11542,7 +11551,7 @@ fn prepare_etb_replacements_inner(
 
                     mark_applied_replacement_choice(&mut state, &chosen_effect);
                     let replacement_context =
-                        ReplacementEventContext::new(&game, (*event).clone(), &state);
+                        ReplacementEventContext::for_effect(game, (*event).clone(), &state, &chosen_effect);
                     let apply_result = apply_trait_replacement_retaining_damage_branches(
                         game,
                         *event,
@@ -12137,11 +12146,10 @@ pub fn continue_replacement_choice_with_scope(
             }
             TraitApplyResult::Prevented => TraitEventResult::Prevented,
             TraitApplyResult::Replaced(effects) => TraitEventResult::Replaced {
-                context: Box::new(ReplacementEventContext::new(
+                context: Box::new(ReplacementEventContext::for_effect(
                     &game,
                     (*event).clone(),
-                    &state,
-                )),
+                    &state, &effect)),
                 effects,
                 effect_id: chosen_effect_id,
                 replacement: effect.replacement.clone(),
@@ -12254,7 +12262,7 @@ pub fn process_event_with_chosen_replacement_trait_and_applied_effects(
             }
             TraitApplyResult::Prevented => TraitEventResult::Prevented,
             TraitApplyResult::Replaced(effects) => TraitEventResult::Replaced {
-                context: Box::new(ReplacementEventContext::new(&game, event.clone(), &state)),
+                context: Box::new(ReplacementEventContext::for_effect(&game, event.clone(), &state, &effect)),
                 effects,
                 effect_id: chosen_effect_id,
                 replacement: effect.replacement.clone(),

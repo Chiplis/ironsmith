@@ -67,7 +67,7 @@ fn settle(game: &mut GameState, dm: &mut impl DecisionMaker) -> usize {
         if game.stack_is_empty() {
             return count;
         }
-        resolve_stack_entry_with(game, dm).unwrap();
+        resolve_stack_entry_with(game, dm).unwrap().expect_complete();
         stack(game, dm);
     }
     panic!("milling triggers did not settle");

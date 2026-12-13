@@ -7,7 +7,7 @@ use crate::{
 };
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, TagKeyWalk, Hash)]
 pub enum ActivationTiming {
     #[default]
     AnyTime,
@@ -129,14 +129,14 @@ impl ActivationTiming {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk, Hash)]
 pub enum ManaUsageSubtypeRequirement {
     Exact(Subtype),
     ChosenTypeOfSource,
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk, Hash)]
 pub enum ManaSpendBonusCondition {
     IfThisManaIsSpentToCast,
     IfThatManaIsSpentToCast,
@@ -150,7 +150,7 @@ pub enum ManaSpendBonusCondition {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk, Hash)]
 pub enum ManaSpendAbilityGrantDuration {
     UntilEndOfTurn,
     UntilYourNextTurn,
@@ -166,7 +166,7 @@ pub enum ManaSpendAbilityGrantDuration {
 /// These are kept separate from `StaticAbilityId`: some keywords, such as
 /// riot, lower to triggered gameplay abilities rather than a static marker.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk, Hash)]
 pub enum ManaSpendGrantedKeyword {
     Riot,
 }
@@ -177,7 +177,7 @@ pub enum ManaSpendGrantedKeyword {
 /// payer so a mana unit's predicate can be compiled without depending on the
 /// runtime crate.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk, Hash)]
 pub enum ManaPaymentPurpose {
     CastSpell,
     ActivateAbility,
@@ -207,7 +207,7 @@ pub enum ManaTurnFaceUpMethod {
     clippy::large_enum_variant,
     reason = "mana predicates intentionally retain value-semantic object filters"
 )]
-#[derive(TagKeyWalk)]
+#[derive(TagKeyWalk, Hash)]
 pub enum ManaPaymentPredicate {
     Any,
     Purpose(ManaPaymentPurpose),
@@ -237,7 +237,7 @@ impl Eq for ManaPaymentPredicate {}
 /// Each matching unit creates its own copy of this program when spent, which
 /// is the per-unit multiplicity required by CR 106.6a.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct ManaSpendPayload<E> {
     pub predicate: ManaPaymentPredicate,
     pub effects: ResolutionProgram<E>,
@@ -252,7 +252,7 @@ impl<E: PartialEq> Eq for ManaSpendPayload<E> {}
     clippy::large_enum_variant,
     reason = "mana restrictions are a shared value model and retain typed filters inline"
 )]
-#[derive(TagKeyWalk)]
+#[derive(TagKeyWalk, Hash)]
 pub enum ManaUsageRestriction<E> {
     CastSpell {
         card_types: Vec<CardType>,

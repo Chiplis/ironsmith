@@ -91,7 +91,7 @@ fn biting_palm_reflexive_requires_counter_removal_and_uses_damaged_hand() {
             accept,
             choices: 0,
         };
-        crate::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        crate::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert!(game.stack.is_empty(), "reflexive triggers wait for placement after parent resolution");
         crate::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
         let succeeds = initial > 0 && accept;
@@ -101,7 +101,7 @@ fn biting_palm_reflexive_requires_counter_removal_and_uses_damaged_hand() {
             "initial={initial}, accept={accept}: {definition:#?}"
         );
         if succeeds {
-            crate::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            crate::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         }
         assert_eq!(dm.choices, usize::from(succeeds));
         assert_eq!(game.object(chosen).is_none(), succeeds);

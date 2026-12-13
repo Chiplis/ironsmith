@@ -103,7 +103,7 @@ fn process_triggers(g: &mut GameState, dm: &mut Choices, leave: usize) -> Result
         if g.stack.len() <= leave {
             return Ok(());
         }
-        resolve_stack_entry_with(g, dm).map_err(|e| e.to_string())?;
+        resolve_stack_entry_with(g, dm).map_err(|e| e.to_string())?.expect_complete();
     }
     Err("setup trigger resolution bound".into())
 }

@@ -88,7 +88,7 @@ fn cohort_corpus_requantified_destroy_disjunction_selects_one_complete_set() {
         }
         let source = game.create_object_from_definition(&card, alice, Zone::Stack);
         game.stack.push(StackEntry::new(source, alice));
-        crate::game_loop::resolve_stack_entry_with(&mut game, &mut Pick(choice)).unwrap();
+        crate::game_loop::resolve_stack_entry_with(&mut game, &mut Pick(choice)).unwrap().expect_complete();
         for (kind, id) in objects {
             assert_eq!(
                 game.battlefield.contains(&id),

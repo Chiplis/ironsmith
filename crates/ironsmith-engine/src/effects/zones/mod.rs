@@ -331,7 +331,7 @@ fn apply_split_result_order(
                 reorder_zone_subset_in_place(&mut player.graveyard, original_ids, ordered_ids);
             }
         }
-        Zone::Exile => reorder_zone_subset_in_place(&mut game.exile, original_ids, ordered_ids),
+        Zone::Exile => reorder_zone_subset_in_place(game.exile_order_mut(), original_ids, ordered_ids),
         _ => {}
     }
 }

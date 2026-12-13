@@ -82,7 +82,7 @@ fn resolve_kudzu_trigger(accept: bool) -> (crate::GameState, ObjectId, ObjectId,
         may_players: Vec::new(),
     };
     crate::game_loop::resolve_stack_entry_with(&mut game, &mut decisions)
-        .expect("Kudzu trigger should resolve");
+        .expect("Kudzu trigger should resolve").expect_complete();
     let destroyed = game
         .find_object_by_stable_id(enchanted_stable_id)
         .expect("destroyed land should remain tracked across its zone change");

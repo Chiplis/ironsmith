@@ -39,7 +39,7 @@ fn phasing_condition_checks_other_stack_entries_and_current_blocking_at_resoluti
         let activation = definition.abilities.iter().find_map(|a| match &a.kind { ironsmith::ability::AbilityKind::Activated(a) => Some(a), _ => None }).unwrap();
         game.push_to_stack(StackEntry::ability(source, A, activation.effects.clone()).with_targets(vec![Target::Object(recipient)]));
         let mut dm = ironsmith::decision::SelectFirstDecisionMaker;
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         let allowed = !blocking && !other_targeting;
         assert_eq!(game.is_phased_out(recipient), allowed, "blocking={blocking} other_targeting={other_targeting} other_is_ability={other_is_ability} same_source={same_source}");
         assert_eq!(game.has_custom_status(recipient, "voyaging"), allowed);

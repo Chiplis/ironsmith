@@ -44,7 +44,7 @@ fn actual_grant_preparation_survives_provider_departure_and_uses_one_delayed_tri
   assert!(!game.is_plotted_by(exiled,play::A));assert!(game.stack.is_empty());assert_eq!(game.player(play::A).unwrap().mana_pool.total(),0);
   game.move_object_by_effect(provider,Zone::Graveyard).unwrap();let event=own_resolution(&mut game);let entries=ironsmith::triggers::check_delayed_triggers(&mut game,&event);assert_eq!(entries.len(),1);
   let mut queue=ironsmith::triggers::TriggerQueue::new();for entry in entries{queue.add(entry);}ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();
-  ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();assert!(game.stack.iter().any(|entry|!entry.is_ability&&game.object(entry.object_id).is_some_and(|card|card.name=="Preparation recipient")));
+  ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();assert!(game.stack.iter().any(|entry|!entry.is_ability&&game.object(entry.object_id).is_some_and(|card|card.name=="Preparation recipient")));
   assert!(ironsmith::triggers::check_delayed_triggers(&mut game,&event).is_empty());
  }
 }

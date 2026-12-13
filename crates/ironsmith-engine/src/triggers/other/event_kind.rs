@@ -118,6 +118,10 @@ impl TriggerMatcher for SourceControllerLosesControlTrigger {
         }.matches(event, ctx)
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::When)
+    }
+
     fn display(&self) -> String {
         format!("When you lose control of {}", self.source_description)
     }

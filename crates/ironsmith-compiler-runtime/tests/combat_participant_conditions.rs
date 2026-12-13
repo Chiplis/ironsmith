@@ -106,7 +106,7 @@ fn settle(game: &mut GameState, queue: &mut TriggerQueue, choices: &mut Choices)
     put_triggers_on_stack_with_dm(game, queue, choices).unwrap();
     for _ in 0..24 {
         if game.stack_is_empty() { return; }
-        resolve_stack_entry_with(game, choices).unwrap();
+        resolve_stack_entry_with(game, choices).unwrap().expect_complete();
         put_triggers_on_stack_with_dm(game, queue, choices).unwrap();
     }
     panic!("combat trigger stack did not settle");
@@ -291,7 +291,7 @@ fn archived_departure_before_stacking_survives_turn_history_cleanup() {
         game.turn_store.turn_history.staged_event_records.clear();
         let mut choices = Choices::default();
         put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut choices).unwrap();
-        resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+        resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
         assert!(game.stack.is_empty());
         assert_eq!(tokens(&game, A).len(), 1);
     }
@@ -417,7 +417,7 @@ fn mirkwood_retains_the_attacking_chooser_across_pending_native_restore() {
         put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut choices).unwrap();
         let saved = game.clone();
         choices.pause = true;
-        resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+        resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_pending();
         assert!(choices.pending);
         assert_eq!(game.calculated_power(attacker), Some(2));
         game = saved;

@@ -149,7 +149,7 @@ fn settle(game: &mut GameState, dm: &mut Choices) {
     for _ in 0..40 {
         put_triggers_on_stack_with_dm(game, &mut TriggerQueue::new(), dm).unwrap();
         if game.stack_is_empty() { game.turn.priority_player = Some(A); return; }
-        resolve_stack_entry_with(game, dm).unwrap();
+        resolve_stack_entry_with(game, dm).unwrap().expect_complete();
     }
     panic!("bounded scenario did not settle");
 }
@@ -324,7 +324,7 @@ fn ride_keeps_future_target_and_mana_value_binding_after_its_source_leaves() {
         let spell = cast(&mut game, candidate, &mut dm);
         assert_eq!(dm.target_prompts, 1, "the future cast creates a separately targeted trigger");
         assert_eq!(game.object(spell).unwrap().x_value, Some(4));
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.object(recipient).unwrap().counters.get(&CounterType::PlusOnePlusOne).copied().unwrap_or(0), 5, "X comes from the future spell's announced mana value");
         settle(&mut game, &mut dm);
         let next = creature(&mut game, Zone::Hand, "Human");
@@ -444,7 +444,7 @@ fn doctor_investigates_then_its_actual_optional_sacrifice_owns_the_later_target(
             dm.objects = if decline { vec![] } else { clues.clone() };
             attack(&mut game, doctor, &mut dm);
             assert_eq!(dm.target_prompts, 0, "the attack trigger has no upfront target");
-            resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             assert!(flashback_costs(&game, grave).is_empty());
             assert!(flashback_costs(&game, unrelated).is_empty());
             if decline {

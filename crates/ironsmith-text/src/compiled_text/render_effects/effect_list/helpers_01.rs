@@ -318,11 +318,7 @@ pub(crate) fn apply_removes_all_abilities(apply: &crate::effects::ApplyContinuou
 }
 
 pub(crate) fn each_subject_from_filter(filter: &crate::filter::ObjectFilter) -> String {
-    let description = filter.description();
-    description
-        .strip_prefix("creatures ")
-        .map(|rest| format!("creature {rest}"))
-        .unwrap_or(description)
+    filter.description()
 }
 
 pub(crate) fn render_remove_abilities_then_destroy_matching_creatures(
@@ -574,8 +570,8 @@ pub(crate) fn describe_cross_zone_target_swap_bundle(filtered: &[&Effect]) -> Op
     let mut second_noun = second_filter.clone();
     second_noun.zone = None;
     second_noun.owner = None;
-    let first_noun = strip_leading_article(&first_noun.description()).to_string();
-    let second_noun = strip_leading_article(&second_noun.description()).to_string();
+    let first_noun = first_noun.describe().without_article().to_string();
+    let second_noun = second_noun.describe().without_article().to_string();
     Some(format!(
         "Choose target {first_noun} a player controls and target {second_noun} in that player's graveyard. If both targets are still legal as this ability resolves, that player simultaneously sacrifices the {first_noun} and returns the {second_noun} to the battlefield."
     ))
@@ -1187,7 +1183,7 @@ fn describe_death_filter_subject(filter: &ObjectFilter, demonstrative: bool) -> 
     }
     let description = filter.description();
     let noun = strip_leading_article(&description).trim();
-    if noun.is_empty() || noun.contains("tagged '") {
+    if noun.is_empty() {
         return None;
     }
     // A color-qualified union ("target black or green creature or
@@ -1972,7 +1968,7 @@ pub(crate) fn describe_prior_effect_dynamic_count_token_bundle(
     let (subject, action) = prior_effect_count_subject(producer)?;
     if linked_by_tag {
         let producer_tag = wrapped_effect_tag(prior_effect)?;
-        if tagged_this_way_action(producer_tag.as_str()) != Some(action) {
+        if tagged_this_way_action(producer_tag) != Some(action) {
             return None;
         }
     }
@@ -2084,121 +2080,20 @@ pub(crate) fn describe_create_token_then_set_base_pt_bundle(
         return Some(text);
     }
 
-    let power_fixed = matches!(set_pt.power.unhinted(), Value::Fixed(_));
-    let toughness_fixed = matches!(set_pt.toughness.unhinted(), Value::Fixed(_));
-    let (dynamic_pt, basis) = match (power_fixed, toughness_fixed) {
-        (false, false) if set_pt.power.unhinted() == set_pt.toughness.unhinted() => {
-            ("X/X".to_string(), &set_pt.power)
-        }
-        (false, true) => (
-            format!("X/{}", describe_value(&set_pt.toughness)),
-            &set_pt.power,
-        ),
-        (true, false) => (
-            format!("{}/X", describe_value(&set_pt.power)),
-            &set_pt.toughness,
-        ),
-        _ => return None,
-    };
-
-    let rest = token_blueprint
-        .strip_prefix("0/0 ")
-        .or_else(|| token_blueprint.strip_prefix("X/X "))?;
-    let token_phrase = if create.enters_tapped {
-        format!("tapped {dynamic_pt} {rest}")
-    } else {
-        format!("{dynamic_pt} {rest}")
-    };
-    let controller_suffix = if matches!(create.controller, PlayerFilter::You) {
-        String::new()
-    } else {
-        format!(
-            " under {} control",
-            describe_possessive_player_filter(&create.controller)
-        )
-    };
-
-    let action = if create.actor_surface_explicit {
-        describe_create_token_action(
-            &with_indefinite_article(&token_phrase),
-            &create.controller,
-            true,
-        )
-    } else {
-        format!(
-            "Create {}{controller_suffix}",
-            with_indefinite_article(&token_phrase)
-        )
-    };
-    Some(append_token_cleanup(
-        format!(
-            "{action}, where X is {}",
-            describe_dynamic_token_pt_value(basis)
-        ),
-        create,
-    ))
+    None
 }
 
-pub(crate) fn describe_dynamic_token_pt_value(value: &Value) -> String {
-    match value.unhinted() {
-        Value::Count(filter) => {
-            describe_dynamic_token_count_value(filter, 1).unwrap_or_else(|| describe_value(value))
-        }
-        Value::CountScaled(filter, multiplier) => {
-            describe_dynamic_token_count_value(filter, *multiplier)
-                .unwrap_or_else(|| describe_value(value))
-        }
-        _ => describe_value(value),
-    }
-}
-
-pub(crate) fn describe_dynamic_token_count_value(
-    filter: &ObjectFilter,
-    multiplier: i32,
-) -> Option<String> {
-    let subject = describe_filter_subject_this_way(filter)?;
-    Some(if multiplier == 1 {
-        format!("the number of {subject}")
-    } else if multiplier == 2 {
-        format!("twice the number of {subject}")
-    } else {
-        format!("{multiplier} times the number of {subject}")
-    })
-}
-
-pub(crate) fn describe_filter_subject_this_way(filter: &ObjectFilter) -> Option<String> {
-    let action = filter.tagged_constraints.iter().find_map(|constraint| {
-        if constraint.relation != crate::filter::TaggedOpbjectRelation::IsTaggedObject {
-            return None;
-        }
-        tagged_this_way_action(constraint.tag.as_str())
-    })?;
-    let mut subject = describe_count_filter_value_subject(filter);
-    for suffix in [
-        " in exile",
-        " in all graveyards",
-        " in a graveyard",
-        " in graveyard",
-        " on the battlefield",
-    ] {
-        if let Some(stripped) = subject.strip_suffix(suffix) {
-            subject = stripped.to_string();
-            break;
-        }
-    }
-    Some(format!("{subject} {action} this way"))
-}
-
-pub(crate) fn tagged_this_way_action(tag: &str) -> Option<&'static str> {
+pub(crate) fn tagged_this_way_action(tag: &TagKey) -> Option<&'static str> {
     if let Some(action) = tag_action_from_name(tag) {
         return Some(action);
     }
-    let base = tag.split('_').next().unwrap_or(tag);
-    match base {
-        "exile" => Some("exiled"),
-        "discard" => Some("discarded"),
-        "sacrifice" => Some("sacrificed"),
-        _ => None,
+    let kind = tag.kind();
+    if kind.is_named(crate::tag::TagRole::Exile) {
+        Some("exiled")
+    } else if kind.is_named(crate::tag::TagRole::Discard) {
+        Some("discarded")
+    } else {
+        None
     }
 }
 
@@ -2226,11 +2121,9 @@ pub(crate) fn describe_reveal_power_cards_for_mana_bundle(filtered: &[&Effect]) 
     selection.controller = None;
     selection.tagged_constraints.clear();
     let mut selection = pluralize_noun_phrase(&selection.description());
-    if let Some(rest) = selection.strip_prefix("creatures ") {
-        selection = format!("creature cards {rest}");
-    } else if selection == "creatures" {
+    if selection == "creatures" {
         selection = "creature cards".to_string();
-    } else if !selection.contains("card") {
+    } else {
         selection.push_str(" cards");
     }
     Some(format!(
@@ -2524,7 +2417,7 @@ pub(crate) fn describe_graveyard_mana_ladder_return_bundle(filtered: &[&Effect])
         .iter()
         .find(|constraint| {
             constraint.relation == crate::filter::TaggedOpbjectRelation::IsTaggedObject
-                && constraint.tag.as_str().contains("discarded_mana_ladder")
+                && constraint.tag.kind().has_role(crate::tag::TagRole::DiscardedManaLadder)
         })
         .map(|constraint| &constraint.tag);
     if let Some(discarded_tag) = discarded_tag
@@ -3107,30 +3000,11 @@ pub(crate) fn describe_tap_freeze_bundle(filtered: &[&Effect]) -> Option<String>
     let followup = if pronoun_back_reference {
         "They don't untap during their controller's next untap step".to_string()
     } else if tap.target.is_all() {
-        let followup = describe_untap_restriction_oracle(cant)?;
-        // A tagged back-reference restriction carries no type noun; the
-        // tapped mass selection names it ("Tap all creatures target player
-        // controls. Those creatures don't untap ...").
-        let tapped_noun = match tap.target.base() {
-            ChooseSpec::All(tap_filter) | ChooseSpec::Object(tap_filter)
-                if filter.card_types.is_empty() =>
-            {
-                untap_restriction_filter_noun(tap_filter)
-            }
-            _ => "permanent",
-        };
-        match followup.strip_prefix("Those permanents ") {
-            Some(rest) if tagged_tap.is_some() && tapped_noun != "permanent" => {
-                format!("Those {} {rest}", pluralize_noun_phrase(tapped_noun))
-            }
-            _ => followup,
-        }
+        describe_untap_restriction_oracle(cant)?
     } else {
         let subject_text = if singular_target {
             if target_text == "it" {
                 "It".to_string()
-            } else if target_text.starts_with("that ") {
-                capitalize_first(&target_text)
             } else {
                 format!("That {}", untap_restriction_filter_noun(filter))
             }
@@ -3850,45 +3724,6 @@ pub(crate) fn describe_untap_gain_control_then_haste(effects: &[&Effect]) -> Opt
     };
     Some(format!(
         "Untap {target} and gain control of it until end of turn. {followup_subject} gains haste until end of turn"
-    ))
-}
-
-pub(crate) fn describe_exile_source_and_unless_pays_target(effects: &[&Effect]) -> Option<String> {
-    let [maybe_target_only, unless_effect] = effects else {
-        return None;
-    };
-    maybe_target_only.downcast_ref::<crate::effects::TargetOnlyEffect>()?;
-    let unless_pays = unless_effect.downcast_ref::<crate::effects::UnlessPaysEffect>()?;
-    let [source_move_effect, target_move_effect] = unless_pays.effects.as_slice() else {
-        return None;
-    };
-    let source_move = source_move_effect.downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
-    if source_move.zone != Zone::Exile
-        || !matches!(source_move.target.unhinted(), ChooseSpec::Source)
-    {
-        return None;
-    }
-    let target_move = unwrap_tag_wrappers(target_move_effect)
-        .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
-    if target_move.zone != Zone::Exile {
-        return None;
-    }
-    let target = describe_choose_spec(&target_move.target);
-    if !target.starts_with("target ") {
-        return None;
-    }
-    let display = describe_total_cost_payment(&unless_pays.cost);
-    let payment_text = display.strip_prefix("Pay ").unwrap_or(&display);
-    let controller = if let Some(kind) = target
-        .strip_prefix("target ")
-        .and_then(|rest| rest.split_whitespace().next())
-    {
-        format!("that {kind}'s controller")
-    } else {
-        "its controller".to_string()
-    };
-    Some(format!(
-        "Exile this card and {target} unless {controller} pays {payment_text}"
     ))
 }
 

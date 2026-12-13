@@ -7,6 +7,10 @@ use crate::filter::ObjectFilterExt as _;
 use crate::game_state::GameState;
 pub type ChooseSpellCastHistoryEffect = ironsmith_core::ChooseSpellCastHistoryEffect;
 
+crate::effect_defaults!(ChooseSpellCastHistoryEffect => ChooseSpellCastHistoryEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for ChooseSpellCastHistoryEffect {
     fn execute(
         &self,

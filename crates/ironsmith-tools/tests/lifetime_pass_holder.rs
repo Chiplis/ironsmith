@@ -86,14 +86,14 @@ fn lifetime_pass_holder_preserves_graveyard_condition_optionality_and_roll_ident
                 &mut queue,
                 &mut SelectFirstDecisionMaker,
             )
-            .unwrap();
+            .unwrap().expect_complete();
         } else {
             ironsmith::game_loop::run_priority_loop_with(
                 &mut game,
                 &mut queue,
                 &mut AutoPassDecisionMaker,
             )
-            .unwrap();
+            .unwrap().expect_complete();
         }
         let returned: Vec<_> = game
             .battlefield
@@ -144,7 +144,7 @@ fn lifetime_pass_holder_enters_tapped_opens_on_death_and_returns_on_visit_roll()
         &mut queue,
         &mut SelectFirstDecisionMaker,
     )
-    .unwrap();
+    .unwrap().expect_complete();
     assert_eq!(
         game.face_up_attractions().len(),
         1,
@@ -170,7 +170,7 @@ fn lifetime_pass_holder_enters_tapped_opens_on_death_and_returns_on_visit_roll()
         &mut queue,
         &mut SelectFirstDecisionMaker,
     )
-    .unwrap();
+    .unwrap().expect_complete();
     let returned = game
         .battlefield
         .iter()
@@ -224,7 +224,7 @@ fn lifetime_pass_holder_return_cannot_follow_a_new_zone_identity() {
         &mut queue,
         &mut SelectFirstDecisionMaker,
     )
-    .unwrap();
+    .unwrap().expect_complete();
     assert!(game.battlefield.is_empty());
     assert_eq!(game.object(new_identity).unwrap().zone, Zone::Graveyard);
 }

@@ -91,7 +91,7 @@ fn settle(game: &mut GameState) {
         if game.stack_is_empty() {
             return;
         }
-        resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         pending(game);
     }
     panic!("control trigger did not settle");
@@ -847,7 +847,7 @@ fn risky_moves_upkeep_recipient_makes_both_choices_and_only_a_lost_coin_transfer
                 if game.stack_is_empty() {
                     break;
                 }
-                resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
             }
             assert!(game.stack_is_empty());

@@ -183,26 +183,23 @@ fn run_game_with_custom_hands(
             return;
         }
 
-        // Run a turn
-        if let Err(e) =
-            execute_turn_with(game, &mut combat, &mut trigger_queue, &mut decision_maker)
-        {
-            match e {
-                ironsmith::GameLoopError::GameOver => {
-                    // Check who won
-                    for player in &game.players {
-                        if player.is_in_game() {
-                            println!("\n========================================");
-                            println!("  {} WINS!", player.name);
-                            println!("========================================");
-                            return;
-                        }
-                    }
+        match execute_turn_with(game, &mut combat, &mut trigger_queue, &mut decision_maker) {
+            Ok(ironsmith::ExecutionProgress::Complete(())) => {}
+            Ok(ironsmith::ExecutionProgress::GameOver(result)) => {
+                match result {
+                    ironsmith::GameResult::Winner(id) => println!("{} WINS!", game.players[id.index()].name),
+                    ironsmith::GameResult::Draw => println!("DRAW!"),
+                    ironsmith::GameResult::Remaining(ids) => println!("Players remaining: {ids:?}"),
                 }
-                _ => {
-                    println!("Error during game: {}", e);
-                    return;
-                }
+                return;
+            }
+            Ok(ironsmith::ExecutionProgress::Pending(prompt)) => {
+                eprintln!("Unexpected pending decision: {prompt:?}");
+                return;
+            }
+            Err(e) => {
+                eprintln!("Error during game: {e}");
+                return;
             }
         }
 

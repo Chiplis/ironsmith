@@ -16,6 +16,10 @@ const A: PlayerId = PlayerId::from_index(0);
 #[derive(Debug, Clone)]
 #[allow(dead_code)]
 struct UnmodeledWords(&'static str);
+ironsmith::effect_defaults!(UnmodeledWords => Native;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl ironsmith::effects::EffectExecutor for UnmodeledWords {
     fn execute(&self, _: &mut GameState, _: &mut ironsmith::effects::EffectContext)
         -> Result<ironsmith::effect::EffectOutcome, ExecutionError>
@@ -210,7 +214,7 @@ fn permanent_spell_text_change_follows_resolution_with_original_duration() {
         game.push_to_stack(ironsmith::game_state::StackEntry::new(id, A));
         game.effect_store.continuous_effects.add_effect(ContinuousEffect::from_resolution(id, A, vec![id],
             Modification::RewriteText(TextChange::creature_type(Subtype::Human, Subtype::Vampire).unwrap())).until(Until::EndOfTurn));
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut ironsmith::decision::SelectFirstDecisionMaker).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut ironsmith::decision::SelectFirstDecisionMaker).unwrap().expect_complete();
         let entered = *game.battlefield.last().unwrap();
         assert_ne!(entered, id);
         assert!(game.current_subtypes(entered).unwrap().contains(&Subtype::Vampire));

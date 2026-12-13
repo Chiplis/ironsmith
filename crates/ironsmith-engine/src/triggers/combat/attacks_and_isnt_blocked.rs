@@ -86,6 +86,10 @@ impl TriggerMatcher for AttacksAndIsntBlockedTrigger {
         self.filter.matches(obj, &ctx.filter_ctx, ctx.game)
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         if self.one_or_more {
             // Same subject and attacked-player surface as the grouped attack

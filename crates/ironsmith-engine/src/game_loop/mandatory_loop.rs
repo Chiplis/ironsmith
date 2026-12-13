@@ -9,6 +9,31 @@ use crate::triggers::{TriggerIdentity, TriggeredAbilityEntry};
 
 const MAX_MANDATORY_ACTION_HISTORY: usize = 64;
 
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash)]
+struct EventOperands {
+    player: Option<PlayerId>,
+    controller: Option<PlayerId>,
+    object: Option<crate::ids::ObjectId>,
+    source: Option<crate::ids::ObjectId>,
+    amount: Option<u32>,
+    mana: Option<(Vec<crate::mana::ManaSymbol>, u64)>,
+}
+
+impl EventOperands {
+    fn of(event: &crate::triggers::TriggerEvent) -> Self {
+        use crate::events::{LifeGainEvent, LifeLossEvent, ManaAddedEvent};
+        Self {
+            player: event.player(),
+            controller: event.controller(),
+            object: event.object_id(),
+            source: event.source_object(),
+            amount: event.downcast::<LifeGainEvent>().map(|e| e.amount)
+                .or_else(|| event.downcast::<LifeLossEvent>().map(|e| e.amount)),
+            mana: event.downcast::<ManaAddedEvent>().map(|e| (e.mana.clone(), e.mana_multiplier)),
+        }
+    }
+}
+
 /// Structural identity for one automatically repeating rules procedure.
 ///
 /// Provenance nodes and transient stack object IDs are deliberately excluded:
@@ -20,12 +45,12 @@ enum MandatoryProcedureKind {
     Triggered {
         trigger: TriggerIdentity,
         event_kind: EventKind,
-        event_surface: String,
+        event: EventOperands,
     },
     StackResolution {
         is_ability: bool,
         ability_index: Option<usize>,
-        program_surface: String,
+        program: Option<Vec<u64>>,
     },
 }
 
@@ -65,12 +90,18 @@ impl MandatoryProcedureObservation {
             (Some(trigger), Some(event)) => MandatoryProcedureKind::Triggered {
                 trigger,
                 event_kind: event.kind(),
-                event_surface: event.display(),
+                event: EventOperands::of(event),
             },
             _ => MandatoryProcedureKind::StackResolution {
                 is_ability: entry.is_ability,
                 ability_index: entry.ability_index,
-                program_surface: format!("{:?}", entry.ability_effects),
+                program: entry.ability_effects.as_ref().map(|program| {
+                    program.all_effects().into_iter().map(|effect| {
+                        let mut state = DefaultHasher::new();
+                        crate::trigger_identity::hash_effect(&mut state, effect);
+                        state.finish()
+                    }).collect()
+                }),
             },
         };
         let event_kind = entry.triggering_event.as_ref().map(|event| event.kind());
@@ -104,7 +135,7 @@ impl MandatoryProcedureObservation {
                 kind: MandatoryProcedureKind::Triggered {
                     trigger: entry.trigger_identity,
                     event_kind: entry.triggering_event.kind(),
-                    event_surface: entry.triggering_event.display(),
+                    event: EventOperands::of(&entry.triggering_event),
                 },
                 control_fingerprint: source_control_fingerprint(
                     game,
@@ -269,12 +300,12 @@ fn source_control_fingerprint(
         }
         format!("{player:?}").hash(&mut hasher);
     }
-    format!("{:?}", game.turn).hash(&mut hasher);
+    game.turn.hash(&mut hasher);
     for entry in game.stack.iter().take(game.stack.len().saturating_sub(1)) {
         hash_stack_entry(&mut hasher, entry);
     }
     for object_id in game.object_ids_in_deterministic_order() {
-        if let Some(object) = game.object_store.shared_object(object_id) {
+        if let Some(object) = game.shared_object(object_id) {
             object_control_fingerprint(object).hash(&mut hasher);
         }
     }
@@ -316,7 +347,7 @@ impl MandatoryProcedureSignature {
             kind: MandatoryProcedureKind::Triggered {
                 trigger,
                 event_kind: EventKind::LifeGain,
-                event_surface: "Gain 1 life".to_string(),
+                event: EventOperands { player: Some(controller), amount: Some(1), ..Default::default() },
             },
             control_fingerprint: 0,
         }
@@ -504,7 +535,7 @@ mod tests {
             .card_types(vec![crate::types::CardType::Creature]).build();
         let id = game.create_object_from_card(&card, alice, crate::zone::Zone::Battlefield);
         let digest = |game: &GameState| {
-            let object = game.object_store.shared_object(id).unwrap();
+            let object = game.shared_object(id).unwrap();
             let cached = object_control_fingerprint(object);
             let mut raw = DefaultHasher::new();
             crate::trigger_identity::hash_debug(&mut raw, object.as_ref()).unwrap();
@@ -512,7 +543,7 @@ mod tests {
             cached
         };
         let initial = digest(&game);
-        let weak = std::sync::Arc::downgrade(game.object_store.shared_object(id).unwrap());
+        let weak = std::sync::Arc::downgrade(game.shared_object(id).unwrap());
         game.object_mut(id).unwrap().initial_controller = PlayerId::from_index(1);
         assert!(weak.upgrade().is_none(), "cache must not retain or mask sole-owner mutation");
         assert_ne!(initial, digest(&game));
@@ -524,7 +555,7 @@ mod tests {
         assert_ne!(digest(&game), digest(&sibling));
         game = rollback;
         assert_eq!(rollback_digest, digest(&game));
-        let weak = std::sync::Arc::downgrade(game.object_store.shared_object(id).unwrap());
+        let weak = std::sync::Arc::downgrade(game.shared_object(id).unwrap());
         drop(game);
         assert!(weak.upgrade().is_none(), "disposable cache must not retain the game");
     }

@@ -61,6 +61,7 @@ import {
   openDecklistPlayerFields,
   lobbyDeckLegality,
   formatErrorsForLobby,
+  privateLobbyDeckError,
   parseDeckSubmission,
   payloadSizeBytes,
   playerNameForIndex,
@@ -432,6 +433,12 @@ export function usePeerLobby({
         },
       );
       if (!isCurrentUpdate()) return;
+      const deckError = await privateLobbyDeckError(gameRef.current, currentSession.format, sessionSecurityMode(currentSession), deckSubmission);
+      if (!isCurrentUpdate()) return;
+      if (deckError) {
+        deckSubmission.ready = false;
+        setStatus(deckError, true);
+      }
       // Match start rejects a missing or wrong circled-color note; say so now.
       const noteIssues = await submissionColorNoteIssues(gameRef.current, deckSubmission);
       if (!isCurrentUpdate()) return;
@@ -574,9 +581,9 @@ export function usePeerLobby({
                         deckSubmission.deck,
                         deckSubmission.commanders,
                         deckSubmission.sideboard,
-                        { allowUnreleased: prev.allowUnreleased, communityFormat: prev.communityFormat }
+                        { allowUnreleased: prev.allowUnreleased, communityFormat: prev.communityFormat, privateDeckError: deckError }
                       )
-                    : player
+                     : player
                 )
               )
             : prev.players,

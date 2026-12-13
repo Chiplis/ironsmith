@@ -1,5 +1,6 @@
 //! Gain life effect implementation.
 
+use crate::effects::EffectForecast as _;
 #[cfg(test)]
 use crate::effect::EffectOutcome;
 use crate::effects::EffectExecutor;
@@ -43,31 +44,13 @@ fn prepare_proposal(
     Ok(super::life_change::LifeChangeProposal::gain(player, amount))
 }
 
-impl EffectExecutor for GainLifeEffect {
+crate::effect_defaults!(GainLifeEffect => GainLifeEffect;
+    EffectStructure, ManaProductionCapability
+);
+
+impl crate::effects::TargetingCapability for GainLifeEffect {
     fn scalar_target_resolution_specs(&self) -> Vec<ChooseSpec> {
         self.player.is_target().then(||self.player.clone()).into_iter().collect()
-    }
-
-    fn replacement_original_event(
-        &self,
-        game: &GameState,
-        ctx: &ExecutionContext,
-    ) -> Result<Option<crate::events::Event>, ExecutionError> {
-        Ok(Some(prepare_proposal(self, game, ctx)?.event(ctx)))
-    }
-
-    #[crate::effects::project_effect_outcome]
-    fn execute_with_outputs(
-        &self,
-        game: &mut GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<crate::effects::CompletedEffectOutputs, ExecutionError> {
-        game.update_static_ability_effects()
-            .map_err(ExecutionError::ContinuousDiscovery)?;
-        let event = self.replacement_original_event(game, ctx)?.ok_or_else(|| {
-            ExecutionError::InternalError("life gain has no nominal event".into())
-        })?;
-        super::life_change::execute_life_change_with_outputs(game, ctx, event)
     }
 
     fn get_target_spec(&self) -> Option<&ChooseSpec> {
@@ -79,6 +62,18 @@ impl EffectExecutor for GainLifeEffect {
         }
     }
 
+    fn target_description(&self) -> &'static str {
+        "player to gain life"
+    }
+}
+
+impl crate::effects::CostCapability for GainLifeEffect {
+    fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
+        Some(self)
+    }
+}
+
+impl crate::effects::PreparedActionCapability for GainLifeEffect {
     fn supports_simultaneous_player_action(&self) -> bool {
         true
     }
@@ -92,13 +87,31 @@ impl EffectExecutor for GainLifeEffect {
         // pre-action state and the whole batch commits together.
         Ok(Box::new(prepare_proposal(self, game, ctx)?))
     }
+}
 
-    fn target_description(&self) -> &'static str {
-        "player to gain life"
+impl crate::effects::EffectForecast for GainLifeEffect {
+    fn replacement_original_event(
+        &self,
+        game: &GameState,
+        ctx: &ExecutionContext,
+    ) -> Result<Option<crate::events::Event>, ExecutionError> {
+        Ok(Some(prepare_proposal(self, game, ctx)?.event(ctx)))
     }
+}
 
-    fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
-        Some(self)
+impl EffectExecutor for GainLifeEffect {
+    #[crate::effects::project_effect_outcome]
+    fn execute_with_outputs(
+        &self,
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<crate::effects::CompletedEffectOutputs, ExecutionError> {
+        game.update_static_ability_effects()
+            .map_err(ExecutionError::ContinuousDiscovery)?;
+        let event = self.replacement_original_event(game, ctx)?.ok_or_else(|| {
+            ExecutionError::InternalError("life gain has no nominal event".into())
+        })?;
+        super::life_change::execute_life_change_with_outputs(game, ctx, event)
     }
 }
 

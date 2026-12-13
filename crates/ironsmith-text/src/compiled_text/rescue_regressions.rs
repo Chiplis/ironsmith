@@ -129,7 +129,7 @@ fn rescues_cannibalize_declares_only_the_pair_and_resolves_to_its_complement() {
             }];
             game.push_to_stack(entry);
             crate::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker)
-                .unwrap();
+                .unwrap().expect_complete();
             let survivors: Vec<_> = [a, b]
                 .into_iter()
                 .filter(|id| game.battlefield.contains(id))
@@ -177,7 +177,7 @@ fn rescues_cannibalize_does_not_reuse_an_illegal_target() {
             .map(|id| game.move_object_by_effect(id, Zone::Graveyard).unwrap())
             .collect();
         crate::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker)
-            .unwrap();
+            .unwrap().expect_complete();
         assert_eq!(game.exile.len(), 2 - invalid);
         for id in moved {
             assert_eq!(game.object(id).unwrap().zone, Zone::Graveyard);

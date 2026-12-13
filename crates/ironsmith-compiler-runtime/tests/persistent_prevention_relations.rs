@@ -120,7 +120,7 @@ fn settle(game: &mut GameState, choices: &mut impl DecisionMaker) {
     for _ in 0..12 {
         ironsmith::game_loop::put_triggers_on_stack_with_dm(game, &mut TriggerQueue::new(), choices).unwrap();
         if game.stack_is_empty() { return; }
-        ironsmith::game_loop::resolve_stack_entry_with(game, choices).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(game, choices).unwrap().expect_complete();
     }
     panic!("unexpected repeating trigger");
 }

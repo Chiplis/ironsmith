@@ -6,6 +6,10 @@ use crate::game_state::GameState;
 use crate::target::ChooseSpec;
 use crate::zone::Zone;
 pub use ironsmith_core::MergePermanentsEffect;
+crate::effect_defaults!(MergePermanentsEffect => MergePermanentsEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for MergePermanentsEffect {
  #[crate::effects::project_effect_outcome]
  fn execute_with_outputs(&self,game:&mut GameState,ctx:&mut ExecutionContext)->Result<CompletedEffectOutputs,ExecutionError>{

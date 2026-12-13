@@ -28,7 +28,7 @@ const scenarioApi = `const e2eApi = {
     await finalizeState(game, next);
   }),`;
 
-test("equipment and simple mana shortcuts", {timeout:120000}, async () => {
+test("equipment and mana strips for simple and restricted abilities", {timeout:120000}, async () => {
  process.env.VITE_E2E_TEST="true";
  const server=await createServer({root,logLevel:"error",optimizeDeps:{entries:["index.html"]},server:{host:"127.0.0.1",port:0,hmr:false,watch:null},plugins:[{
  name:"equip-mana-scenario",transform(code,id) {if(id.endsWith("/context/GameContext.jsx")) return code.replace("const e2eApi = {",scenarioApi);}
@@ -39,14 +39,15 @@ test("equipment and simple mana shortcuts", {timeout:120000}, async () => {
  const page=await browser.newPage({viewport:{width:1600,height:1000}});
  await page.route("https://fonts.googleapis.com/**", route=>route.fulfill({contentType:"text/css",body:""}));
  await page.addInitScript(()=>localStorage.setItem("ironsmith.showShortcutsOnStart","false"));
- await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/`, {waitUntil:"domcontentloaded",timeout:60000});
+ await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/?deck=${Buffer.from("60 Island").toString("base64url")}`, {waitUntil:"domcontentloaded",timeout:60000});
  await page.waitForFunction(()=>window.__ironsmithE2E?.snapshot()?.loading===false);
- await page.waitForTimeout(1500);
+ await page.waitForFunction(()=>window.__ironsmithE2E.snapshot().status?.msg.includes("WASM loaded"));
  await page.evaluate(()=>window.__ironsmithE2E.setupEquipment());
  await page.waitForFunction(()=>window.__ironsmithE2E.scenarioState()?.players?.[0]?.battlefield?.some(c=>c.name==="Celestial Armor"));
  const state=await page.evaluate(()=>window.__ironsmithE2E.scenarioState());
- for (const [name, colors] of [["Brushland",["C"]],["Boseiju, Who Endures",["G"]],["Sol Ring",["C"]],["Llanowar Elves",["G"]],["Delighted Halfling",["C"]]]) {
+ for (const [name, colors] of [["Brushland",["W","G","C"]],["Boseiju, Who Endures",["G"]],["Sol Ring",["C"]],["Llanowar Elves",["G"]],["Delighted Halfling",["W","U","B","R","G","C"]]]) {
    const card=state.players[0].battlefield.find(c=>c.name===name);
+   assert.ok(card, name + " missing from " + state.players[0].battlefield.map(c=>c.name).join(", "));
    const permanent=page.locator(`.battlefield-row-card[data-object-id="${card.id}"]`).first();
    assert.ok(state.decision.actions.some(a=>a.object_id===card.id && a.kind==="activate_mana_ability"), `${name} must have a legal mana activation`);
    await permanent.click();
@@ -61,7 +62,9 @@ test("equipment and simple mana shortcuts", {timeout:120000}, async () => {
 
  const equip=page.getByRole("button",{name:/Celestial Armor: Equip/}).first();
  await equip.waitFor();
- assert.equal(await page.getByRole("button",{name:"Equip rules helper",exact:true}).count(),0);
+ // The Equip keyword opens rules help. The rest of the row still activates.
+ assert.equal(await page.getByRole("button",{name:"Equip rules helper",exact:true}).count(),1);
+ assert.equal(await page.locator('.arena-land-mana-strip[data-open]').count(),0);
  await equip.click();
  await page.waitForFunction(()=>window.__ironsmithE2E.scenarioState().decision.kind!=="priority");
  } finally {await browser.close();await server.close();}

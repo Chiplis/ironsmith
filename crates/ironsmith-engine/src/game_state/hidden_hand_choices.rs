@@ -1598,7 +1598,11 @@ impl GameState {
         let Some(object) = self.object(id) else { return false };
         match object.zone {
             Zone::OutsideGame => viewer == object.owner,
-            Zone::Hand => viewer == object.owner || viewer == self.controlling_player_for(object.owner),
+            Zone::Hand => viewer == object.owner
+                || viewer == self.controlling_player_for(object.owner)
+                || self.can_review_teammate_hand(viewer, object.owner)
+                || self.hand_card_has_active_reveal(id)
+                || self.hand_is_public(object.owner),
             Zone::Library => false,
             Zone::Battlefield | Zone::Stack if self.is_face_down(id) => {
                 self.can_player_look_at_face_down_permanent(id, viewer)
@@ -1837,18 +1841,47 @@ impl GameState {
     /// ability is announced until the ability leaves the stack.
     pub fn is_revealed_by_pending_ninjutsu(&self, id: ObjectId) -> bool {
         self.object(id).is_some_and(|object| object.zone == Zone::Hand)
-            && self.stack.iter().any(|entry| {
-                entry.is_ability
-                    && entry.object_id == id
-                    && (entry.ninjutsu_attack_target.is_some()
-                        || entry.ability_effects.as_ref().is_some_and(|program| {
-                            program.all_effects().into_iter().any(|effect| {
-                                effect
-                                    .downcast_ref::<crate::effects::NinjutsuEffect>()
-                                    .is_some()
-                            })
-                        }))
-            })
+            && self.stack.iter().any(|entry| entry.object_id == id && Self::is_ninjutsu_activation(entry))
+    }
+
+    fn is_ninjutsu_activation(entry: &crate::game_state::StackEntry) -> bool {
+        entry.is_ability && (entry.ninjutsu_attack_target.is_some()
+            || entry.ability_effects.as_ref().is_some_and(|program| {
+                program.all_effects().into_iter().any(|effect|
+                    effect.downcast_ref::<crate::effects::NinjutsuEffect>().is_some())
+            }))
+    }
+
+    pub fn reveal_opening_hand_card(&mut self, id: ObjectId) {
+        if self.object(id).is_some_and(|object| object.zone == Zone::Hand) {
+            self.auxiliary_tracking_mut().revealed_opening_hand_cards.insert(id);
+        }
+    }
+
+    pub fn end_opening_hand_reveals(&mut self) {
+        if !self.auxiliary_tracking.revealed_opening_hand_cards.is_empty() {
+            self.auxiliary_tracking_mut().revealed_opening_hand_cards.clear();
+        }
+    }
+
+    /// Live, card-specific reveal permissions. A previously disclosed identity
+    /// by itself does not keep a card publicly revealed.
+    pub fn hand_card_has_active_reveal(&self, id: ObjectId) -> bool {
+        self.auxiliary_tracking.revealed_opening_hand_cards.contains(&id)
+            || self.is_hand_card_revealed_until_upkeep_ends(id)
+            || self.is_hand_card_revealed_until_owners_next_turn(id)
+            || self.is_revealed_by_pending_ninjutsu(id)
+    }
+
+    pub fn individually_revealed_hand_cards(&self, owner: PlayerId) -> impl Iterator<Item = ObjectId> + '_ {
+        let in_hand = move |id: &ObjectId| self.object(*id)
+            .is_some_and(|card| card.owner == owner && card.zone == Zone::Hand);
+        let tracked = self.auxiliary_tracking.revealed_opening_hand_cards.iter().copied()
+            .chain(self.turn_store.forecast_revealed_hand_cards.iter().copied())
+            .chain(self.turn_store.hand_cards_revealed_until_owners_next_turn.keys().copied());
+        tracked.filter(in_hand).chain(self.stack.iter()
+            .filter(move |entry| in_hand(&entry.object_id) && Self::is_ninjutsu_activation(entry))
+            .map(|entry| entry.object_id))
     }
 
     /// Whether this tracked identity still requires a public opening. A

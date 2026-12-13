@@ -50,7 +50,7 @@ fn ogre_real_entry_waits_for_owner_opening_on_owner_and_peer_then_loses_exact_li
             for event in entry.events { game.queue_trigger_event(Default::default(), event); }
             put_triggers_on_stack_with_dm(&mut game, &mut TriggerQueue::new(), &mut dm).unwrap();
             game.queue_transcript_random_seeds([76543]);
-            resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_pending();
             assert!(dm.pending);
             assert_eq!(game.stack.len(), 1);
             assert_eq!(game.player(B).unwrap().life, 20);
@@ -62,7 +62,7 @@ fn ogre_real_entry_waits_for_owner_opening_on_owner_and_peer_then_loses_exact_li
             if peer { game.reveal_hidden_card_with_definition(selected, card).unwrap(); }
             dm.pending = false;
             dm.pause = false;
-            resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             assert_eq!(game.player(B).unwrap().life, 20 - mana);
             assert_eq!(game.irreversible_random_count(), 1);
             assert_eq!(game.random_seed(), 76543);

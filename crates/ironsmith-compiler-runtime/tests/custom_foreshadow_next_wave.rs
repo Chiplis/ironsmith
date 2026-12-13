@@ -95,7 +95,7 @@ fn foreshadow_selected_price_projects_only_own_death_triggers_without_a_death() 
                         .unwrap();
             }
             assert!(!state.has_pending_action());
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             let permanent = game.find_object_by_stable_id(stable).unwrap();
             if mode == "selected-leaves" {
                 let pending = game.take_pending_trigger_events();
@@ -109,7 +109,7 @@ fn foreshadow_selected_price_projects_only_own_death_triggers_without_a_death() 
                 ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut q, &mut dm)
                     .unwrap();
                 while !game.stack.is_empty() {
-                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 }
                 assert_eq!(
                     game.player(A).unwrap().life,
@@ -125,7 +125,7 @@ fn foreshadow_selected_price_projects_only_own_death_triggers_without_a_death() 
             ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut q, &mut dm)
                 .unwrap();
             while !game.stack.is_empty() {
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             }
             assert_eq!(
                 game.player(A).unwrap().life,
@@ -146,7 +146,7 @@ fn foreshadow_selected_price_projects_only_own_death_triggers_without_a_death() 
             ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut q, &mut dm)
                 .unwrap();
             while !game.stack.is_empty() {
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             }
             assert_eq!(game.player(A).unwrap().life, if selected { 25 } else { 26 });
         }

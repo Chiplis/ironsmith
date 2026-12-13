@@ -141,7 +141,7 @@ fn cast(graveyard_types: usize, want: &'static str) -> (Vec<String>, Vec<String>
         );
     }
     assert_eq!(game.stack.len(), 1, "{result:?}");
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     let hand = game
         .player(alice)
         .unwrap()

@@ -74,6 +74,26 @@ impl ReplaceNextDamageToTargetEffect {
     }
 }
 
+crate::effect_defaults!(ReplaceNextDamageToTargetEffect => ReplaceNextDamageToTargetEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability
+);
+
+impl crate::effects::TargetingCapability for ReplaceNextDamageToTargetEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        Some(&self.target)
+    }
+
+    fn target_description(&self) -> &'static str {
+        "damage replacement target"
+    }
+}
+
+impl crate::effects::EffectForecast for ReplaceNextDamageToTargetEffect {
+    fn primary_execution_category(&self) -> EffectExecutionCategory {
+        EffectExecutionCategory::ReplacementRegistration
+    }
+}
+
 impl EffectExecutor for ReplaceNextDamageToTargetEffect {
     fn execute(
         &self,
@@ -99,18 +119,6 @@ impl EffectExecutor for ReplaceNextDamageToTargetEffect {
         );
         crate::effects::ApplyReplacementEffect::one_shot(replacement).execute(game, ctx)?;
         Ok(EffectOutcome::resolved())
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.target)
-    }
-
-    fn target_description(&self) -> &'static str {
-        "damage replacement target"
-    }
-
-    fn primary_execution_category(&self) -> EffectExecutionCategory {
-        EffectExecutionCategory::ReplacementRegistration
     }
 }
 

@@ -154,7 +154,7 @@ pub fn parse_attached_prevent_all_damage_dealt_to_and_by_attached_line(
         ability: Box::new(StaticAbilityAst::Static(
             StaticAbility::prevent_all_damage_dealt_to_and_by_this_permanent(),
         )),
-        display,
+        display: display.into(),
         condition: None,
     }))
 }
@@ -184,7 +184,7 @@ pub fn parse_attached_prevent_all_damage_dealt_to_attached_line(
         ability: Box::new(StaticAbilityAst::Static(StaticAbility::new(
             crate::static_abilities::StaticAbilityId::PreventAllDamageToSelf,
         ))),
-        display,
+        display: display.into(),
         condition: None,
     }))
 }

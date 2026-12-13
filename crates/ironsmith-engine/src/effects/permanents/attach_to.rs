@@ -10,6 +10,10 @@ use crate::target::ChooseSpec;
 use crate::zone::Zone;
 pub use ironsmith_core::AttachToEffect;
 
+crate::effect_defaults!(AttachToEffect => AttachToEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 /// Effect that attaches the source permanent to a target permanent.
 ///
 /// Used primarily by Auras that grant control or Equipment that auto-attach.
@@ -26,6 +30,18 @@ pub use ironsmith_core::AttachToEffect;
 /// // Create an attach effect for an aura
 /// let effect = AttachToEffect::new(ChooseSpec::target_creature());
 /// ```
+impl crate::effects::TargetingCapability for AttachToEffect {
+    fn supports_additional_target_role(&self, spec: &ChooseSpec) -> bool { self.target == *spec }
+
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        Some(&self.target)
+    }
+
+    fn target_description(&self) -> &'static str {
+        "target to attach to"
+    }
+}
+
 impl EffectExecutor for AttachToEffect {
     fn execute(
         &self,
@@ -57,16 +73,6 @@ impl EffectExecutor for AttachToEffect {
         );
 
         Ok(EffectOutcome::resolved())
-    }
-
-    fn supports_additional_target_role(&self, spec: &ChooseSpec) -> bool { self.target == *spec }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.target)
-    }
-
-    fn target_description(&self) -> &'static str {
-        "target to attach to"
     }
 }
 

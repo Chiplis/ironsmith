@@ -144,7 +144,7 @@ fn simultaneous_auras_choose_the_same_host_but_only_the_grant_controllers_aura_s
             }
             let spell = g.create_object_from_definition(&spell, super::A, Zone::Stack);
             g.push_to_stack(ironsmith::StackEntry::new(spell, super::A));
-            ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut ChooseWhite).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut ChooseWhite).unwrap().expect_complete();
 
             let attachments = |g: &GameState| {
                 g.object(host)
@@ -203,7 +203,7 @@ fn auras_entering_from_different_hands_distinguish_simultaneous_and_sequential_e
         let aura = g.create_object_from_definition(&strength, PlayerId(1), Zone::Hand);
         let id = g.create_object_from_definition(spell, super::A, Zone::Stack);
         g.push_to_stack(ironsmith::StackEntry::new(id, super::A));
-        ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut Accept).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut Accept).unwrap().expect_complete();
         let host = g.find_object_by_stable_id(key).unwrap();
         assert_eq!(g.object(host).unwrap().zone, Zone::Battlefield);
         assert_eq!(

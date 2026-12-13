@@ -6,7 +6,7 @@ use crate::game_state::GameState;
 use crate::target::PlayerFilter;
 
 /// Effect that grants additional land plays for a duration.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Hash)]
 pub struct AdditionalLandPlaysEffect {
     pub count: Value,
     pub player: PlayerFilter,
@@ -22,6 +22,10 @@ impl AdditionalLandPlaysEffect {
         }
     }
 }
+
+crate::effect_defaults!(AdditionalLandPlaysEffect => AdditionalLandPlaysEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
 
 impl EffectExecutor for AdditionalLandPlaysEffect {
     fn execute(

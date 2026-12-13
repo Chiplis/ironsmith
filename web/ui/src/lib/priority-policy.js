@@ -124,7 +124,7 @@ export function createPriorityPolicy({ stops, storage = playPreferenceStorage() 
         if (options.some(option => option.must_attack)) return null;
         const configured = stops?.getSnapshot().stops;
         const hasCombatStop = !configured || ['phase:Combat', ...COMBAT_STEPS.map(step => `step:${step}`)]
-          .some(key => priorityStopMode(configured, key, state.active_player));
+          .some(key => priorityStopMode(configured, key, state.active_player, state.perspective));
         const complete = options.every(option => Array.isArray(option.valid_targets));
         if (current.yield?.mode === 'turn' || (complete && !hasCombatStop
           && (!current.stopWithAttackers || !hasAttackers))) {

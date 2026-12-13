@@ -153,7 +153,7 @@ fn resurface_requires_printed_mana_and_untapped_controlled_total_power_then_exil
             "printed mana cost remains payable in addition to taps"
         );
         ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker)
-            .unwrap();
+            .unwrap().expect_complete();
         let id = game.find_object_by_stable_id(stable).unwrap();
         assert_eq!(game.object(id).unwrap().zone, Zone::Exile);
         assert_eq!(

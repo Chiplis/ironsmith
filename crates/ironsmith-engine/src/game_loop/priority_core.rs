@@ -84,15 +84,17 @@ pub fn advance_priority_with_dm(
     trigger_queue: &mut TriggerQueue,
     decision_maker: &mut dyn DecisionMaker,
 ) -> Result<GameProgress, GameLoopError> {
-    use super::loop_shortcut::{CallSpec, RecordingDm, begin, finish};
-    let scope = begin(game, false, CallSpec::Advance);
-    if !scope.recording() {
-        return advance_priority_unrecorded(game, trigger_queue, decision_maker);
-    }
-    let mut recorder = RecordingDm::new(decision_maker, &scope);
-    let result = advance_priority_unrecorded(game, trigger_queue, &mut recorder);
-    let awaiting = recorder.awaiting_choice();
-    finish(game, trigger_queue, None, scope, result, awaiting)
+    DecisionCapture::new(decision_maker).step(|decision_maker| {
+        use super::loop_shortcut::{CallSpec, RecordingDm, begin, finish};
+        let scope = begin(game, false, CallSpec::Advance);
+        if !scope.recording() {
+            return advance_priority_unrecorded(game, trigger_queue, decision_maker);
+        }
+        let mut recorder = RecordingDm::new(decision_maker, &scope);
+        let result = advance_priority_unrecorded(game, trigger_queue, &mut recorder);
+        let awaiting = recorder.awaiting_choice();
+        finish(game, trigger_queue, None, scope, result, awaiting)
+    })
 }
 
 fn advance_priority_unrecorded(
@@ -143,6 +145,9 @@ fn advance_priority_unrecorded(
         }
         perf.state_based_actions_ms = sba_started_at.elapsed_ms();
 
+        if decision_maker.awaiting_choice() {
+            return Ok(GameProgress::Suspended(PendingDecision::External));
+        }
         // Put triggered abilities on the stack with target selection
         let triggers_started_at = PerfTimer::start();
         if let Err(error) = put_triggers_on_stack_with_dm(game, trigger_queue, decision_maker) {
@@ -170,6 +175,9 @@ fn advance_priority_unrecorded(
             put_triggers_on_stack_with_dm(game, trigger_queue, decision_maker)?;
         }
         perf.put_triggers_ms = triggers_started_at.elapsed_ms();
+        if decision_maker.awaiting_choice() {
+            return Ok(GameProgress::Suspended(PendingDecision::External));
+        }
     }
 
     // Check if game is over

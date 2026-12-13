@@ -35,6 +35,10 @@ impl TriggerMatcher for DamagePreventedThisWayTrigger {
         Some(vec![EventKind::DamagePrevented])
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         match &self.source_filter {
             Some(filter) => {
@@ -109,6 +113,10 @@ impl TriggerMatcher for DamageToPlayerPreventedTrigger {
         Some(vec![EventKind::DamagePrevented])
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         if self.player == crate::target::PlayerFilter::You {
             "Whenever damage that would be dealt to you is prevented".to_string()
@@ -152,6 +160,10 @@ impl TriggerMatcher for DamagePreventedBySourceTrigger {
 
     fn subscribed_kinds(&self) -> Option<Vec<EventKind>> {
         Some(vec![EventKind::DamagePrevented])
+    }
+
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::When)
     }
 
     fn display(&self) -> String {

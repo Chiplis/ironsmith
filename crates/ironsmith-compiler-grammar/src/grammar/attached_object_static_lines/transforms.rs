@@ -15,7 +15,22 @@ use super::subjects::{
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AttachedTransformLossKind {
     AllAbilities,
+    /// "loses all other card types and abilities": the ability loss, with
+    /// the card-type loss the new card type implies stated as well.
+    OtherCardTypesAndAbilities,
     OtherCardTypes,
+}
+
+impl AttachedTransformLossKind {
+    /// Whether the object loses its (other) abilities.
+    pub fn loses_abilities(self) -> bool {
+        matches!(self, Self::AllAbilities | Self::OtherCardTypesAndAbilities)
+    }
+
+    /// Whether the sentence states the loss of the other card types.
+    pub fn names_other_card_types(self) -> bool {
+        matches!(self, Self::OtherCardTypesAndAbilities | Self::OtherCardTypes)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -199,7 +214,7 @@ fn parse_transform_loss_tail<'a>(input: &mut LexStream<'a>) -> WResult<AttachedT
         semantic_phrase(&["all", "other", "abilities"])
             .value(AttachedTransformLossKind::AllAbilities),
         semantic_phrase(&["all", "other", "card", "types", "and", "abilities"])
-            .value(AttachedTransformLossKind::AllAbilities),
+            .value(AttachedTransformLossKind::OtherCardTypesAndAbilities),
         semantic_phrase(&["all", "other", "card", "types"])
             .value(AttachedTransformLossKind::OtherCardTypes),
     ))

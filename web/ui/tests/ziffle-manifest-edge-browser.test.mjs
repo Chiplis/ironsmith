@@ -244,8 +244,11 @@ for (const cardName of ['Den Protector', 'Rattleclaw Mystic']) {
     assert.equal(result.afterSpell.name, cardName);
     assert.equal(result.afterSpell.faceDown, false);
     assert.deepEqual(result.peerSpell, result.afterSpell);
-    const provenance = ({ objectId, zone, ...identity }) => identity;
+    const provenance = ({ objectId, zone, incarnation, ...identity }) => identity;
     assert.deepEqual(provenance(result.afterSpell.hiddenCard), provenance(result.beforeSpell.hiddenCard));
+    assert.equal(result.facedownObject.hiddenCard.incarnation, result.beforeSpell.hiddenCard.incarnation + 1);
+    assert.equal(result.afterSpell.hiddenCard.incarnation, result.facedownObject.hiddenCard.incarnation,
+      'turning face up preserves the battlefield object');
     t.diagnostic(JSON.stringify({ cardName, commands: result.trace.length, trace: result.trace }));
   });
 }

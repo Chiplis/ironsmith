@@ -2234,6 +2234,10 @@ mod public_audit_tests {
 
         #[derive(Debug, Clone)]
         struct UnencodedProgram;
+        ironsmith::effect_defaults!(UnencodedProgram => Native;
+            EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+        );
+
         impl ironsmith::effects::EffectExecutor for UnencodedProgram {
             fn execute(
                 &self,

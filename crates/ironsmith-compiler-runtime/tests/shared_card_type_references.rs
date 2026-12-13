@@ -95,7 +95,7 @@ fn settle(game: &mut GameState, dm: &mut Choices) {
     for _ in 0..30 {
         put_triggers_on_stack_with_dm(game, &mut TriggerQueue::new(), dm).unwrap();
         if game.stack_is_empty() { return; }
-        resolve_stack_entry_with(game, dm).unwrap();
+        resolve_stack_entry_with(game, dm).unwrap().expect_complete();
     }
     panic!("unexpected nonterminating trigger chain");
 }
@@ -315,7 +315,7 @@ fn cemetery_priority_and_direct_land_plays_publish_redirected_completion_without
 }
 fn amareth_entry(game: &mut GameState) -> ObjectId {
     let spell = cast_artifact(game, A); let stable = game.object(spell).unwrap().stable_id;
-    resolve_stack_entry_with(game, &mut Choices::default()).unwrap();
+    resolve_stack_entry_with(game, &mut Choices::default()).unwrap().expect_complete();
     put_triggers_on_stack_with_dm(game, &mut TriggerQueue::new(), &mut Choices::default()).unwrap();
     assert_eq!(game.stack.len(), 1); game.find_object_by_stable_id(stable).unwrap()
 }

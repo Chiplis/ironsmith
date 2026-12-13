@@ -26,6 +26,10 @@ use super::runtime_helpers::complete_native_cast_with_outputs;
 /// The miracle card must be the first card in the event (is_miracle_eligible).
 pub use ironsmith_core::MayCastForMiracleCostEffect;
 
+crate::effect_defaults!(MayCastForMiracleCostEffect => MayCastForMiracleCostEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for MayCastForMiracleCostEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(

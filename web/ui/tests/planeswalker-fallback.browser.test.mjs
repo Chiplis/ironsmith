@@ -39,8 +39,8 @@ test('planeswalker fallback reserves room for usable loyalty rows', {timeout:900
         await frame.getByRole('button',{name:`Tezzeret, Cruel Captain: ${prefix}`,exact:false}).click();
         assert.equal(await page.evaluate(()=>window.glintActivated),id);
       }
-      await frame.locator('.simple-card-frame__rules').evaluate(node=>{node.scrollTop=0;});
-      assert.equal(await frame.locator('.simple-card-frame__rules').evaluate(node=>node.scrollTop),0);
+      assert.ok(await frame.locator('.simple-card-frame__rules').evaluate(node=>
+        node.scrollTop===0 && node.scrollHeight<=node.clientHeight && node.scrollWidth<=node.clientWidth));
       if(!creature) await page.screenshot({path:'/tmp/tezzeret-fallback-fixed.png'});
     }
   } finally {await browser.close();await vite.close();}

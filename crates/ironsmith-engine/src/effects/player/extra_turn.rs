@@ -7,6 +7,10 @@ use crate::effects::{ExecutionContext, ExecutionError};
 use crate::game_state::GameState;
 pub use ironsmith_core::ExtraTurnEffect;
 
+crate::effect_defaults!(ExtraTurnEffect => ExtraTurnEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 /// Effect that gives a player an extra turn.
 ///
 /// Adds a turn to the extra turns queue.

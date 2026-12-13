@@ -261,7 +261,7 @@ fn cr_727_3_729_3_mulligan_does_not_save_a_short_library() {
             game.draw_cards(short, 7);
             assert_eq!(game.player(short).unwrap().hand.len(), cards.min(7));
             if subgame {
-                game.complete_subgame_starting_procedure();
+                game.complete_subgame_starting_procedure().unwrap();
             } else {
                 game.complete_restart_starting_procedure();
             }
@@ -585,7 +585,7 @@ fn cr_903_9b_commander_replacement_applies_after_another_hand_replacement() {
             ))],
         ));
         let mut dm = Accept { calls: 0 };
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         let now = game.find_object_by_stable_id(stable).unwrap();
         assert_eq!(
             game.object(now).unwrap().zone,

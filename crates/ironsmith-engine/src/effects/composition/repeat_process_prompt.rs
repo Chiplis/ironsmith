@@ -31,6 +31,10 @@ impl RepeatProcessPromptEffect {
     }
 }
 
+crate::effect_defaults!(RepeatProcessPromptEffect => RepeatProcessPromptEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for RepeatProcessPromptEffect {
     fn execute(
         &self,

@@ -172,7 +172,7 @@ mod arrival_counters;
 fn resolve(game: &mut GameState, choices: &mut Choices) {
     for _ in 0..16 {
         if game.stack.is_empty() || choices.pending { return; }
-        resolve_stack_entry_with(game, choices).unwrap();
+        assert_eq!(resolve_stack_entry_with(game, choices).unwrap().is_pending(), choices.pending);
         if !choices.pending {
             put_triggers_on_stack_with_dm(game, &mut TriggerQueue::new(), choices).unwrap();
         }

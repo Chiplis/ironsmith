@@ -191,11 +191,11 @@ fn becoming_enspirited_is_a_ltb_participant_event_during_actual_cast_payment() {
         assert!(queue.entries.is_empty());
         assert_eq!(game.stack.len(), 2);
         ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker)
-            .unwrap();
+            .unwrap().expect_complete();
         assert_eq!(game.player(A).unwrap().life, 22);
         game.push_to_stack(ironsmith::game_state::StackEntry::ability(
             spell, A, vec![Effect::counter(ChooseSpec::SpecificObject(spell))]));
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut Choices { pay: false }).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut Choices { pay: false }).unwrap().expect_complete();
         drain(&mut game);
         let returned = game.find_object_by_stable_id(stable).unwrap();
         assert_eq!(game.object(returned).unwrap().zone, Zone::Battlefield);

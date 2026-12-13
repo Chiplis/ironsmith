@@ -108,7 +108,7 @@ fn canonical_fixed_piles_preserve_order_empty_choices_and_cast_remainder() {
                     pile_prompts: 0,
                     cast_prompts: 0,
                 };
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 assert_eq!(dm.pile_prompts, 1, "size={library_size} pile={pile}");
                 let first = library_size.min(4);
                 let second = library_size.saturating_sub(4).min(4);

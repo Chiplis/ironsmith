@@ -53,7 +53,7 @@ fn settle(game: &mut GameState, dm: &mut impl DecisionMaker) -> usize {
         if game.stack_is_empty() {
             return initial;
         }
-        resolve_stack_entry_with(game, dm).unwrap();
+        resolve_stack_entry_with(game, dm).unwrap().expect_complete();
         put_triggers_on_stack_with_dm(game, &mut queue, dm).unwrap();
     }
     panic!("untap and its resulting room/choice work did not settle");

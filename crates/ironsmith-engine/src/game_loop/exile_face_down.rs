@@ -360,7 +360,7 @@ mod tests {
             &PriorityResponse::ExileFaceDownChoice(cancel), &mut SelectFirstDecisionMaker).unwrap();
         assert!(!state.has_pending_action()); assert!(!state.has_opened_exile_play_receipt());
         assert_eq!(game.stack.len(), 1, "only the pre-existing trigger may advance"); assert!(game.is_face_down(card));
-        super::super::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+        super::super::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         assert_eq!(game.player(B).unwrap().life, 19); assert!(game.stack.is_empty()); assert_eq!(game.player(B).unwrap().mana_pool.red, 2);
     }
 

@@ -16,6 +16,10 @@ use crate::game_state::GameState;
 pub type DeclareBlockersByRandomPilesThisTurnEffect =
     ironsmith_core::DeclareBlockersByRandomPilesThisTurnEffect;
 
+crate::effect_defaults!(DeclareBlockersByRandomPilesThisTurnEffect => DeclareBlockersByRandomPilesThisTurnEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for DeclareBlockersByRandomPilesThisTurnEffect {
     fn execute(
         &self,

@@ -15,6 +15,10 @@ use ironsmith_core::{
 
 use super::player_order::apnap_position;
 
+crate::effect_defaults!(ChoosePlayerOptionEffect => ChoosePlayerOptionEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for ChoosePlayerOptionEffect {
     fn execute(
         &self,
@@ -284,6 +288,10 @@ fn choose_player_numbers(
 }
 
 pub use ironsmith_core::ControlVotesThisTurnEffect;
+
+crate::effect_defaults!(ControlVotesThisTurnEffect => ControlVotesThisTurnEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
 
 impl EffectExecutor for ControlVotesThisTurnEffect {
     fn execute(

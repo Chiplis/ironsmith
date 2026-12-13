@@ -141,6 +141,18 @@ fn place_sheet_pt_sticker(effect: &PutStickerEffect, game: &mut GameState,
         else { EffectOutcome::impossible() })
 }
 
+crate::effect_defaults!(PutStickerEffect => PutStickerEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for PutStickerEffect {
+    fn supports_additional_target_role(&self, spec: &ChooseSpec) -> bool { self.target == *spec }
+
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        Some(&self.target)
+    }
+}
+
 impl EffectExecutor for PutStickerEffect {
     fn execute(
         &self,
@@ -303,12 +315,6 @@ impl EffectExecutor for PutStickerEffect {
                     .with_snapshot(snapshot),
             )
         })
-    }
-
-    fn supports_additional_target_role(&self, spec: &ChooseSpec) -> bool { self.target == *spec }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.target)
     }
 }
 

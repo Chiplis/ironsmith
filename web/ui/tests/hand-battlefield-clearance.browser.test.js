@@ -49,12 +49,27 @@ test('resting hands clear field objects while hover and hotkey reveal float free
         window.dispatchEvent(new Event('ironsmith:battlefield-layout-fitted'));
       });
       await assertClear();
+      const restingOffset = await page.locator('.hand-reveal-shell').evaluate(el => parseFloat(el.style.translate.split(' ')[1]));
       await page.locator('.hand-card[data-object-id="4"]').dispatchEvent('mouseover');
       await page.waitForTimeout(650);
       assert.equal(await page.locator('.hand-reveal-shell').evaluate(el => el.style.translate), '', 'hover restores floating placement');
+      // Sample the return itself. A final-position assertion misses a whole
+      // fan that gets pushed offscreen while one raised card is shrinking.
+      await page.evaluate(() => {
+        const shell = document.querySelector('.hand-reveal-shell');
+        window.maxReturnOffset = 0;
+        const observer = new MutationObserver(() => {
+          const y = parseFloat(shell.style.translate.split(' ')[1]) || 0;
+          window.maxReturnOffset = Math.max(window.maxReturnOffset, y);
+        });
+        observer.observe(shell, { attributes: true, attributeFilter: ['style'] });
+        window.stopTrackingReturn = () => { observer.disconnect(); return window.maxReturnOffset; };
+      });
       await page.mouse.move(1, 1);
       await page.locator('.hand-zone-scroll').dispatchEvent('pointerout', { pointerType: 'mouse' });
       await assertClear();
+      const peak = await page.evaluate(() => window.stopTrackingReturn());
+      assert.ok(peak <= restingOffset + 1, `hover exit shifted hand by ${peak}px instead of ${restingOffset}px at ${width}px`);
       await page.keyboard.press('.');
       await page.waitForTimeout(650);
       assert.equal(await page.locator('.hand-reveal-shell').evaluate(el => el.style.translate), '', 'hotkey reveal restores floating placement');

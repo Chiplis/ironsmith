@@ -1676,10 +1676,17 @@ pub(super) fn compile_subject_verb_late(
             target,
             face_down,
             source_controller_may_look,
+            shuffle_face_down_pile,
             source_top_only,
             source_bottom_only,
             target_plural_surface,
         }) => {
+            if *shuffle_face_down_pile {
+                let (spec, choices) = resolve_target_spec_with_choices(target, &current_reference_env(ctx))?;
+                let mut exile = crate::effects::ExileEffect::with_spec(spec).with_face_down(true);
+                exile.shuffle_face_down_pile = true;
+                return Ok(Some((vec![Effect::new(exile)], choices)));
+            }
             if *source_controller_may_look {
                 let (spec, choices) =
                     resolve_target_spec_with_choices(target, &current_reference_env(ctx))?;

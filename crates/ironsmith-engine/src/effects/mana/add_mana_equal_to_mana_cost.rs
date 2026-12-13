@@ -86,6 +86,27 @@ fn referenced_mana_cost_pips(
     Ok(cost.pips().to_vec())
 }
 
+crate::effect_defaults!(AddManaEqualToManaCostEffect => AddManaEqualToManaCostEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, EffectForecast
+);
+
+impl crate::effects::ManaProductionCapability for AddManaEqualToManaCostEffect {
+    fn producible_mana_symbols(
+        &self,
+        game: &GameState,
+        source: ObjectId,
+        controller: PlayerId,
+    ) -> Option<Vec<ManaSymbol>> {
+        let ctx = ExecutionContext::new_default(source, controller);
+        let symbols: Vec<ManaSymbol> = referenced_mana_cost_pips(game, self, &ctx)
+            .ok()?
+            .iter()
+            .flat_map(|pip| effect_symbol_alternatives(self, pip).into_iter().flatten())
+            .collect();
+        (!symbols.is_empty()).then_some(symbols)
+    }
+}
+
 impl EffectExecutor for AddManaEqualToManaCostEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
@@ -135,20 +156,5 @@ impl EffectExecutor for AddManaEqualToManaCostEffect {
         }
         let receipt = credit_mana_symbols_from_context(game, player, symbols, ctx)?;
         Ok(mana_added_value_outputs(ctx, player, receipt))
-    }
-
-    fn producible_mana_symbols(
-        &self,
-        game: &GameState,
-        source: ObjectId,
-        controller: PlayerId,
-    ) -> Option<Vec<ManaSymbol>> {
-        let ctx = ExecutionContext::new_default(source, controller);
-        let symbols: Vec<ManaSymbol> = referenced_mana_cost_pips(game, self, &ctx)
-            .ok()?
-            .iter()
-            .flat_map(|pip| effect_symbol_alternatives(self, pip).into_iter().flatten())
-            .collect();
-        (!symbols.is_empty()).then_some(symbols)
     }
 }

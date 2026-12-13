@@ -43,7 +43,7 @@ fn settle(game: &mut GameState) -> usize {
     let count = queue.entries.len();
     ironsmith::game_loop::put_triggers_on_stack_with_dm(game, &mut queue, &mut dm).unwrap();
     while !game.stack.is_empty() {
-        ironsmith::game_loop::resolve_stack_entry_with(game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(game, &mut dm).unwrap().expect_complete();
     }
     count
 }
@@ -199,7 +199,7 @@ fn singular_participants_fan_out_while_one_or_more_and_actor_roles_remain_single
                 &mut game,
                 &mut SelectFirstDecisionMaker,
             )
-            .unwrap();
+            .unwrap().expect_complete();
         }
         assert_eq!(game.player(A).unwrap().life, 30);
     }

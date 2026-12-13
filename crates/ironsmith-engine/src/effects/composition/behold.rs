@@ -105,11 +105,26 @@ fn candidates(
     (out, hidden_hand_choice)
 }
 
-impl EffectExecutor for BeholdEffect {
+crate::effect_defaults!(BeholdEffect => BeholdEffect;
+    EffectStructure, TargetingCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::CostCapability for BeholdEffect {
     fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
         Some(self)
     }
 
+    fn cost_description(&self) -> Option<String> {
+        let subtype_name = self.subtype.to_string();
+        if self.descriptive { return Some(format!("Choose a {subtype_name} you control or reveal a {subtype_name} card from your hand")); }
+        if self.count == 1 {
+            return Some(format!("Behold a {}", subtype_name));
+        }
+        Some(format!("Behold {} {}s", self.count, subtype_name))
+    }
+}
+
+impl EffectExecutor for BeholdEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -122,15 +137,6 @@ impl EffectExecutor for BeholdEffect {
             || crate::effects::CompletedEffectOutputs::aggregate_only(EffectOutcome::count(0)),
             |game, ctx| self.execute_behold_with_outputs(game, ctx),
         )
-    }
-
-    fn cost_description(&self) -> Option<String> {
-        let subtype_name = self.subtype.to_string();
-        if self.descriptive { return Some(format!("Choose a {subtype_name} you control or reveal a {subtype_name} card from your hand")); }
-        if self.count == 1 {
-            return Some(format!("Behold a {}", subtype_name));
-        }
-        Some(format!("Behold {} {}s", self.count, subtype_name))
     }
 }
 
@@ -381,7 +387,7 @@ mod tests {
 
         let effect = BeholdEffect::you(Subtype::Elemental, 2);
         assert!(
-            crate::effects::EffectExecutor::can_execute_as_cost(&effect, &game, source, alice)
+            crate::effects::CostCapability::can_execute_as_cost(&effect, &game, source, alice)
                 .is_ok()
         );
     }
@@ -401,7 +407,7 @@ mod tests {
 
         let effect = BeholdEffect::you(Subtype::Elemental, 2);
         assert!(
-            crate::effects::EffectExecutor::can_execute_as_cost(&effect, &game, source, alice)
+            crate::effects::CostCapability::can_execute_as_cost(&effect, &game, source, alice)
                 .is_err()
         );
     }

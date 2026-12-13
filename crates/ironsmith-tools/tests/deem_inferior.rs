@@ -151,7 +151,7 @@ fn cast(drawn: u32, mana: u32, bottom: bool) -> Option<(Vec<String>, Option<Play
         );
     }
     assert_eq!(game.stack.len(), 1, "{result:?}");
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     let library: Vec<String> = game
         .player(bob)
         .unwrap()

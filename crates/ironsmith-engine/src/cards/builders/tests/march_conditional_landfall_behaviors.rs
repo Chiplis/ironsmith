@@ -91,7 +91,7 @@ fn resolve_spell(
     game.push_to_stack(entry);
     let mut decisions = SelectFirstDecisionMaker;
     crate::game_loop::resolve_stack_entry_with(game, &mut decisions)
-        .expect("named spell should resolve");
+        .expect("named spell should resolve").expect_complete();
 }
 
 fn triggered_ability(definition: &CardDefinition) -> &TriggeredAbility {
@@ -123,7 +123,7 @@ fn resolve_trigger_direct(
     game.push_to_stack(entry);
     let mut decisions = SelectFirstDecisionMaker;
     crate::game_loop::resolve_stack_entry_with(game, &mut decisions)
-        .expect("named trigger should resolve");
+        .expect("named trigger should resolve").expect_complete();
 }
 
 #[derive(Clone, Copy)]
@@ -209,7 +209,7 @@ fn resolve_landfall(
         );
     }
     crate::game_loop::resolve_stack_entry_with(game, &mut decisions)
-        .expect("landfall trigger should resolve");
+        .expect("landfall trigger should resolve").expect_complete();
 }
 
 #[test]

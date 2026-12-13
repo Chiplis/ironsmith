@@ -8,6 +8,20 @@ use crate::game_state::GameState;
 use crate::target::ChooseSpec;
 pub use ironsmith_core::ControlPlayerEffect;
 
+crate::effect_defaults!(ControlPlayerEffect => ControlPlayerEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for ControlPlayerEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        self.target_spec.as_ref()
+    }
+
+    fn target_description(&self) -> &'static str {
+        "player to control"
+    }
+}
+
 impl EffectExecutor for ControlPlayerEffect {
     fn execute(
         &self,
@@ -30,14 +44,6 @@ impl EffectExecutor for ControlPlayerEffect {
         );
 
         Ok(EffectOutcome::resolved())
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        self.target_spec.as_ref()
-    }
-
-    fn target_description(&self) -> &'static str {
-        "player to control"
     }
 }
 

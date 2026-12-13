@@ -43,6 +43,21 @@ impl TriggerMatcher for TapForManaTrigger {
     }
 
     fn display(&self) -> String {
+        self.reading().text()
+    }
+
+    fn clause_reading(&self) -> Option<crate::triggers::TriggerClauseReading> {
+        Some(self.reading())
+    }
+}
+
+impl TapForManaTrigger {
+    /// "Whenever <player> tap(s) <object> for mana" in typed parts.
+    fn reading(&self) -> crate::triggers::TriggerClauseReading {
+        use crate::triggers::{
+            TriggerClauseReading, TriggerEventKind, TriggerLead, TriggerNounPhrase,
+            TriggerQualifier, TriggerQualifierKind,
+        };
         let player = match &self.player {
             PlayerFilter::You => "you".to_string(),
             PlayerFilter::Opponent => "an opponent".to_string(),
@@ -57,14 +72,37 @@ impl TriggerMatcher for TapForManaTrigger {
         };
         let object = describe_tap_for_mana_filter(&self.filter);
         // A self-reference ("this land") is a demonstrative: no article.
-        let object_phrase = if self.filter.source || starts_with_determiner(&object) {
-            object
+        let article = if self.filter.source || starts_with_determiner(&object) {
+            None
         } else if object.starts_with(['a', 'e', 'i', 'o', 'u', 'A', 'E', 'I', 'O', 'U']) {
-            format!("an {object}")
+            Some("an")
         } else {
-            format!("a {object}")
+            Some("a")
         };
-        format!("Whenever {player} {verb} {object_phrase} for mana")
+        // "enchanted land" (CR 303.4e): the one permanent this trigger's
+        // source is attached to.
+        let names_attached_object = self.filter.tagged_constraints.iter().any(|constraint| {
+            constraint.relation == crate::filter::TaggedOpbjectRelation::IsTaggedObject
+                && constraint.tag.as_str() == "enchanted"
+        });
+        TriggerClauseReading {
+            lead: TriggerLead::Whenever,
+            event: TriggerEventKind::TapsForMana,
+            subject: TriggerNounPhrase::bare(player),
+            subject_plural: false,
+            subject_player: Some(self.player.clone()),
+            verb: verb.to_string(),
+            object: Some(TriggerNounPhrase {
+                article,
+                noun: object,
+                names_attached_object,
+                elided_article: None,
+            }),
+            qualifiers: vec![TriggerQualifier {
+                kind: TriggerQualifierKind::ForMana,
+                text: "for mana".to_string(),
+            }],
+        }
     }
 }
 
@@ -98,6 +136,10 @@ impl TriggerMatcher for ManaFromSourceTrigger {
             return false;
         }
         matches_mana_source(e, e.player, ctx, &self.player, &self.filter)
+    }
+
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
     }
 
     fn display(&self) -> String {

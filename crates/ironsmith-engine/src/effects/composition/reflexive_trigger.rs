@@ -223,17 +223,25 @@ fn reflexive_it_snapshots(game: &GameState, outcome: &EffectOutcome) -> Vec<Obje
     Vec::new()
 }
 
-impl EffectExecutor for ReflexiveTriggerEffect {
-    fn forecast_children(&self) -> crate::effects::ForecastChildren {
-        crate::effects::ForecastChildren::Chosen
-    }
+crate::effect_defaults!(ReflexiveTriggerEffect => ReflexiveTriggerEffect;
+    TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability
+);
 
+impl crate::effects::EffectStructure for ReflexiveTriggerEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
         for effect in &self.effects {
             visitor(effect);
         }
     }
+}
 
+impl crate::effects::EffectForecast for ReflexiveTriggerEffect {
+    fn forecast_children(&self) -> crate::effects::ForecastChildren {
+        crate::effects::ForecastChildren::Chosen
+    }
+}
+
+impl EffectExecutor for ReflexiveTriggerEffect {
     fn execute(
         &self,
         game: &mut GameState,

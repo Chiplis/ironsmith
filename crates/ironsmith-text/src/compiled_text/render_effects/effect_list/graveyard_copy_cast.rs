@@ -317,7 +317,7 @@ fn render_chosen_card_copy_cast_pair(choose_effect: &Effect, may_effect: &Effect
     }
     let cast = exact_optional_cast_copy(may_effect, &choose.tag)?;
     let selection = describe_choose_selection(choose);
-    if selection.contains(". ") || selection.is_empty() {
+    if selection.is_empty() {
         return None;
     }
     let mut rendered = format!("Copy {selection}. You may cast the copy");
@@ -369,9 +369,6 @@ fn render_chosen_card_token_copy_pair(
     referent.target = ChooseSpec::Object(selection);
     let replaced = describe_effect(&Effect::new(referent));
     let replaced = replaced.trim().trim_end_matches('.');
-    if replaced.contains(". ") {
-        return None;
-    }
     let replaced = capitalize_first(&replaced);
     Some(if x_is_mana_value {
         format!("{replaced}. X is the mana value of that card")
@@ -408,7 +405,7 @@ pub(super) fn describe_graveyard_exile_copy_cast(effects: &[Effect]) -> Option<S
             }
             let copy_cast = render_graveyard_exile_copy_cast_pair(exile_effect, &with_id.effect)?;
             let result_text = describe_effect_list(&result.then);
-            if result_text.is_empty() || result_text.contains(". ") {
+            if result_text.is_empty() {
                 return None;
             }
             Some(format!("{copy_cast}. If you do, {result_text}"))

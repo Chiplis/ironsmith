@@ -411,6 +411,7 @@ pub struct SearchLibraryEffectRouting {
     pub reveal_reference_surface: Option<crate::effect::SearchResultReferenceSurface>,
     pub shuffle: bool,
     pub face_down_exile: bool,
+    pub shuffle_face_down_pile: bool,
     pub split_battlefield_and_hand: bool,
     pub has_tapped_modifier: bool,
     pub battlefield_entry_counters: Vec<BattlefieldEntryCounterSpec>,
@@ -1254,8 +1255,7 @@ pub fn derive_search_library_effect_routing_lexed(
     });
     // "exile them in a face-down pile, and shuffle that pile" (Mangara's
     // Tome, Parallel Thoughts): the shuffle randomizes the exiled pile, not a
-    // library (CR 701.24a). No one knows its order, so a later "top card of
-    // the pile" is a uniformly random member; no library shuffle happens here.
+    // library (CR 701.24a). Keep it separate from any following library shuffle.
     let pile_shuffle = face_down_exile
         && clause_markers.shuffle_idx.is_some_and(|idx| {
             let exile_words = clause_markers
@@ -1376,6 +1376,7 @@ pub fn derive_search_library_effect_routing_lexed(
             .flatten(),
         shuffle,
         face_down_exile,
+        shuffle_face_down_pile: pile_shuffle,
         split_battlefield_and_hand,
         has_tapped_modifier,
         battlefield_entry_counters,

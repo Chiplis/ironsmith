@@ -8,7 +8,7 @@ import { acceptedZiffleEpochs, assertZiffleEpochInputs, assertZiffleEpochVerific
 import { assertRuntimeVersion } from "../../lib/runtime-version.js";
 import { collectZiffleRevealTokenGroups } from "../../lib/ziffle-reveal-token-collection.js";
 import { PUBLIC_FORMATS, isRelayId } from '../../lib/relay/formats.js';
-import { loadFormatCatalog, assertFormatMatch } from '../../lib/relay/format-legality.js';
+import { loadFormatCatalog } from '../../lib/relay/format-legality.js';
 import {
   DEFAULT_OPENING_HAND_SIZE,
   INITIAL_AUDIT_STATE_HASH,
@@ -20,6 +20,7 @@ import {
   PROTOCOL_VERSION,
   actionIntentKey,
   actionTimerSnapshotFromMatchClock,
+  assertRelayMatchFormat,
   alignShuffleProofsWithRequirements,
   buildDeckSlotOpening,
   buildZiffleOpeningProof,
@@ -5422,8 +5423,7 @@ export function usePeerLobbyValidation(base, servicesRef) {
 	      if (isRelayId(payload.lobbyId)) {
         await loadFormatCatalog();
         if (verifiedMode && !currentSession.tournament?.tournamentId) throw new Error('Public relay lobbies require Trusted mode');
-        assertFormatMatch({ ...payload, decks: validationDecksForMatchPayload(payload),
-          sideboards: validationSideboardsForMatchPayload(payload), commanders: validationCommandersForMatchPayload(payload) });
+        assertRelayMatchFormat(payload);
       }
       assertCommunityMatch(payload);
       if (JSON.stringify(payload.communityFormat || null) !== JSON.stringify(currentSession.communityFormat || null)) {

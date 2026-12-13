@@ -63,6 +63,10 @@ impl TriggerMatcher for PermanentBecomesTappedTrigger {
         Some(vec![EventKind::PermanentTapped])
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         if let Some(kind) = &self.cost_kind {
             return format!("Whenever {} becomes tapped to pay a {} cost", self.filter.description(), kind.canonical_label().to_ascii_lowercase());
@@ -126,6 +130,10 @@ impl TriggerMatcher for SourceAndOtherBecomeTappedTrigger {
 
     fn subscribed_kinds(&self) -> Option<Vec<EventKind>> {
         Some(vec![EventKind::PermanentTapped])
+    }
+
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
     }
 
     fn display(&self) -> String {

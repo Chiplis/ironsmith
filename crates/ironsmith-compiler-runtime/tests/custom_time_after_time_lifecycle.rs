@@ -108,7 +108,7 @@ fn actual_static_grant_appends_recipient_program_and_capture_survives_grantor_de
                 &mut game,
                 &mut SelectFirstDecisionMaker,
             )
-            .unwrap();
+            .unwrap().expect_complete();
             assert_eq!(game.player(A).unwrap().life, 21);
             let finished = game.find_object_by_stable_id(stable).unwrap();
             assert_eq!(
@@ -144,7 +144,7 @@ fn actual_static_grant_appends_recipient_program_and_capture_survives_grantor_de
                 &mut game,
                 &mut SelectFirstDecisionMaker,
             )
-            .unwrap();
+            .unwrap().expect_complete();
             assert_eq!(
                 game.stack.len(),
                 2,
@@ -161,7 +161,7 @@ fn actual_static_grant_appends_recipient_program_and_capture_survives_grantor_de
                 &mut game,
                 &mut SelectFirstDecisionMaker,
             )
-            .unwrap();
+            .unwrap().expect_complete();
             assert_eq!(game.player(A).unwrap().life, 22);
             let finished = game.find_object_by_stable_id(stable).unwrap();
             assert_eq!(game.object(finished).unwrap().zone, Zone::Graveyard);
@@ -173,7 +173,7 @@ fn actual_static_grant_appends_recipient_program_and_capture_survives_grantor_de
                 &mut game,
                 &mut SelectFirstDecisionMaker,
             )
-            .unwrap();
+            .unwrap().expect_complete();
             assert_eq!(game.player(A).unwrap().life, 23);
             assert_eq!(
                 game.object(game.find_object_by_stable_id(second_stable).unwrap())

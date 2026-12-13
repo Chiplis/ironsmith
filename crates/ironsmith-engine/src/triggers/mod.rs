@@ -43,6 +43,7 @@
 use crate::events::KeywordActionKind;
 
 pub mod check;
+pub mod clause_reading;
 pub(crate) mod class_event_choice;
 pub(crate) mod acquisition;
 pub mod event;
@@ -75,6 +76,10 @@ pub use check::{
 pub use check::{verify_intervening_if_checked, verify_intervening_if_at_resolution_checked};
 pub use event::{AttackEventTarget, DamageEventTarget};
 pub use matcher_trait::{TriggerContext, TriggerMatcher};
+pub use clause_reading::{
+    TriggerClauseReading, TriggerEventKind, TriggerLead, TriggerNounPhrase, TriggerQualifier,
+    TriggerQualifierKind,
+};
 pub use model_interpreter::TriggerModelConversionError;
 pub type TriggerEvent = crate::events::RawEvent;
 
@@ -319,9 +324,41 @@ impl Clone for Trigger {
     }
 }
 
+/// Custom trigger IDs are authored keys. Their explanatory labels can change
+/// independently of the rule. Other modeled kinds carry typed qualifiers.
+#[derive(Hash, PartialEq)]
+enum MatcherKey<'a> {
+    Custom(&'a str),
+    State(Option<&'a crate::target::ObjectFilter>),
+    Model(&'a ironsmith_core::trigger_model::TriggerKind),
+}
+
+fn matcher_key<'a>(
+    matcher: &'a dyn TriggerMatcher,
+    model: Option<&'a ironsmith_core::trigger_model::Trigger>,
+) -> Option<MatcherKey<'a>> {
+    use ironsmith_core::trigger_model::TriggerKind;
+    match model.map(|model| &model.kind) {
+        Some(TriggerKind::Custom { id, .. }) => Some(MatcherKey::Custom(id)),
+        Some(TriggerKind::StateBasedObjects { filter, .. }) => Some(MatcherKey::State(Some(filter))),
+        Some(TriggerKind::StateBased { .. }) => Some(MatcherKey::State(None)),
+        Some(kind) => Some(MatcherKey::Model(kind)),
+        None => {
+            let any = matcher as &dyn std::any::Any;
+            if let Some(trigger) = any.downcast_ref::<CustomTrigger>() {
+                return Some(MatcherKey::Custom(trigger.id));
+            }
+            any.downcast_ref::<StateTrigger>().map(|trigger| MatcherKey::State(trigger.objects.as_ref()))
+        }
+    }
+}
+
 impl PartialEq for Trigger {
     fn eq(&self, other: &Self) -> bool {
-        self.display() == other.display()
+        Arc::ptr_eq(&self.matcher, &other.matcher)
+            || matches!((matcher_key(self.matcher.as_ref(), self.compiled_model()),
+                         matcher_key(other.matcher.as_ref(), other.compiled_model())),
+                (Some(left), Some(right)) if left == right)
     }
 }
 
@@ -418,6 +455,15 @@ impl Trigger {
 
     /// The complete shared trigger vocabulary captured during model lowering.
     /// Presentation intro metadata remains separately available to the codec.
+    pub(crate) fn hash_matcher(&self, state: &mut impl std::hash::Hasher) {
+        use std::hash::Hash;
+        if let Some(key) = matcher_key(self.matcher.as_ref(), self.compiled_model()) {
+            key.hash(state);
+        } else {
+            self.matcher.as_ref().type_id().hash(state);
+        }
+    }
+
     pub fn compiled_model(&self) -> Option<&ironsmith_core::trigger_model::Trigger> {
         self.retained_model.as_deref()
     }
@@ -457,6 +503,43 @@ impl Trigger {
             .find_map(|prefix| display.strip_prefix(prefix))
             .map(|rest| format!("{} {rest}", intro.as_str()))
             .unwrap_or(display)
+    }
+
+    /// The word [`Self::display`] opens with: an authored intro word when
+    /// one replaces the matcher's own (see [`TriggerMatcher::display_lead`]).
+    pub fn display_lead(&self) -> Option<TriggerLead> {
+        let lead = self.matcher.display_lead()?;
+        Some(match self.intro_surface {
+            Some(TriggerIntroSurface::When) => TriggerLead::When,
+            Some(TriggerIntroSurface::Whenever) => TriggerLead::Whenever,
+            Some(TriggerIntroSurface::At) => TriggerLead::At,
+            None => lead,
+        })
+    }
+
+    /// See [`TriggerMatcher::event_kind`].
+    pub fn event_kind(&self) -> Option<TriggerEventKind> {
+        self.matcher.event_kind()
+    }
+
+    /// See [`TriggerMatcher::display_names_this_turn`].
+    pub fn display_names_this_turn(&self) -> bool {
+        self.matcher.display_names_this_turn()
+    }
+
+    /// [`Self::display`] as typed parts (see
+    /// [`TriggerMatcher::clause_reading`]); an authored intro word is the
+    /// reading's lead.
+    pub fn clause_reading(&self) -> Option<TriggerClauseReading> {
+        let mut reading = self.matcher.clause_reading()?;
+        if let Some(intro) = self.intro_surface {
+            reading.lead = match intro {
+                TriggerIntroSurface::When => TriggerLead::When,
+                TriggerIntroSurface::Whenever => TriggerLead::Whenever,
+                TriggerIntroSurface::At => TriggerLead::At,
+            };
+        }
+        Some(reading)
     }
 
     pub fn downcast_ref<T: TriggerMatcher + 'static>(&self) -> Option<&T> {

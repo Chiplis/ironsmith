@@ -143,7 +143,7 @@ fn run(cast_free: bool, seed: u64) -> GameState {
         );
     }
     assert_eq!(game.stack.len(), 2, "{result:?}");
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     game
 }
 

@@ -4,6 +4,10 @@ use crate::effects::{ExecutionContext, ExecutionError};
 use crate::game_state::GameState;
 pub use ironsmith_core::PutTaggedRemainderOnLibraryBottomEffect;
 
+crate::effect_defaults!(PutTaggedRemainderOnLibraryBottomEffect => PutTaggedRemainderOnLibraryBottomEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for PutTaggedRemainderOnLibraryBottomEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(

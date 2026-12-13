@@ -50,7 +50,7 @@ fn actual_mettalia_source_selects_each_color_and_protection_follows_only_current
         ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game,&mut queue,&mut decisions).unwrap();
         ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut decisions).unwrap();
         assert_eq!(game.stack.len(),1,"the actual entry has exactly one collection trigger");
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut decisions).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut decisions).unwrap().expect_complete();
         game.refresh_continuous_state().unwrap();
         assert_eq!(game.source_collection_objects(source,"salvaged").len(),if accept{5}else{0});
         assert!(game.source_collection_objects(other,"salvaged").is_empty());

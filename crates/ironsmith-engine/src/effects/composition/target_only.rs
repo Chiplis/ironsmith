@@ -11,6 +11,36 @@ use crate::game_state::GameState;
 use crate::target::ChooseSpec;
 pub use ironsmith_core::TargetOnlyEffect;
 
+crate::effect_defaults!(TargetOnlyEffect => TargetOnlyEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for TargetOnlyEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        Some(&self.target)
+    }
+
+    fn target_chooser(&self) -> Option<&crate::target::PlayerFilter> {
+        self.chooser.as_ref()
+    }
+
+    fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
+        Some(self.target.count())
+    }
+
+    fn target_reuse_policy(&self) -> TargetReusePolicy {
+        if self.explicit_declaration {
+            TargetReusePolicy::AlwaysDeclareNew
+        } else {
+            TargetReusePolicy::SyntheticPrelude
+        }
+    }
+
+    fn target_description(&self) -> &'static str {
+        "target"
+    }
+}
+
 impl EffectExecutor for TargetOnlyEffect {
     fn execute(
         &self,
@@ -64,30 +94,6 @@ impl EffectExecutor for TargetOnlyEffect {
             Ok(EffectOutcome::target_invalid())
         }
     }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.target)
-    }
-
-    fn target_chooser(&self) -> Option<&crate::target::PlayerFilter> {
-        self.chooser.as_ref()
-    }
-
-    fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
-        Some(self.target.count())
-    }
-
-    fn target_reuse_policy(&self) -> TargetReusePolicy {
-        if self.explicit_declaration {
-            TargetReusePolicy::AlwaysDeclareNew
-        } else {
-            TargetReusePolicy::SyntheticPrelude
-        }
-    }
-
-    fn target_description(&self) -> &'static str {
-        "target"
-    }
 }
 
 #[cfg(test)]
@@ -116,6 +122,7 @@ mod tests {
 
 #[cfg(test)]
 mod partial_target_declaration_tests {
+    use crate::effects::TargetingCapability as _;
     use super::*;
     #[test]
     fn synthetic_count_bounds_do_not_erase_a_surviving_announced_target() {

@@ -95,6 +95,11 @@ fn opening_hand_reveal_action_is_public_one_use_and_schedules_its_consequence() 
     });
     assert!(
         wasm.active_viewed_cards.is_none(),
-        "public opening-hand reveal should clear when the player advances"
+        "the transient reveal notification clears when the player advances"
     );
+    assert!(wasm.game.physical_card_viewable_by(chancellor, PlayerId::from_index(1)));
+    dispatch_matching_priority_action(&mut wasm, |action| matches!(action, LegalAction::ContinuePregame));
+    assert!(wasm.game.physical_card_viewable_by(chancellor, PlayerId::from_index(2)));
+    dispatch_matching_priority_action(&mut wasm, |action| matches!(action, LegalAction::BeginGame));
+    assert!(!wasm.game.physical_card_viewable_by(chancellor, PlayerId::from_index(1)));
 }

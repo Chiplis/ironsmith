@@ -1004,3 +1004,76 @@
 .game-card:has(> .keyword-aura) > .battlefield-counter-rail {
   z-index: 3;
 }
+
+/* Peripheral light leaves the play area and rules text clear. */
+.table-atmosphere {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, transparent 56%, #08112024 100%);
+}
+.table-atmosphere::before, .table-atmosphere::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: .12;
+  transition: opacity 650ms ease;
+}
+.table-atmosphere::before {
+  background: radial-gradient(ellipse 48% 23% at 50% -6%, #66b9ff63, transparent);
+}
+.table-atmosphere::after {
+  background: radial-gradient(ellipse 48% 23% at 50% 106%, #ffc36059, transparent);
+}
+.table-atmosphere[data-local-turn="true"]::after,
+.table-atmosphere[data-local-turn="false"]::before { opacity: .72; }
+
+.battlefield-life.turn-lit, .mobile-mtga-avatar--active-turn {
+  --turn-light: #ffba51;
+  text-shadow: 0 0 4px #100900, 0 0 12px var(--turn-light);
+  filter: drop-shadow(0 0 5px var(--turn-light));
+}
+.mobile-mtga-opponent-hud .mobile-mtga-avatar--active-turn,
+[data-player-drop-target]:has([data-bf-side="top"]) .turn-lit { --turn-light: #65caff; }
+
+.combat-crest {
+  position: absolute;
+  z-index: 8;
+  pointer-events: none;
+  top: -13%;
+  left: 14%;
+  width: 72%;
+  height: 18%;
+  min-height: 8px;
+  filter: drop-shadow(0 0 3px #ff5400) drop-shadow(0 0 6px #ff8339);
+}
+.combat-crest::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#fff 12%, #ffebba 28%, #ff8b36 58%, #ff421300);
+  clip-path: polygon(0 95%, 50% 0, 100% 95%, 50% 47%);
+}
+:is([data-bf-side="top"], .mobile-mtga-battlefield-band--opponent) .combat-crest {
+  top: auto;
+  bottom: -13%;
+  rotate: 180deg;
+}
+.game-fx-mana .game-fx-mana-mote { border-radius: 50%; }
+@media (prefers-reduced-motion: no-preference) {
+  .combat-crest::before { animation: crest-pulse 1350ms ease-in-out infinite alternate; }
+  .battlefield-life.turn-lit, .mobile-mtga-avatar--active-turn {
+    animation: turn-ignite 750ms ease-out;
+  }
+  .table-atmosphere { animation: table-breathe 7s ease-in-out infinite alternate; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .table-atmosphere::before, .table-atmosphere::after { transition: none; }
+}
+@keyframes crest-pulse {
+  from { opacity: .76; translate: 0 8%; }
+  to { opacity: 1; translate: 0 -12%; }
+}
+@keyframes turn-ignite {
+  30% { filter: drop-shadow(0 0 11px var(--turn-light)) brightness(1.5); }
+}
+@keyframes table-breathe { from { opacity: .65; } to { opacity: 1; } }

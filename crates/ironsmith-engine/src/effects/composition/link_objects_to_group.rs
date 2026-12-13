@@ -3,8 +3,15 @@ use crate::effects::{EffectExecutor,ExecutionContext,ExecutionError};
 use crate::effect::EffectOutcome;
 use crate::{GameState,Zone};
 pub use ironsmith_core::LinkObjectsToGroupEffect;
-impl EffectExecutor for LinkObjectsToGroupEffect {
+crate::effect_defaults!(LinkObjectsToGroupEffect => LinkObjectsToGroupEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for LinkObjectsToGroupEffect {
  fn get_target_spec(&self)->Option<&crate::target::ChooseSpec>{self.groups.iter().find_map(|group|if group.subjects.is_target(){Some(&group.subjects)}else{group.owner.as_ref().filter(|owner|owner.is_target())})}
+}
+
+impl EffectExecutor for LinkObjectsToGroupEffect {
  fn execute(&self,game:&mut GameState,ctx:&mut ExecutionContext)->Result<EffectOutcome,ExecutionError>{
   let mut requests=Vec::new();let mut subjects_all=std::collections::BTreeSet::new();
   for group in &self.groups {

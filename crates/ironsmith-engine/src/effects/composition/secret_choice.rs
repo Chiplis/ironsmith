@@ -175,6 +175,16 @@ impl SecretChoiceEffect {
     }
 }
 
+crate::effect_defaults!(SecretChoiceEffect => SecretChoiceEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for SecretChoiceEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        self.participant_target.as_ref()
+    }
+}
+
 impl EffectExecutor for SecretChoiceEffect {
     fn execute(
         &self,
@@ -227,10 +237,6 @@ impl EffectExecutor for SecretChoiceEffect {
             },
         );
         Ok(EffectOutcome::count(count as i32))
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        self.participant_target.as_ref()
     }
 }
 

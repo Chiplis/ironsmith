@@ -115,6 +115,10 @@ impl TriggerMatcher for BecomesTargetedBySourceControllerTrigger {
         Some(vec![EventKind::BecomesTargeted])
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         let controller = match self.source_controller {
             PlayerFilter::You => "you control",
@@ -169,6 +173,10 @@ impl TriggerMatcher for PlayerOrObjectBecomesTargetedBySourceControllerTrigger {
     ) -> Option<crate::triggers::matcher_trait::SimultaneousTriggerKey> {
         (self.once_per_stack_object && event.kind() == EventKind::BecomesTargeted)
             .then_some(crate::triggers::matcher_trait::SimultaneousTriggerKey::TargetingBatch)
+    }
+
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
     }
 
     fn display(&self) -> String {

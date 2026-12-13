@@ -1472,7 +1472,7 @@ pub(super) fn voices_from_the_void_discards_one_card_per_basic_land_type() {
     let mut dm = SelectFirstDecisionMaker;
 
     resolve_stack_entry_with_dm_and_triggers(&mut game, &mut dm, &mut trigger_queue)
-        .expect("Voices from the Void should resolve");
+        .expect("Voices from the Void should resolve").expect_complete();
 
     assert_eq!(
         game.player(bob).expect("bob exists").hand.len(),
@@ -1529,7 +1529,7 @@ pub(super) fn resolve_careful_consideration_targeting_bob(main_phase: bool) -> G
     let mut trigger_queue = TriggerQueue::new();
     let mut dm = SelectFirstDecisionMaker;
     resolve_stack_entry_with_dm_and_triggers(&mut game, &mut dm, &mut trigger_queue)
-        .expect("Careful Consideration should resolve");
+        .expect("Careful Consideration should resolve").expect_complete();
     game
 }
 
@@ -1618,7 +1618,7 @@ pub(super) fn tromp_the_domains_grants_trample_and_distinct_domain_pump_until_cl
     let mut dm = SelectFirstDecisionMaker;
 
     resolve_stack_entry_with_dm_and_triggers(&mut game, &mut dm, &mut trigger_queue)
-        .expect("Tromp the Domains should resolve");
+        .expect("Tromp the Domains should resolve").expect_complete();
     game.refresh_continuous_state();
 
     assert_eq!(
@@ -2603,7 +2603,7 @@ pub(super) fn permanent_sneak_cast_returns_attacker_and_enters_tapped_and_attack
     );
 
     resolve_stack_entry_with(&mut game, &mut decision_maker)
-        .expect("Sneak permanent should resolve");
+        .expect("Sneak permanent should resolve").expect_complete();
     let sneaked_id = game
         .battlefield
         .iter()
@@ -2850,7 +2850,7 @@ pub(super) fn resolve_see_the_truth_with_casting_method(
     game.push_to_stack(entry);
 
     let mut dm = SelectFirstDecisionMaker;
-    resolve_stack_entry_with(&mut game, &mut dm).expect("See the Truth should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("See the Truth should resolve").expect_complete();
     game
 }
 
@@ -2993,7 +2993,7 @@ pub(super) fn battle_for_bretagard_chapters_create_and_copy_distinct_named_token
         put_triggers_on_stack_with_dm(game, trigger_queue, dm)
             .expect("Battle for Bretagard chapter trigger should go on the stack");
         resolve_stack_entry_with_dm_and_triggers(game, dm, trigger_queue)
-            .expect("Battle for Bretagard chapter trigger should resolve");
+            .expect("Battle for Bretagard chapter trigger should resolve").expect_complete();
     }
 
     let mut game = setup_game();
@@ -3222,7 +3222,7 @@ pub(super) fn king_macar_untap_trigger_creates_gold_only_when_optional_exile_hap
         "the inspired ability should choose its creature target while going on the stack"
     );
     resolve_stack_entry_with(&mut accept_game, &mut accept_dm)
-        .expect("accepted King Macar trigger should resolve");
+        .expect("accepted King Macar trigger should resolve").expect_complete();
     let exiled_target = accept_game
         .find_object_by_stable_id(accept_target_stable)
         .and_then(|id| accept_game.object(id));
@@ -3250,7 +3250,7 @@ pub(super) fn king_macar_untap_trigger_creates_gold_only_when_optional_exile_hap
         .expect("declined King Macar trigger should still choose its target on the stack");
     let mut decline_dm = AutoPassDecisionMaker;
     resolve_stack_entry_with(&mut decline_game, &mut decline_dm)
-        .expect("declined King Macar trigger should resolve cleanly");
+        .expect("declined King Macar trigger should resolve cleanly").expect_complete();
     assert!(
         decline_game
             .object(decline_target)
@@ -3334,7 +3334,7 @@ pub(super) fn sothera_links_opponent_exile_and_reanimates_only_if_intervening_if
     put_triggers_on_stack_with_dm(&mut game, &mut death_queue, &mut dm)
         .expect("Sothera's dies trigger should go on the stack");
     resolve_stack_entry_with(&mut game, &mut dm)
-        .expect("Sothera's dies trigger should exile Bob's chosen creature");
+        .expect("Sothera's dies trigger should exile Bob's chosen creature").expect_complete();
 
     let exiled_target = game
         .find_object_by_stable_id(bob_target_stable)
@@ -3396,7 +3396,7 @@ pub(super) fn sothera_links_opponent_exile_and_reanimates_only_if_intervening_if
         "Sothera's intervening-if condition should become false once every player controls a creature: {recheck_condition:#?}"
     );
     resolve_stack_entry_with(&mut recheck_game, &mut dm)
-        .expect("a failed intervening-if recheck should resolve as a no-op");
+        .expect("a failed intervening-if recheck should resolve as a no-op").expect_complete();
     assert!(
         recheck_game
             .object(sothera)
@@ -3428,7 +3428,7 @@ pub(super) fn sothera_links_opponent_exile_and_reanimates_only_if_intervening_if
     put_triggers_on_stack_with_dm(&mut game, &mut end_step_queue, &mut dm)
         .expect("Sothera's end-step trigger should go on the stack");
     resolve_stack_entry_with(&mut game, &mut dm)
-        .expect("Sothera's end-step trigger should resolve");
+        .expect("Sothera's end-step trigger should resolve").expect_complete();
 
     assert!(
         game.objects_in_zone(Zone::Graveyard)
@@ -4122,7 +4122,7 @@ pub(super) fn scroll_of_isildur_chapter_one_steals_artifact_until_saga_not_contr
     put_triggers_on_stack_with_dm(&mut game, &mut trigger_queue, &mut dm)
         .expect("Scroll of Isildur chapter I should go on the stack with an artifact target");
     resolve_stack_entry_with_dm_and_triggers(&mut game, &mut dm, &mut trigger_queue)
-        .expect("Scroll of Isildur chapter I should resolve");
+        .expect("Scroll of Isildur chapter I should resolve").expect_complete();
 
     assert_eq!(
         game.current_controller(relic_id),
@@ -4204,7 +4204,7 @@ pub(super) fn scroll_of_isildur_chapters_two_and_three_target_tap_stun_and_draw_
     put_triggers_on_stack_with_dm(&mut game, &mut trigger_queue, &mut dm)
         .expect("Scroll of Isildur chapter II should go on the stack with creature targets");
     resolve_stack_entry_with_dm_and_triggers(&mut game, &mut dm, &mut trigger_queue)
-        .expect("Scroll of Isildur chapter II should resolve");
+        .expect("Scroll of Isildur chapter II should resolve").expect_complete();
 
     assert!(
         game.is_tapped(bob_first),
@@ -4243,7 +4243,7 @@ pub(super) fn scroll_of_isildur_chapters_two_and_three_target_tap_stun_and_draw_
     put_triggers_on_stack_with_dm(&mut game, &mut trigger_queue, &mut dm)
         .expect("Scroll of Isildur chapter III should go on the stack");
     resolve_stack_entry_with_dm_and_triggers(&mut game, &mut dm, &mut trigger_queue)
-        .expect("Scroll of Isildur chapter III should resolve");
+        .expect("Scroll of Isildur chapter III should resolve").expect_complete();
 
     assert_eq!(
         game.player(alice).expect("Alice exists").hand.len(),
@@ -4310,7 +4310,7 @@ pub(super) fn the_aesir_escape_valhalla_chapters_use_exiled_card_mana_value_and_
     put_triggers_on_stack_with_dm(&mut game, &mut trigger_queue, &mut dm)
         .expect("chapter I should go on the stack");
     resolve_stack_entry_with_dm_and_triggers(&mut game, &mut dm, &mut trigger_queue)
-        .expect("chapter I should resolve");
+        .expect("chapter I should resolve").expect_complete();
 
     let exiled_id = game
         .find_object_by_stable_id(exiled_stable_id)
@@ -4329,7 +4329,7 @@ pub(super) fn the_aesir_escape_valhalla_chapters_use_exiled_card_mana_value_and_
     put_triggers_on_stack_with_dm(&mut game, &mut trigger_queue, &mut dm)
         .expect("chapter II should go on the stack with a legal controlled target");
     resolve_stack_entry_with_dm_and_triggers(&mut game, &mut dm, &mut trigger_queue)
-        .expect("chapter II should resolve");
+        .expect("chapter II should resolve").expect_complete();
 
     assert_eq!(
         game.counter_count(target_id, CounterType::PlusOnePlusOne),
@@ -4346,7 +4346,7 @@ pub(super) fn the_aesir_escape_valhalla_chapters_use_exiled_card_mana_value_and_
     put_triggers_on_stack_with_dm(&mut game, &mut trigger_queue, &mut dm)
         .expect("chapter III should go on the stack");
     resolve_stack_entry_with_dm_and_triggers(&mut game, &mut dm, &mut trigger_queue)
-        .expect("chapter III should resolve");
+        .expect("chapter III should resolve").expect_complete();
 
     let returned_saga_id = game
         .find_object_by_stable_id(saga_stable_id)
@@ -4400,7 +4400,7 @@ pub(super) fn the_aesir_escape_valhalla_chapter_two_requires_a_creature_you_cont
     put_triggers_on_stack_with_dm(&mut game, &mut trigger_queue, &mut dm)
         .expect("chapter I should go on the stack");
     resolve_stack_entry_with_dm_and_triggers(&mut game, &mut dm, &mut trigger_queue)
-        .expect("chapter I should resolve");
+        .expect("chapter I should resolve").expect_complete();
 
     add_lore_counter_and_check_chapters(&mut game, saga_id, &mut trigger_queue).unwrap();
     put_triggers_on_stack_with_dm(&mut game, &mut trigger_queue, &mut dm)
@@ -4441,7 +4441,7 @@ pub(super) fn the_aesir_escape_valhalla_without_exiled_card_adds_no_counters() {
     put_triggers_on_stack_with_dm(&mut game, &mut trigger_queue, &mut dm)
         .expect("chapter I should go on the stack");
     resolve_stack_entry_with_dm_and_triggers(&mut game, &mut dm, &mut trigger_queue)
-        .expect("chapter I should resolve with no graveyard permanent to exile");
+        .expect("chapter I should resolve with no graveyard permanent to exile").expect_complete();
 
     assert_eq!(
         game.player(alice).expect("alice exists").life,
@@ -4454,7 +4454,7 @@ pub(super) fn the_aesir_escape_valhalla_without_exiled_card_adds_no_counters() {
     put_triggers_on_stack_with_dm(&mut game, &mut trigger_queue, &mut dm)
         .expect("chapter II should go on the stack with a legal target");
     resolve_stack_entry_with_dm_and_triggers(&mut game, &mut dm, &mut trigger_queue)
-        .expect("chapter II should resolve without an exiled-card amount");
+        .expect("chapter II should resolve without an exiled-card amount").expect_complete();
 
     assert_eq!(
         game.counter_count(target_id, CounterType::PlusOnePlusOne),
@@ -4466,7 +4466,7 @@ pub(super) fn the_aesir_escape_valhalla_without_exiled_card_adds_no_counters() {
     put_triggers_on_stack_with_dm(&mut game, &mut trigger_queue, &mut dm)
         .expect("chapter III should go on the stack");
     resolve_stack_entry_with_dm_and_triggers(&mut game, &mut dm, &mut trigger_queue)
-        .expect("chapter III should resolve without an exiled card");
+        .expect("chapter III should resolve without an exiled card").expect_complete();
 
     let returned_saga_id = game
         .find_object_by_stable_id(saga_stable_id)
@@ -5586,7 +5586,7 @@ pub(super) fn tardis_requires_a_time_lord_and_grants_cascade_then_planeswalks() 
         .expect("Susan should leave before the intervening-if recheck");
     let mut accept_may = AcceptMayDecisionMaker;
     resolve_stack_entry_with(&mut lost_support_game, &mut accept_may)
-        .expect("a failed TARDIS intervening-if recheck should resolve as a no-op");
+        .expect("a failed TARDIS intervening-if recheck should resolve as a no-op").expect_complete();
     assert!(
         lost_support_game
             .effect_store
@@ -5597,7 +5597,7 @@ pub(super) fn tardis_requires_a_time_lord_and_grants_cascade_then_planeswalks() 
     assert_eq!(lost_support_game.planeswalk_count(), Some(0));
 
     resolve_stack_entry_with(&mut game, &mut accept_may)
-        .expect("TARDIS's attack trigger should resolve");
+        .expect("TARDIS's attack trigger should resolve").expect_complete();
     assert_eq!(game.planeswalk_count(), Some(1));
     assert_eq!(
         game.effect_store.temporary_spell_ability_grants.len(),

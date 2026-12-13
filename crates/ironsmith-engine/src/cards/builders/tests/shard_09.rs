@@ -1877,7 +1877,7 @@ pub(super) fn replay_aberrant_return_returns_three_target_creatures_with_minus_c
         &mut game,
         &mut crate::decision::SelectFirstDecisionMaker,
     )
-    .expect("Aberrant Return should resolve with three legal creature-card targets");
+    .expect("Aberrant Return should resolve with three legal creature-card targets").expect_complete();
 
     for name in [
         "Alice Aberrant Bear",
@@ -2102,7 +2102,7 @@ pub(super) fn fall_from_favor_enters_taps_enchanted_creature_and_makes_controlle
         "Fall from Favor should tap the enchanted creature when its trigger resolves"
     );
     assert_eq!(
-        game.monarch,
+        game.monarch(),
         Some(alice),
         "Fall from Favor's controller should become the monarch"
     );

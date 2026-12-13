@@ -149,10 +149,7 @@ pub(crate) fn describe_put_counters_then_coordinated_keyword_grants(
         return None;
     }
     let grant_text = describe_coordinated_keyword_grants(grant_effects)?;
-    let grant_tail = grant_text
-        .split_once(" gains ")
-        .or_else(|| grant_text.split_once(" gain "))?
-        .1;
+    let grant_tail = grant_text.split_once(" gains ")?.1;
     Some(format!("{put_text}. {followup_subject} {grant_tail}"))
 }
 

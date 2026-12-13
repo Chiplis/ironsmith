@@ -62,7 +62,7 @@ fn a_spell_rereads_current_program_and_target_spec_without_mutating_copiable_tex
     let ChooseSpec::Object(current) = assignments[0].spec.base() else { panic!("current object"); };
     assert_eq!(current.colors, Some(ColorSet::BLUE));
     assert_eq!(saved_entry.target_assignments[0].spec, red_target());
-    crate::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+    crate::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
     assert_eq!(game.damage_on(red), 0, "the original red target is now illegal");
 }
 
@@ -88,12 +88,12 @@ fn captured_ability_and_later_activation_read_different_immutable_text() {
     assert_eq!(colors(&old), ColorSet::RED);
     let later = ability.effects.clone();
     let later_spec = later[0].0.get_target_spec().unwrap().clone();
-    crate::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+    crate::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
     assert_eq!(game.damage_on(red), 3);
     game.push_to_stack(StackEntry::ability(host, A, later)
         .with_targets(vec![Target::Object(blue)])
         .with_target_assignments(vec![TargetAssignment { spec: later_spec, range: 0..1 }]));
-    crate::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+    crate::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
     assert_eq!(game.damage_on(blue), 3);
 }
 
@@ -232,6 +232,10 @@ fn retargeting_missing_copy_program_is_incomplete_and_can_retry_with_exact_evide
 fn a_negated_program_filter_cannot_turn_missing_copy_evidence_into_success() {
     #[derive(Debug, Clone)]
     struct QueryDestroy { spell: ObjectId, negate: bool }
+    crate::effect_defaults!(QueryDestroy => Native;
+        EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+    );
+
     impl crate::effects::EffectExecutor for QueryDestroy {
         fn execute(&self, game: &mut GameState, ctx: &mut crate::effects::ExecutionContext)
             -> Result<crate::effect::EffectOutcome, crate::effects::ExecutionError>
@@ -412,7 +416,7 @@ fn live_and_departed_bestow_spell_copies_keep_attachment_program_and_overlay_lif
                 "ending Bestow removes only its metadata-owned enchant occurrence");
             let stable = object.stable_id;
             if target_leaves { game.move_object_by_effect(target, Zone::Graveyard).unwrap(); }
-            crate::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+            crate::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
             let resolved = game.find_object_by_stable_id(stable).and_then(|id| game.object(id)).unwrap();
             assert_eq!(resolved.zone, Zone::Battlefield);
             if target_leaves {

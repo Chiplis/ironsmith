@@ -9,6 +9,10 @@ use crate::snapshot::ObjectSnapshot;
 use ironsmith_core::{DamageHistoryRecipients, DamageHistorySources};
 pub use ironsmith_core::TagLastDamageSourceEffect;
 
+crate::effect_defaults!(TagLastDamageSourceEffect => TagLastDamageSourceEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for TagLastDamageSourceEffect {
     fn execute(
         &self,

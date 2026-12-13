@@ -429,7 +429,7 @@ pub(super) fn mutate_merges_without_entering_and_splits_into_every_component() {
         &mut AutoPassDecisionMaker,
         &mut trigger_queue,
     )
-    .expect("mutating creature should resolve");
+    .expect("mutating creature should resolve").expect_complete();
 
     let merged = game
         .object(host_id)
@@ -557,7 +557,7 @@ pub(super) fn mutate_bottom_component_keeps_host_characteristics_and_commander_i
         &mut PutMutatingSpellOnBottom,
         &mut trigger_queue,
     )
-    .expect("bottom mutation should resolve");
+    .expect("bottom mutation should resolve").expect_complete();
 
     let merged = game.object(host_id).expect("host remains on battlefield");
     assert_eq!(merged.name.as_ref(), "Top Host");
@@ -1644,7 +1644,7 @@ pub(super) fn necropotence_cleanup_discard_exiles_discarded_card() {
     put_triggers_on_stack(&mut game, &mut trigger_queue)
         .expect("Necropotence discard trigger should go on stack");
     resolve_stack_entry_with(&mut game, &mut decision_maker)
-        .expect("Necropotence discard trigger should resolve");
+        .expect("Necropotence discard trigger should resolve").expect_complete();
 
     let graveyard_names: Vec<_> = game
         .player(alice)

@@ -731,6 +731,7 @@ export default function MyZone({
                 >
                   <span
                     className={cn(
+                      isActivePlayer && "turn-lit",
                       "battlefield-life text-[23px] font-bold leading-none text-[#f5d08b] tabular-nums"
                     )}
                     data-player-target={player.id}

@@ -100,13 +100,49 @@ impl PreventDamageEffect {
     }
 }
 
-impl EffectExecutor for PreventDamageEffect {
+crate::effect_defaults!(PreventDamageEffect => PreventDamageEffect;
+    CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for PreventDamageEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
         for effect in &self.follow_up_effects {
             visitor(effect);
         }
     }
+}
 
+impl crate::effects::TargetingCapability for PreventDamageEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        Some(&self.target)
+    }
+
+    fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
+        self.divided.then(|| self.target.count())
+    }
+
+    fn get_target_distribution_value(&self) -> Option<&Value> {
+        self.divided.then_some(&self.amount)
+    }
+
+    fn target_reuse_policy(&self) -> crate::effects::TargetReusePolicy {
+        if self.divided {
+            crate::effects::TargetReusePolicy::AlwaysDeclareNew
+        } else {
+            crate::effects::TargetReusePolicy::ReuseCompatiblePrevious
+        }
+    }
+
+    fn target_description(&self) -> &'static str {
+        if self.divided {
+            "targets for divided damage prevention"
+        } else {
+            "target to protect"
+        }
+    }
+}
+
+impl EffectExecutor for PreventDamageEffect {
     fn execute(
         &self,
         game: &mut GameState,
@@ -184,34 +220,6 @@ impl EffectExecutor for PreventDamageEffect {
         ctx.last_prevention_shield = Some(shield_id);
 
         Ok(EffectOutcome::resolved())
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.target)
-    }
-
-    fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
-        self.divided.then(|| self.target.count())
-    }
-
-    fn get_target_distribution_value(&self) -> Option<&Value> {
-        self.divided.then_some(&self.amount)
-    }
-
-    fn target_reuse_policy(&self) -> crate::effects::TargetReusePolicy {
-        if self.divided {
-            crate::effects::TargetReusePolicy::AlwaysDeclareNew
-        } else {
-            crate::effects::TargetReusePolicy::ReuseCompatiblePrevious
-        }
-    }
-
-    fn target_description(&self) -> &'static str {
-        if self.divided {
-            "targets for divided damage prevention"
-        } else {
-            "target to protect"
-        }
     }
 }
 

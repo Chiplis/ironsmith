@@ -27,14 +27,14 @@ fn cast_zero_mana_witness(g:&mut GameState){
  let mut progress=ironsmith::game_loop::apply_priority_response_with_dm(g,&mut queue,&mut state,&ironsmith::game_loop::PriorityResponse::PriorityAction(action),&mut dm).unwrap();
  for _ in 0..32{if state.pending_cast.is_none(){break;}let ironsmith::decision::GameProgress::NeedsDecisionCtx(context)=progress else{panic!("cast stopped before actual witness was stacked: {progress:?}")};progress=ironsmith::game_loop::apply_decision_context_with_dm(g,&mut queue,&mut state,&context,&mut dm).unwrap();}
  assert!(state.pending_cast.is_none());assert!(!g.stack.last().unwrap().is_ability);
- ironsmith::game_loop::resolve_stack_entry_with(g,&mut dm).unwrap();
+ ironsmith::game_loop::resolve_stack_entry_with(g,&mut dm).unwrap().expect_complete();
  // Native resolution emitted the event. Its actual trigger production owns
  // one-shot consumption and the delayed ability's normal response window.
  ironsmith::game_loop::drain_pending_trigger_events_with_dm(g,&mut queue,&mut dm).unwrap();
  ironsmith::game_loop::put_triggers_on_stack_with_dm(g,&mut queue,&mut dm).unwrap();
  assert!(g.stack.last().is_some_and(|entry|entry.is_ability),"real resolution must produce delayed trigger");
  assert!(g.effect_store.delayed_triggers.is_empty(),"next-resolution watcher is one-shot");
- ironsmith::game_loop::resolve_stack_entry_with(g,&mut dm).unwrap();
+ ironsmith::game_loop::resolve_stack_entry_with(g,&mut dm).unwrap().expect_complete();
 }
 #[test]
 fn every_eighteen_intrinsic_sources_prepare_and_cast_after_actual_resolution_on_both_routes(){
@@ -96,7 +96,7 @@ fn exact_shatter_facade_switches_mana_value_condition_only_when_actually_cast_fr
   let target=add(&mut g,"Only Shatter Facade target",if high{"Mana cost: {5}\nType: Creature\nPower/Toughness: 2/2"}else{"Mana cost: {1}\nType: Creature\nPower/Toughness: 2/2"},Zone::Battlefield);
   let target_stable=g.object(target).unwrap().stable_id;
   stack_exact_source(&mut g,&definition,from_exile);
-  ironsmith::game_loop::resolve_stack_entry_with(&mut g,&mut SelectFirstDecisionMaker).unwrap();
+  ironsmith::game_loop::resolve_stack_entry_with(&mut g,&mut SelectFirstDecisionMaker).unwrap().expect_complete();
   let target=g.find_object_by_stable_id(target_stable).unwrap();
   assert_eq!(g.object(target).unwrap().zone,if high!=from_exile{Zone::Graveyard}else{Zone::Battlefield},"printed threshold must invert only for actual exile cast");
  }}}
@@ -107,7 +107,7 @@ fn exact_thunderous_charge_adds_four_power_and_toughness_only_for_actual_exile_c
   let mut g=ready();fund(&mut g);
   let target=add(&mut g,"Only Thunderous Charge target","Mana cost: {2}\nType: Creature\nPower/Toughness: 2/2",Zone::Battlefield);
   stack_exact_source(&mut g,&definition,from_exile);
-  ironsmith::game_loop::resolve_stack_entry_with(&mut g,&mut SelectFirstDecisionMaker).unwrap();
+  ironsmith::game_loop::resolve_stack_entry_with(&mut g,&mut SelectFirstDecisionMaker).unwrap().expect_complete();
   assert_eq!(g.calculated_power(target),Some(if from_exile{6}else{2}));
   assert_eq!(g.calculated_toughness(target),Some(if from_exile{6}else{2}));
   assert!(g.current_has_static_ability_id(target,ironsmith_core::StaticAbilityId::Trample));

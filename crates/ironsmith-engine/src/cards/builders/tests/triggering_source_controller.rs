@@ -379,7 +379,7 @@ fn rona_puts_the_damage_source_controllers_random_land_under_her_controllers_con
     put_rona_damage_trigger_on_stack(&mut game, rona, damage_source);
     let mut decisions = AcceptMayRecordingDecisionMaker::default();
     crate::game_loop::resolve_stack_entry_with(&mut game, &mut decisions)
-        .expect("Rona's land branch should resolve");
+        .expect("Rona's land branch should resolve").expect_complete();
 
     assert!(
         game.player(bob).expect("Bob should exist").hand.is_empty(),
@@ -425,7 +425,7 @@ fn rona_lets_her_controller_cast_the_damage_source_controllers_random_nonland() 
     put_rona_damage_trigger_on_stack(&mut game, rona, damage_source);
     let mut decisions = AcceptMayRecordingDecisionMaker::default();
     crate::game_loop::resolve_stack_entry_with(&mut game, &mut decisions)
-        .expect("Rona's nonland branch should resolve");
+        .expect("Rona's nonland branch should resolve").expect_complete();
 
     assert!(
         game.player(bob).expect("Bob should exist").hand.is_empty(),

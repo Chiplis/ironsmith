@@ -42,12 +42,12 @@ fn block_reveal_right_is_frozen_before_late_arrivals_and_casts_sorcery_only_from
         let mut dm=Choices(true);collect(&mut game,&mut dm);
         assert_eq!(game.stack.len(),1,"only the card actually in hand at the event reveals and triggers");
         assert_eq!(game.object(card).unwrap().zone,Zone::Hand,"reveal does not itself cast");
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
         let cast=game.find_object_by_stable_id(stable).unwrap();assert_eq!(game.object(cast).unwrap().zone,Zone::Stack);
         assert!(game.object(cast).unwrap().optional_costs_paid.was_paid_label(definition.alternative_casts[0].name()),"captured named price is retained on the cast receipt");
         assert_eq!(game.stack.len(),1,"sorcery is cast during its trigger on the opponent's turn");
         assert_eq!(game.player(A).unwrap().mana_pool.total(),0);
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();assert_eq!(game.player(A).unwrap().life,22);
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();assert_eq!(game.player(A).unwrap().life,22);
         assert_eq!(game.object(game.find_object_by_stable_id(late_stable).unwrap()).unwrap().zone,Zone::Hand);
     }
 }
@@ -67,7 +67,7 @@ fn revealed_hand_price_does_not_follow_a_new_hand_incarnation() {
         game.player_mut(A).unwrap().mana_pool.add(ironsmith::mana::ManaSymbol::Blue,1);
         block(&mut game,A);let mut dm=Choices(true);collect(&mut game,&mut dm);assert_eq!(game.stack.len(),1);
         let grave=game.move_object_by_effect(card,Zone::Graveyard).unwrap();let _=game.move_object_by_effect(grave,Zone::Hand).unwrap();
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();assert!(game.stack.is_empty());assert_eq!(game.player(A).unwrap().mana_pool.total(),1);
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();assert!(game.stack.is_empty());assert_eq!(game.player(A).unwrap().mana_pool.total(),1);
     }
 }
 #[test]
@@ -83,7 +83,7 @@ fn leave_event_price_retains_nonmana_exile_payment_until_trigger_resolution() {
         for event in outcome.events {game.queue_trigger_event(event.provenance(),event);}
         let mut dm=Choices(true);collect(&mut game,&mut dm);assert_eq!(game.stack.len(),1);
         assert_eq!(game.object(game.find_object_by_stable_id(payment_stable).unwrap()).unwrap().zone,Zone::Graveyard);
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
         assert_eq!(game.object(game.find_object_by_stable_id(stable).unwrap()).unwrap().zone,Zone::Stack);
         assert!(game.exile.iter().any(|id|game.object(*id).unwrap().stable_id==payment_stable));
     }
@@ -102,7 +102,7 @@ fn granted_leave_window_retains_full_price_when_its_own_grantor_leaves() {
         let outcome=execute_effect(&mut game,&effect,&mut EffectContext::new_default(source,A).with_decision_maker(&mut dm)).unwrap();
         for event in outcome.events {game.queue_trigger_event(event.provenance(),event);}
         collect(&mut game,&mut dm);assert_eq!(game.stack.len(),1);
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
         let cast=game.find_object_by_stable_id(stable).unwrap();assert_eq!(game.object(cast).unwrap().zone,Zone::Stack);
         assert!(game.object(cast).unwrap().optional_costs_paid.was_paid_label("escape hatch"));
         assert_eq!(game.player(A).unwrap().mana_pool.total(),0);
@@ -137,7 +137,7 @@ fn private_filtered_grant_survives_its_own_departure_and_authenticated_opening_o
         dm.pause=false;dm.pending=false;collect(&mut game,&mut dm);
         assert_eq!(game.stack.len(),usize::from(eligible),"opening validates the frozen creature filter, including on a former placeholder");
         if eligible {
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();let cast=game.find_object_by_stable_id(stable).unwrap();assert_eq!(game.object(cast).unwrap().zone,Zone::Stack);assert_eq!(game.player(A).unwrap().mana_pool.total(),0);
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();let cast=game.find_object_by_stable_id(stable).unwrap();assert_eq!(game.object(cast).unwrap().zone,Zone::Stack);assert_eq!(game.player(A).unwrap().mana_pool.total(),0);
         } else {assert_eq!(game.object(card).unwrap().zone,Zone::Hand);assert_eq!(game.player(A).unwrap().mana_pool.total(),4);}
     }}}
 }
@@ -163,10 +163,10 @@ fn full_source_paranoia_price_receipt_controls_its_real_entry_draw_replacement()
         let card=game.create_object_from_definition(&definition,A,Zone::Hand);let stable=game.object(card).unwrap().stable_id;
         let filler=ironsmith_compiler_runtime::compile_to_runtime_definition("Library filler","Type: Artifact",false).unwrap();for _ in 0..2 {game.create_object_from_definition(&filler,A,Zone::Library);}
         game.player_mut(A).unwrap().mana_pool.add(ironsmith::mana::ManaSymbol::Blue,2);game.player_mut(A).unwrap().mana_pool.add(ironsmith::mana::ManaSymbol::Colorless,1);let mut dm=Choices(true);
-        if event_price {let departing=creature(&mut game,A);game.move_object_by_effect(departing,Zone::Graveyard).unwrap();collect(&mut game,&mut dm);ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();}
+        if event_price {let departing=creature(&mut game,A);game.move_object_by_effect(departing,Zone::Graveyard).unwrap();collect(&mut game,&mut dm);ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();}
         else {cast_normal(&mut game,card,&mut dm);}
         let spell=game.find_object_by_stable_id(stable).unwrap();assert_eq!(game.object(spell).unwrap().zone,Zone::Stack);assert_eq!(game.object(spell).unwrap().optional_costs_paid.was_paid_label("paranoia"),event_price);
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();collect(&mut game,&mut dm);while !game.stack.is_empty(){ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();}
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();collect(&mut game,&mut dm);while !game.stack.is_empty(){ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();}
         assert_eq!(game.player(A).unwrap().hand.len(),if event_price {2}else{1});assert_eq!(game.player(A).unwrap().mana_pool.total(),if event_price {0}else{1});
     }}
 }
@@ -177,7 +177,7 @@ fn full_source_quickdraw_casts_its_sorcery_on_opponents_turn_for_the_full_select
         game.player_mut(A).unwrap().mana_pool.add(ironsmith::mana::ManaSymbol::Red,1);game.player_mut(A).unwrap().mana_pool.add(ironsmith::mana::ManaSymbol::Colorless,2);
         assert!(!compute_legal_actions(&game,A).unwrap().iter().any(|action|matches!(action,LegalAction::CastSpell {spell_id,..} if *spell_id==card)));
         block(&mut game,A);let participants=game.battlefield.clone();let mut dm=Choices(true);collect(&mut game,&mut dm);assert_eq!(game.stack.len(),1);
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();let spell=game.find_object_by_stable_id(stable).unwrap();assert_eq!(game.object(spell).unwrap().zone,Zone::Stack);assert!(game.object(spell).unwrap().optional_costs_paid.was_paid_label("quickdraw"));assert_eq!(game.player(A).unwrap().mana_pool.total(),0,"the event permission costs2R even though the printed sorcery costsR");
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();for participant in participants {assert_eq!(game.damage_on(participant),1);}
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();let spell=game.find_object_by_stable_id(stable).unwrap();assert_eq!(game.object(spell).unwrap().zone,Zone::Stack);assert!(game.object(spell).unwrap().optional_costs_paid.was_paid_label("quickdraw"));assert_eq!(game.player(A).unwrap().mana_pool.total(),0,"the event permission costs2R even though the printed sorcery costsR");
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();for participant in participants {assert_eq!(game.damage_on(participant),1);}
     }
 }

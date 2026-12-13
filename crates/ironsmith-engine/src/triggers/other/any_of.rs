@@ -104,6 +104,13 @@ impl TriggerMatcher for AnyOfTrigger {
             .any(|branch| branch.looks_back_for_source(event))
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        if self.play_card_display().is_some() || self.passive_sacrificed_or_destroyed_display().is_some() {
+            return Some(crate::triggers::TriggerLead::Whenever);
+        }
+        self.branches.first().and_then(Trigger::display_lead)
+    }
+
     fn display(&self) -> String {
         if let Some(display) = self.play_card_display() {
             return display;

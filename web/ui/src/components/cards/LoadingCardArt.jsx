@@ -1,14 +1,14 @@
 import { useState } from "react";
 import CardArtLoader from "./CardArtLoader";
 
-function ArtImage({ src, pending, variant, colors, svg = false, onLoad, ...imageProps }) {
+function ArtImage({ src, pending, variant, colors, svg = false, reveal = true, onLoad, ...imageProps }) {
   const [status, setStatus] = useState("loading");
   const loaded = Boolean(src) && (status === "loaded" || status === "revealing");
   const failed = status === "failed" || (!pending && !src);
   const events = {
     onLoad: event => {
       setStatus(current => current === "loading"
-        ? (window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "loaded" : "revealing")
+        ? (!reveal || window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "loaded" : "revealing")
         : current);
       onLoad?.(event);
     },

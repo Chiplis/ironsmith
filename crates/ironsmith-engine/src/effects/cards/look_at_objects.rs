@@ -14,6 +14,10 @@ use crate::zone::Zone;
 
 pub type LookAtObjectsEffect = ironsmith_core::LookAtObjectsEffect;
 
+crate::effect_defaults!(LookAtObjectsEffect => LookAtObjectsEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for LookAtObjectsEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
@@ -113,34 +117,24 @@ impl EffectExecutor for LookAtObjectsEffect {
             ));
         }
 
-        let mut groups: Vec<(Zone, Vec<ObjectId>)> = Vec::new();
-        for id in &viewed {
-            let zone = game.object(*id).expect("viewed object exists").zone;
-            if let Some((_, cards)) = groups.iter_mut().find(|(existing, _)| *existing == zone) {
-                cards.push(*id);
-            } else {
-                groups.push((zone, vec![*id]));
-            }
+        // The player named in the instruction can control cards owned by
+        // several players. Each private opening belongs to its physical owner.
+        let mut groups = std::collections::BTreeMap::<(PlayerId, Zone), Vec<ObjectId>>::new();
+        for &id in &viewed {
+            let object = game.object(id).expect("viewed object exists");
+            groups.entry((object.owner, object.zone)).or_default().push(id);
         }
         let description = format!("Look at {}", self.filter.description());
         let mut observations = Vec::new();
-        for subject in subjects {
-            for viewer in &viewers {
-                for (zone, cards) in &groups {
-                    observations.push(super::look_at_cards_with_outputs(
-                        game,
-                        ctx,
-                        *viewer,
-                        subject,
-                        *zone,
-                        cards,
-                        description.clone(),
-                    )?);
-                    if ctx.decision_maker.awaiting_choice() {
-                        return Ok(crate::effects::CompletedEffectOutputs::aggregate_only(
-                            EffectOutcome::count(0),
-                        ));
-                    }
+        for viewer in &viewers {
+            for (&(owner, zone), cards) in &groups {
+                observations.push(super::look_at_cards_with_outputs(
+                    game, ctx, *viewer, owner, zone, cards, description.clone(),
+                )?);
+                if ctx.decision_maker.awaiting_choice() {
+                    return Ok(crate::effects::CompletedEffectOutputs::aggregate_only(
+                        EffectOutcome::count(0),
+                    ));
                 }
             }
         }

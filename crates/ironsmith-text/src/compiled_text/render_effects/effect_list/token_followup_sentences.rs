@@ -19,47 +19,6 @@ fn create_token_for_you(
         .then_some(create)
 }
 
-fn describe_draw_lose_then_create(effects: &[Effect]) -> Option<String> {
-    let [sequence_effect] = effects else {
-        return None;
-    };
-    let sequence = sequence_effect.downcast_ref::<crate::effects::SequenceEffect>()?;
-    if sequence.surface != ironsmith_core::SequenceSurface::Coordinated
-        || sequence.result_label.is_some()
-    {
-        return None;
-    }
-    let [draw_effect, lose_effect, create_effect] = sequence.effects.as_slice() else {
-        return None;
-    };
-    let draw = structural_unwrap_render_wrappers(draw_effect)
-        .downcast_ref::<crate::effects::DrawCardsEffect>()?;
-    let lose = structural_unwrap_render_wrappers(lose_effect)
-        .downcast_ref::<crate::effects::LoseLifeEffect>()?;
-    create_token_for_you(create_effect, true)?;
-    if draw.player != PlayerFilter::You || lose.player != ChooseSpec::Player(PlayerFilter::You) {
-        return None;
-    }
-
-    let draw = rendered_clause(draw_effect);
-    let lose = rendered_clause(lose_effect);
-    let create = rendered_clause(create_effect);
-    let draw = draw
-        .strip_prefix("You ")
-        .or_else(|| draw.strip_prefix("you "))
-        .unwrap_or(&draw);
-    let lose = lose
-        .strip_prefix("You ")
-        .or_else(|| lose.strip_prefix("you "))?;
-    let create = create
-        .strip_prefix("You ")
-        .or_else(|| create.strip_prefix("you "))?;
-    Some(format!(
-        "You {}, {lose}, then {create}",
-        lowercase_first(draw)
-    ))
-}
-
 fn describe_damage_then_create_sentence(effects: &[Effect]) -> Option<String> {
     let [damage_effect, create_effect] = effects else {
         return None;
@@ -217,17 +176,32 @@ pub(in crate::compiled_text) fn describe_gated_creation_this_way_fallback(
     let prefix = prefix.trim().trim_end_matches('.');
     let body = describe_effect_list(&fallback.then);
     let body = body.trim().trim_end_matches('.');
-    Some(format!(
-        "{prefix}. If you didn't create a token this way, {}",
-        lowercase_first(body)
-    ))
+    // "Flip a coin. If you win the flip, create ... If you lose the flip,
+    // ..." (Bottle of Suleiman, Wirefly Hive): a creation gated on a coin
+    // flip fails exactly when the flip is lost.
+    let gated_on_flip = rest.iter().any(|effect| {
+        effect
+            .downcast_ref::<crate::effects::WithIdEffect>()
+            .is_some_and(|flip| {
+                flip.id == gate_if.condition
+                    && flip
+                        .effect
+                        .downcast_ref::<crate::effects::FlipCoinEffect>()
+                        .is_some()
+            })
+    });
+    let otherwise = if gated_on_flip {
+        "If you lose the flip"
+    } else {
+        "If you didn't create a token this way"
+    };
+    Some(format!("{prefix}. {otherwise}, {}", lowercase_first(body)))
 }
 
 pub(in crate::compiled_text) fn describe_token_followup_sentence_surface(
     effects: &[Effect],
 ) -> Option<String> {
     describe_quantified_created_tokens_goaded_forever(effects)
-        .or_else(|| describe_draw_lose_then_create(effects))
         .or_else(|| describe_damage_then_create_sentence(effects))
         .or_else(|| describe_sacrifice_then_create_for_result_sentence(effects))
 }

@@ -91,7 +91,7 @@ fn p24_resolve_word_of_command(
         ironsmith::game_state::StackEntry::new(source, alice)
             .with_targets(vec![ironsmith::game_state::Target::Player(bob)]),
     );
-    ironsmith::game_loop::resolve_stack_entry_with(game, dm).expect("Word of Command resolves");
+    ironsmith::game_loop::resolve_stack_entry_with(game, dm).expect("Word of Command resolves").expect_complete();
 }
 
 /// Word of Command lowers to a resolution-bounded control of the target
@@ -179,7 +179,7 @@ fn word_of_command_controls_the_player_while_the_chosen_spell_resolves() {
         dm.targets
     );
 
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).expect("Duress resolves");
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).expect("Duress resolves").expect_complete();
     assert!(
         dm.objects.iter().any(|(player, controller, _)| *player == bob && *controller == alice),
         "Bob's Duress choice is made by Alice while Duress resolves: {:?}",
@@ -323,13 +323,13 @@ fn p24_interactive_payment_case(land_count: usize, floating: bool, payable: bool
         game.push_to_stack(ironsmith::game_state::StackEntry::new(source, alice)
             .with_targets(vec![ironsmith::game_state::Target::Player(bob)]));
         let mut prompt = P24PaymentPrompt { suspend: true, ..Default::default() };
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut prompt).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut prompt).unwrap().expect_complete();
         if payable {
             assert_eq!(prompt.payments, vec![(bob, alice, true)], "deferred={deferred}");
             assert!(prompt.awaiting, "a payable cast must still ask for payment");
             // The suspended resolution rolls back; replay with confirmation.
             let mut confirm = P24PaymentPrompt::default();
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut confirm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut confirm).unwrap().expect_complete();
             assert_eq!(confirm.payments, vec![(bob, alice, true)]);
             assert_eq!(game.stack.len(), 1);
             let cast = game.object(game.stack[0].object_id).unwrap();

@@ -13,6 +13,10 @@ use crate::zone::Zone;
 
 pub type AuraSwapEffect = ironsmith_core::AuraSwapEffect;
 
+crate::effect_defaults!(AuraSwapEffect => AuraSwapEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for AuraSwapEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(

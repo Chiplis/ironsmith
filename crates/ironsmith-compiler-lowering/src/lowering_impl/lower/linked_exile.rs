@@ -14,6 +14,56 @@ fn program(ability: &crate::ability::Ability) -> Option<&ResolutionProgram> {
     }
 }
 
+/// A shuffled pile belongs to the acquisition of the two linked abilities
+/// that created it, including when an effect grants the pair (CR 607.5).
+pub(super) fn bind_shuffled_exile_piles(definition: &mut CardDefinition) {
+    use crate::static_abilities::StaticAbilityPayload;
+    use ironsmith_core::tag::TagKeyWalk;
+
+    let mut producers = definition.abilities.iter().enumerate().filter_map(|(index, ability)| {
+        let AbilityKind::Triggered(trigger) = &ability.kind else { return None };
+        linear_effects(&trigger.effects)?.into_iter().any(|effect| {
+            effect.downcast_ref::<crate::effects::ExileEffect>()
+                .is_some_and(|exile| exile.shuffle_face_down_pile)
+        }).then_some(index)
+    });
+    let Some(producer) = producers.next() else { return };
+    if producers.next().is_some() { return; }
+    let mut readers = definition.abilities.iter().enumerate().filter_map(|(index, ability)| {
+        let mut reads_pile = false;
+        let mut read = |tag: &crate::tag::TagKey| {
+            reads_pile |= matches!(tag.as_str(),
+                ironsmith_core::tag::EXILED_PILE_TOP_TAG | ironsmith_core::tag::YOUR_EXILED_PILE_TOP_TAG);
+        };
+        match &ability.kind {
+            AbilityKind::Activated(ability) => ability.effects.for_each_tag_key(&mut read),
+            AbilityKind::Static(ability) if matches!(&ability.payload, StaticAbilityPayload::ConditionalDrawReplacement { .. }) =>
+                ability.for_each_tag_key(&mut read),
+            _ => return None,
+        }
+        reads_pile.then_some(index)
+    });
+    let Some(reader) = readers.next() else { return };
+    if readers.next().is_some() { return; }
+    let Ok(bytes) = serde_json::to_vec(&definition.abilities) else { return };
+    let pair = ironsmith_core::LinkedExilePair {
+        definition: ironsmith_core::LinkedExileDefinition(Sha256::digest(bytes).into()),
+        pair: producer as u32,
+    };
+    if let AbilityKind::Triggered(trigger) = &mut definition.abilities[producer].kind {
+        trigger.effects.linked_exile_pair = Some(pair);
+    }
+    match &mut definition.abilities[reader].kind {
+        AbilityKind::Activated(ability) => ability.effects.linked_exile_pair = Some(pair),
+        AbilityKind::Static(ability) => {
+            if let StaticAbilityPayload::ConditionalDrawReplacement { linked_exile_pair, .. } = &mut ability.payload {
+                *linked_exile_pair = Some(pair);
+            }
+        }
+        _ => {}
+    }
+}
+
 fn scalar_consumer(value: &Value) -> bool {
     match value {
         Value::PowerOf(spec) | Value::ToughnessOf(spec) | Value::ManaValueOf(spec) =>

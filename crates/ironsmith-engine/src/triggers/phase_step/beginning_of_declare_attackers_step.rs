@@ -34,6 +34,10 @@ impl TriggerMatcher for BeginningOfDeclareAttackersStepTrigger {
         Some(vec![EventKind::BeginningOfDeclareAttackersStep])
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::At)
+    }
+
     fn display(&self) -> String {
         match &self.player {
             PlayerFilter::You => "At the beginning of the declare attackers step on your turn".to_string(),

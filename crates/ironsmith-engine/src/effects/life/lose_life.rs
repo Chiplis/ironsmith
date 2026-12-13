@@ -82,55 +82,17 @@ impl LoseLifeEffect {
     }
 }
 
-impl EffectExecutor for LoseLifeEffect {
+crate::effect_defaults!(LoseLifeEffect => LoseLifeEffect;
+    EffectStructure, ManaProductionCapability
+);
+
+impl crate::effects::TargetingCapability for LoseLifeEffect {
     fn scalar_target_resolution_specs(&self) -> Vec<ChooseSpec> {
         self.player.is_target().then(||self.player.clone()).into_iter().collect()
     }
 
-    fn replacement_original_event(
-        &self,
-        game: &GameState,
-        ctx: &ExecutionContext,
-    ) -> Result<Option<crate::events::Event>, ExecutionError> {
-        Ok(Some(self.prepare_proposal(game, ctx)?.event(ctx)))
-    }
-
     fn directly_mentions_player_filter(&self, needle: &crate::target::PlayerFilter) -> bool {
         self.player.mentions_player_filter(needle)
-    }
-    fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
-        Some(self)
-    }
-
-    #[crate::effects::project_effect_outcome]
-    fn execute_with_outputs(
-        &self,
-        game: &mut GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<crate::effects::CompletedEffectOutputs, ExecutionError> {
-        Box::new(self.prepare_proposal(game, ctx)?).commit_with_outputs(game, ctx)
-    }
-
-    fn supports_simultaneous_player_action(&self) -> bool {
-        true
-    }
-
-    fn prepare_simultaneous_player_action(
-        &self,
-        game: &GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<Box<dyn SimultaneousEffectProposal>, ExecutionError> {
-        Ok(Box::new(self.prepare_proposal(game, ctx)?))
-    }
-
-    fn pay_life_amount(&self) -> Option<u32> {
-        // Only report pay_life_amount for "you" effects (used in cost checking)
-        if matches!(self.player, ChooseSpec::Player(PlayerFilter::You))
-            && let Value::Fixed(n) = self.amount
-        {
-            return Some(n as u32);
-        }
-        None
     }
 
     fn get_target_spec(&self) -> Option<&ChooseSpec> {
@@ -145,11 +107,68 @@ impl EffectExecutor for LoseLifeEffect {
     fn target_description(&self) -> &'static str {
         "player to lose life"
     }
+}
+
+impl crate::effects::CostCapability for LoseLifeEffect {
+    fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
+        Some(self)
+    }
+
+    fn pay_life_amount(&self) -> Option<u32> {
+        // Only report pay_life_amount for "you" effects (used in cost checking)
+        if matches!(self.player, ChooseSpec::Player(PlayerFilter::You))
+            && let Value::Fixed(n) = self.amount
+        {
+            return Some(n as u32);
+        }
+        None
+    }
 
     fn cost_description(&self) -> Option<String> {
         matches!(self.player, ChooseSpec::Player(PlayerFilter::You))
             .then(|| super::life_payment_cost_description(&self.amount))
             .flatten()
+    }
+
+    fn cost_description_parts(&self) -> Option<crate::effects::CostDescriptionParts> {
+        matches!(self.player, ChooseSpec::Player(PlayerFilter::You))
+            .then(|| super::life_payment_cost_description_parts(&self.amount))
+            .flatten()
+    }
+}
+
+impl crate::effects::PreparedActionCapability for LoseLifeEffect {
+    fn supports_simultaneous_player_action(&self) -> bool {
+        true
+    }
+
+    fn prepare_simultaneous_player_action(
+        &self,
+        game: &GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<Box<dyn SimultaneousEffectProposal>, ExecutionError> {
+        Ok(Box::new(self.prepare_proposal(game, ctx)?))
+    }
+}
+
+impl crate::effects::EffectForecast for LoseLifeEffect {
+    fn replacement_original_event(
+        &self,
+        game: &GameState,
+        ctx: &ExecutionContext,
+    ) -> Result<Option<crate::events::Event>, ExecutionError> {
+        Ok(Some(self.prepare_proposal(game, ctx)?.event(ctx)))
+    }
+}
+
+impl EffectExecutor for LoseLifeEffect {
+    #[crate::effects::project_effect_outcome]
+    fn execute_with_outputs(
+        &self,
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<crate::effects::CompletedEffectOutputs, ExecutionError> {
+        Box::new(self.prepare_proposal(game, ctx)?).commit_with_outputs(game, ctx)
     }
 }
 
@@ -219,6 +238,7 @@ impl CostExecutableEffect for LoseLifeEffect {
 
 #[cfg(test)]
 mod tests {
+    use crate::effects::CostCapability as _;
     use super::*;
 
     #[test]

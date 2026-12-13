@@ -22,6 +22,10 @@ impl MoveReplacedObjectToLibraryEffect {
     }
 }
 
+crate::effect_defaults!(MoveReplacedObjectToLibraryEffect => MoveReplacedObjectToLibraryEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for MoveReplacedObjectToLibraryEffect {
     fn execute(
         &self,

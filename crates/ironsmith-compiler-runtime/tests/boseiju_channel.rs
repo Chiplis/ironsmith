@@ -249,7 +249,7 @@ fn boseiju_channel_segment_shapes_preserve_destroy_and_target_controller_search(
                     if matches!(fate, TargetFate::LeavesBeforeResolution) {
                         game.move_object_by_effect(target, Zone::Exile).unwrap();
                     }
-                    resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                    resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                     assert!(game.stack_is_empty());
                     let target_now = game.find_object_by_stable_id(target_stable).unwrap();
                     let target_zone = match fate {
@@ -344,7 +344,7 @@ fn boseiju_channel_legendary_creature_reduction_preserves_green_mana_minimum() {
                 u32::from(legends > 0),
                 "generic mana is reduced, but the printed green mana still must be paid"
             );
-            resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             assert_eq!(dm.may_players, vec![bob]);
         }
     }

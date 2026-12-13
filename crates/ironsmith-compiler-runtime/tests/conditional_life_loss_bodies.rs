@@ -188,7 +188,7 @@ fn simulacrum_paid_activation_rechecks_tezzeret_type_zone_and_controller_before_
         game = game.clone();
         game.set_current_controller(source, B).unwrap();
         game.move_object_by_effect(source, Zone::Graveyard).unwrap();
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         check_loss(&game, C, if scenario == 1 || scenario == 5 { 3 } else { 1 });
         assert_eq!(dm.prompts, 1); assert!(game.stack_is_empty());
     }}
@@ -211,7 +211,7 @@ fn sanctuary_outer_or_and_inner_and_are_distinct_and_controller_relative() {
         upkeep(&mut game, if scenario == 7 { B } else { A }, &mut dm);
         let triggered = [1, 2, 3, 4, 6].contains(&scenario);
         assert_eq!(game.stack.len(), usize::from(triggered));
-        if triggered { assert!(game.stack[0].intervening_if.is_some()); resolve_stack_entry_with(&mut game, &mut dm).unwrap(); }
+        if triggered { assert!(game.stack[0].intervening_if.is_some()); resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete(); }
         check_loss(&game, A, if [3, 4].contains(&scenario) { 3 } else if triggered { 1 } else { 0 });
     }}
 }
@@ -231,7 +231,7 @@ fn sanctuary_live_gates_recheck_after_real_upkeep_and_source_departure() {
             _ => { colored(&mut game, A, ColorSet::WHITE); }
         }
         game.set_current_controller(source, B).unwrap(); game.move_object_by_effect(source, Zone::Graveyard).unwrap();
-        game = game.clone(); resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        game = game.clone(); resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         check_loss(&game, B, match scenario { 1 => 0, 3 => 3, _ => 1 });
     }}
 }
@@ -243,7 +243,7 @@ fn illegal_sole_player_target_does_not_refund_paid_tap_or_retarget() {
         if name == SIMULACRUM { game.remove_summoning_sickness(source); activate(&mut game, source, &mut dm); }
         else { colored(&mut game, A, ColorSet::GREEN); upkeep(&mut game, A, &mut dm); }
         game.player_mut(B).unwrap().has_lost = true;
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         check_loss(&game, B, 0); assert!(game.stack_is_empty());
         if name == SIMULACRUM { assert!(game.is_tapped(source)); }
     }}
@@ -275,7 +275,7 @@ fn chosen_loss_external_replacement_pending_and_failure_restore_native_resolutio
         assert!(game.effect_store.replacement_effects.get_effect(shield).is_some());
         if name == SIMULACRUM { assert!(game.is_tapped(source), "resolution rollback cannot undo completed payment"); }
         game = game.clone(); game.set_token_creation_limits(Default::default()); dm.pause = false; dm.pending = false;
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert!(game.stack_is_empty()); assert_eq!(game.player(B).unwrap().life, 20);
         assert_eq!(game.player(A).unwrap().life, if resource_failure { 21 } else { 23 });
         assert_eq!(game.turn_store.turn_history.total_life_lost_for_players(&[A, B, C]), 0);

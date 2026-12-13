@@ -26,7 +26,7 @@ fn composed_exile_marks_exact_result_and_rule_survives_source_departure() {
   let mut game=GameState::new(vec!["A".into(),"B".into()],20);let physical=creature(&mut game,A,Zone::Library);let stable=game.object(physical).unwrap().stable_id;let source=run(&mut game,&def);
   let exiled=game.find_object_by_stable_id(stable).unwrap();assert_eq!(game.object(exiled).unwrap().zone,Zone::Exile);assert!(game.has_custom_status(exiled,"journeyed"));assert!(!game.has_custom_status(source,"journeyed"));assert_eq!(game.effect_store.delayed_triggers.len(),1);
   game.move_object_by_effect(source,Zone::Graveyard).unwrap();let attacker=creature(&mut game,A,Zone::Battlefield);let entries=ironsmith::triggers::check_delayed_triggers(&mut game,&damage(attacker));assert_eq!(entries.len(),1);let mut queue=ironsmith::triggers::TriggerQueue::new();for entry in entries{queue.add(entry);}
-  ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut ironsmith::decision::SelectFirstDecisionMaker).unwrap();ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut ironsmith::decision::SelectFirstDecisionMaker).unwrap();
+  ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut ironsmith::decision::SelectFirstDecisionMaker).unwrap();ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut ironsmith::decision::SelectFirstDecisionMaker).unwrap().expect_complete();
   assert_eq!(game.player(A).unwrap().hand.len(),1);let returned=game.player(A).unwrap().hand[0];assert_eq!(game.object(returned).unwrap().stable_id,stable);assert!(!game.has_custom_status(returned,"journeyed"));assert!(game.has_custom_status(exiled,"journeyed")==false);
  }}
 }
@@ -37,7 +37,7 @@ fn event_only_and_intervening_conditions_have_distinct_real_resolution_behavior(
  for event_only in [false,true] {for def in definitions(event_only,true) {
   let mut game=GameState::new(vec!["A".into(),"B".into()],20);creature(&mut game,A,Zone::Library);run(&mut game,&def);let attacker=creature(&mut game,A,Zone::Battlefield);let entries=ironsmith::triggers::check_delayed_triggers(&mut game,&damage(attacker));assert_eq!(entries.len(),1);let mut queue=ironsmith::triggers::TriggerQueue::new();for entry in entries{queue.add(entry);}
   ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut ironsmith::decision::SelectFirstDecisionMaker).unwrap();let marked=game.exile.iter().copied().find(|id|game.has_custom_status(*id,"journeyed")).unwrap();game.move_object_by_effect(marked,Zone::Graveyard).unwrap();
-  ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut ironsmith::decision::SelectFirstDecisionMaker).unwrap();assert_eq!(game.player(A).unwrap().life,if event_only{21}else{20});
+  ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut ironsmith::decision::SelectFirstDecisionMaker).unwrap().expect_complete();assert_eq!(game.player(A).unwrap().life,if event_only{21}else{20});
  }}
 }
 #[test]

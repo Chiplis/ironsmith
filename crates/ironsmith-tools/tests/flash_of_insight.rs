@@ -230,7 +230,7 @@ fn actual_cast_pays_selected_x_and_flashback_exiles_only_own_blue_cards() {
                         .zone
                 );
             }
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             let expected_zone = if zone == Zone::Graveyard {
                 Zone::Exile
             } else {
@@ -287,7 +287,7 @@ fn resolving_with_fewer_than_x_cards_uses_only_available_cards() {
         entry.x_value = Some(5);
         game.push_to_stack(entry);
         let mut dm = Choices::default();
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(
             game.player(alice).unwrap().hand.len(),
             usize::from(size > 0)

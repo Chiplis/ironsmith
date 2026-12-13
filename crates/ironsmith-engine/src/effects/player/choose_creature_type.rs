@@ -104,11 +104,37 @@ impl crate::effects::SimultaneousEffectProposal for ChooseSubtypeProposal {
     }
 }
 
-impl EffectExecutor for ChooseCreatureTypeEffect {
+crate::effect_defaults!(ChooseCreatureTypeEffect => ChooseCreatureTypeEffect;
+    EffectStructure, TargetingCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::CostCapability for ChooseCreatureTypeEffect {
     fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
         Some(self)
     }
+}
 
+impl crate::effects::PreparedActionCapability for ChooseCreatureTypeEffect {
+    fn supports_simultaneous_player_action(&self) -> bool {
+        !self.secretly && !self.note_for_source
+    }
+
+    fn prepare_simultaneous_player_action(
+        &self,
+        game: &GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<Box<dyn crate::effects::SimultaneousEffectProposal>, ExecutionError> {
+        // Collect every player's type choice against the pre-action state in
+        // APNAP order, then accumulate the selected types atomically on the
+        // shared source during the ForPlayers commit phase.
+        Ok(Box::new(ChooseSubtypeProposal {
+            source: ctx.source,
+            subtype: self.choose_subtype(game, ctx)?,
+        }))
+    }
+}
+
+impl EffectExecutor for ChooseCreatureTypeEffect {
     fn execute(
         &self,
         game: &mut GameState,
@@ -131,24 +157,6 @@ impl EffectExecutor for ChooseCreatureTypeEffect {
             game.note_creature_type_for_source(ctx.source, chosen);
         }
         Ok(EffectOutcome::count(1))
-    }
-
-    fn supports_simultaneous_player_action(&self) -> bool {
-        !self.secretly && !self.note_for_source
-    }
-
-    fn prepare_simultaneous_player_action(
-        &self,
-        game: &GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<Box<dyn crate::effects::SimultaneousEffectProposal>, ExecutionError> {
-        // Collect every player's type choice against the pre-action state in
-        // APNAP order, then accumulate the selected types atomically on the
-        // shared source during the ForPlayers commit phase.
-        Ok(Box::new(ChooseSubtypeProposal {
-            source: ctx.source,
-            subtype: self.choose_subtype(game, ctx)?,
-        }))
     }
 }
 

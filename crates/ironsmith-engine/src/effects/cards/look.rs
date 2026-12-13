@@ -53,6 +53,10 @@ struct LookAtCards {
     description: String,
 }
 
+crate::effect_defaults!(LookAtCards => LookAtCards;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for LookAtCards {
     fn execute(
         &self,

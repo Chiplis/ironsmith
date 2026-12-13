@@ -285,7 +285,7 @@ impl GameState {
 
     fn load_grand_melee_lane(&mut self, lane: &GrandMeleeTurnLane) {
         self.turn = lane.turn.clone();
-        self.turn_store = crate::cow::CowArc::new(lane.turn_store.clone());
+        self.turn_store = lane.turn_store.clone().into();
         self.stack = lane.stack.clone().into();
         self.combat = lane.combat.clone();
         self.range_of_influence = lane.range_of_influence.clone();

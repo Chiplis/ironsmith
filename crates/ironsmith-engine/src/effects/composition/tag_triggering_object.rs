@@ -7,12 +7,18 @@ use crate::game_state::GameState;
 use crate::snapshot::ObjectSnapshot;
 pub use ironsmith_core::TagTriggeringObjectEffect;
 
+crate::effect_defaults!(TagTriggeringObjectEffect => TagTriggeringObjectEffect;
+    EffectStructure, TargetingCapability, CostCapability, ManaProductionCapability, EffectForecast
+);
+
 /// Effect that tags the object that caused the trigger.
-impl EffectExecutor for TagTriggeringObjectEffect {
+impl crate::effects::PreparedActionCapability for TagTriggeringObjectEffect {
     fn as_resolution_prelude(&self) -> Option<&dyn crate::effects::ResolutionPreludeBinding> {
         Some(self)
     }
+}
 
+impl EffectExecutor for TagTriggeringObjectEffect {
     fn execute(
         &self,
         game: &mut GameState,
@@ -822,6 +828,7 @@ mod tests {
         cast_controlled_objects: None,
                     stack_kind: None,
                     has_casting_ability: false,
+                    queued_ability_slot: None,
                     ability_origins: None,
         source_definition_metadata: None,
                     chosen_subtype: None,

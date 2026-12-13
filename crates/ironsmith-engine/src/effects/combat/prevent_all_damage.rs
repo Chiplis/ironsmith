@@ -179,12 +179,31 @@ impl ExecuteBoundPrevention for PreventAllDamageEffect {
     }
 }
 
-impl EffectExecutor for PreventAllDamageEffect {
+crate::effect_defaults!(PreventAllDamageEffect => PreventAllDamageEffect;
+    CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for PreventAllDamageEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&crate::effect::Effect)) {
         for effect in &self.follow_up_effects {
             visitor(effect);
         }
     }
+}
+
+impl crate::effects::TargetingCapability for PreventAllDamageEffect {
+    fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
+        self.get_target_spec().map(|spec| spec.count())
+    }
+
+    fn get_target_spec(&self) -> Option<&crate::target::ChooseSpec> {
+        self.source_target
+            .as_ref()
+            .or(self.excluded_source_target.as_ref())
+    }
+}
+
+impl EffectExecutor for PreventAllDamageEffect {
     fn execute(
         &self,
         game: &mut GameState,
@@ -199,16 +218,6 @@ impl EffectExecutor for PreventAllDamageEffect {
             return Ok(EffectOutcome::count(0));
         }
         result
-    }
-
-    fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
-        self.get_target_spec().map(|spec| spec.count())
-    }
-
-    fn get_target_spec(&self) -> Option<&crate::target::ChooseSpec> {
-        self.source_target
-            .as_ref()
-            .or(self.excluded_source_target.as_ref())
     }
 }
 

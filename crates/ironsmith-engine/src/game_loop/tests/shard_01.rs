@@ -753,7 +753,7 @@ pub(super) fn trusted_advisor_upkeep_returns_blue_creature_you_control_to_owners
     put_triggers_on_stack_with_dm(&mut game, &mut trigger_queue, &mut dm)
         .expect("Trusted Advisor upkeep trigger should go on the stack without targets");
     resolve_stack_entry_with(&mut game, &mut dm)
-        .expect("Trusted Advisor upkeep trigger should resolve");
+        .expect("Trusted Advisor upkeep trigger should resolve").expect_complete();
 
     assert!(dm.seen_legal_objects.contains(&borrowed_blue));
     assert!(!dm.seen_legal_objects.contains(&controlled_green));
@@ -1310,7 +1310,7 @@ pub(super) fn barrensteppe_siege_mardu_sacrifices_each_opponents_chosen_creature
     assert_eq!(put_barrensteppe_end_step_triggers_on_stack(&mut game), 1);
     let mut dm = SelectFirstDecisionMaker;
     resolve_stack_entry_with(&mut game, &mut dm)
-        .expect("Barrensteppe Siege Mardu trigger should resolve");
+        .expect("Barrensteppe Siege Mardu trigger should resolve").expect_complete();
 
     assert!(
         !game.battlefield.contains(&bob_creature),
@@ -1882,7 +1882,7 @@ pub(super) fn cho_arrim_alchemist_activation_pays_costs_and_registers_prevention
     );
 
     resolve_stack_entry_with(&mut game, &mut dm)
-        .expect("Cho-Arrim Alchemist ability should resolve");
+        .expect("Cho-Arrim Alchemist ability should resolve").expect_complete();
     let (damage, prevented) = crate::events::processing::process_damage_summary_for_test(
         &mut game,
         chosen_source,
@@ -1965,7 +1965,7 @@ pub(super) fn resolve_goblin_kites_delayed_trigger(game: &mut GameState) {
     put_triggers_on_stack(game, &mut trigger_queue)
         .expect("Goblin Kites delayed trigger should go on stack");
     let mut dm = SelectFirstDecisionMaker;
-    resolve_stack_entry_with(game, &mut dm).expect("Goblin Kites delayed trigger should resolve");
+    resolve_stack_entry_with(game, &mut dm).expect("Goblin Kites delayed trigger should resolve").expect_complete();
 }
 
 #[cfg(ironsmith_runtime_parser_tests)]
@@ -2617,7 +2617,7 @@ pub(super) fn desmond_miles_combat_damage_trigger_surveils_equal_to_damage_and_i
     put_triggers_on_stack(&mut game, &mut trigger_queue)
         .expect("Desmond combat-damage trigger should go on the stack");
     let mut dm = RecordingSurveilDecisionMaker::default();
-    resolve_stack_entry_with(&mut game, &mut dm).expect("Desmond surveil trigger should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("Desmond surveil trigger should resolve").expect_complete();
 
     assert_eq!(dm.viewed_cards, 3, "surveil X should use the damage amount");
     assert_eq!(dm.partition_description, "Surveil 3");
@@ -2878,7 +2878,7 @@ pub(super) fn covenant_of_minds_opponent_accepts_puts_revealed_cards_into_your_h
         expected_decider: bob,
         prompts: 0,
     };
-    resolve_stack_entry_with(&mut game, &mut dm).expect("Covenant of Minds should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("Covenant of Minds should resolve").expect_complete();
     assert_eq!(dm.prompts, 1, "Covenant should ask exactly one may-choice");
 
     for stable_id in revealed {
@@ -2915,7 +2915,7 @@ pub(super) fn covenant_of_minds_opponent_declines_graveyards_revealed_cards_and_
         expected_decider: bob,
         prompts: 0,
     };
-    resolve_stack_entry_with(&mut game, &mut dm).expect("Covenant of Minds should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("Covenant of Minds should resolve").expect_complete();
     assert_eq!(dm.prompts, 1, "Covenant should ask exactly one may-choice");
 
     for stable_id in revealed {

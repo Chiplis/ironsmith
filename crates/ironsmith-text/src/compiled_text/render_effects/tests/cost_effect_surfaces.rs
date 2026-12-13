@@ -547,7 +547,7 @@ fn assert_permission_cast_with_sources(
                 )
                 .unwrap();
             } else {
-                crate::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                crate::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             }
             assert_eq!(
                 game.object(game.find_object_by_stable_id(stable).unwrap())
@@ -624,7 +624,7 @@ fn assert_permission_cast_with_sources(
                     .unwrap();
                 }
                 assert_eq!(game.player(alice).unwrap().mana_pool.total(), 0);
-                crate::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                crate::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 assert_eq!(
                     game.object(game.find_object_by_stable_id(next_stable).unwrap())
                         .unwrap()
@@ -823,7 +823,7 @@ fn graveyard_permission_survives_sacrificing_its_provider_during_payment() {
             )
             .unwrap();
         } else {
-            crate::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            crate::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         }
         assert_eq!(
             game.object(game.find_object_by_stable_id(stable).unwrap())

@@ -47,7 +47,7 @@ fn activate(game: &mut GameState, source: ObjectId, index: usize) {
     .unwrap();
     for _ in 0..64 {
         if !state.has_pending_action() {
-            ironsmith::game_loop::resolve_stack_entry_with(game, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(game, &mut dm).unwrap().expect_complete();
             drain(game);
             return;
         }

@@ -24,7 +24,7 @@ fn settle(game: &mut GameState) {
     let mut queue = ironsmith::triggers::TriggerQueue::new();
     ironsmith::game_loop::drain_pending_trigger_events_with_dm(game, &mut queue, &mut dm).unwrap();
     ironsmith::game_loop::put_triggers_on_stack_with_dm(game, &mut queue, &mut dm).unwrap();
-    while !game.stack.is_empty() { ironsmith::game_loop::resolve_stack_entry_with(game, &mut dm).unwrap(); }
+    while !game.stack.is_empty() { ironsmith::game_loop::resolve_stack_entry_with(game, &mut dm).unwrap().expect_complete(); }
 }
 #[test]
 fn actual_source_leave_delay_pins_returned_card_and_never_follows_later_incarnations() {
@@ -39,7 +39,7 @@ fn actual_source_leave_delay_pins_returned_card_and_never_follows_later_incarnat
         entry.source_snapshot = Some(ironsmith::snapshot::ObjectSnapshot::from_object(game.object(source).unwrap(), &game));
         game.push_to_stack(entry);
         if departed_before { move_card(&mut game, source, source, Zone::Graveyard); }
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut ironsmith::decision::SelectFirstDecisionMaker).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut ironsmith::decision::SelectFirstDecisionMaker).unwrap().expect_complete();
         let mut recipient = game.find_object_by_stable_id(stable).unwrap();
         assert!(game.is_face_down(recipient));
         assert_eq!(game.controller_of_id(recipient), Some(B));
@@ -78,7 +78,7 @@ fn actual_absence_state_delay_triggers_even_if_source_left_before_its_entry_abil
         ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
         assert_eq!(game.stack.len(), 1);
         if departed_before { move_card(&mut game, source, source, Zone::Graveyard); }
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         let recipient = game.find_object_by_stable_id(stable).unwrap();
         assert!(game.is_face_down(recipient), "the state delay is a triggered ability, never an immediate face-up instruction");
         if !departed_before { move_card(&mut game, source, source, Zone::Graveyard); }
@@ -86,7 +86,7 @@ fn actual_absence_state_delay_triggers_even_if_source_left_before_its_entry_abil
         ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game, &mut queue, &mut dm).unwrap();
         ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
         assert_eq!(game.stack.len(), 1, "state true before registration still creates the one-shot delayed trigger");
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert!(!game.is_face_down(recipient));
         assert_eq!(game.calculated_power(recipient), Some(4));
     } }
@@ -108,7 +108,7 @@ fn source_phasing_is_not_absence_from_the_battlefield_for_the_actual_state_delay
         ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game, &mut queue, &mut dm).unwrap();
         ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
         game.phase_out(source);
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         let recipient = game.find_object_by_stable_id(stable).unwrap();
         ironsmith::game_loop::check_and_apply_sbas_with(&mut game, &mut queue, &mut dm).unwrap();
         ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game, &mut queue, &mut dm).unwrap();
@@ -121,7 +121,7 @@ fn source_phasing_is_not_absence_from_the_battlefield_for_the_actual_state_delay
         ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game, &mut queue, &mut dm).unwrap();
         ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
         assert_eq!(game.stack.len(), 1);
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert!(!game.is_face_down(recipient));
     }
 }

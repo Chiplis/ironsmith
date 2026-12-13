@@ -49,14 +49,14 @@ fn optional_hand_cast_uses_strict_source_threshold_and_departed_source_lki() {
         if departed {
             execute_effect(&mut game, &Effect::new(ironsmith::effects::MoveToZoneEffect::new(ironsmith::target::ChooseSpec::SpecificObject(source), Zone::Graveyard, false)), &mut EffectContext::new_default(source, A)).unwrap();
         }
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.stack.len(), usize::from(accept));
         let selected = game.find_object_by_stable_id(low_stable).unwrap();
         assert_eq!(game.object(selected).unwrap().zone, if accept {Zone::Stack} else {Zone::Hand});
         for (id, zone) in [(equal, Zone::Hand), (high, Zone::Hand), (grave, Zone::Graveyard), (opponent, Zone::Hand)] {assert_eq!(game.object(id).unwrap().zone, zone);}
         assert_eq!(game.player(A).unwrap().mana_pool.total(), 0);
         if accept {
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             assert_eq!(game.player(A).unwrap().life, 22);
         }
     } } }
@@ -91,7 +91,7 @@ fn equal_and_higher_mana_values_do_not_offer_a_free_cast() {
         ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game, &mut queue, &mut dm).unwrap();
         ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
         assert_eq!(game.stack.len(), 1);
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert!(game.stack.is_empty(), "strictly lesser cannot accept equal mana value");
         assert_eq!(game.object(equal).unwrap().zone, Zone::Hand);
         assert_eq!(game.object(higher).unwrap().zone, Zone::Hand);
@@ -119,11 +119,11 @@ fn granted_abound_uses_attacking_recipient_mana_value_instead_of_grantor() {
             let applies = matching && controller == A;
             assert_eq!(game.stack.len(), usize::from(applies));
             if applies {
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 assert_eq!(game.stack.len(), 1, "MV4 is lower than recipient5, not grantor2");
                 let cast = game.find_object_by_stable_id(stable).unwrap();
                 assert_eq!(game.object(cast).unwrap().zone, Zone::Stack);
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 assert_eq!(game.player(A).unwrap().life, 22);
             } else {
                 assert_eq!(game.object(offered).unwrap().zone, Zone::Hand);

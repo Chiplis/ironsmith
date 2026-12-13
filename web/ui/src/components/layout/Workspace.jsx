@@ -1,3 +1,4 @@
+import useGameSounds from "@/hooks/useGameSounds";
 import useUiText from "@/i18n/useUiText";
 import { zoneHasLegalTargets } from "@/lib/zone-piles";
 import { createCardVisualSnapshotCache } from "@/lib/card-visual-snapshot";
@@ -10,6 +11,7 @@ import { useHoverActions, useHoveredObjectId } from "@/context/HoverContext";
 import useViewportLayout from "@/hooks/useViewportLayout";
 import useManabrewHandScale from "@/hooks/useManabrewHandScale";
 import useBattlefieldAppearance from "@/hooks/useBattlefieldAppearance";
+import useGraphicsQuality from "@/hooks/useGraphicsQuality";
 import ForgeBoard from "@/components/board/ForgeBoard";
 import CardStackPile from "@/components/right-rail/CardStackPile";
 import useCardStackMode from "@/hooks/useCardStackMode";
@@ -19,6 +21,7 @@ import HandZone from "@/components/board/HandZone";
 import RematchDeckView from "@/components/board/RematchDeckView";
 import RightRail from "@/components/right-rail/RightRail";
 import FloatingCardPreview from "@/components/right-rail/FloatingCardPreview";
+import { settleHeldCard } from "@/lib/motion/held-card";
 import DragOverlay from "@/components/overlays/DragOverlay";
 import ActionPopover from "@/components/overlays/ActionPopover";
 import CastParticles from "@/components/overlays/CastParticles";
@@ -126,7 +129,7 @@ function activeBattlefieldPlacementSlot() {
   const row = Number(slot.getAttribute("data-row"));
   const column = Number(slot.getAttribute("data-column"));
   if (!Number.isFinite(row) || !Number.isFinite(column)) return null;
-  return { row, column, anchorRect: plainRect(slot.getBoundingClientRect()) };
+  return { row, column, anchorRect: plainRect(slot.getBoundingClientRect()), automatic: slot.hasAttribute("data-placement-id") };
 }
 
 function dropTargetCandidateAtPoint(x, y) {
@@ -743,6 +746,7 @@ export default function Workspace({
 }) {
   const ui = useUiText();
   const [battlefieldAppearance] = useBattlefieldAppearance();
+  const [graphicsQuality] = useGraphicsQuality();
   const [selectedObjectId, setSelectedObjectId] = useState(null);
   const [focusedStackObjectId, setFocusedStackObjectId] = useState(null);
   const [pinnedInspectorObjectId, setPinnedInspectorObjectId] = useState(null);
@@ -769,6 +773,7 @@ export default function Workspace({
     game,
     state,
     dispatch,
+    isSnapshotRendered,
     cancelDecision,
     refresh,
     runWasmInteraction,
@@ -788,10 +793,12 @@ export default function Workspace({
   const {
     clearPendingPlacement,
     commitPlacementSlot,
+    reservePlacement,
     stagePlacement,
   } = usePlacementActions();
   const { clearAnchoredCardPreview, clearHover, hoverCard } = useHoverActions();
   const hoveredObjectId = useHoveredObjectId();
+  useGameSounds(state, deckLoadingMode || puzzleSetupMode, dragState?.objectId, hoveredObjectId);
   const { nonDesktopViewport, tabletCompactViewport } = useViewportLayout();
   const handScale = useManabrewHandScale();
   const HAND_PEEK_HEIGHT = Math.round(HAND_PEEK_HEIGHT_DEFAULT * handScale);
@@ -1465,18 +1472,19 @@ export default function Workspace({
     ));
     if (!liveAction) return false;
 
+    let finishRelease;
     if (
-      placementSlot
-      && card
+      card
       && (liveAction.kind === "cast_spell" || liveAction.kind === "play_land")
     ) {
-      commitPlacementSlot(card, placementSlot);
+      finishRelease = settleHeldCard(card.id, liveAction.kind === "play_land" && graphicsQuality !== "off");
+      if (placementSlot && !placementSlot.automatic) commitPlacementSlot(card, placementSlot);
     }
 
     if (liveAction.kind === "untap_land") {
       cancelDecision();
     } else {
-      dispatch(
+      const submitted = dispatch(
         { type: "priority_action", action_index: liveAction.index, action_ref: liveAction.action_ref },
         liveAction.label,
         // A lone provisional action is a request to cast the card, not an
@@ -1484,10 +1492,12 @@ export default function Workspace({
         // methods discovered after this gesture began.
         { castingAction: requestedAction?.casting_method_chosen ? liveAction : null }
       );
+      if (card && placementSlot) reservePlacement(card, liveAction, placementSlot, submitted);
+      if (finishRelease) Promise.resolve(submitted).then(() => finishRelease(isSnapshotRendered), () => finishRelease());
     }
     clearPendingPlacement();
     return true;
-  }, [cancelDecision, clearPendingPlacement, commitPlacementSlot, dispatch, state?.decision]);
+  }, [cancelDecision, clearPendingPlacement, commitPlacementSlot, dispatch, graphicsQuality, isSnapshotRendered, reservePlacement, state?.decision]);
 
   useEffect(() => {
     if (!dragState) {
@@ -1899,6 +1909,7 @@ export default function Workspace({
       ref={workspaceRef}
       className="relative min-h-0 h-full w-full min-w-0 overflow-visible"
       data-workspace-shell
+      data-action-lighting={graphicsQuality === "high" && !deckLoadingMode && !puzzleSetupMode && !showRematchSideboarding ? "on" : undefined}
       style={{ "--hand-peek-height": `${HAND_PEEK_HEIGHT}px` }}
     >
       {battlefieldAppearance.compactCards && !deckLoadingMode && !puzzleSetupMode && !showRematchSideboarding && (
@@ -1964,7 +1975,7 @@ export default function Workspace({
       )}
       <CastParticles />
       <ZoneMoveEffects />
-      <GameEffectAnimations suspended={deckLoadingMode || puzzleSetupMode} />
+      <GameEffectAnimations suspended={deckLoadingMode || puzzleSetupMode} stackPile={cardStackMode && !showRematchSideboarding} />
       <ArrowOverlay />
       {notices.length > 0 && (
         <div className="absolute top-2 right-2 z-[120] flex max-w-[min(460px,clamp(52vw,58vw,65vw))] flex-col gap-2">

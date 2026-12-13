@@ -1041,7 +1041,7 @@ pub(super) fn resolve_occult_epiphany_with_x(
 
     let mut dm = crate::decision::SelectFirstDecisionMaker;
     crate::game_loop::resolve_stack_entry_with(game, &mut dm)
-        .expect("Occult Epiphany should resolve");
+        .expect("Occult Epiphany should resolve").expect_complete();
 }
 
 #[test]

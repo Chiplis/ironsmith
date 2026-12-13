@@ -105,10 +105,10 @@ fn reanimate() -> Board {
         );
     }
     assert_eq!(game.stack.len(), 1, "{progress:?}");
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
     assert_eq!(game.stack.len(), 1, "enter trigger");
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     let aura = game.find_object_by_stable_id(aura_stable).unwrap();
     Board {
         game,
@@ -179,7 +179,7 @@ fn doesnt_untap_normally_but_upkeep_payment_untaps_it() {
         )
         .unwrap();
         assert_eq!(board.game.stack.len(), 1, "upkeep trigger");
-        ironsmith::game_loop::resolve_stack_entry_with(&mut board.game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut board.game, &mut dm).unwrap().expect_complete();
         assert_eq!(
             !board.game.is_tapped(returned),
             pay,
@@ -205,7 +205,7 @@ fn aura_leaving_makes_the_creatures_controller_sacrifice_it() {
     ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut board.game, &mut board.queue, &mut dm)
         .unwrap();
     assert_eq!(board.game.stack.len(), 1, "leave trigger");
-    ironsmith::game_loop::resolve_stack_entry_with(&mut board.game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut board.game, &mut dm).unwrap().expect_complete();
     let now = board.game.find_object_by_stable_id(board.creature).unwrap();
     assert_eq!(
         board.game.object(now).unwrap().zone,

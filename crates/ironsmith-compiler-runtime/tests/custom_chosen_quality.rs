@@ -65,7 +65,7 @@ fn selected_quality_is_chosen_during_resolution_before_fresh_private_look_even_a
         let fresh_top = add(&mut game, "Changed top before resolution", top_land);
         let stable = game.object(fresh_top).unwrap().stable_id;
         if departed {execute_effect(&mut game, &Effect::new(ironsmith::effects::MoveToZoneEffect::new(ironsmith::target::ChooseSpec::SpecificObject(source), Zone::Graveyard, false)), &mut EffectContext::new_default(source, A)).unwrap();}
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(dm.events, vec!["choice", "private-look"]);
         let arrival = game.find_object_by_stable_id(stable).unwrap();
         assert_eq!(game.object(arrival).unwrap().zone, if land == top_land {Zone::Hand} else {Zone::Library});
@@ -106,7 +106,7 @@ fn scavengermobile_materialized_source_chooses_only_on_combat_trigger_resolution
             let stable = game.object(fresh).unwrap().stable_id;
             if departed {execute_effect(&mut game, &Effect::new(ironsmith::effects::MoveToZoneEffect::new(ironsmith::target::ChooseSpec::SpecificObject(source), Zone::Graveyard, false)), &mut EffectContext::new_default(source, A)).unwrap();}
             if combat {
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 assert_eq!(dm.events, vec!["choice", "private-look"]);
             }
             let arrival = game.find_object_by_stable_id(stable).unwrap();

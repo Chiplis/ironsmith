@@ -65,6 +65,7 @@ pub enum DamagePreventionActionAst {
         portion: ironsmith_core::NextTimeDamagePreventionPortion,
         /// "would deal combat damage".
         combat_only: bool,
+        this_combat: bool,
     },
     ReplaceNextDamageToTarget {
         target: TargetAst,

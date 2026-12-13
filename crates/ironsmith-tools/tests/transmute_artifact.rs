@@ -33,7 +33,7 @@ fn resolve(game: &mut GameState, alice: PlayerId) {
         game,
         &mut ironsmith::decision::SelectFirstDecisionMaker,
     )
-    .unwrap();
+    .unwrap().expect_complete();
 }
 
 #[test]
@@ -158,7 +158,7 @@ fn payment_can_be_declined_even_with_enough_mana() {
         .add(ManaSymbol::Colorless, 3);
     let spell = game.create_object_from_definition(&definition(), alice, Zone::Stack);
     game.push_to_stack(ironsmith::game_state::StackEntry::new(spell, alice));
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut DeclinePayment).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut DeclinePayment).unwrap().expect_complete();
     let current = game.find_object_by_stable_id(identity).unwrap();
     assert_eq!(game.object(current).unwrap().zone, Zone::Graveyard);
     assert_eq!(game.player(alice).unwrap().mana_pool.total(), 3);
@@ -211,7 +211,7 @@ fn library_search_may_fail_to_find_an_available_artifact() {
         game.create_object_from_definition(&artifact("Available", 2), alice, Zone::Library);
     let spell = game.create_object_from_definition(&definition(), alice, Zone::Stack);
     game.push_to_stack(ironsmith::game_state::StackEntry::new(spell, alice));
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut FailToFind).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut FailToFind).unwrap().expect_complete();
     assert_eq!(game.object(available).unwrap().zone, Zone::Library);
     assert!(game.battlefield.is_empty());
 }

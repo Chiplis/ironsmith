@@ -454,6 +454,40 @@ impl OptionalActionProgram {
         append(&mut program, effects, &[], has_targets);
         program
     }
+
+    /// The faces for one simultaneous instruction are public before the first
+    /// keep choice. Result annotations and tags leave its participants unchanged.
+    fn simultaneous_flip(
+        &self,
+        unit: &[usize],
+        purpose: crate::effects::EffectExecutionPurpose,
+    ) -> Option<&crate::effects::FlipCoinEffect> {
+        if !matches!(purpose, crate::effects::EffectExecutionPurpose::Action) {
+            return None;
+        }
+        let mut leaves = unit
+            .iter()
+            .copied()
+            .filter(|&index| self.markers[index].is_none());
+        let index = leaves.next()?;
+        if leaves.next().is_some()
+            || self.paths[index].iter().any(|&group| {
+                self.is_optional[group]
+                    || self.wrappers[group].iter().any(|wrapper| {
+                        !matches!(
+                            wrapper,
+                            ProgramWrapper::ResultId(_) | ProgramWrapper::Tagged(_)
+                        )
+                    })
+            })
+        {
+            return None;
+        }
+        self.effects[index]
+            .downcast_ref::<crate::effects::FlipCoinEffect>()
+            .filter(|flip| flip.simultaneous_face_batch())
+    }
+
     fn path_is_optional(&self, path: &[usize]) -> bool {
         path.iter().any(|&group| self.is_optional[group])
     }
@@ -1006,13 +1040,19 @@ struct PlayerOccurrences {
     players: Vec<PlayerId>,
 }
 
-impl EffectExecutor for PlayerOccurrences {
+crate::effect_defaults!(PlayerOccurrences => PlayerOccurrences;
+    TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for PlayerOccurrences {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
         for effect in &self.effects {
             visitor(effect);
         }
     }
+}
 
+impl EffectExecutor for PlayerOccurrences {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -2281,6 +2321,10 @@ impl ForPlayersActionState {
                 // each participant (for example, reveal the top card). Retain
                 // the complete collection independently of the last player's
                 // local bindings, including when that player finds no card.
+                let shared_flip = optional_program.simultaneous_flip(&unit, purpose);
+                let mut physical_flips = shared_flip.map(|flip|
+                    flip.prepare_simultaneous_batches(game, ctx, unit_participants.iter().map(|&i| players[i])))
+                    .transpose()?;
                 let mut readonly_unit_tags = std::collections::HashMap::new();
                 for &player_index in &unit_participants {
                     let player_id = players[player_index];
@@ -2339,7 +2383,12 @@ impl ForPlayersActionState {
                                             player_index,
                                         );
                                         with_program_scope(ctx, &scopes, |ctx| {
-                                            let outputs = purpose.execute(game, effect, ctx)?;
+                                            let outputs = if let (Some(flip), Some(batches)) = (shared_flip, physical_flips.as_mut()) {
+                                                crate::effects::runtime::execute_effect_with_outputs_using(
+                                                    game, effect, ctx, purpose, effect, |_, game, ctx| batches.execute_next(flip, game, ctx))
+                                            } else {
+                                                purpose.execute(game, effect, ctx)
+                                            }?;
                                             let outcome = outputs.outcome.clone();
                                             retained_outputs.push(outputs);
                                             Ok(outcome)
@@ -3561,6 +3610,48 @@ fn execute_player_program_with_outputs(
     }
 }
 
+crate::effect_defaults!(ForPlayersEffect => ForPlayersEffect;
+    ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for ForPlayersEffect {
+    fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
+        for effect in &self.effects {
+            visitor(effect);
+        }
+    }
+}
+
+impl crate::effects::TargetingCapability for ForPlayersEffect {
+    fn directly_mentions_player_filter(&self, needle: &crate::target::PlayerFilter) -> bool {
+        self.filter.mentions_player_filter(needle)
+    }
+}
+
+impl crate::effects::CostCapability for ForPlayersEffect {
+    fn as_cost_executable(&self) -> Option<&dyn crate::effects::CostExecutableEffect> {
+        (!self.effects.is_empty()
+            && self
+                .effects
+                .iter()
+                .all(|effect| effect.0.as_cost_executable().is_some()))
+        .then_some(self as &dyn crate::effects::CostExecutableEffect)
+    }
+}
+
+impl crate::effects::PreparedActionCapability for ForPlayersEffect {
+    fn shares_iterated_damage_action(&self) -> bool {
+        // Sequential and early-stop instructions own separate boundaries.
+        !self.sequential
+            && !self.stop_after_first_happened
+            && !self.effects.is_empty()
+            && self
+                .effects
+                .iter()
+                .all(|effect| effect.0.shares_iterated_damage_action())
+    }
+}
+
 impl EffectExecutor for ForPlayersEffect {
     fn supports_replacement_draw_continuation(&self) -> bool {
         self.effects
@@ -3578,36 +3669,6 @@ impl EffectExecutor for ForPlayersEffect {
     > {
         self.prepare_draw_continuation(game, ctx)
             .map(ForPlayersDrawProgress::into_commit)
-    }
-
-    fn directly_mentions_player_filter(&self, needle: &crate::target::PlayerFilter) -> bool {
-        self.filter.mentions_player_filter(needle)
-    }
-
-    fn shares_iterated_damage_action(&self) -> bool {
-        // Sequential and early-stop instructions own separate boundaries.
-        !self.sequential
-            && !self.stop_after_first_happened
-            && !self.effects.is_empty()
-            && self
-                .effects
-                .iter()
-                .all(|effect| effect.0.shares_iterated_damage_action())
-    }
-
-    fn as_cost_executable(&self) -> Option<&dyn crate::effects::CostExecutableEffect> {
-        (!self.effects.is_empty()
-            && self
-                .effects
-                .iter()
-                .all(|effect| effect.0.as_cost_executable().is_some()))
-        .then_some(self as &dyn crate::effects::CostExecutableEffect)
-    }
-
-    fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
-        for effect in &self.effects {
-            visitor(effect);
-        }
     }
 
     #[crate::effects::project_effect_outcome]
@@ -3645,22 +3706,11 @@ mod tests {
         }
     }
 
-    impl EffectExecutor for RecordIteratedPlayerChoice {
-        fn execute(
-            &self,
-            game: &mut GameState,
-            ctx: &mut ExecutionContext,
-        ) -> Result<EffectOutcome, ExecutionError> {
-            let player = ctx
-                .iteration
-                .iterated_player
-                .expect("ForPlayers must set the iterated player");
-            let prompt =
-                crate::decisions::context::BooleanContext::new(player, Some(ctx.source), self.0);
-            ctx.decision_maker.decide_boolean(game, &prompt);
-            Ok(EffectOutcome::count(0))
-        }
+    crate::effect_defaults!(RecordIteratedPlayerChoice => Native;
+        EffectStructure, TargetingCapability, CostCapability, ManaProductionCapability, EffectForecast
+    );
 
+    impl crate::effects::PreparedActionCapability for RecordIteratedPlayerChoice {
         fn supports_simultaneous_player_action(&self) -> bool {
             true
         }
@@ -3678,6 +3728,23 @@ mod tests {
                 crate::decisions::context::BooleanContext::new(player, Some(ctx.source), self.0);
             ctx.decision_maker.decide_boolean(game, &prompt);
             Ok(Box::new(ReadOnlyChoiceProposal))
+        }
+    }
+
+    impl EffectExecutor for RecordIteratedPlayerChoice {
+        fn execute(
+            &self,
+            game: &mut GameState,
+            ctx: &mut ExecutionContext,
+        ) -> Result<EffectOutcome, ExecutionError> {
+            let player = ctx
+                .iteration
+                .iterated_player
+                .expect("ForPlayers must set the iterated player");
+            let prompt =
+                crate::decisions::context::BooleanContext::new(player, Some(ctx.source), self.0);
+            ctx.decision_maker.decide_boolean(game, &prompt);
+            Ok(EffectOutcome::count(0))
         }
     }
 
@@ -3738,15 +3805,11 @@ mod tests {
         }
     }
 
-    impl EffectExecutor for AtomicBatchProbe {
-        fn execute(
-            &self,
-            _game: &mut GameState,
-            _ctx: &mut ExecutionContext,
-        ) -> Result<EffectOutcome, ExecutionError> {
-            unreachable!("generic each-player execution must use the proposal hook")
-        }
+    crate::effect_defaults!(AtomicBatchProbe => Native;
+        EffectStructure, TargetingCapability, CostCapability, ManaProductionCapability, EffectForecast
+    );
 
+    impl crate::effects::PreparedActionCapability for AtomicBatchProbe {
         fn supports_simultaneous_player_action(&self) -> bool {
             true
         }
@@ -3761,6 +3824,16 @@ mod tests {
                 player,
                 fail: player == PlayerId::from_index(1),
             }))
+        }
+    }
+
+    impl EffectExecutor for AtomicBatchProbe {
+        fn execute(
+            &self,
+            _game: &mut GameState,
+            _ctx: &mut ExecutionContext,
+        ) -> Result<EffectOutcome, ExecutionError> {
+            unreachable!("generic each-player execution must use the proposal hook")
         }
     }
 

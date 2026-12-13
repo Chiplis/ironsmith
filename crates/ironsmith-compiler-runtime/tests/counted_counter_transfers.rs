@@ -86,7 +86,7 @@ fn enter(game: &mut GameState, definition: &CardDefinition, dm: &mut Choices) ->
     game.find_object_by_stable_id(stable).unwrap()
 }
 fn resolve(game: &mut GameState, dm: &mut Choices) {
-    while !game.stack_is_empty() { resolve_stack_entry_with(game, dm).unwrap(); }
+    while !game.stack_is_empty() { resolve_stack_entry_with(game, dm).unwrap().expect_complete(); }
 }
 fn activate(game: &mut GameState, source: ObjectId, dm: &mut Choices) {
     let ability_index = game.current_abilities(source).unwrap().iter().position(|ability| matches!(ability.kind, AbilityKind::Activated(_))).unwrap();

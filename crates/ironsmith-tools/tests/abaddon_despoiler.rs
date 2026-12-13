@@ -215,7 +215,7 @@ fn cascade_threshold_uses_total_opponent_loss_and_only_your_turn() {
         );
         if mana_value == 0 && expected == 1 {
             assert!(game.player(alice).unwrap().library.is_empty());
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             assert_eq!(
                 game.stack.len(),
                 1,
@@ -301,7 +301,7 @@ fn cascade_threshold_uses_total_opponent_loss_and_only_your_turn() {
                         ironsmith::game_loop::resolve_stack_entry(&mut branch).unwrap();
                     } else {
                         ironsmith::game_loop::resolve_stack_entry_with(&mut branch, &mut dm)
-                            .unwrap();
+                            .unwrap().expect_complete();
                     }
                     assert_eq!(
                         branch.stack.len(),

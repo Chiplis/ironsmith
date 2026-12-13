@@ -7,6 +7,10 @@ use crate::filter::ObjectFilterExt as _;
 use crate::game_state::GameState;
 pub use ironsmith_core::{ConsultTopOfLibraryEffect, ConsultTopOfLibraryStopRule};
 
+crate::effect_defaults!(ConsultTopOfLibraryEffect => ConsultTopOfLibraryEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for ConsultTopOfLibraryEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(

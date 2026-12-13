@@ -230,7 +230,7 @@ fn settle(g: &mut GameState, queue: &mut TriggerQueue, dm: &mut Script) {
         if g.stack.is_empty() {
             return;
         }
-        resolve_stack_entry_with(g, dm).unwrap_or_else(|e| panic!("resolution: {e}"));
+        resolve_stack_entry_with(g, dm).unwrap_or_else(|e| panic!("resolution: {e}")).expect_complete();
     }
     panic!("stack did not settle");
 }
@@ -1009,13 +1009,13 @@ fn azure_fleet_admiral_cant_be_blocked_by_the_monarchs_creatures() {
     let admiral_def = compile("Azure Fleet Admiral", AZURE_FLEET_ADMIRAL);
     for (monarch, can_block) in [(BOB, false), (ALICE, true)] {
         let mut g = game(2);
-        g.monarch = Some(monarch);
+        g.set_monarch(Some(monarch)).unwrap();
         let admiral = put(&mut g, &admiral_def, ALICE, Zone::Battlefield);
         let guard = put(&mut g, &creature("Bob Guard", 2, 2), BOB, Zone::Battlefield);
         let mut dm = Script::default();
         let combat =
             declare_attackers(&mut g, ALICE, &[(admiral, AttackTarget::Player(BOB))], &mut dm);
-        assert_eq!(g.monarch, Some(monarch));
+        assert_eq!(g.monarch(), Some(monarch));
         let blockers = legal_blockers(&mut g, &combat, admiral, BOB);
         assert_eq!(
             blockers.contains(&guard),

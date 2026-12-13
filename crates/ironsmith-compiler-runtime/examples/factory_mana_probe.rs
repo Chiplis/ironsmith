@@ -37,7 +37,7 @@ fn run() {
         assert_eq!(game.player(alice).unwrap().mana_pool.blue, 1);
         assert_eq!(game.player(alice).unwrap().mana_pool.total(), 1);
         println!("PASS: resolving the compiled effect added exactly one blue mana.");
-        game.battlefield.retain(|id| *id != blue_id);
+        game.remove_object(blue_id);
         game.player_mut(alice).unwrap().mana_pool = Default::default();
         for effect in ability.effects.all_effects() {
             effect.0.execute(&mut game, &mut ctx).unwrap();

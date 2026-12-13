@@ -1,3 +1,4 @@
+use crate::effects::PreparedActionCapability as _;
 use crate::effect::{Effect, EffectOutcome, OutcomeStatus, OutcomeValue};
 use crate::effects::{EffectExecutor, SequenceEffect};
 use crate::effects::{ExecutionContext, ExecutionError};
@@ -7,25 +8,19 @@ use crate::resolve_value;
 
 pub type RepeatEffectsEffect = ironsmith_core::RepeatEffectsEffect<Effect>;
 
-impl EffectExecutor for RepeatEffectsEffect {
-    fn supports_replacement_draw_continuation(&self) -> bool {
-        self.effects
-            .iter()
-            .all(crate::effects::replacement::replacement_effect_supported)
-    }
-    fn prepare_replacement_draw_continuation_with_outputs(
-        &self,
-        game: &mut GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<
-        crate::effects::SimultaneousEffectCommit<crate::effects::CompletedEffectOutputs>,
-        ExecutionError,
-    > {
-        let parent = crate::effects::ExecutionContextCheckpoint::capture(ctx);
-        let cursor = self.select_prepared_action_program(game, ctx)?;
-        super::object_iteration::prepare_iteration_continuation(cursor, game, ctx, parent)
-    }
+crate::effect_defaults!(RepeatEffectsEffect => RepeatEffectsEffect;
+    TargetingCapability, CostCapability, ManaProductionCapability, EffectForecast
+);
 
+impl crate::effects::EffectStructure for RepeatEffectsEffect {
+    fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
+        for effect in &self.effects {
+            visitor(effect);
+        }
+    }
+}
+
+impl crate::effects::PreparedActionCapability for RepeatEffectsEffect {
     fn supports_prepared_action_program(&self) -> bool {
         self.effects
             .iter()
@@ -57,11 +52,25 @@ impl EffectExecutor for RepeatEffectsEffect {
             super::prepared_branch::SelectedProgramTransaction::Resources,
         ))
     }
+}
 
-    fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
-        for effect in &self.effects {
-            visitor(effect);
-        }
+impl EffectExecutor for RepeatEffectsEffect {
+    fn supports_replacement_draw_continuation(&self) -> bool {
+        self.effects
+            .iter()
+            .all(crate::effects::replacement::replacement_effect_supported)
+    }
+    fn prepare_replacement_draw_continuation_with_outputs(
+        &self,
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<
+        crate::effects::SimultaneousEffectCommit<crate::effects::CompletedEffectOutputs>,
+        ExecutionError,
+    > {
+        let parent = crate::effects::ExecutionContextCheckpoint::capture(ctx);
+        let cursor = self.select_prepared_action_program(game, ctx)?;
+        super::object_iteration::prepare_iteration_continuation(cursor, game, ctx, parent)
     }
 
     #[crate::effects::project_effect_outcome]

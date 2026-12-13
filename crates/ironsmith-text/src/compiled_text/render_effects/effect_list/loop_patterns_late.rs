@@ -612,7 +612,7 @@
                         if display.zone == Some(Zone::Battlefield) { display.zone = None; }
                         format!(
                             "up to one target {}",
-                            strip_leading_article(&display.description())
+                            display.describe().without_article()
                         )
                     })
                     .collect::<Vec<_>>();
@@ -699,15 +699,11 @@
             && let Some(schedule) =
                 filtered[idx + 1].downcast_ref::<crate::effects::ScheduleDelayedTriggerEffect>()
         {
-            let trigger_text = schedule.trigger.display().to_ascii_lowercase();
             if choose_targets_schedule_trigger(choose, schedule)
-                && (trigger_text.contains("this creature attacks and isn't blocked")
-                    || trigger_text.contains("this creature attacks and isnt blocked")
-                    || (schedule.target_tag.as_ref().is_some_and(|tag| {
-                        tag.as_str().contains("targeted")
-                    }) && (trigger_text.contains("creature dies")
-                        || trigger_text.contains("creature is put into a graveyard")
-                        || trigger_text.contains("deals combat damage to"))))
+                && schedule
+                    .trigger
+                    .downcast_ref::<crate::triggers::combat::ThisAttacksAndIsntBlockedTrigger>()
+                    .is_some()
             {
                 let rendered = describe_effect(filtered[idx + 1]);
                 if !rendered.is_empty() {
@@ -785,8 +781,7 @@
             && exile_exact_target_type(filtered[idx], crate::types::CardType::Creature, 2)
             && let Some(for_each) =
                 filtered[idx + 1].downcast_ref::<crate::effects::ForEachTaggedEffect>()
-            && (for_each.tag.as_str().starts_with("exiled_")
-                || crate::cards::is_sentence_helper_tag(for_each.tag.as_str(), "exiled"))
+            && crate::cards::is_sentence_helper_tag(for_each.tag.as_str(), "exiled")
             && consult_reveal_put_battlefield_then_shuffle_selection(for_each).as_deref()
                 == Some("creature")
         {
@@ -3176,16 +3171,6 @@
             continue;
         }
         if idx + 1 < filtered.len()
-            && let Some(compact) = targeted_source_damage::describe_where_x_damage_then_gain_x_life(
-                &filtered[idx],
-                &filtered[idx + 1],
-            )
-        {
-            parts.push(compact);
-            idx += 2;
-            continue;
-        }
-        if idx + 1 < filtered.len()
             && let Some(compact) =
                 targeted_source_damage::describe_prior_result_branch_then_negated_branch(
                     &filtered[idx],
@@ -3821,10 +3806,6 @@
             && !moved.enters_face_down
             && let Some(selection) = describe_looked_battlefield_selection(choose)
         {
-            let selection = match selection.strip_prefix("up to one ") {
-                Some(rest) => with_indefinite_article(rest),
-                None => selection,
-            };
             let entry_state = describe_battlefield_entry_state_for_looked_move(moved);
             parts.push(format!(
                 "You may put {selection} from among them onto the battlefield{entry_state}"
@@ -4027,8 +4008,8 @@
                         Condition::ValueComparison {
                             left: Value::CountPlayers(PlayerFilter::TaggedPlayer(tag)),
                             ..
-                        } if tag.as_str().starts_with("__player_number_guess__:")
-                            || tag.as_str().starts_with("__player_number_choice__:")
+                        } if tag.kind().internal_detail(crate::tag::TagRole::PlayerNumberGuess).is_some()
+                            || tag.kind().internal_detail(crate::tag::TagRole::PlayerNumberChoice).is_some()
                     )
                 });
             if !parts.is_empty()

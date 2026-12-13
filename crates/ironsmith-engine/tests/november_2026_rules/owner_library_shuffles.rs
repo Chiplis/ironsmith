@@ -42,7 +42,7 @@ fn shuffles(g: &GameState) -> Vec<PlayerId> {
 
 fn resolve(g: &mut GameState, entry: StackEntry, dm: &mut Decisions) {
     g.push_to_stack(entry);
-    ironsmith::game_loop::resolve_stack_entry_with(g, dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(g, dm).unwrap().expect_complete();
 }
 
 #[test]
@@ -378,7 +378,7 @@ fn a_named_card_that_left_its_graveyard_still_causes_a_shuffle() {
             };
             for _ in 0..triggers {
                 ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut Decisions::default())
-                    .unwrap();
+                    .unwrap().expect_complete();
             }
             assert!(
                 g.object(later).is_some(),
@@ -437,7 +437,7 @@ fn the_player_shuffle_triggers_look_at_who_performed_the_shuffle() {
             ironsmith::events::cause::EventCause::from_game_rule(),
         )
         .unwrap();
-    ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut Decisions::default()).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut Decisions::default()).unwrap().expect_complete();
     assert_eq!(shuffles(&g), vec![A, B]);
     assert_eq!(g.object(exile).unwrap().zone, Zone::Exile);
     // A flashback spell can leave the stack for exile and still shuffle its owner's library.
@@ -615,7 +615,7 @@ fn only_legal_graveyard_targets_contribute_owners_at_resolution() {
             )
             .unwrap();
         }
-        ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut Decisions::default()).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut Decisions::default()).unwrap().expect_complete();
         assert_eq!(shuffles(&g), if all_illegal { vec![] } else { vec![B] });
         assert_eq!(g.player(A).unwrap().life, if all_illegal { 20 } else { 22 });
     }
@@ -713,7 +713,7 @@ fn a_departed_source_uses_its_block_relationships_at_the_moment_it_left() {
                 remove_other(&mut g);
             }
             ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut Decisions::default())
-                .unwrap();
+                .unwrap().expect_complete();
             assert_eq!(g.object(bounced).unwrap().zone, Zone::Hand);
             assert_eq!(
                 shuffles(&g),
@@ -759,7 +759,7 @@ fn a_departed_source_shuffles_its_owners_library_after_moving_its_counters() {
             }
         });
         ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut SelectFirstDecisionMaker)
-            .unwrap();
+            .unwrap().expect_complete();
         assert_eq!(g.counter_count(recipient, CounterType::PlusOnePlusOne), 3);
         assert_eq!(shuffles(&g), vec![B]);
         assert_eq!(
@@ -798,7 +798,7 @@ fn a_targeted_opponent_can_shuffle_a_library_owned_by_someone_else() {
             .with_targets(vec![Target::Player(B)]);
         g.push_to_stack(entry);
         ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut SelectFirstDecisionMaker)
-            .unwrap();
+            .unwrap().expect_complete();
         assert_eq!(g.player(B).unwrap().hand.len(), 1);
         assert_eq!(shuffles(&g), vec![owner]);
         assert_eq!(

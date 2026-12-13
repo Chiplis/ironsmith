@@ -45,7 +45,7 @@ fn gorge_reminder_candidate_requires_nonland_discard_or_another_creature_before_
         ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game, &mut queue, &mut SelectFirstDecisionMaker).unwrap();
         assert_eq!(queue.entries.len(), 1);
         ironsmith::game_loop::put_triggers_on_stack(&mut game, &mut queue).unwrap();
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut Payment { accept, mode }).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut Payment { accept, mode }).unwrap().expect_complete();
         let paid = available && accept;
         assert_eq!(game.counter_count(source, ironsmith::object::CounterType::PlusOnePlusOne), u32::from(paid), "mode={mode} available={available} accept={accept}");
         assert_eq!(game.player(a).unwrap().library.len(), usize::from(!paid));
@@ -135,7 +135,7 @@ fn exact_sanguine_source_reflexive_uses_completed_payment_and_post_counter_power
   assert_eq!(dm.target_offers,0,"reflexive targets are not chosen during original spell resolution");assert_eq!(game.counter_count(recipient,ironsmith::CounterType::PlusOnePlusOne),u32::from(accept));assert!(game.battlefield.contains(&victim));
   let mut queue=ironsmith::triggers::TriggerQueue::new();ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game,&mut queue,&mut dm).unwrap();assert_eq!(queue.entries.len(),usize::from(accept));
   ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut dm).unwrap();assert_eq!(dm.target_offers,usize::from(accept));
-  if accept {ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();assert!(!game.battlefield.contains(&victim));}
+  if accept {ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();assert!(!game.battlefield.contains(&victim));}
  }}
 }
 fn super_definition(name:&str,text:&str)->ironsmith::CardDefinition{ironsmith_compiler_runtime::compile_to_runtime_definition(name,text,false).unwrap()}

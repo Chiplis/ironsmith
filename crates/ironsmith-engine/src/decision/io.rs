@@ -333,6 +333,14 @@ impl DecisionRouter {
 }
 
 impl DecisionMaker for DecisionRouter {
+    fn awaiting_choice(&self) -> bool {
+        self.default.awaiting_choice() || self.per_player.values().any(|dm| dm.awaiting_choice())
+    }
+
+    fn answers_player_choices(&self) -> bool {
+        self.default.answers_player_choices() || self.per_player.values().any(|dm| dm.answers_player_choices())
+    }
+
     fn planned_mana_output(&mut self, game: &GameState, choice: &crate::mana_payment::ManaProductionChoice)
         -> Result<Option<Vec<crate::mana::ManaSymbol>>, String> {
         self.dm_for(game, choice.player).planned_mana_output(game, choice)
@@ -531,6 +539,10 @@ impl<D: DecisionMaker + ?Sized> DecisionMaker for &mut D {
         (*self).on_action_cancelled(game, reason)
     }
 
+    fn answers_player_choices(&self) -> bool {
+        (**self).answers_player_choices()
+    }
+
     fn awaiting_choice(&self) -> bool {
         (**self).awaiting_choice()
     }
@@ -693,6 +705,10 @@ impl<D: DecisionMaker + ?Sized> DecisionMaker for Box<D> {
 
     fn on_action_cancelled(&mut self, game: &GameState, reason: &str) {
         (**self).on_action_cancelled(game, reason)
+    }
+
+    fn answers_player_choices(&self) -> bool {
+        (**self).answers_player_choices()
     }
 
     fn awaiting_choice(&self) -> bool {
@@ -2554,6 +2570,9 @@ pub(crate) fn format_action_short(game: &GameState, action: &LegalAction, face_u
         LegalAction::OpenExiledCardForPlay { .. } => "Play exiled card".to_string(),
         LegalAction::KeepOpeningHand => "Keep hand".to_string(),
         LegalAction::TakeMulligan => "Mulligan".to_string(),
+        LegalAction::ChoosePregameTeammate { player } => {
+            format!("Let {} act first", game.player(*player).map_or("teammate", |p| p.name.as_str()))
+        }
         LegalAction::ContinuePregame | LegalAction::BeginGame => "Pregame".to_string(),
         LegalAction::UsePregameAction { card_id, .. } => {
             let name = game

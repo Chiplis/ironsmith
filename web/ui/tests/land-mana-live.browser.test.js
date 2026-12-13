@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
@@ -9,7 +10,8 @@ test('live Fiery Islet displays blue/red mana while Arid Mesa has no mana strip'
   const page=await browser.newPage({viewport:{width:1440,height:900}});
   // The strip must work from engine snapshots, without external card metadata.
   await page.route('https://api.scryfall.com/**',r=>r.fulfill({status:404,body:''}));
-  const puzzle={version:1,players:[{name:'Alice',life:20,zones:{battlefield:['Fiery Islet','Fiery Islet','Arid Mesa','Forest'],library:['Forest']}},{name:'Bob',life:20,zones:{library:['Mountain']}}]};
+  await page.addInitScript(() => localStorage.setItem('ironsmith.showShortcutsOnStart', 'false'));
+  const puzzle={version:1,players:[{name:'Alice',life:20,zones:{battlefield:['Fiery Islet','Fiery Islet','Arid Mesa','Forest','Sol Ring','Llanowar Elves','Concordant Crossroads','Lotus Petal','Ancient Tomb','Brushland'],library:['Forest']}},{name:'Bob',life:20,zones:{library:['Mountain']}}]};
   await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/?puzzle=${Buffer.from(JSON.stringify(puzzle)).toString('base64url')}`,{waitUntil:'domcontentloaded'});
   const land=name=>page.locator('.battlefield-row[data-bf-side="bottom"] .arena-permanent').filter({has:page.locator(`.arena-permanent-name[title="${name}"]`)}).first();
   await land('Fiery Islet').waitFor({timeout:60000});
@@ -33,6 +35,24 @@ test('live Fiery Islet displays blue/red mana while Arid Mesa has no mana strip'
   });
   assert.ok(Math.abs(artSizes.originalArt-artSizes.plainArt)<1, JSON.stringify(artSizes));
   assert.ok(artSizes.originalHeight>artSizes.plainHeight, 'mana strip extends the frame below the original artwork');
+  for (const [name, colors] of [
+    ['Sol Ring', ['C']], ['Llanowar Elves', ['G']], ['Lotus Petal', ['W','U','B','R','G']],
+    ['Ancient Tomb', ['C']], ['Brushland', ['W','G','C']], ['Fiery Islet', ['U','R']],
+  ]) {
+    const face = land(name);
+    const strip = face.locator('.arena-land-mana-strip');
+    assert.deepEqual(await strip.locator('span[data-mana-color]').evaluateAll(nodes => nodes.map(node => node.dataset.manaColor)), colors, name);
+    await face.click({timeout:6000});
+    await strip.locator('button').first().waitFor({timeout:5000});
+    assert.deepEqual(await strip.locator('button').evaluateAll(nodes => nodes.map(node => node.dataset.manaColor)), colors, name);
+    if (name === 'Fiery Islet') break;
+    await page.keyboard.press('Escape');
+    await page.mouse.click(1390, 415);
+  }
+  const blue = land('Fiery Islet').locator('button[data-mana-color="U"]');
+  assert.match(await blue.getAttribute('title'), /Pay 1 life/);
+  await blue.click();
+  await page.locator('.battlefield-arena-card.tapped .arena-permanent-name[title="Fiery Islet"]').first().waitFor({timeout:8000});
   await page.screenshot({path:'/tmp/live-land-mana-strips.png'});
  }finally{await browser.close();await vite.close();}
 });

@@ -37,6 +37,10 @@ impl TriggerMatcher for BeginningOfCleanupStepTrigger {
         ctx.matches_player(&self.player, player)
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::At)
+    }
+
     fn display(&self) -> String {
         if self.next {
             return match &self.player {

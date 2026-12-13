@@ -501,6 +501,7 @@ function collectNamesForMethod(method, args) {
     case "addCardToZone":
       names.push(args?.[1]);
       break;
+    case "stagePuzzleCardsToZones":
     case "addCardsToZones": {
       const cards = Array.isArray(args?.[0]) ? args[0] : [];
       for (const card of cards) {

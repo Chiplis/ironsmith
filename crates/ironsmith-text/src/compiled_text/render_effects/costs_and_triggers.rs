@@ -38,14 +38,14 @@ pub(super) fn normalize_redundant_short_name_etb_surface(
     .into_iter()
     .find_map(|prefix| {
         line.find(prefix.as_str())
-            .filter(|start| *start == 0 || line[..*start].ends_with(": "))
+            .filter(|start| *start == 0)
             .map(|start| (start, prefix.len()))
     }) else {
         for generic_subject in [subject, "this creature", "this permanent", "this artifact"] {
             let generic_prefix = format!("When {generic_subject} {enter_verb},");
             if let Some(start) = line
                 .find(generic_prefix.as_str())
-                .filter(|start| *start == 0 || line[..*start].ends_with(": "))
+                .filter(|start| *start == 0)
             {
                 let rest = &line[start + generic_prefix.len()..];
                 return format!("{}When {surface} {enter_verb},{rest}", &line[..start]);
@@ -56,13 +56,6 @@ pub(super) fn normalize_redundant_short_name_etb_surface(
     let rest = &line[start + prefix_len..];
     if surface.contains('/') {
         return format!("{}When {surface} {enter_verb},{rest}", &line[..start]);
-    }
-    let rest_lower = rest.to_ascii_lowercase();
-    if rest_lower.contains("behold ") {
-        return line;
-    }
-    if rest_lower.contains("another target") {
-        return line;
     }
     if rest
         .to_ascii_lowercase()
@@ -106,12 +99,6 @@ pub(super) fn apply_triggered_presentation_label(
         if label.is_empty() {
             return line;
         }
-        if let Some((chapters, rest)) = line.split_once(" — ") {
-            if rest == label || rest.starts_with(&format!("{label} — ")) {
-                return line;
-            }
-            return format!("{chapters} — {label} — {rest}");
-        }
         return format!("{line} — {label}");
     }
     let line = if let PresentationLabel::AbilityWord(label) = presentation_label {
@@ -131,11 +118,6 @@ pub(super) fn apply_triggered_presentation_label(
             let index = search_start + relative_index;
             let prefix = &line[..index];
             let suffix = &line[index + marker.len()..];
-            let suffix = if prefix.ends_with(", ") {
-                lowercase_first(suffix)
-            } else {
-                suffix.to_string()
-            };
             format!("{prefix}{suffix}")
         } else {
             line
@@ -198,11 +180,6 @@ pub(super) fn apply_triggered_presentation_label(
             if label.is_empty() || line.starts_with(label) {
                 return line;
             }
-            let label = if label.eq_ignore_ascii_case("catch") {
-                "... Catch"
-            } else {
-                label
-            };
             format!("{label} — {line}")
         }
     }
@@ -268,9 +245,53 @@ fn case_to_solve_condition_text(condition: &Condition) -> String {
     condition
 }
 
-pub(crate) fn granted_ability_self_subject_for_filter(filter: &ObjectFilter) -> &'static str {
+/// What kind of object an ability granted to the objects of a filter calls
+/// its own source.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum GrantedAbilitySelfKind {
+    Token,
+    Creature,
+    Artifact,
+    Enchantment,
+    Land,
+    Planeswalker,
+    Battle,
+    Permanent,
+}
+
+impl GrantedAbilitySelfKind {
+    /// The kind's noun ("creature").
+    pub(crate) fn noun(self) -> &'static str {
+        match self {
+            Self::Token => "token",
+            Self::Creature => "creature",
+            Self::Artifact => "artifact",
+            Self::Enchantment => "enchantment",
+            Self::Land => "land",
+            Self::Planeswalker => "planeswalker",
+            Self::Battle => "battle",
+            Self::Permanent => "permanent",
+        }
+    }
+
+    /// The self-reference the granted ability prints ("this creature").
+    pub(crate) fn subject(self) -> &'static str {
+        match self {
+            Self::Token => "this token",
+            Self::Creature => "this creature",
+            Self::Artifact => "this artifact",
+            Self::Enchantment => "this enchantment",
+            Self::Land => "this land",
+            Self::Planeswalker => "this planeswalker",
+            Self::Battle => "this battle",
+            Self::Permanent => "this permanent",
+        }
+    }
+}
+
+pub(crate) fn granted_ability_self_kind_for_filter(filter: &ObjectFilter) -> GrantedAbilitySelfKind {
     if filter.token && !filter.nontoken {
-        return "this token";
+        return GrantedAbilitySelfKind::Token;
     }
     let card_types = if !filter.all_card_types.is_empty() {
         &filter.all_card_types
@@ -279,12 +300,12 @@ pub(crate) fn granted_ability_self_subject_for_filter(filter: &ObjectFilter) -> 
     };
 
     match card_types.as_slice() {
-        [CardType::Creature] => "this creature",
-        [CardType::Artifact] => "this artifact",
-        [CardType::Enchantment] => "this enchantment",
-        [CardType::Land] => "this land",
-        [CardType::Planeswalker] => "this planeswalker",
-        [CardType::Battle] => "this battle",
+        [CardType::Creature] => GrantedAbilitySelfKind::Creature,
+        [CardType::Artifact] => GrantedAbilitySelfKind::Artifact,
+        [CardType::Enchantment] => GrantedAbilitySelfKind::Enchantment,
+        [CardType::Land] => GrantedAbilitySelfKind::Land,
+        [CardType::Planeswalker] => GrantedAbilitySelfKind::Planeswalker,
+        [CardType::Battle] => GrantedAbilitySelfKind::Battle,
         _ if card_types.is_empty()
             && !filter.subtypes.is_empty()
             && filter
@@ -292,10 +313,14 @@ pub(crate) fn granted_ability_self_subject_for_filter(filter: &ObjectFilter) -> 
                 .iter()
                 .all(|subtype| subtype.is_creature_type()) =>
         {
-            "this creature"
+            GrantedAbilitySelfKind::Creature
         }
-        _ => "this permanent",
+        _ => GrantedAbilitySelfKind::Permanent,
     }
+}
+
+pub(crate) fn granted_ability_self_subject_for_filter(filter: &ObjectFilter) -> &'static str {
+    granted_ability_self_kind_for_filter(filter).subject()
 }
 
 #[cfg(test)]
@@ -320,128 +345,231 @@ pub(crate) fn granted_ability_self_subject_for_choose_spec(spec: &ChooseSpec) ->
         ChooseSpec::Object(filter) | ChooseSpec::All(filter) => {
             granted_ability_self_subject_for_filter(filter)
         }
-        ChooseSpec::Tagged(tag) if tag.as_str().contains("copied") => "this permanent",
+        ChooseSpec::Tagged(tag) if tag.kind().has_role(crate::tag::TagRole::Copied) => "this permanent",
         // An ability granted to a token this effect created names the token
         // (CR 111.4): "It gains haste and "When this token dies, draw a
         // card."" (Jaxis, the Troublemaker).
-        ChooseSpec::Tagged(tag) if tag.as_str().starts_with("created_") => "this token",
+        ChooseSpec::Tagged(tag) if tag.kind().is_result_of(crate::tag::TagRole::Created) => "this token",
         ChooseSpec::Source => "this permanent",
         _ => "this creature",
     }
 }
 
-pub(super) fn normalize_duplicate_sacrifice_article(text: &str) -> String {
-    if let Some(rest) = text.strip_prefix("Sacrifice a a ") {
-        return format!("Sacrifice a {rest}");
+/// What a sacrifice cost sacrifices, without the control its payer has by
+/// definition ("a creature you control" is "a creature"); `None` when the
+/// object states no such control or names every permanent of a kind.
+fn sacrifice_cost_object_without_implied_control(rest: &str) -> Option<&str> {
+    let object = rest.strip_suffix(" you control")?;
+    if object.starts_with("all ") {
+        return None;
     }
-    if let Some(rest) = text.strip_prefix("Sacrifice a an ") {
-        return format!("Sacrifice an {rest}");
-    }
-    if let Some(rest) = text.strip_prefix("sacrifice a a ") {
-        return format!("sacrifice a {rest}");
-    }
-    if let Some(rest) = text.strip_prefix("sacrifice a an ") {
-        return format!("sacrifice an {rest}");
-    }
-    text.to_string()
+    Some(object)
 }
 
 pub(super) fn normalize_sacrifice_cost_control_phrase(text: &str) -> String {
-    let text = normalize_duplicate_sacrifice_article(text);
     for prefix in ["Sacrifice ", "sacrifice "] {
         let Some(rest) = text.strip_prefix(prefix) else {
             continue;
         };
-        if let Some(object) = rest.strip_prefix("other ") {
-            return format!("{prefix}another {object}");
-        }
-        let Some(object) = rest.strip_suffix(" you control") else {
+        let Some(object) = sacrifice_cost_object_without_implied_control(rest) else {
             continue;
         };
-        if object.starts_with("all ") {
-            continue;
-        }
-        let object = object
-            .strip_prefix("other ")
-            .map(|rest| format!("another {rest}"))
-            .unwrap_or_else(|| object.to_string());
         return format!("{prefix}{object}");
     }
-    text
+    text.to_string()
+}
+
+pub(crate) use crate::effects::CostVerb;
+
+/// One component of a printed cost. A component its producer assembled as
+/// an action and what the action is performed on ("Sacrifice" + "a
+/// creature", "Pay" + "2 life") keeps the two apart, so a composer can put
+/// the object under another form of the verb ("unless that player
+/// sacrifices a creature") without taking the text apart.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct CostPart {
+    text: String,
+    action: Option<(CostVerb, String)>,
+}
+
+impl CostPart {
+    /// A component with no action of its own: mana, a tap symbol, or a
+    /// phrase whose producer does not report its parts.
+    pub(crate) fn whole(text: impl Into<String>) -> Self {
+        Self { text: text.into(), action: None }
+    }
+
+    /// "<Verb> <object>".
+    pub(crate) fn action(verb: CostVerb, object: impl Into<String>) -> Self {
+        let object = object.into();
+        Self { text: format!("{} {object}", verb.word()), action: Some((verb, object)) }
+    }
+
+    /// A sacrifice of `object`; the payer's control of it is implied.
+    pub(crate) fn sacrifice(object: &str) -> Self {
+        Self::action(
+            CostVerb::Sacrifice,
+            sacrifice_cost_object_without_implied_control(object).unwrap_or(object),
+        )
+    }
+
+    /// The component an engine cost description reports in parts.
+    pub(crate) fn from_description(parts: crate::effects::CostDescriptionParts) -> Self {
+        match parts.verb {
+            CostVerb::Sacrifice => Self::sacrifice(&parts.object),
+            verb => Self::action(verb, parts.object),
+        }
+    }
+
+    pub(crate) fn text(&self) -> &str {
+        &self.text
+    }
+
+    pub(crate) fn into_text(self) -> String {
+        self.text
+    }
+
+    /// The action and its object, when the producer reported them.
+    pub(crate) fn verb_object(&self) -> Option<(CostVerb, &str)> {
+        self.action.as_ref().map(|(verb, object)| (*verb, object.as_str()))
+    }
+
+    /// The object, when the component's action is `verb`.
+    pub(crate) fn object_of(&self, verb: CostVerb) -> Option<&str> {
+        self.verb_object()
+            .filter(|(reported, _)| *reported == verb)
+            .map(|(_, object)| object)
+    }
+}
+
+impl From<String> for CostPart {
+    fn from(text: String) -> Self {
+        Self::whole(text)
+    }
+}
+
+/// A list of cost components under construction.
+#[derive(Default)]
+struct CostParts(Vec<CostPart>);
+
+impl CostParts {
+    fn push(&mut self, part: impl Into<CostPart>) {
+        self.0.push(part.into());
+    }
+}
+
+/// The controller's clause `render` assembles for the effect struct `leaf`,
+/// as a cost component: in parts when the renderer opens the clause with
+/// `verb`, whole otherwise. `None` when the renderer declines the shape.
+fn clause_cost_part<E>(
+    leaf: &E,
+    verb: CostVerb,
+    render: impl Fn() -> Option<String>,
+) -> Option<CostPart> {
+    match render_optional_clause_parts(
+        leaf,
+        PredicateVerb::Omitted,
+        |actor| clause_actor_is(actor, &PlayerFilter::You),
+        &render,
+    )? {
+        Ok(clause) if clause.plain_verb == verb.plain() => {
+            let object = clause.predicate.trim_start();
+            Some(match verb {
+                CostVerb::Sacrifice => CostPart::sacrifice(object),
+                verb => CostPart::action(verb, object),
+            })
+        }
+        Ok(_) => render().map(|text| CostPart::whole(normalize_cost_phrase(&text))),
+        Err(text) => Some(CostPart::whole(normalize_cost_phrase(&text))),
+    }
+}
+
+/// What a payment effect has its controller pay, as the object of "pay":
+/// mana, life or energy in an amount the engine's fixed cost description
+/// does not cover ("{X}", "life equal to its mana value").
+fn describe_controller_payment_object(effect: &Effect) -> Option<String> {
+    let controller_pays =
+        |payer: &ChooseSpec| ClauseActor::of_spec(payer) == ClauseActor::Player(PlayerFilter::You);
+    if let Some(pay_mana) = effect.downcast_ref::<crate::effects::PayManaEffect>() {
+        return controller_pays(&pay_mana.player).then(|| describe_pay_mana_cost(pay_mana));
+    }
+    if let Some(pay_life) = effect.downcast_ref::<crate::effects::PayLifeEffect>() {
+        return controller_pays(&pay_life.player).then(|| {
+            describe_half_life_amount_for_same_player(&pay_life.amount, &PlayerFilter::You)
+                .unwrap_or_else(|| describe_life_amount_phrase(&pay_life.amount))
+        });
+    }
+    if let Some(pay_energy) = effect.downcast_ref::<crate::effects::PayEnergyEffect>() {
+        return controller_pays(&pay_energy.player)
+            .then(|| describe_energy_payment_amount(&pay_energy.amount));
+    }
+    None
+}
+
+/// "Sacrifice <chosen>": a choice followed by the sacrifice of what was
+/// chosen, as one cost component.
+fn choose_then_sacrifice_cost_part(
+    choose: &crate::effects::ChooseObjectsEffect,
+    sacrifice: SacrificeView<'_>,
+) -> Option<CostPart> {
+    clause_cost_part(choose, CostVerb::Sacrifice, || describe_choose_then_sacrifice(choose, sacrifice))
+}
+
+/// A sacrifice as a cost component.
+fn sacrifice_effect_cost_part(sacrifice: SacrificeView<'_>) -> CostPart {
+    clause_cost_part(sacrifice.player, CostVerb::Sacrifice, || Some(describe_sacrifice_effect(sacrifice)))
+        .unwrap_or_else(|| CostPart::whole(normalize_cost_phrase(&describe_sacrifice_effect(sacrifice))))
+}
+
+/// "Exile <chosen>": a choice followed by the exile of what was chosen, as
+/// one cost component.
+fn choose_then_exile_cost_part(
+    choose: &crate::effects::ChooseObjectsEffect,
+    exile: &crate::effects::ExileEffect,
+) -> Option<CostPart> {
+    clause_cost_part(choose, CostVerb::Exile, || describe_choose_then_exile(choose, exile))
 }
 
 pub(crate) fn normalize_cost_phrase(text: &str) -> String {
     if let Some(rest) = text.strip_prefix("you ") {
         let normalized = normalize_you_verb_phrase(rest);
         let normalized = capitalize_first(&normalized);
-        if let Some(life_tail) = normalized.strip_prefix("Lose ") {
-            if let Some(amount) = life_tail.strip_suffix(" life") {
-                return format!("Pay {} life", amount.trim());
-            }
-            if let Some(amount) = life_tail.strip_suffix(" lives") {
-                return format!("Pay {} life", amount.trim());
-            }
-            if life_tail.starts_with("life equal to ") {
-                return format!("Pay {life_tail}");
-            }
-        }
         return normalize_sacrifice_cost_control_phrase(&normalized);
-    }
-    if let Some(rest) = text.strip_prefix("You ") {
-        let normalized = normalize_you_verb_phrase(rest);
-        let normalized = capitalize_first(&normalized);
-        if let Some(life_tail) = normalized.strip_prefix("Lose ") {
-            if let Some(amount) = life_tail.strip_suffix(" life") {
-                return format!("Pay {} life", amount.trim());
-            }
-            if let Some(amount) = life_tail.strip_suffix(" lives") {
-                return format!("Pay {} life", amount.trim());
-            }
-            if life_tail.starts_with("life equal to ") {
-                return format!("Pay {life_tail}");
-            }
-        }
-        return normalize_sacrifice_cost_control_phrase(&normalized);
-    }
-    if let Some(life_tail) = text.strip_prefix("Lose ") {
-        if let Some(amount) = life_tail.strip_suffix(" life") {
-            return format!("Pay {} life", amount.trim());
-        }
-        if let Some(amount) = life_tail.strip_suffix(" lives") {
-            return format!("Pay {} life", amount.trim());
-        }
-        if life_tail.starts_with("life equal to ") {
-            return format!("Pay {life_tail}");
-        }
     }
     normalize_sacrifice_cost_control_phrase(text)
 }
 
+#[cfg(test)]
 pub(crate) fn describe_cost_component(cost: &crate::costs::Cost) -> String {
+    describe_cost_component_part(cost).into_text()
+}
+
+/// One cost as a component (see [`CostPart`]).
+pub(crate) fn describe_cost_component_part(cost: &crate::costs::Cost) -> CostPart {
     if let Some(mana_cost) = cost.mana_cost_ref() {
-        return mana_cost.payment_surface();
+        return CostPart::whole(mana_cost.payment_surface());
     }
     if let Some(dynamic) = cost.dynamic_mana_cost_ref() {
-        return describe_dynamic_mana_cost(dynamic);
+        return CostPart::whole(describe_dynamic_mana_cost(dynamic));
     }
     if let Some(effect) = cost.effect_ref() {
         if let Some(tap) = effect.downcast_ref::<crate::effects::TapEffect>()
             && matches!(tap.target, ChooseSpec::Source)
         {
-            return "{T}".to_string();
+            return CostPart::whole("{T}");
         }
         if let Some(untap) = effect.downcast_ref::<crate::effects::UntapEffect>()
             && matches!(untap.target, ChooseSpec::Source)
         {
-            return "{Q}".to_string();
+            return CostPart::whole("{Q}");
         }
         // Result IDs and affected-object tags make a discard usable by later
         // effects, but they do not change the authored cost surface.
         let transparent_effect = structural_unwrap_render_wrappers(effect);
         if let Some(discard) = transparent_effect.downcast_ref::<crate::effects::DiscardEffect>()
-            && let Some(text) = describe_simple_discard_cost(discard)
+            && let Some(object) = describe_simple_discard_cost_object(discard)
         {
-            return text;
+            return CostPart::action(CostVerb::Discard, object);
         }
         if let Some(sacrifice) = sacrifice_view(transparent_effect)
             && sacrifice.player == &PlayerFilter::You
@@ -452,52 +580,57 @@ pub(crate) fn describe_cost_component(cost: &crate::costs::Cost) -> String {
                     filter.controller = None;
                 }
                 let subject = with_indefinite_article(strip_leading_article(&filter.description()));
-                return format!("Sacrifice {subject}");
+                return CostPart::action(CostVerb::Sacrifice, subject);
             }
-            return normalize_cost_phrase(&describe_sacrifice_effect(sacrifice));
+            return sacrifice_effect_cost_part(sacrifice);
         }
         if let Some(remove) = effect.downcast_ref::<crate::effects::RemoveCountersEffect>()
             && matches!(remove.target.base(), ChooseSpec::Source)
         {
-            return format!(
-                "Remove {} from this source",
-                describe_put_counter_phrase(&remove.count, remove.counter_type)
+            return CostPart::action(
+                CostVerb::Remove,
+                format!(
+                    "{} from this source",
+                    describe_put_counter_phrase(&remove.count, remove.counter_type)
+                ),
             );
         }
         if let Some(compact) = describe_effect_cost_program(effect) {
-            return compact;
+            return CostPart::whole(compact);
+        }
+        if let Some(parts) = effect.0.cost_description_parts() {
+            return CostPart::from_description(parts);
+        }
+        if let Some(paid) = describe_controller_payment_object(transparent_effect) {
+            return CostPart::action(CostVerb::Pay, paid);
         }
         if let Some(cost_text) = effect.0.cost_description() {
-            return normalize_cost_phrase(&cost_text);
+            return CostPart::whole(normalize_cost_phrase(&cost_text));
         }
-        return normalize_cost_phrase(&describe_effect(effect));
+        return CostPart::whole(normalize_cost_phrase(&describe_effect(effect)));
     }
     if cost.requires_tap() {
-        return "{T}".to_string();
+        return CostPart::whole("{T}");
     }
     if cost.requires_untap() {
-        return "{Q}".to_string();
+        return CostPart::whole("{Q}");
     }
     if let Some(amount) = cost.life_amount() {
-        return if amount == 1 {
-            "Pay 1 life".to_string()
-        } else {
-            format!("Pay {amount} life")
-        };
+        return CostPart::action(CostVerb::Pay, format!("{amount} life"));
     }
     if cost.is_sacrifice_self() {
-        return "Sacrifice this".to_string();
+        return CostPart::action(CostVerb::Sacrifice, "this");
     }
     if let Some(filter) = cost.sacrifice_filter() {
         let subject = strip_leading_article(&filter.description()).to_string();
-        return format!("Sacrifice {}", with_indefinite_article(&subject));
+        return CostPart::action(CostVerb::Sacrifice, with_indefinite_article(&subject));
     }
     let display = cost.display().trim().to_string();
-    if display.is_empty() {
+    CostPart::whole(if display.is_empty() {
         format!("{cost:?}")
     } else {
         display
-    }
+    })
 }
 
 fn describe_effect_cost_program(effect: &Effect) -> Option<String> {
@@ -546,7 +679,6 @@ fn describe_effect_cost_program(effect: &Effect) -> Option<String> {
                 // revealed cards come from the payer's hand.
                 if reveal
                     && choose_primary_zone(choose) == Some(Zone::Hand)
-                    && !selection.contains(" hand")
                     && let Some((noun, relation)) = selection.split_once(" that share")
                 {
                     selection = format!("{noun} from your hand that share{relation}");
@@ -699,7 +831,8 @@ pub(super) fn describe_loyalty_activation_prefix(costs: &[crate::costs::Cost]) -
     match costs {
         [] => None,
         [cost] => {
-            if let Some(effect) = cost.effect_ref() {
+            // Loyalty removals carry an effect id for "X" back-references.
+            if let Some(effect) = cost.effect_ref().map(unwrap_basic_tag_wrappers) {
                 if let Some(put) = effect.downcast_ref::<crate::effects::PutCountersEffect>()
                     && put.counter_type == CounterType::Loyalty
                     && matches!(put.target.base(), ChooseSpec::Source)
@@ -714,8 +847,16 @@ pub(super) fn describe_loyalty_activation_prefix(costs: &[crate::costs::Cost]) -
                 {
                     return Some(format!("−{amount}"));
                 }
+                if let Some(remove) =
+                    effect.downcast_ref::<crate::effects::RemoveAnyCountersFromSourceEffect>()
+                    && remove.counter_type == Some(CounterType::Loyalty)
+                    && remove.display_x
+                    && !remove.remove_all
+                {
+                    return Some("−X".to_string());
+                }
             }
-            loyalty_prefix_from_cost_text(&describe_cost_component(cost))
+            None
         }
         _ => None,
     }
@@ -735,59 +876,6 @@ pub(super) fn loyalty_prefix_amount(value: &Value) -> Option<String> {
         Value::X => Some("X".to_string()),
         _ => None,
     }
-}
-
-pub(super) fn loyalty_prefix_from_cost_text(text: &str) -> Option<String> {
-    let lower = text.trim().trim_end_matches('.').to_ascii_lowercase();
-    if lower == "put a loyalty counter on this planeswalker"
-        || lower == "put a loyalty counter on this source"
-    {
-        return Some("+1".to_string());
-    }
-    for suffix in [
-        " loyalty counter on this planeswalker",
-        " loyalty counters on this planeswalker",
-        " loyalty counter on this source",
-        " loyalty counters on this source",
-    ] {
-        if let Some(rest) = lower
-            .strip_prefix("put ")
-            .and_then(|rest| rest.strip_suffix(suffix))
-            && let Some(amount) = loyalty_cost_amount_text(rest)
-        {
-            return Some(format!("+{amount}"));
-        }
-    }
-    for suffix in [
-        " loyalty counter from it",
-        " loyalty counters from it",
-        " loyalty counter from this planeswalker",
-        " loyalty counters from this planeswalker",
-        " loyalty counter from this source",
-        " loyalty counters from this source",
-    ] {
-        if let Some(rest) = lower
-            .strip_prefix("remove ")
-            .and_then(|rest| rest.strip_suffix(suffix))
-            && let Some(amount) = loyalty_cost_amount_text(rest)
-        {
-            return Some(format!("−{amount}"));
-        }
-    }
-    None
-}
-
-pub(super) fn loyalty_cost_amount_text(text: &str) -> Option<String> {
-    let trimmed = text.trim();
-    if trimmed.eq_ignore_ascii_case("x") {
-        return Some("X".to_string());
-    }
-    loyalty_cost_amount_word(trimmed).map(|amount| amount.to_string())
-}
-
-pub(super) fn loyalty_cost_amount_word(text: &str) -> Option<i32> {
-    let text = text.trim();
-    ironsmith_core::parse_cardinal_word(text).and_then(|value| value.try_into().ok())
 }
 
 pub(super) fn life_lost_this_way_group_size(value: &Value) -> Option<i32> {
@@ -811,6 +899,14 @@ pub(super) fn life_lost_this_way_group_size(value: &Value) -> Option<i32> {
 pub(super) fn describe_simple_discard_cost(
     discard: &crate::effects::DiscardEffect,
 ) -> Option<String> {
+    describe_simple_discard_cost_object(discard).map(|object| format!("Discard {object}"))
+}
+
+/// What a simple discard cost discards ("a card", "two Island cards", "the
+/// last card you drew this turn"), as the object of "discard".
+pub(super) fn describe_simple_discard_cost_object(
+    discard: &crate::effects::DiscardEffect,
+) -> Option<String> {
     if discard.random || discard.player != PlayerFilter::You {
         return None;
     }
@@ -831,24 +927,24 @@ pub(super) fn describe_simple_discard_cost(
                 })
         })
     {
-        return Some("Discard the last card you drew this turn".into());
+        return Some("the last card you drew this turn".into());
     }
     if count == 1
         && let Some(filter) = discard.card_filter.as_ref()
         && filter.colors.is_some()
         && let Some(filter_text) = describe_simple_hand_card_filter(filter)
     {
-        return Some(format!("Discard {filter_text}"));
+        return Some(filter_text);
     }
     let (card_type, subtype, supertypes, name_filter, other_filter) = match &discard.card_filter {
         None => (None, None, Vec::new(), None, false),
         Some(filter) if !filter.any_of.is_empty() => {
             if let Some(filter_text) = describe_discard_any_of_filter(filter) {
                 return Some(if count == 1 {
-                    format!("Discard {filter_text}")
+                    filter_text
                 } else {
                     let count = number_word(count as i32).unwrap_or_else(|| count.to_string());
-                    format!("Discard {count} {filter_text}s")
+                    format!("{count} {filter_text}s")
                 });
             }
             return None;
@@ -883,18 +979,18 @@ pub(super) fn describe_simple_discard_cost(
         }
         let name = normalize_card_name_for_surface(name);
         return Some(if other_filter {
-            format!("Discard another card named {name}")
+            format!("another card named {name}")
         } else {
-            format!("Discard a card named {name}")
+            format!("a card named {name}")
         });
     }
 
     if supertypes.is_empty() && card_type.is_none() && subtype.is_none() {
         return Some(if count == 1 {
-            "Discard a card".to_string()
+            "a card".to_string()
         } else {
             let count = number_word(count as i32).unwrap_or_else(|| count.to_string());
-            format!("Discard {count} cards")
+            format!("{count} cards")
         });
     }
 
@@ -910,11 +1006,10 @@ pub(super) fn describe_simple_discard_cost(
     }
     let descriptors = descriptors.join(" ");
     Some(if count == 1 {
-        let type_text = with_indefinite_article(&format!("{descriptors} card"));
-        format!("Discard {type_text}")
+        with_indefinite_article(&format!("{descriptors} card"))
     } else {
         let count = number_word(count as i32).unwrap_or_else(|| count.to_string());
-        format!("Discard {count} {descriptors} cards")
+        format!("{count} {descriptors} cards")
     })
 }
 
@@ -1227,13 +1322,6 @@ pub(super) fn describe_total_cost_payment(cost: &crate::cost::TotalCost) -> Stri
     describe_total_cost_payment_with_target(cost, None)
 }
 
-pub(super) fn describe_total_cost_payment_for_same_sole_target(
-    cost: &crate::cost::TotalCost,
-    enclosing_target: &ChooseSpec,
-) -> String {
-    describe_total_cost_payment_with_target(cost, Some(enclosing_target))
-}
-
 /// Render a destroy instruction whose controller may pay a dynamic life cost
 /// and whose no-regeneration rider was authored as a following sentence.
 ///
@@ -1421,25 +1509,66 @@ fn describe_total_cost_payment_with_target(
     cost: &crate::cost::TotalCost,
     enclosing_target: Option<&ChooseSpec>,
 ) -> String {
+    describe_total_cost_payment_reading_with_target(cost, enclosing_target).text
+}
+
+/// What is paid for a cost, as it reads after "pay": mana, "2 life", or an
+/// action ("Sacrifice a creature"). When the payment opens with an action,
+/// `action` is that action's verb and everything after it, so a composer
+/// can inflect the verb for the payer.
+pub(super) struct CostPayment {
+    pub(super) text: String,
+    pub(super) action: Option<(CostVerb, String)>,
+}
+
+pub(super) fn describe_total_cost_payment_reading(cost: &crate::cost::TotalCost) -> CostPayment {
+    describe_total_cost_payment_reading_with_target(cost, None)
+}
+
+pub(super) fn describe_total_cost_payment_reading_for_same_sole_target(
+    cost: &crate::cost::TotalCost,
+    enclosing_target: &ChooseSpec,
+) -> CostPayment {
+    describe_total_cost_payment_reading_with_target(cost, Some(enclosing_target))
+}
+
+fn describe_total_cost_payment_reading_with_target(
+    cost: &crate::cost::TotalCost,
+    enclosing_target: Option<&ChooseSpec>,
+) -> CostPayment {
     match cost.kind() {
         ironsmith_core::TotalCostKind::All(costs) => {
-            let parts = describe_cost_component_parts_with_target(costs, enclosing_target)
-                .into_iter()
-                .map(|part| part.strip_prefix("Pay ").unwrap_or(&part).to_string())
-                .collect::<Vec<_>>();
-            match parts.as_slice() {
+            let components = describe_cost_parts_with_target(costs, enclosing_target);
+            let join = |parts: &[String]| match parts {
                 [] => "Free".to_string(),
                 [one] => one.clone(),
                 [left, right] => format!("{left} and {right}"),
                 _ => parts.join(", "),
-            }
+            };
+            // "pay" is already printed: a payment component is what is paid.
+            let parts = components
+                .iter()
+                .map(|part| part.object_of(CostVerb::Pay).unwrap_or(part.text()).to_string())
+                .collect::<Vec<_>>();
+            let action = components
+                .first()
+                .and_then(CostPart::verb_object)
+                .filter(|(verb, _)| *verb != CostVerb::Pay)
+                .map(|(verb, object)| {
+                    let mut after_verb = parts.clone();
+                    after_verb[0] = object.to_string();
+                    (verb, join(&after_verb))
+                });
+            CostPayment { text: join(&parts), action }
         }
-        ironsmith_core::TotalCostKind::OneOf(branches) => branches
-            .iter()
-            .map(|branch| describe_total_cost_payment_with_target(branch, enclosing_target))
-            .map(|part| part.strip_prefix("Pay ").unwrap_or(&part).to_string())
-            .collect::<Vec<_>>()
-            .join(" or "),
+        ironsmith_core::TotalCostKind::OneOf(branches) => CostPayment {
+            text: branches
+                .iter()
+                .map(|branch| describe_total_cost_payment_with_target(branch, enclosing_target))
+                .collect::<Vec<_>>()
+                .join(" or "),
+            action: None,
+        },
     }
 }
 
@@ -1493,6 +1622,11 @@ pub(super) fn describe_payment_each_value(value: &Value) -> String {
         Value::PartySize(PlayerFilter::You) => "creature in your party".to_string(),
         _ => describe_value(value),
     }
+}
+
+/// The components of a cost list (see [`CostPart`]).
+pub(super) fn describe_cost_parts(costs: &[crate::costs::Cost]) -> Vec<CostPart> {
+    describe_cost_parts_with_target(costs, None)
 }
 
 pub(super) fn describe_cost_component_parts(costs: &[crate::costs::Cost]) -> Vec<String> {
@@ -1593,10 +1727,7 @@ fn describe_choose_any_number_then_tap_cost(
         filter.source_surface = None;
     }
     let description = filter.description();
-    let mut selected = strip_leading_article(&description).trim().to_string();
-    if let Some(rest) = selected.strip_suffix(" on the battlefield") {
-        selected = rest.to_string();
-    }
+    let selected = strip_leading_article(&description).trim().to_string();
     let other_text = if other_than_source { " other than this creature" } else { "" };
     Some(format!(
         "Tap any number of {}{other_text}{aggregate_suffix}",
@@ -1644,7 +1775,19 @@ fn describe_cost_component_parts_with_target(
     costs: &[crate::costs::Cost],
     enclosing_target: Option<&ChooseSpec>,
 ) -> Vec<String> {
-    let mut parts = Vec::new();
+    describe_cost_parts_with_target(costs, enclosing_target)
+        .into_iter()
+        .map(CostPart::into_text)
+        .collect()
+}
+
+/// The components of a cost list (see [`CostPart`]); adjacent costs that
+/// print as one phrase are one component.
+fn describe_cost_parts_with_target(
+    costs: &[crate::costs::Cost],
+    enclosing_target: Option<&ChooseSpec>,
+) -> Vec<CostPart> {
+    let mut parts = CostParts::default();
     let mut idx = 0usize;
     while idx < costs.len() {
         // "behold two creatures of that type" (Celestial Reunion): choosing
@@ -1683,28 +1826,6 @@ fn describe_cost_component_parts_with_target(
             idx += 2;
             continue;
         }
-        if idx + 2 < costs.len()
-            && costs[idx].is_sacrifice_self()
-            && let Some(choose) = costs[idx + 1]
-                .effect_ref()
-                .and_then(|effect| effect.downcast_ref::<crate::effects::ChooseObjectsEffect>())
-            && let Some(sacrifice) = costs[idx + 2].effect_ref().and_then(sacrifice_view)
-            && let Some(chosen) = describe_choose_then_sacrifice(choose, sacrifice)
-        {
-            let chosen = normalize_cost_phrase(&chosen);
-            if let Some(chosen) = chosen.strip_prefix("Sacrifice ") {
-                let chosen = if choose.filter.controller == Some(PlayerFilter::You)
-                    && !chosen.contains(" you control")
-                {
-                    format!("{chosen} you control")
-                } else {
-                    chosen.to_string()
-                };
-                parts.push(format!("Sacrifice this source and {chosen}"));
-                idx += 3;
-                continue;
-            }
-        }
         // "Sacrifice this creature and any number of other ... creatures":
         // the source is selected into the same sacrificed set as the others.
         if idx + 2 < costs.len()
@@ -1720,10 +1841,13 @@ fn describe_cost_component_parts_with_target(
                 .and_then(|effect| effect.downcast_ref::<crate::effects::ChooseObjectsEffect>())
             && choose.tag == source_choice.tag
             && let Some(sacrifice) = costs[idx + 2].effect_ref().and_then(sacrifice_view)
-            && let Some(chosen) = describe_choose_then_sacrifice(choose, sacrifice)
-            && let Some(chosen) = normalize_cost_phrase(&chosen).strip_prefix("Sacrifice ")
+            && let Some(chosen) = choose_then_sacrifice_cost_part(choose, sacrifice)
+            && let Some(chosen) = chosen.object_of(CostVerb::Sacrifice)
         {
-            parts.push(format!("Sacrifice this source and {chosen}"));
+            parts.push(CostPart::action(
+                CostVerb::Sacrifice,
+                format!("this source and {chosen}"),
+            ));
             idx += 3;
             continue;
         }
@@ -1737,13 +1861,16 @@ fn describe_cost_component_parts_with_target(
             if display_filter.controller == Some(PlayerFilter::You) {
                 display_filter.controller = None;
             }
-            let chosen = normalize_cost_phrase(&describe_sacrifice_effect(SacrificeView {
+            let chosen = sacrifice_effect_cost_part(SacrificeView {
                 filter: &display_filter,
                 count: sacrifice.count,
                 player: sacrifice.player,
-            }));
-            if let Some(chosen) = chosen.strip_prefix("Sacrifice ") {
-                parts.push(format!("Sacrifice {chosen} and this source"));
+            });
+            if let Some(chosen) = chosen.object_of(CostVerb::Sacrifice) {
+                parts.push(CostPart::action(
+                    CostVerb::Sacrifice,
+                    format!("{chosen} and this source"),
+                ));
                 idx += 2;
                 continue;
             }
@@ -1850,7 +1977,7 @@ fn describe_cost_component_parts_with_target(
                 .effect_ref()
                 .and_then(|effect| effect.downcast_ref::<crate::effects::UntapEffect>())
             && let Some(compact) =
-                describe_choose_then_tap_state_cost(choose, &untap.target, "Untap")
+                describe_choose_then_tap_state_cost(choose, &untap.target, CostVerb::Untap)
         {
             parts.push(compact);
             idx += 2;
@@ -1876,9 +2003,9 @@ fn describe_cost_component_parts_with_target(
             && let Some(exile) = costs[idx + 1]
                 .effect_ref()
                 .and_then(|effect| effect.downcast_ref::<crate::effects::ExileEffect>())
-            && let Some(compact) = describe_choose_then_exile(choose, exile)
+            && let Some(compact) = choose_then_exile_cost_part(choose, exile)
         {
-            parts.push(normalize_cost_phrase(&compact));
+            parts.push(compact);
             idx += 2;
             continue;
         }
@@ -1887,9 +2014,9 @@ fn describe_cost_component_parts_with_target(
                 .effect_ref()
                 .and_then(|effect| effect.downcast_ref::<crate::effects::ChooseObjectsEffect>())
             && let Some(sacrifice) = costs[idx + 1].effect_ref().and_then(sacrifice_view)
-            && let Some(compact) = describe_choose_then_sacrifice(choose, sacrifice)
+            && let Some(compact) = choose_then_sacrifice_cost_part(choose, sacrifice)
         {
-            parts.push(normalize_cost_phrase(&compact));
+            parts.push(compact);
             idx += 2;
             continue;
         }
@@ -1925,17 +2052,17 @@ fn describe_cost_component_parts_with_target(
                 enclosing_target,
             ));
         } else {
-            parts.push(describe_cost_component(&costs[idx]));
+            parts.push(describe_cost_component_part(&costs[idx]));
         }
         idx += 1;
     }
-    parts
+    parts.0
 }
 
 fn describe_put_opponent_owned_exiled_card_into_graveyard_cost(
     choose: &crate::effects::ChooseObjectsEffect,
     move_to_zone: &crate::effects::MoveToZoneEffect,
-) -> Option<String> {
+) -> Option<CostPart> {
     if choose.is_search
         || choose.chooser != PlayerFilter::You
         || choose_primary_zone(choose) != Some(Zone::Exile)
@@ -1962,9 +2089,12 @@ fn describe_put_opponent_owned_exiled_card_into_graveyard_cost(
         noun.push_str(" card");
     }
 
-    Some(format!(
-        "Put {} an opponent owns from exile into that player's graveyard",
-        with_indefinite_article(&noun)
+    Some(CostPart::action(
+        CostVerb::Put,
+        format!(
+            "{} an opponent owns from exile into that player's graveyard",
+            with_indefinite_article(&noun)
+        ),
     ))
 }
 
@@ -1974,7 +2104,7 @@ fn describe_put_opponent_owned_exiled_card_into_graveyard_cost(
 fn describe_put_source_exiled_card_into_graveyard_cost(
     choose: &crate::effects::ChooseObjectsEffect,
     move_to_zone: &crate::effects::MoveToZoneEffect,
-) -> Option<String> {
+) -> Option<CostPart> {
     let source_exiled = choose.filter.tagged_constraints.iter().any(|constraint| {
         constraint.tag.as_str() == crate::tag::SOURCE_EXILED_TAG
             && constraint.relation == TaggedOpbjectRelation::IsTaggedObject
@@ -1993,16 +2123,19 @@ fn describe_put_source_exiled_card_into_graveyard_cost(
     filter.zone = None;
     let selection = filter.description();
     let selection = strip_leading_article(&selection);
-    Some(format!(
-        "Put {} into its owner's graveyard",
-        with_indefinite_article(selection)
+    Some(CostPart::action(
+        CostVerb::Put,
+        format!(
+            "{} into its owner's graveyard",
+            with_indefinite_article(selection)
+        ),
     ))
 }
 
 fn describe_choose_then_put_on_top_of_library_cost(
     choose: &crate::effects::ChooseObjectsEffect,
     move_to_zone: &crate::effects::MoveToZoneEffect,
-) -> Option<String> {
+) -> Option<CostPart> {
     if choose.is_search
         || choose.chooser != PlayerFilter::You
         || choose_primary_zone(choose) != Some(Zone::Hand)
@@ -2027,16 +2160,19 @@ fn describe_choose_then_put_on_top_of_library_cost(
         noun.push_str(" card");
     }
     let possessive = ironsmith_core::filter_model::payer_possessive();
-    Some(format!(
-        "Put {} from {possessive} hand on top of {possessive} library",
-        with_indefinite_article(&noun)
+    Some(CostPart::action(
+        CostVerb::Put,
+        format!(
+            "{} from {possessive} hand on top of {possessive} library",
+            with_indefinite_article(&noun)
+        ),
     ))
 }
 
 fn describe_choose_then_put_on_bottom_of_library_cost(
     choose: &crate::effects::ChooseObjectsEffect,
     move_to_zone: &crate::effects::MoveToZoneEffect,
-) -> Option<String> {
+) -> Option<CostPart> {
     let exact = choose.count.max.filter(|max| *max == choose.count.min)?;
     if exact == 0
         || choose.is_search
@@ -2075,8 +2211,11 @@ fn describe_choose_then_put_on_bottom_of_library_cost(
         let count = number_word(exact as i32).unwrap_or_else(|| exact.to_string());
         format!("{count} cards")
     };
-    Some(format!(
-        "Put {object} from your graveyard on the bottom of your library"
+    Some(CostPart::action(
+        CostVerb::Put,
+        format!(
+            "{object} from your graveyard on the bottom of your library"
+        ),
     ))
 }
 
@@ -2107,7 +2246,8 @@ mod graveyard_to_library_cost_tests {
         let (choose, move_to_library) = cost_pair();
         assert_eq!(
             describe_choose_then_put_on_bottom_of_library_cost(&choose, &move_to_library)
-                .as_deref(),
+                .as_ref()
+                .map(CostPart::text),
             Some("Put three cards from your graveyard on the bottom of your library")
         );
     }
@@ -2237,7 +2377,8 @@ mod opponent_owned_exile_to_graveyard_cost_tests {
                 &choose,
                 &move_to_graveyard,
             )
-            .as_deref(),
+            .as_ref()
+            .map(CostPart::text),
             Some("Put a card an opponent owns from exile into that player's graveyard")
         );
     }
@@ -2424,28 +2565,7 @@ fn describe_exile_source_and_other_objects_cost(
     costs: &[crate::costs::Cost],
 ) -> Option<(String, usize)> {
     fn typed_source_surface(surface: &crate::target::SourceReferenceSurface) -> String {
-        let text = surface.display_text();
-        let crate::target::SourceReferenceSurface::ThisPermanentType(_) = surface else {
-            return text;
-        };
-        let Some(noun) = text.strip_prefix("this ") else {
-            return text;
-        };
-        let authored_subtype = [
-            crate::types::SubtypeFamily::Land,
-            crate::types::SubtypeFamily::Creature,
-            crate::types::SubtypeFamily::Artifact,
-            crate::types::SubtypeFamily::Enchantment,
-            crate::types::SubtypeFamily::Spell,
-            crate::types::SubtypeFamily::Planeswalker,
-            crate::types::SubtypeFamily::Battle,
-        ]
-        .into_iter()
-        .flat_map(crate::types::SubtypeFamily::all_subtypes)
-        .find(|subtype| subtype.display_name().eq_ignore_ascii_case(noun));
-        authored_subtype
-            .map(|subtype| format!("this {}", subtype.display_name()))
-            .unwrap_or(text)
+        surface.display_text()
     }
 
     let [
@@ -2485,8 +2605,8 @@ fn describe_exile_source_and_other_objects_cost(
     {
         return None;
     }
-    let other = normalize_cost_phrase(&describe_choose_then_exile(other_choose, other_exile)?);
-    let other = other.strip_prefix("Exile ")?;
+    let other = choose_then_exile_cost_part(other_choose, other_exile)?;
+    let other = other.object_of(CostVerb::Exile)?;
     Some((
         format!("Exile {} and {other}", typed_source_surface(source_surface)),
         4,
@@ -2542,11 +2662,6 @@ pub(super) fn title_case_named_card_selection(selection: &str) -> String {
     let Some((head, name)) = selection.split_once(" named ") else {
         return selection.to_string();
     };
-    // A runtime back-reference to a previously chosen name is not a literal
-    // card name ("cards with the chosen name").
-    if let Some(rest) = name.strip_prefix("{chosen name}") {
-        return format!("{head} with the chosen name{rest}");
-    }
     // "not named Tiamat with different names": the set qualifier is not part
     // of the card name.
     if let Some((name, rest)) = name.split_once(" with different names") {
@@ -2938,11 +3053,7 @@ pub(crate) fn describe_tap_then_damage_for_tapped_this_way(
 
     let full_description_storage = filter.description();
     let full_description = strip_indefinite_article(&full_description_storage);
-    let controlled_description = full_description
-        .strip_prefix("the active player's ")
-        .or_else(|| full_description.strip_prefix("active player's "))
-        .map(|rest| format!("{} that player controls", pluralize_noun_phrase(rest)))
-        .unwrap_or_else(|| pluralize_noun_phrase(full_description));
+    let controlled_description = pluralize_noun_phrase(full_description);
 
     let mut count_filter = filter.clone();
     count_filter.controller = None;
@@ -3060,7 +3171,8 @@ pub(super) fn put_counters_each_filter_view(
                 None,
             ));
         }
-        let description = filter.description();
+        let unzoned = unzoned_each_creature_filter(filter);
+        let description = unzoned.as_ref().unwrap_or(filter).description();
         let filter_text = strip_indefinite_article(&description);
         return Some((
             format!(
@@ -3092,7 +3204,8 @@ pub(super) fn put_counters_each_filter_view(
             None,
         ));
     }
-    let description = for_each.filter.quantified_description();
+    let unzoned = unzoned_each_creature_filter(&for_each.filter);
+    let description = unzoned.as_ref().unwrap_or(&for_each.filter).quantified_description();
     let filter_text = strip_indefinite_article(&description);
     Some((
         format!(
@@ -3113,14 +3226,13 @@ pub(super) fn this_way_back_reference_filter(filter: &ObjectFilter) -> bool {
     // tapped to untapped, so it cannot imply an "untapped this way" condition.
     let untap_reference = filter.tagged_constraints.iter().any(|constraint| {
         constraint.relation == crate::filter::TaggedOpbjectRelation::IsTaggedObject
-            && (constraint.tag.as_str().starts_with("untapped_")
-                || constraint.tag.as_str().starts_with("created_")
+            && (constraint.tag.kind().is_result_of(crate::tag::TagRole::Untapped)
+                || constraint.tag.kind().is_result_of(crate::tag::TagRole::Created)
                 // "choose any number of target lands you control and put an
                 // awakening counter on each of them" (Liege of the Tangle).
                 || constraint
                     .tag
-                    .as_str()
-                    .starts_with("__ability_controller_target_choice_"))
+                    .kind().is_internal_of(crate::tag::TagRole::AbilityControllerTargetChoice))
     });
     if describe_tagged_this_way_action(filter).is_none() && !untap_reference {
         return false;
@@ -3340,29 +3452,26 @@ pub(crate) fn describe_for_each_tagged_this_way_subject(filter: &ObjectFilter) -
             return None;
         }
         let tag = constraint.tag.as_str();
-        if tag.starts_with("exiled_") || crate::cards::is_sentence_helper_tag(tag, "exiled") {
+        if crate::cards::is_sentence_helper_tag(tag, "exiled") {
             Some("exiled")
-        } else if tag.starts_with("destroyed_")
+        } else if constraint.tag.kind().is_result_of(crate::tag::TagRole::Destroyed)
             || crate::cards::is_sentence_helper_tag(tag, "destroyed")
         {
             Some("destroyed")
-        } else if tag.starts_with("sacrificed_")
+        } else if constraint.tag.kind().is_result_of(crate::tag::TagRole::Sacrificed)
             || crate::cards::is_sentence_helper_tag(tag, "sacrificed")
         {
             Some("sacrificed")
-        } else if tag.starts_with("revealed_")
-            || crate::cards::is_sentence_helper_tag(tag, "revealed")
+        } else if crate::cards::is_sentence_helper_tag(tag, "revealed")
         {
             Some("revealed")
-        } else if tag.starts_with("discarded_")
-            || tag.starts_with("discard_cost_")
-            || crate::cards::is_sentence_helper_tag(tag, "discarded")
+        } else if crate::cards::is_sentence_helper_tag(tag, "discarded")
         {
             Some("discarded")
-        } else if tag.starts_with("milled_") || crate::cards::is_sentence_helper_tag(tag, "milled")
+        } else if constraint.tag.kind().is_result_of(crate::tag::TagRole::Milled) || crate::cards::is_sentence_helper_tag(tag, "milled")
         {
             Some("milled")
-        } else if tag.starts_with("tapped_") || crate::cards::is_sentence_helper_tag(tag, "tapped")
+        } else if crate::cards::is_sentence_helper_tag(tag, "tapped")
         {
             Some("tapped")
         } else {
@@ -3388,20 +3497,7 @@ pub(crate) fn describe_for_each_tagged_this_way_subject(filter: &ObjectFilter) -
         ));
     }
 
-    let mut subject = strip_indefinite_article(&filter.description()).to_string();
-    if action == "exiled" {
-        if let Some(head) = subject.strip_suffix(" in exile") {
-            subject = head.trim().to_string();
-        } else if let Some((head, tail)) = subject.split_once(" in exile ") {
-            subject = format!("{} {}", head.trim(), tail.trim());
-        }
-    } else if action == "revealed" {
-        if let Some(head) = subject.strip_suffix(" permanent") {
-            subject = format!("{} card", head.trim());
-        } else if let Some(head) = subject.strip_suffix(" permanents") {
-            subject = format!("{} cards", head.trim());
-        }
-    }
+    let subject = strip_indefinite_article(&filter.description()).to_string();
     let subject = subject.trim();
     if subject.is_empty() {
         return None;
@@ -3843,7 +3939,6 @@ pub(crate) fn pluralize_noun_phrase(phrase: &str) -> String {
             // would pluralize "that player" into "that players".
             let selectors = if predicate_is_adjectival
                 || selectors.starts_with("attacking ")
-                || selectors.starts_with("blocking ")
             {
                 selectors.to_string()
             } else {
@@ -5153,11 +5248,7 @@ pub(crate) fn describe_for_players_choose_then_sacrifice(
         kind.zone = None;
         kind.controller = None;
         let selection = with_indefinite_article(&kind.description());
-        let selection = if let Some((head, tail)) = selection.split_once(" that shares ") {
-            format!("{head} {actor} control that shares {tail}")
-        } else {
-            format!("{selection} {actor} control")
-        };
+        let selection = format!("{selection} {actor} control");
         let choose_verb = if subject == "You" {
             "choose"
         } else {
@@ -5457,57 +5548,70 @@ pub(in crate::compiled_text) fn describe_for_players_choose_graveyard_then_exile
     ))
 }
 
+/// The choose-then-exile pair each player performs, unwrapped from its
+/// "X, then Y" sequence.
+fn for_players_choose_exile_effects(for_players: &crate::effects::ForPlayersEffect) -> &[Effect] {
+    if let [effect] = for_players.effects.as_slice()
+        && let Some(sequence) = effect.downcast_ref::<crate::effects::SequenceEffect>()
+        && sequence.surface == ironsmith_core::SequenceSurface::CommaThen
+        && sequence.result_label.is_none()
+    {
+        return &sequence.effects;
+    }
+    &for_players.effects
+}
+
+/// "Exile the bottom card of each opponent's library face down" (Arvinox):
+/// each player's forced single choice from the bottom of their own library.
+pub(super) fn describe_for_players_bottom_library_exile(
+    for_players: &crate::effects::ForPlayersEffect,
+) -> Option<String> {
+    let [choose_effect, exile_effect] = for_players_choose_exile_effects(for_players) else {
+        return None;
+    };
+    let choose = choose_effect.downcast_ref::<crate::effects::ChooseObjectsEffect>()?;
+    let exile =
+        unwrap_basic_tag_wrappers(exile_effect).downcast_ref::<crate::effects::ExileEffect>()?;
+    if choose_primary_zone(choose) != Some(Zone::Library)
+        || !choose.bottom_only
+        || choose.top_only
+        || choose.is_search
+        || !choose.count.is_single()
+        || choose.chooser != PlayerFilter::IteratedPlayer
+        || choose.filter.zone != Some(Zone::Library)
+        || choose.filter.controller.is_some()
+        || choose.filter.owner.is_some()
+        || !choose.filter.card_types.is_empty()
+        || !choose.filter.tagged_constraints.is_empty()
+        || !exile_uses_chosen_tag(&exile.spec, choose.tag.as_str())
+    {
+        return None;
+    }
+    let subject = match for_players.filter {
+        PlayerFilter::Any => "each player's",
+        PlayerFilter::Opponent => "each opponent's",
+        PlayerFilter::You => "your",
+        _ => return None,
+    };
+    let face_down = if exile.face_down { " face down" } else { "" };
+    Some(format!(
+        "Exile the bottom card of {subject} library{face_down}"
+    ))
+}
+
 pub(in crate::compiled_text) fn describe_for_players_choose_then_exile(
     for_players: &crate::effects::ForPlayersEffect,
 ) -> Option<String> {
     if let Some(rendered) = describe_for_players_choose_graveyard_then_exile_rest(for_players) {
         return Some(rendered);
     }
-    let effects = match for_players.effects.as_slice() {
-        [effect]
-            if effect
-                .downcast_ref::<crate::effects::SequenceEffect>()
-                .is_some_and(|sequence| {
-                    sequence.surface == ironsmith_core::SequenceSurface::CommaThen
-                        && sequence.result_label.is_none()
-                }) =>
-        {
-            &effect
-                .downcast_ref::<crate::effects::SequenceEffect>()?
-                .effects
-        }
-        effects => effects,
-    };
-    let [choose_effect, exile_effect] = effects else {
+    if let Some(rendered) = describe_for_players_bottom_library_exile(for_players) {
+        return Some(rendered);
+    }
+    let [choose_effect, exile_effect] = for_players_choose_exile_effects(for_players) else {
         return None;
     };
     let choose = choose_effect.downcast_ref::<crate::effects::ChooseObjectsEffect>()?;
-    if let Some(exile) =
-        unwrap_basic_tag_wrappers(exile_effect).downcast_ref::<crate::effects::ExileEffect>()
-        && choose_primary_zone(choose) == Some(Zone::Library)
-        && choose.bottom_only
-        && !choose.top_only
-        && !choose.is_search
-        && choose.count.is_single()
-        && choose.chooser == PlayerFilter::IteratedPlayer
-        && choose.filter.zone == Some(Zone::Library)
-        && choose.filter.controller.is_none()
-        && choose.filter.owner.is_none()
-        && choose.filter.card_types.is_empty()
-        && choose.filter.tagged_constraints.is_empty()
-        && exile_uses_chosen_tag(&exile.spec, choose.tag.as_str())
-    {
-        let subject = match for_players.filter {
-            PlayerFilter::Any => "each player's",
-            PlayerFilter::Opponent => "each opponent's",
-            PlayerFilter::You => "your",
-            _ => return None,
-        };
-        let face_down = if exile.face_down { " face down" } else { "" };
-        return Some(format!(
-            "Exile the bottom card of {subject} library{face_down}"
-        ));
-    }
     if let Some(exile) =
         unwrap_basic_tag_wrappers(exile_effect).downcast_ref::<crate::effects::ExileEffect>()
         && !exile.face_down
@@ -5733,9 +5837,8 @@ pub(crate) fn describe_for_players_bottom_library_exile_then_look_cast(
     look: &crate::effects::LookAtObjectsEffect,
     grant: &crate::effects::GrantPlayTaggedEffect,
 ) -> Option<String> {
-    let exile_clause = describe_for_players_choose_then_exile(for_players)?;
-    if !exile_clause.contains("the bottom card")
-        || look.viewer != PlayerFilter::You
+    let exile_clause = describe_for_players_bottom_library_exile(for_players)?;
+    if look.viewer != PlayerFilter::You
         || look.subject != PlayerFilter::You
         || grant.player != PlayerFilter::You
         || grant.duration != crate::effects::GrantPlayTaggedDuration::ForAsLongAsExiled
@@ -6032,71 +6135,7 @@ pub(crate) fn describe_for_players_choose_move_then_combined_characteristics(
                 || apply_continuous_grants_typed_decayed(apply)))
         .then(|| format!("{base} and they gain decayed"));
     }
-    if !apply_continuous_is_forever_tagged(apply, &choose.tag)
-        || !apply.runtime_modifications.is_empty()
-    {
-        return None;
-    }
-
-    let mut colors = None;
-    let mut subtypes = None;
-    let mut decayed = false;
-    let mut cant_block = false;
-    let mut decayed_delayed_sacrifice = false;
-    for modification in apply
-        .modification
-        .iter()
-        .chain(apply.additional_modifications.iter())
-    {
-        match modification {
-            crate::continuous::Modification::AddColors(value) if colors.is_none() => {
-                colors = Some(*value);
-            }
-            crate::continuous::Modification::AddSubtypes(value) if subtypes.is_none() => {
-                subtypes = Some(value);
-            }
-            crate::continuous::Modification::AddAbility(ability)
-                if ability.id() == crate::static_abilities::StaticAbilityId::KeywordMarker
-                    && ability.display().eq_ignore_ascii_case("decayed")
-                    && !decayed =>
-            {
-                decayed = true;
-            }
-            crate::continuous::Modification::AddAbility(ability)
-                if ability.id() == crate::static_abilities::StaticAbilityId::CantBlock
-                    && !cant_block =>
-            {
-                cant_block = true;
-            }
-            crate::continuous::Modification::AddAbilityGeneric(_) if !decayed_delayed_sacrifice => {
-                decayed_delayed_sacrifice = true;
-            }
-            _ => return None,
-        }
-    }
-    let (Some(colors), Some(subtypes)) = (colors, subtypes) else {
-        return None;
-    };
-    if colors.is_empty()
-        || subtypes.is_empty()
-        || !decayed
-        || !cant_block
-        || !decayed_delayed_sacrifice
-    {
-        return None;
-    }
-
-    let subtype_words = pluralize_noun_phrase(
-        &subtypes
-            .iter()
-            .map(|subtype| subtype.display_name())
-            .collect::<Vec<_>>()
-            .join(" "),
-    );
-    let color_words = describe_token_color_words(colors, false);
-    Some(format!(
-        "{base}. They're {color_words} {subtype_words} in addition to their other colors and types and they gain decayed"
-    ))
+    None
 }
 
 pub(super) fn describe_for_players_may_choose_then_move_to_battlefield(
@@ -6403,7 +6442,7 @@ pub(crate) fn describe_choose_then_sacrifice(
     let text = describe_choose_then_sacrifice_selection(choose, sacrifice)?;
     // "sacrifice any number of creatures with total power 12 or greater"
     // (Phyrexian Dreadnought): the aggregate bound is part of what's chosen.
-    if choose.aggregate_constraint.is_some() && !text.contains(" with total ") {
+    if choose.aggregate_constraint.is_some() {
         let suffix =
             super::player_and_zone_effects::describe_choice_aggregate_constraint_suffix(choose);
         return Some(match text.strip_suffix('.') {
@@ -6466,8 +6505,7 @@ fn describe_choose_then_sacrifice_selection(
     let refers_to_created_token = choose.filter.token
         && choose.filter.tagged_constraints.iter().any(|constraint| {
             constraint.relation == crate::filter::TaggedOpbjectRelation::IsTaggedObject
-                && (constraint.tag.as_str().starts_with("created_")
-                    || crate::cards::is_sentence_helper_tag(constraint.tag.as_str(), "created"))
+                && crate::cards::is_sentence_helper_tag(constraint.tag.as_str(), "created")
         });
     // "An opponent sacrifices a creature of their choice": the chooser
     // controlling the chosen object is implicit, so elide the controller.
@@ -6708,9 +6746,20 @@ pub(super) fn describe_greatest_power_choice_filter(filter: &ObjectFilter) -> Op
 
 pub(super) fn describe_sacrifice_effect(sacrifice: SacrificeView<'_>) -> String {
     let player = describe_player_filter(sacrifice.player);
-    let verb = player_verb(&player, "sacrifice", "sacrifices");
+    // The clause's subject and verb; a composer may ask for the clause in
+    // parts (see `sacrifice_clause_leaf`).
+    let lead = clause_lead(
+        sacrifice.player,
+        ClauseActor::Player(sacrifice.player.clone()),
+        &player,
+        "sacrifice",
+        "sacrifices",
+    );
+    // The controller's own sacrifice reads in the imperative; a composer that
+    // asked for the clause in parts gets its verb in the form it asked for.
+    let imperative = || imperative_lead(sacrifice.player, "sacrifice", "sacrifices");
     if sacrifice.filter.source && sacrifice.count.unhinted() == &Value::Fixed(1) {
-        return format!("{player} {verb} it");
+        return format!("{lead} it");
     }
     if let Value::Count(count_filter) = sacrifice.count
         && count_filter == sacrifice.filter
@@ -6728,7 +6777,7 @@ pub(super) fn describe_sacrifice_effect(sacrifice: SacrificeView<'_>) -> String 
         base.zone = None;
         let noun = base.description();
         let noun = strip_leading_article(&noun);
-        let created_tokens = constraint.tag.as_str().starts_with("created_");
+        let created_tokens = constraint.tag.kind().is_result_of(crate::tag::TagRole::Created);
         let noun = if (noun.is_empty() || noun == "permanent" || noun == "permanents")
             && created_tokens
         {
@@ -6737,56 +6786,41 @@ pub(super) fn describe_sacrifice_effect(sacrifice: SacrificeView<'_>) -> String 
             "tokens".to_string()
         } else if noun.is_empty() || noun == "permanent" || noun == "permanents" {
             "permanents".to_string()
-        } else if noun.ends_with("tokens") || noun.ends_with("creatures") || noun.ends_with("permanents") {
-            noun.to_string()
         } else {
             pluralize_noun_phrase(noun)
         };
         if matches!(sacrifice.player, PlayerFilter::You) {
-            return format!("Sacrifice those {noun}");
+            return format!("{} those {noun}", imperative());
         }
-        return format!("{player} {verb} those {noun}");
+        return format!("{lead} those {noun}");
     }
     if let Value::Count(count_filter) = sacrifice.count
         && count_filter == sacrifice.filter
     {
-        let mut noun = sacrifice.filter.description();
-        if let Some(rest) = noun.strip_prefix("target player's ") {
-            noun = rest.to_string();
-        } else if let Some(rest) = noun.strip_prefix("that player's ") {
-            noun = rest.to_string();
-        } else if let Some(rest) = noun.strip_prefix("the active player's ") {
-            noun = rest.to_string();
-        }
-        if let Some(rest) = noun.strip_prefix("a ") {
-            noun = rest.to_string();
-        } else if let Some(rest) = noun.strip_prefix("an ") {
-            noun = rest.to_string();
-        }
+        let phrase = sacrifice.filter.describe();
+        let noun = phrase.text();
         let authored_each = sacrifice.filter.set_quantifier_surface()
             == Some(ironsmith_core::SetQuantifierSurface::Each);
         let subject = if authored_each {
-            noun.strip_prefix("another ")
-                .map(|rest| format!("other {rest}"))
-                .unwrap_or(noun)
+            // A quantifier supplies the determiner: "each other creature".
+            phrase.with_exclusion_word(ironsmith_core::filter_model::FilterExclusionWord::Other)
         } else if let Some(plural) = describe_plural_number_noun_phrase(&sacrifice.filter) {
             plural
         } else {
-            pluralize_noun_phrase(&noun)
+            pluralize_noun_phrase(noun)
         };
         if authored_each {
             if matches!(sacrifice.player, PlayerFilter::You) {
-                return format!("Sacrifice each {subject}");
+                return format!("{} each {subject}", imperative());
             }
-            return format!("{player} {verb} each {subject}");
+            return format!("{lead} each {subject}");
         }
         if matches!(sacrifice.player, PlayerFilter::You) {
-            return format!("Sacrifice all {subject}");
+            return format!("{} all {subject}", imperative());
         }
-        return format!("{player} {verb} all {subject}");
+        return format!("{lead} all {subject}");
     }
     if matches!(sacrifice.count, Value::Fixed(value) if *value == 1) {
-        let description = sacrifice.filter.description();
         // A sacrificed object is a permanent its sacrificer controls, so a
         // battlefield zone and that controller add nothing to "it" ("...
         // unless that player sacrifices it", Enchanter's Bane: the payment is
@@ -6804,13 +6838,13 @@ pub(super) fn describe_sacrifice_effect(sacrifice: SacrificeView<'_>) -> String 
         if matches!(sacrifice.player, PlayerFilter::You)
             && filter_is_exactly_one_tagged_object(&implicit_sacrifice_bounds_stripped)
         {
-            return "Sacrifice it".to_string();
+            return format!("{} it", imperative());
         }
         if sacrifice.filter.token && filter_is_tagged_it(sacrifice.filter) {
-            return format!("{player} {verb} that token");
+            return format!("{lead} that token");
         }
         if let Some(chosen) = describe_greatest_power_choice_filter(sacrifice.filter) {
-            return format!("{player} {verb} {}", with_indefinite_article(&chosen));
+            return format!("{lead} {}", with_indefinite_article(&chosen));
         }
         // A non-you sacrificer controlling the sacrificed object is implicit;
         // elide the controller and keep the "of their choice" surface.
@@ -6820,28 +6854,9 @@ pub(super) fn describe_sacrifice_effect(sacrifice: SacrificeView<'_>) -> String 
             let mut stripped = sacrifice.filter.clone();
             stripped.controller = None;
             return format!(
-                "{player} {verb} {} of their choice",
+                "{lead} {} of their choice",
                 with_indefinite_article(strip_leading_article(&stripped.description()))
             );
-        }
-        if matches!(
-            sacrifice.player,
-            PlayerFilter::Any | PlayerFilter::Opponent | PlayerFilter::IteratedPlayer
-        ) && let Some(rest) = description.strip_suffix(" that player controls")
-        {
-            return format!(
-                "{player} {verb} {} of their choice",
-                with_indefinite_article(rest)
-            );
-        }
-        if let Some(rest) = description.strip_prefix("target player's ") {
-            return format!("{player} {verb} {}", with_indefinite_article(rest));
-        }
-        if let Some(rest) = description.strip_prefix("that player's ") {
-            return format!("{player} {verb} {}", with_indefinite_article(rest));
-        }
-        if let Some(rest) = description.strip_prefix("the active player's ") {
-            return format!("{player} {verb} {}", with_indefinite_article(rest));
         }
         // "sacrifice another creature": you can only sacrifice a permanent
         // you control, so that controller is implicit.
@@ -6849,7 +6864,8 @@ pub(super) fn describe_sacrifice_effect(sacrifice: SacrificeView<'_>) -> String 
             && sacrifice.filter.controller == Some(PlayerFilter::You)
         {
             return format!(
-                "Sacrifice {}",
+                "{} {}",
+                imperative(),
                 with_indefinite_article(&implicit_sacrifice_bounds_stripped.description())
             );
         }
@@ -6857,29 +6873,24 @@ pub(super) fn describe_sacrifice_effect(sacrifice: SacrificeView<'_>) -> String 
     if let Value::Fixed(value) = sacrifice.count
         && *value > 1
     {
-        let mut noun = sacrifice.filter.description();
-        if let Some(rest) = noun.strip_prefix("target player's ") {
-            noun = rest.to_string();
-        } else if let Some(rest) = noun.strip_prefix("that player's ") {
-            noun = rest.to_string();
-        } else if let Some(rest) = noun.strip_prefix("the active player's ") {
-            noun = rest.to_string();
-        }
-        if let Some(rest) = noun.strip_prefix("a ") {
-            noun = rest.to_string();
-        } else if let Some(rest) = noun.strip_prefix("an ") {
-            noun = rest.to_string();
-        }
+        let noun = sacrifice.filter.description();
         let count_text = number_word(*value).unwrap_or_else(|| value.to_string());
         return format!(
-            "{player} {verb} {count_text} {}",
+            "{lead} {count_text} {}",
             pluralize_noun_phrase(&noun)
         );
     }
+    // One object whose description carries its own article ("a creature
+    // named Feral Shadow") takes no second one.
+    if sacrifice.count.unhinted() == &Value::Fixed(1) {
+        let description = sacrifice.filter.describe();
+        if description.indefinite_article().is_some() {
+            return format!("{lead} {}", description.text());
+        }
+    }
     format!(
-        "{} {} {} {}",
-        player,
-        verb,
+        "{} {} {}",
+        lead,
         describe_object_count(sacrifice.count),
         sacrifice.filter.description()
     )
@@ -6915,18 +6926,10 @@ pub(crate) fn describe_choose_then_destroy(
         && choose_primary_zone(choose) == Some(Zone::Battlefield)
     {
         "a creature they control".to_string()
-    } else if let Some(rest) = description.strip_prefix("target player's ") {
-        format!("a {} they control", rest)
-    } else if let Some(rest) = description.strip_prefix("that player's ") {
-        format!("a {} they control", rest)
     } else {
         with_indefinite_article(&description)
     };
-    let destroyed = if chosen.contains("creature") {
-        "that creature"
-    } else {
-        "it"
-    };
+    let destroyed = "it";
     Some(format!(
         "{} {choose_verb} {chosen}. Destroy {destroyed}",
         capitalize_first(&chooser)
@@ -7164,9 +7167,7 @@ pub(crate) fn describe_chosen_added_combat_restriction(
     }) && filter.tagged_constraints.iter().any(|constraint| {
         let tag = constraint.tag.as_str();
         matches!(tag, "__it__" | "it")
-            || tag.starts_with("targeted_")
-            || tag.starts_with("untapped_")
-            || tag.starts_with("counters_")
+            || constraint.tag.kind().is_result_of(crate::tag::TagRole::Counters)
     });
     if !references_chosen_tag {
         return None;
@@ -7300,7 +7301,7 @@ pub(crate) fn describe_for_each_chosen_put_counters_then_gain_keywords(
         || !matches!(
             apply.target_spec.as_ref(),
             Some(ChooseSpec::Tagged(found))
-                if found == tag || found.as_str().starts_with("counters_")
+                if found == tag
         )
     {
         return None;
@@ -7752,15 +7753,15 @@ pub(crate) fn tap_uses_chosen_tag(spec: &ChooseSpec, tag: &str) -> bool {
 pub(crate) fn describe_choose_then_tap_cost(
     choose: &crate::effects::ChooseObjectsEffect,
     tap: &crate::effects::TapEffect,
-) -> Option<String> {
-    describe_choose_then_tap_state_cost(choose, &tap.target, "Tap")
+) -> Option<CostPart> {
+    describe_choose_then_tap_state_cost(choose, &tap.target, CostVerb::Tap)
 }
 
 fn describe_choose_then_tap_state_cost(
     choose: &crate::effects::ChooseObjectsEffect,
     spec: &ChooseSpec,
-    verb: &str,
-) -> Option<String> {
+    verb: CostVerb,
+) -> Option<CostPart> {
     if choose_primary_zone(choose) != Some(Zone::Battlefield) || choose.is_search {
         return None;
     }
@@ -7768,9 +7769,9 @@ fn describe_choose_then_tap_state_cost(
         return None;
     }
     if choose.count.dynamic_x {
-        return Some(format!(
-            "{verb} X {}",
-            pluralize_noun_phrase(&choose.filter.description())
+        return Some(CostPart::action(
+            verb,
+            format!("X {}", pluralize_noun_phrase(&choose.filter.description())),
         ));
     }
     if choose.count.is_single() {
@@ -7786,20 +7787,20 @@ fn describe_choose_then_tap_state_cost(
             filter.tapped = false;
             filter.controller = None;
             let description = filter.description();
-            if description.starts_with("enchanted ") || description.starts_with("equipped ") {
-                return Some(format!("{verb} {description}"));
+            if description.starts_with("enchanted ") {
+                return Some(CostPart::action(verb, description));
             }
         }
-        return Some(format!(
-            "{verb} {}",
-            with_indefinite_article(&choose.filter.description())
+        return Some(CostPart::action(
+            verb,
+            with_indefinite_article(&choose.filter.description()),
         ));
     }
     let exact = choose.count.max.filter(|max| *max == choose.count.min)?;
     let count_text = number_word(exact as i32).unwrap_or_else(|| exact.to_string());
-    Some(format!(
-        "{verb} {count_text} {}",
-        pluralize_noun_phrase(&choose.filter.description())
+    Some(CostPart::action(
+        verb,
+        format!("{count_text} {}", pluralize_noun_phrase(&choose.filter.description())),
     ))
 }
 
@@ -7851,8 +7852,6 @@ pub(crate) fn describe_milled_graveyard_count_filter(filter: &ObjectFilter) -> O
     let noun = strip_indefinite_article(&description).trim();
     let card = if noun == "permanent" {
         "card".to_string()
-    } else if noun.ends_with(" card") {
-        noun.to_string()
     } else {
         format!("{noun} card")
     };
@@ -7866,6 +7865,35 @@ pub(crate) fn describe_milled_graveyard_count_filter(filter: &ObjectFilter) -> O
         None => "a graveyard",
     };
     Some(format!("{card} put into {graveyard} this way"))
+}
+
+/// "each creature", "each other creature", "each nonblack creature"
+/// (Carnifex Demon, Midnight Banshee): creatures are on the battlefield, so
+/// a counter placed on each of them leaves the zone unsaid. Returns the
+/// filter without its zone when it is such a set.
+pub(crate) fn unzoned_each_creature_filter(filter: &ObjectFilter) -> Option<ObjectFilter> {
+    if !ironsmith_core::semantic_audit::semantic_audit_active()
+        || filter.zone != Some(Zone::Battlefield)
+    {
+        return None;
+    }
+    let mut bare = filter.clone();
+    bare.zone = None;
+    bare.union_surface = Default::default();
+    // A "<verbed> this way" tag adds no words to the set's description.
+    bare.tagged_constraints.clear();
+    let qualifiers = usize::from(std::mem::take(&mut bare.other))
+        + usize::from(std::mem::take(&mut bare.nontoken))
+        + usize::from(std::mem::take(&mut bare.excluded_colors) != Default::default())
+        + std::mem::take(&mut bare.excluded_card_types).len()
+        + std::mem::take(&mut bare.excluded_subtypes).len();
+    let mut creature = ObjectFilter::default();
+    creature.card_types = vec![CardType::Creature];
+    (qualifiers <= 1 && bare == creature).then(|| {
+        let mut unzoned = filter.clone();
+        unzoned.zone = None;
+        unzoned
+    })
 }
 
 pub(crate) fn describe_for_each_filter(filter: &ObjectFilter) -> String {
@@ -7941,10 +7969,13 @@ pub(crate) fn describe_for_each_filter(filter: &ObjectFilter) -> String {
         && describe_tagged_this_way_action(filter)
             .is_some_and(|action| matches!(action, "revealed" | "discarded" | "drawn" | "milled"))
     {
-        base_filter.description_with_default_noun("card")
+        base_filter.describe_with_default_noun("card")
     } else {
-        base_filter.description()
+        base_filter.describe()
     };
+    // The count or iteration quantifies the phrase: "each other creature".
+    let description = description
+        .with_exclusion_word(ironsmith_core::filter_model::FilterExclusionWord::Other);
     let mut base = strip_indefinite_article(&description).to_string();
     if let Some(name) = explicit_name {
         base = if let Some((noun, zone)) = base.split_once(" in ") {
@@ -7956,80 +7987,17 @@ pub(crate) fn describe_for_each_filter(filter: &ObjectFilter) -> String {
     let has_sacrificed_tag = filter.tagged_constraints.iter().any(|constraint| {
         constraint.relation == crate::filter::TaggedOpbjectRelation::IsTaggedObject
             && matches!(
-                tag_action_from_name(constraint.tag.as_str()),
+                tag_action_from_name(&constraint.tag),
                 Some("sacrificed")
             )
     });
-    let has_sacrifice_cost_tag = filter.tagged_constraints.iter().any(|constraint| {
-        constraint.relation == crate::filter::TaggedOpbjectRelation::IsTaggedObject
-            && constraint.tag.as_str().starts_with("sacrifice_cost_")
-    });
-    if let Some(rest) = base.strip_prefix("another ") {
-        base = format!("other {rest}");
-    }
-    // A restrictive qualifier needs the noun it restricts: "permanents you
-    // control with oil counters on them" cannot shed its head and still read
-    // as English ("with oil counters you control on them").
-    if let Some(rest) = base.strip_prefix("permanent ")
-        && !rest.starts_with("with ")
-        && !rest.starts_with("without ")
-        && !rest.starts_with("that ")
-        && !rest.starts_with("that's ")
-        // "permanents named Food Fight you control": a name qualifier
-        // needs its noun head (Food Fight).
-        && !rest.starts_with("named ")
-        && !rest.starts_with("not named ")
-        // A coordinated head ("permanent and each suspended card") is not a
-        // qualifier on the noun; stripping it leaves "each or ...".
-        && !rest.starts_with("or ")
-        && !rest.starts_with("and ")
-        && matches!(filter.zone, None | Some(Zone::Battlefield))
-        && !filter.chosen_creature_type
-        && !filter.chosen_card_type
-        && !filter.has_all_permanent_card_types()
-    {
-        if filter.controller.is_some() {
-            base = rest.to_string();
-        } else {
-            base = format!("{rest} on the battlefield");
-        }
-    }
     if let Some(action) = describe_tagged_this_way_action(filter) {
-        if action == "exiled" {
-            if let Some(head) = base.strip_suffix(" in exile") {
-                base = head.trim().to_string();
-            } else if let Some((head, tail)) = base.split_once(" in exile ") {
-                base = format!("{} {}", head.trim(), tail.trim());
-            }
-        } else if action == "revealed" {
-            if let Some(head) = base.strip_suffix(" permanent") {
-                base = format!("{} card", head.trim());
-            } else if let Some(head) = base.strip_suffix(" permanents") {
-                base = format!("{} cards", head.trim());
-            }
-        }
         base = format!("{base} {action} this way");
     }
-    if has_sacrificed_tag
-        && !has_sacrifice_cost_tag
-        && !base.to_ascii_lowercase().starts_with("the sacrificed ")
-    {
-        base = format!("the sacrificed {}", base.trim_start_matches("the ").trim());
+    if has_sacrificed_tag {
+        base = format!("the sacrificed {}", base.trim());
     }
 
-    // "non-Wall creature the active player has controlled continuously since
-    // the beginning of the turn" (Arcum's Whistle): the continuous-control
-    // history replaces the plain controller scope.
-    if filter.controller == Some(PlayerFilter::Active)
-        && let Some(base_with_history) = base.contains(
-            " that its controller has controlled continuously since the beginning of the turn",
-        )
-        .then(|| {
-            base.to_string()
-        })
-    {
-        return base_with_history;
-    }
     if let Some(controller) = &filter.controller {
         let controller_suffix = match controller {
             PlayerFilter::You => "you control".to_string(),
@@ -8227,7 +8195,17 @@ mod choice_slot_regression_tests {
 }
 
 /// Gerund payment phrase for an explicit CR 118.9 substitution.
-pub(super) fn describe_casting_price_payment(cost: &crate::cost::TotalCost) -> String {
+/// How a casting price is paid, apart from what is paid.
+enum CastingPriceAction {
+    /// Mana, life or any other payment ("paying {2}").
+    Pay,
+    /// An action that is the price ("discarding a card").
+    Act { gerund: &'static str },
+}
+
+/// A casting price as the action that pays it and what that action is paid
+/// with or performed on.
+fn casting_price_payment_parts(cost: &crate::cost::TotalCost) -> (CastingPriceAction, String) {
     if let Some([component]) = cost.as_all() {
         if let Some(effect) = component.effect_ref() {
             let amount = effect
@@ -8239,21 +8217,34 @@ pub(super) fn describe_casting_price_payment(cost: &crate::cost::TotalCost) -> S
                         .map(|life| &life.amount)
                 });
             if amount.is_some_and(|amount| matches!(amount.unhinted(), Value::ManaValueOf(spec) if matches!(spec.as_ref(), ChooseSpec::Source))) {
-                return "paying life equal to the spell's mana value".into();
+                return (CastingPriceAction::Pay, "life equal to the spell's mana value".into());
             }
         }
     }
-    let payment = describe_total_cost_payment(cost);
-    for (verb, gerund) in [
-        ("Discard ", "discarding "),
-        ("Sacrifice ", "sacrificing "),
-        ("Exile ", "exiling "),
-    ] {
-        if let Some(tail) = payment.strip_prefix(verb) {
-            return format!("{gerund}{tail}");
-        }
+    let payment = describe_total_cost_payment_reading(cost);
+    if let Some((verb @ (CostVerb::Discard | CostVerb::Sacrifice | CostVerb::Exile), object)) =
+        payment.action
+    {
+        return (CastingPriceAction::Act { gerund: verb.gerund() }, object);
     }
-    format!("paying {}", lowercase_first(&payment))
+    (CastingPriceAction::Pay, lowercase_first(&payment.text))
+}
+
+/// "paying {2}" / "discarding a card": a casting price after "by".
+pub(super) fn describe_casting_price_payment(cost: &crate::cost::TotalCost) -> String {
+    match casting_price_payment_parts(cost) {
+        (CastingPriceAction::Pay, paid) => format!("paying {paid}"),
+        (CastingPriceAction::Act { gerund }, object) => format!("{gerund} {object}"),
+    }
+}
+
+/// "pay {2}" / "discarding a card": a casting price as the instruction a
+/// spell cast this way follows.
+pub(super) fn describe_casting_price_instruction(cost: &crate::cost::TotalCost) -> String {
+    match casting_price_payment_parts(cost) {
+        (CastingPriceAction::Pay, paid) => format!("pay {paid}"),
+        (CastingPriceAction::Act { gerund }, object) => format!("{gerund} {object}"),
+    }
 }
 
 /// "a creature of their choice that they controlled since the beginning of

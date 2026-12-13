@@ -88,7 +88,7 @@ fn a_killer_among_us_entry_creates_all_tokens_then_keeps_each_type_choice_privat
             &mut queue,
             &mut ChooseSubtype(chosen),
         )
-        .unwrap();
+        .unwrap().expect_complete();
         assert_eq!(game.secret_chosen_subtype(source, alice), Some(chosen));
         assert_eq!(game.secret_chosen_subtype(source, bob), None);
         assert_eq!(game.chosen_subtype(source), None);
@@ -141,7 +141,7 @@ fn source_with_choice(
         &mut queue,
         &mut ChooseSubtype(Subtype::Human),
     )
-    .unwrap();
+    .unwrap().expect_complete();
     source
 }
 

@@ -9,6 +9,19 @@ use crate::zone::Zone;
 pub use ironsmith_core::BecomePlottedEffect;
 pub use ironsmith_core::BecomeForetoldEffect;
 
+crate::effect_defaults!(BecomePlottedEffect => BecomePlottedEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for BecomePlottedEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        Some(&self.target)
+    }
+    fn target_description(&self) -> &'static str {
+        "card to become plotted"
+    }
+}
+
 impl EffectExecutor for BecomePlottedEffect {
     fn execute(
         &self,
@@ -57,11 +70,18 @@ impl EffectExecutor for BecomePlottedEffect {
         }
         Ok(EffectOutcome::count(count).with_events(events))
     }
+}
+
+crate::effect_defaults!(BecomeForetoldEffect => BecomeForetoldEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for BecomeForetoldEffect {
     fn get_target_spec(&self) -> Option<&ChooseSpec> {
         Some(&self.target)
     }
     fn target_description(&self) -> &'static str {
-        "card to become plotted"
+        "card to become foretold"
     }
 }
 
@@ -121,11 +141,5 @@ impl EffectExecutor for BecomeForetoldEffect {
             }
         }
         Ok(EffectOutcome::count(count))
-    }
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.target)
-    }
-    fn target_description(&self) -> &'static str {
-        "card to become foretold"
     }
 }

@@ -269,108 +269,20 @@ impl TriggerMatcher for DealsCombatDamageToPlayerTrigger {
         Some(SimultaneousTriggerKey::DamageBatch)
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        // The sentences without a reading are passive "Whenever" forms.
+        Some(self.clause_reading().map_or(crate::triggers::TriggerLead::Whenever, |reading| reading.lead))
+    }
+
     fn display(&self) -> String {
-        if self.recipient_passive && self.filter != ObjectFilter::default() {
-            let recipient = match &self.player {
-                PlayerFilter::Opponent => "your opponents".to_string(),
-                PlayerFilter::Any => "players".to_string(),
-                other => other.description(),
-            };
-            let source = self.filter.description();
-            let article = if source.starts_with(['a', 'e', 'i', 'o', 'u', 'A', 'E', 'I', 'O', 'U']) {
-                "an"
-            } else {
-                "a"
-            };
-            return format!(
-                "Whenever {recipient} are dealt combat damage{}, if any of that damage was dealt by {article} {source}",
-                if self.during_your_turn { " during your turn" } else { "" }
-            );
+        match self.display_parts() {
+            Ok(reading) => reading.text(),
+            Err(passive) => passive,
         }
-        if self.recipient_passive {
-            let recipient = match &self.player {
-                PlayerFilter::Opponent => "of your opponents",
-                PlayerFilter::Any => "players",
-                _ => return format!("Whenever one or more {} are dealt combat damage{}",
-                    self.player.description(),
-                    if self.during_your_turn { " during your turn" } else { "" }),
-            };
-            return format!("Whenever one or more {recipient} are dealt combat damage{}",
-                if self.during_your_turn { " during your turn" } else { "" });
-        }
-        if !self.one_or_more && self.filter == ObjectFilter::default() {
-            let player = self.player.description();
-            if player == "you" {
-                return "Whenever you're dealt combat damage".to_string();
-            }
-            return format!("Whenever {player} is dealt combat damage");
-        }
-        // Combat damage already implies a creature; oracle says "a Vehicle
-        // you control deals combat damage", not "a Vehicle creature ...".
-        let surface_filter = if self.filter.card_types == [crate::types::CardType::Creature]
-            && !self.filter.subtypes.is_empty()
-            && self.filter.all_card_types.is_empty()
-        {
-            let mut stripped = self.filter.clone();
-            stripped.card_types.clear();
-            stripped
-        } else {
-            self.filter.clone()
-        };
-        if self.one_or_more {
-            // The plural form keeps the authored noun: "one or more Ninja or
-            // Rogue creatures you control".
-            let mut subject = crate::static_abilities::pluralized_subject_text(&self.filter);
-            if self.filter.controller == Some(PlayerFilter::Opponent) {
-                subject = if self.per_source_controller {
-                    subject.replace("your opponents control", "an opponent controls")
-                } else {
-                    subject.replace("an opponent controls", "your opponents control")
-                };
-            }
-            let subject = subject.strip_prefix("All ").unwrap_or(&subject);
-            let mut player = match (&self.player, self.each_damaged_player) {
-                (PlayerFilter::Opponent, false) => "one or more of your opponents".to_string(),
-                (PlayerFilter::Any, false) => "one or more players".to_string(),
-                (PlayerFilter::Opponent, true) => "an opponent".to_string(),
-                _ => self.player.description(),
-            };
-            if let Some(object) = self.object_recipient.as_ref() {
-                let object = object.description();
-                let object = object.strip_prefix("a ").or_else(|| object.strip_prefix("an ")).unwrap_or(&object);
-                player = format!("{player} or {object}");
-            }
-            return format!("Whenever one or more {subject} deal combat damage to {player}{}",
-                if self.during_your_turn { " during your turn" } else { "" });
-        }
-        let player = if matches!(self.player, PlayerFilter::Opponent) {
-            "one of your opponents".to_string()
-        } else if matches!(
-            self.player,
-            PlayerFilter::OwnerOf(crate::filter::ObjectRef::FilterCandidate)
-        ) {
-            "its owner".to_string()
-        } else if matches!(
-            self.player,
-            PlayerFilter::ControllerOf(crate::filter::ObjectRef::FilterCandidate)
-        ) {
-            "its controller".to_string()
-        } else {
-            self.player.description()
-        };
-        // "equipped creature" / "enchanted creature" names the one object
-        // the source is attached to (CR 301.5c, 303.4e): no article.
-        let names_attached_object = surface_filter.tagged_constraints.iter().any(|constraint| {
-            constraint.relation == crate::filter::TaggedOpbjectRelation::IsTaggedObject
-                && matches!(constraint.tag.as_str(), "equipped" | "enchanted")
-        });
-        let subject = if names_attached_object {
-            surface_filter.description()
-        } else {
-            with_indefinite_article(surface_filter.description())
-        };
-        format!("Whenever {} deals combat damage to {}{}", subject, player,
-            if self.during_your_turn { " during your turn" } else { "" })
+    }
+
+    fn clause_reading(&self) -> Option<crate::triggers::TriggerClauseReading> {
+        self.display_parts().ok()
     }
 
     fn event_value_amount(&self, event: &TriggerEvent, ctx: &TriggerContext) -> Option<i32> {
@@ -441,6 +353,136 @@ fn with_indefinite_article(subject: String) -> String {
         "a"
     };
     format!("{article} {trimmed}")
+}
+
+impl DealsCombatDamageToPlayerTrigger {
+    /// The active "<source> deal(s) combat damage to <player>" sentence in
+    /// typed parts; `Err` carries a passive ("... is dealt combat damage")
+    /// sentence.
+    fn display_parts(&self) -> Result<crate::triggers::TriggerClauseReading, String> {
+        if self.recipient_passive && self.filter != ObjectFilter::default() {
+            let recipient = match &self.player {
+                PlayerFilter::Opponent => "your opponents".to_string(),
+                PlayerFilter::Any => "players".to_string(),
+                other => other.description(),
+            };
+            let source = self.filter.description();
+            let article = if source.starts_with(['a', 'e', 'i', 'o', 'u', 'A', 'E', 'I', 'O', 'U']) {
+                "an"
+            } else {
+                "a"
+            };
+            return Err(format!(
+                "Whenever {recipient} are dealt combat damage{}, if any of that damage was dealt by {article} {source}",
+                if self.during_your_turn { " during your turn" } else { "" }
+            ));
+        }
+        if self.recipient_passive {
+            let recipient = match &self.player {
+                PlayerFilter::Opponent => "of your opponents",
+                PlayerFilter::Any => "players",
+                _ => return Err(format!("Whenever one or more {} are dealt combat damage{}",
+                    self.player.description(),
+                    if self.during_your_turn { " during your turn" } else { "" })),
+            };
+            return Err(format!("Whenever one or more {recipient} are dealt combat damage{}",
+                if self.during_your_turn { " during your turn" } else { "" }));
+        }
+        if !self.one_or_more && self.filter == ObjectFilter::default() {
+            let player = self.player.description();
+            if player == "you" {
+                return Err("Whenever you're dealt combat damage".to_string());
+            }
+            return Err(format!("Whenever {player} is dealt combat damage"));
+        }
+        // Combat damage already implies a creature; oracle says "a Vehicle
+        // you control deals combat damage", not "a Vehicle creature ...".
+        let surface_filter = if self.filter.card_types == [crate::types::CardType::Creature]
+            && !self.filter.subtypes.is_empty()
+            && self.filter.all_card_types.is_empty()
+        {
+            let mut stripped = self.filter.clone();
+            stripped.card_types.clear();
+            stripped
+        } else {
+            self.filter.clone()
+        };
+        if self.one_or_more {
+            // The plural form keeps the authored noun: "one or more Ninja or
+            // Rogue creatures you control".
+            let mut subject = crate::static_abilities::pluralized_subject_text(&self.filter);
+            if self.filter.controller == Some(PlayerFilter::Opponent) {
+                subject = if self.per_source_controller {
+                    subject.replace("your opponents control", "an opponent controls")
+                } else {
+                    subject.replace("an opponent controls", "your opponents control")
+                };
+            }
+            let subject = subject.strip_prefix("All ").unwrap_or(&subject);
+            let mut player = match (&self.player, self.each_damaged_player) {
+                (PlayerFilter::Opponent, false) => "one or more of your opponents".to_string(),
+                (PlayerFilter::Any, false) => "one or more players".to_string(),
+                (PlayerFilter::Opponent, true) => "an opponent".to_string(),
+                _ => self.player.description(),
+            };
+            if let Some(object) = self.object_recipient.as_ref() {
+                let object = object.description();
+                let object = object.strip_prefix("a ").or_else(|| object.strip_prefix("an ")).unwrap_or(&object);
+                player = format!("{player} or {object}");
+            }
+            return Ok(crate::triggers::TriggerClauseReading::whenever(
+                crate::triggers::TriggerEventKind::DealsCombatDamage,
+                format!("one or more {subject}"),
+                "deal combat damage to",
+            )
+            .with_plural_subject()
+            .with_object(player)
+            .with_qualifier(
+                crate::triggers::TriggerQualifierKind::DuringTurn,
+                if self.during_your_turn { "during your turn" } else { "" },
+            ));
+        }
+        // "a player": the one recipient whose article a following recipient
+        // shares ("a player or planeswalker").
+        let any_player = matches!(self.player, PlayerFilter::Any);
+        let player = if matches!(self.player, PlayerFilter::Opponent) {
+            "one of your opponents".to_string()
+        } else if matches!(
+            self.player,
+            PlayerFilter::OwnerOf(crate::filter::ObjectRef::FilterCandidate)
+        ) {
+            "its owner".to_string()
+        } else if matches!(
+            self.player,
+            PlayerFilter::ControllerOf(crate::filter::ObjectRef::FilterCandidate)
+        ) {
+            "its controller".to_string()
+        } else {
+            self.player.description()
+        };
+        // "equipped creature" / "enchanted creature" names the one object
+        // the source is attached to (CR 301.5c, 303.4e): no article.
+        let names_attached_object = surface_filter.tagged_constraints.iter().any(|constraint| {
+            constraint.relation == crate::filter::TaggedOpbjectRelation::IsTaggedObject
+                && matches!(constraint.tag.as_str(), "equipped" | "enchanted")
+        });
+        let subject = if names_attached_object {
+            surface_filter.description()
+        } else {
+            with_indefinite_article(surface_filter.description())
+        };
+        let player = if any_player {
+            crate::triggers::TriggerNounPhrase::with_article("a", "player")
+        } else {
+            crate::triggers::TriggerNounPhrase::bare(player)
+        };
+        Ok(crate::triggers::TriggerClauseReading::whenever(crate::triggers::TriggerEventKind::DealsCombatDamage, subject, "deals combat damage to")
+            .with_object_phrase(player)
+            .with_qualifier(
+                crate::triggers::TriggerQualifierKind::DuringTurn,
+                if self.during_your_turn { "during your turn" } else { "" },
+            ))
+    }
 }
 
 #[cfg(test)]

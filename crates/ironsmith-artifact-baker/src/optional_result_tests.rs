@@ -74,7 +74,7 @@ impl DecisionMaker for Choices {
     }
 }
 fn resolve(game: &mut GameState, choices: &mut Choices) {
-    engine::game_loop::resolve_stack_entry_with(game, choices).unwrap();
+    engine::game_loop::resolve_stack_entry_with(game, choices).unwrap().expect_complete();
     engine::game_loop::put_triggers_on_stack_with_dm(
         game, &mut engine::triggers::TriggerQueue::new(), choices,
     ).unwrap();
@@ -468,7 +468,7 @@ fn balin_counts_discarded_cards_for_draws_and_damage_even_when_dredged() {
             replacement_prompts: 0,
         };
         game.push_to_stack(StackEntry::ability(source, alice, ability.effects.clone()));
-        engine::game_loop::resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+        engine::game_loop::resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
         let player = game.player(alice).unwrap();
         assert_eq!(player.hand.len(), 2, "discard={discard}, dredge={dredge}");
         assert_eq!(

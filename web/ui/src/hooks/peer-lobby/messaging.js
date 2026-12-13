@@ -27,6 +27,7 @@ import {
   PROTOCOL_RESPONSE_TIMEOUT_MS,
   PROTOCOL_VERSION,
   actionTimerSnapshotFromMatchClock,
+  assertRelayMatchFormat,
   assertResyncActionsExtendLocalTranscript,
   buildRematchStateFromPayload,
   buildSignedMatchGenesis,
@@ -38,6 +39,7 @@ import {
   createMatchSeed,
   createOfflinePeerId,
   deckSlotOpeningsForManifest,
+  deckStateForLobbyBroadcast,
   decklistHashForCards,
   emitSyncFailureNotice,
   enqueueAsync,
@@ -61,6 +63,7 @@ import {
   openDecklistPlayerFields,
   parseDeckSubmission,
   playerCryptoSeatBindingReady,
+  privateLobbyDeckError,
   playerMatchesPresentedAuditIdentity,
   publicDeckManifest,
   randomAuditHex,
@@ -404,12 +407,7 @@ export function usePeerLobbyMessaging(base, servicesRef) {
         verified: isVerifiedMultiplayerSecurityMode(matchPayloadSecurityMode(matchPayload)),
       });
 
-      // Verified matches carry decks as each seat's opened list, not as
-      // top-level decks: check what the live match start checks.
-      if (isRelayId(matchPayload.lobbyId)) assertFormatMatch({ ...matchPayload,
-        decks: validationDecksForMatchPayload(matchPayload),
-        sideboards: validationSideboardsForMatchPayload(matchPayload),
-        commanders: validationCommandersForMatchPayload(matchPayload) });
+      if (isRelayId(matchPayload.lobbyId)) assertRelayMatchFormat(matchPayload);
       const currentGame = gameRef.current;
       if (!currentGame || typeof currentGame.startMatch !== "function") {
         throw new Error("Game engine cannot replay a resync transcript");
@@ -1047,11 +1045,11 @@ export function usePeerLobbyMessaging(base, servicesRef) {
 
   const broadcastLobbyState = useCallback(() => {
     let session = multiplayerRef.current;
-    // The legality catalog can finish loading after a deck arrived, so the
-    // host re-checks every seat before telling the table.
+    // The format catalog may finish loading after the open lists arrive.
     if (session.role === 'host' && (isLegalityFormat(session.format) || session.communityFormat) && !session.matchStarted) {
-      session = updateMultiplayer(prev => ({ ...prev, players: prev.players.map(p =>
-        withDeckState(p, prev.format, p.deck, p.commanders, p.sideboard, { allowUnreleased: prev.allowUnreleased, communityFormat: prev.communityFormat })) }));
+      session = updateMultiplayer(prev => ({
+        ...prev, players: prev.players.map(player => deckStateForLobbyBroadcast(prev, player)),
+      }));
     }
     if (session.role !== "host") return;
     broadcastToClients({
@@ -1274,7 +1272,7 @@ export function usePeerLobbyMessaging(base, servicesRef) {
       return;
     }
     players = await waitForCryptoSeatBindingsFromSession(multiplayerRef);
-    const unboundCryptoPlayer = players.find((player) => !playerCryptoSeatBindingReady(player));
+    const unboundCryptoPlayer = players.find((player) => !playerCryptoSeatBindingReady(player, session.localPeerId));
     if (unboundCryptoPlayer) {
       setStatus(
         `${unboundCryptoPlayer.name || "A player"} is still binding deck commitments to their seat`,
@@ -1529,8 +1527,8 @@ export function usePeerLobbyMessaging(base, servicesRef) {
       );
       return;
     }
-    players = await waitForCryptoSeatBindingsFromSession({ current: { players } });
-    const unboundCryptoPlayer = players.find((player) => !playerCryptoSeatBindingReady(player));
+    players = await waitForCryptoSeatBindingsFromSession({ current: { players, localPeerId: session.localPeerId } });
+    const unboundCryptoPlayer = players.find((player) => !playerCryptoSeatBindingReady(player, session.localPeerId));
     if (unboundCryptoPlayer) {
       setStatus(
         `${unboundCryptoPlayer.name || "A player"} is still binding deck commitments to their seat`,
@@ -1894,6 +1892,11 @@ export function usePeerLobbyMessaging(base, servicesRef) {
       parseDeckSubmission(session.format, deckText, commanderText),
       { communityFormat: session.communityFormat, game: gameRef.current, onSubstitute: reportCardSubstitutions },
     );
+    const deckError = await privateLobbyDeckError(gameRef.current, session.format, sessionSecurityMode(session), submission);
+    if (deckError) {
+      setStatus(deckError, true);
+      return;
+    }
     const formatStatus = lobbyDeckLegality(session.format, submission.deck, submission.commanders,
       submission.sideboard, { allowUnreleased: session.allowUnreleased, communityFormat: session.communityFormat });
     const noteIssues = await submissionColorNoteIssues(gameRef.current, submission);
@@ -2125,6 +2128,7 @@ export function usePeerLobbyMessaging(base, servicesRef) {
 	      session.localDeckText,
 	      session.localCommanderText
 	    ), { communityFormat: session.communityFormat, game: gameRef.current, onSubstitute: reportCardSubstitutions });
+    const deckError = await privateLobbyDeckError(gameRef.current, session.format, sessionSecurityMode(session), deckSubmission);
         const latest = multiplayerRef.current;
         if (latest.hostPeerId !== session.hostPeerId || latest.matchStarted || latest.mode === 'starting'
           || latest.localDeckText !== session.localDeckText || latest.localCommanderText !== session.localCommanderText) return;
@@ -2132,9 +2136,9 @@ export function usePeerLobbyMessaging(base, servicesRef) {
           // A lobby_state acknowledges these open decklists. Re-sending the same
           // submission would make the host broadcast another lobby_state forever.
           const accepted = session.players.find(p => p.peerId === session.localPeerId);
-          if (isRelayId(session.lobbyId) && accepted && accepted.name === session.localName
-            && JSON.stringify([accepted.deck, accepted.commanders, accepted.sideboard])
-              === JSON.stringify([deckSubmission.deck, deckSubmission.commanders, deckSubmission.sideboard])) return;
+          if (accepted && accepted.name === session.localName
+            && JSON.stringify([accepted.deck, accepted.commanders, accepted.sideboard, accepted.stickers || []])
+              === JSON.stringify([deckSubmission.deck, deckSubmission.commanders, deckSubmission.sideboard, deckSubmission.stickers])) return;
 	      updateMultiplayer((prev) => ({
 	        ...prev,
 	        localDeckCount: deckSubmission.deckCount,
@@ -2182,7 +2186,11 @@ export function usePeerLobbyMessaging(base, servicesRef) {
 	      });
 	      return;
 	    }
-	    const matchId = session.lobbyId || session.hostPeerId || "pending";
+	    if (deckError) {
+      deckSubmission.ready = false;
+      setStatus(deckError, true);
+    }
+    const matchId = session.lobbyId || session.hostPeerId || "pending";
     const expectedDecklistHash = await decklistHashForCards({
       matchId,
       owner: localPlayerIndex,
@@ -4523,17 +4531,19 @@ export function usePeerLobbyMessaging(base, servicesRef) {
         parseDeckSubmission(normalizedFormat, deckText, commanderText),
         { communityFormat, game: gameRef.current, onSubstitute: reportCardSubstitutions },
       );
+      if (!resume) {
+        const deckError = await privateLobbyDeckError(gameRef.current, normalizedFormat, normalizedSecurityMode, deckSubmission);
+        if (deckError) {
+          setStatus(deckError, true);
+          return;
+        }
+      }
       if (resume) {
         updateMultiplayer({ ...resume.session, submittingAction: false, mode: "hosting",
           players: resume.session.players.map(player => ({ ...player, connected: player.peerId === resume.session.localPeerId })) });
         if (resume.match) {
           try {
-            // Verified matches keep decks out of the match payload: check the
-            // same opened lists the live match start checks.
-            if (isRelayId(resume.session.lobbyId)) assertFormatMatch({ ...resume.match,
-              decks: validationDecksForMatchPayload(resume.match),
-              sideboards: validationSideboardsForMatchPayload(resume.match),
-              commanders: validationCommandersForMatchPayload(resume.match) });
+            if (isRelayId(resume.session.lobbyId)) assertRelayMatchFormat(resume.match);
             // Start continuity from the persisted transcript rather than an old in-memory game.
             actionHistoryRef.current = [];
             updateMultiplayer(prev => ({ ...prev, lastAppliedSequence: 0, matchStarted: false }));
@@ -5015,11 +5025,6 @@ export function usePeerLobbyMessaging(base, servicesRef) {
             return;
           }
 
-          const currentDeck = parseDeckSubmission(
-            session.format,
-            session.localDeckText,
-            session.localCommanderText
-          );
           const requestedPlayerIndex = resolveReconnectPlayerIndex(session, targetLobby);
           const tournament = session.tournament;
           const joinRequest = {
@@ -5032,17 +5037,11 @@ export function usePeerLobbyMessaging(base, servicesRef) {
               witnessCertificate: (await servicesRef.current.localTournamentCertificate(tournament.tournamentId)).certificate,
             } : {}),
             securityMode: sessionSecurityMode(session),
-            deck: currentDeck.deck,
-            sideboard: currentDeck.sideboard,
-            stickers: currentDeck.stickers,
-            deckSlotOpenings: [],
-            deckAuditManifest: null,
-            ziffleKey: null,
-            deckCount: currentDeck.deckCount,
-            sideboardCount: currentDeck.sideboard.length,
-            commanders: currentDeck.commanders,
-            commanderCount: currentDeck.commanderCount,
-		            ready: currentDeck.ready,
+            // The host has not advertised the format or deck visibility yet.
+            // The assigned seat submits its cards or commitments after lobby_state.
+            deck: [], sideboard: [], commanders: [], stickers: [], deckSlotOpenings: [],
+            deckAuditManifest: null, ziffleKey: null,
+            deckCount: 0, sideboardCount: 0, commanderCount: 0, ready: false,
           };
           if (requestedPlayerIndex != null) {
             joinRequest.requestedPlayerIndex = requestedPlayerIndex;

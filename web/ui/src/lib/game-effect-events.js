@@ -130,6 +130,7 @@ export function collectZoneFlightEvents(state, processedTransitionIds) {
       cardName: identityHidden || transition?.card?.face_down || transition?.card?.is_face_down
         || /^(hidden card|face.down card|unknown card)$/i.test(transition?.card?.name || "")
         ? "" : String(transition?.card?.name || ""),
+      fromObjectId: identityHidden ? null : (transition.old_object_id ?? transition.oldObjectId ?? null),
       objectId: identityHidden ? null : (transition.new_object_id ?? transition.newObjectId ?? transition?.card?.id ?? null),
       revealsFace: !identityHidden && FACE_DOWN_SOURCE_ZONES.has(fromZone),
     });

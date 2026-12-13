@@ -633,7 +633,10 @@ pub(super) fn run_assign_damage_as_unblocked_enchanted_creature_controller_line_
                 ability: Box::new(crate::cards::builders::StaticAbilityAst::Static(
                     crate::model::CompilerStaticAbilityCore::may_assign_damage_as_unblocked(),
                 )),
-                display: "enchanted creature has \"You may have this creature assign its combat damage as though it weren't blocked.\"".to_string(),
+                display: crate::model::ast::AttachedGrantDisplay::has_quoted(
+                    "enchanted creature",
+                    "You may have this creature assign its combat damage as though it weren't blocked.",
+                ),
                 condition: None,
             },
         ))),

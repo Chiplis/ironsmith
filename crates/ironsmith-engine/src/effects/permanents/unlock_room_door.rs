@@ -9,6 +9,10 @@ use crate::zone::Zone;
 
 pub use ironsmith_core::UnlockRoomDoorEffect;
 
+crate::effect_defaults!(UnlockRoomDoorEffect => UnlockRoomDoorEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for UnlockRoomDoorEffect {
     fn execute(
         &self,

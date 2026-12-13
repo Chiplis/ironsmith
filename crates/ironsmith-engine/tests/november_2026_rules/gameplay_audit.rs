@@ -92,7 +92,7 @@ fn high_tide_registers_a_delayed_trigger_for_the_rewritten_land_type() {
         &mut game,
         &mut ironsmith::decision::SelectFirstDecisionMaker,
     )
-    .unwrap();
+    .unwrap().expect_complete();
     let delayed = game.effect_store.delayed_triggers.last().unwrap();
     let matcher = delayed
         .trigger
@@ -132,7 +132,7 @@ fn chatterfang_creates_rewritten_tokens_alongside_the_original_tokens() {
         &mut game,
         &mut ironsmith::decision::SelectFirstDecisionMaker,
     )
-    .unwrap();
+    .unwrap().expect_complete();
     let mut elves = 0;
     let mut soldiers = 0;
     for &id in &game.battlefield {
@@ -177,7 +177,7 @@ fn false_dawn_rewrites_the_mana_produced_and_the_permission_to_spend_it() {
         &mut game,
         &mut ironsmith::decision::SelectFirstDecisionMaker,
     )
-    .unwrap();
+    .unwrap().expect_complete();
     assert!(
         game.effect_store
             .replacement_effects

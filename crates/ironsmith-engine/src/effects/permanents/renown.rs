@@ -1,5 +1,6 @@
 //! Renown keyword effect implementation.
 
+use crate::effects::EffectStructure as _;
 use crate::effects::{CompletedEffectOutputs, EffectExecutor};
 use crate::effects::{ExecutionContext, ExecutionError};
 #[cfg(test)]
@@ -9,8 +10,12 @@ use crate::game_state::GameState;
 use crate::object::CounterType;
 pub use ironsmith_core::RenownEffect;
 
+crate::effect_defaults!(RenownEffect => RenownEffect;
+    TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 /// "If this creature isn't renowned, put N +1/+1 counters on it and it becomes renowned."
-impl EffectExecutor for RenownEffect {
+impl crate::effects::EffectStructure for RenownEffect {
     fn canonical_program(&self) -> Option<crate::effect::Effect> {
         Some(crate::effect::Effect::new(
             super::designation::DesignationProgram {
@@ -20,7 +25,9 @@ impl EffectExecutor for RenownEffect {
             },
         ))
     }
+}
 
+impl EffectExecutor for RenownEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,

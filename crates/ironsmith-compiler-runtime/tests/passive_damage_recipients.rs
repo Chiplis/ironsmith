@@ -141,7 +141,7 @@ fn stack(g: &mut GameState, events: Vec<TriggerEvent>, dm: &mut Choices) -> usiz
     g.stack.len()
 }
 fn resolve(g: &mut GameState, dm: &mut Choices) {
-    resolve_stack_entry_with(g, dm).unwrap();
+    resolve_stack_entry_with(g, dm).unwrap().expect_complete();
     put_triggers_on_stack_with_dm(g, &mut TriggerQueue::new(), dm).unwrap();
 }
 fn settle(g: &mut GameState, dm: &mut Choices) {

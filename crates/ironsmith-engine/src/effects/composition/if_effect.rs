@@ -1,5 +1,6 @@
 //! If effect implementation.
 
+use crate::effects::PreparedActionCapability as _;
 use crate::effect::{EffectOutcome, EffectPredicate, EffectPredicateRuntimeExt, ExecutionFact};
 use crate::effects::EffectExecutor;
 use crate::effects::{ExecutionContext, ExecutionError};
@@ -753,11 +754,67 @@ fn correlated_branch(effect: &IfEffect, branches: &[PreparedIfBranch])
     (participants.len() > 1).then(|| (participants, first.effects.clone()))
 }
 
-impl EffectExecutor for IfEffect {
+crate::effect_defaults!(IfEffect => IfEffect;
+    CostCapability, ManaProductionCapability
+);
+
+impl crate::effects::EffectStructure for IfEffect {
+    fn visit_child_effects(&self, visitor: &mut dyn FnMut(&crate::effect::Effect)) {
+        for effect in &self.then {
+            visitor(effect);
+        }
+        for effect in &self.else_ {
+            visitor(effect);
+        }
+    }
+}
+
+impl crate::effects::TargetingCapability for IfEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        super::target_metadata::first_target_spec(&[&self.then, &self.else_])
+    }
+
+    fn decision_related_object_specs(&self) -> Vec<ChooseSpec> {
+        super::target_metadata::related_object_specs(&[&self.then, &self.else_])
+    }
+
+    fn target_description(&self) -> &'static str {
+        super::target_metadata::first_target_description(&[&self.then, &self.else_], "target")
+    }
+
+    fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
+        super::target_metadata::first_target_count(&[&self.then, &self.else_])
+    }
+}
+
+impl crate::effects::PreparedActionCapability for IfEffect {
+    fn supports_prepared_action_program(&self) -> bool {
+        // A per-player antecedent owns its own simultaneous roster boundary.
+        !self.per_player_result && self.then
+            .iter()
+            .chain(&self.else_)
+            .all(super::action_program::action_program_child_is_prepared)
+    }
+    fn select_prepared_action_program(
+        &self,
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<Option<Box<dyn crate::effects::ActionProgramCursor>>, ExecutionError> {
+        if ctx.decision_maker.awaiting_choice() {
+            return Ok(None);
+        }
+        let branches = prepare_if_branches(self, game, ctx);
+        Ok(Some(if_branch_cursor(&branches)))
+    }
+}
+
+impl crate::effects::EffectForecast for IfEffect {
     fn forecast_children(&self) -> crate::effects::ForecastChildren {
         crate::effects::ForecastChildren::Chosen
     }
+}
 
+impl EffectExecutor for IfEffect {
     fn supports_replacement_draw_continuation(&self) -> bool {
         self.then.iter().chain(&self.else_).all(crate::effects::replacement::replacement_effect_supported)
     }
@@ -777,34 +834,6 @@ impl EffectExecutor for IfEffect {
         super::object_iteration::prepare_iteration_continuation(cursor, game, ctx, parent)
     }
 
-    fn supports_prepared_action_program(&self) -> bool {
-        // A per-player antecedent owns its own simultaneous roster boundary.
-        !self.per_player_result && self.then
-            .iter()
-            .chain(&self.else_)
-            .all(super::action_program::action_program_child_is_prepared)
-    }
-    fn select_prepared_action_program(
-        &self,
-        game: &mut GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<Option<Box<dyn crate::effects::ActionProgramCursor>>, ExecutionError> {
-        if ctx.decision_maker.awaiting_choice() {
-            return Ok(None);
-        }
-        let branches = prepare_if_branches(self, game, ctx);
-        Ok(Some(if_branch_cursor(&branches)))
-    }
-
-    fn visit_child_effects(&self, visitor: &mut dyn FnMut(&crate::effect::Effect)) {
-        for effect in &self.then {
-            visitor(effect);
-        }
-        for effect in &self.else_ {
-            visitor(effect);
-        }
-    }
-
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -820,26 +849,11 @@ impl EffectExecutor for IfEffect {
         }
         execute_if_branches_with_outputs(game, ctx, &branches)
     }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        super::target_metadata::first_target_spec(&[&self.then, &self.else_])
-    }
-
-    fn decision_related_object_specs(&self) -> Vec<ChooseSpec> {
-        super::target_metadata::related_object_specs(&[&self.then, &self.else_])
-    }
-
-    fn target_description(&self) -> &'static str {
-        super::target_metadata::first_target_description(&[&self.then, &self.else_], "target")
-    }
-
-    fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
-        super::target_metadata::first_target_count(&[&self.then, &self.else_])
-    }
 }
 
 #[cfg(test)]
 mod tests {
+    use crate::effects::TargetingCapability as _;
     use super::*;
     use crate::ids::PlayerId;
     use crate::test_prelude::*;

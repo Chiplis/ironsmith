@@ -10,7 +10,7 @@ fn source()->serde_json::Value {
 }
 fn definitions()->[CardDefinition;2] {let card=source();assert!(card["custom_keyword_identities"].as_array().unwrap().iter().any(|name|name=="chronicle"));let definitions=source_support::definitions(&card).unwrap();for definition in &definitions {assert!(definition.abilities.iter().any(|ability|matches!(&ability.kind,ironsmith::ability::AbilityKind::Static(ability) if ability.custom_keyword_name()==Some("chronicle"))));}definitions}
 fn settle(game:&mut GameState,queue:&mut TriggerQueue) {
- drain_pending_trigger_events_with_dm(game,queue,&mut SelectFirstDecisionMaker).unwrap();put_triggers_on_stack_with_dm(game,queue,&mut SelectFirstDecisionMaker).unwrap();while !game.stack.is_empty(){resolve_stack_entry_with(game,&mut SelectFirstDecisionMaker).unwrap();}
+ drain_pending_trigger_events_with_dm(game,queue,&mut SelectFirstDecisionMaker).unwrap();put_triggers_on_stack_with_dm(game,queue,&mut SelectFirstDecisionMaker).unwrap();while !game.stack.is_empty(){resolve_stack_entry_with(game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();}
 }
 fn enter(game:&mut GameState,definition:&CardDefinition)->ObjectId {
  let card=game.create_object_from_definition(definition,A,Zone::Hand);let receipt=game.move_object_with_etb_processing_with_dm(card,Zone::Battlefield,&mut SelectFirstDecisionMaker).unwrap();assert!(!receipt.pending);receipt.original.into_result().unwrap().new_id

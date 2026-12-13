@@ -41,7 +41,7 @@ fn reveal_morph_cast_for(wasm: &mut WasmGame, definition: &CardDefinition, alice
     assert_eq!(wasm.game.object(spell).unwrap().zone, Zone::Stack);
     assert!(wasm.game.is_face_down(spell));
     assert_eq!(wasm.game.player(alice).unwrap().mana_pool.total(), 0);
-    ironsmith::game_loop::resolve_stack_entry_with(&mut wasm.game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut wasm.game, &mut dm).unwrap().expect_complete();
     let source = wasm.game.find_object_by_stable_id(stable).unwrap();
     assert_eq!(wasm.game.object(source).unwrap().zone, Zone::Battlefield);
     assert!(wasm.game.is_face_down(source));

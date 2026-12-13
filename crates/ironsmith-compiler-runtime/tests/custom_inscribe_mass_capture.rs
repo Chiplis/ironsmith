@@ -32,7 +32,7 @@ fn attack(game:&mut GameState,host:ObjectId,dm:&mut Choices){
 }
 fn resolve_attacks(game:&mut GameState,count:usize,dm:&mut Choices){
     assert_eq!(game.stack.len(),count);
-    for _ in 0..count {ironsmith::game_loop::resolve_stack_entry_with(game,dm).unwrap();ironsmith::game_loop::resolve_stack_entry_with(game,dm).unwrap();}
+    for _ in 0..count {ironsmith::game_loop::resolve_stack_entry_with(game,dm).unwrap().expect_complete();ironsmith::game_loop::resolve_stack_entry_with(game,dm).unwrap().expect_complete();}
     assert!(game.stack.is_empty());
 }
 #[test]
@@ -46,7 +46,7 @@ fn exact_way_source_unions_both_zones_reexiles_existing_cards_and_captures_each_
         let foreign=game.create_object_from_definition(&inscription("Foreign inscription",4),B,Zone::Exile);
         let plain=ironsmith_compiler_runtime::compile_to_runtime_definition("Noninscription","Type: Sorcery\nYou gain 8 life.",false).unwrap();let unrelated=game.create_object_from_definition(&plain,A,Zone::Exile);
         let mut dm=Choices{hosts:if separate_hosts{hosts.to_vec()}else{vec![hosts[0],hosts[0]]},next:0,accept:vec![true,true].into()};
-        let source=game.create_object_from_definition(&definition,A,Zone::Stack);game.push_to_stack(StackEntry::new(source,A));ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+        let source=game.create_object_from_definition(&definition,A,Zone::Stack);game.push_to_stack(StackEntry::new(source,A));ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
         let first=game.find_object_by_stable_id(first_stable).unwrap();let second_arrival=game.find_object_by_stable_id(second_stable).unwrap();
         assert_eq!(game.object(first).unwrap().zone,Zone::Exile);assert_ne!(second_arrival,second,"exile-to-exile changes incarnation and retires old links");
         assert_eq!(game.source_collection_objects(first,"inscribed host"),vec![hosts[0]]);assert_eq!(game.source_collection_objects(second_arrival,"inscribed host"),vec![if separate_hosts{hosts[1]}else{hosts[0]}]);
@@ -62,7 +62,7 @@ fn optional_mass_link_can_decline_one_card_without_declining_the_other(){
         let mut game=GameState::new(vec!["A".into(),"B".into()],20);game.turn.active_player=A;game.turn.priority_player=Some(A);game.turn.phase=ironsmith::Phase::FirstMain;game.turn.step=None;
         let body=ironsmith_compiler_runtime::compile_to_runtime_definition("Optional host","Type: Creature\nPower/Toughness: 2/2",false).unwrap();let host=game.create_object_from_definition(&body,A,Zone::Battlefield);
         game.create_object_from_definition(&inscription("Accepted inscription",1),A,Zone::Graveyard);game.create_object_from_definition(&inscription("Declined inscription",2),A,Zone::Graveyard);
-        let mut dm=Choices{hosts:vec![host],next:0,accept:vec![true,false].into()};let source=game.create_object_from_definition(&definition,A,Zone::Stack);game.push_to_stack(StackEntry::new(source,A));ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+        let mut dm=Choices{hosts:vec![host],next:0,accept:vec![true,false].into()};let source=game.create_object_from_definition(&definition,A,Zone::Stack);game.push_to_stack(StackEntry::new(source,A));ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
         assert_eq!(dm.next,1);attack(&mut game,host,&mut dm);resolve_attacks(&mut game,1,&mut dm);assert!([21,22].contains(&game.player(A).unwrap().life),"declining one iteration leaves exactly the accepted card's independent link");
     }
 }

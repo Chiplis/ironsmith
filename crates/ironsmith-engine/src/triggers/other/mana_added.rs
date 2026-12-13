@@ -36,6 +36,10 @@ impl TriggerMatcher for ManaAddedTrigger {
         }
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         let player = match &self.player {
             PlayerFilter::You => "you add mana".to_string(),

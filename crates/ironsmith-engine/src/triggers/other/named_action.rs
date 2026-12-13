@@ -32,6 +32,10 @@ impl TriggerMatcher for NamedActionTrigger {
     fn event_value_amount(&self, event: &TriggerEvent, _: &TriggerContext) -> Option<i32> {
         event.downcast::<NamedActionEvent>().map(|action| action.amount.min(i32::MAX as u32) as i32)
     }
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         let objects = self.object_filter.as_ref().map_or(String::new(), |filter| format!(" with {}", filter.description()));
         let (subject, verb) = if self.source_filter == ObjectFilter::default() {

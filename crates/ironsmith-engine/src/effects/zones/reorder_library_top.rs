@@ -8,6 +8,10 @@ pub type ReorderLibraryTopEffect = ironsmith_core::ReorderLibraryTopEffect;
 
 use crate::effects::cards::normalize_order_response;
 
+crate::effect_defaults!(ReorderLibraryTopEffect => ReorderLibraryTopEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for ReorderLibraryTopEffect {
     fn execute(
         &self,

@@ -173,7 +173,7 @@ fn settle(g: &mut GameState, dm: &mut Choices) {
     for _ in 0..40 {
         queue(g, dm);
         if g.stack_is_empty() { return; }
-        resolve_stack_entry_with(g, dm).unwrap();
+        resolve_stack_entry_with(g, dm).unwrap().expect_complete();
     }
     panic!("bounded full-body scenario failed to settle");
 }

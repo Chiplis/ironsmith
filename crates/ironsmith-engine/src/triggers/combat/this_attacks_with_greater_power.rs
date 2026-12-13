@@ -55,6 +55,10 @@ impl TriggerMatcher for ThisAttacksWithGreaterPowerTrigger {
         event_kind == EventKind::CreatureAttacked
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         "Whenever this creature attacks with another creature with greater power".to_string()
     }

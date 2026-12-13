@@ -166,7 +166,7 @@ impl DecisionMaker for Choices {
     }
 }
 fn resolve(game: &mut GameState, dm: &mut Choices) {
-    resolve_stack_entry_with(game, dm).unwrap();
+    resolve_stack_entry_with(game, dm).unwrap().expect_complete();
 }
 fn resolve_all(game: &mut GameState, dm: &mut Choices) {
     for _ in 0..30 {

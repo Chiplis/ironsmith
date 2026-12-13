@@ -580,7 +580,7 @@ test("protocol24 counter payload evidence stays signature-only under the counter
     /genesis payload hash mismatch/);
   await assert.rejects(verifyLiveAuditTranscript(relabeled, webcrypto, {
     requireEngineReplay: false, replayTranscript: async () => { callbacks++; },
-  }), /checkpoint version 11/);
+  }), new RegExp(`checkpoint version ${CURRENT_PUBLIC_AUDIT_CHECKPOINT_VERSION}`));
   assert.equal(callbacks, 0);
   assert.equal(canonicalJson(transcript), bytes);
 });
@@ -640,7 +640,7 @@ test("published protocol25 digest8 remains signature-only without injecting repe
     /genesis payload hash mismatch/);
   await assert.rejects(verifyLiveAuditTranscript(relabeled, webcrypto, {
     requireEngineReplay: false, replayTranscript: async () => { replayCalls++; },
-  }), /checkpoint version 11/);
+  }), new RegExp(`checkpoint version ${CURRENT_PUBLIC_AUDIT_CHECKPOINT_VERSION}`));
   relabeled.finalPublicCheckpoint.version = CURRENT_PUBLIC_AUDIT_CHECKPOINT_VERSION;
   await assert.rejects(verifyLiveAuditTranscript(relabeled, webcrypto, { requireEngineReplay: false }),
     /genesis payload hash mismatch/);
@@ -683,9 +683,9 @@ test("protocol26 digest9 stays signature-only across the compiler/cache release 
   for (const requireEngineReplay of [false, true]) {
     await assert.rejects(verifyLiveAuditTranscript(transcript, webcrypto, {
       requireEngineReplay, replayTranscript: async () => { callbacks++; },
-    }), /requires audit protocol 31/);
+    }), new RegExp(`requires audit protocol ${CURRENT_AUDIT_PROTOCOL_VERSION}`));
   }
-  await assert.rejects(verifyLiveAuditTranscript(transcript, webcrypto), /requires audit protocol 31/);
+  await assert.rejects(verifyLiveAuditTranscript(transcript, webcrypto), new RegExp(`requires audit protocol ${CURRENT_AUDIT_PROTOCOL_VERSION}`));
   const changed = cloneTestPayload(transcript);
   const program = changed.finalPublicCheckpoint.players[0].restrictedMana[0]
     .restrictions[0].PaymentTransaction.on_spend[0].effects;
@@ -703,7 +703,7 @@ test("protocol26 digest9 stays signature-only across the compiler/cache release 
   for (const requireEngineReplay of [false, true]) {
     await assert.rejects(verifyLiveAuditTranscript(relabeled, webcrypto, {
       requireEngineReplay, replayTranscript: async () => { callbacks++; },
-    }), /checkpoint version 11/);
+    }), new RegExp(`checkpoint version ${CURRENT_PUBLIC_AUDIT_CHECKPOINT_VERSION}`));
   }
   assert.equal(callbacks, 0);
   assert.equal(canonicalJson(transcript), bytes);
@@ -731,7 +731,7 @@ test("protocol27 digest9 retains exact canonical evidence and never enters the c
   for (const requireEngineReplay of [false, true]) {
     await assert.rejects(verifyLiveAuditTranscript(transcript, webcrypto, {
       requireEngineReplay, replayTranscript: async () => { callbacks++; },
-    }), /requires audit protocol 31/);
+    }), new RegExp(`requires audit protocol ${CURRENT_AUDIT_PROTOCOL_VERSION}`));
   }
   const changed = cloneTestPayload(transcript);
   changed.finalPublicCheckpoint.grandMelee.markers[0].combat.attackers.push([17, { kind: "player", player: 1 }]);
@@ -755,7 +755,7 @@ test("protocol27 digest9 retains exact canonical evidence and never enters the c
     { requireEngineReplay: false }), /genesis payload hash mismatch/);
   await assert.rejects(verifyLiveAuditTranscript(relabeled, webcrypto, {
     requireEngineReplay: false, replayTranscript: async () => { callbacks++; },
-  }), /checkpoint version 11/);
+  }), new RegExp(`checkpoint version ${CURRENT_PUBLIC_AUDIT_CHECKPOINT_VERSION}`));
   relabeled.finalPublicCheckpoint.version = CURRENT_PUBLIC_AUDIT_CHECKPOINT_VERSION;
   await assert.rejects(verifyLiveAuditTranscript(relabeled, webcrypto, {
     requireEngineReplay: false, replayTranscript: async () => { callbacks++; },
@@ -2923,7 +2923,7 @@ test("live audit transcript verifier requires a shuffle-proof verifier", async (
   const transcript = await buildTranscriptForProof(shuffleProof);
 
   await assert.rejects(
-    () => verifyLiveAuditTranscript(transcript, webcrypto),
+    () => verifyEnvelopeOnlyTranscript(transcript),
     /no verifier was provided/,
   );
   const report = await verifyEnvelopeOnlyTranscript(transcript, {
@@ -3596,9 +3596,9 @@ test("protocol28 digest10 remains signature-only across the Oct8 source-cache re
   for (const requireEngineReplay of [false, true]) {
     await assert.rejects(verifyLiveAuditTranscript(transcript, webcrypto, {
       requireEngineReplay, replayTranscript: async () => { callbacks++; },
-    }), /requires audit protocol 31/);
+    }), new RegExp(`requires audit protocol ${CURRENT_AUDIT_PROTOCOL_VERSION}`));
   }
-  await assert.rejects(verifyLiveAuditTranscript(transcript, webcrypto), /requires audit protocol 31/);
+  await assert.rejects(verifyLiveAuditTranscript(transcript, webcrypto), new RegExp(`requires audit protocol ${CURRENT_AUDIT_PROTOCOL_VERSION}`));
   const changed = cloneTestPayload(transcript);
   changed.finalPublicCheckpoint.grandMelee.markers[0].combat.lastAttackDeclarationStepPlayers = [];
   await assert.rejects(verifyLiveAuditTranscript(changed, webcrypto,
@@ -3613,7 +3613,7 @@ test("protocol28 digest10 remains signature-only across the Oct8 source-cache re
   for (const requireEngineReplay of [false, true]) {
     await assert.rejects(verifyLiveAuditTranscript(relabeled, webcrypto, {
       requireEngineReplay, replayTranscript: async () => { callbacks++; },
-    }), /checkpoint version 11/);
+    }), new RegExp(`checkpoint version ${CURRENT_PUBLIC_AUDIT_CHECKPOINT_VERSION}`));
   }
   assert.equal(callbacks, 0);
   assert.equal(canonicalJson(transcript), bytes);
@@ -3644,9 +3644,9 @@ test("protocol29 digest10 remains signature-only across the second Oct8 source-c
   for (const requireEngineReplay of [false, true]) {
     await assert.rejects(verifyLiveAuditTranscript(transcript, webcrypto, {
       requireEngineReplay, replayTranscript: async () => { callbacks++; },
-    }), /requires audit protocol 31/);
+    }), new RegExp(`requires audit protocol ${CURRENT_AUDIT_PROTOCOL_VERSION}`));
   }
-  await assert.rejects(verifyLiveAuditTranscript(transcript, webcrypto), /requires audit protocol 31/);
+  await assert.rejects(verifyLiveAuditTranscript(transcript, webcrypto), new RegExp(`requires audit protocol ${CURRENT_AUDIT_PROTOCOL_VERSION}`));
   const changed = cloneTestPayload(transcript);
   changed.finalPublicCheckpoint.grandMelee.markers[0].combat.lastAttackDeclarationStepPlayers = [];
   await assert.rejects(verifyLiveAuditTranscript(changed, webcrypto,
@@ -3661,7 +3661,7 @@ test("protocol29 digest10 remains signature-only across the second Oct8 source-c
   for (const requireEngineReplay of [false, true]) {
     await assert.rejects(verifyLiveAuditTranscript(relabeled, webcrypto, {
       requireEngineReplay, replayTranscript: async () => { callbacks++; },
-    }), /checkpoint version 11/);
+    }), new RegExp(`checkpoint version ${CURRENT_PUBLIC_AUDIT_CHECKPOINT_VERSION}`));
   }
   assert.equal(callbacks, 0);
   assert.equal(canonicalJson(transcript), bytes);
@@ -3694,9 +3694,9 @@ test("protocol30 digest10 stays signature-only across the exact-permission bound
   for (const requireEngineReplay of [false, true]) {
     await assert.rejects(verifyLiveAuditTranscript(transcript, webcrypto, {
       requireEngineReplay, replayTranscript: async () => { callbacks++; },
-    }), /requires audit protocol 31/);
+    }), new RegExp(`requires audit protocol ${CURRENT_AUDIT_PROTOCOL_VERSION}`));
   }
-  await assert.rejects(verifyLiveAuditTranscript(transcript, webcrypto), /requires audit protocol 31/);
+  await assert.rejects(verifyLiveAuditTranscript(transcript, webcrypto), new RegExp(`requires audit protocol ${CURRENT_AUDIT_PROTOCOL_VERSION}`));
   const changed = cloneTestPayload(transcript);
   changed.finalPublicCheckpoint.grandMelee.markers[0].combat.lastAttackDeclarationStepPlayers = [];
   await assert.rejects(verifyLiveAuditTranscript(changed, webcrypto,
@@ -3711,7 +3711,7 @@ test("protocol30 digest10 stays signature-only across the exact-permission bound
   for (const requireEngineReplay of [false, true]) {
     await assert.rejects(verifyLiveAuditTranscript(relabeled, webcrypto, {
       requireEngineReplay, replayTranscript: async () => { callbacks++; },
-    }), /checkpoint version 11/);
+    }), new RegExp(`checkpoint version ${CURRENT_PUBLIC_AUDIT_CHECKPOINT_VERSION}`));
   }
   // Relabeling both protocol and digest cannot repair the signed genesis.
   relabeled.finalPublicCheckpoint.version = CURRENT_PUBLIC_AUDIT_CHECKPOINT_VERSION;

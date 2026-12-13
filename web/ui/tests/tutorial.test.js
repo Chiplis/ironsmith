@@ -40,7 +40,7 @@ test('action steps are ticked off by what the table shows', () => {
   assert.equal(done('Attack', table()), false);
   assert.equal(done('Attack', table({ bearsTapped: true })), true);
   assert.equal(done('Set a stop', table(), {}), false);
-  assert.equal(done('Set a stop', table(), { 'player:1:phase:End': 'can_act' }), true);
+  assert.equal(done('Set a stop', table(), { 'player:1:phase:End': 'always' }), true);
   assert.equal(done('End your turn', table({ turn_number: 2, active_player: 1 })), true);
   assert.equal(done('A new turn', table({ turn_number: 2, active_player: 1 })), false);
   assert.equal(done('A new turn', table({ turn_number: 3 })), true);

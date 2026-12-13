@@ -1130,6 +1130,26 @@ fn parse_object_filter_inner_unchecked(
         &base_tokens,
     )?;
 
+    // A double agenda records both names on its source. The other name is
+    // relative to the triggering spell, even if that spell later leaves the stack.
+    for (phrase, other) in [
+        (&["with", "one", "of", "chosen", "names"][..], false),
+        (&["with", "other", "chosen", "name"][..], true),
+    ] {
+        if let Some(start) = crate::word_primitives::parse_sequence_start(&all_words, phrase) {
+            if other {
+                filter.tagged_constraints.push(TaggedObjectConstraint {
+                    tag: crate::tag::CompilerReferenceTag::Triggering.key(),
+                    relation: TaggedOpbjectRelation::OtherChosenNameThanTagged,
+                });
+            } else {
+                filter.name = Some("{one of the chosen names}".into());
+            }
+            naming_and_reference::remove_word_range(&mut all_words, start, start + phrase.len());
+            break;
+        }
+    }
+
     // "with the chosen name" — a runtime back-reference to a previously
     // chosen card name, not a literal name.
     if filter.name.is_none() {

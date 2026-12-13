@@ -124,7 +124,7 @@ fn activate(board: &mut Board) {
         0,
         "paid {{4}}{{G}}{{G}}"
     );
-    ironsmith::game_loop::resolve_stack_entry_with(game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(game, &mut dm).unwrap().expect_complete();
 }
 
 fn is_dinosaur(game: &GameState, id: ObjectId) -> bool {

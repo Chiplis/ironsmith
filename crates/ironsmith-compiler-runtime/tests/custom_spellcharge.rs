@@ -38,7 +38,7 @@ fn combat_animation_counts_actual_spell_payments_and_preserves_types_until_clean
             game.player_mut(A).unwrap().mana_pool.add(ironsmith::mana::ManaSymbol::Colorless, price);
             let action = compute_legal_actions(&game, A).unwrap().into_iter().find(|action| matches!(action, LegalAction::CastSpell {spell_id, ..} if *spell_id == id)).unwrap();
             announce(&mut game, action);
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
             let spent = game.turn_store.turn_history.mana_spent_to_cast_spells_this_turn.get(&A).copied().unwrap_or(0);
             assert_eq!(combat_count(&game), usize::from(spent >= 4));
         }
@@ -46,7 +46,7 @@ fn combat_animation_counts_actual_spell_payments_and_preserves_types_until_clean
         game.queue_trigger_event(Default::default(), ironsmith::triggers::TriggerEvent::new(ironsmith::events::BeginningOfCombatEvent::new(A), Default::default()));
         ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game, &mut queue, &mut SelectFirstDecisionMaker).unwrap();
         ironsmith::game_loop::put_triggers_on_stack(&mut game, &mut queue).unwrap();
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         assert!(game.current_characteristics(source).unwrap().card_types.contains(&ironsmith::types::CardType::Artifact));
         assert!(game.current_characteristics(source).unwrap().card_types.contains(&ironsmith::types::CardType::Creature));
         assert_eq!(game.calculated_power(source), Some(3));

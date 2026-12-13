@@ -18,463 +18,495 @@ pub enum LibraryMovementPolicy {
     Unknown,
 }
 
-pub fn library_movement_policy(type_name: &str) -> LibraryMovementPolicy {
-    use LibraryMovementPolicy::*;
-    let kind = type_name
-        .split('<')
-        .next()
-        .unwrap_or(type_name)
-        .rsplit("::")
-        .next()
-        .unwrap_or(type_name);
-    match kind {
-        "CreateCardsEffect"
-        | "CascadeEffect"
-        | "ConniveEffect"
-        | "DiscoverEffect"
-        | "DrawCardsEffect"
-        | "DrawForEachTaggedMatchingEffect"
-        | "ExileTopOfLibraryEffect"
-        | "ExileUntilMatchCastEffect"
-        | "ExileUntilMatchEffect"
-        | "ExileUntilMatchGrantPlayEffect"
-        | "ExploreEffect"
-        | "LearnEffect"
-        | "ManifestDreadEffect"
-        | "ManifestTopCardOfLibraryEffect"
-        | "MillEffect"
-        | "PlaySubgameEffect"
-        | "RadiationEffect"
-        | "RestartGameEffect"
-        | "RippleEffect"
-        | "ShuffleGraveyardIntoLibraryEffect"
-        | "ShuffleHandAndGraveyardIntoLibraryEffect"
-        | "SurveilEffect"
-        // Activates arbitrary mana abilities of lands.
-        | "ActivateAbilityWithoutCostsEffect"
-        | "ActivateManaAbilityOfEachLandEffect" => Moves,
-        "ApplyContinuousEffect"
-        | "ApplyReplacementEffect"
-        | "BackupEffect"
-        | "CreateEmblemEffect"
-        | "CopyFromDefinitionEffect"
-        | "CreateTokenCopyEffect"
-        | "CreateTokenEffect"
-        // Delegates to the same creation owner using a retained physical
-        // back-face blueprint; owned token abilities retain the token policy.
-        | "CreateLinkedFaceTokenEffect"
-        | "GrantAbilitiesAllEffect"
-        | "GrantAbilitiesTargetEffect"
-        | "GrantBySpecEffect"
-        | "GrantEffect"
-        | "GrantManaAbilityUntilEotEffect"
-        | "GrantPayLifeManaAbilityUntilEndOfTurnEffect"
-        | "GrantNextSpellAbilityEffect"
-        | "GrantObjectAbilityEffect"
-        | "GrantPlayTaggedEffect"
-        | "GrantRepeatableManaPaymentActionUntilEndOfTurnEffect"
-        | "GrantTaggedSpellFreeCastUntilEndOfTurnEffect"
-        | "GrantTaggedSpellLifeCostByManaValueEffect"
-        | "HauntExileEffect"
-        | "PreventAllDamageEffect"
-        | "PreventAllDamageToTargetEffect"
-        | "PreventDamageEffect"
-        | "ReflexiveTriggerEffect"
-        | "RegenerateEffect"
-        | "RegisterDrawReplacementEffect"
-        | "RegisterEventReplacementEffect"
-        | "ScheduleDelayedTriggerEffect"
-        | "ScheduleEffectsWhenTaggedLeavesEffect" => Deferred,
-        "BidLifeEffect"
-        | "BindXValueEffect"
-        | "CastSourceEffect"
-        | "CastTaggedEffect"
-        | "ChooseModeEffect"
-        | "ChooseObjectsEffect"
-        | "CollectManaPaymentsEffect"
-        | "ConditionalEffect"
-        | "ConsultTopOfLibraryEffect"
-        | "CounterAbilityEffect"
-        | "CumulativeUpkeepEffect"
-        | "ExchangeZonesEffect"
-        | "ExecuteWithSourceEffect"
-        | "ExileEffect"
-        | "ExileThenGrantPlayEffect"
-        | "ExileUntilEffect"
-        | "ForEachControllerOfTaggedEffect"
-        | "ForEachObject"
-        | "ForEachObjectCorrelatedResultEffect"
-        | "ForEachAnnouncedTargetSlotEffect"
-        | "ForEachTaggedEffect"
-        | "ForEachTaggedPlayerEffect"
-        | "ForPlayersEffect"
-        | "IfEffect"
-        | "LocalRewriteEffect"
-        | "LookAtTopCardsEffect"
-        | "ManaRestrictedEffect"
-        | "ManaRetainedEffect"
-        | "ManifestObjectsEffect"
-        | "MayCastMatchingSpellWithoutPayingManaCostEffect"
-        | "MayEffect"
-        | "MayMoveToZoneEffect"
-        | "MoveToLibraryNthFromTopEffect"
-        | "MoveToLibraryTopOrBottomChoiceEffect"
-        | "MoveToZoneEffect"
-        | "PlayerOccurrences"
-        | "PutOntoBattlefieldEffect"
-        | "PutTaggedRemainderOnLibraryBottomEffect"
-        | "RepeatEffectsEffect"
-        | "FirstResolutionEachTurnEffect"
-        | "NamedActionProgramEffect"
-        | "RepeatProcessEffect"
-        | "ReturnAllToBattlefieldEffect"
-        | "ReturnToHandEffect"
-        | "RevealTopEffect"
-        | "SearchLibraryEffect"
-        | "SearchLibrarySlotsEffect"
-        | "SequenceEffect"
-        | "ShuffleObjectsIntoLibraryEffect"
-        | "TagAllEffect"
-        | "TagMatchingObjectsEffect"
-        | "RememberOriginalMovementArrivalsEffect"
-        | "CardDefinitionScopeEffect"
-        | "TaggedEffect"
-        | "UnlessActionEffect"
-        | "UnlessPaysEffect"
-        | "VillainousChoiceEffect"
-        | "VoteEffect"
-        | "WithIdEffect" => Inspect,
-        "AdaptEffect"
-        | "AddColorlessManaEffect"
-        | "AddManaEffect"
-        | "AddManaFromCommanderColorIdentityEffect"
-        | "AddManaOfAnyColorEffect"
-        | "AddManaOfAnyOneColorEffect"
-        | "AddManaOfChosenColorEffect"
-        | "AddManaOfColorsAmongEffect"
-        | "AddManaEqualToManaCostEffect"
-        | "AddManaLostThisWayEffect"
-        | "AddManaOfImprintedColorsEffect"
-        | "AddManaOfLandProducedTypesEffect"
-        | "AddManaOfNotedTypeEffect"
-        | "AddOneManaOfAnyColorAmongEffect"
-        | "AddScaledManaEffect"
-        | "AdditionalLandPlaysEffect"
-        | "AdditionalPhasesEffect"
-        | "AdditionalStepsEffect"
-        | "AmassEffect"
-        | "AmplifyEffect"
-        | "ApplyDesignation"
-        | "AscendEffect"
-        | "AssignNoCombatDamageEffect"
-        | "AttachObjectsEffect"
-        | "AttachToEffect"
-        | "AuraSwapEffect"
-        | "BecomeBasicLandTypeChoiceEffect"
-        | "BecomeBlockedEffect"
-        | "BecomeColorChoiceEffect"
-        | "BecomeCreatureTypeChoiceEffect"
-        | "BecomeMonarchEffect"
-        | "BecomePlottedEffect"
-        | "BecomeForetoldEffect"
-        | "BecomeSaddledUntilEotEffect"
-        | "BeholdEffect"
-        | "BolsterEffect"
-        | "CantEffect"
-        | "CastEncodedCardCopyEffect"
-        | "CastStoredCardCopyEffect"
-        | "RemoveOptionalTextFragmentEffect"
-        | "ChangeTextEffect"
-        | "ChooseCardNameEffect"
-        | "ChooseCardTypeEffect"
-        | "ChooseColorEffect"
-        | "ChooseCreatureTypeEffect"
-        | "ChooseFriendsOrFoesEffect"
-        | "ChooseLandTypeEffect"
-        | "ChooseNamedOptionEffect"
-        | "ChooseNewTargetsEffect"
-        | "ChooseNumberAtRandomEffect"
-        | "ChooseNumberEffect"
-        | "ChoosePlayerEffect"
-        | "ChoosePlayerOptionEffect"
-        | "ChooseSpellCastHistoryEffect"
-        | "CipherEffect"
-        | "ClashEffect"
-        | "ClearDamageEffect"
-        | "ClearGoadEffect"
-        | "ClearSuspectedEffect"
-        | "CollectEvidenceEffect"
-        | "CompletePlayerDungeon"
-        | "ConspireCostEffect"
-        | "ControlCombatChoicesThisTurnEffect"
-        | "ControlPlayerEffect"
-        | "ControlVotesThisTurnEffect"
-        | "ConvertEffect"
-        | "TriggerAbilitiesByClassEffect"
-        | "CopySpellEffect"
-        | "CopySpellForEachTargetEffect"
-        | "CounterEffect"
-        | "CounterPlacement"
-        | "CounterRemoval"
-        | "CounterRemovalCost"
-        | "CrewCostEffect"
-        | "DamageBatch"
-        | "DealDamageBySourcesEffect"
-        | "DealDamageEachEffect"
-        | "DealDamageEffect"
-        | "DealDamageToRecipientsEffect"
-        | "DealDistributedDamageEffect"
-        | "DestroyEffect"
-        | "DestroyNoRegenerationEffect"
-        | "DetainEffect"
-        | "DevourEffect"
-        | "DirectionalAdjacentPlayerControlEffect"
-        | "DiscardEffect"
-        | "DiscardHandEffect"
-        | "DoubleCountersEffect"
-        | "DoubleManaPoolEffect"
-        | "DrawTheGameEffect"
-        | "EachPlayerSacrificesEffect"
-        | "EachPlayerScryEffect"
-        | "EarthbendEffect"
-        | "EmitGiftGivenEffect"
-        | "PerformNamedActionEffect"
-        | "EmitKeywordActionEffect"
-        | "EmpowerJaceEffect"
-        | "EmptyManaPoolEffect"
-        | "EndCombatPhaseEffect"
-        | "DeclareBlockersByRandomPilesThisTurnEffect"
-        | "EndTurnEffect"
-        | "EnergyCountersEffect"
-        | "EnterAttackingEffect"
-        | "EpicSpellCopyEffect"
-        | "EvolveEffect"
-        | "ExchangeControlEffect"
-        | "ExchangeLifeTotalsEffect"
-        | "ExchangeTextBoxesEffect"
-        | "ExchangeValuesEffect"
-        | "ExertCostEffect"
-        | "ExileInsteadOfGraveyardEffect"
-        | "ExileTaggedWhenSourceLeavesEffect"
-        | "ExperienceCountersEffect"
-        | "ExtraTurnAfterNextTurnEffect"
-        | "ExtraTurnEffect"
-        | "FatesealEffect"
-        | "FightEffect"
-        | "FlipCoinEffect"
-        | "FlipEffect"
-        | "ForEachCounterKindPutOrRemoveEffect"
-        | "GainControlEffect"
-        | "GainLifeEffect"
-        | "GivePlayerCountersEffect"
-        | "GoadEffect"
-        | "GrantEndThisEffectPaymentEffect"
-        | "GrantLoyaltyActivationAllowanceEffect"
-        | "GrantTapUncontrolledLandsForManaEffect"
-        | "GrantNextSpellCostReductionEffect"
-        | "HealDamageEffect"
-        | "ImprintFromHandEffect"
-        | "IncreaseSpeedEffect"
-        | "IncubateEffect"
-        | "InvestigateEffect"
-        | "KeepGreatestManaValuePlayersEffect"
-        | "KeywordActionCompletion"
-        | "KeywordActionProgram"
-        | "LifeChanges"
-        | "LookAtCards"
-        | "LookAtHandEffect"
-        | "LookAtObjectsEffect"
-        | "LoseLifeEffect"
-        | "LoseTheGameEffect"
-        | "ManifestCardFromHandEffect"
-        | "MayCastForMadnessCostEffect"
-        | "MayCastForMiracleCostEffect"
-        | "MeldEffect"
-        | "MeleeEffect"
-        | "ModifyPowerToughnessAllEffect"
-        | "ModifyPowerToughnessEffect"
-        | "ModifyPowerToughnessForEachEffect"
-        | "SetPermanentDesignationEffect"
-        | "RecordSourceCollectionEffect"
-        | "GrantExileControllerInspectionEffect"
-        | "GrantActivationCostAlternativeEffect"
-        | "MonstrosityEffect"
-        | "MoveAllCountersEffect"
-        | "MoveCountersEffect"
-        | "MoveOneCounterEffect"
-        | "MoveReplacedObjectToLibraryEffect"
-        | "MultipliedTokenInstruction"
-        | "MustAttackPlayerThisTurnEffect"
-        | "NextAdaptIgnoresCountersEffect"
-        | "NinjutsuCostEffect"
-        | "NinjutsuEffect"
-        | "CastFaceDownUsingActivationManaEffect"
-        | "RegisterExtraDieReplacementEffect"
-        | "NoteActivationManaTypeEffect"
-        | "NoteActivationManaPaymentEffect"
-        | "NoteTriggeringCreatureTypeEffect"
-        | "NoteCountersEffect"
-        | "NoteLifeTotalEffect"
-        | "NoteObjectNamesEffect"
-        | "RedistributeLifeTotalsEffect"
-        | "CoinFlipLifeStakesEffect"
-        | "RedirectEnteringSourceEffect"
-        | "OpenAttractionEffect"
-        | "PayAnyEnergyEffect"
-        | "PayAnyLifeEffect"
-        | "PayEnergyEffect"
-        | "PayLifeEffect"
-        | "PayManaEffect"
-        | "PhaseInEffect"
-        | "PhaseOutEffect"
-        | "PlayerCountersEffect"
-        | "PlayWithHandRevealedEffect"
-        | "RevealSourceInHandUntilOwnersNextTurnEffect"
-        | "PoisonCountersEffect"
-        | "PopulateEffect"
-        | "PrepareEffect"
-        | "TriggerAdditionalTimeEffect"
-        | "PreventAllCombatDamageEffect"
-        | "PreventAllCombatDamageFromEffect"
-        | "PreventNextTimeDamageEffect"
-        | "ProliferateEffect"
-        | "PublishKeywordActionCompletion"
-        | "PublishVotingFacts"
-        | "PutCounterOfChosenKindEffect"
-        | "PutCounterOfKindChosenFromEffect"
-        | "PutCounterOfRandomKindEffect"
-        | "PutCountersEffect"
-        | "PutStickerEffect"
-        | "RearrangeLookedCardsInLibraryEffect"
-        | "ReconfigureEffect"
-        | "RedirectAllDamageThisTurnToTargetEffect"
-        | "RedirectNextDamageToTargetEffect"
-        | "RedirectNextTimeDamageToSourceEffect"
-        | "ReduceSpeedEffect"
-        | "RegisterCounterPlacementReplacementEffect"
-        | "RegisterDamageAdditionEffect"
-        | "RegisterDamageMultiplierEffect"
-        | "RegisterTokenCreationMultiplierEffect"
-        | "RegisterDamageCounterReplacementEffect"
-        | "RegisterDamagedBySourceZoneReplacementEffect"
-        | "RegisterEnterTappedReplacementEffect"
-        | "RegisterEnterUnderControlReplacementEffect"
-        | "RegisterEnterWithCountersReplacementEffect"
-        | "RegisterFutureZoneReplacementEffect"
-        | "RegisterManaReplacementEffect"
-        | "RegisterManaRewriteEffect"
-        | "RegisterManaSpendPermissionEffect"
-        | "RegisterNextBatchEnterAsCopyEffect"
-        | "RegisterNextBatchEnterWithCountersEffect"
-        | "RegisterZoneReplacementEffect"
-        | "RegisteredDrawProgram"
-        | "RemoveAnyCountersAmongEffect"
-        | "RemoveAnyCountersFromSourceEffect"
-        | "RemoveCountersEffect"
-        | "RemoveFromCombatEffect"
-        | "RemoveMarkedDamage"
-        | "RemoveUpToAnyCountersEffect"
-        | "RemoveUpToCountersEffect"
-        | "RenownEffect"
-        | "ReorderGraveyardEffect"
-        | "ReorderLibraryTopEffect"
-        | "ReorderTopPlanarDeckEffect"
-        | "RepeatProcessPromptEffect"
-        | "ReplaceNextDamageToTargetEffect"
-        | "ReselectAttackTargetEffect"
-        | "ExchangeBlocksEffect"
-        | "UnblockSoleBlockedAttackersEffect"
-        | "BlockAttackerOfChoiceEffect"
-        | "ResolvesDespiteIllegalTargetsEffect"
-        | "RetainManaUntilEndOfTurnEffect"
-        | "RetargetStackObjectEffect"
-        | "ReturnFromGraveyardOrExileToBattlefieldEffect"
-        | "ReturnFromGraveyardToHandEffect"
-        | "RevealChosenPlayerEffect"
-        | "RevealChosenSubtypeEffect"
-        | "RevealFromHandEffect"
-        | "RevealObjects"
-        | "RevealSourceFromHandEffect"
-        | "RevealTaggedEffect"
-        | "ReverseTurnOrderEffect"
-        | "RingTemptsYouEffect"
-        | "RollDiceChooseResultEffect"
-        | "RollDieEffect"
-        | "RollAndStoreDieResultsEffect"
-        | "RerollStoredDieResultsEffect"
-        | "RollDieKeepHighestPlayersEffect"
-        | "RetainSpellChoicesEffect"
-        | "PutRetainedSpellCopyOntoStackEffect"
-        | "RollPlanarDieEffect"
-        | "RollToVisitAttractionsEffect"
-        | "SacrificeEffect"
-        | "SacrificePlayerEffect"
-        | "SacrificeSourceWhenTaggedLeavesEffect"
-        | "SacrificeTargetEffect"
-        | "SaddleCostEffect"
-        | "ScaleXValueEffect"
-        | "ScryEffect"
-        | "SecretChoiceEffect"
-        | "SetBasePowerToughnessEffect"
-        | "SetClassLevelEffect"
-        | "SetDayNightEffect"
-        | "SetLifeTotalEffect"
-        | "ShuffleLibraryAction"
-        | "ShuffleLibraryEffect"
-        | "SkipCombatPhasesEffect"
-        | "SkipCombatPhasesThisTurnEffect"
-        | "SkipDrawStepEffect"
-        | "SkipMainPhasesThisTurnEffect"
-        | "SkipNextCombatPhaseThisTurnEffect"
-        | "SkipScheduledEffect"
-        | "SkipTurnEffect"
-        | "SneakCostEffect"
-        | "SolveCaseEffect"
-        | "LinkPermanentsEffect"
-        | "SoulbondPairEffect"
-        | "SupportEffect"
-        | "SuspectEffect"
-        | "TagAttachedToSourceEffect"
-        | "TagOtherBlockParticipantEffect"
-        | "TagPlayersEffect"
-        | "TagTriggeringAttackerEffect"
-        | "TagTriggeringBlockersEffect"
-        | "TagTriggeringDamageTargetEffect"
-        | "TagTriggeringObjectEffect"
-        | "TagSplicedCardsEffect"
-        | "TagLastDamageSourceEffect"
-        | "LinkObjectsToGroupEffect"
-        | "TagTriggeringSourceEffect"
-        | "TakeInitiativeEffect"
-        | "TapCostObjects"
-        | "TapEffect"
-        | "TargetOnlyEffect"
-        | "TicketCountersEffect"
-        | "TransformEffect"
-        | "TurnFaceDownEffect"
-        | "TurnFaceUpEffect"
-        | "UmbraArmorEffect"
-        | "UnattachObjectsEffect"
-        | "UnearthEffect"
-        | "UnlockRoomDoorEffect"
-        | "UntapEffect"
-        | "VariableCasualtyPlaneswalkerCopyEffect"
-        | "VentureIntoDungeonEffect"
-        | "WardCounterEffect"
-        | "WinTheGameEffect" => Leaf,
-        // Battlefield-only component merge: counters/attachments transfer,
-        // but no component crosses a zone boundary.
-        "MergePermanentsEffect" => Leaf,
-        // Records exact Exile/Battlefield associations and emits a completed
-        // action receipt; selection/exile are separate authored instructions.
-        "LinkExiledCardsEffect" => Leaf,
-        _ => Unknown,
-    }
+/// A closed, typed dispatch key. The static wire names are used only by
+/// artifact serialization and registry validation.
+pub trait RegisteredEffect {
+    fn effect_kind(&self) -> EffectKind;
+}
+
+macro_rules! contracts {
+    ($($kind:ident $(<$($param:ident),+>)? => $policy:ident),* $(,)?) => {
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+        pub enum EffectKind {
+            $($kind,)*
+            Native,
+        }
+
+        impl EffectKind {
+            pub const fn library_movement(self) -> LibraryMovementPolicy {
+                match self {
+                    $(Self::$kind => LibraryMovementPolicy::$policy,)*
+                    Self::Native => LibraryMovementPolicy::Unknown,
+                }
+            }
+
+            pub const fn wire_name(self) -> &'static str {
+                match self {
+                    $(Self::$kind => stringify!($kind),)*
+                    Self::Native => "Native",
+                }
+            }
+
+            #[cfg(test)]
+            fn from_wire_name(name: &str) -> Option<Self> {
+                match name {
+                    $(stringify!($kind) => Some(Self::$kind),)*
+                    _ => None,
+                }
+            }
+        }
+
+        $(contracts!(@bind $kind $(<$($param),+>)?);)*
+    };
+    (@bind $kind:ident <Runtime>) => {};
+    (@bind $kind:ident $(<$($param:ident),+>)?) => {
+        impl $(<$($param),+>)? RegisteredEffect for crate::effect::$kind $(<$($param),+>)? {
+            fn effect_kind(&self) -> EffectKind { EffectKind::$kind }
+        }
+    };
+}
+
+// <Runtime> marks types supplied by an adapter instead of the shared model.
+contracts! {
+    ActivateAbilityWithoutCostsEffect => Moves,
+    ActivateManaAbilityOfEachLandEffect => Moves,
+    AdaptEffect => Leaf,
+    AddColorlessManaEffect<Runtime> => Leaf,
+    AddManaEffect => Leaf,
+    AddManaEqualToManaCostEffect => Leaf,
+    AddManaFromCommanderColorIdentityEffect => Leaf,
+    AddManaLostThisWayEffect => Leaf,
+    AddManaOfAnyColorEffect => Leaf,
+    AddManaOfAnyOneColorEffect => Leaf,
+    AddManaOfChosenColorEffect => Leaf,
+    AddManaOfColorsAmongEffect => Leaf,
+    AddManaOfImprintedColorsEffect => Leaf,
+    AddManaOfLandProducedTypesEffect => Leaf,
+    AddManaOfNotedTypeEffect => Leaf,
+    AddOneManaOfAnyColorAmongEffect => Leaf,
+    AddScaledManaEffect => Leaf,
+    AdditionalLandPlaysEffect => Leaf,
+    AdditionalPhasesEffect => Leaf,
+    AdditionalStepsEffect => Leaf,
+    AmassEffect => Leaf,
+    AmplifyEffect => Leaf,
+    ApplyContinuousEffect<Target, Modification, RuntimeModification, Condition, SourceType> => Deferred,
+    ApplyDesignation<Runtime> => Leaf,
+    ApplyReplacementEffect<Runtime> => Deferred,
+    AscendEffect => Leaf,
+    AssignNoCombatDamageEffect => Leaf,
+    AttachObjectsEffect => Leaf,
+    AttachToEffect => Leaf,
+    AuraSwapEffect => Leaf,
+    BackupEffect<A> => Deferred,
+    BecomeBasicLandTypeChoiceEffect => Leaf,
+    BecomeBlockedEffect => Leaf,
+    BecomeColorChoiceEffect => Leaf,
+    BecomeCreatureTypeChoiceEffect => Leaf,
+    BecomeForetoldEffect => Leaf,
+    BecomeMonarchEffect => Leaf,
+    BecomePlottedEffect => Leaf,
+    BecomeSaddledUntilEotEffect => Leaf,
+    BeholdEffect => Leaf,
+    BidLifeEffect<E> => Inspect,
+    BindXValueEffect<E> => Inspect,
+    BlockAttackerOfChoiceEffect => Leaf,
+    BolsterEffect => Leaf,
+    CantEffect => Leaf,
+    CardDefinitionScopeEffect<Runtime> => Inspect,
+    CascadeEffect<Runtime> => Moves,
+    CastEncodedCardCopyEffect<Runtime> => Leaf,
+    CastFaceDownUsingActivationManaEffect => Leaf,
+    CastSourceEffect => Inspect,
+    CastStoredCardCopyEffect<Runtime> => Leaf,
+    CastTaggedEffect<C> => Inspect,
+    ChangeTextEffect<Runtime> => Leaf,
+    ChooseCardNameEffect => Leaf,
+    ChooseCardTypeEffect => Leaf,
+    ChooseColorEffect => Leaf,
+    ChooseCreatureTypeEffect => Leaf,
+    ChooseFriendsOrFoesEffect => Leaf,
+    ChooseLandTypeEffect => Leaf,
+    ChooseModeEffect<E> => Inspect,
+    ChooseNamedOptionEffect => Leaf,
+    ChooseNewTargetsEffect => Leaf,
+    ChooseNumberAtRandomEffect => Leaf,
+    ChooseNumberEffect => Leaf,
+    ChooseObjectsEffect => Inspect,
+    ChoosePlayerEffect => Leaf,
+    ChoosePlayerOptionEffect => Leaf,
+    ChooseSpellCastHistoryEffect => Leaf,
+    CipherEffect => Leaf,
+    ClashEffect => Leaf,
+    ClearDamageEffect<Runtime> => Leaf,
+    ClearGoadEffect => Leaf,
+    ClearSuspectedEffect => Leaf,
+    CoinFlipLifeStakesEffect => Leaf,
+    CollectEvidenceEffect => Leaf,
+    CollectManaPaymentsEffect<E> => Inspect,
+    CompletePlayerDungeon<Runtime> => Leaf,
+    ConditionalEffect<E> => Inspect,
+    ConniveEffect => Moves,
+    ConspireCostEffect => Leaf,
+    ConsultTopOfLibraryEffect => Inspect,
+    ControlCombatChoicesThisTurnEffect => Leaf,
+    ControlPlayerEffect => Leaf,
+    ControlVotesThisTurnEffect => Leaf,
+    ConvertEffect => Leaf,
+    CopyFromDefinitionEffect<Runtime> => Deferred,
+    CopySpellEffect => Leaf,
+    CopySpellForEachTargetEffect => Leaf,
+    CounterAbilityEffect<Runtime> => Inspect,
+    CounterEffect => Leaf,
+    CounterPlacement<Runtime> => Leaf,
+    CounterRemoval<Runtime> => Leaf,
+    CounterRemovalCost<Runtime> => Leaf,
+    CreateCardsEffect<Runtime> => Moves,
+    CreateEmblemEffect<E> => Deferred,
+    CreateLinkedFaceTokenEffect => Deferred,
+    CreateTokenCopyEffect<A> => Deferred,
+    CreateTokenEffect<D> => Deferred,
+    CrewCostEffect => Leaf,
+    CumulativeUpkeepEffect<E> => Inspect,
+    DamageBatch<Runtime> => Leaf,
+    DealDamageBySourcesEffect => Leaf,
+    DealDamageEachEffect => Leaf,
+    DealDamageEffect => Leaf,
+    DealDamageToRecipientsEffect => Leaf,
+    DealDistributedDamageEffect => Leaf,
+    DeclareBlockersByRandomPilesThisTurnEffect => Leaf,
+    DestroyEffect => Leaf,
+    DestroyNoRegenerationEffect => Leaf,
+    DetainEffect => Leaf,
+    DevourEffect => Leaf,
+    DirectionalAdjacentPlayerControlEffect => Leaf,
+    DiscardEffect => Leaf,
+    DiscardHandEffect => Leaf,
+    DiscoverEffect => Moves,
+    DoubleCountersEffect => Leaf,
+    DoubleManaPoolEffect => Leaf,
+    DrawCardsEffect => Moves,
+    DrawForEachTaggedMatchingEffect => Moves,
+    DrawTheGameEffect => Leaf,
+    EachPlayerSacrificesEffect<Runtime> => Leaf,
+    EachPlayerScryEffect => Leaf,
+    EarthbendEffect => Leaf,
+    EmitGiftGivenEffect => Leaf,
+    EmitKeywordActionEffect => Leaf,
+    EmpowerJaceEffect => Leaf,
+    EmptyManaPoolEffect => Leaf,
+    EndCombatPhaseEffect => Leaf,
+    EndTurnEffect => Leaf,
+    EnergyCountersEffect => Leaf,
+    EnterAttackingEffect<Runtime> => Leaf,
+    EpicSpellCopyEffect<Runtime> => Leaf,
+    EvolveEffect => Leaf,
+    ExchangeBlocksEffect => Leaf,
+    ExchangeControlEffect => Leaf,
+    ExchangeLifeTotalsEffect => Leaf,
+    ExchangeTextBoxesEffect => Leaf,
+    ExchangeValuesEffect => Leaf,
+    ExchangeZonesEffect => Inspect,
+    ExecuteWithSourceEffect<E> => Inspect,
+    ExertCostEffect => Leaf,
+    ExileEffect => Inspect,
+    ExileInsteadOfGraveyardEffect => Leaf,
+    ExileTaggedWhenSourceLeavesEffect => Leaf,
+    ExileThenGrantPlayEffect<Runtime> => Inspect,
+    ExileTopOfLibraryEffect => Moves,
+    ExileUntilEffect => Inspect,
+    ExileUntilMatchCastEffect<Runtime> => Moves,
+    ExileUntilMatchEffect<Runtime> => Moves,
+    ExileUntilMatchGrantPlayEffect<Runtime> => Moves,
+    ExperienceCountersEffect => Leaf,
+    ExploreEffect => Moves,
+    ExtraTurnAfterNextTurnEffect => Leaf,
+    ExtraTurnEffect => Leaf,
+    FatesealEffect => Leaf,
+    FightEffect => Leaf,
+    FirstResolutionEachTurnEffect<E> => Inspect,
+    FlipCoinEffect => Leaf,
+    FlipEffect => Leaf,
+    ForEachAnnouncedTargetSlotEffect<E> => Inspect,
+    ForEachControllerOfTaggedEffect<E> => Inspect,
+    ForEachCounterKindPutOrRemoveEffect => Leaf,
+    ForEachObject<E> => Inspect,
+    ForEachObjectCorrelatedResultEffect<E> => Inspect,
+    ForEachTaggedEffect<E> => Inspect,
+    ForEachTaggedPlayerEffect<E> => Inspect,
+    ForPlayersEffect<E> => Inspect,
+    GainControlEffect<Runtime> => Leaf,
+    GainLifeEffect => Leaf,
+    GivePlayerCountersEffect => Leaf,
+    GoadEffect => Leaf,
+    GrantAbilitiesAllEffect<Runtime> => Deferred,
+    GrantAbilitiesTargetEffect<A> => Deferred,
+    GrantActivationCostAlternativeEffect => Leaf,
+    GrantBySpecEffect<S, D> => Deferred,
+    GrantEffect<G, D> => Deferred,
+    GrantEndThisEffectPaymentEffect => Leaf,
+    GrantExileControllerInspectionEffect => Leaf,
+    GrantLoyaltyActivationAllowanceEffect => Leaf,
+    GrantManaAbilityUntilEotEffect<Runtime> => Deferred,
+    GrantNextSpellAbilityEffect<A> => Deferred,
+    GrantNextSpellCostReductionEffect => Leaf,
+    GrantObjectAbilityEffect<Runtime> => Deferred,
+    GrantPayLifeManaAbilityUntilEndOfTurnEffect => Deferred,
+    GrantPlayTaggedEffect<C> => Deferred,
+    GrantRepeatableManaPaymentActionUntilEndOfTurnEffect<E> => Deferred,
+    GrantTaggedSpellFreeCastUntilEndOfTurnEffect => Deferred,
+    GrantTaggedSpellLifeCostByManaValueEffect => Deferred,
+    GrantTapUncontrolledLandsForManaEffect => Leaf,
+    HauntExileEffect<E> => Deferred,
+    HealDamageEffect => Leaf,
+    IfEffect<E> => Inspect,
+    ImprintFromHandEffect<Runtime> => Leaf,
+    IncreaseSpeedEffect => Leaf,
+    IncubateEffect => Leaf,
+    InvestigateEffect => Leaf,
+    KeepGreatestManaValuePlayersEffect => Leaf,
+    KeywordActionCompletion<Runtime> => Leaf,
+    KeywordActionProgram<Runtime> => Leaf,
+    LearnEffect => Moves,
+    LifeChanges<Runtime> => Leaf,
+    LinkExiledCardsEffect => Leaf,
+    LinkObjectsToGroupEffect => Leaf,
+    LinkPermanentsEffect => Leaf,
+    LocalRewriteEffect<E> => Inspect,
+    LookAtCards<Runtime> => Leaf,
+    LookAtHandEffect => Leaf,
+    LookAtObjectsEffect => Leaf,
+    LookAtTopCardsEffect => Inspect,
+    LoseLifeEffect => Leaf,
+    LoseTheGameEffect => Leaf,
+    ManaRestrictedEffect<E> => Inspect,
+    ManaRetainedEffect<E> => Inspect,
+    ManifestCardFromHandEffect => Leaf,
+    ManifestDreadEffect => Moves,
+    ManifestObjectsEffect => Inspect,
+    ManifestTopCardOfLibraryEffect => Moves,
+    MayCastForMadnessCostEffect<Runtime> => Leaf,
+    MayCastForMiracleCostEffect => Leaf,
+    MayCastMatchingSpellWithoutPayingManaCostEffect => Inspect,
+    MayEffect<E> => Inspect,
+    MayMoveToZoneEffect => Inspect,
+    MeldEffect => Leaf,
+    MeleeEffect<Runtime> => Leaf,
+    MergePermanentsEffect => Leaf,
+    MillEffect => Moves,
+    ModifyPowerToughnessAllEffect<Runtime> => Leaf,
+    ModifyPowerToughnessEffect => Leaf,
+    ModifyPowerToughnessForEachEffect => Leaf,
+    MonstrosityEffect => Leaf,
+    MoveAllCountersEffect => Leaf,
+    MoveCountersEffect => Leaf,
+    MoveOneCounterEffect => Leaf,
+    MoveReplacedObjectToLibraryEffect<Runtime> => Leaf,
+    MoveToLibraryNthFromTopEffect => Inspect,
+    MoveToLibraryTopOrBottomChoiceEffect => Inspect,
+    MoveToZoneEffect<M> => Inspect,
+    MultipliedTokenInstruction<Runtime> => Leaf,
+    MustAttackPlayerThisTurnEffect => Leaf,
+    NamedActionProgramEffect<E> => Inspect,
+    NextAdaptIgnoresCountersEffect => Leaf,
+    NinjutsuCostEffect => Leaf,
+    NinjutsuEffect => Leaf,
+    NoteActivationManaPaymentEffect => Leaf,
+    NoteActivationManaTypeEffect => Leaf,
+    NoteCountersEffect => Leaf,
+    NoteLifeTotalEffect => Leaf,
+    NoteObjectNamesEffect<Runtime> => Leaf,
+    NoteTriggeringCreatureTypeEffect => Leaf,
+    OpenAttractionEffect => Leaf,
+    PayAnyEnergyEffect => Leaf,
+    PayAnyLifeEffect => Leaf,
+    PayEnergyEffect => Leaf,
+    PayLifeEffect => Leaf,
+    PayManaEffect => Leaf,
+    PerformNamedActionEffect => Leaf,
+    PhaseInEffect => Leaf,
+    PhaseOutEffect => Leaf,
+    PlaySubgameEffect<E> => Moves,
+    PlayWithHandRevealedEffect => Leaf,
+    PlayerCountersEffect<Runtime> => Leaf,
+    PlayerOccurrences<Runtime> => Inspect,
+    PoisonCountersEffect => Leaf,
+    PopulateEffect => Leaf,
+    PrepareEffect => Leaf,
+    PreventAllCombatDamageEffect => Leaf,
+    PreventAllCombatDamageFromEffect<Runtime> => Leaf,
+    PreventAllDamageEffect<E> => Deferred,
+    PreventAllDamageToTargetEffect<E> => Deferred,
+    PreventDamageEffect<E> => Deferred,
+    PreventNextTimeDamageEffect<E> => Leaf,
+    ProliferateEffect => Leaf,
+    PublishKeywordActionCompletion<Runtime> => Leaf,
+    PublishVotingFacts<Runtime> => Leaf,
+    PutCounterOfChosenKindEffect => Leaf,
+    PutCounterOfKindChosenFromEffect => Leaf,
+    PutCounterOfRandomKindEffect => Leaf,
+    PutCountersEffect => Leaf,
+    PutOntoBattlefieldEffect => Inspect,
+    PutRetainedSpellCopyOntoStackEffect => Leaf,
+    PutStickerEffect => Leaf,
+    PutTaggedRemainderOnLibraryBottomEffect => Inspect,
+    RadiationEffect<Runtime> => Moves,
+    RearrangeLookedCardsInLibraryEffect => Leaf,
+    ReconfigureEffect => Leaf,
+    RecordSourceCollectionEffect => Leaf,
+    RedirectAllDamageThisTurnToTargetEffect => Leaf,
+    RedirectEnteringSourceEffect => Leaf,
+    RedirectNextDamageToTargetEffect => Leaf,
+    RedirectNextTimeDamageToSourceEffect => Leaf,
+    RedistributeLifeTotalsEffect => Leaf,
+    ReduceSpeedEffect => Leaf,
+    ReflexiveTriggerEffect<E> => Deferred,
+    RegenerateEffect<E> => Deferred,
+    RegisterCounterPlacementReplacementEffect => Leaf,
+    RegisterDamageAdditionEffect => Leaf,
+    RegisterDamageCounterReplacementEffect => Leaf,
+    RegisterDamageMultiplierEffect => Leaf,
+    RegisterDamagedBySourceZoneReplacementEffect => Leaf,
+    RegisterDrawReplacementEffect<E> => Deferred,
+    RegisterEnterTappedReplacementEffect => Leaf,
+    RegisterEnterUnderControlReplacementEffect => Leaf,
+    RegisterEnterWithCountersReplacementEffect => Leaf,
+    RegisterEventReplacementEffect<E> => Deferred,
+    RegisterExtraDieReplacementEffect => Leaf,
+    RegisterFutureZoneReplacementEffect => Leaf,
+    RegisterManaReplacementEffect => Leaf,
+    RegisterManaRewriteEffect => Leaf,
+    RegisterManaSpendPermissionEffect => Leaf,
+    RegisterNextBatchEnterAsCopyEffect => Leaf,
+    RegisterNextBatchEnterWithCountersEffect => Leaf,
+    RegisterTokenCreationMultiplierEffect => Leaf,
+    RegisterZoneReplacementEffect => Leaf,
+    RegisteredDrawProgram<Runtime> => Leaf,
+    RememberOriginalMovementArrivalsEffect => Inspect,
+    RemoveAnyCountersAmongEffect => Leaf,
+    RemoveAnyCountersFromSourceEffect => Leaf,
+    RemoveCountersEffect => Leaf,
+    RemoveFromCombatEffect => Leaf,
+    RemoveMarkedDamage<Runtime> => Leaf,
+    RemoveOptionalTextFragmentEffect => Leaf,
+    RemoveUpToAnyCountersEffect => Leaf,
+    RemoveUpToCountersEffect => Leaf,
+    RenownEffect => Leaf,
+    ReorderGraveyardEffect => Leaf,
+    ReorderLibraryTopEffect => Leaf,
+    ReorderTopPlanarDeckEffect => Leaf,
+    RepeatEffectsEffect<E> => Inspect,
+    RepeatProcessEffect<E> => Inspect,
+    RepeatProcessPromptEffect => Leaf,
+    ReplaceNextDamageToTargetEffect<E> => Leaf,
+    RerollStoredDieResultsEffect => Leaf,
+    ReselectAttackTargetEffect => Leaf,
+    ResolvesDespiteIllegalTargetsEffect => Leaf,
+    RestartGameEffect => Moves,
+    RetainManaUntilEndOfTurnEffect => Leaf,
+    RetainSpellChoicesEffect => Leaf,
+    RetargetStackObjectEffect => Leaf,
+    ReturnAllToBattlefieldEffect => Inspect,
+    ReturnFromGraveyardOrExileToBattlefieldEffect => Leaf,
+    ReturnFromGraveyardToHandEffect => Leaf,
+    ReturnToHandEffect => Inspect,
+    RevealChosenPlayerEffect => Leaf,
+    RevealChosenSubtypeEffect => Leaf,
+    RevealFromHandEffect => Leaf,
+    RevealObjects<Runtime> => Leaf,
+    RevealSourceFromHandEffect => Leaf,
+    RevealSourceInHandUntilOwnersNextTurnEffect => Leaf,
+    RevealTaggedEffect => Leaf,
+    RevealTopEffect => Inspect,
+    ReverseTurnOrderEffect => Leaf,
+    RingTemptsYouEffect => Leaf,
+    RippleEffect => Moves,
+    RollAndStoreDieResultsEffect => Leaf,
+    RollDiceChooseResultEffect => Leaf,
+    RollDieEffect => Leaf,
+    RollDieKeepHighestPlayersEffect => Leaf,
+    RollPlanarDieEffect => Leaf,
+    RollToVisitAttractionsEffect => Leaf,
+    SacrificeEffect => Leaf,
+    SacrificePlayerEffect => Leaf,
+    SacrificeSourceWhenTaggedLeavesEffect<Runtime> => Leaf,
+    SacrificeTargetEffect => Leaf,
+    SaddleCostEffect => Leaf,
+    ScaleXValueEffect<Runtime> => Leaf,
+    ScheduleDelayedTriggerEffect<E> => Deferred,
+    ScheduleEffectsWhenTaggedLeavesEffect<E> => Deferred,
+    ScryEffect => Leaf,
+    SearchLibraryEffect => Inspect,
+    SearchLibrarySlotsEffect => Inspect,
+    SecretChoiceEffect => Leaf,
+    SequenceEffect<E> => Inspect,
+    SetBasePowerToughnessEffect => Leaf,
+    SetClassLevelEffect => Leaf,
+    SetDayNightEffect => Leaf,
+    SetLifeTotalEffect => Leaf,
+    SetPermanentDesignationEffect => Leaf,
+    ShuffleGraveyardIntoLibraryEffect => Moves,
+    ShuffleHandAndGraveyardIntoLibraryEffect => Moves,
+    ShuffleLibraryAction<Runtime> => Leaf,
+    ShuffleLibraryEffect => Leaf,
+    ShuffleObjectsIntoLibraryEffect => Inspect,
+    SkipCombatPhasesEffect => Leaf,
+    SkipCombatPhasesThisTurnEffect => Leaf,
+    SkipDrawStepEffect => Leaf,
+    SkipMainPhasesThisTurnEffect => Leaf,
+    SkipNextCombatPhaseThisTurnEffect => Leaf,
+    SkipScheduledEffect => Leaf,
+    SkipTurnEffect => Leaf,
+    SneakCostEffect => Leaf,
+    SolveCaseEffect => Leaf,
+    SoulbondPairEffect => Leaf,
+    SupportEffect => Leaf,
+    SurveilEffect => Moves,
+    SuspectEffect => Leaf,
+    TagAllEffect<Runtime> => Inspect,
+    TagAttachedToSourceEffect => Leaf,
+    TagLastDamageSourceEffect => Leaf,
+    TagMatchingObjectsEffect => Inspect,
+    TagOtherBlockParticipantEffect => Leaf,
+    TagPlayersEffect => Leaf,
+    TagSplicedCardsEffect => Leaf,
+    TagTriggeringAttackerEffect => Leaf,
+    TagTriggeringBlockersEffect => Leaf,
+    TagTriggeringDamageTargetEffect => Leaf,
+    TagTriggeringObjectEffect => Leaf,
+    TagTriggeringSourceEffect => Leaf,
+    TaggedEffect<E> => Inspect,
+    TakeInitiativeEffect => Leaf,
+    TapCostObjects<Runtime> => Leaf,
+    TapEffect => Leaf,
+    TargetOnlyEffect => Leaf,
+    TicketCountersEffect => Leaf,
+    TransformEffect => Leaf,
+    TriggerAbilitiesByClassEffect => Leaf,
+    TriggerAdditionalTimeEffect => Leaf,
+    TurnFaceDownEffect => Leaf,
+    TurnFaceUpEffect => Leaf,
+    UmbraArmorEffect<Runtime> => Leaf,
+    UnattachObjectsEffect => Leaf,
+    UnblockSoleBlockedAttackersEffect => Leaf,
+    UnearthEffect => Leaf,
+    UnlessActionEffect<E> => Inspect,
+    UnlessPaysEffect<E> => Inspect,
+    UnlockRoomDoorEffect => Leaf,
+    UntapEffect => Leaf,
+    VariableCasualtyPlaneswalkerCopyEffect => Leaf,
+    VentureIntoDungeonEffect => Leaf,
+    VillainousChoiceEffect<E> => Inspect,
+    VoteEffect<E> => Inspect,
+    WardCounterEffect<Runtime> => Leaf,
+    WinTheGameEffect => Leaf,
+    WithIdEffect<E> => Inspect,
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
     #[test]
     fn every_serialized_effect_has_an_explicit_library_contract() {
         let registry = include_str!("../../ironsmith-artifact-effect-decoder/effect-registry.tsv");
@@ -482,27 +514,54 @@ mod tests {
             .lines()
             .filter(|row| !row.is_empty() && !row.starts_with('#'))
         {
-            let kind = row.split('\t').next().unwrap();
-            assert_ne!(
-                library_movement_policy(kind),
-                LibraryMovementPolicy::Unknown,
-                "missing structural contract: {kind}"
-            );
+            let name = row.split('\t').next().unwrap();
+            let kind = EffectKind::from_wire_name(name)
+                .unwrap_or_else(|| panic!("missing contract for {name}"));
+            assert_eq!(kind.wire_name(), name);
+            assert_ne!(kind.library_movement(), LibraryMovementPolicy::Unknown);
         }
     }
+
     #[test]
     fn linked_definition_creation_and_association_contracts_are_explicit() {
-        assert_eq!(library_movement_policy("CreateLinkedFaceTokenEffect"),
-            library_movement_policy("CreateTokenEffect"));
-        assert_eq!(library_movement_policy("CreateLinkedFaceTokenEffect"), LibraryMovementPolicy::Deferred);
-        assert_eq!(library_movement_policy("MergePermanentsEffect"), LibraryMovementPolicy::Leaf);
-        assert_eq!(library_movement_policy("LinkExiledCardsEffect"), LibraryMovementPolicy::Leaf);
-    }
-    #[test]
-    fn unknown_callback_is_not_a_known_safe_leaf() {
+        use EffectKind::*;
         assert_eq!(
-            library_movement_policy("test::UnmodeledCallback"),
-            LibraryMovementPolicy::Unknown
+            CreateLinkedFaceTokenEffect.library_movement(),
+            CreateTokenEffect.library_movement()
         );
+        assert_eq!(
+            CreateLinkedFaceTokenEffect.library_movement(),
+            LibraryMovementPolicy::Deferred
+        );
+        assert_eq!(
+            MergePermanentsEffect.library_movement(),
+            LibraryMovementPolicy::Leaf
+        );
+        assert_eq!(
+            LinkExiledCardsEffect.library_movement(),
+            LibraryMovementPolicy::Leaf
+        );
+        assert_eq!(Native.library_movement(), LibraryMovementPolicy::Unknown);
+    }
+}
+
+impl RegisteredEffect for crate::ChangeTextEffect {
+    fn effect_kind(&self) -> EffectKind {
+        EffectKind::ChangeTextEffect
+    }
+}
+impl<D> RegisteredEffect for crate::CreateCardsEffect<D> {
+    fn effect_kind(&self) -> EffectKind {
+        EffectKind::CreateCardsEffect
+    }
+}
+impl<D> RegisteredEffect for crate::CopyFromDefinitionEffect<D> {
+    fn effect_kind(&self) -> EffectKind {
+        EffectKind::CopyFromDefinitionEffect
+    }
+}
+impl RegisteredEffect for crate::NoteObjectNamesEffect {
+    fn effect_kind(&self) -> EffectKind {
+        EffectKind::NoteObjectNamesEffect
     }
 }

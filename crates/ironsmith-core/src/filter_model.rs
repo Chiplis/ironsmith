@@ -415,7 +415,7 @@ impl ObjectRef {
 /// Constraint requiring the candidate object to be a legal target for a
 /// referenced stack object.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, Eq, TagKeyWalk, Hash)]
 pub struct TargetabilityConstraint {
     pub stack_object: ObjectRef,
     /// Restrict candidates to controllers different from the spell's current object targets.
@@ -1678,6 +1678,11 @@ impl ObjectFilterUnionSurface {
     }
 }
 
+// Presentation-only metadata is ignored by PartialEq.
+impl std::hash::Hash for ObjectFilterUnionSurface {
+    fn hash<H: std::hash::Hasher>(&self, _: &mut H) {}
+}
+
 impl PartialEq for ObjectFilterUnionSurface {
     fn eq(&self, _other: &Self) -> bool {
         true
@@ -1688,7 +1693,7 @@ impl Eq for ObjectFilterUnionSurface {}
 
 /// Which power/toughness reference a filter should use.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, TagKeyWalk, Hash)]
 pub enum PtReference {
     #[default]
     Effective,
@@ -1697,7 +1702,7 @@ pub enum PtReference {
 
 /// Relationship between a candidate object's own power and toughness.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk, Hash)]
 pub enum PowerToughnessRelation {
     PowerGreaterThanToughness,
     ToughnessGreaterThanPower,
@@ -1706,7 +1711,7 @@ pub enum PowerToughnessRelation {
 
 /// Relationship an object may have with a tagged object set.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk, Hash)]
 pub enum TaggedOpbjectRelation {
     IsTaggedObject,
     /// Matches the captured object incarnation, never a later zone-change object.
@@ -1780,12 +1785,14 @@ pub enum TaggedOpbjectRelation {
     /// is attached to now: "another permanent it can enchant" (Aura Graft).
     /// Appended for wire stability.
     CouldBeEnchantedByTagged,
+    /// A name chosen for the source which the tagged object does not have.
+    OtherChosenNameThanTagged,
 }
 
 /// A characteristic that can be compared between a candidate object and a
 /// separately filtered set of objects.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk, Hash)]
 pub enum ObjectCharacteristic {
     CardType,
     /// Runtime-equivalent to `CardType`, while preserving Oracle's
@@ -1826,7 +1833,7 @@ impl ObjectCharacteristic {
 /// Whether a candidate must share at least one listed characteristic with the
 /// comparison set, or share none of them.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk, Hash)]
 pub enum ObjectCharacteristicRelationKind {
     SharesAny,
     SharesNone,
@@ -1841,7 +1848,7 @@ pub enum ObjectCharacteristicRelationKind {
 /// Multiple characteristics are alternatives, matching Oracle constructions
 /// such as "shares a color or mana value with the exiled card."
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct ObjectCharacteristicRelation {
     pub kind: ObjectCharacteristicRelationKind,
     pub characteristics: Vec<ObjectCharacteristic>,
@@ -1924,7 +1931,7 @@ impl ObjectCharacteristicRelation {
 
 /// Alternative casting capability qualifier for card filters.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk, Hash)]
 pub enum AlternativeCastKind {
     Blitz,
     Dash,
@@ -1939,7 +1946,7 @@ pub enum AlternativeCastKind {
 
 /// Counter-state qualifier for object filters.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk, Hash)]
 pub enum CounterConstraint {
     Any,
     Typed(CounterType),
@@ -1951,7 +1958,7 @@ pub enum CounterConstraint {
 
 /// A parity requirement for numeric object properties.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk, Hash)]
 pub enum ParityRequirement {
     Odd,
     Even,
@@ -1983,14 +1990,14 @@ impl ParityRequirement {
 
 /// Power relationship against the source object in filter context.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk, Hash)]
 pub enum SourcePowerRelation {
     LessThanSource,
 }
 
 /// Stack object kind constraint for stack-targeting filters.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk, Hash)]
 pub enum StackObjectKind {
     Spell,
     Ability,
@@ -2001,7 +2008,7 @@ pub enum StackObjectKind {
 
 /// A tagged-object constraint used by object filters.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, Eq, TagKeyWalk, Hash)]
 pub struct TaggedObjectConstraint {
     pub tag: TagKey,
     pub relation: TaggedOpbjectRelation,
@@ -2009,7 +2016,7 @@ pub struct TaggedObjectConstraint {
 
 /// Filter for selecting players.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, Default, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, Default, TagKeyWalk, Hash)]
 #[tag_walk(player_ref)]
 pub enum PlayerFilter {
     #[default]
@@ -2677,6 +2684,7 @@ impl PlayerFilter {
 /// A numeric comparison for filtering.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Hash)]
 pub enum Comparison {
     Equal(i32),
     OneOf(Vec<i32>),
@@ -2806,7 +2814,7 @@ impl Comparison {
 /// player; this constraint asks which player controlled the source of the
 /// counter-placement event for this exact object during the current turn.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct CountersPutOnThisTurnConstraint {
     /// `None` matches counters of any type.
     pub counter_type: Option<CounterType>,
@@ -2836,7 +2844,7 @@ impl CountersPutOnThisTurnConstraint {
 /// artifact" is the current source instance (stable identity), so the history
 /// is still readable after that source has left the battlefield.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct CounterSourceHistoryConstraint {
     pub counter_type: CounterType,
     /// The source has put a counter of this kind on the object.
@@ -2869,6 +2877,11 @@ impl LiteralNameSurface {
     pub fn as_deref(&self) -> Option<&str> {
         self.0.as_deref()
     }
+}
+
+// Presentation-only metadata is ignored by PartialEq.
+impl std::hash::Hash for LiteralNameSurface {
+    fn hash<H: std::hash::Hasher>(&self, _: &mut H) {}
 }
 
 impl PartialEq for LiteralNameSurface {
@@ -3002,7 +3015,7 @@ pub fn with_continuous_control_by_chooser<R>(render: impl FnOnce() -> R) -> R {
 
 /// Names retained on exact objects of an actual completed named operation.
 #[cfg_attr(feature="serde",derive(serde::Serialize,serde::Deserialize))]
-#[derive(Debug,Clone,PartialEq,TagKeyWalk)]
+#[derive(Debug,Clone,PartialEq,TagKeyWalk, Hash)]
 pub struct NamedActionObjectNameCondition {
     pub label:String,
     pub player:PlayerFilter,
@@ -3011,7 +3024,7 @@ pub struct NamedActionObjectNameCondition {
 
 /// A pure positional library predicate. It neither inspects nor reveals cards.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct LibraryBoundary {
     pub from_top: bool,
     /// Box the recursive Value -> Count(ObjectFilter) -> LibraryBoundary path.
@@ -3026,14 +3039,14 @@ pub struct NamedActionObjectRequirement { pub minimum: u32, pub filter: Box<Obje
 
 /// Exiled members related to one or more exact battlefield hosts.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct RelatedExileAnchor {
     pub relationship: String,
     pub host: Box<crate::ChooseSpec>,
 }
 /// A host's named exiled-card collection, independently qualified and counted.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct RelatedExileMembers {
     pub relationship: String,
     pub filter: Box<ObjectFilter>,
@@ -3049,7 +3062,7 @@ pub struct RelatedExileMembers {
 /// count. Reads go through `Deref`; a write through `DerefMut` copies the
 /// record first when it is shared, so handles never observe each other's
 /// edits. Serialized form is exactly that of the field record.
-#[derive(Clone, PartialEq, Default, TagKeyWalk)]
+#[derive(Clone, PartialEq, Default, TagKeyWalk, Hash)]
 pub struct ObjectFilter(std::sync::Arc<ObjectFilterFields>);
 
 impl std::ops::Deref for ObjectFilter {
@@ -3101,7 +3114,7 @@ impl<'de> serde::Deserialize<'de> for ObjectFilter {
 /// "it would destroy a land you control": an action a stack object's
 /// resolution would perform, and the objects it would perform it on.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct WouldActOn {
     pub action: PriorEffectAction,
     pub object: Box<ObjectFilter>,
@@ -3164,7 +3177,7 @@ impl CastZoneOwner {
 
 /// The fields of an [`ObjectFilter`].
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Clone, PartialEq, Default, TagKeyWalk)]
+#[derive(Clone, PartialEq, Default, TagKeyWalk, Hash)]
 pub struct ObjectFilterFields {
     pub zone: Option<Zone>,
     /// Members of a persistent group owned by the referenced object.
@@ -6495,9 +6508,27 @@ impl ObjectFilter {
 
     pub fn description(&self) -> String {
         if let Some(declaration) = folded_target_declaration_for(self) {
+            clear_recorded_filter_phrase();
             return declaration;
         }
-        comma_separate_stacked_negations(self.description_text())
+        let raw = self.description_text();
+        let raw_len = raw.len();
+        let text = comma_separate_stacked_negations(raw);
+        settle_recorded_filter_phrase(raw_len, text.len());
+        text
+    }
+
+    /// [`Self::description`] together with the typed reading of the phrase
+    /// it produced: its indefinite article, its exclusion word, its head
+    /// noun and its controller phrase (see [`FilterPhrase`]).
+    pub fn describe(&self) -> FilterPhrase {
+        describe_filter_phrase(|| self.description())
+    }
+
+    /// [`Self::describe`] with `noun` as the untyped default head noun (see
+    /// [`Self::description_with_default_noun`]).
+    pub fn describe_with_default_noun(&self, noun: &'static str) -> FilterPhrase {
+        describe_filter_phrase(|| self.description_with_default_noun(noun))
     }
 
     /// The noun phrase a quantifier such as "each" governs: the exclusion of
@@ -6561,6 +6592,7 @@ impl ObjectFilter {
             unexcluded.other = false;
             unexcluded.set_other_than_source_surface(false);
             let text = unexcluded.description_text();
+            let unexcluded_len = text.len();
             // The exclusion moves behind the noun, but the determiner stays
             // the one the "other" form takes: a quantified "other" reads
             // with the quantifier alone, an unquantified "another" is the
@@ -6569,6 +6601,7 @@ impl ObjectFilter {
                 SourceExclusionDeterminer::Indefinite => ensure_indefinite_article(text),
                 SourceExclusionDeterminer::Quantified | SourceExclusionDeterminer::OwnLead => text,
             };
+            let article_added = text.len() - unexcluded_len;
             let source = if source_self_reference_installed() {
                 source_self_reference("").to_string()
             } else {
@@ -6582,10 +6615,12 @@ impl ObjectFilter {
                 .iter()
                 .filter_map(|marker| text.find(marker))
                 .min();
-            return match relative_at {
+            let text = match relative_at {
                 Some(at) => format!("{}{exclusion}{}", &text[..at], &text[at..]),
                 None => format!("{text}{exclusion}"),
             };
+            record_extended_filter_phrase(unexcluded_len, article_added, text.len());
+            return text;
         }
         // Only the outermost description is quantified: nested descriptions
         // (qualifiers, exclusions) keep their own determiners. The flag is
@@ -6609,6 +6644,7 @@ impl ObjectFilter {
         }
         let _restore_quantified =
             RestoreQuantified(quantified, split_exclusion, collection);
+        let reflexive_controller = take_reflexive_controller();
         let exclusion_word = |quantified: bool| -> Option<String> {
             if split_exclusion {
                 EXCLUSION_OMITTED.with(|flag| flag.set(true));
@@ -7495,6 +7531,13 @@ impl ObjectFilter {
                 PlayerFilter::AliasedOwnerOf(_) => parts.push("that player's".to_string()),
             }
         }
+        // The referenced controller is the subject of the clause (see
+        // [`with_reflexive_controller`]): "exiles a creature they control".
+        if reflexive_controller.0
+            && controller_suffix.as_deref() == Some("that player controls")
+        {
+            controller_suffix = Some("they control".to_string());
+        }
 
         // "target creature you cast this turn" (Cycle of Life): a permanent
         // whose spell its controller cast this turn.
@@ -8075,6 +8118,9 @@ impl ObjectFilter {
                         post_noun_qualifiers.push(qualifier);
                     }
                 }
+                TaggedOpbjectRelation::OtherChosenNameThanTagged => {
+                    post_noun_qualifiers.push("with the other chosen name".to_string());
+                }
                 TaggedOpbjectRelation::DifferentNameFromTagged => {
                     if let Some(surface) = self.same_name_antecedent_surface() {
                         let antecedent = if constraint.tag.as_str() == crate::SOURCE_OBJECT_TAG {
@@ -8144,7 +8190,14 @@ impl ObjectFilter {
                     }
                 }
                 TaggedOpbjectRelation::ManaValueLtTagged => {
-                    post_noun_qualifiers.push("with lesser mana value than it".to_string());
+                    post_noun_qualifiers.push(
+                        if comparand_is_implicit() {
+                            "with lesser mana value"
+                        } else {
+                            "with lesser mana value than it"
+                        }
+                        .to_string(),
+                    );
                 }
                 TaggedOpbjectRelation::SharesColorWithTagged => {
                     if let Some(surface) = self.additional_cost_object_surface() {
@@ -8763,6 +8816,8 @@ impl ObjectFilter {
                 )
             );
 
+        // The class of the head noun, decided with the noun itself.
+        let mut head_noun_kind = FilterHeadNoun::Type;
         let mut type_phrase = if !self.all_card_types.is_empty() {
             Some((
                 true,
@@ -8783,15 +8838,18 @@ impl ObjectFilter {
                         "of {}",
                         describe_card_type_source_phrase(&self.card_types, self.union_connective())
                     ));
+                    head_noun_kind = FilterHeadNoun::Ability;
                     Some((false, "loyalty ability".to_string()))
                 } else {
                     post_noun_qualifiers.push(format!(
                         "from {} source",
                         describe_card_type_source_phrase(&self.card_types, self.union_connective())
                     ));
+                    head_noun_kind = FilterHeadNoun::of_stack_object(kind);
                     Some((false, describe_stack_object_kind(kind).to_string()))
                 }
             } else if has_all_permanent_types || has_all_permanent_spell_types {
+                head_noun_kind = FilterHeadNoun::Permanent;
                 Some((true, "permanent".to_string()))
             } else {
                 let card_type_phrase = if self.has_conjunctive_set_surface() {
@@ -8812,7 +8870,7 @@ impl ObjectFilter {
                 self.explicit_card_type_noun().unwrap().name().to_string(),
             ))
         } else if !self.token && !subtype_implies_type {
-            let default_noun = if self.source {
+            let (default_kind, default_noun) = if self.source {
                 match self.zone {
                     Some(Zone::Graveyard)
                     | Some(Zone::Hand)
@@ -8820,21 +8878,29 @@ impl ObjectFilter {
                     | Some(Zone::Exile)
                     | Some(Zone::Command)
                     | Some(Zone::Ante)
-                    | Some(Zone::OutsideGame) => "card",
-                    _ => watched_source_object_noun().unwrap_or_else(|| {
-                        source_self_reference("this source")
-                            .strip_prefix("this ")
-                            .unwrap_or("source")
-                    }),
+                    | Some(Zone::OutsideGame) => (FilterHeadNoun::Card, "card"),
+                    _ => (
+                        FilterHeadNoun::Source,
+                        watched_source_object_noun().unwrap_or_else(|| {
+                            source_self_reference("this source")
+                                .strip_prefix("this ")
+                                .unwrap_or("source")
+                        }),
+                    ),
                 }
             } else {
                 match self.zone {
-                    Some(Zone::Battlefield) | None if self.ring_bearer => "Ring-bearer",
-                    Some(Zone::Battlefield) | None if self.is_commander => "commander",
-                    None => UNTYPED_DEFAULT_NOUN
-                        .with(std::cell::Cell::get)
-                        .unwrap_or("permanent"),
-                    Some(Zone::Battlefield) => "permanent",
+                    Some(Zone::Battlefield) | None if self.ring_bearer => {
+                        (FilterHeadNoun::RingBearer, "Ring-bearer")
+                    }
+                    Some(Zone::Battlefield) | None if self.is_commander => {
+                        (FilterHeadNoun::Commander, "commander")
+                    }
+                    None => match UNTYPED_DEFAULT_NOUN.with(std::cell::Cell::get) {
+                        Some(noun) => (FilterHeadNoun::Context, noun),
+                        None => (FilterHeadNoun::Permanent, "permanent"),
+                    },
+                    Some(Zone::Battlefield) => (FilterHeadNoun::Permanent, "permanent"),
                     Some(Zone::Stack) => {
                         let kind = self.stack_kind.unwrap_or({
                             if self.has_mana_cost {
@@ -8846,9 +8912,9 @@ impl ObjectFilter {
                         if kind == StackObjectKind::SpellOrAbility
                             && self.has_conjunctive_set_surface()
                         {
-                            "spell and ability"
+                            (FilterHeadNoun::SpellOrAbility, "spell and ability")
                         } else {
-                            describe_stack_object_kind(kind)
+                            (FilterHeadNoun::of_stack_object(kind), describe_stack_object_kind(kind))
                         }
                     }
                     Some(Zone::Graveyard)
@@ -8860,7 +8926,7 @@ impl ObjectFilter {
                     | Some(Zone::OutsideGame)
                         if self.is_commander =>
                     {
-                        "commander"
+                        (FilterHeadNoun::Commander, "commander")
                     }
                     Some(Zone::Graveyard)
                     | Some(Zone::Hand)
@@ -8868,20 +8934,23 @@ impl ObjectFilter {
                     | Some(Zone::Exile)
                     | Some(Zone::Command)
                     | Some(Zone::Ante)
-                    | Some(Zone::OutsideGame) => "card",
+                    | Some(Zone::OutsideGame) => (FilterHeadNoun::Card, "card"),
                 }
             };
             // The object this Aura enchants is of the kind it can enchant.
-            let enchanted_object = default_noun == "permanent"
+            let enchanted_object = default_kind == FilterHeadNoun::Permanent
                 && (attached_adjective == Some("enchanted")
                     || self.tagged_constraints.iter().any(|constraint| {
                         constraint.relation == TaggedOpbjectRelation::IsTaggedObject
                             && constraint.tag.as_str() == "enchanted"
                     }));
-            let noun = enchanted_object
-                .then(enchanted_object_noun)
-                .flatten()
-                .unwrap_or_else(|| default_noun.to_string());
+            let enchanted_noun = enchanted_object.then(enchanted_object_noun).flatten();
+            head_noun_kind = if enchanted_noun.is_some() {
+                FilterHeadNoun::Context
+            } else {
+                default_kind
+            };
+            let noun = enchanted_noun.unwrap_or_else(|| default_noun.to_string());
             Some((false, noun))
         } else {
             None
@@ -8962,12 +9031,15 @@ impl ObjectFilter {
             match type_phrase.as_mut() {
                 Some((true, phrase)) if !phrase.ends_with(" card") => {
                     phrase.push_str(" card");
+                    head_noun_kind = FilterHeadNoun::Card;
                 }
                 Some((false, phrase)) if phrase == "permanent" => {
                     *phrase = "card".to_string();
+                    head_noun_kind = FilterHeadNoun::Card;
                 }
                 None => {
                     type_phrase = Some((false, "card".to_string()));
+                    head_noun_kind = FilterHeadNoun::Card;
                 }
                 _ => {}
             }
@@ -8982,6 +9054,7 @@ impl ObjectFilter {
             && !phrase.ends_with(" card")
         {
             phrase.push_str(" card");
+            head_noun_kind = FilterHeadNoun::Card;
         }
         if let Some((type_is_card_type, phrase)) = type_phrase.as_mut()
             && *type_is_card_type
@@ -8989,6 +9062,11 @@ impl ObjectFilter {
             && !phrase.ends_with(" spell")
         {
             phrase.push_str(" spell");
+            head_noun_kind = FilterHeadNoun::Spell;
+        }
+        if type_phrase.is_none() {
+            // A subtype (or nothing) is the head.
+            head_noun_kind = FilterHeadNoun::Type;
         }
         if self.has_plural_object_noun_surface()
             && matches!(
@@ -9014,6 +9092,8 @@ impl ObjectFilter {
         let source_surface_replaces_noun = self.source && source_surface_text.is_some();
         let head_noun_index = parts.len();
         let mut head_noun_pluralized = false;
+        let generic_head_noun =
+            matches!((&type_phrase, &subtype_phrase), (Some((false, _)), None));
         if source_surface_replaces_noun {
             // The parsed oracle surface already contains the self-reference noun
             // ("this Equipment", "this creature", a short card name, etc.).
@@ -9054,6 +9134,9 @@ impl ObjectFilter {
                     if let Some((_, terminal_noun)) = terminal_noun {
                         description.push(' ');
                         description.push_str(&terminal_noun);
+                    } else if !subtype_first {
+                        // The union closes with a subtype word.
+                        head_noun_kind = FilterHeadNoun::Type;
                     }
                     parts.push(description);
                 }
@@ -9087,6 +9170,10 @@ impl ObjectFilter {
                         )
                     {
                         parts.push("card".to_string());
+                        head_noun_kind = FilterHeadNoun::Card;
+                    } else {
+                        // The land type word alone is the head ("Forest").
+                        head_noun_kind = FilterHeadNoun::Type;
                     }
                 }
                 (Some((type_is_card_type, type_phrase)), Some(subtype_phrase))
@@ -9138,6 +9225,7 @@ impl ObjectFilter {
         }
         if append_token_after_type {
             parts.push("token".to_string());
+            head_noun_kind = FilterHeadNoun::Token;
         }
         // A described collection names its members with the plural head noun.
         if plural_noun
@@ -9176,6 +9264,12 @@ impl ObjectFilter {
             ));
         }
 
+        let recorded_head = recording_filter_phrase()
+            .then(|| parts.get(head_noun_index..).map(|head| head.join(" ")))
+            .flatten()
+            .filter(|head| !head.is_empty() && !source_surface_replaces_noun);
+        let recorded_controller =
+            recording_filter_phrase().then(|| controller_suffix.clone()).flatten();
         // Oracle places controller and owner scope immediately after the noun,
         // before restrictive qualifiers: "a creature you control with
         // deathtouch", not "a creature with deathtouch you control". Keep the
@@ -9222,6 +9316,8 @@ impl ObjectFilter {
             (None, Some(owner)) => parts.push(owner),
             (None, None) => {}
         }
+        // What follows the head noun and its controller/owner scope.
+        let qualifier_index = parts.len();
 
         if self.has_each_basic_land_type_surface() {
             parts.push("of each basic land type".to_string());
@@ -9294,13 +9390,18 @@ impl ObjectFilter {
                 (None, Some(owner)) => parts.push(owner.clone()),
                 (None, None) => {}
             }
+            if self.name.as_deref() == Some("{one of the chosen names}") {
+                return format!("{} with one of the chosen names", ensure_indefinite_article(parts.join(" ")));
+            }
             if name == "{chosen name}" {
                 // The name is a runtime back-reference to a previously chosen
                 // card name, not a literal card name.
-                return format!(
-                    "{} with that name",
-                    ensure_indefinite_article(parts.join(" "))
-                );
+                let joined = parts.join(" ");
+                let joined_len = joined.len();
+                let lead = ensure_indefinite_article(joined);
+                let text = format!("{lead} with that name");
+                record_led_filter_phrase(&parts, joined_len, lead.len(), text.len());
+                return text;
             }
             // A moved collection names its origin after the name.
             let origin = if moved_collection
@@ -9312,11 +9413,12 @@ impl ObjectFilter {
             } else {
                 ""
             };
-            return format!(
-                "{} named {}{origin}",
-                ensure_indefinite_article(parts.join(" ")),
-                name
-            );
+            let joined = parts.join(" ");
+            let joined_len = joined.len();
+            let lead = ensure_indefinite_article(joined);
+            let text = format!("{lead} named {name}{origin}");
+            record_led_filter_phrase(&parts, joined_len, lead.len(), text.len());
+            return text;
         }
         if let Some(ref name) = self.excluded_name {
             let name = self.excluded_name_surface().unwrap_or(name);
@@ -9752,6 +9854,7 @@ impl ObjectFilter {
             constraint.relation == TaggedOpbjectRelation::IsTaggedObject
                 && constraint.tag.as_str() == crate::SOURCE_EXILED_TAG
         });
+        let zone_part_index = parts.len();
         if let Some(zone) = self.zone {
             let zone_name = match zone {
                 Zone::Battlefield => None,
@@ -9805,6 +9908,9 @@ impl ObjectFilter {
                 }
             }
         }
+
+        // The zone locative, when the zone block above named one.
+        let zone_part = (parts.len() == zone_part_index + 1).then_some(zone_part_index);
 
         if let Some(counter_requirement) = self
             .with_counter
@@ -10204,7 +10310,51 @@ impl ObjectFilter {
             parts.push(format!("that would {}", would.description()));
         }
 
-        correct_leading_indefinite_article(parts.join(" "))
+        let text = correct_leading_indefinite_article(parts.join(" "));
+        if recording_filter_phrase() {
+            let article = parts.len() > 1 && parts[0] == "a";
+            let exclusion = match parts.first().map(String::as_str) {
+                Some("another") => Some(FilterExclusionWord::Another),
+                Some("other") => Some(FilterExclusionWord::Other),
+                _ => None,
+            };
+            let after_lead = usize::from(article || exclusion.is_some());
+            record_filter_phrase(RecordedFilterPhrase {
+                text_len: text.len(),
+                // "a" may have been corrected to "an".
+                article_len: if article {
+                    text.len() - parts[1..].join(" ").len()
+                } else {
+                    0
+                },
+                exclusion,
+                target: parts.get(after_lead).is_some_and(|part| part == "target"),
+                // The head opens the phrase when only the article or the
+                // exclusion word precedes it.
+                head_start: (head_noun_index == after_lead && recorded_head.is_some())
+                    .then(|| text.len() - parts[after_lead..].join(" ").len()),
+                head_at: recorded_head
+                    .is_some()
+                    .then(|| text.len() - parts[head_noun_index..].join(" ").len()),
+                head_noun: recorded_head.is_some().then_some(head_noun_kind),
+                // A suffix of the joined parts starts at a fixed distance
+                // from the end of the phrase.
+                qualifiers_at: recorded_head.is_some().then(|| {
+                    text.len()
+                        - parts
+                            .get(qualifier_index..)
+                            .map_or(0, |rest| rest.join(" ").len())
+                }),
+                zone: zone_part.zip(self.zone).map(|(index, zone)| {
+                    let start = text.len() - parts[index..].join(" ").len();
+                    (zone, start, start + parts[index].len())
+                }),
+                head: recorded_head,
+                generic_head: generic_head_noun,
+                controller: recorded_controller,
+            });
+        }
+        text
     }
 }
 
@@ -14616,3 +14766,451 @@ pub fn with_counted_graveyards_surface<R>(render: impl FnOnce() -> R) -> R {
     render()
 }
 
+
+/// The word a description excludes its source or a tagged object with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FilterExclusionWord {
+    /// "another creature": the indefinite article fused with "other".
+    Another,
+    /// "other creatures", "each other creature": a quantifier or plural
+    /// supplies the determiner.
+    Other,
+}
+
+/// The class of a described filter's head noun.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FilterHeadNoun {
+    /// "permanent".
+    Permanent,
+    /// "card", or a typed head that closes with it ("creature card").
+    Card,
+    /// "spell", or a typed head that closes with it ("creature spell").
+    Spell,
+    /// "ability", "activated ability", "triggered ability", "loyalty
+    /// ability".
+    Ability,
+    /// "spell or ability", "spell and ability".
+    SpellOrAbility,
+    /// The source's own object noun ("source", or the watched object's).
+    Source,
+    /// "commander".
+    Commander,
+    /// "Ring-bearer".
+    RingBearer,
+    /// "token" after the type words ("Goblin token").
+    Token,
+    /// A noun the rendering context supplied for an untyped filter (see
+    /// [`ObjectFilter::description_with_default_noun`]).
+    Context,
+    /// The type or subtype word itself ("creature", "Goblin").
+    Type,
+}
+
+impl FilterHeadNoun {
+    const fn of_stack_object(kind: StackObjectKind) -> Self {
+        match kind {
+            StackObjectKind::Spell => Self::Spell,
+            StackObjectKind::Ability
+            | StackObjectKind::ActivatedAbility
+            | StackObjectKind::TriggeredAbility => Self::Ability,
+            StackObjectKind::SpellOrAbility => Self::SpellOrAbility,
+        }
+    }
+}
+
+impl FilterExclusionWord {
+    pub const fn word(self) -> &'static str {
+        match self {
+            Self::Another => "another",
+            Self::Other => "other",
+        }
+    }
+}
+
+/// An [`ObjectFilter::description`] with the typed reading of its parts, so
+/// a caller composing its own determiner, number or controller wording reads
+/// them here instead of inspecting the rendered phrase. A part the
+/// description did not report (an authored special-case surface) reads as
+/// absent.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct FilterPhrase {
+    text: String,
+    article_len: usize,
+    exclusion: Option<FilterExclusionWord>,
+    target: bool,
+    head_start: Option<usize>,
+    head_at: Option<usize>,
+    head: Option<String>,
+    head_noun: Option<FilterHeadNoun>,
+    generic_head: bool,
+    controller: Option<String>,
+    qualifiers_at: Option<usize>,
+    zone: Option<(Zone, usize, usize)>,
+}
+
+impl FilterPhrase {
+    /// The whole phrase, exactly as [`ObjectFilter::description`] returns it.
+    pub fn text(&self) -> &str {
+        &self.text
+    }
+
+    pub fn into_text(self) -> String {
+        self.text
+    }
+
+    /// The indefinite article the phrase opens with ("a", "an").
+    pub fn indefinite_article(&self) -> Option<&str> {
+        (self.article_len > 0).then(|| &self.text[..self.article_len - 1])
+    }
+
+    /// The phrase without its leading indefinite article.
+    pub fn without_article(&self) -> &str {
+        &self.text[self.article_len..]
+    }
+
+    /// The exclusion word the phrase opens with.
+    pub fn exclusion(&self) -> Option<FilterExclusionWord> {
+        self.exclusion
+    }
+
+    /// The phrase after its leading exclusion word, when it has one.
+    pub fn without_exclusion(&self) -> Option<&str> {
+        self.exclusion.map(|word| &self.text[word.word().len() + 1..])
+    }
+
+    /// The phrase with its leading exclusion read as `word` ("another
+    /// creature" under a quantifier is "other creature"). A phrase with no
+    /// leading exclusion is unchanged.
+    pub fn with_exclusion_word(&self, word: FilterExclusionWord) -> String {
+        match self.without_exclusion() {
+            Some(rest) => format!("{} {rest}", word.word()),
+            None => self.text.clone(),
+        }
+    }
+
+    /// Whether "target" follows the phrase's article or exclusion word.
+    pub fn is_target(&self) -> bool {
+        self.target
+    }
+
+    /// The head noun phrase ("creature", "creature card", "Goblin token").
+    pub fn head(&self) -> Option<&str> {
+        self.head.as_deref()
+    }
+
+    /// What follows the head noun, when the head opens the phrase (only an
+    /// article or exclusion word precedes it): " you control", " with
+    /// flying", or nothing.
+    pub fn after_leading_head(&self) -> Option<&str> {
+        let start = self.head_start?;
+        self.text.get(start + self.head.as_deref()?.len()..)
+    }
+
+    /// Whether the head noun is the generic class noun of an untyped filter
+    /// ("permanent", "card", "spell") rather than an authored type.
+    pub fn has_generic_head(&self) -> bool {
+        self.head.is_some() && self.generic_head
+    }
+
+    /// The class of the head noun: the class noun itself for an untyped
+    /// filter, or the noun a typed head closes with ("creature card" is a
+    /// card, "Goblin" a type word).
+    pub fn head_noun(&self) -> Option<FilterHeadNoun> {
+        self.head_noun
+    }
+
+    /// The class noun of an untyped filter's generic head.
+    pub fn generic_head(&self) -> Option<FilterHeadNoun> {
+        self.head_noun.filter(|_| self.has_generic_head())
+    }
+
+    /// The phrase up to its head noun, wherever the head sits: the article,
+    /// exclusion word and adjectives, with their trailing space.
+    pub fn before_head(&self) -> Option<&str> {
+        self.text.get(..self.head_at?)
+    }
+
+    /// [`Self::before_head`] without the leading indefinite article.
+    pub fn before_head_without_article(&self) -> Option<&str> {
+        self.text.get(self.article_len..self.head_at?)
+    }
+
+    /// What follows the head noun, wherever the head sits: " you control",
+    /// " with flying", or nothing.
+    pub fn after_head(&self) -> Option<&str> {
+        self.text.get(self.head_at? + self.head.as_deref()?.len()..)
+    }
+
+    /// The phrase up to and including its head noun and the controller or
+    /// owner scope that follows it ("a creature you control").
+    pub fn through_scope(&self) -> Option<&str> {
+        self.text.get(..self.qualifiers_at?).map(str::trim_end)
+    }
+
+    /// What follows the head noun and its controller or owner scope: the
+    /// qualifiers and relative clauses (" with flying", " that attacked
+    /// this turn"), or nothing.
+    pub fn qualifiers(&self) -> Option<&str> {
+        let at = self.qualifiers_at?;
+        let through = self.text.get(..at)?.trim_end().len();
+        self.text.get(through..)
+    }
+
+    /// The zone the phrase names with a locative ("in your graveyard").
+    pub fn zone(&self) -> Option<Zone> {
+        self.zone.map(|(zone, _, _)| zone)
+    }
+
+    /// The zone locative as written ("in your graveyard", "from a single
+    /// graveyard").
+    pub fn zone_part(&self) -> Option<&str> {
+        let (_, start, end) = self.zone?;
+        self.text.get(start..end)
+    }
+
+    /// The phrase without its zone locative.
+    pub fn without_zone(&self) -> Option<String> {
+        let (_, start, end) = self.zone?;
+        let lead = self.text.get(..start)?.trim_end();
+        Some(format!("{lead}{}", self.text.get(end..)?))
+    }
+
+    /// The phrase with its head noun in the plural and no indefinite
+    /// article ("creature you control with flying" reads "creatures you
+    /// control with flying"): the head is pluralized where it sits, so a
+    /// postpositive qualifier keeps its own number.
+    pub fn plural(&self) -> Option<String> {
+        let at = self.head_at?;
+        let head = self.head.as_deref()?;
+        Some(format!(
+            "{}{}{}",
+            self.text.get(self.article_len..at)?,
+            pluralize_count_terminal_word(head),
+            self.text.get(at + head.len()..)?
+        ))
+    }
+
+    /// The controller phrase that follows the head noun ("you control",
+    /// "that player controls").
+    pub fn controller(&self) -> Option<&str> {
+        self.controller.as_deref()
+    }
+}
+
+#[derive(Debug, Clone, Default)]
+struct RecordedFilterPhrase {
+    /// Length of the description text this record reads; a record is the
+    /// reading of a returned description only when the lengths agree.
+    text_len: usize,
+    article_len: usize,
+    exclusion: Option<FilterExclusionWord>,
+    target: bool,
+    head_start: Option<usize>,
+    /// Where the head noun starts, wherever it sits in the phrase.
+    head_at: Option<usize>,
+    head: Option<String>,
+    head_noun: Option<FilterHeadNoun>,
+    generic_head: bool,
+    controller: Option<String>,
+    /// Where the text after the head noun and its controller/owner scope
+    /// starts (the end of the phrase when nothing follows them).
+    qualifiers_at: Option<usize>,
+    /// The zone locative: the zone and its byte range in the phrase.
+    zone: Option<(Zone, usize, usize)>,
+}
+
+std::thread_local! {
+    /// Set by [`describe_filter_phrase`] while a caller reads a description's
+    /// parts.
+    static RECORDING_FILTER_PHRASE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static RECORDED_FILTER_PHRASE: std::cell::RefCell<Option<RecordedFilterPhrase>> =
+        const { std::cell::RefCell::new(None) };
+    /// Set by [`with_reflexive_controller`].
+    static REFLEXIVE_CONTROLLER: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+fn recording_filter_phrase() -> bool {
+    RECORDING_FILTER_PHRASE.with(std::cell::Cell::get)
+}
+
+fn record_filter_phrase(record: RecordedFilterPhrase) {
+    RECORDED_FILTER_PHRASE.with(|cell| *cell.borrow_mut() = Some(record));
+}
+
+fn clear_recorded_filter_phrase() {
+    if recording_filter_phrase() {
+        RECORDED_FILTER_PHRASE.with(|cell| *cell.borrow_mut() = None);
+    }
+}
+
+/// The reading of a description that opens with `parts` joined (`joined_len`
+/// long), given its indefinite article where it needed one (`lead_len` long
+/// with it), and continues to `text_len`: only the lead is reported.
+fn record_led_filter_phrase(parts: &[String], joined_len: usize, lead_len: usize, text_len: usize) {
+    if !recording_filter_phrase() || parts.is_empty() {
+        return;
+    }
+    let exclusion = match parts[0].as_str() {
+        "another" => Some(FilterExclusionWord::Another),
+        "other" => Some(FilterExclusionWord::Other),
+        _ => None,
+    };
+    let article_len = if lead_len > joined_len {
+        lead_len - joined_len
+    } else if parts.len() > 1 && parts[0] == "a" {
+        2
+    } else {
+        0
+    };
+    let after_lead = usize::from(exclusion.is_some() || (article_len > 0 && lead_len == joined_len));
+    record_filter_phrase(RecordedFilterPhrase {
+        text_len,
+        article_len,
+        exclusion,
+        target: parts.get(after_lead).is_some_and(|part| part == "target"),
+        ..RecordedFilterPhrase::default()
+    });
+}
+
+/// A description built by extending the one just recorded (`inner_len`
+/// long) with `article_added` leading bytes of indefinite article and a
+/// trailing clause, `text_len` long in all.
+fn record_extended_filter_phrase(inner_len: usize, article_added: usize, text_len: usize) {
+    if !recording_filter_phrase() {
+        return;
+    }
+    RECORDED_FILTER_PHRASE.with(|cell| {
+        let mut cell = cell.borrow_mut();
+        match cell.as_mut() {
+            Some(record) if record.text_len == inner_len => {
+                if article_added > 0 {
+                    record.article_len = article_added;
+                    record.head_start = record.head_start.map(|start| start + article_added);
+                    record.head_at = record.head_at.map(|start| start + article_added);
+                }
+                // The trailing clause may sit inside the qualifiers.
+                record.qualifiers_at = None;
+                record.zone = None;
+                record.text_len = text_len;
+            }
+            _ => *cell = None,
+        }
+    });
+}
+
+/// Keep the recorded reading only if it is the reading of the description
+/// being returned: a nested description (a qualifier, an exclusion) is
+/// strictly shorter than the phrase that contains it.
+fn settle_recorded_filter_phrase(raw_len: usize, text_len: usize) {
+    if !recording_filter_phrase() {
+        return;
+    }
+    RECORDED_FILTER_PHRASE.with(|cell| {
+        let mut cell = cell.borrow_mut();
+        match cell.as_mut() {
+            Some(record) if record.text_len == raw_len => {
+                if text_len != raw_len {
+                    // Separators were inserted ahead of the head noun.
+                    record.head_start = None;
+                    record.head_at = None;
+                    record.qualifiers_at = None;
+                    record.zone = None;
+                }
+                record.text_len = text_len;
+            }
+            _ => *cell = None,
+        }
+    });
+}
+
+fn describe_filter_phrase(render: impl FnOnce() -> String) -> FilterPhrase {
+    struct Restore(bool);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            RECORDING_FILTER_PHRASE.with(|flag| flag.set(self.0));
+        }
+    }
+    let _restore = Restore(RECORDING_FILTER_PHRASE.with(|flag| flag.replace(true)));
+    RECORDED_FILTER_PHRASE.with(|cell| *cell.borrow_mut() = None);
+    let text = render();
+    let record = RECORDED_FILTER_PHRASE
+        .with(|cell| cell.borrow_mut().take())
+        .filter(|record| record.text_len == text.len())
+        .unwrap_or_default();
+    FilterPhrase {
+        text,
+        article_len: record.article_len,
+        exclusion: record.exclusion,
+        target: record.target,
+        head_start: record.head_start,
+        head_at: record.head_at,
+        head: record.head,
+        head_noun: record.head_noun,
+        generic_head: record.generic_head,
+        controller: record.controller,
+        qualifiers_at: record.qualifiers_at,
+        zone: record.zone,
+    }
+}
+
+/// The top-level reflexive-controller request, taken (and restored on drop)
+/// by the description that reads it so nested descriptions keep their own
+/// controller wording.
+struct ReflexiveController(bool);
+
+impl Drop for ReflexiveController {
+    fn drop(&mut self) {
+        REFLEXIVE_CONTROLLER.with(|flag| flag.set(self.0));
+    }
+}
+
+fn take_reflexive_controller() -> ReflexiveController {
+    ReflexiveController(REFLEXIVE_CONTROLLER.with(|flag| flag.replace(false)))
+}
+
+/// Run `render` with the top-level description's referenced controller read
+/// as the subject of the clause: objects "that player controls" read "they
+/// control" ("target opponent exiles a creature they control").
+pub fn with_reflexive_controller<R>(render: impl FnOnce() -> R) -> R {
+    struct Restore(bool);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            REFLEXIVE_CONTROLLER.with(|flag| flag.set(self.0));
+        }
+    }
+    let _restore = Restore(REFLEXIVE_CONTROLLER.with(|flag| flag.replace(true)));
+    render()
+}
+
+std::thread_local! {
+    /// Set by [`with_implicit_comparand`] and [`implicit_comparand_scope`].
+    static IMPLICIT_COMPARAND: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+fn comparand_is_implicit() -> bool {
+    IMPLICIT_COMPARAND.with(std::cell::Cell::get)
+}
+
+/// Restores the comparand wording when dropped (see
+/// [`implicit_comparand_scope`]).
+pub struct ImplicitComparandScope(bool);
+
+impl Drop for ImplicitComparandScope {
+    fn drop(&mut self) {
+        IMPLICIT_COMPARAND.with(|flag| flag.set(self.0));
+    }
+}
+
+/// Until the returned scope drops, a comparison against the object the
+/// clause already names leaves that object unsaid: "a creature card with
+/// lesser mana value", where the triggering spell or permanent is the
+/// comparand the sentence opened with.
+pub fn implicit_comparand_scope() -> ImplicitComparandScope {
+    ImplicitComparandScope(IMPLICIT_COMPARAND.with(|flag| flag.replace(true)))
+}
+
+/// Run `render` under an [`implicit_comparand_scope`].
+pub fn with_implicit_comparand<R>(render: impl FnOnce() -> R) -> R {
+    let _scope = implicit_comparand_scope();
+    render()
+}

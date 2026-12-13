@@ -12,6 +12,10 @@ use crate::target::ChooseSpec;
 use crate::types::CardType;
 pub use ironsmith_core::ModifyPowerToughnessForEachEffect;
 
+crate::effect_defaults!(ModifyPowerToughnessForEachEffect => ModifyPowerToughnessForEachEffect;
+    EffectStructure, CostCapability, ManaProductionCapability, EffectForecast
+);
+
 /// Effect that modifies a creature's power/toughness based on a count.
 ///
 /// The final modification is power_per * count and toughness_per * count.
@@ -44,6 +48,37 @@ pub use ironsmith_core::ModifyPowerToughnessForEachEffect;
 ///     Until::EndOfTurn,
 /// );
 /// ```
+impl crate::effects::TargetingCapability for ModifyPowerToughnessForEachEffect {
+    fn scalar_target_resolution_specs(&self) -> Vec<ChooseSpec> {
+        self.target.is_target().then(|| self.target.clone()).into_iter().collect()
+    }
+
+    fn supports_additional_target_role(&self, spec: &ChooseSpec) -> bool { self.target == *spec }
+
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        Some(&self.target)
+    }
+
+    fn target_description(&self) -> &'static str {
+        "creature"
+    }
+}
+
+impl crate::effects::PreparedActionCapability for ModifyPowerToughnessForEachEffect {
+    fn supports_simultaneous_player_action(&self) -> bool { true }
+
+    fn prepare_simultaneous_player_action(
+        &self, game: &GameState, ctx: &mut ExecutionContext,
+    ) -> Result<Box<dyn crate::effects::SimultaneousEffectProposal>, ExecutionError> {
+        // Freeze each scalar recipient's own contextual quantities before any
+        // sibling continuous original can change those characteristics.
+        let values = ResolvedPowerToughness::scaled(game, ctx, self.power_per, self.toughness_per, &self.count)?;
+        let mut apply = values.additive(EffectTarget::AllPermanents, self.duration.clone());
+        apply.target_spec = Some(self.target.clone());
+        apply.prepare_simultaneous_player_action(game, ctx)
+    }
+}
+
 impl EffectExecutor for ModifyPowerToughnessForEachEffect {
     fn execute(
         &self,
@@ -86,33 +121,6 @@ impl EffectExecutor for ModifyPowerToughnessForEachEffect {
         let apply = values.additive(EffectTarget::Specific(target_id), self.duration.clone());
 
         execute_effect(game, &Effect::new(apply), ctx)
-    }
-
-    fn scalar_target_resolution_specs(&self) -> Vec<ChooseSpec> {
-        self.target.is_target().then(|| self.target.clone()).into_iter().collect()
-    }
-
-    fn supports_simultaneous_player_action(&self) -> bool { true }
-
-    fn prepare_simultaneous_player_action(
-        &self, game: &GameState, ctx: &mut ExecutionContext,
-    ) -> Result<Box<dyn crate::effects::SimultaneousEffectProposal>, ExecutionError> {
-        // Freeze each scalar recipient's own contextual quantities before any
-        // sibling continuous original can change those characteristics.
-        let values = ResolvedPowerToughness::scaled(game, ctx, self.power_per, self.toughness_per, &self.count)?;
-        let mut apply = values.additive(EffectTarget::AllPermanents, self.duration.clone());
-        apply.target_spec = Some(self.target.clone());
-        apply.prepare_simultaneous_player_action(game, ctx)
-    }
-
-    fn supports_additional_target_role(&self, spec: &ChooseSpec) -> bool { self.target == *spec }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.target)
-    }
-
-    fn target_description(&self) -> &'static str {
-        "creature"
     }
 }
 

@@ -154,7 +154,7 @@ fn upkeep(hand: usize, discard: bool) -> (bool, usize) {
     let mut dm = Discard(discard);
     ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
     assert_eq!(game.stack.len(), 1, "upkeep trigger");
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     let alive = game
         .object(confinement)
         .is_some_and(|o| o.zone == Zone::Battlefield);

@@ -120,7 +120,7 @@ fn settle(game: &mut GameState, choices: &mut Choices) {
     for _ in 0..30 {
         put_triggers_on_stack_with_dm(game, &mut queue, choices).unwrap();
         if game.stack_is_empty() { return; }
-        resolve_stack_entry_with(game, choices).unwrap();
+        resolve_stack_entry_with(game, choices).unwrap().expect_complete();
     }
     panic!("unexpected continuing prevention trigger chain");
 }

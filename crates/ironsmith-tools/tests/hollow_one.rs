@@ -75,7 +75,7 @@ fn hollow_one_discount_after_discard() {
     let hollow = game.move_object_by_effect(hollow, Zone::Exile).unwrap();
     cast(&mut game, alice, discard);
     ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker)
-        .unwrap();
+        .unwrap().expect_complete();
     assert_eq!(
         game.player(alice).unwrap().hand.len(),
         0,

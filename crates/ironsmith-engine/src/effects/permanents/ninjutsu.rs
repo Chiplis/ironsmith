@@ -136,11 +136,26 @@ fn return_unblocked_attacker_for_cost_with_outputs(
     )
 }
 
-impl EffectExecutor for NinjutsuCostEffect {
+crate::effect_defaults!(NinjutsuCostEffect => NinjutsuCostEffect;
+    EffectStructure, TargetingCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::CostCapability for NinjutsuCostEffect {
     fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
         Some(self)
     }
 
+    fn cost_description(&self) -> Option<String> {
+        self.cost_description_parts().map(|parts| parts.text())
+    }
+
+    fn cost_description_parts(&self) -> Option<crate::effects::CostDescriptionParts> {
+        use crate::effects::{CostDescriptionParts, CostVerb};
+        Some(CostDescriptionParts::new(CostVerb::Return, "an unblocked attacker you control to its owner's hand"))
+    }
+}
+
+impl EffectExecutor for NinjutsuCostEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -192,10 +207,6 @@ impl EffectExecutor for NinjutsuCostEffect {
             },
         )
     }
-
-    fn cost_description(&self) -> Option<String> {
-        Some("Return an unblocked attacker you control to its owner's hand".to_string())
-    }
 }
 
 impl CostExecutableEffect for NinjutsuCostEffect {
@@ -235,11 +246,26 @@ impl CostExecutableEffect for NinjutsuCostEffect {
     }
 }
 
-impl EffectExecutor for SneakCostEffect {
+crate::effect_defaults!(SneakCostEffect => SneakCostEffect;
+    EffectStructure, TargetingCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::CostCapability for SneakCostEffect {
     fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
         Some(self)
     }
 
+    fn cost_description(&self) -> Option<String> {
+        self.cost_description_parts().map(|parts| parts.text())
+    }
+
+    fn cost_description_parts(&self) -> Option<crate::effects::CostDescriptionParts> {
+        use crate::effects::{CostDescriptionParts, CostVerb};
+        Some(CostDescriptionParts::new(CostVerb::Return, "an unblocked attacker you control to its owner's hand"))
+    }
+}
+
+impl EffectExecutor for SneakCostEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -291,10 +317,6 @@ impl EffectExecutor for SneakCostEffect {
             },
         )
     }
-
-    fn cost_description(&self) -> Option<String> {
-        Some("Return an unblocked attacker you control to its owner's hand".to_string())
-    }
 }
 
 impl CostExecutableEffect for SneakCostEffect {
@@ -334,6 +356,10 @@ impl CostExecutableEffect for SneakCostEffect {
 fn pop_ninjutsu_attack_target(game: &mut GameState, source: ObjectId) -> Option<AttackTarget> {
     game.pop_ninjutsu_attack_target(source)
 }
+
+crate::effect_defaults!(NinjutsuEffect => NinjutsuEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
 
 impl EffectExecutor for NinjutsuEffect {
     #[crate::effects::project_effect_outcome]
@@ -562,7 +588,7 @@ mod tests {
             ..CombatState::default()
         });
 
-        let can_pay = crate::effects::EffectExecutor::can_execute_as_cost(
+        let can_pay = crate::effects::CostCapability::can_execute_as_cost(
             &NinjutsuCostEffect::new(),
             &game,
             source,

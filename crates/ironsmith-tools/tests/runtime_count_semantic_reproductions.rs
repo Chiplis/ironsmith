@@ -83,7 +83,7 @@ fn resolve_all(game: &mut GameState, dm: &mut dyn DecisionMaker) -> Result<usize
         if game.stack.is_empty() {
             return Ok(count);
         }
-        resolve_stack_entry_with(game, dm).map_err(|e| e.to_string())?;
+        resolve_stack_entry_with(game, dm).map_err(|e| e.to_string())?.expect_complete();
         count += 1;
     }
     Err("resolution bound exceeded".into())

@@ -193,7 +193,7 @@ fn settle(game: &mut GameState, queue: &mut TriggerQueue, choices: &mut Choices)
         if game.stack_is_empty() {
             return;
         }
-        ironsmith::game_loop::resolve_stack_entry_with(game, choices).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(game, choices).unwrap().expect_complete();
     }
     panic!("bounded token fixture did not settle");
 }

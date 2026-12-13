@@ -276,7 +276,7 @@ fn ronom_complete_upkeeps_add_age_pay_the_whole_mana_cost_or_sacrifice() {
                 ironsmith::events::phase::BeginningOfUpkeepEvent::new(A), Default::default()));
             ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut ironsmith::triggers::TriggerQueue::new(), &mut dm).unwrap();
             assert_eq!(game.stack.len(), 1);
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             if !pay { assert!(!game.battlefield.contains(&source)); break; }
             assert_eq!(game.counter_count(source, CounterType::Age), age);
             assert!(game.battlefield.contains(&source));
@@ -290,7 +290,7 @@ fn ronom_complete_upkeeps_add_age_pay_the_whole_mana_cost_or_sacrifice() {
             ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,
                 &mut ironsmith::triggers::TriggerQueue::new(), &mut dm).unwrap();
             assert_eq!(game.stack.len(), 1);
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             assert!(!game.battlefield.contains(&source));
             assert_eq!(game.player(A).unwrap().mana_pool.total(), 0);
         }
@@ -503,7 +503,7 @@ fn resolving_population_protection_uses_ability_controller_and_freezes_colors() 
             3 => game.phase_out(source),
             _ => {}
         }
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         assert!(matching(&game, protected, blue), "source state {state}");
         assert!(!matching(&game, protected, red), "the recipient and changed source cannot substitute their controller");
         // Information requested by the unquoted instruction is fixed at
@@ -535,7 +535,7 @@ fn quoted_population_rule_belongs_to_its_recipient_after_resolution() {
             3 => game.phase_out(source),
             _ => {}
         }
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         assert!(!matching(&game, protected, blue));
         assert!(matching(&game, protected, red));
         game.set_current_controller(protected, A).unwrap();

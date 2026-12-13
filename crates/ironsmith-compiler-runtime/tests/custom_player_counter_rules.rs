@@ -27,7 +27,7 @@ fn each_counter_mills_separately_and_only_its_nonland_result_loses_life_and_one_
   ready(&mut game,B,2);assert!(ironsmith::triggers::check_delayed_triggers(&mut game,&event(B)).is_empty(),"extra precombat phase is not first main");
   ready(&mut game,B,1);let entries=ironsmith::triggers::check_delayed_triggers(&mut game,&event(B));assert_eq!(entries.len(),1);assert_eq!(entries[0].source_kind,ironsmith::triggers::TriggeredAbilitySourceKind::GameRule);
   let mut queue=ironsmith::triggers::TriggerQueue::new();for entry in entries {queue.add(entry);}
-  ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut ironsmith::decision::SelectFirstDecisionMaker).unwrap();ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut ironsmith::decision::SelectFirstDecisionMaker).unwrap();
+  ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut ironsmith::decision::SelectFirstDecisionMaker).unwrap();ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut ironsmith::decision::SelectFirstDecisionMaker).unwrap().expect_complete();
   let nonlands=match scenario {0=>2,1=>1,_=>0};let milled=match scenario {0=>3,1=>1,_=>0};
   assert_eq!(game.player(B).unwrap().graveyard.len(),milled);assert_eq!(game.player(B).unwrap().life,20-nonlands);assert_eq!(game.player(B).unwrap().counter_count(kind),3-nonlands as u32);assert_eq!(game.player(A).unwrap().life,20);
   assert!(game.player(B).unwrap().library.is_empty());

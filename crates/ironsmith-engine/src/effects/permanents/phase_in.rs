@@ -39,6 +39,32 @@ impl PhaseInEffect {
     }
 }
 
+crate::effect_defaults!(PhaseInEffect => PhaseInEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for PhaseInEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        if self.spec.is_target() {
+            Some(&self.spec)
+        } else {
+            None
+        }
+    }
+
+    fn get_target_count(&self) -> Option<ChoiceCount> {
+        if self.spec.is_target() {
+            Some(self.spec.count())
+        } else {
+            None
+        }
+    }
+
+    fn target_description(&self) -> &'static str {
+        "permanent to phase in"
+    }
+}
+
 impl EffectExecutor for PhaseInEffect {
     fn execute(
         &self,
@@ -56,8 +82,8 @@ impl EffectExecutor for PhaseInEffect {
                 .iter()
                 .copied()
                 .filter(|&object_id| {
-                    game.is_phased_out(object_id)
-                        && game.can_phase_in(object_id)
+                    game.can_phase_in_directly(object_id)
+                        && game.object_is_within_range(ctx.controller, object_id, Some(ctx.source))
                         && game.object(object_id).is_some_and(|object| {
                             object.zone == Zone::Battlefield
                                 && filter.matches_internal(object, &filter_ctx, game, true, None)
@@ -100,8 +126,7 @@ impl EffectExecutor for PhaseInEffect {
                 if game
                     .object(object_id)
                     .is_some_and(|object| object.zone == Zone::Battlefield)
-                    && game.is_phased_out(object_id)
-                    && game.can_phase_in(object_id)
+                    && game.can_phase_in_directly(object_id)
                 {
                     affected.push(object_id);
                     Ok(true)
@@ -113,25 +138,5 @@ impl EffectExecutor for PhaseInEffect {
 
         game.phase_in_simultaneously(&affected);
         Ok(apply_result.outcome)
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        if self.spec.is_target() {
-            Some(&self.spec)
-        } else {
-            None
-        }
-    }
-
-    fn get_target_count(&self) -> Option<ChoiceCount> {
-        if self.spec.is_target() {
-            Some(self.spec.count())
-        } else {
-            None
-        }
-    }
-
-    fn target_description(&self) -> &'static str {
-        "permanent to phase in"
     }
 }

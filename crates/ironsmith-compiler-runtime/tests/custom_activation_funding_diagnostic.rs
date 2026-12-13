@@ -27,7 +27,7 @@ fn legal(game:&GameState,player:PlayerId,source:ObjectId,index:usize)->Option<Le
 fn activate(game:&mut GameState,player:PlayerId,source:ObjectId,index:usize,free:bool){
     let action=legal(game,player,source,index).expect("requested activation is legal");let mut queue=ironsmith::triggers::TriggerQueue::new();let mut state=PriorityLoopState::new(2);let mut dm=Branch(free);
     let mut progress=apply_priority_response_with_dm(game,&mut queue,&mut state,&PriorityResponse::PriorityAction(action),&mut dm).unwrap();
-    for _ in 0..64 {if !state.has_pending_action(){if !game.stack.is_empty(){resolve_stack_entry_with(game,&mut dm).unwrap();}return;}let GameProgress::NeedsDecisionCtx(ctx)=progress else{panic!("{progress:?}")};progress=apply_decision_context_with_dm(game,&mut queue,&mut state,&ctx,&mut dm).unwrap();}panic!("activation did not finish")
+    for _ in 0..64 {if !state.has_pending_action(){if !game.stack.is_empty(){resolve_stack_entry_with(game,&mut dm).unwrap().expect_complete();}return;}let GameProgress::NeedsDecisionCtx(ctx)=progress else{panic!("{progress:?}")};progress=apply_decision_context_with_dm(game,&mut queue,&mut state,&ctx,&mut dm).unwrap();}panic!("activation did not finish")
 }
 #[test]
 fn one_free_mana_use_and_one_normal_tap_can_fund_the_same_spell(){
@@ -44,7 +44,7 @@ fn one_free_mana_use_and_one_normal_tap_can_fund_the_same_spell(){
         let mut progress=apply_priority_response_with_dm(&mut game,&mut queue,&mut state,&PriorityResponse::PriorityAction(action),&mut dm).unwrap();
         for _ in 0..64 {if !state.has_pending_action(){break;}let GameProgress::NeedsDecisionCtx(ctx)=progress else{panic!("{progress:?}")};progress=apply_decision_context_with_dm(&mut game,&mut queue,&mut state,&ctx,&mut dm).unwrap();}
         assert!(!state.has_pending_action());assert_eq!(game.stack.len(),1);assert!(game.is_tapped(source));assert_eq!(game.player(A).unwrap().mana_pool.total(),0);
-        resolve_stack_entry_with(&mut game,&mut dm).unwrap();assert_eq!(game.player(A).unwrap().life,21);
+        resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();assert_eq!(game.player(A).unwrap().life,21);
     }
 }
 

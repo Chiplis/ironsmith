@@ -12,7 +12,7 @@ const fields = ['id','stable_id','name','kind','token','source_kind','source_abi
 // Presentation never serializes the game object, action callbacks, or caches.
 export function cardFrameSnapshot(card) {
   const snapshot = Object.fromEntries(fields.map(key => [key,card?.[key]]));
-  // Intrinsic basic-land mana is never printed; the mana strip uses it.
+  // Match the inspector's visibility for intrinsic basic-land mana.
   if (typeof snapshot.oracle_text === 'string') {
     const lines = snapshot.oracle_text.split('\n');
     const kept = withoutIntrinsicManaLines(lines, cardIntrinsicManaColors(card)).filter(line=>!isIntrinsicStartingCounterLine(line));

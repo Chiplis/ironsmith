@@ -132,6 +132,7 @@ pub(crate) fn apply_named_action_grants_to_object(object: &mut crate::object::Ob
 
 #[cfg(test)]
 mod tests {
+    use crate::effects::PreparedActionCapability as _;
     use super::*;
     use crate::cards::builders::CardDefinitionBuilder;
     use crate::effects::{CreateTokenEffect, EffectContext, NamedActionProgramEffect};
@@ -275,7 +276,6 @@ mod tests {
     }
     #[test]
     fn a_prepared_creation_keeps_its_own_grant_and_definition_evidence() {
-        use crate::effects::EffectExecutor;
         let mut game = GameState::new(vec!["A".into(), "B".into()], 20);
         let provider = game.create_object_from_definition(&source(), A, Zone::Battlefield);
         let performer = game.create_object_from_definition(&token("Performer"), A, Zone::Battlefield);

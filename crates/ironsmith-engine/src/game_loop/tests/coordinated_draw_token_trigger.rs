@@ -126,7 +126,7 @@ fn coordinated_draw_token_program_executes_draw_loss_token_buff_and_trigger() {
     let mut dm = SelectFirstDecisionMaker;
     put_triggers_on_stack_with_dm(&mut game, &mut noncreature_queue, &mut dm)
         .expect("embedded trigger should go on the stack");
-    resolve_stack_entry_with(&mut game, &mut dm).expect("embedded trigger should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("embedded trigger should resolve").expect_complete();
     assert_eq!(game.player(alice).expect("alice exists").life, 18);
     assert_eq!(game.player(bob).expect("bob exists").life, 19);
 }

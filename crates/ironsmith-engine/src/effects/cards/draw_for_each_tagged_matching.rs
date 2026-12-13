@@ -38,11 +38,17 @@ impl DrawForEachTaggedMatchingEffect {
     }
 }
 
-impl EffectExecutor for DrawForEachTaggedMatchingEffect {
+crate::effect_defaults!(DrawForEachTaggedMatchingEffect => DrawForEachTaggedMatchingEffect;
+    TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for DrawForEachTaggedMatchingEffect {
     fn canonical_program(&self) -> Option<crate::effect::Effect> {
         Some(crate::effect::Effect::new(self.draw_effect()))
     }
+}
 
+impl EffectExecutor for DrawForEachTaggedMatchingEffect {
     fn execute(
         &self,
         game: &mut GameState,

@@ -321,12 +321,169 @@ for (const controlled of [false, true]) {
   });
 }
 
+scenario("Opposition Agent cannot choose a matching sideboard card for Invasion of Arcavios",
+  ['Invasion of Arcavios', 'Opposition Agent', 'Omniscience', 'Divination', 'Opt'], game => {
+    const initial = cast(game, 'Invasion of Arcavios', {players: 3,
+      before() { add(game, 1, 'Opposition Agent'); },
+      after() {
+        add(game, 0, 'Opt', 'library');
+        add(game, 0, 'Divination', 'sideboard');
+      },
+    });
+    searchDecision(game, initial);
+    game.setPerspective(1);
+    const {decision} = game.uiState();
+    assert.equal(decision.player, 1);
+    assert.ok(!decision.candidates.some(c => c.legal && c.hidden_ref?.zone === 'outside_game'),
+      'The controller was offered a sideboard card as a legal choice');
+    const inGameChoice = decision.candidates.find(c => c.legal && c.name === 'Opt');
+    assert.ok(inGameChoice);
+    const state = submit(game, [inGameChoice.id]);
+    assert.ok(state.players[0].exile_cards.some(c => c.name === 'Opt'));
+  });
+
+function startControlledTurn(game) {
+  reset(game);
+  add(game, 0, 'Omniscience');
+  add(game, 1, 'Omniscience');
+  finishPuzzlePregame(game);
+  passToFirstMain(game);
+  const fears = add(game, 0, 'Worst Fears', 'hand');
+  let state = castWithOmniscience(game, game.uiState(), fears);
+  assert.equal(state.decision.kind, 'targets');
+  state = game.dispatch({type: 'select_targets', targets: [{kind: 'player', player: 1}]});
+  for (let i = 0; i < 10 && state.stack_objects.length; i++) state = passPriority(game);
+  assert.ok(state.players[0].exile_cards.some(c => c.name === 'Worst Fears'));
+  for (let i = 0; i < 60 && state.active_player === 0; i++) {
+    if (state.decision.kind === 'attackers' || state.decision.kind === 'blockers') {
+      state = game.dispatch({type: 'declare_' + state.decision.kind, declarations: []});
+    } else {
+      assert.equal(state.decision.kind, 'priority');
+      state = passPriority(game);
+    }
+  }
+  passToFirstMain(game, {seat: 1, turn: 2});
+  game.setPerspective(0);
+}
+
+for (const [spell, sideboardCard] of [
+  ['Burning Wish', 'Divination'], ['Cunning Wish', 'Opt'], ['Living Wish', 'Memnite'],
+  ['Golden Wish', 'Bonesplitter'], ['Death Wish', 'Mountain'], ['Glittering Wish', 'Watchwolf'],
+  ['North Wind Avatar', 'Divination'],
+  ...[
+    'Cram Session', 'First Day of Class', 'Gnarled Professor', 'Hunt for Specimens', "Poet's Quill",
+    'Pop Quiz', 'Professor of Symbology', 'Retriever Phoenix', 'Sparring Regimen',
+  ].map(spell => [spell, 'Environmental Sciences']),
+  ['Legion Angel', 'Legion Angel'], ['Coax from the Blind Eternities', 'Eldrazi Mimic'],
+]) {
+  scenario(`Worst Fears cannot use ${spell} to choose a card from the controlled player's sideboard`,
+    ['Worst Fears', 'Omniscience', spell, sideboardCard], game => {
+      startControlledTurn(game);
+      const id = add(game, 1, spell, 'hand');
+      add(game, 1, sideboardCard, 'sideboard');
+      let state = castWithOmniscience(game, game.uiState(), id);
+      let declinedDiscard = false;
+      for (let i = 0; i < 30; i++) {
+        const d = state.decision;
+        if (d.kind === 'priority') {
+          if (!state.stack_objects.length) break;
+          state = passPriority(game);
+        } else if (d.kind === 'select_options') {
+          const decline = sideboardCard === 'Environmental Sciences' && !declinedDiscard;
+          declinedDiscard ||= decline;
+          const option = d.options.find(o => o.legal && o.description === (decline ? 'No' : 'Yes'))
+            ?? d.options.find(o => o.legal && o.description === 'No');
+          assert.ok(option, d.description);
+          state = game.dispatch({type: 'select_options', option_indices: [option.index]});
+        } else {
+          assert.equal(d.kind, 'select_objects');
+          assert.equal(d.player, 0);
+          assert.ok(!d.candidates.some(c => c.legal && c.hidden_ref?.zone === 'outside_game'),
+            'The controller was offered a sideboard card as a legal choice');
+          state = submit(game, []);
+        }
+      }
+      assert.equal(state.stack_objects.length, 0);
+      game.setPerspective(1);
+      const owner = game.uiState().players[1];
+      assert.ok(owner.sideboard_cards.some(c => c.name === sideboardCard));
+      if (spell === 'Death Wish') {
+        assert.equal(owner.life, 10);
+        assert.ok(owner.exile_cards.some(c => c.name === spell));
+      }
+    });
+}
+
+scenario('Coax from the Blind Eternities can still recover a face-up Eldrazi from exile during a controlled turn',
+  ['Worst Fears', 'Omniscience', 'Coax from the Blind Eternities', 'Eldrazi Mimic', 'Endbringer'], game => {
+    startControlledTurn(game);
+    const spell = add(game, 1, 'Coax from the Blind Eternities', 'hand');
+    const exiled = add(game, 1, 'Eldrazi Mimic', 'exile');
+    add(game, 1, 'Endbringer', 'sideboard');
+    let state = castWithOmniscience(game, game.uiState(), spell);
+    for (let i = 0; i < 30; i++) {
+      const d = state.decision;
+      if (d.kind === 'priority') {
+        if (!state.stack_objects.length) break;
+        state = passPriority(game);
+      } else if (d.kind === 'select_options') {
+        const yes = d.options.find(o => o.legal && o.description === 'Yes');
+        assert.ok(yes, d.description);
+        state = game.dispatch({type: 'select_options', option_indices: [yes.index]});
+      } else {
+        assert.equal(d.kind, 'select_objects');
+        assert.ok(!d.candidates.some(c => c.legal && c.hidden_ref?.zone === 'outside_game'));
+        state = submit(game, [exiled]);
+      }
+    }
+    game.setPerspective(1);
+    const owner = game.uiState().players[1];
+    assert.ok(owner.hand_cards.some(c => c.name === 'Eldrazi Mimic'));
+    assert.ok(owner.sideboard_cards.some(c => c.name === 'Endbringer'));
+  });
+
+for (const controlled of [false, true]) {
+  scenario(`Wish ${controlled ? 'does not let a controller play' : 'lets its owner play'} a spell or land from the sideboard`,
+    ['Wish', 'Worst Fears', 'Omniscience', 'Memnite', 'Island'], game => {
+      const seat = controlled ? 1 : 0;
+      if (controlled) {
+        startControlledTurn(game);
+      } else {
+        reset(game);
+        add(game, seat, 'Omniscience');
+        finishPuzzlePregame(game);
+        passToFirstMain(game);
+      }
+      const wish = add(game, seat, 'Wish', 'hand');
+      const creature = add(game, seat, 'Memnite', 'sideboard');
+      const land = add(game, seat, 'Island', 'sideboard');
+      let state = castWithOmniscience(game, game.uiState(), wish);
+      for (let i = 0; i < 10 && state.stack_objects.length; i++) state = passPriority(game);
+      assert.ok(state.players[seat].graveyard_cards.some(c => c.name === 'Wish'));
+      const options = state.decision.actions;
+      assert.deepEqual({
+        castCreature: options.some(a => a.action_ref?.kind === 'cast_spell' && Number(a.action_ref.spell_id) === creature),
+        playLand: options.some(a => a.action_ref?.kind === 'play_land' && Number(a.action_ref.land_id) === land),
+      }, {castCreature: !controlled, playLand: !controlled});
+      const playLand = () => game.dispatch({
+        type: 'priority_action', action_ref: {kind: 'play_land', land_id: land},
+      });
+      if (controlled) {
+        assert.throws(playLand);
+        game.setPerspective(seat);
+        assert.ok(game.uiState().players[seat].sideboard_cards.some(c => c.name === 'Island'));
+      } else {
+        assert.ok(playLand().players[seat].battlefield.some(c => c.name === 'Island'));
+      }
+    });
+}
+
 const legends = ['Isamaru, Hound of Konda', 'Thalia, Guardian of Thraben', 'Squee, Goblin Nabob', 'Ashling the Pilgrim'];
 for (const count of [0, 2, 4]) {
   scenario(`Turtles Forever can be cast and resolves when ${count} legendary creatures are found`,
     ['Turtles Forever', 'Omniscience', ...legends], game => {
       const found = [];
-      const initial = cast(game, 'Turtles Forever', {after() {
+      const initial = cast(game, 'Turtles Forever', {players: 3, after() {
         for (const [i, name] of legends.slice(0, count).entries()) {
           found.push(add(game, 0, name, i % 2 ? 'sideboard' : 'library'));
         }
@@ -344,12 +501,27 @@ for (const count of [0, 2, 4]) {
           state = game.dispatch({type: 'select_options', option_indices: options.slice(0, d.max).map(o => o.index)});
         } else {
           assert.equal(d.kind, 'select_objects', 'Every choice is made during resolution');
+          if (searched && count > 0) {
+            for (const viewer of [0, 1, 2]) {
+              game.setPerspective(viewer);
+              const {decision, viewed_cards: view} = game.uiState();
+              assert.equal(view?.visibility, 'public');
+              assert.deepEqual(view.cards.map(c => c.name).sort(), legends.slice(0, count).sort(),
+                `Seat ${viewer} can inspect the full revealed group`);
+              assert.deepEqual(decision.candidates.filter(c => c.legal).map(c => c.name).sort(),
+                legends.slice(0, count).sort());
+            }
+          }
+          game.setPerspective(d.player);
           const ids = searched ? found.slice(0, 2) : found;
-          assert.ok(ids.every(id => d.candidates.some(c => Number(c.id) === id && c.legal)));
+          const candidates = game.uiState().decision.candidates;
+          assert.ok(ids.every(id => candidates.some(c => Number(c.id) === id && c.legal)));
           state = submit(game, ids);
           searched = true;
         }
       }
+      game.setPerspective(0);
+      state = game.uiState();
       assert.ok(searched);
       assert.equal(state.stack_objects.length, 0);
       assert.ok(state.players[0].graveyard_cards.some(c => c.name === 'Turtles Forever'));
@@ -379,4 +551,93 @@ for (const [spell, targetName] of [
     assert.equal(state.decision.kind, 'priority');
     assert.ok(state.stack_objects.some(o => o.name === spell));
   });
+}
+
+for (const controlled of [false, true]) {
+  scenario(`The Holodeck allows graveyard plays ${controlled ? 'while player control prevents sideboard plays' : 'alongside ordinary sideboard plays'}`,
+    ['The Holodeck', 'Worst Fears', 'Omniscience', 'Memnite', 'Ornithopter', 'Island'], game => {
+      const seat = controlled ? 1 : 0;
+      if (controlled) {
+        startControlledTurn(game);
+      } else {
+        reset(game);
+        finishPuzzlePregame(game);
+        passToFirstMain(game);
+      }
+      add(game, seat, 'The Holodeck');
+      const outside = add(game, seat, 'Memnite', 'sideboard');
+      const grave = add(game, seat, 'Ornithopter', 'graveyard');
+      const land = add(game, seat, 'Island', 'sideboard');
+      const cast = (actions, id) => actions.find(a => a.action_ref?.kind === 'cast_spell' && Number(a.action_ref.spell_id) === id);
+      const options = game.uiState().decision.actions;
+      assert.equal(!!cast(options, outside), !controlled, 'Sideboard spell');
+      assert.equal(options.some(a => a.action_ref?.kind === 'play_land' && Number(a.action_ref.land_id) === land), !controlled, 'Sideboard land');
+      const fromGrave = cast(options, grave);
+      assert.ok(fromGrave, 'Graveyard spell');
+      let state = game.dispatch({type: 'priority_action', action_ref: fromGrave.action_ref});
+      for (let i = 0; i < 12 && state.stack_objects.length; i++) state = passPriority(game);
+      assert.ok(state.players[seat].battlefield.some(c => c.name === 'Ornithopter'));
+      assert.ok(!cast(state.decision.actions, outside), 'The permission is used up this turn');
+    });
+}
+
+for (const [label, cards, controlled, expected] of [
+  ['with one sideboard card', ['Opt'], false, null],
+  ['with two copies of one card', ['Opt', 'Opt'], false, null],
+  ['with two differently named cards', ['Opt', 'Memnite'], false, 'Memnite'],
+  ['during a controlled turn', ['Opt', 'Memnite'], true, null],
+]) {
+  scenario(`Extrapolate the Impossible ${label}`,
+    ['Extrapolate the Impossible', 'Worst Fears', 'Omniscience', ...cards], game => {
+      const seat = controlled ? 1 : 0;
+      if (controlled) {
+        startControlledTurn(game);
+      } else {
+        reset(game);
+        add(game, seat, 'Omniscience');
+        finishPuzzlePregame(game);
+        passToFirstMain(game);
+      }
+      const spell = add(game, seat, 'Extrapolate the Impossible', 'hand');
+      const ids = cards.map(name => add(game, seat, name, 'sideboard'));
+      let state = castWithOmniscience(game, game.uiState(), spell);
+      for (let i = 0; i < 30; i++) {
+        const d = state.decision;
+        if (d.kind === 'priority') {
+          if (!state.stack_objects.length) break;
+          state = passPriority(game);
+        } else if (d.kind === 'select_options') {
+          const yes = d.options.find(o => o.description === 'Yes');
+          assert.ok(yes, d.description);
+          if (!controlled) {
+            game.setPerspective(1);
+            assert.ok(game.uiState().decision.options.find(o => o.description === 'Yes').legal,
+              'An observer cannot learn whether there are two different names');
+            game.setPerspective(seat);
+          }
+          const answer = yes.legal ? yes : d.options.find(o => o.legal && o.description === 'No');
+          assert.ok(answer);
+          state = game.dispatch({type: 'select_options', option_indices: [answer.index]});
+        } else {
+          assert.equal(d.kind, 'select_objects');
+          game.setPerspective(d.player);
+          const choice = game.uiState().decision;
+          const legal = choice.candidates.filter(c => c.legal);
+          if (controlled) assert.equal(legal.length, 0, 'No choice from the controlled sideboard');
+          if (!expected) {
+            assert.ok(!legal.length || choice.min === 0, 'The impossible action cannot require sideboard cards');
+            state = submit(game, []);
+          } else {
+            assert.deepEqual(legal.map(c => c.name).sort(), [...cards].sort());
+            const picks = d.player === seat ? ids : [ids[1]];
+            state = submit(game, picks);
+          }
+        }
+      }
+      assert.equal(state.stack_objects.length, 0);
+      game.setPerspective(seat);
+      const owner = game.uiState().players[seat];
+      assert.deepEqual(owner.sideboard_cards.map(c => c.name).sort(), expected ? ['Opt'] : [...cards].sort());
+      if (expected) assert.ok(owner.hand_cards.some(c => c.name === expected));
+    });
 }

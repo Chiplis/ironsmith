@@ -358,17 +358,25 @@ impl GrantPlayTaggedEffect {
     }
 }
 
-impl EffectExecutor for GrantPlayTaggedEffect {
-    fn forecast_children(&self) -> crate::effects::ForecastChildren {
-        crate::effects::ForecastChildren::Deferred
-    }
+crate::effect_defaults!(GrantPlayTaggedEffect => GrantPlayTaggedEffect;
+    TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability
+);
 
+impl crate::effects::EffectStructure for GrantPlayTaggedEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&crate::effect::Effect)) {
         if let Some(cost) = &self.alternative_cost {
             crate::ability::visit_total_cost_owned_effects(cost, visitor);
         }
     }
+}
 
+impl crate::effects::EffectForecast for GrantPlayTaggedEffect {
+    fn forecast_children(&self) -> crate::effects::ForecastChildren {
+        crate::effects::ForecastChildren::Deferred
+    }
+}
+
+impl EffectExecutor for GrantPlayTaggedEffect {
     fn execute(
         &self,
         game: &mut GameState,

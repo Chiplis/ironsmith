@@ -140,7 +140,7 @@ mod tests{
   assert!(game.object(source).is_some());assert!(!game.is_tapped(source));assert_eq!(game.player(PlayerId(0)).unwrap().hand.len(),0);assert_eq!(game.player(PlayerId(0)).unwrap().mana_pool.total(),0);assert_eq!(game.player(PlayerId(0)).unwrap().life,20);
   assert_eq!(game.stack.len(),1);assert!(game.stack[0].is_ability);assert_eq!(game.stack[0].ability_index,Some(0));assert_eq!(game.turn.priority_player,before);
   assert_eq!(game.turn_store.turn_history.event_records.iter().filter(|record|record.event.downcast::<crate::events::AbilityActivatedEvent>().is_some()).count(),1);
-  resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();assert_eq!(game.player(PlayerId(0)).unwrap().life,22);
+  resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();assert_eq!(game.player(PlayerId(0)).unwrap().life,22);
  }
  #[test]
  fn waived_mana_activation_is_immediate_and_reports_a_real_mana_activation(){

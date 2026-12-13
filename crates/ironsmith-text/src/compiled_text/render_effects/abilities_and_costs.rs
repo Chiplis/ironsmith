@@ -211,6 +211,10 @@ pub(in crate::compiled_text) fn describe_annihilator_keyword(
         // "Ulamog has annihilator X, where X is the number of +1/+1
         // counters on it" (Ulamog, the Defiler): a dynamic count.
         if matches!(count.unhinted(), Value::CountersOnSource(_)) {
+            // The creature is the sentence's subject, so its own counters
+            // are "on it".
+            let _subject = ironsmith_core::semantic_audit::semantic_audit_active()
+                .then(|| ironsmith_core::filter_model::SourceSelfReferenceScope::install("it"));
             return Some(format!(
                 "This creature has annihilator X, where X is {}",
                 describe_value(count.unhinted())
@@ -311,7 +315,7 @@ pub(super) fn describe_myriad_keyword(
     Some("Myriad".to_string())
 }
 
-pub(super) fn describe_champion_keyword(
+pub(in crate::compiled_text) fn describe_champion_keyword(
     triggered: &crate::ability::TriggeredAbility,
 ) -> Option<String> {
     if triggered.intervening_if.is_some()
@@ -407,16 +411,17 @@ pub(super) fn describe_champion_keyword(
         return None;
     }
 
-    let target = describe_choose_spec(exile_spec);
-    let championed = target
-        .strip_prefix("another ")
-        .and_then(|text| text.strip_suffix(" you control"))?
-        .trim();
+    // "Champion a Goblin": the keyword implies "another ... you control"
+    // (CR 702.72a), so only the championed object's own qualities are named.
+    let mut championed = filter.clone();
+    championed.other = false;
+    championed.controller = None;
+    let championed = championed.description();
     if championed.is_empty() {
         return None;
     }
 
-    Some(format!("Champion {}", with_indefinite_article(championed)))
+    Some(format!("Champion {}", with_indefinite_article(&championed)))
 }
 
 pub(super) fn describe_recover_keyword(
@@ -462,8 +467,7 @@ pub(super) fn recover_keyword_text(
                 let text = describe_effect(effect);
                 // The payment's actor is the recover card's controller,
                 // implied by the keyword ("Recover—Pay ...").
-                text.strip_prefix("You ")
-                    .or_else(|| text.strip_prefix("you "))
+                text.strip_prefix("you ")
                     .map(capitalize_first)
                     .unwrap_or(text)
             })
@@ -656,98 +660,6 @@ fn describe_attacking_hand_entry_token_copy(
     ))
 }
 
-fn describe_source_etb_damage_to_opponents_and_their_creatures(
-    triggered: &crate::ability::TriggeredAbility,
-) -> Option<String> {
-    if triggered.intervening_if.is_some()
-        || !triggered.choices.is_empty()
-        || triggered.presentation_label.is_some()
-    {
-        return None;
-    }
-    let trigger = triggered
-        .trigger
-        .downcast_ref::<crate::triggers::ZoneChangeTrigger>()?;
-    if !trigger.this_object
-        || trigger.to != crate::triggers::ZonePattern::Specific(Zone::Battlefield)
-        || trigger.player != crate::triggers::PlayerRelation::Any
-        || trigger.cause_filter.is_some()
-        || trigger.count_mode != crate::triggers::CountMode::Each
-    {
-        return None;
-    }
-    let [segment] = triggered.effects.segments.as_slice() else {
-        return None;
-    };
-    if segment.starts_new_source_line || !segment.self_replacements.is_empty() {
-        return None;
-    }
-    let [tag_effect, sequence_effect] = segment.default_effects.as_slice() else {
-        return None;
-    };
-    let source_tag = tag_effect.downcast_ref::<crate::effects::TagTriggeringObjectEffect>()?;
-    let sequence = sequence_effect.downcast_ref::<crate::effects::SequenceEffect>()?;
-    if sequence.surface != ironsmith_core::SequenceSurface::Coordinated {
-        return None;
-    }
-    let [player_effect, creature_effect] = sequence.effects.as_slice() else {
-        return None;
-    };
-    let for_players = player_effect.downcast_ref::<crate::effects::ForPlayersEffect>()?;
-    let [player_damage_effect] = for_players.effects.as_slice() else {
-        return None;
-    };
-    let player_damage = player_damage_effect.downcast_ref::<crate::effects::DealDamageEffect>()?;
-    if for_players.filter != PlayerFilter::Opponent
-        || for_players.starting_with_controller
-        || for_players.stop_after_first_happened
-        || !matches!(
-            player_damage.target,
-            ChooseSpec::Player(PlayerFilter::IteratedPlayer)
-        )
-        || player_damage.source_is_combat
-        || player_damage.unpreventable
-    {
-        return None;
-    }
-
-    let for_each = creature_effect.downcast_ref::<crate::effects::ForEachObject>()?;
-    let mut expected_filter = ObjectFilter::creature().in_zone(Zone::Battlefield);
-    expected_filter.controller = Some(PlayerFilter::Opponent);
-    let mut semantic_filter = for_each.filter.clone();
-    semantic_filter.union_surface = Default::default();
-    if semantic_filter != expected_filter {
-        return None;
-    }
-    let [iterated_damage_effect] = for_each.effects.as_slice() else {
-        return None;
-    };
-    let iterated_damage_effect = unwrap_basic_tag_wrappers(iterated_damage_effect);
-    let sourced =
-        iterated_damage_effect.downcast_ref::<crate::effects::ExecuteWithSourceEffect>()?;
-    if !matches!(&sourced.source, ChooseSpec::Tagged(tag) if tag == &source_tag.tag) {
-        return None;
-    }
-    let creature_damage = sourced
-        .effect
-        .downcast_ref::<crate::effects::DealDamageEffect>()?;
-    if creature_damage.amount != player_damage.amount
-        || !matches!(creature_damage.target, ChooseSpec::Iterated)
-        || creature_damage.source_is_combat
-        || creature_damage.unpreventable
-    {
-        return None;
-    }
-    let trigger_surface = triggered.trigger.display();
-    if !(trigger_surface.starts_with("When ") || trigger_surface.starts_with("Whenever ")) {
-        return None;
-    }
-    let amount = describe_value(&player_damage.amount);
-    Some(format!(
-        "{trigger_surface}, it deals {amount} damage to each opponent and {amount} damage to each creature your opponents control"
-    ))
-}
-
 fn describe_each_combat_unless_pay_delayed_block_grant(
     triggered: &crate::ability::TriggeredAbility,
 ) -> Option<String> {
@@ -876,7 +788,7 @@ fn restore_command_zone_origin(
     ability: &Ability,
     activated: &crate::ability::ActivatedAbility,
 ) -> String {
-    if ability.functional_zones.as_slice() != [Zone::Command] || effects.contains("command zone") {
+    if ability.functional_zones.as_slice() != [Zone::Command] {
         return effects;
     }
     let moves_from_command_zone =
@@ -910,14 +822,9 @@ fn graveyard_self_exile_damage_uses_it_subject(
     if ability.functional_zones.as_slice() != [Zone::Graveyard] {
         return false;
     }
-    let cost = normalize_zone_bound_self_exile_cost(
-        Some(describe_total_cost(&activated.mana_cost)),
-        ability,
-    );
-    if !cost
-        .as_deref()
-        .is_some_and(|cost| cost.contains("Exile this card from your graveyard"))
-    {
+    // The ability functions only in the graveyard, so a source-exile cost
+    // reads "Exile this card from your graveyard".
+    if !activated_cost_exiles_source(&activated.mana_cost) {
         return false;
     }
     if activated
@@ -1171,18 +1078,6 @@ fn describe_ability_in_zone(
             describe_static_ability_with_subject(static_ability, subject)
         )];
     }
-    if let AbilityKind::Static(static_ability) = &ability.kind
-        && static_ability.compiled_model().is_some_and(|model| {
-            model.label.starts_with(
-                ironsmith_core::static_ability_model::AS_LONG_AS_ITS_YOUR_TURN_STATIC_LABEL_PREFIX,
-            )
-        })
-        && let Some(rest) = static_ability.display().strip_prefix("During your turn, ")
-    {
-        return vec![format!(
-            "Static ability {index}: As long as it's your turn, {rest}"
-        )];
-    }
     // Basic-subtype landwalk is both a typed keyword and commonly carries
     // its standard reminder in Oracle. Its authored-line surface is just the
     // keyword token, so let the typed keyword renderer restore the reminder
@@ -1333,15 +1228,7 @@ fn describe_ability_in_zone(
                 )];
             }
             if prefer_safe_label_text && !normalized.is_empty() {
-                let granted_cycling_surface = if (lower.contains(" has ")
-                    || lower.contains(" have "))
-                    && lower.contains("cycling ")
-                {
-                    normalize_granted_cycling_surface_text(&normalized)
-                } else {
-                    normalized
-                };
-                return vec![format!("Static ability {index}: {granted_cycling_surface}")];
+                return vec![format!("Static ability {index}: {normalized}")];
             }
             let mut rendered = describe_static_ability_with_subject(static_ability, subject);
             if let Some(label) = static_ability.compiled_model().and_then(|model| {
@@ -1382,11 +1269,6 @@ fn describe_ability_in_zone(
             if let Some(rendered) = describe_each_combat_unless_pay_delayed_block_grant(triggered) {
                 return vec![format!("Triggered ability {index}: {rendered}")];
             }
-            if let Some(rendered) =
-                describe_source_etb_damage_to_opponents_and_their_creatures(triggered)
-            {
-                return vec![format!("Triggered ability {index}: {rendered}")];
-            }
             if let Some(rendered) = describe_attacking_hand_entry_token_copy(triggered) {
                 return vec![format!("Triggered ability {index}: {rendered}")];
             }
@@ -1406,11 +1288,6 @@ fn describe_ability_in_zone(
                 return vec![format!("Triggered ability {index}: {rendered}")];
             }
             if let Some(rendered) = describe_annihilator_keyword(triggered) {
-                return vec![format!("Triggered ability {index}: {rendered}")];
-            }
-            if let Some(rendered) =
-                describe_unique_creature_control_leader_upkeep_control_change(triggered)
-            {
                 return vec![format!("Triggered ability {index}: {rendered}")];
             }
             if let Some(rendered) =
@@ -1490,37 +1367,16 @@ fn describe_ability_in_zone(
             intervening_condition = intervening_condition.and_then(|condition| {
                 remove_presentation_label_chosen_option(&condition, triggered)
             });
-            let mut trigger_surface = apply_triggered_presentation_label(
-                triggered,
-                describe_trigger_surface_with_frequency(triggered, trigger_frequency, subject),
-            );
+            let mut surface_parts =
+                describe_trigger_surface_parts(triggered, trigger_frequency, subject);
+            fold_first_time_your_turn_frequency(&mut surface_parts, &mut intervening_condition);
+            let mut trigger_surface =
+                apply_triggered_presentation_label(triggered, surface_parts.text());
             if triggered.presentation_label.is_none()
                 && trigger_surface
                     .starts_with("Whenever you cast a spell that targets this creature")
             {
                 trigger_surface = format!("Heroic — {trigger_surface}");
-            }
-            fold_first_time_your_turn_frequency(
-                &mut trigger_surface,
-                trigger_frequency,
-                &mut intervening_condition,
-            );
-            if trigger_surface
-                .to_ascii_lowercase()
-                .ends_with("becomes tapped")
-            {
-                let mut conjuncts = Vec::new();
-                if let Some(condition) = intervening_condition.take() {
-                    flatten_condition_and_expr(&condition, &mut conjuncts);
-                }
-                let had_your_turn = conjuncts
-                    .iter()
-                    .any(|condition| matches!(condition, Condition::YourTurn));
-                conjuncts.retain(|condition| !matches!(condition, Condition::YourTurn));
-                intervening_condition = fold_condition_exprs(conjuncts);
-                if had_your_turn {
-                    trigger_surface.push_str(" during your turn");
-                }
             }
             let saga_intervening_condition = if triggered.trigger.saga_chapters().is_some() {
                 intervening_condition.take()
@@ -1618,18 +1474,8 @@ fn describe_ability_in_zone(
                         // A leading chooser is the imperative "Choose ..."
                         // (The Day of the Doctor: "IV — Choose up to three
                         // Doctors.").
-                        let only = only.strip_prefix("you choose ").map_or_else(
-                            || only.to_string(),
-                            |rest| format!("choose {rest}"),
-                        );
                         line.push_str(" — ");
-                        line.push_str(&capitalize_first(&only));
-                    } else if let Some(rest) = only.strip_prefix("If ") {
-                        line.push_str(", if ");
-                        line.push_str(rest.trim_start());
-                    } else if let Some(rest) = only.strip_prefix("if ") {
-                        line.push_str(", if ");
-                        line.push_str(rest.trim_start());
+                        line.push_str(&capitalize_first(only));
                     } else if triggered.trigger.saga_chapters().is_some() {
                         line.push_str(" — ");
                         line.push_str(&capitalize_first(only));
@@ -1650,13 +1496,7 @@ fn describe_ability_in_zone(
                     line.push_str(&if max == 1 { ". This ability triggers only once".to_string() } else { format!(". This ability triggers only {max} times") });
                 }
                 Some(TriggerFrequencySurface::AbilityMaxTimesEachTurn(max)) => {
-                    if max == 1
-                        && line.to_ascii_lowercase().contains(
-                            "you may cast target instant or sorcery card from your graveyard",
-                        )
-                    {
-                        line.push_str(". Do this only once each turn");
-                    } else if max == 1 {
+                    if max == 1 {
                         line.push_str(". This ability triggers only once each turn");
                     } else if max == 2 {
                         line.push_str(". This ability triggers only twice each turn");
@@ -1689,7 +1529,6 @@ fn describe_ability_in_zone(
             }
             line = normalize_spellcast_trigger_mana_value_surface(triggered, line);
             line = normalize_redundant_short_name_etb_surface(line, triggered, subject);
-            line = normalize_modal_named_source_etb_surface(line, triggered, subject);
             line = normalize_ability_self_reference_surface(&line, subject);
             line = normalize_graveyard_source_return_surface(&line, ability);
             line = normalize_ability_self_reference_surface(&line, subject);
@@ -2042,9 +1881,6 @@ fn describe_ability_in_zone(
             // condition, joined to the timing clause.
             if let Some(condition @ crate::ConditionExpr::SourceIsInZone(Zone::Exile)) =
                 activation_condition_without_presentation_label(activated)
-                && !restriction_clauses
-                    .iter()
-                    .any(|clause| clause.to_ascii_lowercase().contains("only if "))
             {
                 push_activation_restriction_clause(
                     &mut restriction_clauses,
@@ -2266,9 +2102,7 @@ mod soulbond_shared_delayed_return_tests {
 }
 
 pub(super) fn normalize_granted_triggered_ability_surface(surface: String) -> String {
-    let Some((head, tail)) = surface
-        .split_once(": ")
-        .or_else(|| surface.split_once(", "))
+    let Some((head, tail)) = surface.split_once(", ")
     else {
         return surface;
     };
@@ -2285,18 +2119,7 @@ pub(super) fn normalize_granted_triggered_ability_surface(surface: String) -> St
     // drops to the bare imperative.
     // Life changes keep it too: Oracle prints "you lose 2 life" and "you
     // gain 3 life", never the bare imperative.
-    let lower_tail = tail.to_ascii_lowercase();
-    let keeps_you_subject = lower_tail.starts_with("you may ")
-        || lower_tail.starts_with("you lose ")
-        || lower_tail.starts_with("you gain ");
-    let tail = if keeps_you_subject {
-        tail
-    } else {
-        tail.strip_prefix("You ")
-            .or_else(|| tail.strip_prefix("you "))
-            .unwrap_or(tail)
-            .trim_start()
-    };
+    let tail = tail.trim_start();
     if tail.is_empty() {
         return surface;
     }
@@ -2396,9 +2219,6 @@ pub(super) fn normalize_zone_bound_self_exile_cost(
 }
 
 pub(crate) fn normalize_ability_self_reference_surface(line: &str, subject: &str) -> String {
-    if subject.eq_ignore_ascii_case("this source") {
-        return line.to_string();
-    }
     let capitalized = capitalize_first(subject);
     let normalized = replace_ability_source_reference_outside_quotes(line, "this source", subject);
     let normalized =
@@ -2410,11 +2230,6 @@ pub(crate) fn normalize_ability_self_reference_surface(line: &str, subject: &str
         "This permanent",
         &capitalized,
     );
-    let normalized = if let Some(rest) = normalized.strip_prefix("Exile this:") {
-        format!("Exile {subject}:{rest}")
-    } else {
-        normalized
-    };
     let normalized = if let Some(source_type) = subject.strip_prefix("this ") {
         let typed_object = with_indefinite_article(source_type);
         normalized
@@ -2483,7 +2298,6 @@ pub(super) fn normalize_graveyard_source_return_surface(line: &str, ability: &Ab
     if !ability.functional_zones.contains(&Zone::Graveyard) {
         return line.to_string();
     }
-    let normalize_battlefield_self_return = !line.contains(". Put ");
     let mut normalized = line.to_string();
     for subject in ["Aura", "card", "creature", "spell", "permanent", "source"] {
         normalized = normalized.replace(
@@ -2494,7 +2308,6 @@ pub(super) fn normalize_graveyard_source_return_surface(line: &str, ability: &Ab
             &format!("return this {subject} from a graveyard to its owner's hand"),
             "return this card from your graveyard to your hand",
         );
-        if normalize_battlefield_self_return {
             normalized = normalized.replace(
                 &format!("Return this {subject} from graveyard to the battlefield"),
                 "Return this card from your graveyard to the battlefield",
@@ -2503,7 +2316,6 @@ pub(super) fn normalize_graveyard_source_return_surface(line: &str, ability: &Ab
                 &format!("return this {subject} from graveyard to the battlefield"),
                 "return this card from your graveyard to the battlefield",
             );
-        }
     }
     normalized
 }
@@ -2540,24 +2352,6 @@ pub(super) fn describe_damage_amount_with_revealed_count_where_x(
         let count_text = describe_value(value);
         if count_text.ends_with("revealed this way") {
             return Some(("X".to_string(), count_text));
-        }
-    }
-    if let Value::Add(left, right) = value {
-        let (count_value, offset) = match (left.as_ref(), right.as_ref()) {
-            (Value::Count(_), Value::Fixed(offset)) => (left.as_ref(), *offset),
-            (Value::Fixed(offset), Value::Count(_)) => (right.as_ref(), *offset),
-            _ => return None,
-        };
-        let count_text = describe_value(count_value);
-        if count_text.ends_with("revealed this way") {
-            let amount_text = if offset == 0 {
-                "X".to_string()
-            } else if offset > 0 {
-                format!("X plus {offset}")
-            } else {
-                format!("X minus {}", offset.abs())
-            };
-            return Some((amount_text, count_text));
         }
     }
     None
@@ -2630,7 +2424,6 @@ pub(crate) fn describe_mana_activation_condition(condition: &crate::ConditionExp
         let described = describe_mana_activation_condition(condition);
         described
             .strip_prefix("Activate only if ")
-            .or_else(|| described.strip_prefix("Activate only "))
             .unwrap_or(&described)
             .to_string()
     }
@@ -2648,7 +2441,7 @@ pub(crate) fn describe_mana_activation_condition(condition: &crate::ConditionExp
     match condition {
         crate::ConditionExpr::AttachedToSourceMatches(filter) => format!(
             "Activate only if this permanent is attached to {}",
-            with_indefinite_article(strip_indefinite_article(&filter.description()))
+            with_indefinite_article(filter.describe().without_article())
         ),
         crate::ConditionExpr::And(_, _) => {
             let mut conditions = Vec::new();
@@ -2665,13 +2458,8 @@ pub(crate) fn describe_mana_activation_condition(condition: &crate::ConditionExp
                     let first = iter.next().unwrap_or_default();
                     let mut line = first;
                     for clause in iter {
-                        if let Some(rest) = clause.strip_prefix("Activate only ") {
-                            line.push_str(" and only ");
-                            line.push_str(rest);
-                        } else {
-                            line.push_str(" and ");
-                            line.push_str(&clause);
-                        }
+                        line.push_str(" and ");
+                        line.push_str(&clause);
                     }
                     line
                 }
@@ -2695,7 +2483,7 @@ pub(crate) fn describe_mana_activation_condition(condition: &crate::ConditionExp
         }
         crate::ConditionExpr::YouControl(filter) => {
             let described =
-                with_indefinite_article(strip_indefinite_article(&filter.description()));
+                with_indefinite_article(filter.describe().without_article());
             format!("Activate only if you control {described}")
         }
         crate::ConditionExpr::PlayerHasAtLeast {
@@ -2717,7 +2505,7 @@ pub(crate) fn describe_mana_activation_condition(condition: &crate::ConditionExp
             let mut described_filter = filter.clone();
             described_filter.controller = None;
             let described =
-                with_indefinite_article(strip_indefinite_article(&described_filter.description()));
+                with_indefinite_article(described_filter.describe().without_article());
             format!(
                 "Activate only if {} {} {}",
                 subject,
@@ -2847,14 +2635,7 @@ pub(crate) fn describe_enchant_filter(filter: &crate::object::AuraAttachmentFilt
             if aura_creature_gate {
                 return "creature with another Aura attached to it".to_string();
             }
-            let desc = filter.description();
-            if let Some(stripped) = desc.strip_prefix("a ") {
-                stripped.to_string()
-            } else if let Some(stripped) = desc.strip_prefix("an ") {
-                stripped.to_string()
-            } else {
-                desc
-            }
+            filter.describe().without_article().to_string()
         }
         crate::object::AuraAttachmentFilter::Player(filter) => match filter {
             crate::target::PlayerFilter::Any => "player".to_string(),
@@ -2866,20 +2647,6 @@ pub(crate) fn describe_enchant_filter(filter: &crate::object::AuraAttachmentFilt
 }
 
 pub(crate) fn describe_additional_costs(costs: &[crate::costs::Cost]) -> String {
-    fn normalize_additional_cost_surface(text: String) -> String {
-        let mut text = if let Some(rest) = text.strip_prefix("may ") {
-            format!("you may {rest}")
-        } else if let Some(rest) = text.strip_prefix("May ") {
-            format!("you may {rest}")
-        } else {
-            text
-        };
-        if let Some(rest) = text.strip_prefix("you may Blight ") {
-            text = format!("you may blight {rest}");
-        }
-        text
-    }
-
     fn describe_blight_cost(amount: &str) -> String {
         format!("you may blight {amount}")
     }
@@ -2956,7 +2723,7 @@ pub(crate) fn describe_additional_costs(costs: &[crate::costs::Cost]) -> String 
             .any_of
             .iter()
             .map(|branch| {
-                with_indefinite_article(strip_indefinite_article(&branch.description()))
+                with_indefinite_article(branch.describe().without_article())
             })
             .collect::<Vec<_>>();
         return format!("choose {}", join_with_or(&options));
@@ -3029,10 +2796,6 @@ pub(crate) fn describe_additional_costs(costs: &[crate::costs::Cost]) -> String 
                 if let Some(rest) = text.strip_prefix("you ") {
                     text = normalize_you_verb_phrase(rest);
                 }
-                if let Some(rest) = text.strip_prefix("pay ") {
-                    let normalized_cost = normalize_cost_amount_token(rest);
-                    text = format!("pay {normalized_cost}");
-                }
                 if text.is_empty() {
                     continue;
                 }
@@ -3075,13 +2838,7 @@ pub(crate) fn describe_additional_costs(costs: &[crate::costs::Cost]) -> String 
     if described == "may put a -1/-1 counter on a creature you control" {
         return describe_blight_cost("1");
     }
-    if let Some(amount_text) = described
-        .strip_prefix("may put ")
-        .and_then(|rest| rest.strip_suffix(" -1/-1 counters on a creature you control"))
-    {
-        return describe_blight_cost(amount_text);
-    }
-    normalize_additional_cost_surface(described)
+    described
 }
 
 pub(super) fn describe_reveal_from_hand_or_pay_mode_cost(
@@ -3122,8 +2879,7 @@ pub(crate) fn describe_alternative_costs(costs: &[crate::costs::Cost]) -> String
                 let discard = cost
                     .effect_ref()?
                     .downcast_ref::<crate::effects::DiscardEffect>()?;
-                let phrase = describe_simple_discard_cost(discard)?;
-                Some((discard, phrase.strip_prefix("Discard ")?.to_string()))
+                Some((discard, describe_simple_discard_cost_object(discard)?))
             })
             .collect::<Option<Vec<_>>>()
     {
@@ -3132,7 +2888,7 @@ pub(crate) fn describe_alternative_costs(costs: &[crate::costs::Cost]) -> String
             .enumerate()
             .map(|(index, (discard, noun))| {
                 if index > 0 && discard.count == Value::Fixed(1) {
-                    if let Some(rest) = noun.strip_prefix("a ").or_else(|| noun.strip_prefix("an "))
+                    if let Some(rest) = noun.strip_prefix("a ")
                     {
                         return format!("another {rest}");
                     }
@@ -3182,11 +2938,6 @@ pub(crate) fn describe_alternative_costs(costs: &[crate::costs::Cost]) -> String
             .trim()
             .trim_end_matches('.')
             .to_string();
-        if let Some(rest) = clause.strip_prefix("you ") {
-            clause = normalize_you_verb_phrase(rest);
-        } else if let Some(rest) = clause.strip_prefix("You ") {
-            clause = normalize_you_verb_phrase(rest);
-        }
         // The clause continues "You may ...", so an imperative effect
         // ("Sacrifice a Mountain") loses its sentence capital.
         clause = uncapitalize_cost_phrase(normalize_cost_phrase(&clause));
@@ -3260,7 +3011,7 @@ pub(crate) fn describe_imprint_from_hand_phrase(
     if !matches!(
         lower.split_whitespace().next(),
         Some("a" | "an" | "one" | "two" | "three" | "each" | "another")
-    ) && (lower.ends_with("card") || lower.contains(" card "))
+    ) && lower.contains(" card ")
     {
         let article = if matches!(
             lower.split_whitespace().next(),
@@ -3275,6 +3026,19 @@ pub(crate) fn describe_imprint_from_hand_phrase(
     format!("you may exile {card_text}")
 }
 
+/// The payment of a kicker cost that is only mana ("Kicker {2}{U}" names
+/// "{2}{U}"), read from the cost itself. Two such kickers print as one
+/// "Kicker {A} and/or {B}" line (CR 702.33b).
+pub(crate) fn kicker_mana_payment(cost: &crate::cost::OptionalCost) -> Option<String> {
+    if cost.kind != crate::cost::OptionalCostKind::Kicker
+        || cost.repeatable
+        || cost.cost.has_non_mana_costs()
+    {
+        return None;
+    }
+    cost.cost.mana_cost().map(|mana| mana.to_oracle())
+}
+
 pub(crate) fn describe_optional_cost_line(cost: &crate::cost::OptionalCost) -> String {
     if cost.kind == OptionalCostKind::SacrificeManaCostReduction {
         return cost.source_label.trim_end_matches('.').to_owned();
@@ -3285,18 +3049,22 @@ pub(crate) fn describe_optional_cost_line(cost: &crate::cost::OptionalCost) -> S
         return line;
     }
     if cost.kind == OptionalCostKind::FlashTiming && cost.cost.has_non_mana_costs() {
-        let payment = cost
-            .cost
-            .as_all()
-            .map(describe_cost_list)
-            .unwrap_or_else(|| describe_total_cost_payment(&cost.cost));
+        let parts = cost.cost.as_all().map(describe_cost_parts);
+        let payment = match &parts {
+            Some(parts) => parts.iter().map(CostPart::text).collect::<Vec<_>>().join(", "),
+            None => describe_total_cost_payment(&cost.cost),
+        };
         // A tap-creatures flash cost reads as a gerund rider: "by tapping
         // three untapped creatures you control with flying in addition to
         // paying its other costs" (Tegwyll's Scouring).
-        let lowered = lowercase_first(&payment);
-        if let Some(tapped) = lowered.strip_prefix("tap ")
-            && !tapped.contains(" and ")
+        if let Some(parts) = &parts
+            && let Some((first, rest)) = parts.split_first()
+            && let Some(tapped) = first.object_of(CostVerb::Tap)
         {
+            let tapped = std::iter::once(tapped)
+                .chain(rest.iter().map(CostPart::text))
+                .collect::<Vec<_>>()
+                .join(", ");
             return format!(
                 "You may cast this spell as though it had flash by tapping {tapped} in addition to paying its other costs"
             );
@@ -3350,13 +3118,7 @@ pub(crate) fn describe_optional_cost_line(cost: &crate::cost::OptionalCost) -> S
             return "As an additional cost to cast this spell, you may pay an additional cost"
                 .to_string();
         }
-        let action = normalize_you_verb_phrase(action.strip_prefix("You ").unwrap_or(action));
-        let action = match action.strip_prefix("Collect evidence") {
-            Some(rest) if cost.kind == OptionalCostKind::CollectEvidence => {
-                format!("collect evidence{rest}")
-            }
-            _ => action,
-        };
+        let action = normalize_you_verb_phrase(action);
         let action = if cost.repeatable {
             repeatable_optional_cost_action(&action)
         } else {
@@ -3505,26 +3267,7 @@ pub(super) fn optional_additional_source_line(cost: &crate::cost::OptionalCost) 
     }
     let source = cost.source_label.trim().trim_end_matches('.');
     let lower = source.to_ascii_lowercase();
-    if lower.starts_with("as an additional cost to cast this spell, you may waterbend ") {
-        return Some(ensure_trailing_period(source));
-    }
     if lower.starts_with("as an additional cost to cast this spell, you may sacrifice one or more ")
-    {
-        return Some(ensure_trailing_period(source));
-    }
-    if let Some(source_amount) =
-        lower.strip_prefix("as an additional cost to cast this spell, you may blight ")
-        && let Some(costs) = cost.cost.as_all()
-        && describe_additional_costs(costs).to_ascii_lowercase()
-            == format!("you may blight {source_amount}")
-    {
-        // The typed choose-and-counter payment proves Blight; the source
-        // label preserves only its keyword spelling and must agree on the
-        // amount before it can replace the expanded payment description.
-        return Some(ensure_trailing_period(source));
-    }
-    if lower.starts_with("as an additional cost to cast this spell, reveal ")
-        && lower.contains(" card from your hand or pay ")
     {
         return Some(ensure_trailing_period(source));
     }
@@ -3566,12 +3309,6 @@ pub(super) fn repeatable_optional_cost_action(action: &str) -> String {
     let action = action.trim();
     if action.starts_with('{') {
         return format!("pay {action} any number of times");
-    }
-    if let Some(rest) = action.strip_prefix("sacrifice a ") {
-        return format!("sacrifice one or more {}", pluralize_noun_phrase(rest));
-    }
-    if let Some(rest) = action.strip_prefix("sacrifice an ") {
-        return format!("sacrifice one or more {}", pluralize_noun_phrase(rest));
     }
     action.to_string()
 }
@@ -3752,7 +3489,7 @@ fn describe_keyword_cost_choice_body(
 /// (CR 711.2b); print the tier's ability itself rather than an empty quote.
 pub(crate) fn level_granted_ability_text(granted: &crate::static_abilities::StaticAbility) -> String {
     let display = granted.display();
-    if (display.contains("\".\"") || display.contains("\"\""))
+    if display.contains("\".\"")
         && let [ability] = granted.source_granted_inline_abilities().as_slice()
     {
         let text = describe_inline_ability(ability);

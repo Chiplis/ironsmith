@@ -76,7 +76,7 @@ fn activate(game: &mut GameState, source: ObjectId, player: PlayerId, ordinal: u
     }
     assert!(!state.has_pending_action()); assert!(game.is_tapped(source)); assert!(game.stack.last().unwrap().linked_exile_owner.is_some());
 }
-fn resolve(game: &mut GameState, choices: &mut Choices) { resolve_stack_entry_with(game, choices).unwrap(); }
+fn resolve(game: &mut GameState, choices: &mut Choices) { resolve_stack_entry_with(game, choices).unwrap().expect_complete(); }
 fn mana(game: &mut GameState, player: PlayerId) {
     game.player_mut(player).unwrap().mana_pool.add(ManaSymbol::Blue, 1); game.player_mut(player).unwrap().mana_pool.add(ManaSymbol::Black, 1);
 }

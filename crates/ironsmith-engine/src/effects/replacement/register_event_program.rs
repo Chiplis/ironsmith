@@ -4,6 +4,18 @@ use crate::effects::{ApplyReplacementEffect,EffectExecutor,ExecutionContext,Exec
 use crate::game_state::GameState;
 use crate::static_abilities::StaticAbilityKind;
 pub type RegisterEventReplacementEffect=ironsmith_core::RegisterEventReplacementEffect<Effect>;
+crate::effect_defaults!(RegisterEventReplacementEffect => RegisterEventReplacementEffect;
+    TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability
+);
+
+impl crate::effects::EffectStructure for RegisterEventReplacementEffect {
+ fn visit_child_effects(&self,visit:&mut dyn FnMut(&Effect)){for child in &self.replacement_effects{visit(child);}}
+}
+
+impl crate::effects::EffectForecast for RegisterEventReplacementEffect {
+ fn primary_execution_category(&self)->crate::effects::EffectExecutionCategory{crate::effects::EffectExecutionCategory::ReplacementRegistration}
+}
+
 impl EffectExecutor for RegisterEventReplacementEffect {
  fn execute(&self,game:&mut GameState,ctx:&mut ExecutionContext)->Result<EffectOutcome,ExecutionError>{
   let targets=match &self.target {
@@ -29,6 +41,4 @@ impl EffectExecutor for RegisterEventReplacementEffect {
   }
   Ok(EffectOutcome::count(count))
  }
- fn visit_child_effects(&self,visit:&mut dyn FnMut(&Effect)){for child in &self.replacement_effects{visit(child);}}
- fn primary_execution_category(&self)->crate::effects::EffectExecutionCategory{crate::effects::EffectExecutionCategory::ReplacementRegistration}
 }

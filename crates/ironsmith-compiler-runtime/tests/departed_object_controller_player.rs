@@ -66,7 +66,7 @@ fn settle(game: &mut GameState) {
         if game.stack.is_empty() {
             return;
         }
-        resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
     }
     panic!("stack did not settle");
 }

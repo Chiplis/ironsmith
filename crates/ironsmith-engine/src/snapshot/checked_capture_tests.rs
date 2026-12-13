@@ -70,6 +70,10 @@ enum CapturePath { Copy, Reveal, Destroy, ZoneProposal, Movement, Targets, Cast,
 
 #[derive(Debug, Clone)]
 struct MutateThenCapture { target: ObjectId, path: CapturePath }
+crate::effect_defaults!(MutateThenCapture => Native;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for MutateThenCapture {
     fn execute(&self, game: &mut crate::game_state::GameState, ctx: &mut ExecutionContext)
         -> Result<EffectOutcome, ExecutionError>

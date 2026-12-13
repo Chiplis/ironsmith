@@ -424,7 +424,17 @@ fn prepare_multiplied_token_proposal(
     Ok(proposal)
 }
 
-impl EffectExecutor for MultipliedTokenInstruction {
+crate::effect_defaults!(MultipliedTokenInstruction => MultipliedTokenInstruction;
+    TargetingCapability, CostCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for MultipliedTokenInstruction {
+    fn visit_card_definitions(&self, visitor: &mut dyn FnMut(&CardDefinition)) {
+        visitor(&self.effect.token);
+    }
+}
+
+impl crate::effects::PreparedActionCapability for MultipliedTokenInstruction {
     fn supports_simultaneous_player_action(&self) -> bool {
         true
     }
@@ -438,11 +448,9 @@ impl EffectExecutor for MultipliedTokenInstruction {
         proposal.charge_instruction = true;
         Ok(Box::new(proposal))
     }
+}
 
-    fn visit_card_definitions(&self, visitor: &mut dyn FnMut(&CardDefinition)) {
-        visitor(&self.effect.token);
-    }
-
+impl EffectExecutor for MultipliedTokenInstruction {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -945,11 +953,27 @@ fn commit_token_original(
     })
 }
 
-impl EffectExecutor for CreateTokenEffect {
+crate::effect_defaults!(CreateTokenEffect => CreateTokenEffect;
+    CostCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for CreateTokenEffect {
     fn visit_card_definitions(&self, visitor: &mut dyn FnMut(&CardDefinition)) {
         visitor(&self.token);
     }
+}
 
+impl crate::effects::TargetingCapability for CreateTokenEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        self.controller_target.as_ref()
+    }
+
+    fn target_description(&self) -> &'static str {
+        "player to create tokens"
+    }
+}
+
+impl crate::effects::PreparedActionCapability for CreateTokenEffect {
     fn supports_simultaneous_player_action(&self) -> bool {
         true
     }
@@ -963,7 +987,9 @@ impl EffectExecutor for CreateTokenEffect {
         proposal.charge_instruction = true;
         Ok(Box::new(proposal))
     }
+}
 
+impl EffectExecutor for CreateTokenEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -980,14 +1006,6 @@ impl EffectExecutor for CreateTokenEffect {
             },
             |game, ctx| execute_token_instruction(self, game, ctx),
         )
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        self.controller_target.as_ref()
-    }
-
-    fn target_description(&self) -> &'static str {
-        "player to create tokens"
     }
 }
 

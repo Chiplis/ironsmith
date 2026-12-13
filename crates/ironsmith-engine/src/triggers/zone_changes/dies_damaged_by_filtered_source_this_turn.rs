@@ -156,6 +156,14 @@ impl TriggerMatcher for DiesDamagedByFilteredSourceThisTurnTrigger {
             .is_some_and(|zone_change| zone_change.is_dies())
     }
 
+    fn display_names_this_turn(&self) -> bool {
+        true
+    }
+
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         let victim = if self.victim.source {
             self.victim.description()

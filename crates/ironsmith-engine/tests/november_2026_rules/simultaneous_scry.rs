@@ -125,7 +125,7 @@ fn eager_construct_offers_and_private_looks_precede_placements() {
                     ..Default::default()
                 };
                 g.push_to_stack(ability.clone());
-                ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut choices).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut choices).unwrap().expect_complete();
                 assert_eq!(
                     choices.steps,
                     optional_steps(&order, &accepted, 1),
@@ -240,7 +240,7 @@ fn myr_custodian_finishes_its_own_scry_then_the_opponents_scry_together() {
     let source = put(&mut g, "myr-custodian", A, Zone::Battlefield);
     g.push_to_stack(trigger(&g, source, A));
     let mut choices = ScryChoices::default();
-    ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut choices).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut choices).unwrap().expect_complete();
     assert_eq!(
         choices.steps,
         [
@@ -285,7 +285,7 @@ fn model_of_unity_groups_its_controller_with_eligible_voters_in_turn_order() {
         ironsmith::triggers::TriggerEvent::new(event, ironsmith::ProvNodeId::default()),
     ));
     let mut choices = ScryChoices::default();
-    ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut choices).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut choices).unwrap().expect_complete();
     assert_eq!(
         choices.steps,
         [
@@ -356,7 +356,7 @@ fn the_temporal_anchor_exiles_exactly_the_cards_chosen_for_the_bottom() {
             ironsmith::Effect::scry(2)
         };
         g.push_to_stack(ironsmith::StackEntry::ability(anchor, A, vec![effect]));
-        ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut choices).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut choices).unwrap().expect_complete();
         let mut triggers = ironsmith::TriggerQueue::new();
         ironsmith::game_loop::try_drain_pending_trigger_events(&mut g, &mut triggers).unwrap();
         assert_eq!(
@@ -370,7 +370,7 @@ fn the_temporal_anchor_exiles_exactly_the_cards_chosen_for_the_bottom() {
         );
         if bottom_count > 0 {
             ironsmith::game_loop::put_triggers_on_stack(&mut g, &mut triggers).unwrap();
-            ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut choices).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut choices).unwrap().expect_complete();
         }
         assert_eq!(g.exile.len(), bottom_count);
         assert!(
@@ -441,7 +441,7 @@ fn kaya_draws_before_offering_opponents_their_shared_scry() {
                 declined: decline.into_iter().collect(),
                 ..Default::default()
             };
-            ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut choices).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut choices).unwrap().expect_complete();
             let accepted: Vec<_> = opponents
                 .into_iter()
                 .filter(|p| Some(*p) != decline)
@@ -484,12 +484,12 @@ fn repeated_partition_entries_count_a_bottomed_card_once() {
         A,
         vec![ironsmith::Effect::scry(1)],
     ));
-    ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut choices).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut choices).unwrap().expect_complete();
     assert_eq!(g.player(A).unwrap().library.first(), Some(&tops[0]));
     let mut triggers = ironsmith::TriggerQueue::new();
     ironsmith::game_loop::try_drain_pending_trigger_events(&mut g, &mut triggers).unwrap();
     ironsmith::game_loop::put_triggers_on_stack(&mut g, &mut triggers).unwrap();
-    ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut choices).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut choices).unwrap().expect_complete();
     assert_eq!(g.exile.len(), 1);
 }
 

@@ -163,7 +163,7 @@ fn cohort_definite_creature_pump_keeps_attack_event_across_land_return_and_reatt
             acceptor: accept.then_some(alice),
             asked: Vec::new(),
         };
-        crate::game_loop::resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+        crate::game_loop::resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
         for (id, power) in [(attacker, if accept { 5 } else { 3 }), (other, 3)] {
             let snapshot =
                 crate::snapshot::ObjectSnapshot::from_object_with_calculated_characteristics(

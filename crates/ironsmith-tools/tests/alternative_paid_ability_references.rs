@@ -110,7 +110,7 @@ fn finish(game: &mut GameState, dm: &mut Choices) {
     for _ in 0..30 {
         stack_triggers(game, dm);
         if game.stack.is_empty() { return; }
-        resolve_stack_entry_with(game, dm).unwrap();
+        resolve_stack_entry_with(game, dm).unwrap().expect_complete();
     }
     panic!("unresolved native stack");
 }
@@ -134,7 +134,7 @@ fn qualify(game: &mut GameState, subtype: ironsmith::Subtype, commander: bool) -
 fn discard(game: &mut GameState, card: ObjectId, dm: &mut Choices) -> ObjectId {
     let stable = game.object(card).unwrap().stable_id;
     game.push_to_stack(StackEntry::ability(card, A, vec![Effect::discard(1)]));
-    resolve_stack_entry_with(game, dm).unwrap();
+    resolve_stack_entry_with(game, dm).unwrap().expect_complete();
     let grave = game.find_object_by_stable_id(stable).unwrap(); assert_eq!(game.object(grave).unwrap().zone, Zone::Graveyard); grave
 }
 fn zone(game: &GameState, stable: ironsmith::ids::StableId) -> Zone {
@@ -174,7 +174,7 @@ fn prowl_all_shared_types_real_payment_full_bodies_and_source_departure() {
                         let stable = game.object(card).unwrap().stable_id;
                         let mut dm = Choices { target: Some(Target::Player(B)), ..Default::default() };
                         cast(&mut game, card, paid, if paid { 3 } else { normal }, &mut dm);
-                        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                         let source = game.find_object_by_stable_id(stable).unwrap();
                         stack_triggers(&mut game, &mut dm);
                         if depart { game.move_object_by_effect(source, Zone::Graveyard).unwrap(); }
@@ -213,7 +213,7 @@ fn combat_qualification_has_complete_negatives_and_explicit_missing_lki() {
                     let source = creature(&mut game, A, subtype, Zone::Battlefield);
                     game.push_to_stack(StackEntry::ability(source, A, vec![Effect::deal_damage(1,
                         ironsmith::target::ChooseSpec::Player(ironsmith::target::PlayerFilter::Specific(B)))]));
-                    resolve_stack_entry_with(&mut game, &mut Choices::default()).unwrap();
+                    resolve_stack_entry_with(&mut game, &mut Choices::default()).unwrap().expect_complete();
                 }
                 if case == "blocked" {
                     let source = creature(&mut game, A, subtype, Zone::Battlefield);
@@ -276,7 +276,7 @@ fn sneak_has_a_real_return_cost_window_and_exact_attack_destination() {
                 cast(&mut game, card, true, if name.starts_with("Leonardo") { 5 } else { 4 }, &mut dm);
                 assert_eq!(zone(&game, attacker_stable), Zone::Hand);
                 if destination == "departed_walker" { game.move_object_by_effect(walker, Zone::Graveyard).unwrap(); }
-                resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 let source = game.find_object_by_stable_id(stable).unwrap();
                 assert!(game.is_tapped(source));
                 assert_eq!(ironsmith::combat_state::get_attack_target(game.combat.as_ref().unwrap(), source),
@@ -323,7 +323,7 @@ fn turncoat_exiles_one_chosen_opposing_creature_with_exclusive_paid_duration() {
                 let card = game.create_object_from_definition(&definition, A, Zone::Hand); let stable = game.object(card).unwrap().stable_id;
                 if paid { combat(&mut game, attacker, AttackTarget::Player(B)); }
                 let mut dm = Choices { target: Some(Target::Object(target)), ..Default::default() };
-                cast(&mut game, card, paid, if paid { 4 } else { 3 }, &mut dm); resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                cast(&mut game, card, paid, if paid { 4 } else { 3 }, &mut dm); resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 let source = game.find_object_by_stable_id(stable).unwrap();
                 stack_triggers(&mut game, &mut dm);
                 if early_departure { game.move_object_by_effect(source, Zone::Hand).unwrap(); }
@@ -552,13 +552,13 @@ fn native_temporal_intervening_gate_admission_and_resolution_preserve_incomplete
                 assert_eq!(unknown.stack.len(), 1); assert_eq!(unknown.object(spell).unwrap().zone, Zone::Stack);
                 assert_eq!(unknown.player(A).unwrap().library.len(), 4);
             }
-            resolve_stack_entry_with(&mut game, &mut dm).unwrap(); stack_triggers(&mut game, &mut dm);
+            resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete(); stack_triggers(&mut game, &mut dm);
             let admitted = paid != negated; assert_eq!(game.stack.len(), usize::from(admitted));
             if paid && !negated {
                 let mut unknown = game.clone(); unknown.stack.last_mut().unwrap().optional_costs_paid.cast_payment_turn = None;
                 assert!(resolve_stack_entry_with(&mut unknown, &mut dm).is_err());
                 assert_eq!(unknown.stack.len(), 1); assert_eq!(unknown.player(A).unwrap().library.len(), 4);
-                let mut later = game.clone(); later.next_turn(); resolve_stack_entry_with(&mut later, &mut dm).unwrap();
+                let mut later = game.clone(); later.next_turn(); resolve_stack_entry_with(&mut later, &mut dm).unwrap().expect_complete();
                 assert_eq!(later.player(A).unwrap().library.len(), 4);
             }
             finish(&mut game, &mut dm); assert_eq!(game.player(A).unwrap().library.len(), if admitted { 3 } else { 4 });

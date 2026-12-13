@@ -1,3 +1,4 @@
+import GameEffectAnimations from "../src/components/overlays/GameEffectAnimations";
 import React, { useEffect, useState } from "react";
 import { installMainDecisionShortcut } from '../src/lib/main-decision-shortcut';
 import { createRoot } from "react-dom/client";
@@ -45,9 +46,13 @@ export function CombatDecisionFixture() {
     must_attack: params.has("requirement"),
   }]};
   const gameState = {...context.state, decision:started ? combatDecision : {kind:"priority",player:0,actions:[]}, players:context.state.players.map((player,index)=>({...player,life:20,battlefield:index===0?battlefield:[], hand_cards:[],graveyard_cards:[],exile_cards:[],command_cards:[],mana_pool:{}})), snapshot_id:1, perspective:opponent ? 1 : 0, phase:"Combat", step:"DeclareAttackers", cancelable:true};
+  if (params.has("effects")) {
+    gameState.combat = { attackers: [{ creature: 10, target: { kind: "player", player: 1 } }], blockers: [] };
+  }
   return <I18nProvider><GameContext.Provider value={{...context, state:gameState, holdRule:"never", setHoldRule:()=>{}, cancelDecision:()=>setResult("cancelled"), dispatch:async action=>setResult(JSON.stringify(action))}}><HoverProvider><DragProvider><CombatArrowProvider><TooltipProvider>
     <main style={{height:"90vh"}}>
       <button onClick={()=>setStarted(true)}>Go to Attackers</button>
+      {params.has("effects") && <GameEffectAnimations />}
       <TableCore zoneViews={[]} onInspect={()=>{}} middleTopbar={<div style={{height:60}}><div className="topbar-main-decision-host" data-topbar-main-decision-host="true" /></div>} />
       <DefenderTarget /><button onClick={()=>setOpponent(value=>!value)}>Switch perspective</button>
       <output>{result}</output>

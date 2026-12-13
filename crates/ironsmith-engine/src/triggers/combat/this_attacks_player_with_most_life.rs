@@ -37,6 +37,10 @@ impl TriggerMatcher for ThisAttacksPlayerWithMostLifeTrigger {
         event_kind == EventKind::CreatureAttacked
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         "Whenever this creature attacks the player with the most life or tied for most life"
             .to_string()

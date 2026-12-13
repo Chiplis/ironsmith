@@ -1,5 +1,6 @@
 //! Execute an effect while temporarily treating another object as the source.
 
+use crate::effects::PreparedActionCapability as _;
 use super::PreparedBindings;
 use crate::effect::{Effect, EffectOutcome};
 use crate::effects::EffectExecutor;
@@ -329,23 +330,75 @@ fn execute_source_program_with_outputs(
     })
 }
 
-impl EffectExecutor for ExecuteWithSourceEffect {
-    fn supports_replacement_draw_continuation(&self) -> bool {
-        crate::effects::replacement::replacement_effect_supported(&self.effect)
-    }
-    fn prepare_replacement_draw_continuation_with_outputs(
-        &self,
-        game: &mut GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<
-        crate::effects::SimultaneousEffectCommit<crate::effects::CompletedEffectOutputs>,
-        ExecutionError,
-    > {
-        let parent = crate::effects::ExecutionContextCheckpoint::capture(ctx);
-        let cursor = self.select_prepared_action_program(game, ctx)?;
-        super::object_iteration::prepare_iteration_continuation(cursor, game, ctx, parent)
+crate::effect_defaults!(ExecuteWithSourceEffect => ExecuteWithSourceEffect;
+    ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for ExecuteWithSourceEffect {
+    fn transparent_cost_precheck_child_effect(&self) -> Option<&Effect> {
+        None
     }
 
+    fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
+        visitor(&self.effect);
+    }
+
+    fn transparent_child_effect(&self) -> Option<&Effect> {
+        Some(&self.effect)
+    }
+}
+
+impl crate::effects::TargetingCapability for ExecuteWithSourceEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        self.effect.0.get_target_spec()
+    }
+
+    fn decision_related_object_specs(&self) -> Vec<ChooseSpec> {
+        self.effect.0.decision_related_object_specs()
+    }
+
+    fn target_description(&self) -> &'static str {
+        self.effect.0.target_description()
+    }
+
+    fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
+        self.effect.0.get_target_count()
+    }
+}
+
+impl crate::effects::CostCapability for ExecuteWithSourceEffect {
+    fn cost_choice_bindings(&self) -> crate::effects::CostChoiceBindings {
+        let mut bindings = crate::effects::CostChoiceBindings::from_spec(&self.source);
+        bindings.append(self.effect.0.cost_choice_bindings());
+        bindings
+    }
+
+    fn max_cost_x(
+        &self,
+        game: &GameState,
+        source: crate::ids::ObjectId,
+        controller: crate::ids::PlayerId,
+    ) -> Option<u32> {
+        let ctx = ExecutionContext::new_default(source, controller);
+        let resolved = crate::effects::helpers::resolve_effect_source_from_spec_with_lki(
+            game,
+            &ctx,
+            &self.source,
+        );
+        let binding = finish_source_binding(self, game, &ctx, resolved)?;
+        self.effect.max_cost_x(game, binding.0, controller)
+    }
+
+    fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
+        // This capability promises a bound source to cost preflight. Mutable
+        // source choices need their own selection/feasibility contract.
+        (crate::effects::helpers::source_binding_is_locked(&self.source)
+            && self.effect.0.as_cost_executable().is_some())
+        .then_some(self as &dyn CostExecutableEffect)
+    }
+}
+
+impl crate::effects::PreparedActionCapability for ExecuteWithSourceEffect {
     fn supports_prepared_action_program(&self) -> bool {
         // The mutable selection owner supports chooser-bearing source specs as
         // well as locked sources. Child capabilities still preserve domain
@@ -373,40 +426,6 @@ impl EffectExecutor for ExecuteWithSourceEffect {
             self.effect.as_ref().clone(),
             Box::new(RestoreEnclosingSource { previous }),
         )))
-    }
-
-    fn cost_choice_bindings(&self) -> crate::effects::CostChoiceBindings {
-        let mut bindings = crate::effects::CostChoiceBindings::from_spec(&self.source);
-        bindings.append(self.effect.0.cost_choice_bindings());
-        bindings
-    }
-
-    fn transparent_cost_precheck_child_effect(&self) -> Option<&Effect> {
-        None
-    }
-
-    fn max_cost_x(
-        &self,
-        game: &GameState,
-        source: crate::ids::ObjectId,
-        controller: crate::ids::PlayerId,
-    ) -> Option<u32> {
-        let ctx = ExecutionContext::new_default(source, controller);
-        let resolved = crate::effects::helpers::resolve_effect_source_from_spec_with_lki(
-            game,
-            &ctx,
-            &self.source,
-        );
-        let binding = finish_source_binding(self, game, &ctx, resolved)?;
-        self.effect.max_cost_x(game, binding.0, controller)
-    }
-
-    fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
-        // This capability promises a bound source to cost preflight. Mutable
-        // source choices need their own selection/feasibility contract.
-        (crate::effects::helpers::source_binding_is_locked(&self.source)
-            && self.effect.0.as_cost_executable().is_some())
-        .then_some(self as &dyn CostExecutableEffect)
     }
 
     fn supports_damage_action_cohort(&self) -> bool {
@@ -444,13 +463,23 @@ impl EffectExecutor for ExecuteWithSourceEffect {
         };
         Ok(Box::new(SourceProposal { binding, inner }))
     }
+}
 
-    fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
-        visitor(&self.effect);
+impl EffectExecutor for ExecuteWithSourceEffect {
+    fn supports_replacement_draw_continuation(&self) -> bool {
+        crate::effects::replacement::replacement_effect_supported(&self.effect)
     }
-
-    fn transparent_child_effect(&self) -> Option<&Effect> {
-        Some(&self.effect)
+    fn prepare_replacement_draw_continuation_with_outputs(
+        &self,
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<
+        crate::effects::SimultaneousEffectCommit<crate::effects::CompletedEffectOutputs>,
+        ExecutionError,
+    > {
+        let parent = crate::effects::ExecutionContextCheckpoint::capture(ctx);
+        let cursor = self.select_prepared_action_program(game, ctx)?;
+        super::object_iteration::prepare_iteration_continuation(cursor, game, ctx, parent)
     }
 
     #[crate::effects::project_effect_outcome]
@@ -465,22 +494,6 @@ impl EffectExecutor for ExecuteWithSourceEffect {
             ctx,
             crate::effects::EffectExecutionPurpose::Action,
         )
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        self.effect.0.get_target_spec()
-    }
-
-    fn decision_related_object_specs(&self) -> Vec<ChooseSpec> {
-        self.effect.0.decision_related_object_specs()
-    }
-
-    fn target_description(&self) -> &'static str {
-        self.effect.0.target_description()
-    }
-
-    fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
-        self.effect.0.get_target_count()
     }
 }
 

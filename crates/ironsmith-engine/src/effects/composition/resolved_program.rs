@@ -33,7 +33,11 @@ pub(crate) struct ResolvedOptionalProgram {
     pub spec: crate::decisions::MaySpec,
     pub body: Effect,
 }
-impl EffectExecutor for ResolvedOptionalProgram {
+crate::effect_defaults!(ResolvedOptionalProgram => Native;
+    TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for ResolvedOptionalProgram {
     fn library_movement_policy(
         &self,
     ) -> ironsmith_core::effect_capabilities::LibraryMovementPolicy {
@@ -42,6 +46,9 @@ impl EffectExecutor for ResolvedOptionalProgram {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
         visitor(&self.body);
     }
+}
+
+impl EffectExecutor for ResolvedOptionalProgram {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -79,7 +86,11 @@ pub(crate) struct IfPresentProgram {
     pub zone: Zone,
     pub effects: Vec<Effect>,
 }
-impl EffectExecutor for IfPresentProgram {
+crate::effect_defaults!(IfPresentProgram => Native;
+    TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for IfPresentProgram {
     fn library_movement_policy(
         &self,
     ) -> ironsmith_core::effect_capabilities::LibraryMovementPolicy {
@@ -90,6 +101,9 @@ impl EffectExecutor for IfPresentProgram {
             visitor(effect);
         }
     }
+}
+
+impl EffectExecutor for IfPresentProgram {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,

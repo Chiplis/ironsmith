@@ -8,11 +8,29 @@ use crate::game_state::GameState;
 use crate::target::ChooseSpec;
 pub type LookAtHandEffect = ironsmith_core::LookAtHandEffect;
 
-impl EffectExecutor for LookAtHandEffect {
-    fn result_action(&self) -> Option<crate::effect::PriorEffectAction> {
-        self.reveal
-            .then_some(crate::effect::PriorEffectAction::Revealed)
+crate::effect_defaults!(LookAtHandEffect => LookAtHandEffect;
+    EffectStructure, ManaProductionCapability
+);
+
+impl crate::effects::TargetingCapability for LookAtHandEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        if self.target.is_target() {
+            Some(&self.target)
+        } else {
+            None
+        }
     }
+
+    fn target_description(&self) -> &'static str {
+        if self.reveal {
+            "player whose hand is revealed"
+        } else {
+            "player to look at"
+        }
+    }
+}
+
+impl crate::effects::CostCapability for LookAtHandEffect {
     /// "Reveal your hand" can be paid as a cost (Land Grant's alternative
     /// cost); an empty hand can still be revealed.
     fn as_cost_executable(&self) -> Option<&dyn crate::effects::CostExecutableEffect> {
@@ -32,7 +50,9 @@ impl EffectExecutor for LookAtHandEffect {
             ))
         .then(|| "Reveal your hand".to_string())
     }
+}
 
+impl crate::effects::PreparedActionCapability for LookAtHandEffect {
     fn supports_simultaneous_player_action(&self) -> bool {
         true
     }
@@ -48,7 +68,16 @@ impl EffectExecutor for LookAtHandEffect {
             selected: None,
         }))
     }
+}
 
+impl crate::effects::EffectForecast for LookAtHandEffect {
+    fn result_action(&self) -> Option<crate::effect::PriorEffectAction> {
+        self.reveal
+            .then_some(crate::effect::PriorEffectAction::Revealed)
+    }
+}
+
+impl EffectExecutor for LookAtHandEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -68,22 +97,6 @@ impl EffectExecutor for LookAtHandEffect {
                 selected.disclose(game, ctx)
             },
         )
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        if self.target.is_target() {
-            Some(&self.target)
-        } else {
-            None
-        }
-    }
-
-    fn target_description(&self) -> &'static str {
-        if self.reveal {
-            "player whose hand is revealed"
-        } else {
-            "player to look at"
-        }
     }
 }
 

@@ -64,7 +64,7 @@ fn intrinsic_preparation_is_immediate_then_one_shot_resolution_trigger_casts_car
         for entry in entries { queue.add(entry); }
         ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut SelectFirstDecisionMaker).unwrap();
         assert!(game.stack.last().unwrap().is_ability, "the delayed trigger has a response window");
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         assert!(game.stack.iter().any(|entry| !entry.is_ability && game.object(entry.object_id).is_some_and(|card| card.name == "Preparation audit")));
         assert!(ironsmith::triggers::check_delayed_triggers(&mut game, &own).is_empty());
     }
@@ -116,7 +116,7 @@ fn delayed_preparation_trigger_is_consumed_even_when_countered_and_does_not_reli
                 let mut queue = ironsmith::triggers::TriggerQueue::new();
                 for entry in entries { queue.add(entry); }
                 ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut SelectFirstDecisionMaker).unwrap();
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
                 assert!(game.stack.is_empty(), "the new exile incarnation cannot use the old trigger");
             }
             // Dropping the other triggered entry models its being countered:

@@ -132,7 +132,7 @@ fn source_linked_permission_allows_only_its_exiled_cards_while_source_remains() 
             AbilityKind::Activated(a) => Some(a), _ => None,
         }).unwrap();
         game.push_to_stack(StackEntry::ability(source, alice, activation.effects.clone()));
-        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         let linked = game.find_object_by_stable_id(stable).unwrap();
         assert_eq!(game.object(linked).unwrap().zone, Zone::Exile);
         assert!(game.stack.is_empty(), "exiling the card must not immediately cast it");

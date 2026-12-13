@@ -20,6 +20,50 @@ fn source_not_on_battlefield(game: &GameState, source: ObjectId) -> bool {
         .is_none_or(|source| source.zone != Zone::Battlefield)
 }
 
+/// The prohibition starts only if the source continuously remains tapped.
+fn tapped_duration_applies(game: &GameState, ctx: &ExecutionContext) -> Result<bool, ExecutionError> {
+    use crate::events::{PermanentPhasedInEvent, PermanentPhasedOutEvent, PermanentTappedEvent, PermanentUntappedEvent};
+    if !game.is_tapped(ctx.source) || game.is_phased_out(ctx.source) {
+        return Ok(false);
+    }
+    // CR 611.2b: a duration broken while the ability waited on the stack
+    // can begin again during that ability's resolution.
+    let ended = game.duration_event_occurred(ctx.duration_window_start, |event| {
+        event.downcast::<PermanentUntappedEvent>().is_some_and(|e| e.permanent == ctx.source)
+            || event.downcast::<PermanentPhasedOutEvent>().is_some_and(|e| e.permanent == ctx.source)
+    })?;
+    if !ended { return Ok(true); }
+    game.duration_event_occurred(ctx.resolution_window_start, |event| {
+        event.downcast::<PermanentTappedEvent>().is_some_and(|e| e.permanent == ctx.source)
+            || event.downcast::<PermanentPhasedInEvent>().is_some_and(|e| e.permanent == ctx.source)
+    })
+}
+
+fn schedule_phase_in_on_untap_or_departure(
+    game: &mut GameState, ctx: &ExecutionContext, objects: Vec<ObjectId>,
+) -> Result<(), ExecutionError> {
+    use crate::effect::{Effect, Restriction, Until};
+    use crate::effects::delayed::{DelayedTriggerConfig, try_queue_delayed_trigger};
+    use crate::triggers::Trigger;
+    let mut subjects = ObjectFilter::default();
+    subjects.any_of = objects.into_iter().map(ObjectFilter::specific).collect();
+    if tapped_duration_applies(game, ctx)? {
+        let duration = Until::ForAsLongAs(ironsmith_core::ContinuousDurationPredicate::ObjectTapped(
+            ironsmith_core::ContinuousDurationObject::Specific(ctx.source),
+        ));
+        game.add_restriction_effect(Restriction::PhaseIn(subjects.clone()), duration, ctx.source, ctx.controller, None);
+        game.update_cant_effects();
+    }
+    // CR 603.7: even if the prohibition never began, a subsequent untap
+    // or departure can trigger the return of the same object incarnation.
+    let trigger = Trigger::either(Trigger::becomes_untapped(), Trigger::this_leaves_battlefield());
+    let returns = Effect::new(crate::effects::PhaseInEffect::all(subjects));
+    let config = DelayedTriggerConfig::new(trigger, vec![returns], true, Vec::new(), ctx.controller)
+        .with_ability_source(Some(ctx.source));
+    try_queue_delayed_trigger(game, config)?;
+    Ok(())
+}
+
 /// Effect that phases permanents out.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PhaseOutEffect {
@@ -90,6 +134,32 @@ impl PhaseOutEffect {
     }
 }
 
+crate::effect_defaults!(PhaseOutEffect => PhaseOutEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for PhaseOutEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        if self.spec.is_target() {
+            Some(&self.spec)
+        } else {
+            None
+        }
+    }
+
+    fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
+        if self.spec.is_target() {
+            Some(self.spec.count())
+        } else {
+            None
+        }
+    }
+
+    fn target_description(&self) -> &'static str {
+        "permanent to phase out"
+    }
+}
+
 impl EffectExecutor for PhaseOutEffect {
     fn execute(
         &self,
@@ -122,6 +192,8 @@ impl EffectExecutor for PhaseOutEffect {
             ObjectApplyResultPolicy::CountApplied
         };
 
+        let schedules_return = self.duration == PhaseOutDuration::WhileSourceTappedWithReturnTrigger;
+        let mut return_subjects = Vec::new();
         let mut affected = Vec::new();
         let apply_result = apply_to_selected_objects(
             game,
@@ -133,9 +205,13 @@ impl EffectExecutor for PhaseOutEffect {
                     .object(object_id)
                     .is_some_and(|object| object.zone == Zone::Battlefield)
                     && !game.is_phased_out(object_id)
-                    && game.can_phase_out(object_id)
-                    && !affected.contains(&object_id)
                 {
+                    if schedules_return && !return_subjects.contains(&object_id) {
+                        return_subjects.push(object_id);
+                    }
+                    if !game.can_phase_out(object_id) || affected.contains(&object_id) {
+                        return Ok(false);
+                    }
                     affected.push(object_id);
                     Ok(true)
                 } else {
@@ -146,6 +222,9 @@ impl EffectExecutor for PhaseOutEffect {
         // CR 702.26h: the selected permanents phase out at the same time, so
         // an attachment phasing out with its host does so only indirectly.
         game.phase_out_simultaneously(&affected);
+        if schedules_return && !return_subjects.is_empty() && !source_not_on_battlefield(game, ctx.source) {
+            schedule_phase_in_on_untap_or_departure(game, ctx, return_subjects)?;
+        }
         // "that hasn't been phased out with this Attraction" reads this
         // source's phase-out history.
         for &object_id in &affected {
@@ -183,26 +262,6 @@ impl EffectExecutor for PhaseOutEffect {
         Ok(apply_result
             .outcome
             .with_affected_objects_from_game(game, affected))
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        if self.spec.is_target() {
-            Some(&self.spec)
-        } else {
-            None
-        }
-    }
-
-    fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
-        if self.spec.is_target() {
-            Some(self.spec.count())
-        } else {
-            None
-        }
-    }
-
-    fn target_description(&self) -> &'static str {
-        "permanent to phase out"
     }
 }
 

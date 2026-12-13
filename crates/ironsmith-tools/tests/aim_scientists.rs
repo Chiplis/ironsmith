@@ -79,7 +79,7 @@ fn aim_scientists_connives_only_itself_and_counts_nonland_discards() {
                 &mut queue,
                 &mut SelectFirstDecisionMaker,
             )
-            .unwrap();
+            .unwrap().expect_complete();
             assert!(game.player(alice).unwrap().library.is_empty());
             assert_eq!(game.player(alice).unwrap().hand.len(), 1);
             assert_eq!(game.player(bob).unwrap().library.len(), 1);
@@ -153,7 +153,7 @@ fn aim_scientists_connive_uses_current_or_last_controller() {
             &mut queue,
             &mut SelectFirstDecisionMaker,
         )
-        .unwrap();
+        .unwrap().expect_complete();
         assert_eq!(
             game.player(alice).unwrap().library.len(),
             1,
@@ -208,7 +208,7 @@ fn aim_scientists_original_entry_does_not_connive_a_later_incarnation() {
         &mut queue,
         &mut SelectFirstDecisionMaker,
     )
-    .unwrap();
+    .unwrap().expect_complete();
     assert!(game.player(alice).unwrap().library.is_empty());
     assert_eq!(game.player(alice).unwrap().hand.len(), 1);
     assert_eq!(
@@ -371,7 +371,7 @@ fn aim_scientists_basic_landcycling_pays_discards_searches_reveals_and_shuffles(
         let grave_source = game.player(alice).unwrap().graveyard[0];
         game.move_object_by_effect(grave_source, Zone::Exile)
             .unwrap();
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.player(alice).unwrap().library, expected_shuffle);
         assert_eq!(game.player(bob).unwrap().library, vec![opponents_basic]);
         assert!(game.player(alice).unwrap().hand.contains(&competing));

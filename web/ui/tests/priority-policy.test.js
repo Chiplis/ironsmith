@@ -14,6 +14,25 @@ test('normal stops wait without a timer; off steps pass; opponent additions stop
  assert.ok(policy.evaluate(base({ phase: 'Beginning', step: 'Upkeep' }))); assert.equal(policy.evaluate(stack()), null);
  assert.equal(policy.evaluate(stack(entry({ controller: 0 }))), null);
 });
+test('default pauses follow the local seat and wait for playability only at conditional stops', () => {
+ const { policy } = setup();
+ for (const active_player of [2, 0, 3]) {
+  const ownTurn = active_player === 2;
+  for (const [phase, step, mode] of [
+   ['FirstMain', null, ownTurn ? 'always' : 'can_act'],
+   ['NextMain', null, ownTurn ? 'can_act' : 'off'],
+   ['Ending', 'End', ownTurn ? 'off' : 'can_act'],
+  ]) {
+   const state = base({ perspective: 2, active_player, phase, step,
+    decision: { kind: 'priority', player: 2, actions: [pass], can_act: null } });
+   const label = `player ${active_player}, ${phase}`;
+   assert.equal(policy.needsAnalysis(state), mode === 'can_act', label);
+   assert.equal(policy.evaluate(state) === null, mode !== 'off', label);
+   assert.equal(policy.evaluate(state, false) === null, mode === 'always', label);
+   assert.equal(policy.evaluate(state, true) === null, mode !== 'off', label);
+  }
+ }
+});
 test('passing releases a stop; casting does not consume main phase', () => {
  const { policy, stops } = setup(); stops.beforeCommand({ type: 'priority_action', action_ref: { kind: 'cast_spell' } }, base());
  assert.equal(policy.evaluate(base()), null); stops.beforeCommand({ type: 'priority_action', action_ref: pass.action_ref }, base()); assert.ok(policy.evaluate(base()));

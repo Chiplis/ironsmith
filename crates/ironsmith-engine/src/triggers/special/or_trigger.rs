@@ -910,22 +910,50 @@ impl OrTrigger {
 
     /// "Whenever you cast <spell> or activate <ability>": one player's cast
     /// and activation arms share the subject written once.
-    fn shared_player_cast_or_activate_display(&self) -> Option<String> {
+    /// "Whenever you cast <spell> or activate <ability>": the two arms'
+    /// readings under their one subject.
+    fn shared_player_cast_or_activate_reading(&self) -> Option<crate::triggers::TriggerClauseReading> {
         let [cast, activate] = self.triggers.as_slice() else {
             return None;
         };
         cast.downcast_ref::<SpellCastTrigger>()?;
         activate.downcast_ref::<AbilityActivatedTrigger>()?;
-        let cast = cast.display();
-        let activate = activate.display();
-        let cast_rest = cast.strip_prefix("Whenever you cast ")?;
-        let activate_rest = activate.strip_prefix("Whenever you activate ")?;
-        Some(format!(
-            "Whenever you cast {cast_rest} or activate {activate_rest}"
-        ))
+        let cast = cast.clause_reading()?;
+        let activate = activate.clause_reading()?;
+        let you_whenever = |reading: &crate::triggers::TriggerClauseReading| {
+            reading.lead == crate::triggers::TriggerLead::Whenever
+                && reading.subject_player == Some(PlayerFilter::You)
+        };
+        if !you_whenever(&cast) || !you_whenever(&activate) {
+            return None;
+        }
+        Some(
+            crate::triggers::TriggerClauseReading::whenever(crate::triggers::TriggerEventKind::CastsSpell, "you", "cast")
+                .with_subject_player(PlayerFilter::You)
+                .with_object(format!(
+                    "{} or {}",
+                    cast.predicate_text_after_verb(),
+                    activate.predicate_text()
+                )),
+        )
     }
 
-    fn you_cast_or_activate_display(&self) -> Option<String> {
+    /// The compact cast-or-activate sentences in typed parts: one "you"
+    /// subject, the verb of the first arm, and the rest of the disjunction as
+    /// its object.
+    fn cast_or_activate_reading(&self) -> Option<crate::triggers::TriggerClauseReading> {
+        self.you_cast_or_activate_reading()
+            .or_else(|| self.spell_or_activated_ability_x_cost_reading())
+            .or_else(|| self.shared_player_cast_or_activate_reading())
+    }
+
+    fn you_cast_object(object: &str) -> crate::triggers::TriggerClauseReading {
+        crate::triggers::TriggerClauseReading::whenever(crate::triggers::TriggerEventKind::CastsSpell, "you", "cast")
+            .with_subject_player(PlayerFilter::You)
+            .with_object(object)
+    }
+
+    fn you_cast_or_activate_reading(&self) -> Option<crate::triggers::TriggerClauseReading> {
         let mut components = Vec::new();
         for trigger in &self.triggers {
             if !Self::collect_you_cast_or_activate_components(trigger, &mut components) {
@@ -945,10 +973,9 @@ impl OrTrigger {
             return None;
         }
 
-        Some(
-            "Whenever you cast an instant spell, cast a sorcery spell, or activate a loyalty ability"
-                .to_string(),
-        )
+        Some(Self::you_cast_object(
+            "an instant spell, cast a sorcery spell, or activate a loyalty ability",
+        ))
     }
 
     fn spell_other_than_first_or_copy_display(&self) -> Option<String> {
@@ -1087,7 +1114,7 @@ impl OrTrigger {
         Some(format!("Whenever you cast or copy {rest}"))
     }
 
-    fn spell_or_activated_ability_x_cost_display(&self) -> Option<String> {
+    fn spell_or_activated_ability_x_cost_reading(&self) -> Option<crate::triggers::TriggerClauseReading> {
         let [first, second] = self.triggers.as_slice() else {
             return None;
         };
@@ -1126,10 +1153,9 @@ impl OrTrigger {
             && !ability.non_mana_only
             && !ability.loyalty_only
         {
-            return Some(
-                "Whenever you cast an instant or sorcery spell or activate an ability, if that spell's mana cost or that ability's activation cost contains {X}"
-                    .to_string(),
-            );
+            return Some(Self::you_cast_object(
+                "an instant or sorcery spell or activate an ability, if that spell's mana cost or that ability's activation cost contains {X}",
+            ));
         }
         None
     }
@@ -1450,6 +1476,34 @@ impl TriggerMatcher for OrTrigger {
         has_relevant_trigger
     }
 
+    fn display_names_this_turn(&self) -> bool {
+        self.triggers.iter().any(Trigger::display_names_this_turn)
+    }
+
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        let first_arm = || self.triggers.first().and_then(Trigger::display_lead);
+        match self.triggers.as_slice() {
+            [] => None,
+            [only] => only.display_lead(),
+            _ => {
+                // A compact sentence states its own lead word ("Whenever
+                // this creature enters or attacks" over a "When ... enters"
+                // arm); the others open with their first arm's.
+                let lead = match self.display_before_cast_or_activate() {
+                    Some((lead, _)) => lead,
+                    None => match self.cast_or_activate_reading() {
+                        Some(reading) => CompactLead::Stated(reading.lead),
+                        None => self.display_after_cast_or_activate().0,
+                    },
+                };
+                match lead {
+                    CompactLead::Stated(lead) => Some(lead),
+                    CompactLead::FirstArm => first_arm(),
+                }
+            }
+        }
+    }
+
     fn display(&self) -> String {
         if self.triggers.is_empty() {
             return "never".to_string();
@@ -1457,75 +1511,138 @@ impl TriggerMatcher for OrTrigger {
         if self.triggers.len() == 1 {
             return self.triggers[0].display();
         }
-        if let Some(display) = self.shared_life_change_display() {
+        if let Some((_, display)) = self.display_before_cast_or_activate() {
             return display;
+        }
+        if let Some(reading) = self.cast_or_activate_reading() {
+            return reading.text();
+        }
+        self.display_after_cast_or_activate().1
+    }
+
+    fn clause_reading(&self) -> Option<crate::triggers::TriggerClauseReading> {
+        match self.triggers.as_slice() {
+            [] => None,
+            [only] => only.clause_reading(),
+            _ if self.display_before_cast_or_activate().is_some() => None,
+            _ => self.cast_or_activate_reading(),
+        }
+    }
+
+    fn uses_snapshot(&self) -> bool {
+        // Use snapshot if any inner trigger uses snapshot
+        self.triggers.iter().any(|t| t.uses_snapshot())
+    }
+
+    fn looks_back_for_source(&self, event: &TriggerEvent) -> bool {
+        self.triggers
+            .iter()
+            .any(|trigger| trigger.looks_back_for_source(event))
+    }
+}
+
+/// Where a union's display sentence takes its lead word from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CompactLead {
+    /// The compact sentence words its own.
+    Stated(crate::triggers::TriggerLead),
+    /// The sentence opens with the first arm's display.
+    FirstArm,
+}
+
+impl OrTrigger {
+    /// One reading for arms that watch the same subject doing the same
+    /// thing to different objects ("that creature deals combat damage to a
+    /// player or planeswalker"). [`TriggerMatcher::display`] keeps each
+    /// arm's own sentence; a renderer that restates the subject asks for
+    /// this instead.
+    pub fn shared_subject_reading(&self) -> Option<crate::triggers::TriggerClauseReading> {
+        let arms = self
+            .triggers
+            .iter()
+            .map(Trigger::clause_reading)
+            .collect::<Option<Vec<_>>>()?;
+        crate::triggers::TriggerClauseReading::joined_over_objects(&arms)
+    }
+
+    /// The compact sentences [`TriggerMatcher::display`] tries before the
+    /// cast-or-activate ones, in order.
+    fn display_before_cast_or_activate(&self) -> Option<(CompactLead, String)> {
+        use crate::triggers::TriggerLead;
+        if let Some(display) = self.shared_life_change_display() {
+            return Some((CompactLead::FirstArm, display));
         }
         if let Some(display) = self.land_or_spell_not_from_hand_display() {
-            return display;
+            return Some((CompactLead::Stated(TriggerLead::Whenever), display));
         }
         if let Some(display) = self.you_keyword_actions_display() {
-            return display;
+            return Some((CompactLead::Stated(TriggerLead::Whenever), display));
         }
         if let Some(display) = self.self_attacks_or_blocks_display() {
-            return display;
+            return Some((CompactLead::Stated(TriggerLead::Whenever), display));
         }
         if let Some(display) = self.self_enters_or_attacks_display() {
-            return display;
+            return Some((CompactLead::Stated(TriggerLead::Whenever), display));
         }
         if let Some(display) = self.self_enters_or_dies_display() {
-            return display;
+            return Some((CompactLead::Stated(TriggerLead::When), display));
         }
         if let Some(display) = self.your_commander_enters_or_attacks_display() {
-            return display;
+            return Some((CompactLead::Stated(TriggerLead::Whenever), display));
         }
         if let Some(display) = self.self_enters_or_transforms_display() {
-            return display;
+            return Some((CompactLead::Stated(TriggerLead::Whenever), display));
         }
         if let Some(display) = self.this_or_another_enters_display() {
-            return display;
+            return Some((CompactLead::Stated(TriggerLead::Whenever), display));
         }
         if let Some(display) = self.this_or_disjoint_matching_enters_display() {
-            return display;
+            return Some((CompactLead::Stated(TriggerLead::Whenever), display));
         }
         if let Some(display) = self.this_or_another_zone_change_display() {
-            return display;
+            return Some((CompactLead::Stated(TriggerLead::Whenever), display));
         }
         if let Some(display) = self.battlefield_graveyard_or_exile_display() {
-            return display;
+            return Some((CompactLead::Stated(TriggerLead::Whenever), display));
         }
         if let Some(display) = self.this_or_another_graveyard_or_exile_display() {
-            return display;
+            return Some((CompactLead::Stated(TriggerLead::Whenever), display));
         }
         if let Some(display) = self.spell_other_than_first_or_copy_display() {
-            return display;
+            return Some((CompactLead::Stated(TriggerLead::Whenever), display));
         }
         if let Some(display) = self.cast_or_copy_same_spell_display() {
-            return display;
+            return Some((CompactLead::Stated(TriggerLead::Whenever), display));
         }
-        if let Some(display) = self.you_cast_or_activate_display() {
-            return display;
-        }
-        if let Some(display) = self.spell_or_activated_ability_x_cost_display() {
-            return display;
-        }
-        if let Some(display) = self.shared_player_cast_or_activate_display() {
-            return display;
-        }
+        None
+    }
+
+    /// The sentences [`TriggerMatcher::display`] falls back to after the
+    /// cast-or-activate ones.
+    fn display_after_cast_or_activate(&self) -> (CompactLead, String) {
+        use crate::triggers::TriggerLead;
         if let Some(display) = self.artifact_tapped_or_artifact_ability_without_tap_cost_display() {
-            return display;
+            return (CompactLead::Stated(TriggerLead::Whenever), display);
         }
         if let Some(display) = self.source_saddles_mount_or_crews_vehicle_display() {
-            return display;
+            return (CompactLead::Stated(TriggerLead::Whenever), display);
         }
         if let Some(display) = self.damage_to_player_or_object_display() {
-            return display;
+            // Both arms are damage watchers and open alike.
+            return (CompactLead::FirstArm, display);
         }
         if let Some(display) = self.reciprocal_enchanted_opponent_attacks_display() {
-            return display;
+            return (CompactLead::Stated(TriggerLead::Whenever), display);
         }
         if let Some(display) = self.serial_zone_change_disjunction_display() {
-            return display;
+            return (CompactLead::FirstArm, display);
         }
+        (CompactLead::FirstArm, self.joined_arm_displays())
+    }
+
+    /// The arms' own sentences joined in order: the first whole, the rest
+    /// without their lead word.
+    fn joined_arm_displays(&self) -> String {
         let displays: Vec<String> = self.triggers.iter().map(|t| t.display()).collect();
         let mut parts = vec![displays[0].clone()];
         for (idx, d) in displays[1..].iter().enumerate() {
@@ -1627,17 +1744,6 @@ impl TriggerMatcher for OrTrigger {
         } else {
             parts.join(joiner)
         }
-    }
-
-    fn uses_snapshot(&self) -> bool {
-        // Use snapshot if any inner trigger uses snapshot
-        self.triggers.iter().any(|t| t.uses_snapshot())
-    }
-
-    fn looks_back_for_source(&self, event: &TriggerEvent) -> bool {
-        self.triggers
-            .iter()
-            .any(|trigger| trigger.looks_back_for_source(event))
     }
 }
 

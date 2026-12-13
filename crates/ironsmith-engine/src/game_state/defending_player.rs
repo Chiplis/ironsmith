@@ -31,7 +31,9 @@ impl GameState {
         if let Some((turn, store)) = self.other_turn_for_attacker_mut(attacker) {
             store.attackers_existed_in_combat = Some((turn.turn_number, store.combat_phases_started_this_turn));
         } else {
-            self.turn_store.attackers_existed_in_combat =
+            // Scheduling receipt for the combat damage step. The combat
+            // declaration already invalidates the derived board as one batch.
+            self.turn_store.get_mut_for_derived_update().attackers_existed_in_combat =
                 Some((self.turn.turn_number, self.turn_store.combat_phases_started_this_turn));
         }
         let state = self.combat_transients_mut();

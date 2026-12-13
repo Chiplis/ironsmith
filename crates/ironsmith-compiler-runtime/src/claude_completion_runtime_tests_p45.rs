@@ -86,9 +86,15 @@ fn fasting_offers_to_skip_the_draw_step_and_gains_life_if_you_do() {
         let player = game.player(alice).unwrap();
         if accept {
             assert!(matches!(action, TurnAction::Continue), "{action:?}");
-            assert_eq!(player.life, 22, "if you do, you gain 2 life");
+            assert_eq!(player.life, 20, "the follow-up waits for the next actual phase");
             assert!(player.hand.is_empty(), "the skipped step draws nothing");
-            assert!(!matches!(runner.state(), TurnRunnerState::DrawPriority));
+            for _ in 0..3 {
+                if matches!(runner.advance(&mut game, &mut queue).unwrap(), TurnAction::RunPriority) {
+                    break;
+                }
+            }
+            assert_eq!(game.turn.phase, ironsmith::Phase::FirstMain);
+            assert_eq!(game.player(alice).unwrap().life, 22);
         } else {
             assert!(matches!(action, TurnAction::RunPriority), "{action:?}");
             assert_eq!(player.life, 20);

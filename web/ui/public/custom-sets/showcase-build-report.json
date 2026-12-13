@@ -1,5 +1,5 @@
 {
-  "baked": 281,
+  "baked": 195,
   "excluded": [
     {
       "name": "Glimmering Prosecutor",
@@ -84,6 +84,350 @@
     {
       "name": "Barded Brachion",
       "error": "Standalone artifact transport does not support attached token definitions yet"
+    },
+    {
+      "name": "Imminent Collision",
+      "error": "parser does not yet support line family: 'As you cast an instant or sorcery spell, you may exile this card from your graveyard and pay {R}. If you do, add this card's effects to that spell. You may exile only one card this way per spell.' [rule-path=unsupported-line-family]"
+    },
+    {
+      "name": "Beragnian Blizzard",
+      "error": "parser does not yet support line family: 'As you cast an instant or sorcery spell, you may exile this card from your graveyard and pay {3}{U}. If you do, add this card's effects to that spell. You may exile only one card this way per spell.' [rule-path=unsupported-line-family]"
+    },
+    {
+      "name": "Merkurio's Rebuttal",
+      "error": "parser does not yet support line family: 'As you cast an instant or sorcery spell, you may exile this card from your graveyard and pay {2}{U}. If you do, add this card's effects to that spell. You may exile only one card this way per spell.' [rule-path=unsupported-line-family]"
+    },
+    {
+      "name": "Crystallizer",
+      "error": "parser does not yet support line family: 'Tapped creatures can block this creature as though they were untapped. This creature can't be blocked by untapped creatures' [rule-path=unsupported-line-family]"
+    },
+    {
+      "name": "Tormented Echo",
+      "error": "missing life gain amount (clause: 'custom keyword winnow and damage dealt to this creature also causes its controller to lose that much life until end of turn')"
+    },
+    {
+      "name": "Omhok the Revealer",
+      "error": "parser does not yet support line family: 'Tapped creatures can block this creature as though they were untapped. This creature can't be blocked by untapped creatures' [rule-path=unsupported-line-family]"
+    },
+    {
+      "name": "Oslyd Dreamer",
+      "error": "parser does not yet support line family: 'Tapped creatures can block this creature as though they were untapped. This creature can't be blocked by untapped creatures' [rule-path=unsupported-line-family]"
+    },
+    {
+      "name": "Burned-Mind Seer",
+      "error": "no reader reads 'as a permanent you control leaves battlefield' (line: 'You may reveal this card from your hand as a permanent you control leaves the battlefield. When you reveal this card this way, you may cast it by paying {2}{R} rather than its mana cost.')"
+    },
+    {
+      "name": "Gnuge-District Hoarder",
+      "error": "no reader reads 'as a permanent you control leaves battlefield' (line: 'You may reveal this card from your hand as a permanent you control leaves the battlefield. When you reveal this card this way, you may cast it by paying {1}{B} rather than its mana cost.')"
+    },
+    {
+      "name": "Spark of Faith",
+      "error": "parser does not yet support line family: 'During your turn, you may pay {2}{R} rather than pay this spell's mana cost. Casting this spell this way counts as playing a land.' [rule-path=unsupported-line-family]"
+    },
+    {
+      "name": "Mettlesome Watchkeeper",
+      "error": "parser does not yet support line family: 'This creature must be blocked each combat if able' [rule-path=unsupported-line-family]"
+    },
+    {
+      "name": "Lion's Vanguard",
+      "error": "parser does not yet support line family: 'This creature must be blocked each combat if able' [rule-path=unsupported-line-family]"
+    },
+    {
+      "name": "Balanced Blade",
+      "error": "parser does not yet support line family: 'This creature must be blocked each combat if able' [rule-path=unsupported-line-family]"
+    },
+    {
+      "name": "Head in the Clouds",
+      "error": "no reader reads 'as creature you control blocked' (line: 'You may reveal this card from your hand as a creature you control blocks or becomes blocked. When you reveal this card this way, you may cast it by paying {2}{U} rather than its mana cost.')"
+    },
+    {
+      "name": "The Imperial Collection",
+      "error": "could not find verb in effect clause (clause: 'activate one of its activated abilities without paying that abilitys cost'; known verbs: add, move, deal, draw, counter, destroy, exile, untap, scry, discard, transform, convert, regenerate, mill, get, reveal, look, lose, gain, put, sacrifice, create, investigate, attach, unattach, remove, return, exchange, become, switch, skip, surveil, shuffle, reorder, pay, detain, goad, suspect, note, end) [rule-path=player-may > chain-reading] [rule-path=leading-player-may > sentence-reading] [rule-path=colon-nonactivation-statement > statement-probe > triggered-line]"
+    },
+    {
+      "name": "Sunchanter",
+      "error": "could not find verb in effect clause (clause: 'activate one of its activated abilities without paying that abilitys cost'; known verbs: add, move, deal, draw, counter, destroy, exile, untap, scry, discard, transform, convert, regenerate, mill, get, reveal, look, lose, gain, put, sacrifice, create, investigate, attach, unattach, remove, return, exchange, become, switch, skip, surveil, shuffle, reorder, pay, detain, goad, suspect, note, end) [rule-path=player-may > chain-reading] [rule-path=leading-player-may > sentence-reading] [rule-path=colon-nonactivation-statement > statement-probe > triggered-line]"
+    },
+    {
+      "name": "Windshaper",
+      "error": "could not find verb in effect clause (clause: 'activate one of its activated abilities without paying that abilitys cost'; known verbs: add, move, deal, draw, counter, destroy, exile, untap, scry, discard, transform, convert, regenerate, mill, get, reveal, look, lose, gain, put, sacrifice, create, investigate, attach, unattach, remove, return, exchange, become, switch, skip, surveil, shuffle, reorder, pay, detain, goad, suspect, note, end) [rule-path=player-may > chain-reading] [rule-path=leading-player-may > sentence-reading] [rule-path=colon-nonactivation-statement > statement-probe > triggered-line]"
+    },
+    {
+      "name": "Ardy's Invocation",
+      "error": "parser does not yet support line family: 'You may pay {R}{G} and exile this card from your hand as a sorcery. When you next resolve a spell, cast this card from exile without paying its mana cost.' [rule-path=unsupported-line-family]"
+    },
+    {
+      "name": "Cryptic Fragment",
+      "error": "parser does not yet support line family: 'Before the game begins, while this card is in the command zone, Put another card you own from outside the game into the command zone. Turn it face down. Give it the locked status in the command zone. Give this card the locked status in the command zone. Remember the moved card as the chosen card' [rule-path=unsupported-line-family]"
+    },
+    {
+      "name": "Ancient Maze",
+      "error": "parser does not yet support line family: 'Before the game begins, while this card is in the command zone, Put another card you own from outside the game into the command zone. Turn it face down. Give it the locked status in the command zone. Give this card the locked status in the command zone. Remember the moved card as the chosen card' [rule-path=unsupported-line-family]"
+    },
+    {
+      "name": "Clockwork Astrolarium",
+      "error": "parser does not yet support line family: 'Before the game begins, while this card is in the command zone, Put another card you own from outside the game into the command zone. Turn it face down. Give it the locked status in the command zone. Give this card the locked status in the command zone. Remember the moved card as the chosen card' [rule-path=unsupported-line-family]"
+    },
+    {
+      "name": "Taken for Granite",
+      "error": "parser does not yet support line family: 'You may pay {1}{G} and exile this card from your hand as a sorcery. When you next resolve a spell, cast this card from exile without paying its mana cost.' [rule-path=unsupported-line-family]"
+    },
+    {
+      "name": "Pained Ascension",
+      "error": "unsupported activation cost segment (clause: '{5}{b} rather than pay its mana cost. if you cast this spell this way'): rewrite activation-cost segment parser does not yet support '{5}{b} rather than pay its mana cost. if you cast this spell this way' [rule-path=intrinsic-zone-alternative-cost > alternative-cast-registry-reading] [rule-path=parse_alternative_cast > registry::parse_alternative_cast] [rule-path=colon-nonactivation-statement > keyword-line]"
+    },
+    {
+      "name": "Drink Thoughts Like Oil",
+      "error": "unsupported activation cost segment (clause: '{4}{u}{b} rather than pay its mana cost. if you cast this spell this way'): rewrite activation-cost segment parser does not yet support '{4}{u}{b} rather than pay its mana cost. if you cast this spell this way' [rule-path=intrinsic-zone-alternative-cost > alternative-cast-registry-reading] [rule-path=parse_alternative_cast > registry::parse_alternative_cast] [rule-path=colon-nonactivation-statement > keyword-line]"
+    },
+    {
+      "name": "Strike Down the Usurpers",
+      "error": "unsupported activation cost segment (clause: '{5}{g} rather than pay its mana cost. if you cast this spell this way'): rewrite activation-cost segment parser does not yet support '{5}{g} rather than pay its mana cost. if you cast this spell this way' [rule-path=intrinsic-zone-alternative-cost > alternative-cast-registry-reading] [rule-path=parse_alternative_cast > registry::parse_alternative_cast] [rule-path=colon-nonactivation-statement > keyword-line]"
+    },
+    {
+      "name": "Aven Acoustimancer",
+      "error": "could not find verb in effect clause (clause: 'trigger up to one harmony triggered ability of permanents you control as the tune ensemble action'; known verbs: add, move, deal, draw, counter, destroy, exile, untap, scry, discard, transform, convert, regenerate, mill, get, reveal, look, lose, gain, put, sacrifice, create, investigate, attach, unattach, remove, return, exchange, become, switch, skip, surveil, shuffle, reorder, pay, detain, goad, suspect, note, end) [rule-path=named-action-program > document-reading] [rule-path=colon-nonactivation-statement > statement-probe > triggered-line]"
+    },
+    {
+      "name": "Woopip Chef",
+      "error": "could not find verb in effect clause (clause: 'trigger up to one harmony triggered ability of permanents you control as the tune ensemble action'; known verbs: add, move, deal, draw, counter, destroy, exile, untap, scry, discard, transform, convert, regenerate, mill, get, reveal, look, lose, gain, put, sacrifice, create, investigate, attach, unattach, remove, return, exchange, become, switch, skip, surveil, shuffle, reorder, pay, detain, goad, suspect, note, end) [rule-path=named-action-program > document-reading] [rule-path=colon-nonactivation-statement > statement-probe > triggered-line]"
+    },
+    {
+      "name": "Face of All",
+      "error": "could not find verb in effect clause (clause: 'merge this permanent with another creature you control'; known verbs: add, move, deal, draw, counter, destroy, exile, untap, scry, discard, transform, convert, regenerate, mill, get, reveal, look, lose, gain, put, sacrifice, create, investigate, attach, unattach, remove, return, exchange, become, switch, skip, surveil, shuffle, reorder, pay, detain, goad, suspect, note, end) [rule-path=player-may > chain-reading] [rule-path=coordinated-and-segments > chain-reading] [rule-path=leading-player-may > sentence-reading] [rule-path=colon-nonactivation-statement > statement-probe > triggered-line]"
+    },
+    {
+      "name": "Mortal Whims Falter",
+      "error": "unsupported activation cost segment (clause: '{6}{u}{b} rather than pay its mana cost. if you cast this spell this way'): rewrite activation-cost segment parser does not yet support '{6}{u}{b} rather than pay its mana cost. if you cast this spell this way' [rule-path=intrinsic-zone-alternative-cost > alternative-cast-registry-reading] [rule-path=parse_alternative_cast > registry::parse_alternative_cast] [rule-path=colon-nonactivation-statement > keyword-line]"
+    },
+    {
+      "name": "Weaver of Mists",
+      "error": "unsupported put destination after 'onto' (clause: 'target card in your graveyard onto the battlefield face down as a 2/2 creature') [rule-path=onto-clause > put-clause-registry-reading] [rule-path=colon-nonactivation-statement > statement-probe > triggered-line]"
+    },
+    {
+      "name": "Depthlight Captain",
+      "error": "missing damage amount (clause: 'combat damage to a player') [rule-path=explicit-comma-then-boundary > chain-reading] [rule-path=explicit-comma-then-boundary > sentence-reading]"
+    },
+    {
+      "name": "End of All Things",
+      "error": "unsupported activation cost segment (clause: '{5}{g}{w}{u} rather than pay its mana cost. if you cast this spell this way'): rewrite activation-cost segment parser does not yet support '{5}{g}{w}{u} rather than pay its mana cost. if you cast this spell this way' [rule-path=intrinsic-zone-alternative-cost > alternative-cast-registry-reading] [rule-path=parse_alternative_cast > registry::parse_alternative_cast] [rule-path=colon-nonactivation-statement > keyword-line]"
+    },
+    {
+      "name": "Endless Helpless Souls",
+      "error": "could not find verb in effect clause (clause: 'cast one without paying its mana cost'; known verbs: add, move, deal, draw, counter, destroy, exile, untap, scry, discard, transform, convert, regenerate, mill, get, reveal, look, lose, gain, put, sacrifice, create, investigate, attach, unattach, remove, return, exchange, become, switch, skip, surveil, shuffle, reorder, pay, detain, goad, suspect, note, end) [rule-path=player-may > chain-reading] [rule-path=leading-player-may > sentence-reading] [rule-path=colon-nonactivation-statement > statement-probe]"
+    },
+    {
+      "name": "Cascade Failure",
+      "error": "parser does not yet support line family: 'For each time you pay this spell's optional additional cost, remove one bracketed text fragment from it.' [rule-path=unsupported-line-family]"
+    },
+    {
+      "name": "Entitled Griefer",
+      "error": "unsupported target phrase (clause: 'that proposed objects doesnt have on it from among +1/+1 deathtouch and lifelink') [rule-path=named-action-program > document-reading] [rule-path=colon-nonactivation-statement > statement-probe > triggered-line]"
+    },
+    {
+      "name": "Enigmatic Protector",
+      "error": "unsupported target phrase (clause: 'that proposed objects doesnt have on it from among +1/+1 flying and prowess') [rule-path=named-action-program > document-reading] [rule-path=colon-nonactivation-statement > statement-probe > triggered-line]"
+    },
+    {
+      "name": "Bloodstained Calamity",
+      "error": "rewrite lexer encountered an unsupported token \"⭐\" on line 17 at 15..18"
+    },
+    {
+      "name": "Monstrous Calamity",
+      "error": "rewrite lexer encountered an unsupported token \"⭐\" on line 17 at 15..18"
+    },
+    {
+      "name": "Destined Calamity",
+      "error": "rewrite lexer encountered an unsupported token \"⭐\" on line 17 at 15..18"
+    },
+    {
+      "name": "These Final Moments",
+      "error": "unsupported activation cost segment (clause: '{7}{r}{r} rather than pay its mana cost. if you cast this spell this way'): rewrite activation-cost segment parser does not yet support '{7}{r}{r} rather than pay its mana cost. if you cast this spell this way' [rule-path=intrinsic-zone-alternative-cost > alternative-cast-registry-reading] [rule-path=parse_alternative_cast > registry::parse_alternative_cast] [rule-path=colon-nonactivation-statement > keyword-line]"
+    },
+    {
+      "name": "Arbiter of Shal'Iv",
+      "error": "parser does not yet support line family: 'Tapped creatures can block this creature as though they were untapped. This creature can't be blocked by untapped creatures' [rule-path=unsupported-line-family]"
+    },
+    {
+      "name": "Clutch of the Void",
+      "error": "unsupported activation cost segment (clause: '{4}{u}{u} rather than pay its mana cost. if you cast this spell this way'): rewrite activation-cost segment parser does not yet support '{4}{u}{u} rather than pay its mana cost. if you cast this spell this way' [rule-path=intrinsic-zone-alternative-cost > alternative-cast-registry-reading] [rule-path=parse_alternative_cast > registry::parse_alternative_cast] [rule-path=colon-nonactivation-statement > keyword-line]"
+    },
+    {
+      "name": "Almgrove Performer",
+      "error": "could not find verb in effect clause (clause: 'trigger up to one harmony triggered ability of permanents you control as the tune ensemble action'; known verbs: add, move, deal, draw, counter, destroy, exile, untap, scry, discard, transform, convert, regenerate, mill, get, reveal, look, lose, gain, put, sacrifice, create, investigate, attach, unattach, remove, return, exchange, become, switch, skip, surveil, shuffle, reorder, pay, detain, goad, suspect, note, end) [rule-path=named-action-program > document-reading] [rule-path=colon-nonactivation-statement > statement-probe > triggered-line]"
+    },
+    {
+      "name": "Almgrove Bladesinger",
+      "error": "could not find verb in effect clause (clause: 'trigger up to one harmony triggered ability of permanents you control as the tune ensemble action'; known verbs: add, move, deal, draw, counter, destroy, exile, untap, scry, discard, transform, convert, regenerate, mill, get, reveal, look, lose, gain, put, sacrifice, create, investigate, attach, unattach, remove, return, exchange, become, switch, skip, surveil, shuffle, reorder, pay, detain, goad, suspect, note, end) [rule-path=named-action-program > document-reading] [rule-path=colon-nonactivation-statement > statement-probe > triggered-line]"
+    },
+    {
+      "name": "Hold Life in Taloned Grasp",
+      "error": "unsupported activation cost segment (clause: '{6}{g} rather than pay its mana cost. if you cast this spell this way'): rewrite activation-cost segment parser does not yet support '{6}{g} rather than pay its mana cost. if you cast this spell this way' [rule-path=intrinsic-zone-alternative-cost > alternative-cast-registry-reading] [rule-path=parse_alternative_cast > registry::parse_alternative_cast] [rule-path=colon-nonactivation-statement > keyword-line]"
+    },
+    {
+      "name": "Kan's Faithful",
+      "error": "non-equivalent registry rules recognized the same input: parse_static_text_marker_line, parse_has_base_power_toughness_static_line [rule-path=static-ability-line-registry] [alternatives=parse_static_text_marker_line, parse_has_base_power_toughness_static_line] [rule-path=static-line]"
+    },
+    {
+      "name": "Repository Warden",
+      "error": "could not find verb in effect clause (clause: 'use the supplied card definition named data point'; known verbs: add, move, deal, draw, counter, destroy, exile, untap, scry, discard, transform, convert, regenerate, mill, get, reveal, look, lose, gain, put, sacrifice, create, investigate, attach, unattach, remove, return, exchange, become, switch, skip, surveil, shuffle, reorder, pay, detain, goad, suspect, note, end) [rule-path=conditional-sentence-family > sentence-reading] [rule-path=statement-line]"
+    },
+    {
+      "name": "Stillsong Exploiter",
+      "error": "unsupported target phrase (clause: 'cursed opponent') [rule-path=colon-nonactivation-statement > statement-probe > triggered-line]"
+    },
+    {
+      "name": "Forlorned Knight",
+      "error": "parser does not yet support line family: 'You may cast this spell from your hand for {W}{B} rather than pay its mana cost. If you cast this spell this way, sacrifice it at the beginning of the next end step.' [rule-path=unsupported-line-family]"
+    },
+    {
+      "name": "Desperate Vanguard",
+      "error": "parser does not yet support line family: 'You may cast this spell from your hand for {B} rather than pay its mana cost. If you cast this spell this way, sacrifice it at the beginning of the next end step.' [rule-path=unsupported-line-family]"
+    },
+    {
+      "name": "Yielder of Ambition",
+      "error": "parser does not yet support line family: 'You may cast this spell from your hand for {W} rather than pay its mana cost. If you cast this spell this way, sacrifice it at the beginning of the next end step.' [rule-path=unsupported-line-family]"
+    },
+    {
+      "name": "Bloodcloaked Wrecker",
+      "error": "could not find verb in effect clause (clause: 'after the current turn has ended'; known verbs: add, move, deal, draw, counter, destroy, exile, untap, scry, discard, transform, convert, regenerate, mill, get, reveal, look, lose, gain, put, sacrifice, create, investigate, attach, unattach, remove, return, exchange, become, switch, skip, surveil, shuffle, reorder, pay, detain, goad, suspect, note, end)"
+    },
+    {
+      "name": "Martoob Hawker",
+      "error": "could not find verb in effect clause (clause: 'after the current turn has ended'; known verbs: add, move, deal, draw, counter, destroy, exile, untap, scry, discard, transform, convert, regenerate, mill, get, reveal, look, lose, gain, put, sacrifice, create, investigate, attach, unattach, remove, return, exchange, become, switch, skip, surveil, shuffle, reorder, pay, detain, goad, suspect, note, end)"
+    },
+    {
+      "name": "Sentinel of Avaz",
+      "error": "could not find verb in effect clause (clause: 'after the current turn has ended'; known verbs: add, move, deal, draw, counter, destroy, exile, untap, scry, discard, transform, convert, regenerate, mill, get, reveal, look, lose, gain, put, sacrifice, create, investigate, attach, unattach, remove, return, exchange, become, switch, skip, surveil, shuffle, reorder, pay, detain, goad, suspect, note, end)"
+    },
+    {
+      "name": "Briarswine",
+      "error": "unsupported this-spell cost condition (clause: 'you cast this spell this way entering the battlefield causes this permanents own abilities to trigger as though it died') [rule-path=you-may-rather-than-spell-cost-line > alternative-cast-registry-reading] [rule-path=parse_alternative_cast > registry::parse_alternative_cast] [rule-path=colon-nonactivation-statement > keyword-line]"
+    },
+    {
+      "name": "Vespercloak Vampire",
+      "error": "unsupported this-spell cost condition (clause: 'you cast this spell this way entering the battlefield causes this permanents own abilities to trigger as though it died') [rule-path=you-may-rather-than-spell-cost-line > alternative-cast-registry-reading] [rule-path=parse_alternative_cast > registry::parse_alternative_cast] [rule-path=colon-nonactivation-statement > keyword-line]"
+    },
+    {
+      "name": "Ursagore",
+      "error": "unsupported this-spell cost condition (clause: 'you cast this spell this way entering the battlefield causes this permanents own abilities to trigger as though it died') [rule-path=you-may-rather-than-spell-cost-line > alternative-cast-registry-reading] [rule-path=parse_alternative_cast > registry::parse_alternative_cast] [rule-path=colon-nonactivation-statement > keyword-line]"
+    },
+    {
+      "name": "Thunderous Avarice",
+      "error": "missing payment cost (clause: 'the cost choose this choose one of the following sacrifice a creature you control other than the chosen creature or exile a creature card from your graveyard') [rule-path=verb-first-clause-fallback] [rule-path=clause-primitives > clause-reading] [rule-path=leading-player-may > document-reading] [rule-path=colon-nonactivation-statement > statement-probe > triggered-line]"
+    },
+    {
+      "name": "Burning Visions",
+      "error": "parser does not yet support line family: 'For each generic mana in this spell's total cost, you may put a -1/-1 counter on a creature you control with toughness 1 or greater and less damage marked on it than its toughness rather than pay that mana' [rule-path=unsupported-line-family]"
+    },
+    {
+      "name": "Sarvagan Footman",
+      "error": "missing payment cost (clause: 'the cost choose 3 untapped creatures you control or cards from your graveyard each representing a different color it has tap the chosen creatures on the battlefield exile the chosen cards from your graveyard') [rule-path=verb-first-clause-fallback] [rule-path=clause-primitives > clause-reading] [rule-path=leading-player-may > document-reading] [rule-path=named-action-program > document-reading] [rule-path=colon-nonactivation-statement > statement-probe > triggered-line]"
+    },
+    {
+      "name": "Andazir, Acrimony's Toy",
+      "error": "unsupported activation cost segment (clause: 'pay the cost \"choose 2 untapped creatures you control or cards from your graveyard, each representing a different color it has; tap the chosen creatures on the battlefield; exile the chosen cards from your graveyard\"'): rewrite pay-cost parser does not yet support 'pay the cost \"choose 2 untapped creatures you control or cards from your graveyard, each representing a different color it has; tap the chosen creatures on the battlefield; exile the chosen cards from your graveyard\"' [rule-path=colon-nonactivation-statement > statement-probe > activated-line]"
+    },
+    {
+      "name": "Deny the Decree",
+      "error": "unsupported activation cost segment (clause: 'pay the cost \"choose 3 untapped creatures you control or cards from your graveyard, each representing a different color it has; tap the chosen creatures on the battlefield; exile the chosen cards from your graveyard\"'): rewrite pay-cost parser does not yet support 'pay the cost \"choose 3 untapped creatures you control or cards from your graveyard, each representing a different color it has; tap the chosen creatures on the battlefield; exile the chosen cards from your graveyard\"' [rule-path=parse_additional_cost > registry::parse_additional_cost] [rule-path=colon-nonactivation-statement > keyword-line]"
+    },
+    {
+      "name": "Starving Artist",
+      "error": "unsupported anthem subject (clause: 'any time you') [rule-path=parse_granted_keyword_static_line] [rule-path=static-line]"
+    },
+    {
+      "name": "Fallen Icon",
+      "error": "unsupported anthem subject (clause: 'any time you') [rule-path=parse_granted_keyword_static_line] [rule-path=static-line]"
+    },
+    {
+      "name": "Roaring Songstress",
+      "error": "unsupported anthem subject (clause: 'any time you') [rule-path=parse_granted_keyword_static_line] [rule-path=static-line]"
+    },
+    {
+      "name": "Fanatical Vanguard",
+      "error": "missing life gain amount (clause: 'custom keyword malign and if you attacked this turn this creature enters with 1 +1/+1 counters on it as you cast them')"
+    },
+    {
+      "name": "The Flames Approach",
+      "error": "unsupported activation cost segment (clause: '{3}{r}{r} rather than pay its mana cost. if you cast this spell this way'): rewrite activation-cost segment parser does not yet support '{3}{r}{r} rather than pay its mana cost. if you cast this spell this way' [rule-path=intrinsic-zone-alternative-cost > alternative-cast-registry-reading] [rule-path=parse_alternative_cast > registry::parse_alternative_cast] [rule-path=colon-nonactivation-statement > keyword-line]"
+    },
+    {
+      "name": "Behold Bizarre Sublimity",
+      "error": "unsupported activation cost segment (clause: '{5}{u} rather than pay its mana cost. if you cast this spell this way'): rewrite activation-cost segment parser does not yet support '{5}{u} rather than pay its mana cost. if you cast this spell this way' [rule-path=intrinsic-zone-alternative-cost > alternative-cast-registry-reading] [rule-path=parse_alternative_cast > registry::parse_alternative_cast] [rule-path=colon-nonactivation-statement > keyword-line]"
+    },
+    {
+      "name": "Awoken Whelp",
+      "error": "parser does not yet support line family: 'end of turn. If you're in your endgame, it also gains double strike until end of turn.' [rule-path=unsupported-line-family]"
+    },
+    {
+      "name": "Tyrant's Remnants",
+      "error": "unsupported intervening-if predicate in triggered line: 'At the beginning of combat on your turn, if you spent at least 2 mana to cast spells this turn, you may have this permanent become a creature in addition to its other types until end of turn. If you do, have this permanent perform the spellcharge action.' [rule-path=colon-nonactivation-statement > statement-probe > triggered-line]"
+    },
+    {
+      "name": "Toxic Effigy",
+      "error": "unsupported intervening-if predicate in triggered line: 'At the beginning of combat on your turn, if you spent at least 3 mana to cast spells this turn, you may have this permanent become a creature in addition to its other types until end of turn. If you do, have this permanent perform the spellcharge action.' [rule-path=colon-nonactivation-statement > statement-probe > triggered-line]"
+    },
+    {
+      "name": "Nerul, Blade of the Ancients",
+      "error": "unsupported intervening-if predicate in triggered line: 'At the beginning of combat on your turn, if you spent at least 8 mana to cast spells this turn, you may have this permanent become a creature in addition to its other types until end of turn. If you do, have this permanent perform the spellcharge action.' [rule-path=colon-nonactivation-statement > statement-probe > triggered-line]"
+    },
+    {
+      "name": "Aqua Jet",
+      "error": "parser does not yet support line family: 'As long as you have seven or more cards in your graveyard, you may cast a copy of this card from your graveyard by paying {2}{U} and exiling this card from your graveyard rather than paying its mana cost.' [rule-path=unsupported-line-family]"
+    },
+    {
+      "name": "Meteor Lobber",
+      "error": "parser does not yet support line family: 'As long as you have seven or more cards in your graveyard, you may cast a copy of this card from your graveyard by paying {4}{G}{G} and exiling this card from your graveyard rather than paying its mana cost.' [rule-path=unsupported-line-family]"
+    },
+    {
+      "name": "Blind Pursuit",
+      "error": "parser does not yet support line family: 'As long as you have seven or more cards in your graveyard, you may cast a copy of this card from your graveyard by paying {4}{G} and exiling this card from your graveyard rather than paying its mana cost.' [rule-path=unsupported-line-family]"
+    },
+    {
+      "name": "Aspen's Oathguard",
+      "error": "no reader reads 'of other types' (line: 'Whenever this creature attacks, create a tapped and attacking token that's a copy of this creature, except it's a 1/1 Illusion instead of its other creature types. Exile that token at the beginning of the next end step')"
+    },
+    {
+      "name": "Gracebound Noble",
+      "error": "no reader reads 'of other types' (line: 'Whenever this creature attacks, create a tapped and attacking token that's a copy of this creature, except it's a 1/1 Illusion instead of its other creature types. Exile that token at the beginning of the next end step')"
+    },
+    {
+      "name": "Twilight Legion",
+      "error": "parser does not yet support line family: 'For each generic mana in this spell's total cost, you may tap an untapped creature you control rather than pay that mana. For each generic mana in the total cost of this permanent's abilities, you may tap another untapped creature you control rather than pay that mana. This generic tap payment is named syzygy' [rule-path=unsupported-line-family]"
+    },
+    {
+      "name": "Breach Herald",
+      "error": "parser does not yet support line family: 'For each generic mana in this spell's total cost, you may tap an untapped creature you control rather than pay that mana. For each generic mana in the total cost of this permanent's abilities, you may tap another untapped creature you control rather than pay that mana. This generic tap payment is named syzygy' [rule-path=unsupported-line-family]"
+    },
+    {
+      "name": "Qaraz Doomsayer",
+      "error": "parser does not yet support line family: 'For each generic mana in this spell's total cost, you may tap an untapped creature you control rather than pay that mana. For each generic mana in the total cost of this permanent's abilities, you may tap another untapped creature you control rather than pay that mana. This generic tap payment is named syzygy' [rule-path=unsupported-line-family]"
+    },
+    {
+      "name": "Master Skaabstitcher",
+      "error": "missing payment cost (clause: 'the cost exile a creature card from your graveyard exile an instant or sorcery card from your graveyard') [rule-path=verb-first-clause-fallback] [rule-path=clause-primitives > clause-reading] [rule-path=leading-player-may > document-reading] [rule-path=named-action-program > document-reading] [rule-path=colon-nonactivation-statement > statement-probe > triggered-line]"
+    },
+    {
+      "name": "Havengul Prodigy",
+      "error": "missing payment cost (clause: 'the cost exile a creature card from your graveyard exile an instant or sorcery card from your graveyard') [rule-path=verb-first-clause-fallback] [rule-path=clause-primitives > clause-reading] [rule-path=leading-player-may > document-reading] [rule-path=named-action-program > document-reading] [rule-path=colon-nonactivation-statement > statement-probe > triggered-line]"
+    },
+    {
+      "name": "Olivia, Sanguine Reveler",
+      "error": "missing payment cost (clause: 'the cost discard a nonland card or sacrifice a creature other than it') [rule-path=verb-first-clause-fallback] [rule-path=clause-primitives > clause-reading] [rule-path=leading-player-may > document-reading] [rule-path=colon-nonactivation-statement > statement-probe > triggered-line]"
+    },
+    {
+      "name": "Slinking Swiftblade",
+      "error": "parser does not yet support line family: 'You may cast a copy of this card from your graveyard by paying {2}{B} and sacrificing a nonland permanent and exiling this card from your graveyard rather than paying its mana cost. This alternative cost is named Pursuit.' [rule-path=unsupported-line-family]"
+    },
+    {
+      "name": "Become the Hunted",
+      "error": "parser does not yet support line family: 'You may cast a copy of this card from your graveyard by paying {1}{B}{B} and sacrificing a nonland permanent and exiling this card from your graveyard rather than paying its mana cost. This alternative cost is named Pursuit.' [rule-path=unsupported-line-family]"
+    },
+    {
+      "name": "Guild Elite",
+      "error": "parser does not yet support line family: 'You may cast a copy of this card from your graveyard by paying {1}{B}{G} and sacrificing a nonland permanent and exiling this card from your graveyard rather than paying its mana cost. This alternative cost is named Pursuit.' [rule-path=unsupported-line-family]"
     }
   ]
 }

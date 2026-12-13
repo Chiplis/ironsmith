@@ -127,9 +127,11 @@ impl GameState {
         self.subgame_starting_procedure_pending
     }
 
-    pub fn complete_subgame_starting_procedure(&mut self) {
+    pub fn complete_subgame_starting_procedure(&mut self) -> Result<(), String> {
+        self.set_starting_planes_after_opening_hands()?;
         self.subgame_starting_procedure_pending = false;
         self.capture_game_start_object_states();
+        Ok(())
     }
 
     /// Whether a restart effect (CR 726) rebuilt this game and the host still
@@ -639,14 +641,8 @@ impl GameState {
             }
             child.turn.priority_player = None;
         }
-        if child.planechase.is_some() {
-            child.reveal_starting_plane().map_err(|error| {
-                format!("failed to reveal the subgame's starting plane: {error}")
-            })?;
-        }
-        for player in &participants {
-            let opening_size = ironsmith_core::quantity::clamp_usize(i64::from(7_i32.saturating_add(child.vanguard_hand_modifier(*player))));
-            child.draw_cards(*player, opening_size);
+        for player in child.team_apnap_player_order() {
+            child.draw_cards(player, child.vanguard_starting_hand_size(player));
         }
         child.subgame_starting_procedure_pending = true;
 

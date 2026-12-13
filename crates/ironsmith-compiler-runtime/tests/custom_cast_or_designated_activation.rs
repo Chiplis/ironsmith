@@ -31,7 +31,7 @@ fn each_alternative_uses_one_real_announcement_and_decline_produces_none(){
   let arrival=game.find_object_by_stable_id(enchantment_stable).unwrap();
   if !accept{assert_eq!(game.object(arrival).unwrap().zone,Zone::Hand);continue;}
   if mode==0{assert!(!game.stack[0].is_ability);assert_eq!(game.object(arrival).unwrap().zone,Zone::Stack);}else{assert!(game.stack[0].is_ability);assert_eq!(game.stack[0].ability_index,Some(0));assert_eq!(game.object(arrival).unwrap().zone,Zone::Hand);}
-  ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+  ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
   if mode==0{let arrival=game.find_object_by_stable_id(enchantment_stable).unwrap();assert_eq!(game.object(arrival).unwrap().zone,Zone::Battlefield);assert_eq!(game.player(play::A).unwrap().life,20);}else{assert_eq!(game.player(play::A).unwrap().life,23);}
  }}}
 }

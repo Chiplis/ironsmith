@@ -8,6 +8,10 @@ use crate::replacement::{ReplacementAction, ReplacementEffect};
 pub type RegisterEnterUnderControlReplacementEffect =
     ironsmith_core::RegisterEnterUnderControlReplacementEffect;
 
+crate::effect_defaults!(RegisterEnterUnderControlReplacementEffect => RegisterEnterUnderControlReplacementEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for RegisterEnterUnderControlReplacementEffect {
     fn execute(
         &self,

@@ -403,7 +403,7 @@ impl GameState {
         for player in turn_order {
             restarted.shuffle_player_library(player);
         }
-        for player in restarted.turn_store.turn_order.clone() {
+        for player in restarted.team_apnap_player_order() {
             let opening_hand_size = if preserve_vanguard {
                 restarted.vanguard_starting_hand_size(player)
             } else {

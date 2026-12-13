@@ -2,7 +2,7 @@ use crate::effect::RestrictionExt as _;
 use crate::filter::ObjectFilterExt as _;
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
-use std::ops::{Deref, DerefMut, Range};
+use std::ops::{Deref, Range};
 use std::sync::Arc;
 
 use rand::SeedableRng;
@@ -674,6 +674,14 @@ struct CastPermissionFlags {
     prepare_spell_copy_stables: HashSet<StableId>,
 }
 
+/// CR 706.8. One kind of die stored by a single acquisition of the linked abilities.
+#[derive(Debug, Clone)]
+pub(crate) struct StoredDieGroup {
+    pub acquisition: crate::linked_exile::LinkedExileAcquisition,
+    pub sides: u32,
+    pub results: Vec<u32>,
+}
+
 /// Per-object annotation state grouped behind copy-on-write storage.
 #[derive(Debug, Clone, Default)]
 struct ObjectAnnotationStore {
@@ -694,7 +702,7 @@ struct ObjectAnnotationStore {
     /// Die results stored on an object ("roll five six-sided dice and store
     /// those results on it", Centaur of Attention): the die size and the
     /// results, in roll order. A new object (CR 400.7) has none.
-    stored_die_results: HashMap<ObjectId, (u32, Vec<u32>)>,
+    stored_die_results: HashMap<ObjectId, Vec<StoredDieGroup>>,
     turn_face_up_before_action: HashSet<ObjectId>,
     /// Stickers attached to an object, keyed by stable object identity.
     object_stickers: HashMap<StableId, Vec<StickerMarker>>,
@@ -758,6 +766,8 @@ struct ExileTracking {
     /// Exact zone objects whose named designations follow their next move to
     /// the stack. Any other move consumes the instruction without transferring it.
     cast_continuation_statuses: HashMap<ObjectId, HashSet<String>>,
+    /// Exact exile incarnation -> (pile id, secret position from the top).
+    shuffled_exile_positions: HashMap<ObjectId, (ObjectId, usize)>,
     /// Which players may inspect a face-down card in exile.
     face_down_exile_viewers: HashMap<ObjectId, HashSet<PlayerId>>,
     /// Exact exiled incarnation -> source permanent whose current controller
@@ -935,6 +945,8 @@ struct AuxiliaryTrackingState {
     /// "This turn, that player plays with their hand revealed" (Sen
     /// Triplets): (player, turn number) pairs, live during that turn.
     hands_revealed_this_turn: Vec<(PlayerId, u32)>,
+    /// CR 103.6b. Opening-hand reveals precede all turn-marker lanes.
+    revealed_opening_hand_cards: im::HashSet<ObjectId>,
     /// Energy counters each player paid or lost, as (player, turn number,
     /// amount) records; only the current turn's records are live.
     energy_paid_or_lost_by_turn: Vec<(PlayerId, u32, u32)>,
@@ -1275,6 +1287,8 @@ pub struct TurnStore {
     /// CR 614.10 draw-step skip offers (Fasting) declined as the current
     /// draw step would begin. Cleared when the next turn begins.
     pub draw_step_skip_declined: Vec<ObjectId>,
+    /// CR 614.10b. Run at the first step or phase that actually follows a skipped draw step.
+    pub(crate) draw_step_skip_followups: Vec<(PlayerId, ObjectId, Vec<crate::effect::Effect>)>,
     /// Additional phases inserted after the current phase.
     /// These are consumed before the normal turn sequence advances.
     pub additional_phases: Vec<Phase>,
@@ -1757,6 +1771,7 @@ struct RuntimeCacheState {
     /// Private unindexed real cards, with no historical source zone.
     originless_card_entries: HashMap<ObjectId, crate::events::CreateCardsEvent>,
     observed_players: RefCell<Option<crate::incremental::ChangeCursor>>,
+    observed_turn_store: RefCell<Option<crate::incremental::ChangeCursor>>,
     observed_stack: RefCell<Option<crate::incremental::ChangeCursor>>,
     /// `GameState::combat` as last observed. The field is public and written
     /// directly, so a change is detected by value (`observe_combat_mutations`).
@@ -1881,6 +1896,7 @@ impl Clone for RuntimeCacheState {
             token_creation_meter: self.token_creation_meter.clone(),
             originless_card_entries: self.originless_card_entries.clone(),
             observed_players: RefCell::new(self.observed_players.borrow().clone()),
+            observed_turn_store: RefCell::new(self.observed_turn_store.borrow().clone()),
             observed_stack: RefCell::new(self.observed_stack.borrow().clone()),
             observed_combat: RefCell::new(self.observed_combat.borrow().clone()),
             random_state: Cell::new(self.random_state.get()),
@@ -1965,6 +1981,7 @@ impl RuntimeCacheState {
             token_creation_meter: None,
             originless_card_entries: HashMap::new(),
             observed_players: RefCell::new(None),
+            observed_turn_store: RefCell::new(None),
             observed_stack: RefCell::new(None),
             observed_combat: RefCell::new(None),
             random_state: Cell::new(GameState::normalize_random_seed(0)),
@@ -5243,7 +5260,7 @@ impl std::fmt::Display for Step {
 }
 
 /// Turn state tracking.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct TurnState {
     pub active_player: PlayerId,
     pub priority_player: Option<PlayerId>,
@@ -5814,14 +5831,14 @@ pub struct GameState {
     pub players: crate::incremental::TrackedValue<Vec<Player>>,
 
     // Objects and denormalized zone indexes
-    pub object_store: ObjectStore,
+    object_store: ObjectStore,
 
     // The stack
     pub stack: crate::incremental::TrackedValue<Vec<StackEntry>>,
 
     // Turn tracking
     pub turn: TurnState,
-    pub turn_store: crate::cow::CowArc<TurnStore>,
+    pub turn_store: crate::incremental::TrackedValue<TurnStore>,
     pub effect_store: EffectStore,
     /// Present only when the Planechase casual variant is active.
     pub planechase: Option<PlanechaseState>,
@@ -5899,14 +5916,7 @@ pub struct GameState {
     /// Current combat state (Some during combat phase, None otherwise).
     /// Effects can directly add creatures to combat when this is set.
     pub combat: Option<crate::combat_state::CombatState>,
-    /// Whether the game currently has a day/night designation.
-    pub has_day_night: bool,
-    /// Whether the game is currently in night mode (day/night designation).
-    pub is_night: bool,
-    /// Current monarch designation holder, if any.
-    pub monarch: Option<PlayerId>,
-    /// Current initiative designation holder, if any.
-    pub initiative: Option<PlayerId>,
+    designations: Designations,
     /// Players who have earned the city's blessing designation this game.
     citys_blessing: HashSet<PlayerId>,
     named_player_designations: HashMap<PlayerId, HashSet<String>>,
@@ -5954,9 +5964,60 @@ impl Deref for GameState {
     }
 }
 
-impl DerefMut for GameState {
-    fn deref_mut(&mut self) -> &mut Self::Target {
-        &mut self.object_store
+/// Designations affect characteristic predicates even without a battlefield
+/// mutation. Keep all writes behind one invalidation boundary.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+struct Designations {
+    monarch: Option<PlayerId>,
+    initiative: Option<PlayerId>,
+    night: Option<bool>,
+}
+
+impl GameState {
+    pub fn monarch(&self) -> Option<PlayerId> { self.designations.monarch }
+    pub fn initiative(&self) -> Option<PlayerId> { self.designations.initiative }
+    pub fn is_night(&self) -> bool { self.designations.night == Some(true) }
+
+    fn update_designations(&mut self, update: impl FnOnce(&mut Designations)) {
+        let mut next = self.designations;
+        update(&mut next);
+        if self.designations != next {
+            self.mark_continuous_state_dirty();
+            self.designations = next;
+        }
+    }
+
+    pub(crate) fn exile_order_mut(&mut self) -> &mut crate::zone_sequence::ZoneSequence {
+        self.bump_zone_revision(Zone::Exile);
+        self.mark_continuous_state_dirty();
+        &mut self.object_store.exile
+    }
+
+    /// Change iteration order without allowing insertion or removal of objects.
+    pub fn reorder_battlefield(&mut self, order: &[ObjectId]) -> Result<(), &'static str> {
+        if self.battlefield.as_slice() == order {
+            return Ok(());
+        }
+        let mut expected = self.battlefield.to_vec();
+        let mut proposed = order.to_vec();
+        expected.sort_unstable();
+        proposed.sort_unstable();
+        if expected != proposed {
+            return Err("battlefield order must contain exactly the current objects");
+        }
+        self.object_store.battlefield.with_vec_mut(|ids| ids.copy_from_slice(order));
+        self.bump_zone_revision(Zone::Battlefield);
+        self.mark_continuous_state_dirty();
+        Ok(())
+    }
+
+    /// Only the as-enters query world may index an object before arrival.
+    pub(crate) fn project_battlefield_entry(&mut self, id: ObjectId) {
+        if !self.battlefield.contains(&id) {
+            self.bump_zone_revision(Zone::Battlefield);
+            self.mark_continuous_state_dirty();
+            self.object_store.battlefield.push(id);
+        }
     }
 }
 
@@ -6554,7 +6615,7 @@ impl GameState {
             object_store: ObjectStore::default(),
             stack: Vec::new().into(),
             turn: TurnState::new(active_player),
-            turn_store: crate::cow::CowArc::new(TurnStore {
+            turn_store: crate::incremental::TrackedValue::from(TurnStore {
                 initial_seats: turn_order.clone(),
                 turn_order,
                 turn_history: {
@@ -6610,10 +6671,7 @@ impl GameState {
             zone_view_changes: crate::incremental::ChangeJournal::default(),
             zone_revisions: ZoneRevisionSnapshot::default(),
             combat: None,
-            has_day_night: false,
-            is_night: false,
-            monarch: None,
-            initiative: None,
+            designations: Designations::default(),
             citys_blessing: HashSet::new(),
             named_player_designations: HashMap::new(),
             enduring_story: HashSet::new(),
@@ -7194,38 +7252,97 @@ impl GameState {
             .copied()
     }
 
-    /// The die size and results stored on `object`, in roll order.
-    pub fn stored_die_results(&self, object: ObjectId) -> Option<(u32, &[u32])> {
+    pub(crate) fn stored_die_groups(&self, object: ObjectId) -> &[StoredDieGroup] {
         self.object_annotations
             .stored_die_results
             .get(&object)
-            .map(|(sides, results)| (*sides, results.as_slice()))
+            .map_or(&[], Vec::as_slice)
     }
 
-    /// Replace the die results stored on `object`. Stored results are read by
-    /// characteristic-defining values, so the continuous state is refreshed.
+    pub fn all_stored_die_results(&self, object: ObjectId) -> impl Iterator<Item = (u32, &[u32])> {
+        self.stored_die_groups(object)
+            .iter()
+            .map(|group| (group.sides, group.results.as_slice()))
+    }
+
+    /// Single-kind view of the permanent's printed ability.
+    pub fn stored_die_results(&self, object: ObjectId) -> Option<(u32, &[u32])> {
+        self.stored_die_groups(object)
+            .iter()
+            .find(|group| group.acquisition == crate::linked_exile::LinkedExileAcquisition::Printed)
+            .map(|group| (group.sides, group.results.as_slice()))
+    }
+
+    /// Replace the results for the permanent's printed ability.
     pub fn set_stored_die_results(&mut self, object: ObjectId, sides: u32, results: Vec<u32>) {
-        let entry = (sides, results);
-        let previous = self
+        let printed = crate::linked_exile::LinkedExileAcquisition::Printed;
+        let groups = self
             .object_annotations_mut()
             .stored_die_results
-            .insert(object, entry.clone());
-        if previous.as_ref() != Some(&entry) {
-            self.bump_mutation_revision();
-            self.mark_continuous_state_dirty();
-        }
+            .entry(object)
+            .or_default();
+        groups.retain(|group| group.acquisition != printed);
+        groups.push(StoredDieGroup {
+            acquisition: printed,
+            sides,
+            results,
+        });
+        self.bump_mutation_revision();
+        self.mark_continuous_state_dirty();
     }
 
-    /// The greatest number of results stored on `object` that share one
-    /// value (0 when none are stored).
+    pub(crate) fn update_stored_die_group(
+        &mut self,
+        object: ObjectId,
+        acquisition: crate::linked_exile::LinkedExileAcquisition,
+        sides: u32,
+        update: impl FnOnce(&mut Vec<u32>),
+    ) {
+        let groups = self
+            .object_annotations_mut()
+            .stored_die_results
+            .entry(object)
+            .or_default();
+        if let Some(group) = groups
+            .iter_mut()
+            .find(|group| group.acquisition == acquisition && group.sides == sides)
+        {
+            update(&mut group.results);
+        } else {
+            let mut results = Vec::new();
+            update(&mut results);
+            groups.push(StoredDieGroup {
+                acquisition,
+                sides,
+                results,
+            });
+        }
+        self.bump_mutation_revision();
+        self.mark_continuous_state_dirty();
+    }
+
     pub fn greatest_equal_stored_die_result_count(&self, object: ObjectId) -> u32 {
-        let Some((_, results)) = self.stored_die_results(object) else {
-            return 0;
-        };
+        self.greatest_equal_linked_die_count(
+            object,
+            &crate::linked_exile::LinkedExileAcquisition::Printed,
+        )
+    }
+
+    pub(crate) fn greatest_equal_linked_die_count(
+        &self,
+        object: ObjectId,
+        acquisition: &crate::linked_exile::LinkedExileAcquisition,
+    ) -> u32 {
         let mut counts = std::collections::BTreeMap::<u32, u32>::new();
-        for result in results {
-            let count = counts.entry(*result).or_default();
-            *count = count.saturating_add(1);
+        for group in self
+            .stored_die_groups(object)
+            .iter()
+            .filter(|group| &group.acquisition == acquisition)
+        {
+            for result in &group.results {
+                let count = counts.entry(*result).or_default();
+                *count = count.saturating_add(1);
+            }
         }
         counts.values().copied().max().unwrap_or(0)
     }
@@ -7998,10 +8115,24 @@ impl GameState {
     }
 
     pub(crate) fn continuous_context_revision(&self) -> u64 {
+        self.observe_rule_inputs();
+        self.runtime_cache.continuous_context_revision.get()
+    }
+
+    // Every query of either the cache or its revision must observe the same
+    // inputs. A write during a mana hold must remain visible after it ends.
+    fn observe_rule_inputs(&self) {
+        if self.runtime_cache.continuous_state_hold.get() {
+            return;
+        }
         self.observe_player_mutations();
         self.observe_stack_mutations();
         self.observe_combat_mutations();
-        self.runtime_cache.continuous_context_revision.get()
+        let cursor = self.turn_store.cursor();
+        if self.runtime_cache.observed_turn_store.borrow().as_ref() != Some(&cursor) {
+            *self.runtime_cache.observed_turn_store.borrow_mut() = Some(cursor);
+            self.mark_continuous_state_dirty();
+        }
     }
 
     fn observe_stack_mutations(&self) {
@@ -8329,9 +8460,7 @@ impl GameState {
     }
 
     pub(crate) fn continuous_state_is_clean(&self) -> bool {
-        self.observe_player_mutations();
-        self.observe_stack_mutations();
-        self.observe_combat_mutations();
+        self.observe_rule_inputs();
         !self.runtime_cache.continuous_state_dirty.get()
             && self.runtime_cache.continuous_state_revision.get()
                 == self.effect_store.continuous_effects.revision()
@@ -11051,6 +11180,7 @@ impl GameState {
         self.effect_store
             .next_combat_attack_requirements
             .retain(|&(_, player)| player != active);
+        self.effect_store.replacement_effects.clear_end_of_combat_effects();
         self.end_combat_phase_player_control();
         self.cleanup_restrictions_end_of_combat();
         self.cleanup_combat_damage_assignment_suppressions_end_of_combat();
@@ -11569,7 +11699,7 @@ impl GameState {
 
     /// Sync draw-step tracking for callers outside the turn runners.
     pub fn sync_draw_step_tracking(&mut self) {
-        if self.turn.phase != Phase::Beginning || self.turn.step != Some(Step::Draw) {
+        if self.turn.step != Some(Step::Draw) {
             self.finish_draw_step_tracking();
         }
     }
@@ -11582,8 +11712,7 @@ impl GameState {
 
     /// Read draw-step ordinals without changing tracking at a query boundary.
     pub fn current_draw_step_context_for_player(&self, player: PlayerId) -> (bool, u32) {
-        if self.turn.phase == Phase::Beginning
-            && self.turn.step == Some(Step::Draw)
+        if self.turn.step == Some(Step::Draw)
             && self.is_active_player(player)
         {
             (
@@ -12381,9 +12510,9 @@ impl GameState {
         self.next_object_id = self.next_object_id.max(id.0.saturating_add(1));
         self.object_store.changes.record(id);
         self.object_membership_revision += 1;
-        self.objects.insert(id, Arc::new(object));
+        self.object_store.objects.insert(id, Arc::new(object));
         self.object_store.render_changes.record(id);
-        self.stable_id_index.insert(stable_id, id);
+        self.object_store.stable_id_index.insert(stable_id, id);
 
         (zone, id, owner)
     }
@@ -12396,14 +12525,14 @@ impl GameState {
                 self.turn_store
                     .came_under_control_since_last_upkeep
                     .insert(id);
-                self.battlefield.push(id);
+                self.object_store.battlefield.push(id);
                 self.battlefield_flags_mut()
                     .controller_at_last_refresh
                     .insert(id, owner);
             }
-            Zone::Command => self.command_zone.push(id),
-            Zone::Exile => self.exile.push(id),
-            Zone::Ante => self.ante.push(id),
+            Zone::Command => self.object_store.command_zone.push(id),
+            Zone::Exile => self.object_store.exile.push(id),
+            Zone::Ante => self.object_store.ante.push(id),
             Zone::Library => {
                 if let Some(player) = self.player_mut(owner) {
                     player.library.push(id);
@@ -13002,9 +13131,9 @@ impl GameState {
 
     fn cache_linked_face_definition(&mut self, def: &crate::cards::CardDefinition) {
         self.object_store.shared_handles_for_definition(def);
-        self.linked_face_definitions_by_id
+        self.object_store.linked_face_definitions_by_id
             .insert(def.card.id, def.clone());
-        self.linked_face_definitions_by_name
+        self.object_store.linked_face_definitions_by_name
             .insert(def.card.name.to_string(), def.clone());
         // Faces compiled independently name each other but carry unrelated
         // linked ids. A face whose named partner already belongs to a
@@ -13019,16 +13148,16 @@ impl GameState {
         if let Some(front) = named_family_front
             && !self.linked_face_fronts.contains_key(&def.card.id)
         {
-            self.linked_face_fronts.insert(def.card.id, front);
+            self.object_store.linked_face_fronts.insert(def.card.id, front);
             if let Some(other) = def.card.other_face {
-                self.linked_face_fronts.entry(other).or_insert(front);
+                self.object_store.linked_face_fronts.entry(other).or_insert(front);
             }
         } else if let Some(other) = def.card.other_face
             && !self.linked_face_fronts.contains_key(&def.card.id)
             && !self.linked_face_fronts.contains_key(&other)
         {
-            self.linked_face_fronts.insert(def.card.id, def.card.id);
-            self.linked_face_fronts.insert(other, def.card.id);
+            self.object_store.linked_face_fronts.insert(def.card.id, def.card.id);
+            self.object_store.linked_face_fronts.insert(other, def.card.id);
         }
     }
 

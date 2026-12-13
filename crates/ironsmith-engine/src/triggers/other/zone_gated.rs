@@ -68,6 +68,14 @@ impl TriggerMatcher for ZoneGatedTrigger {
     }
 
     /// The gate is a functional-zone fact, not rules text.
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        self.trigger.display_lead()
+    }
+
+    fn event_kind(&self) -> Option<crate::triggers::TriggerEventKind> {
+        self.trigger.event_kind()
+    }
+
     fn display(&self) -> String {
         self.trigger.display()
     }

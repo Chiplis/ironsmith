@@ -27,6 +27,10 @@ fn normalize_single_selection(
     .expect("fallback selection cannot fail")
 }
 
+crate::effect_defaults!(ReorderTopPlanarDeckEffect => ReorderTopPlanarDeckEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for ReorderTopPlanarDeckEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(

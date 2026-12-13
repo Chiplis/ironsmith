@@ -66,7 +66,7 @@ pub(in crate::compiled_text) fn describe_target_player_resource_coordination(
         let rendered = rendered.trim().trim_end_matches('.');
         let prefix = if index == 0 { subject } else { "that player" };
         let tail = rendered.strip_prefix(prefix)?.trim_start();
-        if tail.is_empty() || tail.contains(". ") {
+        if tail.is_empty() {
             return None;
         }
         clauses.push(if index == 0 {

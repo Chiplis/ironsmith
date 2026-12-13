@@ -112,7 +112,7 @@ fn cast(
         .ok_or("no legal cast")?;
     announce(game, action, dm)?;
     emit("before_spell_resolution", json!({"source":source.0}));
-    resolve_stack_entry_with(game, dm).map_err(|e| e.to_string())?;
+    resolve_stack_entry_with(game, dm).map_err(|e| e.to_string())?.expect_complete();
     emit(
         "spell_resolved",
         json!({"battlefield":game.battlefield.len(),"stack":game.stack.len()}),
@@ -141,7 +141,7 @@ fn settle(game: &mut GameState, dm: &mut impl DecisionMaker) -> Result<(), Strin
             "before_trigger_resolution",
             json!({"stack":game.stack.len()}),
         );
-        resolve_stack_entry_with(game, dm).map_err(|e| e.to_string())?;
+        resolve_stack_entry_with(game, dm).map_err(|e| e.to_string())?.expect_complete();
     }
     Err("resolution step bound".into())
 }
@@ -223,7 +223,7 @@ fn scenario(def: &CardDefinition, case: &str) -> Result<Value, String> {
             "before_grist_plus_one_resolution",
             json!({"library":game.player(PlayerId(0)).unwrap().library.len()}),
         );
-        resolve_stack_entry_with(&mut game, &mut dm).map_err(|e| e.to_string())?;
+        resolve_stack_entry_with(&mut game, &mut dm).map_err(|e| e.to_string())?.expect_complete();
         let tokens = game
             .battlefield
             .iter()
@@ -260,7 +260,7 @@ fn scenario(def: &CardDefinition, case: &str) -> Result<Value, String> {
             "before_upkeep_resolution",
             json!({"stack":game.stack.len()}),
         );
-        resolve_stack_entry_with(&mut game, &mut dm).map_err(|e| e.to_string())?;
+        resolve_stack_entry_with(&mut game, &mut dm).map_err(|e| e.to_string())?.expect_complete();
         settle(&mut game, &mut dm)?;
     }
     Ok(

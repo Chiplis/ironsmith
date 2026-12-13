@@ -243,6 +243,7 @@ pub(super) fn contribution_value(game: &GameState, object_id: ObjectId, crew: bo
 
 #[cfg(test)]
 mod tests {
+    use crate::effects::CostCapability as _;
     use super::*;
     use crate::effects::EffectExecutor;
     use crate::{

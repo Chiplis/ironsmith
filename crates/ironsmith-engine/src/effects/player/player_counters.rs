@@ -87,7 +87,11 @@ impl PlayerCountersEffect {
     }
 }
 
-impl EffectExecutor for PlayerCountersEffect {
+crate::effect_defaults!(PlayerCountersEffect => PlayerCountersEffect;
+    EffectStructure, TargetingCapability, CostCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::PreparedActionCapability for PlayerCountersEffect {
     fn supports_simultaneous_player_action(&self) -> bool {
         true
     }
@@ -99,7 +103,9 @@ impl EffectExecutor for PlayerCountersEffect {
     ) -> Result<Box<dyn crate::effects::SimultaneousEffectProposal>, ExecutionError> {
         Ok(crate::effects::counters::prepare_player_counter_instruction(self.clone(), ctx))
     }
+}
 
+impl EffectExecutor for PlayerCountersEffect {
     fn supports_replacement_draw_continuation(&self) -> bool {
         true
     }

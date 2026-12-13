@@ -175,7 +175,7 @@ fn cast(collect: bool, graveyard_mvs: &[u8]) -> Result<Outcome, String> {
         return Err(format!("{result:?}"));
     }
     assert!(dm.offered_evidence);
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     Ok(Outcome { game, dm, evidence })
 }
 

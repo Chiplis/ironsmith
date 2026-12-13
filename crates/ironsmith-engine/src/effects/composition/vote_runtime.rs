@@ -389,6 +389,10 @@ fn build_option_voter_tags(
 #[derive(Debug, Clone)]
 struct PublishVotingFacts(TriggerEvent);
 
+crate::effect_defaults!(PublishVotingFacts => PublishVotingFacts;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl crate::effects::EffectExecutor for PublishVotingFacts {
     fn execute(
         &self,

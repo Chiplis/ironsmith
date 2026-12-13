@@ -6,6 +6,10 @@ use crate::game_state::GameState;
 use crate::object::CounterType;
 pub use ironsmith_core::EnergyCountersEffect;
 
+crate::effect_defaults!(EnergyCountersEffect => EnergyCountersEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 /// Effect that gives a player energy counters.
 ///
 /// # Fields

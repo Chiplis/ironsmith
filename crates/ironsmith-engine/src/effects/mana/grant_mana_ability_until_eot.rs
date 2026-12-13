@@ -21,15 +21,23 @@ impl GrantManaAbilityUntilEotEffect {
     }
 }
 
-impl EffectExecutor for GrantManaAbilityUntilEotEffect {
-    fn forecast_children(&self) -> crate::effects::ForecastChildren {
-        crate::effects::ForecastChildren::Deferred
-    }
+crate::effect_defaults!(GrantManaAbilityUntilEotEffect => GrantManaAbilityUntilEotEffect;
+    TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability
+);
 
+impl crate::effects::EffectStructure for GrantManaAbilityUntilEotEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&crate::effect::Effect)) {
         crate::ability::visit_activated_owned_effects(&self.ability, visitor);
     }
+}
 
+impl crate::effects::EffectForecast for GrantManaAbilityUntilEotEffect {
+    fn forecast_children(&self) -> crate::effects::ForecastChildren {
+        crate::effects::ForecastChildren::Deferred
+    }
+}
+
+impl EffectExecutor for GrantManaAbilityUntilEotEffect {
     fn execute(
         &self,
         game: &mut GameState,
@@ -89,6 +97,10 @@ pub(crate) fn grant_player_mana_ability_until_end_of_turn(
 /// pay N life. If you do, add <mana>." (Channel)
 pub type GrantPayLifeManaAbilityUntilEndOfTurnEffect =
     ironsmith_core::GrantPayLifeManaAbilityUntilEndOfTurnEffect;
+
+crate::effect_defaults!(GrantPayLifeManaAbilityUntilEndOfTurnEffect => GrantPayLifeManaAbilityUntilEndOfTurnEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
 
 impl EffectExecutor for GrantPayLifeManaAbilityUntilEndOfTurnEffect {
     fn execute(

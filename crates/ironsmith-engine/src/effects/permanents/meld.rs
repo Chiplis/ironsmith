@@ -435,6 +435,10 @@ fn execute_meld_inner(
     ))
 }
 
+crate::effect_defaults!(MeldEffect => MeldEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for MeldEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(

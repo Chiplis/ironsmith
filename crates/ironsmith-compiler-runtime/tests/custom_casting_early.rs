@@ -34,7 +34,7 @@ fn motivate_targets_only_strictly_lower_power_and_payment_is_optional() {
         ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();
         assert_eq!(queue.entries.len(),1);
         ironsmith::game_loop::put_triggers_on_stack(&mut game,&mut queue).unwrap();
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut Choice(accept)).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut Choice(accept)).unwrap().expect_complete();
         assert_eq!(game.calculated_power(low),Some(if accept {4} else {2}));
         assert_eq!(game.calculated_power(same),Some(3));
         assert_eq!(game.calculated_power(high),Some(4));
@@ -71,7 +71,7 @@ fn erratic_death_selects_lower_creature_and_preserves_all_other_cards() {
         ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();
         assert_eq!(queue.entries.len(),1);
         ironsmith::game_loop::put_triggers_on_stack(&mut game,&mut queue).unwrap();
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();
         for (index,identity) in stable.into_iter().enumerate() {
             let id = game.find_object_by_stable_id(identity).expect("every revealed card retained");
             assert_eq!(game.object(id).unwrap().zone,if eligible && index==0 {Zone::Battlefield} else {Zone::Library});

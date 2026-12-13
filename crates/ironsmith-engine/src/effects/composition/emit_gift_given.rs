@@ -23,6 +23,10 @@ impl EmitGiftGivenEffect {
     }
 }
 
+crate::effect_defaults!(EmitGiftGivenEffect => EmitGiftGivenEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for EmitGiftGivenEffect {
     fn execute(
         &self,

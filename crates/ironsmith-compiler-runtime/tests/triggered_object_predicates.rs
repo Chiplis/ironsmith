@@ -82,7 +82,7 @@ fn settle(game: &mut GameState, dm: &mut impl DecisionMaker) {
         if game.stack_is_empty() {
             return;
         }
-        resolve_stack_entry_with(game, dm).unwrap();
+        resolve_stack_entry_with(game, dm).unwrap().expect_complete();
         pending(game, dm);
     }
     panic!("characteristic trigger did not settle");
@@ -152,7 +152,7 @@ fn cast_creature_from_hand(game: &mut GameState, hand: ObjectId) -> ObjectId {
             .unwrap();
     }
     assert!(state.pending_cast.is_none() && state.pending_method_selection.is_none());
-    resolve_stack_entry_with(game, &mut dm).unwrap();
+    resolve_stack_entry_with(game, &mut dm).unwrap().expect_complete();
     game.find_object_by_stable_id(stable).unwrap()
 }
 fn zombie_tokens(game: &GameState) -> Vec<ObjectId> {

@@ -173,28 +173,11 @@ impl SetLifeTotalEffect {
     }
 }
 
-impl EffectExecutor for SetLifeTotalEffect {
-    fn execute(
-        &self,
-        game: &mut GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<EffectOutcome, ExecutionError> {
-        let player_id = resolve_player_filter(game, &self.player, ctx)?;
-        let amount = resolve_value(game, &self.amount, ctx)?;
+crate::effect_defaults!(SetLifeTotalEffect => SetLifeTotalEffect;
+    EffectStructure, TargetingCapability, CostCapability, ManaProductionCapability, EffectForecast
+);
 
-        let current = game.player(player_id).map(|p| p.life).unwrap_or(amount);
-        let can_change = game.can_change_life_total(player_id);
-        apply_set_life_total(
-            game,
-            player_id,
-            amount,
-            current,
-            can_change,
-            ctx.provenance,
-            ctx,
-        )
-    }
-
+impl crate::effects::PreparedActionCapability for SetLifeTotalEffect {
     fn supports_simultaneous_player_action(&self) -> bool {
         true
     }
@@ -218,6 +201,29 @@ impl EffectExecutor for SetLifeTotalEffect {
             prepared: None,
             provenance: ctx.provenance,
         }))
+    }
+}
+
+impl EffectExecutor for SetLifeTotalEffect {
+    fn execute(
+        &self,
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<EffectOutcome, ExecutionError> {
+        let player_id = resolve_player_filter(game, &self.player, ctx)?;
+        let amount = resolve_value(game, &self.amount, ctx)?;
+
+        let current = game.player(player_id).map(|p| p.life).unwrap_or(amount);
+        let can_change = game.can_change_life_total(player_id);
+        apply_set_life_total(
+            game,
+            player_id,
+            amount,
+            current,
+            can_change,
+            ctx.provenance,
+            ctx,
+        )
     }
 }
 

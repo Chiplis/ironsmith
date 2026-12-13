@@ -33,15 +33,29 @@ impl GrantObjectAbilityEffect {
     }
 }
 
-impl EffectExecutor for GrantObjectAbilityEffect {
-    fn forecast_children(&self) -> crate::effects::ForecastChildren {
-        crate::effects::ForecastChildren::Deferred
-    }
+crate::effect_defaults!(GrantObjectAbilityEffect => GrantObjectAbilityEffect;
+    CostCapability, PreparedActionCapability, ManaProductionCapability
+);
 
+impl crate::effects::EffectStructure for GrantObjectAbilityEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&crate::effect::Effect)) {
         crate::ability::visit_owned_effects(&self.ability, visitor);
     }
+}
 
+impl crate::effects::TargetingCapability for GrantObjectAbilityEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        Some(&self.target)
+    }
+}
+
+impl crate::effects::EffectForecast for GrantObjectAbilityEffect {
+    fn forecast_children(&self) -> crate::effects::ForecastChildren {
+        crate::effects::ForecastChildren::Deferred
+    }
+}
+
+impl EffectExecutor for GrantObjectAbilityEffect {
     fn execute(
         &self,
         game: &mut GameState,
@@ -65,9 +79,5 @@ impl EffectExecutor for GrantObjectAbilityEffect {
             );
         }
         Ok(EffectOutcome::default())
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.target)
     }
 }

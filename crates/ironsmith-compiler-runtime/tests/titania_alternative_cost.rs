@@ -194,7 +194,7 @@ fn casting_pays_exactly_one_branch_in_addition_to_printed_hybrid_mana() {
             assert_eq!(game.player(A).unwrap().hand.contains(&resource), !discard);
             assert_eq!(game.player(A).unwrap().graveyard.len(), usize::from(discard));
             assert_eq!(game.stack.len(), 1);
-            resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+            resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
             assert!(game.battlefield.iter().any(|id| game.object(*id).unwrap().name == definition.card.name));
         }
     }
@@ -256,7 +256,7 @@ fn ward_each_branch_charges_targeting_controller_once_and_preserves_unchosen_res
             choices.target = Some(target);
             target_titania(&mut game, &mut choices);
             assert_eq!(game.player(A).unwrap().mana_pool.total(), 4, "targeting spell cost is separate");
-            resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+            resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
             assert_eq!(choices.ward_prompts, 1);
             assert_eq!(choices.branch_prompts, 1);
             assert_eq!(game.player(A).unwrap().mana_pool.total(), if discard { 4 } else { 2 });
@@ -265,7 +265,7 @@ fn ward_each_branch_charges_targeting_controller_once_and_preserves_unchosen_res
             assert_eq!(game.player(B).unwrap().mana_pool.total(), 9);
             assert_eq!(game.player(B).unwrap().hand, vec![protected_resource]);
             assert_eq!(game.stack.len(), 1);
-            resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+            resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
             assert!(game.is_tapped(target));
         }
     }
@@ -285,7 +285,7 @@ fn ward_decline_failure_and_mana_cancel_counter_without_spending_either_price() 
             choices.pay_ward = !decline;
             choices.cancel_mana = cancel;
             let pool = game.player(A).unwrap().mana_pool.clone();
-            resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+            resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
             assert_eq!(choices.ward_prompts, 1);
             if cancel { assert!(choices.cancelled); }
             assert!(game.stack_is_empty(), "unpaid ward counters the targeting spell");
@@ -318,7 +318,7 @@ fn unavailable_unchosen_prices_do_not_block_casting_or_ward_payment() {
             let mut choices = Choices::new(discard, resource);
             choices.target = Some(target);
             target_titania(&mut game, &mut choices);
-            resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+            resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
             assert_eq!(game.stack.len(), 1, "the sole payable ward alternative suffices");
             assert_eq!(game.player(A).unwrap().mana_pool.total(), 0);
             assert_eq!(game.player(A).unwrap().graveyard.len(), usize::from(discard));
@@ -395,7 +395,7 @@ fn target_departure_after_ward_queues_preserves_payment_then_invalidates_the_spe
             target_titania(&mut game, &mut choices);
             let departed = game.move_object_by_effect(target, Zone::Graveyard).unwrap();
             assert_eq!(game.stack.len(), 2, "departure does not remove the queued ward obligation");
-            resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+            resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
             assert_eq!(choices.ward_prompts, 1);
             assert_eq!(choices.branch_prompts, 1);
             assert_eq!(game.player(A).unwrap().mana_pool.total(), if discard { 4 } else { 2 });
@@ -411,7 +411,7 @@ fn target_departure_after_ward_queues_preserves_payment_then_invalidates_the_spe
             assert_ne!(returned, target);
             assert!(!game.is_tapped(returned));
             let after_ward_pool = game.player(A).unwrap().mana_pool.clone();
-            resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+            resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
             assert!(game.stack_is_empty());
             assert!(!game.is_tapped(returned), "the stale-target spell has no legal tap effect");
             assert_eq!(game.player(A).unwrap().graveyard.len(), 1 + usize::from(discard));

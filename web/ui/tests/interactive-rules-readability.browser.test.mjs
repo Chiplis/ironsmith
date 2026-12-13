@@ -4,12 +4,13 @@ import {createServer} from 'vite';
 import {chromium} from 'playwright';
 import {readFile} from 'node:fs/promises';
 
-test('long interactive rules keep a 14px floor and scroll to the last ability',{timeout:90000},async()=>{
+test('borrowed abilities keep a 14px floor and scroll to the last ability in the fallback',{timeout:90000},async()=>{
  const vite=await createServer({server:{host:'127.0.0.1',port:0},logLevel:'silent'});await vite.listen();
  const browser=await chromium.launch();
  try{
   const page=await browser.newPage({viewport:{width:800,height:800}});
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
+  await page.route('**/card-glint/**/magic-presentation.js',route=>route.abort());
   await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/tests/card-glint.html`,{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.changeGlintCard&&window.setGlintRules);
   const printing=JSON.parse(await readFile('public/cards/marvin-murderous-mimic.json','utf8')).scryfall;
@@ -22,7 +23,7 @@ test('long interactive rules keep a 14px floor and scroll to the last ability',{
     '{T}: Add {G}.','{U}: Untap this creature.','{U}: This creature gains flying until end of turn.',
     '{U}: This creature gains shroud until end of turn.','{1}: This creature gets +1/-1 until end of turn.',
     '{1}: This creature gets -1/+1 until end of turn.'];
-   window.changeGlintCard({name:'Marvin, Murderous Mimic',mana_cost:'{2}',type_line:'Legendary Artifact Creature — Toy',power:'2',toughness:'2',oracle_text:lines.join('\n')});
+   window.changeGlintCard({name:'Marvin, Murderous Mimic',has_granted_abilities:true,mana_cost:'{2}',type_line:'Legendary Artifact Creature — Toy',power:'2',toughness:'2',oracle_text:lines.join('\n')});
    window.setGlintArt(printing.image_uris.normal);
    window.marvinRules={lines,actions:new Map(lines.slice(1).map((line,index)=>[index+1,[{id:index+1,mana_payment_available:true}]]))};
    window.setGlintRules(window.marvinRules);
@@ -56,10 +57,60 @@ test('long interactive rules keep a 14px floor and scroll to the last ability',{
   assert.equal(await page.evaluate(()=>window.glintActivated),3);
   await rules.evaluate(node=>{const badge=node.querySelector('[data-loyalty-cost="+1"]');node.scrollTop+=badge.getBoundingClientRect().top-node.getBoundingClientRect().top-8;});
   await negative.hover();await page.keyboard.press('Tab');await positive.focus();
-  assert.equal(await positive.evaluate(node=>getComputedStyle(node).color),'rgb(179, 75, 0)');
+  assert.equal(await positive.evaluate(node=>getComputedStyle(node).color),'rgb(23, 99, 166)');
   assert.equal(await zero.evaluate(node=>getComputedStyle(node).color),'rgb(35, 106, 50)');
   assert.equal(await negative.evaluate(node=>getComputedStyle(node).color),'rgb(181, 44, 40)');
   await page.locator('.card-frame-presentation').screenshot({path:'test-results/marvin-scrollable-loyalty.png'});
   assert.deepEqual(errors,[]);
  }finally{await browser.close();await vite.close();}
+});
+
+test('printed rules and flavor fit while loading and when CardGlint needs HTML controls',{timeout:90000},async()=>{
+  const vite=await createServer({server:{host:'127.0.0.1',port:0,watch:null},logLevel:'silent'});
+  await vite.listen();
+  const browser=await chromium.launch();
+  let release;
+  const gate=new Promise(resolve=>{release=resolve;});
+  try {
+    const page=await browser.newPage();
+    await page.route('**/card-glint/**/magic-presentation.js',async route=>{await gate;await route.continue();});
+    await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/tests/card-glint.html?warm`);
+    await page.evaluate(()=>{
+      const lines=Array.from({length:14},(_,i)=>`{1}, {T}: Draw ${i+1} cards. Discard two cards in your hand.`);
+      window.changeGlintCard({name:'Dense Rules',type_line:'Creature — Faerie Rogue',mana_cost:'{1}{U}{U}',
+        power:'3',toughness:'1',oracle_text:lines.join('\n'),flavor_text:'For tomorrow comes too soon.'});
+      window.setGlintRules({lines,actions:new Map([[13,[{id:'last'}]]])});
+      window.showGlintFrame();
+    });
+    const checkFit=async rules=>{
+      await rules.waitFor({state:'visible'});
+      await page.evaluate(()=>document.fonts.ready);
+      const fits=await rules.evaluate(box=>{
+        const rect=box.getBoundingClientRect();
+        const flavor=box.querySelector('.simple-card-frame__flavor');
+        return box.scrollWidth<=box.clientWidth && box.scrollHeight<=box.clientHeight
+          && box.querySelector('p').getBoundingClientRect().top>=rect.top
+          && flavor?.getBoundingClientRect().bottom<=rect.bottom
+          && parseFloat(getComputedStyle(flavor).fontSize)>3;
+      });
+      assert.ok(fits,'all printed lines and flavor must be visible at once');
+      await page.evaluate(()=>{window.glintActivated=null;});
+      await rules.getByRole('button',{name:/Draw 14 cards/}).click();
+      assert.equal(await page.evaluate(()=>window.glintActivated),'last');
+      assert.equal(await rules.evaluate(box=>box.scrollTop),0);
+    };
+    await checkFit(page.locator('.simple-card-frame__rules'));
+    release();
+    await page.locator('[data-card-glint-frame=ready]').waitFor();
+    await page.locator('.simple-card-frame').waitFor({state:'detached'});
+    const controls=page.locator('.card-glint-scrollable__rules');
+    await checkFit(controls);
+    await page.locator('#root>div').evaluate(node=>new Promise(resolve=>{
+      // Measure after the resized layout has reached the rules fitter.
+      const resize=new ResizeObserver(()=>{resize.disconnect();requestAnimationFrame(()=>resolve());});
+      resize.observe(node);
+      node.style.width='280px';node.style.height='390px';
+    }));
+    await checkFit(controls);
+  } finally {release();await browser.close();await vite.close();}
 });

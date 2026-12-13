@@ -21,14 +21,20 @@ use crate::zone::Zone;
 pub use ironsmith_core::DiscoverEffect;
 
 
+crate::effect_defaults!(DiscoverEffect => DiscoverEffect;
+    TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 /// Effect that resolves a discover action for a player.
-impl EffectExecutor for DiscoverEffect {
+impl crate::effects::EffectStructure for DiscoverEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
         super::runtime_helpers::visit_library_cast_program(visitor, self.player.clone(), LibraryConsultMode::Exile,
             crate::target::ObjectFilter::nonland().with_mana_value(crate::filter::Comparison::LessThanOrEqualExpr(Box::new(self.count.clone()))),
             crate::effects::ConsultTopOfLibraryStopRule::FirstMatch, "__discover_all", "__discover_match", true, LibraryBottomOrder::Random);
     }
+}
 
+impl EffectExecutor for DiscoverEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,

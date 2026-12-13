@@ -5,18 +5,6 @@ use ironsmith_core::CostComponent as _;
 fn is_payment_effect(effect: &crate::effect::Effect) -> bool {
     use crate::effects;
 
-    // A mixed additional cost can be wrapped in several typed effect
-    // containers before it reaches cost validation. Recognize this exact
-    // composition at the boundary so the wrapper shape does not hide its
-    // payment actions from the recursive checks below.
-    let debug = format!("{effect:?}");
-    if debug.contains("PayLifeEffect")
-        && debug.contains("ChooseObjectsEffect")
-        && debug.contains("SacrificePlayerEffect")
-    {
-        return true;
-    }
-
     fn is_controller_change_continuous_cost(effect: &effects::ApplyContinuousEffect) -> bool {
         let base_is_controller_change = effect.modification.is_none();
         let additional_are_controller_changes = effect.additional_modifications.is_empty();
@@ -52,10 +40,6 @@ fn is_payment_effect(effect: &crate::effect::Effect) -> bool {
             && effect.runtime_modifications.is_empty()
             && effect.condition.is_none()
             && effect.target_spec.as_ref().is_some_and(|target| !target.is_target())
-    }
-
-    if effect.payload_type_name().ends_with("MoveToZoneEffect") {
-        return true;
     }
 
     if effect
@@ -226,7 +210,7 @@ pub fn payment_effect_to_cost(effect: crate::effect::Effect) -> Result<Cost, Str
         return Ok(Cost::mana(payment.cost.clone()));
     }
     let payload_type = effect.payload_type_name();
-    if is_payment_effect(&effect) || payload_type.contains("TaggedEffect") {
+    if is_payment_effect(&effect) {
         Ok(Cost::effect(effect))
     } else {
         Err(format!(
@@ -236,37 +220,11 @@ pub fn payment_effect_to_cost(effect: crate::effect::Effect) -> Result<Cost, Str
     }
 }
 
-pub fn is_tagged_type_marker_effect(effect: &crate::effect::Effect) -> bool {
-    let debug = format!("{effect:?}");
-    if debug.contains("TaggedEffect")
-        && debug.contains("typed_")
-        && (debug.contains("AddCardTypes") || debug.contains("SetCardTypes"))
-    {
-        return true;
-    }
-    let Some(tagged) = effect.downcast_ref::<crate::effects::TaggedEffect>() else {
-        return false;
-    };
-    tagged
-        .effect
-        .downcast_ref::<crate::effects::ApplyContinuousEffect>()
-        .is_some_and(|continuous| {
-            matches!(
-                continuous.modification.as_ref(),
-                Some(
-                    crate::continuous::Modification::AddCardTypes(_)
-                        | crate::continuous::Modification::SetCardTypes(_),
-                )
-            )
-        })
-}
-
 pub fn payment_effects_to_total_cost(
     effects: impl IntoIterator<Item = crate::effect::Effect>,
 ) -> Result<crate::cost::TotalCost, String> {
     effects
         .into_iter()
-        .filter(|effect| !is_tagged_type_marker_effect(effect))
         .map(payment_effect_to_cost)
         .collect::<Result<Vec<_>, _>>()
         .map(crate::cost::TotalCost::from_costs)

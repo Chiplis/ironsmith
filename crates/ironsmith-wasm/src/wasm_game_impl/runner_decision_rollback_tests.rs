@@ -10,15 +10,11 @@ use ironsmith::turn_runner::{TurnRunner, TurnState};
 #[derive(Debug, Clone)]
 struct FailedTriggerAnnouncement;
 
-impl ironsmith::effects::EffectExecutor for FailedTriggerAnnouncement {
-    fn execute(
-        &self,
-        _game: &mut GameState,
-        _ctx: &mut ironsmith::effects::EffectContext,
-    ) -> Result<ironsmith::effect::EffectOutcome, ironsmith::effects::ExecutionError> {
-        Ok(ironsmith::effect::EffectOutcome::count(0))
-    }
+ironsmith::effect_defaults!(FailedTriggerAnnouncement => Native;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
 
+impl ironsmith::effects::TargetingCapability for FailedTriggerAnnouncement {
     fn get_modal_spec_with_context(
         &self,
         game: &GameState,
@@ -43,6 +39,16 @@ impl ironsmith::effects::EffectExecutor for FailedTriggerAnnouncement {
             source,
         );
         None
+    }
+}
+
+impl ironsmith::effects::EffectExecutor for FailedTriggerAnnouncement {
+    fn execute(
+        &self,
+        _game: &mut GameState,
+        _ctx: &mut ironsmith::effects::EffectContext,
+    ) -> Result<ironsmith::effect::EffectOutcome, ironsmith::effects::ExecutionError> {
+        Ok(ironsmith::effect::EffectOutcome::count(0))
     }
 }
 

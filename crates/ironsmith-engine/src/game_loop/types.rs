@@ -17,8 +17,6 @@ pub enum GameLoopError {
     InvalidState(String),
     /// A proposed cast or activation was illegal and has been rolled back.
     ActionCancelled(String),
-    /// No players remaining.
-    GameOver,
     /// A mandatory rules-procedure cycle was proven under CR 104.4b.
     MandatoryLoopDraw,
     /// Invalid player response.
@@ -134,7 +132,6 @@ impl std::fmt::Display for GameLoopError {
             GameLoopError::ExecutionFailed(error) => write!(f, "Effect execution failed: {error}"),
             GameLoopError::InvalidState(msg) => write!(f, "Invalid state: {}", msg),
             GameLoopError::ActionCancelled(msg) => write!(f, "Action cancelled: {}", msg),
-            GameLoopError::GameOver => write!(f, "Game over"),
             GameLoopError::MandatoryLoopDraw => write!(f, "mandatory action loop is a draw"),
             GameLoopError::ResponseError(e) => write!(f, "Response error: {}", e),
             GameLoopError::CombatError(e) => write!(f, "Combat error: {}", e),

@@ -19,6 +19,10 @@ impl UmbraArmorEffect {
     }
 }
 
+crate::effect_defaults!(UmbraArmorEffect => UmbraArmorEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for UmbraArmorEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(

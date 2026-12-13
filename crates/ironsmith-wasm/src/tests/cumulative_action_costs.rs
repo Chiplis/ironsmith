@@ -30,7 +30,7 @@ fn psychic_vortex_draw_payment_replays_accepted_choice_without_cancel_or_public_
     assert_eq!(wasm.game.stack.len(), 1);
     let checkpoint = wasm.capture_replay_checkpoint();
     let mut dm = WasmReplayDecisionMaker::new(&[ReplayDecisionAnswer::Boolean(true)]);
-    ironsmith::game_loop::resolve_stack_entry_with(&mut wasm.game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut wasm.game, &mut dm).unwrap().expect_pending();
     let (pending, viewed, audit, pending_game) = dm.finish();
     assert!(matches!(pending, Some(DecisionContext::Boolean(_))));
     assert_eq!(wasm.game.player(alice).unwrap().hand.len(), 0, "native game is rolled back while a replacement choice is pending");
@@ -46,7 +46,7 @@ fn psychic_vortex_draw_payment_replays_accepted_choice_without_cancel_or_public_
     });
     assert!(!wasm.is_cancelable(), "accepted upkeep cannot be undone after learning a drawn card");
     let mut replay = WasmReplayDecisionMaker::new(&[ReplayDecisionAnswer::Boolean(true), ReplayDecisionAnswer::Boolean(false)]);
-    ironsmith::game_loop::resolve_stack_entry_with(&mut wasm.game, &mut replay).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut wasm.game, &mut replay).unwrap().expect_complete();
     assert!(replay.finish().0.is_none());
     assert_eq!(wasm.game.player(alice).unwrap().hand.len(), 1);
     assert_eq!(wasm.game.player(alice).unwrap().library.len(), 2);

@@ -125,7 +125,7 @@ fn settle(game: &mut GameState, dm: &mut Choices) {
     for _ in 0..20 {
         put_triggers_on_stack_with_dm(game, &mut TriggerQueue::new(), dm).unwrap();
         if game.stack.is_empty() { return; }
-        resolve_stack_entry_with(game, dm).unwrap();
+        resolve_stack_entry_with(game, dm).unwrap().expect_complete();
     }
     panic!("resolution did not settle");
 }
@@ -179,7 +179,7 @@ fn native_payment_uses_distinct_mixed_zone_materials_and_returns_under_owner_con
         let excluded = material(&mut game, &row, B, Zone::Graveyard);
         let exiled = pay_craft(&mut game, &row, &definition, source, chosen);
         assert_eq!(game.object(excluded).unwrap().zone, Zone::Graveyard);
-        resolve_stack_entry_with(&mut game, &mut Choices::default()).unwrap(); assert!(game.object(exiled).is_none());
+        resolve_stack_entry_with(&mut game, &mut Choices::default()).unwrap().expect_complete(); assert!(game.object(exiled).is_none());
         let returned = game.find_object_by_stable_id(stable).unwrap();
         assert_eq!(game.object(returned).unwrap().zone, Zone::Battlefield); assert_eq!(game.current_controller(returned), Some(B));
         assert_eq!(game.object(returned).unwrap().name.as_ref(), row["card_faces"][1]["name"].as_str().unwrap());
@@ -249,7 +249,7 @@ fn return_follows_the_paid_public_successor_but_not_prevention_hidden_or_later_m
             assert_eq!(expected, Zone::Graveyard);
             assert_eq!(receipt[0].zone, Zone::Exile); assert_ne!(receipt[0].object_id, retained);
         }
-        resolve_stack_entry_with(&mut game, &mut Choices::default()).unwrap();
+        resolve_stack_entry_with(&mut game, &mut Choices::default()).unwrap().expect_complete();
         let result = game.find_object_by_stable_id(stable).unwrap();
         if mode <= 1 {
             assert_ne!(result, retained); assert_eq!(game.object(result).unwrap().zone, Zone::Battlefield);
@@ -520,7 +520,7 @@ fn receipt_absence_is_incomplete_but_known_empty_and_copied_receipts_keep_their_
         // A native state restore retains absence versus a known completed zero.
         game = paid_state.clone();
         game.stack.last_mut().unwrap().tagged_objects.insert(tag.into(), Vec::new());
-        resolve_stack_entry_with(&mut game, &mut Choices::default()).unwrap();
+        resolve_stack_entry_with(&mut game, &mut Choices::default()).unwrap().expect_complete();
         assert_eq!(game.find_object_by_stable_id(stable), Some(arrival));
         assert_eq!(game.object(arrival).unwrap().zone, Zone::Exile);
 
@@ -533,11 +533,11 @@ fn receipt_absence_is_incomplete_but_known_empty_and_copied_receipts_keep_their_
         assert!(game.stack.iter().all(|entry| entry.tagged_objects[tag] == receipt));
         let copied_state = game.clone();
         for mut restored in [game, copied_state] {
-            resolve_stack_entry_with(&mut restored, &mut Choices::default()).unwrap();
+            resolve_stack_entry_with(&mut restored, &mut Choices::default()).unwrap().expect_complete();
             let returned = restored.find_object_by_stable_id(stable).unwrap();
             assert_ne!(returned, arrival); assert_eq!(restored.object(returned).unwrap().zone, Zone::Battlefield);
             assert_eq!(restored.stack.len(), 1);
-            resolve_stack_entry_with(&mut restored, &mut Choices::default()).unwrap();
+            resolve_stack_entry_with(&mut restored, &mut Choices::default()).unwrap().expect_complete();
             assert_eq!(restored.find_object_by_stable_id(stable), Some(returned));
             assert_eq!(restored.current_power(returned), Some(5)); assert!(restored.stack.is_empty());
         }

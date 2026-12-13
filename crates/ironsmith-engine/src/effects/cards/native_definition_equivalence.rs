@@ -72,7 +72,7 @@ pub(crate) fn definitions_equal(
     };
     Ok(normalize(left.clone())? == normalize(right.clone())?)
 }
-fn effects_equal(left: &[Effect], right: &[Effect]) -> bool {
+pub(crate) fn effects_equal(left: &[Effect], right: &[Effect]) -> bool {
     left.len() == right.len() && left.iter().zip(right).all(|(a, b)| effect_equal(a, b))
 }
 
@@ -102,11 +102,43 @@ pub(crate) fn trusted_native_scalar_effect(effect: &Effect) -> bool {
     false
 }
 
-fn effect_equal(left: &Effect, right: &Effect) -> bool {
+pub(crate) fn scalar_mentions_player(effect: &Effect, player: &crate::PlayerFilter) -> bool {
+    use ironsmith_core::tag::TagKeyWalk;
+    macro_rules! check_registered {
+        ($($ty:path),* $(,)?) => { $(
+            if let Some(payload) = effect.downcast_ref::<$ty>() {
+                return payload.contains_player_reference(player);
+            }
+        )* };
+    }
+    native_effect_types::with_shared_native_effect_types!(check_registered,);
+    false
+}
+
+/// Feed the complete typed scalar, including filters and amounts, into a
+/// trigger fingerprint. Wrappers own their metadata and recurse separately.
+pub(crate) fn hash_scalar(effect: &Effect, state: &mut impl std::hash::Hasher) -> bool {
+    use std::hash::Hash;
+    macro_rules! hash_registered {
+        ($($ty:path),* $(,)?) => { $(
+            if let Some(payload) = effect.downcast_ref::<$ty>() {
+                payload.hash(state);
+                return true;
+            }
+        )* };
+    }
+    with_native_scalar_types!(hash_registered);
+    false
+}
+
+pub(crate) fn effect_equal(left: &Effect, right: &Effect) -> bool {
     // Shared immutable executor identity is a complete proof, unlike a card
     // name, display string, or a reused CardId.
     if std::sync::Arc::ptr_eq(&left.0, &right.0) {
         return true;
+    }
+    if let (Some(a), Some(b)) = (left.serialized_model(), right.serialized_model()) {
+        return a == b;
     }
     if let Some(a) = left.downcast_ref::<CardDefinitionScopeEffect>() {
         let Some(b) = right.downcast_ref::<CardDefinitionScopeEffect>() else {

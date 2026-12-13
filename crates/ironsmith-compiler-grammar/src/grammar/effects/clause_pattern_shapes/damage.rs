@@ -22,6 +22,7 @@ pub struct PreventNextTimeDamageShape<'a> {
     pub portion: ironsmith_core::NextTimeDamagePreventionPortion,
     /// "would deal combat damage".
     pub combat_only: bool,
+    pub this_combat: bool,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DestroyDamageTargetReference {
@@ -686,6 +687,7 @@ fn parse_prevent_next_time_damage_lexed<'a>(
         reflect_damage_to_source_controller,
         portion,
         combat_only,
+        this_combat,
     })
 }
 

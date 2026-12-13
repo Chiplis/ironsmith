@@ -130,7 +130,7 @@ fn resolve_triggers(game: &mut GameState, queue: &mut TriggerQueue) {
     let mut dm = SelectFirstDecisionMaker;
     ironsmith::game_loop::put_triggers_on_stack_with_dm(game, queue, &mut dm).unwrap();
     while !game.stack.is_empty() {
-        ironsmith::game_loop::resolve_stack_entry_with(game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(game, &mut dm).unwrap().expect_complete();
         ironsmith::game_loop::put_triggers_on_stack_with_dm(game, queue, &mut dm).unwrap();
     }
     game.refresh_continuous_state().expect("test continuous state should refresh");

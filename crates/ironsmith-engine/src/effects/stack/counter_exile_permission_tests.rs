@@ -211,6 +211,10 @@ fn adventure_exception_preserves_its_own_stable_permission_not_the_counter_price
 
 #[derive(Debug, Clone)]
 struct MoveArrivalAway(crate::ids::StableId);
+crate::effect_defaults!(MoveArrivalAway => Native;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for MoveArrivalAway {
     fn execute(&self, game: &mut GameState, _: &mut ExecutionContext)
         -> Result<EffectOutcome, ExecutionError> {

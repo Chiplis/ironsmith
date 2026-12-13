@@ -64,7 +64,7 @@ fn resolve_entries(
         .expect("matching trigger should go on the stack");
     while !game.stack_is_empty() {
         crate::game_loop::resolve_stack_entry_with(game, &mut decisions)
-            .expect("matching trigger should resolve");
+            .expect("matching trigger should resolve").expect_complete();
     }
 }
 

@@ -52,21 +52,31 @@ impl GrantAbilitiesAllEffect {
     }
 }
 
-impl EffectExecutor for GrantAbilitiesAllEffect {
-    fn forecast_children(&self) -> crate::effects::ForecastChildren {
-        crate::effects::ForecastChildren::Deferred
-    }
+crate::effect_defaults!(GrantAbilitiesAllEffect => GrantAbilitiesAllEffect;
+    CostCapability, PreparedActionCapability, ManaProductionCapability
+);
 
+impl crate::effects::EffectStructure for GrantAbilitiesAllEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&crate::effect::Effect)) {
         for ability in &self.abilities {
             crate::ability::visit_static_owned_effects(ability, visitor);
         }
     }
+}
 
+impl crate::effects::TargetingCapability for GrantAbilitiesAllEffect {
     fn decision_related_object_specs(&self) -> Vec<ChooseSpec> {
         vec![ChooseSpec::All(self.filter.clone())]
     }
+}
 
+impl crate::effects::EffectForecast for GrantAbilitiesAllEffect {
+    fn forecast_children(&self) -> crate::effects::ForecastChildren {
+        crate::effects::ForecastChildren::Deferred
+    }
+}
+
+impl EffectExecutor for GrantAbilitiesAllEffect {
     fn execute(
         &self,
         game: &mut GameState,

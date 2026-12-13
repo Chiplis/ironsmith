@@ -132,6 +132,10 @@ impl TriggerMatcher for BlocksObjectWithLesserPowerTrigger {
         Some(vec![EventKind::CreatureBlocked])
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         if !self.require_lesser_power {
             return format!(
@@ -194,6 +198,10 @@ impl TriggerMatcher for BecomesBlockedByObjectWithLesserPowerTrigger {
 
     fn subscribed_kinds(&self) -> Option<Vec<EventKind>> {
         Some(vec![EventKind::CreatureBlocked])
+    }
+
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
     }
 
     fn display(&self) -> String {

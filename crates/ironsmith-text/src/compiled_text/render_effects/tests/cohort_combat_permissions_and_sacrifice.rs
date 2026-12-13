@@ -107,7 +107,7 @@ fn cohort_attack_bonus_uses_defending_player_relationship_and_one_group_trigger(
             alice,
             ability.effects.clone(),
         ));
-        crate::game_loop::resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+        crate::game_loop::resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
         for (id, expected) in recipients {
             assert_eq!(
                 game.current_characteristics(id).unwrap().power,
@@ -372,7 +372,7 @@ fn cohort_combat_hand_choice_is_made_by_source_controller_from_damaged_players_h
                 card: chosen,
             },
         )
-        .unwrap();
+        .unwrap().expect_complete();
         assert!(
             game.exile
                 .iter()

@@ -82,6 +82,10 @@ impl TriggerMatcher for PlayerDrawsCardTrigger {
 
     fn subscribed_kinds(&self) -> Option<Vec<EventKind>> { Some(vec![EventKind::CardsDrawn]) }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         let you = self.player == PlayerFilter::You;
         let action = if self.per_card && you {

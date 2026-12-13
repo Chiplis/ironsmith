@@ -22,12 +22,12 @@ fn sequential_groups_require_prior_activations_and_track_once_use_across_turns()
         let mut dm = play::Script::default();
         play::activate(&mut game, source, first, &mut dm);
         assert!(!legal(&game, source, first));
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert!(legal(&game, source, second));
         assert!(game.calculated_subtypes(source).contains(&ironsmith::Subtype::Wizard));
         assert!(game.calculated_subtypes(source).contains(&ironsmith::Subtype::Human));
         play::activate(&mut game, source, second, &mut dm);
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.counter_count(source, ironsmith::object::CounterType::PlusOnePlusOne), 2);
         assert!(!legal(&game, source, first)); assert!(!legal(&game, source, second));
         game.next_turn(); game.next_turn(); game.next_turn();

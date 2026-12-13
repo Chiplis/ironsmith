@@ -105,7 +105,7 @@ fn suspend_last_counter_trigger_still_casts_after_a_time_counter_is_added() {
             .unwrap();
         assert_eq!(game.stack.len(), 1);
         game.add_counters(id, CounterType::Time, 1);
-        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         assert_eq!(
             game.stack.len(),
             1,
@@ -134,7 +134,7 @@ fn suspend_last_counter_trigger_can_be_declined_and_requires_same_exiled_object(
         let new_id = game
             .move_object(hand, Zone::Exile, EventCause::from_game_rule())
             .unwrap();
-        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         assert!(game.stack.is_empty());
         assert_eq!(game.object(new_id).unwrap().zone, Zone::Exile);
     }
@@ -202,7 +202,7 @@ fn pending_haunt_count(game: &mut GameState) -> usize {
 fn haunt_spell_triggers_only_during_its_successful_resolution() {
     for compiler in [false, true] {
         let (mut game, _, _) = haunt_setup(compiler);
-        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         assert_eq!(pending_haunt_count(&mut game), 1);
     }
 }
@@ -217,7 +217,7 @@ fn haunt_spell_does_not_trigger_when_countered_by_another_resolving_spell() {
             .build();
         let counter = game.create_object_from_definition(&counter, BOB, Zone::Stack);
         game.push_to_stack(StackEntry::new(counter, BOB));
-        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         assert_eq!(pending_haunt_count(&mut game), 0);
     }
 }
@@ -228,7 +228,7 @@ fn haunt_spell_does_not_trigger_when_all_targets_are_illegal() {
         let (mut game, _, target) = haunt_setup(compiler);
         game.move_object(target, Zone::Exile, EventCause::from_game_rule())
             .unwrap();
-        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         assert_eq!(pending_haunt_count(&mut game), 0);
     }
 }
@@ -240,7 +240,7 @@ fn haunt_spell_does_not_trigger_when_graveyard_move_is_replaced() {
         ironsmith::effects::ExileInsteadOfGraveyardEffect::you()
             .execute(&mut game, &mut ExecutionContext::new_default(spell, A))
             .unwrap();
-        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         assert_eq!(pending_haunt_count(&mut game), 0);
         assert!(
             game.exile
@@ -304,7 +304,7 @@ fn soulshift_requires_a_target_then_allows_declining_at_resolution() {
         let stable = game.object(target.unwrap()).unwrap().stable_id;
         put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut SelectFirstDecisionMaker)
             .unwrap();
-        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         assert_eq!(
             game.object(game.find_object_by_stable_id(stable).unwrap())
                 .unwrap()
@@ -343,7 +343,7 @@ fn soulshift_illegal_target_stops_resolution_before_the_optional_choice() {
         game.move_object(target.unwrap(), Zone::Exile, EventCause::from_game_rule())
             .unwrap();
         let mut dm = CountMay::default();
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(dm.count, 0);
     }
 }
@@ -403,9 +403,9 @@ fn each_printed_casualty_instance_checks_only_its_own_payment() {
             let trigger_count = mask.count_ones() as usize;
             for _ in 0..trigger_count {
                 // Each resolving copy is placed above remaining casualty triggers.
-                resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+                resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
                 assert!(!game.stack.last().unwrap().is_ability);
-                resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+                resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
             }
             assert_eq!(
                 game.stack.len(),

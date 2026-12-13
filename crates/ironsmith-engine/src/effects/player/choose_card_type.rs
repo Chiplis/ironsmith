@@ -8,6 +8,10 @@ use crate::game_state::GameState;
 use crate::types::CardType;
 pub use ironsmith_core::ChooseCardTypeEffect;
 
+crate::effect_defaults!(ChooseCardTypeEffect => ChooseCardTypeEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for ChooseCardTypeEffect {
     fn execute(
         &self,

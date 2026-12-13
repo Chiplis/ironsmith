@@ -82,16 +82,24 @@ fn lock_contextual_owner_controller(
     bound
 }
 
-/// Effect that grants a [`GrantSpec`] to cards matching its filter for a duration.
-impl EffectExecutor for GrantBySpecEffect {
-    fn forecast_children(&self) -> crate::effects::ForecastChildren {
-        crate::effects::ForecastChildren::Deferred
-    }
+crate::effect_defaults!(GrantBySpecEffect => GrantBySpecEffect;
+    TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability
+);
 
+/// Effect that grants a [`GrantSpec`] to cards matching its filter for a duration.
+impl crate::effects::EffectStructure for GrantBySpecEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&crate::effect::Effect)) {
         crate::grant::visit_spec_owned_effects(&self.spec, visitor);
     }
+}
 
+impl crate::effects::EffectForecast for GrantBySpecEffect {
+    fn forecast_children(&self) -> crate::effects::ForecastChildren {
+        crate::effects::ForecastChildren::Deferred
+    }
+}
+
+impl EffectExecutor for GrantBySpecEffect {
     fn execute(
         &self,
         game: &mut GameState,

@@ -30,6 +30,10 @@ impl EpicSpellCopyEffect {
     }
 }
 
+crate::effect_defaults!(EpicSpellCopyEffect => EpicSpellCopyEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for EpicSpellCopyEffect {
     fn execute(
         &self,

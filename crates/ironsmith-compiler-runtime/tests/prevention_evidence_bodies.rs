@@ -107,7 +107,7 @@ fn cast(game: &mut GameState, spell: ObjectId) {
     assert_eq!(game.player(A).unwrap().mana_pool.total(), 0, "printed {{1}}{{G}} was paid");
     // Native recovery must retain the pending spell's controller and full body.
     *game = game.clone();
-    resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap();
+    resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
     assert!(game.stack.is_empty());
     assert_eq!(game.player(A).unwrap().graveyard.len(), 1);
 }

@@ -83,10 +83,10 @@ fn activate(game: &mut GameState, source: ObjectId, target: Option<ObjectId>) {
         );
     }
     assert_eq!(game.stack.len(), 1, "{result:?}");
-    ironsmith::game_loop::resolve_stack_entry_with(game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(game, &mut dm).unwrap().expect_complete();
     // Growth-Chamber Guardian can trigger from the counters just placed.
     // Finish that priority window before the next activation in the scenario.
-    ironsmith::game_loop::run_priority_loop_with(game, &mut queue, &mut dm).unwrap();
+    ironsmith::game_loop::run_priority_loop_with(game, &mut queue, &mut dm).unwrap().expect_complete();
 }
 
 /// Alice controls Biomancer's Familiar and a Growth-Chamber Guardian ({2}{G}:

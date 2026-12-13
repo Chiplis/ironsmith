@@ -323,7 +323,7 @@ fn reach_main(
                     q,
                     &mut ironsmith::decision::AutoPassDecisionMaker,
                 )
-                .map_err(|e| e.to_string())?;
+                .map_err(|e| e.to_string())?.expect_complete();
                 r.priority_done();
             }
             TurnAction::Decision(c) => match c {
@@ -591,7 +591,7 @@ fn combat(
                     q,
                     &mut ironsmith::decision::AutoPassDecisionMaker,
                 )
-                .map_err(|e| e.to_string())?;
+                .map_err(|e| e.to_string())?.expect_complete();
                 r.priority_done();
             }
             TurnAction::Decision(c) => match c {

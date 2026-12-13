@@ -25,14 +25,20 @@ impl crate::effects::CostExecutableEffect for TicketCountersEffect {
     }
 }
 
-impl EffectExecutor for TicketCountersEffect {
-    fn supports_simultaneous_player_action(&self) -> bool {
-        true
-    }
+crate::effect_defaults!(TicketCountersEffect => TicketCountersEffect;
+    EffectStructure, TargetingCapability, ManaProductionCapability, EffectForecast
+);
 
+impl crate::effects::CostCapability for TicketCountersEffect {
     // CR 702.33h: getting a ticket counter can be part of a cost.
     fn as_cost_executable(&self) -> Option<&dyn crate::effects::CostExecutableEffect> {
         Some(self)
+    }
+}
+
+impl crate::effects::PreparedActionCapability for TicketCountersEffect {
+    fn supports_simultaneous_player_action(&self) -> bool {
+        true
     }
 
     fn prepare_simultaneous_player_action(
@@ -42,7 +48,9 @@ impl EffectExecutor for TicketCountersEffect {
     ) -> Result<Box<dyn crate::effects::SimultaneousEffectProposal>, ExecutionError> {
         ticket_counter_instruction(self).prepare_simultaneous_player_action(game, ctx)
     }
+}
 
+impl EffectExecutor for TicketCountersEffect {
     fn supports_replacement_draw_continuation(&self) -> bool {
         true
     }

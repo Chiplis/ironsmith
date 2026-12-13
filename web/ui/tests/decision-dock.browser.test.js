@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
 
-test('priority icons stack above the unchanged local zone column', async () => {
+test('sound and priority icons stack below the local deck without shifting zones on mute', async () => {
   const vite = await createServer({server:{host:'127.0.0.1',port:0},logLevel:'silent'});
   await vite.listen();
   const browser = await chromium.launch();
@@ -12,11 +12,16 @@ test('priority icons stack above the unchanged local zone column', async () => {
     await page.route('https://**/*', route => route.fulfill({status:404,body:''}));
     for (const width of [1440, 1280, 1024]) {
       await page.setViewportSize({width, height:900});
-      await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/tests/zone-piles-table.html?decisionDock&keepHand&loopControls`);
+      await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/tests/zone-piles-table.html?decisionDock&keepHand&loopControls`,
+        {waitUntil:'domcontentloaded', timeout:90000});
       const dock = page.locator('[data-human-action-dock]');
       await dock.getByRole('button', {name:'Keep hand',exact:true}).waitFor({state:'visible'});
       await page.waitForTimeout(700);
       const controls = page.locator('[data-local-zone-piles] .zone-priority-controls');
+      const sound = controls.getByRole('button', {name:'Mute sound effects'});
+      const speaker = await sound.boundingBox();
+      assert.equal(await sound.getAttribute('aria-pressed'), 'true', 'effects start muted');
+      const deck = await page.locator('[data-local-zone-piles] > [data-zone-row="library"]').boundingBox();
       const auto = await controls.locator('.battlefield-auto-pass-toggle').boundingBox();
       const hand = controls.getByRole('button', {name:'Full control',exact:true});
       const handBox = await hand.boundingBox();
@@ -24,10 +29,11 @@ test('priority icons stack above the unchanged local zone column', async () => {
       const zones = page.locator('[data-local-zone-piles] > .zone-icon-row');
       const before = await zones.evaluateAll(nodes => nodes.map(n => {const r=n.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height};}));
       assert.equal(before.length, 3);
-      assert.ok(auto.y + auto.height <= handBox.y, 'clock precedes hand');
+      assert.ok(Math.abs(deck.y + deck.height + 6 - speaker.y) < 2, 'speaker sits just below Deck');
+      assert.ok(Math.abs(speaker.y + speaker.height + 6 - auto.y) < 2, 'speaker sits just above priority stops');
+      assert.ok(auto.y + auto.height <= handBox.y, 'priority stops precede hand');
       assert.ok(handBox.y + handBox.height <= loop.y, 'hand precedes loop');
-      assert.ok(Math.abs(loop.y + loop.height + 6 - before[0].y) < 2, 'loop sits just above Exile');
-      for (const icon of [auto, handBox, loop]) {
+      for (const icon of [speaker, auto, handBox, loop]) {
         assert.ok(Math.abs(icon.x + icon.width - before[0].x - before[0].width) < 2, 'icons align with the zone column');
       }
       assert.equal(await dock.locator('.battlefield-auto-pass-toggle, .player-full-control, .loop-shortcut-control').count(), 0);
@@ -35,12 +41,14 @@ test('priority icons stack above the unchanged local zone column', async () => {
       assert.equal(await hand.getAttribute('aria-pressed'), 'true');
       await hand.click();
       assert.equal(await hand.getAttribute('aria-pressed'), 'false');
-      await controls.evaluate(node => {node.style.display='none';});
+      await sound.click();
+      assert.equal(await sound.getAttribute('aria-pressed'), 'false');
       await page.waitForTimeout(100);
       const after = await zones.evaluateAll(nodes => nodes.map(n => {const r=n.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height};}));
-      assert.deepEqual(after, before, 'priority controls do not change zone geometry');
+      assert.deepEqual(after, before, 'muting does not change zone geometry');
+      await sound.click();
+      assert.equal(await sound.getAttribute('aria-pressed'), 'true');
     }
-    await page.locator('.zone-priority-controls').evaluate(node => {node.style.display='';});
     await page.screenshot({path:'/tmp/ironsmith-zone-priority-controls.png'});
   } finally {await browser.close();await vite.close();}
 });

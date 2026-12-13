@@ -375,6 +375,18 @@ pub(crate) fn drain_pending_entering_attackers(game: &mut GameState, ctx: &mut E
     }
 }
 
+crate::effect_defaults!(EnterAttackingEffect => EnterAttackingEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for EnterAttackingEffect {
+    fn supports_additional_target_role(&self, spec: &ChooseSpec) -> bool { self.target == *spec }
+
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        Some(&self.target)
+    }
+}
+
 impl EffectExecutor for EnterAttackingEffect {
     fn execute(
         &self,
@@ -395,11 +407,5 @@ impl EffectExecutor for EnterAttackingEffect {
         }
 
         Ok(EffectOutcome::resolved())
-    }
-
-    fn supports_additional_target_role(&self, spec: &ChooseSpec) -> bool { self.target == *spec }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.target)
     }
 }

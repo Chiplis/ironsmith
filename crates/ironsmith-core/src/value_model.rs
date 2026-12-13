@@ -91,7 +91,7 @@ impl DistinctCharacteristic {
     clippy::large_enum_variant,
     reason = "attachment conditions preserve typed object filters inline"
 )]
-#[derive(TagKeyWalk)]
+#[derive(TagKeyWalk, Hash)]
 pub enum AttachmentConditionHost {
     /// Count attachments on the ability's source object.
     Source,
@@ -274,11 +274,11 @@ impl PriorEffectAction {
 /// the filter and aggregate are applied.
 /// Exact local color decision used to filter a separate producer's result set.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk, Hash)]
 pub enum ColorChoiceReference { Pending, Effect(EffectId) }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct PriorEffectMetricQuery {
     pub source: EffectMetricSource,
     pub metric: EffectMetric,
@@ -620,7 +620,7 @@ impl ManaSpentCastReferenceSurface {
 /// which left the stack, or a token which no longer exists must still be
 /// counted from its event snapshot rather than from the current zone state.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, TagKeyWalk, Hash)]
 pub enum DeathHistoryControllerSurface {
     /// Oracle placed the controller after the event:
     /// "creatures that died under your control this turn."
@@ -632,7 +632,7 @@ pub enum DeathHistoryControllerSurface {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub enum TurnHistoryCount {
     /// Objects matching the filter which moved from the battlefield to a
     /// graveyard this turn.
@@ -860,7 +860,7 @@ impl TurnHistoryCount {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub enum Value {
     SurfaceHinted {
         value: Box<Value>,
@@ -1506,7 +1506,7 @@ impl From<u32> for Value {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub enum Restriction {
     AdditionalLandPlays(PlayerFilter, u32),
     /// A lasting player rule that removes the cleanup-step hand-size limit.
@@ -1876,7 +1876,7 @@ pub enum Restriction {
 /// [`Restriction::ObjectRule`]. The effect belongs to its source, so the
 /// affected objects keep it even if they lose all abilities.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub enum ObjectRule {
     /// "assigns combat damage equal to its toughness rather than its power"
     /// (CR 510.1a).
@@ -2042,7 +2042,7 @@ pub enum AttackTaxDefenders {
 /// `life_per_attacker` life. A variable amount ({X}) is fixed when the
 /// effect resolves (CR 107.3, 611.2a).
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct AttackTaxRule {
     pub attackers: ObjectFilter,
     pub defenders: AttackTaxDefenders,
@@ -2136,7 +2136,7 @@ impl From<bool> for ManaSpendMode {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct ManaSpendPermission {
     pub player: PlayerFilter,
     pub scope: ManaSpendScope,
@@ -2319,7 +2319,7 @@ impl ManaSpendPermission {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub enum ManaSpendScope {
     AllCosts,
     ActivationCostsOf(ObjectFilter),
@@ -2788,7 +2788,7 @@ impl Restriction {
 /// power 7 or greater" (Cloud, Ex-SOLDIER) or "this creature's power is 5 or
 /// greater" (Cyclonus, the Saboteur). Evaluation ignores it.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, TagKeyWalk, Hash)]
 pub enum SourcePowerThresholdSurface {
     #[default]
     Has,
@@ -2799,7 +2799,7 @@ pub enum SourcePowerThresholdSurface {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, Eq, Default, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, TagKeyWalk, Hash)]
 pub enum SourceCounterThresholdSurface {
     #[default]
     SourceHas,
@@ -2815,7 +2815,7 @@ pub enum SourceCounterThresholdSurface {
 /// Both variants have identical event-history semantics. This only preserves
 /// whether Oracle used "left ... under your control" or "you controlled left".
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, TagKeyWalk, Hash)]
 pub enum PermanentLeftBattlefieldControlSurface {
     #[default]
     LeftUnderYourControl,
@@ -2824,7 +2824,7 @@ pub enum PermanentLeftBattlefieldControlSurface {
 
 /// Player-relative casting conditions under CR 109.5 and 601.2a.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk, Hash)]
 pub struct CastOriginCondition {
     pub zone: Zone,
     pub your_zone: bool,
@@ -2844,7 +2844,7 @@ pub struct CastOriginCondition {
     clippy::large_enum_variant,
     reason = "turn-history conditions preserve typed object filters inline"
 )]
-#[derive(TagKeyWalk)]
+#[derive(TagKeyWalk, Hash)]
 pub enum TurnHistoryCondition {
     ObjectAttackedDuringControllersLastTurn(ObjectFilter),
     SpellsCastLastTurnAtLeast(u32),
@@ -2989,7 +2989,7 @@ pub enum TurnHistoryCondition {
 /// inspect the snapshot even when the moved object still exists in its new
 /// zone.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, TagKeyWalk, Hash)]
 pub enum TaggedObjectMatchMode {
     #[default]
     CurrentOrLastKnown,
@@ -3011,7 +3011,7 @@ impl ConditionConjunction for Condition {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub enum Condition {
     YouControl(ObjectFilter),
     OpponentControls(ObjectFilter),
@@ -3647,7 +3647,7 @@ impl PlayerActionWindow {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk, Hash)]
 pub enum CombatParticipantCondition {
     YouAreDefendingPlayer,
     /// Past tense: the retained declaring player attacked you or a

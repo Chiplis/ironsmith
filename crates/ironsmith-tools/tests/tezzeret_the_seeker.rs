@@ -133,7 +133,7 @@ fn activate(game: &mut GameState, tezzeret: ObjectId, ordinal: usize, dm: &mut C
         );
     }
     assert_eq!(game.stack.len(), 1, "{result:?}");
-    ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap().expect_complete();
 }
 
 #[test]

@@ -14,6 +14,10 @@ impl EndTurnEffect {
     }
 }
 
+crate::effect_defaults!(EndTurnEffect => EndTurnEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for EndTurnEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(

@@ -27,6 +27,7 @@ pub struct MaySpec {
     /// Hidden cards that should be visible while the decision is active.
     pub hidden_card_views: Vec<DecisionHiddenCardView>,
     pub can_accept: bool,
+    pub private_acceptance: bool,
 }
 
 impl MaySpec {
@@ -37,6 +38,7 @@ impl MaySpec {
             source,
             hidden_card_views: Vec::new(),
             can_accept: true,
+            private_acceptance: false,
         }
     }
 
@@ -85,6 +87,7 @@ impl DecisionSpec for MaySpec {
     ) -> DecisionContext {
         let mut ctx = BooleanContext::new(player, Some(self.source), self.description.clone());
         ctx.can_accept = self.can_accept;
+        ctx.private_acceptance = self.private_acceptance;
         for view in &self.hidden_card_views {
             ctx = ctx.with_hidden_card_view(
                 view.object_ids.clone(),

@@ -135,7 +135,7 @@ fn settle(g: &mut GameState, dm: &mut Choices) {
         if g.stack.is_empty() {
             return;
         }
-        resolve_stack_entry_with(g, dm).unwrap();
+        resolve_stack_entry_with(g, dm).unwrap().expect_complete();
         put_triggers_on_stack_with_dm(g, &mut TriggerQueue::new(), dm).unwrap();
     }
     panic!("unsettled stack")
@@ -249,7 +249,7 @@ fn cumulative_upkeep_emits_one_notice_for_the_whole_payment_then_searches_curren
         }
         let mana = g.player(A).unwrap().mana_pool.total();
         assert_eq!(upkeep(&mut g, &mut dm), 1);
-        resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_complete();
         assert_eq!(g.counter_count(source, ironsmith::CounterType::Age), 1);
         assert_eq!(g.player(A).unwrap().mana_pool.total(), mana - 1);
         let mut q = TriggerQueue::new();

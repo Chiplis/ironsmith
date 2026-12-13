@@ -71,7 +71,7 @@ fn combat_trigger(game: &mut GameState, source: ObjectId) {
     ironsmith::game_loop::queue_combat_damage_triggers(game, &events, &mut queue);
     put_triggers_on_stack_with_dm(game, &mut queue, &mut SelectFirstDecisionMaker).unwrap();
 }
-fn resolve(game: &mut GameState) { resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap(); }
+fn resolve(game: &mut GameState) { resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap().expect_complete(); }
 fn apply(game: &mut GameState, source: ObjectId, effect: Effect) {
     execute_effect(game, &effect, &mut EffectContext::new(source, A, &mut SelectFirstDecisionMaker)).unwrap();
 }

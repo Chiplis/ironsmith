@@ -60,14 +60,20 @@ pub(crate) fn loyalty_allowance_count(
     count
 }
 
-impl EffectExecutor for GrantLoyaltyActivationAllowanceEffect {
+crate::effect_defaults!(GrantLoyaltyActivationAllowanceEffect => GrantLoyaltyActivationAllowanceEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for GrantLoyaltyActivationAllowanceEffect {
     fn get_target_spec(&self) -> Option<&crate::target::ChooseSpec> {
         match &self.scope {
             LoyaltyActivationScope::Objects(target) => Some(target),
             _ => None,
         }
     }
+}
 
+impl EffectExecutor for GrantLoyaltyActivationAllowanceEffect {
     fn execute(
         &self,
         game: &mut GameState,

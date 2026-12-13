@@ -192,6 +192,10 @@ impl ExchangeValuesEffect {
     }
 }
 
+crate::effect_defaults!(ExchangeValuesEffect => ExchangeValuesEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for ExchangeValuesEffect {
     fn execute(
         &self,

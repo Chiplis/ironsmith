@@ -12,7 +12,6 @@ use crate::events::processing::{
     EventOutcome, PreparedEventOutcome, PreparedZoneProposal, ReplacementEventContext,
     prepare_zone_change_proposal_scoped_with_draws,
 };
-use crate::filter::FilterContext;
 use crate::filter::ObjectFilterExt as _;
 use crate::game_state::GameState;
 use crate::ids::PlayerId;
@@ -252,7 +251,7 @@ fn matching_cost_candidate_count(
     controller: crate::ids::PlayerId,
     destination: Zone,
 ) -> usize {
-    let filter_ctx = FilterContext::new(controller).with_source(source);
+    let filter_ctx = game.filter_context_for(controller, Some(source));
     let Some(zone) = filter.zone else {
         return 0;
     };
@@ -640,18 +639,50 @@ fn move_entry_options(
     options
 }
 
-impl EffectExecutor for MoveToZoneEffect {
-    fn supports_additional_target_role(&self,spec:&ChooseSpec)->bool {self.target==*spec}
+crate::effect_defaults!(MoveToZoneEffect => MoveToZoneEffect;
+    ManaProductionCapability, EffectForecast
+);
 
+impl crate::effects::EffectStructure for MoveToZoneEffect {
     fn visit_resolution_child_effects(&self, _visitor: &mut dyn FnMut(&crate::effect::Effect)) {}
 
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&crate::effect::Effect)) {
         for modification in &self.entry_modifications { modification.visit_owned_effects(visitor); }
     }
+}
+
+impl crate::effects::TargetingCapability for MoveToZoneEffect {
+    fn supports_additional_target_role(&self,spec:&ChooseSpec)->bool {self.target==*spec}
     fn own_preflight_object_specs(&self) -> Vec<ChooseSpec> {
         vec![self.target.clone()]
     }
 
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        if self.target.is_target() {
+            Some(&self.target)
+        } else {
+            None
+        }
+    }
+
+    fn decision_related_object_specs(&self) -> Vec<ChooseSpec> {
+        vec![self.target.clone()]
+    }
+
+    fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
+        if self.target.is_target() {
+            Some(self.target.count())
+        } else {
+            None
+        }
+    }
+
+    fn target_description(&self) -> &'static str {
+        "target to move"
+    }
+}
+
+impl crate::effects::CostCapability for MoveToZoneEffect {
     fn cost_choice_bindings(&self) -> crate::effects::CostChoiceBindings {
         crate::effects::CostChoiceBindings::from_spec(&self.target)
     }
@@ -659,7 +690,9 @@ impl EffectExecutor for MoveToZoneEffect {
     fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
         Some(self)
     }
+}
 
+impl crate::effects::PreparedActionCapability for MoveToZoneEffect {
     fn supports_simultaneous_player_action(&self) -> bool {
         // Moving the source itself ("exile ~") involves no player choices;
         // tagged objects selected by a preceding read-only choice are also
@@ -685,7 +718,9 @@ impl EffectExecutor for MoveToZoneEffect {
             player: ctx.iteration.iterated_player,
         }))
     }
+}
 
+impl EffectExecutor for MoveToZoneEffect {
     fn supports_replacement_draw_continuation(&self) -> bool {
         true
     }
@@ -726,30 +761,6 @@ impl EffectExecutor for MoveToZoneEffect {
                 )
             },
         )
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        if self.target.is_target() {
-            Some(&self.target)
-        } else {
-            None
-        }
-    }
-
-    fn decision_related_object_specs(&self) -> Vec<ChooseSpec> {
-        vec![self.target.clone()]
-    }
-
-    fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
-        if self.target.is_target() {
-            Some(self.target.count())
-        } else {
-            None
-        }
-    }
-
-    fn target_description(&self) -> &'static str {
-        "target to move"
     }
 }
 
@@ -2125,6 +2136,7 @@ impl CostExecutableEffect for MoveToZoneEffect {
 }
 #[cfg(test)]
 mod tests {
+    use crate::effects::TargetingCapability as _;
     use super::*;
     use crate::card::CardBuilder;
     use crate::combat_state::{AttackTarget, AttackerInfo, CombatState};

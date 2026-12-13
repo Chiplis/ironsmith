@@ -65,6 +65,26 @@ fn fallback_second_selected_target(
     })
 }
 
+crate::effect_defaults!(ExchangeControlEffect => ExchangeControlEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for ExchangeControlEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        if self.permanent1.is_target() {
+            Some(&self.permanent1)
+        } else if self.permanent2.is_target() {
+            Some(&self.permanent2)
+        } else {
+            None
+        }
+    }
+
+    fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
+        self.get_target_spec().map(|spec| spec.count())
+    }
+}
+
 impl EffectExecutor for ExchangeControlEffect {
     fn execute(
         &self,
@@ -165,20 +185,6 @@ impl EffectExecutor for ExchangeControlEffect {
         } else {
             Ok(EffectOutcome::target_invalid())
         }
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        if self.permanent1.is_target() {
-            Some(&self.permanent1)
-        } else if self.permanent2.is_target() {
-            Some(&self.permanent2)
-        } else {
-            None
-        }
-    }
-
-    fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
-        self.get_target_spec().map(|spec| spec.count())
     }
 }
 

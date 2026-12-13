@@ -888,12 +888,10 @@ pub fn parse_search_library_sentence_with_grammar_entrypoint_lexed(
                 zones: vec![Zone::Library],
                 search_mode: Some(search_mode),
             }),
-            EffectAst::subject_verb_exile(
-                TargetAst::Tagged(
-                    crate::tag::TagRef::of(searched_tag),
-                    span_from_tokens(tokens),
-                ),
+            EffectAst::subject_verb_exile_with_pile_shuffle(
+                TargetAst::Tagged(crate::tag::TagRef::of(searched_tag), span_from_tokens(tokens)),
                 true,
+                effect_routing.shuffle_face_down_pile,
             ),
         ];
         if shuffle {

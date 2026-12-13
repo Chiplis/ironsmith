@@ -1352,6 +1352,7 @@ pub(super) fn cultivator_colossus_snapshot_tracks_repeat_iteration_state() {
 #[test]
 pub(super) fn pregame_mulligan_prompt_offers_keep_and_mulligan() {
     let mut wasm = setup_pregame_match(MatchFormatInput::Normal);
+    seed_filler_cards(&mut wasm, PlayerId::from_index(0), Zone::Hand, 7);
     start_pregame(&mut wasm, 7, MatchFormatInput::Normal);
 
     let actions = match wasm.pending_decision.as_ref() {

@@ -117,7 +117,7 @@ fn cast_exile_survives_normal_stack_to_battlefield_and_returns_on_resulting_perm
         let source_stable = game.object(spell).unwrap().stable_id;
         let (exiled, stable) = exile(&mut game, spell, roundtrip);
         ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker)
-            .unwrap();
+            .unwrap().expect_complete();
         drain(&mut game);
         let permanent = game.find_object_by_stable_id(source_stable).unwrap();
         assert_eq!(game.object(permanent).unwrap().zone, Zone::Battlefield);

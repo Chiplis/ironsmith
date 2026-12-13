@@ -12,6 +12,14 @@ use crate::target::{ChooseSpec, PlayerFilter};
 pub type PayLifeEffect = ironsmith_core::PayLifeEffect;
 
 pub(crate) fn life_payment_cost_description(amount: &Value) -> Option<String> {
+    life_payment_cost_description_parts(amount).map(|parts| parts.text())
+}
+
+/// A life payment as "Pay" and the life paid.
+pub(crate) fn life_payment_cost_description_parts(
+    amount: &Value,
+) -> Option<crate::effects::CostDescriptionParts> {
+    let pay = |paid: String| crate::effects::CostDescriptionParts::new(crate::effects::CostVerb::Pay, paid);
     fn per_card(amount: &Value) -> Option<u32> {
         match amount.unhinted() {
             Value::CardsInHand(PlayerFilter::You) => Some(1),
@@ -20,14 +28,14 @@ pub(crate) fn life_payment_cost_description(amount: &Value) -> Option<String> {
         }
     }
     match amount.unhinted() {
-        Value::Fixed(amount) => Some(format!("Pay {} life", (*amount).max(0))),
-        Value::X => Some("Pay X life".into()),
+        Value::Fixed(amount) => Some(pay(format!("{} life", (*amount).max(0)))),
+        Value::X => Some(pay("X life".into())),
         // Ward—Pay life equal to this creature's power (Phyrexian
         // Fleshgorger, Raubahn).
         Value::PowerOf(spec) if matches!(spec.unhinted(), ChooseSpec::Source) => {
-            Some("Pay life equal to this creature's power".into())
+            Some(pay("life equal to this creature's power".into()))
         }
-        _ => per_card(amount).map(|amount| format!("Pay {amount} life for each card in your hand")),
+        _ => per_card(amount).map(|amount| pay(format!("{amount} life for each card in your hand"))),
     }
 }
 
@@ -49,55 +57,27 @@ pub(crate) fn check_life_payment_cost_with_context(
     }
 }
 
-impl EffectExecutor for PayLifeEffect {
+crate::effect_defaults!(PayLifeEffect => PayLifeEffect;
+    EffectStructure, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for PayLifeEffect {
     fn scalar_target_resolution_specs(&self) -> Vec<ChooseSpec> {
         self.player.is_target().then(||self.player.clone()).into_iter().collect()
     }
 
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        self.player.is_target().then_some(&self.player)
+    }
+
+    fn target_description(&self) -> &'static str {
+        "player to pay life"
+    }
+}
+
+impl crate::effects::CostCapability for PayLifeEffect {
     fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
         Some(self)
-    }
-
-    #[crate::effects::project_effect_outcome]
-    fn execute_with_outputs(
-        &self,
-        game: &mut GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<crate::effects::CompletedEffectOutputs, ExecutionError> {
-        game.refresh_continuous_state()
-            .map_err(ExecutionError::ContinuousDiscovery)?;
-        let player = resolve_player_from_spec(game, &self.player, ctx)?;
-        let Some(amount) = resolve_payment_amount(game, &self.amount, ctx)? else {
-            return Ok(crate::effects::CompletedEffectOutputs::aggregate_only(EffectOutcome::impossible()));
-        };
-
-        Ok(game
-            .pay_life_with_context_and_outputs(player, amount, ctx)?
-            .unwrap_or_else(|| {
-                crate::effects::CompletedEffectOutputs::aggregate_only(EffectOutcome::impossible())
-            }))
-    }
-
-    fn supports_simultaneous_player_action(&self) -> bool {
-        true
-    }
-
-    fn prepare_simultaneous_player_action(
-        &self,
-        game: &GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<Box<dyn crate::effects::SimultaneousEffectProposal>, ExecutionError> {
-        let checked = game
-            .continuous_query_snapshot()
-            .map_err(ExecutionError::ContinuousDiscovery)?;
-        let player = resolve_player_from_spec(&checked, &self.player, ctx)?;
-        let amount = resolve_payment_amount(&checked, &self.amount, ctx)?;
-        Ok(Box::new(FixedLifePaymentProposal {
-            player,
-            amount: amount.unwrap_or_default(),
-            payable: amount.is_some_and(|amount| checked.can_pay_life(player, amount)),
-            prepared: None,
-        }))
     }
 
     fn pay_life_amount(&self) -> Option<u32> {
@@ -107,14 +87,6 @@ impl EffectExecutor for PayLifeEffect {
             return Some(amount.max(0) as u32);
         }
         None
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        self.player.is_target().then_some(&self.player)
-    }
-
-    fn target_description(&self) -> &'static str {
-        "player to pay life"
     }
 
     fn references_cost_x(&self) -> bool {
@@ -145,6 +117,58 @@ impl EffectExecutor for PayLifeEffect {
         matches!(self.player, ChooseSpec::Player(PlayerFilter::You))
             .then(|| life_payment_cost_description(&self.amount))
             .flatten()
+    }
+
+    fn cost_description_parts(&self) -> Option<crate::effects::CostDescriptionParts> {
+        matches!(self.player, ChooseSpec::Player(PlayerFilter::You))
+            .then(|| life_payment_cost_description_parts(&self.amount))
+            .flatten()
+    }
+}
+
+impl crate::effects::PreparedActionCapability for PayLifeEffect {
+    fn supports_simultaneous_player_action(&self) -> bool {
+        true
+    }
+
+    fn prepare_simultaneous_player_action(
+        &self,
+        game: &GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<Box<dyn crate::effects::SimultaneousEffectProposal>, ExecutionError> {
+        let checked = game
+            .continuous_query_snapshot()
+            .map_err(ExecutionError::ContinuousDiscovery)?;
+        let player = resolve_player_from_spec(&checked, &self.player, ctx)?;
+        let amount = resolve_payment_amount(&checked, &self.amount, ctx)?;
+        Ok(Box::new(FixedLifePaymentProposal {
+            player,
+            amount: amount.unwrap_or_default(),
+            payable: amount.is_some_and(|amount| checked.can_pay_life(player, amount)),
+            prepared: None,
+        }))
+    }
+}
+
+impl EffectExecutor for PayLifeEffect {
+    #[crate::effects::project_effect_outcome]
+    fn execute_with_outputs(
+        &self,
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<crate::effects::CompletedEffectOutputs, ExecutionError> {
+        game.refresh_continuous_state()
+            .map_err(ExecutionError::ContinuousDiscovery)?;
+        let player = resolve_player_from_spec(game, &self.player, ctx)?;
+        let Some(amount) = resolve_payment_amount(game, &self.amount, ctx)? else {
+            return Ok(crate::effects::CompletedEffectOutputs::aggregate_only(EffectOutcome::impossible()));
+        };
+
+        Ok(game
+            .pay_life_with_context_and_outputs(player, amount, ctx)?
+            .unwrap_or_else(|| {
+                crate::effects::CompletedEffectOutputs::aggregate_only(EffectOutcome::impossible())
+            }))
     }
 }
 

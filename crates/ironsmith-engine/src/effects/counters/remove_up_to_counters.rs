@@ -57,11 +57,25 @@ impl RemoveUpToCountersEffect {
     }
 }
 
-impl EffectExecutor for RemoveUpToCountersEffect {
+crate::effect_defaults!(RemoveUpToCountersEffect => RemoveUpToCountersEffect;
+    EffectStructure, CostCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for RemoveUpToCountersEffect {
     fn scalar_target_resolution_specs(&self) -> Vec<ChooseSpec> {
         self.target.is_target().then(|| self.target.clone()).into_iter().collect()
     }
 
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        Some(&self.target)
+    }
+
+    fn target_description(&self) -> &'static str {
+        "target to remove counters from"
+    }
+}
+
+impl crate::effects::PreparedActionCapability for RemoveUpToCountersEffect {
     fn supports_simultaneous_player_action(&self) -> bool {
         true
     }
@@ -75,7 +89,9 @@ impl EffectExecutor for RemoveUpToCountersEffect {
             super::remove_counters::CounterRemovalSelector::UpToKind(self.clone()),
         ))
     }
+}
 
+impl EffectExecutor for RemoveUpToCountersEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -85,14 +101,6 @@ impl EffectExecutor for RemoveUpToCountersEffect {
         super::remove_counters::execute_selected_removal_transaction(game, ctx, |game, ctx| {
             execute_up_to_counter_removal(self, game, ctx)
         })
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.target)
-    }
-
-    fn target_description(&self) -> &'static str {
-        "target to remove counters from"
     }
 }
 

@@ -39,12 +39,7 @@ pub(super) fn describe_prevented_source_type_split_follow_up(
         .to_string();
     let noncreature_text = describe_effect_list(&noncreature.if_true);
     let noncreature_text = noncreature_text.trim().trim_end_matches('.');
-    let noncreature_text = noncreature_text
-        .strip_suffix(" to that object's controller")
-        .or_else(|| noncreature_text.strip_suffix(" to its controller"))?;
-    if creature_text.contains(". ") || noncreature_text.contains(". ") {
-        return None;
-    }
+    let noncreature_text = noncreature_text.strip_suffix(" to that object's controller")?;
     Some(format!(
         "If damage from a creature source is prevented this way, {}. If damage from a noncreature source is prevented this way, {}",
         format!("{creature_text} to that creature"),
@@ -341,7 +336,7 @@ pub(super) fn describe_delayed_trailing_if_next_end_step(
 
     let action = describe_effect_clause_list(&conditional.if_true)
         .unwrap_or_else(|| describe_effect_list(&conditional.if_true));
-    if action.is_empty() || action.contains(". ") {
+    if action.is_empty() {
         return None;
     }
 
@@ -350,11 +345,7 @@ pub(super) fn describe_delayed_trailing_if_next_end_step(
             let mut residual = filter.clone();
             residual.mana_value = None;
             if residual == ObjectFilter::default() {
-                let description = filter.description();
-                description
-                    .split_once("with mana value ")
-                    .map(|(_, comparison)| format!("it has mana value {comparison}"))
-                    .unwrap_or_else(|| describe_condition(&conditional.condition))
+                describe_condition(&conditional.condition)
             } else {
                 describe_condition(&conditional.condition)
             }
@@ -517,14 +508,8 @@ pub(super) fn singularize_plural_object_phrase(phrase: &str) -> String {
             if core == "controls" {
                 return word.to_string();
             }
-            let singular = if let Some(stem) = core.strip_suffix("ies") {
-                format!("{stem}y")
-            } else if let Some(stem) = core.strip_suffix('s') {
-                if core.ends_with("ss") {
-                    core.to_string()
-                } else {
-                    stem.to_string()
-                }
+            let singular = if let Some(stem) = core.strip_suffix('s') {
+                stem.to_string()
             } else {
                 core.to_string()
             };
@@ -552,10 +537,7 @@ pub(super) fn describe_dynamic_count_tap(tap: &crate::effects::TapEffect) -> Opt
 
     let description = filter.description();
     let (prefix, object_phrase, control_tail) = if filter.controller == Some(PlayerFilter::Active) {
-        let stripped = description
-            .strip_prefix("the active player's ")
-            .or_else(|| description.strip_prefix("active player's "))
-            .unwrap_or_else(|| strip_leading_article(&description));
+        let stripped = strip_leading_article(&description);
         ("That player taps", stripped, " they control")
     } else {
         ("Tap", strip_leading_article(&description), "")
@@ -682,44 +664,6 @@ fn effect_is_single_draw_instruction(effect: &Effect) -> bool {
     effect_is_single_draw_instruction(inner)
 }
 
-/// An optional one-shot delayed instruction reads verb-first in oracle with
-/// the timing as a trailing modifier: "you may return it to the battlefield
-/// under its owner's control at the beginning of your next upkeep" (Breathkeeper
-/// Seraph), not "you may At the beginning of your next upkeep, return ...".
-fn describe_may_one_shot_delayed_trailing_timing(
-    may: &crate::effects::MayEffect,
-) -> Option<String> {
-    if may
-        .decider
-        .as_ref()
-        .is_some_and(|decider| *decider != PlayerFilter::You)
-    {
-        return None;
-    }
-    let [effect] = may.effects.as_slice() else {
-        return None;
-    };
-    let schedule = effect.downcast_ref::<crate::effects::ScheduleDelayedTriggerEffect>()?;
-    if !schedule.one_shot
-        || !schedule.start_next_turn
-        || schedule.until_end_of_turn
-        || schedule.until_end_of_combat
-    {
-        return None;
-    }
-    let rendered = describe_effect_impl(effect);
-    let (timing, body) = rendered.split_once(", ")?;
-    if !timing.starts_with("At the beginning of ") {
-        return None;
-    }
-    let body = body.trim().trim_end_matches('.').trim_end();
-    // Multi-sentence payloads can't be reordered into a single clause.
-    if body.is_empty() || body.contains(". ") {
-        return None;
-    }
-    Some(format!("You may {body} {}", lowercase_first(timing)))
-}
-
 fn describe_next_turn_upkeep_delayed_instruction(
     schedule: &crate::effects::ScheduleDelayedTriggerEffect,
     delayed_text: &str,
@@ -728,11 +672,7 @@ fn describe_next_turn_upkeep_delayed_instruction(
     if let [effect] = effects
         && effect_is_single_draw_instruction(effect)
     {
-        let draw_text = delayed_text
-            .strip_prefix("you draw ")
-            .or_else(|| delayed_text.strip_prefix("draw "))
-            .map(|remainder| format!("Draw {remainder}"))
-            .unwrap_or_else(|| capitalize_first(delayed_text));
+        let draw_text = capitalize_first(delayed_text);
         return format!("{draw_text} at the beginning of the next turn's upkeep");
     }
     format!("At the beginning of the next turn's upkeep, {delayed_text}")
@@ -1069,9 +1009,7 @@ fn describe_may_single_hand_move_with_entry_grant(
     unmodified_move.enters_tapped = false;
     unmodified_move.enters_attacking = false;
     let base = describe_choose_then_move_to_battlefield(choose, &unmodified_move)?;
-    let base = base
-        .strip_prefix("you ")
-        .or_else(|| base.strip_prefix("You "))?;
+    let base = base.strip_prefix("you ")?;
     let ability = lowercase_first(ability.display().trim().trim_end_matches('.'));
     Some(format!(
         "You may {base}. It enters tapped and attacking and gains {ability} until end of turn"
@@ -1232,7 +1170,6 @@ fn fold_token_copy_pt_types_keyword(clauses: &[String]) -> Option<String> {
     let keyword = granted.strip_prefix("it has ")?;
     if !is_pt(pt)
         || descriptor.is_empty()
-        || descriptor.contains(", ")
         || keyword.is_empty()
         || keyword.contains(' ')
         || keyword.contains('"')
@@ -1995,15 +1932,7 @@ pub(super) fn describe_mana_usage_restriction(
                     .as_ref()
                     .and_then(activation_source_payment_filter)
             {
-                let source_text = describe_mana_usage_ability_source_filter(filter)?;
-                let source_text = source_text
-                    .strip_prefix("a ")
-                    .or_else(|| source_text.strip_prefix("an "))
-                    .unwrap_or(&source_text);
-                let source_text = source_text
-                    .strip_suffix(" source")
-                    .map(|prefix| format!("{prefix} sources"))
-                    .unwrap_or_else(|| source_text.to_string());
+                let source_text = mana_usage_ability_source_reading(filter)?.plural_sources();
                 return Some(format!(
                     "Spend this mana only to activate abilities of {source_text}"
                 ));
@@ -2212,7 +2141,6 @@ fn describe_mana_usage_x_cost_spell_branch(filter: &ObjectFilter, plural: bool) 
     phrase.push_str(if plural { "spells" } else { "spell" });
     if let Some(mana_value) = mana_value {
         let comparison = describe_filter_comparison_clause(&mana_value);
-        let comparison = comparison.strip_prefix("is ").unwrap_or(&comparison);
         phrase.push_str(&format!(" with mana value {comparison}"));
     }
     let (possessive, costs) = if plural {
@@ -2257,9 +2185,6 @@ fn describe_mana_usage_x_cost_spell_filter(filter: &ObjectFilter) -> Option<Stri
         rest.no_x_in_cost = false;
         rest.has_x_in_cost = false;
         let described = describe_mana_usage_spell_filter_target_with_options(&rest, false)?;
-        if described.contains("{X}") {
-            return None;
-        }
         let qualifier = if filter.no_x_in_cost {
             "without"
         } else {
@@ -2288,19 +2213,7 @@ pub(super) fn describe_mana_usage_spell_filter_target_with_options(
                 .map(|arm| {
                     let text =
                         describe_mana_usage_spell_filter_target_with_options(arm, pluralize_origin_spell)?;
-                    let kicked = arm
-                        .ability_markers
-                        .iter()
-                        .any(|marker| marker.eq_ignore_ascii_case("kicked"));
-                    Some(if kicked && !text.contains("kicked") {
-                        match text.as_str() {
-                            "a spell" => "a kicked spell".to_string(),
-                            "spells" => "kicked spells".to_string(),
-                            other => format!("kicked {other}"),
-                        }
-                    } else {
-                        text
-                    })
+                    Some(text)
                 })
                 .collect::<Option<Vec<_>>>()?;
             return Some(match arms.as_slice() {
@@ -2329,7 +2242,7 @@ pub(super) fn describe_mana_usage_spell_filter_target_with_options(
         return Some(special);
     }
 
-    let mut described = describe_cast_limit_spell_filter(filter);
+    let described = describe_cast_limit_spell_filter(filter);
     if described.is_empty() {
         return None;
     }
@@ -2338,16 +2251,6 @@ pub(super) fn describe_mana_usage_spell_filter_target_with_options(
     }
     if described == "spell" {
         return Some("a spell".to_string());
-    }
-    if let Some(singular) = described.strip_suffix(" spells") {
-        described = format!("{singular} spell");
-    }
-    if described.starts_with("a ")
-        || described.starts_with("an ")
-        || described.starts_with("the ")
-        || described.starts_with("your ")
-    {
-        return Some(described);
     }
     let article = if matches!(
         described.chars().next().map(|ch| ch.to_ascii_lowercase()),
@@ -2361,6 +2264,59 @@ pub(super) fn describe_mana_usage_spell_filter_target_with_options(
 }
 
 pub(super) fn describe_mana_usage_ability_source_filter(filter: &ObjectFilter) -> Option<String> {
+    mana_usage_ability_source_reading(filter).map(|reading| reading.singular("source"))
+}
+
+/// The source whose abilities restricted mana may activate.
+pub(super) enum ManaAbilitySourceReading {
+    /// Any source at all.
+    Any,
+    /// "<types> source of the chosen type"; the payload is the whole phrase
+    /// without its article.
+    OfChosenType(String),
+    /// A source named by its characteristics; the payload is the descriptor
+    /// list ahead of the source noun.
+    Described(String),
+}
+
+impl ManaAbilitySourceReading {
+    fn article(described: &str) -> &'static str {
+        if matches!(
+            described.chars().next().map(|ch| ch.to_ascii_lowercase()),
+            Some('a' | 'e' | 'i' | 'o' | 'u')
+        ) {
+            "an"
+        } else {
+            "a"
+        }
+    }
+
+    /// "a creature source", or with another head noun "a colorless permanent".
+    pub(super) fn singular(&self, noun: &str) -> String {
+        match self {
+            Self::Any => format!("a {noun}"),
+            Self::OfChosenType(described) => {
+                format!("{} {described}", Self::article(described))
+            }
+            Self::Described(described) => {
+                format!("{} {described} {noun}", Self::article(described))
+            }
+        }
+    }
+
+    /// "creature sources": the sources as the plural owner of "abilities of".
+    pub(super) fn plural_sources(&self) -> String {
+        match self {
+            Self::Any => "source".to_string(),
+            Self::OfChosenType(described) => described.clone(),
+            Self::Described(described) => format!("{described} sources"),
+        }
+    }
+}
+
+pub(super) fn mana_usage_ability_source_reading(
+    filter: &ObjectFilter,
+) -> Option<ManaAbilitySourceReading> {
     let mut remainder = filter.clone();
     remainder.card_types.clear();
     remainder.subtypes.clear();
@@ -2421,7 +2377,7 @@ pub(super) fn describe_mana_usage_ability_source_filter(filter: &ObjectFilter) -
     );
 
     if descriptors.is_empty() {
-        return Some("a source".to_string());
+        return Some(ManaAbilitySourceReading::Any);
     }
 
     let mut described = if filter.colorless {
@@ -2432,25 +2388,9 @@ pub(super) fn describe_mana_usage_ability_source_filter(filter: &ObjectFilter) -
     // "a creature source of the chosen type" (Secluded Courtyard)
     if filter.chosen_creature_type {
         described.push_str(" source of the chosen type");
-        let article = if matches!(
-            described.chars().next().map(|ch| ch.to_ascii_lowercase()),
-            Some('a' | 'e' | 'i' | 'o' | 'u')
-        ) {
-            "an"
-        } else {
-            "a"
-        };
-        return Some(format!("{article} {described}"));
+        return Some(ManaAbilitySourceReading::OfChosenType(described));
     }
-    let article = if matches!(
-        described.chars().next().map(|ch| ch.to_ascii_lowercase()),
-        Some('a' | 'e' | 'i' | 'o' | 'u')
-    ) {
-        "an"
-    } else {
-        "a"
-    };
-    Some(format!("{article} {described} source"))
+    Some(ManaAbilitySourceReading::Described(described))
 }
 
 pub(super) fn describe_special_mana_usage_spell_filter_target(
@@ -2568,6 +2508,16 @@ pub(super) fn describe_mana_usage_static_ability_bonus(
     }
 }
 
+/// Equip, fortify and reconfigure are sorcery-speed by their own rules (CR
+/// 702.6a, 702.67a, 702.151a): the keyword states that timing, so only a
+/// timing beyond it is printed as a restriction clause.
+fn timing_beyond_keyword_sorcery_speed(timing: &ActivationTiming) -> &ActivationTiming {
+    match timing {
+        ActivationTiming::SorcerySpeed => &ActivationTiming::AnyTime,
+        other => other,
+    }
+}
+
 pub(crate) fn collect_activation_restriction_clauses(
     timing: &ActivationTiming,
     additional_restrictions: &[String],
@@ -2593,9 +2543,6 @@ pub(crate) fn collect_activation_restriction_clauses(
     }
 
     for raw in additional_restrictions {
-        if raw.starts_with("__ironsmith_class_level:") {
-            continue;
-        }
         if raw.starts_with("__ironsmith_level_range:") {
             continue;
         }
@@ -2718,10 +2665,6 @@ pub(crate) fn activation_clause_is_more_specific(candidate: &str, base: &str) ->
     let tail = candidate[base.len()..].trim_start();
     tail.starts_with(',')
         || tail.starts_with("and ")
-        || tail.starts_with("before ")
-        || tail.starts_with("after ")
-        || tail.starts_with("if ")
-        || tail.starts_with("unless ")
 }
 
 pub(crate) fn join_activation_restriction_clauses(clauses: &[String]) -> String {
@@ -3227,23 +3170,16 @@ pub(crate) fn describe_keyword_ability(ability: &Ability) -> Option<String> {
         return Some(format!("Cycling—Pay {} life", words[2]));
     }
     let is_equip_keyword = words.first().is_some_and(|word| {
-        *word == "equip" || word.starts_with("equip—") || word.starts_with("equip-")
+        *word == "equip"
     });
     if is_equip_keyword {
-        let mut rendered = if raw_text.eq_ignore_ascii_case("equip") {
-            "Equip".to_string()
-        } else {
-            raw_text.to_string()
-        };
+        let mut rendered = raw_text.to_string();
         if let AbilityKind::Activated(activated) = &ability.kind {
-            let mut restriction_clauses = collect_activation_restriction_clauses(
+            let restriction_clauses = collect_activation_restriction_clauses(
                 &activated.timing,
                 &activated.additional_restrictions,
                 &activated.activation_restrictions,
             );
-            // Equip implies sorcery-speed by default; only surface extra restrictions.
-            restriction_clauses
-                .retain(|clause| !clause.eq_ignore_ascii_case("Activate only as a sorcery"));
             if !restriction_clauses.is_empty() {
                 rendered.push_str(". ");
                 rendered.push_str(&join_activation_restriction_clauses(&restriction_clauses));
@@ -3294,73 +3230,8 @@ pub(crate) fn describe_keyword_ability(ability: &Ability) -> Option<String> {
     if text == "for mirrodin!" {
         return Some("For Mirrodin!".to_string());
     }
-    if text.starts_with("afterlife ")
-        || text.starts_with("annihilator ")
-        || text.starts_with("fabricate ")
-        || text.starts_with("mobilize ")
-    {
+    if text == "toxic" {
         return Some(raw_text.to_string());
-    }
-    if text == "toxic" || text.starts_with("toxic ") {
-        return Some(raw_text.to_string());
-    }
-    let first_cycling_idx = words
-        .iter()
-        .position(|word| trim_cycling_punctuation(word).ends_with("cycling"));
-    let is_cycling_clause = first_cycling_idx.is_some_and(|idx| {
-        !words[..idx]
-            .iter()
-            .any(|word| matches!(*word, "has" | "have"))
-    });
-    if is_cycling_clause {
-        let mut cycling_rendered = Vec::new();
-        for (idx, word) in words.iter().enumerate() {
-            let keyword = trim_cycling_punctuation(word);
-            if !keyword.ends_with("cycling") {
-                continue;
-            }
-            let next = words
-                .get(idx + 1)
-                .map(|next| trim_cycling_punctuation(next));
-            let has_cost = next.is_none_or(is_cycling_cost_word);
-            if !has_cost {
-                continue;
-            }
-            let mut chars = keyword.chars();
-            let mut base = match chars.next() {
-                Some(first) => format!("{}{}", first.to_ascii_uppercase(), chars.as_str()),
-                None => "Cycling".to_string(),
-            };
-            if keyword == "landcycling"
-                && idx > 0
-                && trim_cycling_punctuation(words[idx - 1]) == "basic"
-            {
-                base = "Basic landcycling".to_string();
-            }
-            let mut cost_tokens = Vec::new();
-            let mut j = idx + 1;
-            while let Some(word) = words.get(j).map(|word| trim_cycling_punctuation(word)) {
-                if is_cycling_cost_word(word) {
-                    cost_tokens.push(word);
-                    j += 1;
-                } else {
-                    break;
-                }
-            }
-            if cost_tokens.is_empty() {
-                cycling_rendered.push(base);
-            } else {
-                let cost = cost_tokens
-                    .iter()
-                    .map(|word| render_cycling_cost_token(word))
-                    .collect::<Vec<_>>()
-                    .join("");
-                cycling_rendered.push(format!("{} {}", base, cost));
-            }
-        }
-        if !cycling_rendered.is_empty() {
-            return Some(cycling_rendered.join(", "));
-        }
     }
     if text == "prowess" {
         return Some("Prowess".to_string());
@@ -3374,15 +3245,6 @@ pub(crate) fn describe_keyword_ability(ability: &Ability) -> Option<String> {
     if text == "undying" {
         return Some("Undying".to_string());
     }
-    if text.starts_with("bushido ") {
-        return Some(raw_text.to_string());
-    }
-    if text.starts_with("frenzy ") {
-        return Some(raw_text.to_string());
-    }
-    if text.starts_with("rampage ") {
-        return Some(raw_text.to_string());
-    }
     if text == "extort" {
         return Some(
             "Extort (Whenever you cast a spell, you may pay {W/B}. If you do, each opponent loses 1 life and you gain that much life.)"
@@ -3392,44 +3254,14 @@ pub(crate) fn describe_keyword_ability(ability: &Ability) -> Option<String> {
     if text == "partner" {
         return Some("Partner".to_string());
     }
-    if text.starts_with("partner-")
-        || text.starts_with("partner\u{2013}")
-        || text.starts_with("partner\u{2014}")
-    {
-        return Some(raw_text.trim_end_matches('.').to_string());
-    }
-    if text.starts_with("partner with ") {
-        return Some(raw_text.to_string());
-    }
     if text == "assist" {
         return Some("Assist".to_string());
-    }
-    if text.starts_with("soulshift ") {
-        return Some(raw_text.to_string());
-    }
-    if text.starts_with("scavenge ") {
-        return Some(raw_text.to_string());
-    }
-    if text.starts_with("outlast ") {
-        return Some(raw_text.to_string());
-    }
-    if text.starts_with("modular ") {
-        return Some(raw_text.to_string());
     }
     if text == "modular—sunburst" || text == "modular-sunburst" {
         return Some("Modular—Sunburst".to_string());
     }
-    if text.starts_with("graft ") {
-        return Some(raw_text.to_string());
-    }
     if text == "sunburst" {
         return Some("Sunburst".to_string());
-    }
-    if text.starts_with("fading ") {
-        return Some(raw_text.to_string());
-    }
-    if text.starts_with("vanishing ") {
-        return Some(raw_text.to_string());
     }
     None
 }
@@ -4050,13 +3882,11 @@ pub(in crate::compiled_text) fn describe_structural_equip_keyword(
             format!("{keyword} {branches}")
         };
 
-        let mut restriction_clauses = collect_activation_restriction_clauses(
-            &activated.timing,
+        let restriction_clauses = collect_activation_restriction_clauses(
+            timing_beyond_keyword_sorcery_speed(&activated.timing),
             &activated.additional_restrictions,
             &activated.activation_restrictions,
         );
-        restriction_clauses
-            .retain(|clause| !clause.eq_ignore_ascii_case("Activate only as a sorcery"));
         if !restriction_clauses.is_empty() {
             rendered.push_str(". ");
             rendered.push_str(&join_activation_restriction_clauses(&restriction_clauses));
@@ -4065,7 +3895,7 @@ pub(in crate::compiled_text) fn describe_structural_equip_keyword(
     }
 
     let cost = describe_cost_list(activated.mana_cost.costs());
-    let mut rendered = if cost.trim().is_empty() || cost.eq_ignore_ascii_case("Free") {
+    let mut rendered = if cost.trim().is_empty() {
         "Equip {0}".to_string()
     } else if let Some(qualifier) = qualifier {
         format!("Equip {qualifier} {cost}")
@@ -4073,12 +3903,11 @@ pub(in crate::compiled_text) fn describe_structural_equip_keyword(
         format!("Equip {cost}")
     };
 
-    let mut restriction_clauses = collect_activation_restriction_clauses(
-        &activated.timing,
+    let restriction_clauses = collect_activation_restriction_clauses(
+        timing_beyond_keyword_sorcery_speed(&activated.timing),
         &activated.additional_restrictions,
         &activated.activation_restrictions,
     );
-    restriction_clauses.retain(|clause| !clause.eq_ignore_ascii_case("Activate only as a sorcery"));
     if !restriction_clauses.is_empty() {
         rendered.push_str(". ");
         rendered.push_str(&join_activation_restriction_clauses(&restriction_clauses));
@@ -4116,12 +3945,11 @@ fn describe_structural_fortify_keyword(
         return None;
     }
     let mut rendered = format!("Fortify {cost}");
-    let mut restriction_clauses = collect_activation_restriction_clauses(
-        &activated.timing,
+    let restriction_clauses = collect_activation_restriction_clauses(
+        timing_beyond_keyword_sorcery_speed(&activated.timing),
         &activated.additional_restrictions,
         &activated.activation_restrictions,
     );
-    restriction_clauses.retain(|clause| !clause.eq_ignore_ascii_case("Activate only as a sorcery"));
     if !restriction_clauses.is_empty() {
         rendered.push_str(". ");
         rendered.push_str(&join_activation_restriction_clauses(&restriction_clauses));
@@ -4181,8 +4009,19 @@ pub(super) fn describe_structural_reconfigure_keyword(
                     format!("pay {described}")
                 } else if has_non_mana_branch {
                     // A later payment shares the "pay" already printed.
-                    match described.strip_prefix("Pay ") {
-                        Some(rest) if pay_named => rest.to_string(),
+                    let paid = branch.as_all().and_then(|costs| {
+                        let parts = describe_cost_parts(costs);
+                        let (first, rest) = parts.split_first()?;
+                        let paid = first.object_of(CostVerb::Pay)?;
+                        Some(
+                            std::iter::once(paid)
+                                .chain(rest.iter().map(CostPart::text))
+                                .collect::<Vec<_>>()
+                                .join(", "),
+                        )
+                    });
+                    match paid {
+                        Some(rest) if pay_named => rest,
                         _ => lowercase_first(&described),
                     }
                 } else {
@@ -4198,7 +4037,7 @@ pub(super) fn describe_structural_reconfigure_keyword(
         });
     }
     let cost = describe_cost_list(activated.mana_cost.as_all()?);
-    if cost.trim().is_empty() || cost.eq_ignore_ascii_case("Free") {
+    if cost.trim().is_empty() {
         Some("Reconfigure {0}".to_string())
     } else {
         Some(format!("Reconfigure {cost}"))
@@ -4364,6 +4203,74 @@ pub(in crate::compiled_text) fn describe_structural_exploit_keyword(
         .then(|| "Exploit".to_string())
 }
 
+/// CR 702.101a: "you may pay {W/B}. If you do, each opponent loses 1 life and
+/// you gain that much life" — an optional hybrid payment whose result gates a
+/// one-life drain of each opponent and a gain of the total lost.
+fn resolution_program_is_extort(effects: &[Effect]) -> bool {
+    let [offer_effect, consequence_effect] = effects else {
+        return false;
+    };
+    let Some(offer) = offer_effect.downcast_ref::<crate::effects::WithIdEffect>() else {
+        return false;
+    };
+    let Some(may) = offer.effect.downcast_ref::<crate::effects::MayEffect>() else {
+        return false;
+    };
+    let [payment] = may.effects.as_slice() else {
+        return false;
+    };
+    let Some(pay) = payment.downcast_ref::<crate::effects::PayManaEffect>() else {
+        return false;
+    };
+    let extort_cost = crate::mana::ManaCost::from_pips(vec![vec![
+        crate::mana::ManaSymbol::White,
+        crate::mana::ManaSymbol::Black,
+    ]]);
+    if !matches!(may.decider, None | Some(PlayerFilter::You))
+        || pay.cost != extort_cost
+        || pay.x_value.is_some()
+        || pay.x_maximum.is_some()
+    {
+        return false;
+    }
+    let Some(consequence) = consequence_effect.downcast_ref::<crate::effects::IfEffect>() else {
+        return false;
+    };
+    if consequence.condition != offer.id
+        || consequence.predicate != EffectPredicate::Happened
+        || !consequence.else_.is_empty()
+    {
+        return false;
+    }
+    let [drain_effect, gain_effect] = consequence.then.as_slice() else {
+        return false;
+    };
+    let Some(drain) = drain_effect.downcast_ref::<crate::effects::WithIdEffect>() else {
+        return false;
+    };
+    let Some(for_players) = drain.effect.downcast_ref::<crate::effects::ForPlayersEffect>()
+    else {
+        return false;
+    };
+    let [lose_effect] = for_players.effects.as_slice() else {
+        return false;
+    };
+    let Some(lose) = lose_effect.downcast_ref::<crate::effects::LoseLifeEffect>() else {
+        return false;
+    };
+    let Some(gain) = gain_effect.downcast_ref::<crate::effects::GainLifeEffect>() else {
+        return false;
+    };
+    for_players.filter == PlayerFilter::Opponent
+        && lose.amount == Value::Fixed(1)
+        && lose.player == ChooseSpec::Player(PlayerFilter::IteratedPlayer)
+        && gain.amount == Value::EffectValue(drain.id)
+        && matches!(
+            gain.player,
+            ChooseSpec::Player(PlayerFilter::You) | ChooseSpec::SourceController
+        )
+}
+
 pub(super) fn describe_structural_extort_keyword(
     triggered: &crate::ability::TriggeredAbility,
 ) -> Option<String> {
@@ -4379,15 +4286,7 @@ pub(super) fn describe_structural_extort_keyword(
     {
         return None;
     }
-    let rendered =
-        super::ast_render::describe_resolution_program(&triggered.effects).to_ascii_lowercase();
-    if rendered.contains("you may pay {w/b}")
-        && rendered.contains("each opponent")
-        && rendered.contains("loses 1 life")
-        && (rendered.contains("you gain x life")
-            || rendered.contains("you gain that much life")
-            || rendered.contains("you gain 1 life"))
-    {
+    if resolution_program_is_extort(triggered.effects.flattened_default_effects()) {
         return Some(
             "Extort (Whenever you cast a spell, you may pay {W/B}. If you do, each opponent loses 1 life and you gain that much life.)"
                 .to_string(),
@@ -4434,7 +4333,7 @@ pub(super) fn cumulative_upkeep_payment_text(payment: &[Effect]) -> Option<Strin
         let text = compile_effect_list(payment);
         let text = text.trim().trim_end_matches('.');
         // A mana-only payment reads as its cost ("Cumulative upkeep {G} or {W}").
-        let text = text.strip_prefix("pay ").or_else(|| text.strip_prefix("Pay "))
+        let text = text.strip_prefix("pay ")
             .filter(|cost| cost.starts_with('{')).unwrap_or(text);
         (!text.is_empty()).then(|| text.to_string())
     })
@@ -4668,11 +4567,6 @@ pub(super) fn cumulative_upkeep_chosen_put_counters_text(payment: &[Effect]) -> 
             break;
         }
     }
-    if let Some(stripped) = object_text.strip_prefix("opponent's ") {
-        object_text = format!("{stripped} an opponent controls");
-    } else if let Some(stripped) = object_text.strip_prefix("your ") {
-        object_text = format!("{stripped} you control");
-    }
     Some(format!("Put {counter_text} on a {object_text}"))
 }
 
@@ -4706,16 +4600,16 @@ pub(super) fn cumulative_upkeep_sacrifice_text(
     if *count <= 0 {
         return None;
     }
-    let mut description = filter.description();
-    if let Some(stripped) = description.strip_suffix(" you control") {
-        description = stripped.to_string();
+    // The payer sacrifices their own permanent; the keyword cost leaves the
+    // controller unsaid ("Cumulative upkeep—Sacrifice a creature").
+    let mut uncontrolled = filter.clone();
+    if uncontrolled.controller == Some(PlayerFilter::You) {
+        uncontrolled.controller = None;
     }
+    let phrase = uncontrolled.describe();
+    let description = phrase.text();
     if *count == 1 {
-        let article = if description.starts_with("a ")
-            || description.starts_with("an ")
-            || description.starts_with("another ")
-            || description.starts_with("target ")
-            || description.starts_with("this ")
+        let article = if phrase.indefinite_article() == Some("a")
         {
             ""
         } else {
@@ -4904,7 +4798,7 @@ pub(super) fn endure_spirit_token_size(
 
     let token = &create.token;
     if !token.card.is_token
-        || token.card.name.trim_end_matches(" Token") != "Spirit"
+        || token.card.name != "Spirit"
         || token.card.color_indicator != Some(crate::color::ColorSet::WHITE)
         || token.card.card_types != [CardType::Creature]
         || token.card.subtypes != [Subtype::Spirit]
@@ -6169,7 +6063,7 @@ pub(super) fn keyword_base_cost_text(
     let parts = describe_cost_component_parts(&included)
         .into_iter()
         .map(|part| part.trim().trim_end_matches(',').to_string())
-        .filter(|part| !part.is_empty() && !part.starts_with("Effect("))
+        .filter(|part| !part.is_empty())
         .collect::<Vec<_>>();
     if parts.is_empty() {
         None
@@ -6515,49 +6409,6 @@ pub(super) fn equip_target_qualifier_text(spec: &ChooseSpec) -> Option<String> {
     }
 }
 
-pub(crate) fn trim_cycling_punctuation(word: &str) -> &str {
-    word.trim_matches(|ch: char| matches!(ch, ',' | '.' | ';'))
-}
-
-pub(super) fn normalize_granted_cycling_surface_text(text: &str) -> String {
-    let mut normalized_words = Vec::new();
-    let mut expecting_cost = false;
-
-    for word in text.split_whitespace() {
-        let trimmed = trim_cycling_punctuation(word);
-        if expecting_cost && is_cycling_cost_word(trimmed) {
-            let rendered_cost = trimmed.to_ascii_uppercase().replace(['{', '}'], "");
-            normalized_words.push(word.replacen(trimmed, &rendered_cost, 1));
-            continue;
-        }
-
-        normalized_words.push(word.to_string());
-        expecting_cost = trimmed.ends_with("cycling");
-    }
-
-    normalized_words.join(" ")
-}
-
-pub(crate) fn render_cycling_cost_token(word: &str) -> String {
-    let upper = word.to_ascii_uppercase();
-    if upper.starts_with('{') && upper.ends_with('}') {
-        upper
-    } else {
-        format!("{{{upper}}}")
-    }
-}
-
-pub(crate) fn is_cycling_cost_word(word: &str) -> bool {
-    !word.is_empty()
-        && word.chars().all(|ch| {
-            ch.is_ascii_digit()
-                || matches!(
-                    ch,
-                    '{' | '}' | '/' | 'w' | 'u' | 'b' | 'r' | 'g' | 'c' | 'x'
-                )
-        })
-}
-
 pub(crate) fn choices_are_simple_targets(choices: &[ChooseSpec]) -> bool {
     fn is_simple_target(choice: &ChooseSpec) -> bool {
         match choice {
@@ -6612,19 +6463,12 @@ pub(crate) enum TriggerFrequencySurface {
 /// residual intervening condition includes "it's your turn" is the per-your-turn
 /// frequency, never "... for the first time each turn, if it's your turn".
 pub(crate) fn fold_first_time_your_turn_frequency(
-    trigger_surface: &mut String,
-    trigger_frequency: Option<TriggerFrequencySurface>,
+    trigger_surface: &mut TriggerSurfaceParts,
     intervening_condition: &mut Option<crate::ConditionExpr>,
 ) {
-    if !matches!(trigger_frequency, Some(TriggerFrequencySurface::FirstTimeThisTurn)) {
+    if trigger_surface.first_time != Some(FirstTimeFrequency::EachTurn) {
         return;
     }
-    let Some(base) = trigger_surface
-        .strip_suffix(" for the first time each turn")
-        .map(str::to_string)
-    else {
-        return;
-    };
     let Some(condition) = intervening_condition.as_ref() else {
         return;
     };
@@ -6638,7 +6482,7 @@ pub(crate) fn fold_first_time_your_turn_frequency(
     }
     conjuncts.retain(|condition| !matches!(condition, crate::ConditionExpr::YourTurn));
     *intervening_condition = fold_condition_exprs(conjuncts);
-    *trigger_surface = format!("{base} for the first time during each of your turns");
+    trigger_surface.first_time = Some(FirstTimeFrequency::EachOfYourTurns);
 }
 
 pub(crate) fn split_trigger_intervening_if(
@@ -6928,12 +6772,16 @@ fn describe_payment_action_predicate(
             if battlefield {
                 filter.zone = None;
             }
-            let mut source = describe_mana_usage_ability_source_filter(&filter)?;
-            if battlefield {
-                source = source
-                    .strip_suffix(" source")
-                    .map(|s| format!("{s} permanent"))?;
-            }
+            let reading = mana_usage_ability_source_reading(&filter)?;
+            let source = if battlefield {
+                // A source on the battlefield is a permanent.
+                if matches!(reading, ManaAbilitySourceReading::OfChosenType(_)) {
+                    return None;
+                }
+                reading.singular("permanent")
+            } else {
+                reading.singular("source")
+            };
             Some(format!("activate an ability of {source}"))
         }
         _ => None,
@@ -7098,13 +6946,14 @@ pub(super) fn describe_you_draw_and_create_coordinated(
         .strip_prefix("you ")
         .map(str::to_string)
         .unwrap_or(draw_text);
-    let create_text = describe_effect(create_effect);
+    // The creation shares the "you" that leads the pair.
+    let mut shared_subject = structural_unwrap_render_wrappers(create_effect)
+        .downcast_ref::<crate::effects::CreateTokenEffect>()?
+        .clone();
+    shared_subject.actor_surface_explicit = false;
+    let create_text = describe_effect(&Effect::new(shared_subject));
     let create_text = create_text.trim().trim_end_matches('.');
-    let create_text = create_text
-        .strip_prefix("you ")
-        .or_else(|| create_text.strip_prefix("You "))
-        .unwrap_or(create_text);
-    (draw_text.starts_with("draw ") && !create_text.contains(". "))
+    draw_text.starts_with("draw ")
         .then(|| format!("You {draw_text} and {}", lowercase_first(create_text)))
 }
 
@@ -7562,7 +7411,7 @@ pub(crate) fn additive_entry_rider_sentence(
 
 /// "an 8/8", "an 11/11", "a 1/1".
 fn pt_article(pt: &str) -> &'static str {
-    if pt.starts_with('8') || pt.starts_with("11/") || pt.starts_with("18/") { "an" } else { "a" }
+    if pt.starts_with('8') { "an" } else { "a" }
 }
 
 fn return_article(noun: &str) -> &'static str {

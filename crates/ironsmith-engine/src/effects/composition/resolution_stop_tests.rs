@@ -1,5 +1,6 @@
 //! Authored source regressions for the complete selected resolution owner.
 //! These scenarios are intentionally unrun during the main/campaign port.
+use crate::effects::PreparedActionCapability as _;
 use crate::effect::{Effect, EffectOutcome, Value};
 use crate::effects::{EffectExecutor, ExecutionContext, ExecutionError, ForPlayersEffect, RepeatEffectsEffect, SequenceEffect};
 use crate::game_state::GameState;
@@ -11,8 +12,15 @@ use crate::zone::Zone;
 // its enclosing resolution. The life mark makes repeated/late actors visible.
 #[derive(Debug, Clone)]
 struct MarkActor { stop: bool }
-impl EffectExecutor for MarkActor {
+crate::effect_defaults!(MarkActor => Native;
+    EffectStructure, TargetingCapability, CostCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::PreparedActionCapability for MarkActor {
     fn is_read_only_simultaneous_player_action(&self) -> bool { true }
+}
+
+impl EffectExecutor for MarkActor {
     fn execute(&self, game: &mut GameState, ctx: &mut ExecutionContext) -> Result<EffectOutcome, ExecutionError> {
         let actor = ctx.iteration.iterated_player.expect("selected participant");
         game.player_mut(actor).unwrap().life += 1;
@@ -174,12 +182,19 @@ fn completion_prefix_stop_keeps_every_original_and_skips_later_prefixes() {
             super::complete_prepared_original(self, game, ctx)
         }
     }
-    impl EffectExecutor for PrefixStop {
+    crate::effect_defaults!(PrefixStop => Native;
+        EffectStructure, TargetingCapability, CostCapability, ManaProductionCapability, EffectForecast
+    );
+
+    impl crate::effects::PreparedActionCapability for PrefixStop {
         fn supports_simultaneous_player_action(&self) -> bool { true }
         fn prepare_simultaneous_player_action(&self, _: &GameState, ctx: &mut ExecutionContext)
             -> Result<Box<dyn crate::effects::SimultaneousEffectProposal>, ExecutionError> {
             Ok(Box::new(Original { actor: ctx.iteration.iterated_player.unwrap_or(ctx.controller), stop: self.stop }))
         }
+    }
+
+    impl EffectExecutor for PrefixStop {
         fn execute(&self, game: &mut GameState, ctx: &mut ExecutionContext) -> Result<EffectOutcome, ExecutionError> {
             let original = self.prepare_simultaneous_player_action(game, ctx)?;
             super::complete_prepared_original(original, game, ctx)

@@ -5504,13 +5504,40 @@ pub fn run_priority_loop_with<D: DecisionMaker>(
     game: &mut GameState,
     trigger_queue: &mut TriggerQueue,
     decision_maker: &mut D,
-) -> Result<GameProgress, GameLoopError> {
+) -> Result<ExecutionProgress<()>, GameLoopError> {
+    let mut capture = DecisionCapture::new(decision_maker);
+    if let Some(prompt) = capture.suspension() {
+        return Ok(ExecutionProgress::Pending(prompt));
+    }
+    // The local priority tracker is discarded on return. A resumed driver
+    // replays from the same world and queue with the accepted answer prefix.
+    let before = (game.clone(), trigger_queue.clone());
+    let progress = run_priority_window(game, trigger_queue, &mut capture);
+    if let Some(prompt) = capture.suspension() {
+        game.restore_execution_checkpoint(before.0, true);
+        *trigger_queue = before.1;
+        if matches!(&progress, Err(GameLoopError::ExecutionFailed(e)) if e.is_incomplete_execution()) {
+            return progress;
+        }
+        return Ok(ExecutionProgress::Pending(prompt));
+    }
+    progress
+}
+
+fn run_priority_window(
+    game: &mut GameState,
+    trigger_queue: &mut TriggerQueue,
+    decision_maker: &mut DecisionCapture<'_>,
+) -> Result<ExecutionProgress<()>, GameLoopError> {
     let mut state = PriorityLoopState::new(game.players_in_game());
 
     loop {
         // Use decision maker for triggered ability target selection
         let progress = advance_priority_with_dm(game, trigger_queue, decision_maker)?;
 
+        if decision_maker.awaiting_choice() {
+            return Ok(ExecutionProgress::Pending(PendingDecision::External));
+        }
         match progress {
             GameProgress::NeedsDecisionCtx(ctx) => {
                 // Handle context-based decisions in a loop
@@ -5541,6 +5568,10 @@ pub fn run_priority_loop_with<D: DecisionMaker>(
                             decision_maker,
                         )
                     };
+
+                    if decision_maker.awaiting_choice() {
+                        return result.map(|_| ExecutionProgress::Pending(PendingDecision::External));
+                    }
 
                     // Notify decision maker about auto-pass
                     if auto_passed && let Some(player) = get_priority_player_from_ctx(&current_ctx)
@@ -5587,9 +5618,10 @@ pub fn run_priority_loop_with<D: DecisionMaker>(
                     };
 
                     match result {
-                        GameProgress::Continue => return Ok(GameProgress::Continue),
+                        GameProgress::Suspended(prompt) => return Ok(ExecutionProgress::Pending(prompt)),
+                        GameProgress::Continue => return Ok(ExecutionProgress::Complete(())),
                         GameProgress::GameOver(result) => {
-                            return Ok(GameProgress::GameOver(result));
+                            return Ok(ExecutionProgress::GameOver(result));
                         }
                         GameProgress::NeedsDecisionCtx(next_ctx) => {
                             current_ctx = next_ctx; // Continue the context loop
@@ -5602,8 +5634,9 @@ pub fn run_priority_loop_with<D: DecisionMaker>(
                     }
                 }
             }
-            GameProgress::Continue => return Ok(GameProgress::Continue),
-            GameProgress::GameOver(result) => return Ok(GameProgress::GameOver(result)),
+            GameProgress::Suspended(prompt) => return Ok(ExecutionProgress::Pending(prompt)),
+            GameProgress::Continue => return Ok(ExecutionProgress::Complete(())),
+            GameProgress::GameOver(result) => return Ok(ExecutionProgress::GameOver(result)),
             GameProgress::StackResolved => {
                 // This shouldn't happen from advance_priority_with_dm, but handle it by continuing
                 continue;
@@ -5620,13 +5653,15 @@ pub fn apply_decision_context_with_dm<D: DecisionMaker>(
     ctx: &crate::decisions::context::DecisionContext,
     decision_maker: &mut D,
 ) -> Result<GameProgress, GameLoopError> {
-    use super::loop_shortcut::{CallSpec, RecordingDm, begin, finish};
-    let scope = begin(game, state.has_pending_action(), CallSpec::Context);
-    let mut recorder = RecordingDm::new(decision_maker, &scope);
-    let result =
-        apply_decision_context_unrecorded(game, trigger_queue, state, ctx, &mut recorder);
-    let awaiting = recorder.awaiting_choice();
-    finish(game, trigger_queue, Some(state), scope, result, awaiting)
+    DecisionCapture::new(decision_maker).step(|decision_maker| {
+        use super::loop_shortcut::{CallSpec, RecordingDm, begin, finish};
+        let scope = begin(game, state.has_pending_action(), CallSpec::Context);
+        let mut recorder = RecordingDm::new(decision_maker, &scope);
+        let result =
+            apply_decision_context_unrecorded(game, trigger_queue, state, ctx, &mut recorder);
+        let awaiting = recorder.awaiting_choice();
+        finish(game, trigger_queue, Some(state), scope, result, awaiting)
+    })
 }
 
 fn apply_decision_context_unrecorded<D: DecisionMaker>(
@@ -5639,9 +5674,9 @@ fn apply_decision_context_unrecorded<D: DecisionMaker>(
     let checkpoint = (game.clone(), trigger_queue.clone(), state.clone());
     let result =
         apply_decision_context_with_dm_inner(game, trigger_queue, state, ctx, decision_maker);
-    if matches!(&result, Err(GameLoopError::ExecutionFailed(error)) if error.is_incomplete_execution())
-    {
-        game.restore_execution_checkpoint(checkpoint.0, false);
+    let incomplete = matches!(&result, Err(GameLoopError::ExecutionFailed(error)) if error.is_incomplete_execution());
+    if incomplete || decision_maker.awaiting_choice() {
+        game.restore_execution_checkpoint(checkpoint.0, !incomplete);
         *trigger_queue = checkpoint.1;
         *state = checkpoint.2;
     }
@@ -6134,7 +6169,11 @@ pub(super) fn apply_priority_action_with_dm(
                     let queued_before_resolution = trigger_queue.entries.len();
                     // Resolve top of stack, passing decision maker for ETB replacements, choices, etc.
                     let resolve_started_at = PerfTimer::start();
-                    resolve_stack_entry_with_dm_and_triggers(game, decision_maker, trigger_queue)?;
+                    match resolve_stack_entry_with_dm_and_triggers(game, decision_maker, trigger_queue)? {
+                        ExecutionProgress::Complete(()) => {}
+                        ExecutionProgress::GameOver(result) => return Ok(GameProgress::GameOver(result)),
+                        ExecutionProgress::Pending(prompt) => return Ok(GameProgress::Suspended(prompt)),
+                    }
                     perf.resolve_stack_entry_ms = resolve_started_at.elapsed_ms();
                     if game.turn_store.end_turn_procedure_pending
                         || game.turn_store.end_combat_phase_procedure_pending

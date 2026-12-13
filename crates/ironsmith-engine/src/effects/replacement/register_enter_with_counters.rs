@@ -10,6 +10,16 @@ use crate::replacement::{ReplacementAction, ReplacementEffect};
 pub type RegisterEnterWithCountersReplacementEffect =
     ironsmith_core::RegisterEnterWithCountersReplacementEffect;
 
+crate::effect_defaults!(RegisterEnterWithCountersReplacementEffect => RegisterEnterWithCountersReplacementEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability
+);
+
+impl crate::effects::EffectForecast for RegisterEnterWithCountersReplacementEffect {
+    fn primary_execution_category(&self) -> EffectExecutionCategory {
+        EffectExecutionCategory::ReplacementRegistration
+    }
+}
+
 impl EffectExecutor for RegisterEnterWithCountersReplacementEffect {
     fn execute(
         &self,
@@ -70,9 +80,6 @@ impl EffectExecutor for RegisterEnterWithCountersReplacementEffect {
             .execute_child(game, ctx)?;
         }
         Ok(EffectOutcome::resolved())
-    }
-    fn primary_execution_category(&self) -> EffectExecutionCategory {
-        EffectExecutionCategory::ReplacementRegistration
     }
 }
 

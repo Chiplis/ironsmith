@@ -30,7 +30,7 @@ fn legal(g:&GameState,p:PlayerId,s:ObjectId,i:usize)->bool{compute_legal_actions
   g.turn.active_player=B;g.turn.priority_player=Some(B);assert!(!legal(&g,B,other,i),"another controller's attain is outside the permission");g.turn.active_player=A;g.turn.priority_player=Some(A);
   let before=g.player(A).unwrap().mana_pool.total();play::activate(&mut g,rider,i,&mut play::Script::default());
   assert_eq!(before-g.player(A).unwrap().mana_pool.total(),2,"Janneke reduces five mana by three; the printed green pip still costs actual green mana");
-  resolve_stack_entry_with(&mut g,&mut play::Script::default()).unwrap();assert_eq!(g.object(rider).unwrap().name,"Orphaned Nuckalavee");
+  resolve_stack_entry_with(&mut g,&mut play::Script::default()).unwrap().expect_complete();assert_eq!(g.object(rider).unwrap().name,"Orphaned Nuckalavee");
   let second=g.create_object_from_definition(&riders[0][route],A,Zone::Battlefield);g.move_object_by_effect(provider,Zone::Graveyard).unwrap();g.refresh_continuous_state().unwrap();assert!(!legal(&g,A,second,i),"permission ends when its real provider leaves");
  }
 }
@@ -42,7 +42,7 @@ fn legal(g:&GameState,p:PlayerId,s:ObjectId,i:usize)->bool{compute_legal_actions
   let indices:Vec<_>=bodies[route].abilities.iter().enumerate().filter_map(|(i,a)|matches!(a.kind,AbilityKind::Activated(_)).then_some(i)).collect();assert_eq!(indices.len(),3);
   assert!(!legal(&g,A,body,indices[0]));g.create_object_from_definition(&permissions[route],A,Zone::Battlefield);g.refresh_continuous_state().unwrap();
   assert!(legal(&g,A,body,indices[0]));assert!(!legal(&g,A,body,indices[1]),"same-source unselected designation keeps its minimum");assert!(!legal(&g,A,body,indices[2]),"waiving a color-count rule never converts green mana into blue");
-  play::activate(&mut g,body,indices[0],&mut play::Script::default());resolve_stack_entry_with(&mut g,&mut play::Script::default()).unwrap();assert_eq!(g.counter_count(body,ironsmith::CounterType::PlusOnePlusOne),1);
+  play::activate(&mut g,body,indices[0],&mut play::Script::default());resolve_stack_entry_with(&mut g,&mut play::Script::default()).unwrap().expect_complete();assert_eq!(g.counter_count(body,ironsmith::CounterType::PlusOnePlusOne),1);
  }
 }
 

@@ -24,6 +24,20 @@ fn flip_winner(outcome: &EffectOutcome) -> Option<crate::ids::PlayerId> {
         .flatten()
 }
 
+crate::effect_defaults!(CoinFlipLifeStakesEffect => CoinFlipLifeStakesEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for CoinFlipLifeStakesEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        self.opponent.is_target().then_some(&self.opponent)
+    }
+
+    fn target_description(&self) -> &'static str {
+        "opponent"
+    }
+}
+
 impl EffectExecutor for CoinFlipLifeStakesEffect {
     fn execute(
         &self,
@@ -86,13 +100,5 @@ impl EffectExecutor for CoinFlipLifeStakesEffect {
             stakes = next_stakes;
         }
         Ok(EffectOutcome::aggregate(outcomes))
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        self.opponent.is_target().then_some(&self.opponent)
-    }
-
-    fn target_description(&self) -> &'static str {
-        "opponent"
     }
 }

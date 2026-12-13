@@ -63,7 +63,7 @@ fn dynamic_repeat_uses_resolution_source_power_and_repeats_the_entire_pool_progr
             ironsmith::effect::Until::EndOfTurn);
         execute_effect(&mut game, &Effect::new(modification), &mut EffectContext::new_default(source, A)).unwrap();
         assert_eq!(game.calculated_power(source), Some(power));
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(dm.views, power as usize, "every iteration must perform a fresh private look");
         assert_eq!(game.player(A).unwrap().hand.len(), power as usize);
         assert_eq!(game.player(A).unwrap().library.len(), 4 - power as usize);

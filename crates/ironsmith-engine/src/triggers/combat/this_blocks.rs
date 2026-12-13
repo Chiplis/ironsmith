@@ -20,6 +20,10 @@ impl TriggerMatcher for ThisBlocksTrigger {
         e.blocker == ctx.source_id && e.is_blocker_block_transition(ctx.game)
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         "Whenever this creature blocks".to_string()
     }

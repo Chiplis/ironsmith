@@ -15,6 +15,7 @@ test('live preparation agrees random outcome before proving its shuffle and queu
   const queued = [], events = [];
   let prepared = false;
   const context = {
+    paymentDisclosure: null,
     cryptoRequirements: [random, provisional], requestRemoteCryptoPreview: false,
     updateLocalActionProgress() {}, recordPeerSyncPerf() {},
     summarizeCryptoRequirementsForPerf: requirements => requirements,

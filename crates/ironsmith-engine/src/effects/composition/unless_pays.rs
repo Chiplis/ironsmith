@@ -649,7 +649,38 @@ impl crate::effects::SimultaneousEffectProposal for DeferredUnlessPayment {
     }
 }
 
-impl EffectExecutor for UnlessPaysEffect {
+crate::effect_defaults!(UnlessPaysEffect => UnlessPaysEffect;
+    CostCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for UnlessPaysEffect {
+    fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
+        for effect in &self.effects {
+            visitor(effect);
+        }
+        crate::ability::visit_total_cost_owned_effects(&self.cost, visitor);
+    }
+}
+
+impl crate::effects::TargetingCapability for UnlessPaysEffect {
+    fn get_target_spec(&self) -> Option<&crate::target::ChooseSpec> {
+        super::target_metadata::first_target_spec(&[&self.effects])
+    }
+
+    fn decision_related_object_specs(&self) -> Vec<crate::target::ChooseSpec> {
+        super::target_metadata::related_object_specs(&[&self.effects])
+    }
+
+    fn target_description(&self) -> &'static str {
+        super::target_metadata::first_target_description(&[&self.effects], "target")
+    }
+
+    fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
+        super::target_metadata::first_target_count(&[&self.effects])
+    }
+}
+
+impl crate::effects::PreparedActionCapability for UnlessPaysEffect {
     fn supports_prepared_action_program(&self) -> bool {
         crate::costs::total_cost_supports_prepared_program(&self.cost)
             && self
@@ -664,13 +695,6 @@ impl EffectExecutor for UnlessPaysEffect {
         _ctx: &mut ExecutionContext,
     ) -> Result<Option<Box<dyn crate::effects::ActionProgramCursor>>, ExecutionError> {
         Ok(Some(UnlessPaysProgram::selected(self, true)))
-    }
-
-    fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
-        for effect in &self.effects {
-            visitor(effect);
-        }
-        crate::ability::visit_total_cost_owned_effects(&self.cost, visitor);
     }
 
     fn supports_simultaneous_player_action(&self) -> bool {
@@ -735,7 +759,9 @@ impl EffectExecutor for UnlessPaysEffect {
         }
         Ok(fallback(cost, ctx.iteration.iterated_player))
     }
+}
 
+impl EffectExecutor for UnlessPaysEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -759,22 +785,6 @@ impl EffectExecutor for UnlessPaysEffect {
                 )
             },
         )
-    }
-
-    fn get_target_spec(&self) -> Option<&crate::target::ChooseSpec> {
-        super::target_metadata::first_target_spec(&[&self.effects])
-    }
-
-    fn decision_related_object_specs(&self) -> Vec<crate::target::ChooseSpec> {
-        super::target_metadata::related_object_specs(&[&self.effects])
-    }
-
-    fn target_description(&self) -> &'static str {
-        super::target_metadata::first_target_description(&[&self.effects], "target")
-    }
-
-    fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
-        super::target_metadata::first_target_count(&[&self.effects])
     }
 }
 
@@ -1123,6 +1133,10 @@ mod tests {
     fn stopped_unless_consequence_retains_actual_prefix_without_duplicate_history() {
         #[derive(Debug, Clone)]
         struct Stop;
+        crate::effect_defaults!(Stop => Native;
+            EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+        );
+
         impl EffectExecutor for Stop {
             fn execute(
                 &self,
@@ -1369,6 +1383,7 @@ mod tests {
 
 #[cfg(test)]
 mod resource_failure_tests {
+    use crate::effects::PreparedActionCapability as _;
     use super::*;
     #[test]
     fn payment_exhaustion_is_never_the_unpaid_consequence_in_either_owner() {

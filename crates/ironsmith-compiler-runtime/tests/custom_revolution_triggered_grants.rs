@@ -16,7 +16,7 @@ fn creature(game:&mut GameState,owner:PlayerId)->ObjectId {
 fn stack(game:&mut GameState)->usize {
  let mut queue=ironsmith::triggers::TriggerQueue::new();ironsmith::game_loop::drain_pending_trigger_events_with_dm(game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();let n=queue.entries.len();ironsmith::game_loop::put_triggers_on_stack(game,&mut queue).unwrap();n
 }
-fn settle(game:&mut GameState) {stack(game);while !game.stack.is_empty(){ironsmith::game_loop::resolve_stack_entry_with(game,&mut SelectFirstDecisionMaker).unwrap();}}
+fn settle(game:&mut GameState) {stack(game);while !game.stack.is_empty(){ironsmith::game_loop::resolve_stack_entry_with(game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();}}
 fn attack(game:&mut GameState,object:ObjectId) {
  game.turn.phase=ironsmith::game_state::Phase::Combat;game.turn.step=Some(ironsmith::game_state::Step::DeclareAttackers);game.turn.active_player=A;
  let mut combat=ironsmith::combat_state::CombatState::default();combat.attackers.push(ironsmith::combat_state::AttackerInfo{creature:object,target:ironsmith::combat_state::AttackTarget::Player(B)});game.combat=Some(combat);
@@ -32,7 +32,7 @@ fn experience_checks_threshold_at_trigger_and_resolution_on_the_recipient() {
  for grant in [false,true] {let text=if grant{format!("Type: Enchantment\nCreatures you control have custom keyword \"growwise\", and \"{EXPERIENCE}\"")}else{format!("Type: Creature\nPower/Toughness: 2/2\n{EXPERIENCE}")};
  for definition in definitions(&text){for (initial,at_resolution,expected_triggers,expected) in [(0,0,1,1),(2,2,1,3),(3,3,0,3),(2,3,1,3)]{
  let mut game=GameState::new(vec!["A".into(),"B".into()],20);let grantor=game.create_object_from_definition(&definition,A,Zone::Battlefield);let recipient=if grant{creature(&mut game,A)}else{grantor};game.object_mut(recipient).unwrap().counters.insert(CounterType::PlusOnePlusOne,initial);
- attack(&mut game,recipient);assert_eq!(stack(&mut game),expected_triggers,"grant={grant}, initial={initial}, at_resolution={at_resolution}");game.object_mut(recipient).unwrap().counters.insert(CounterType::PlusOnePlusOne,at_resolution);while !game.stack.is_empty(){ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();}assert_eq!(game.counter_count(recipient,CounterType::PlusOnePlusOne),expected);if grant{assert_eq!(game.counter_count(grantor,CounterType::PlusOnePlusOne),0);}
+ attack(&mut game,recipient);assert_eq!(stack(&mut game),expected_triggers,"grant={grant}, initial={initial}, at_resolution={at_resolution}");game.object_mut(recipient).unwrap().counters.insert(CounterType::PlusOnePlusOne,at_resolution);while !game.stack.is_empty(){ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();}assert_eq!(game.counter_count(recipient,CounterType::PlusOnePlusOne),expected);if grant{assert_eq!(game.counter_count(grantor,CounterType::PlusOnePlusOne),0);}
  }}}
 }
 #[test]

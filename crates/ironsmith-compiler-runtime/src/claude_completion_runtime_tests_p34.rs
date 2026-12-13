@@ -133,7 +133,7 @@ fn harness_the_storm_targets_same_name_graveyard_card_and_offers_cast() {
         ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
         let triggers = case < 3;
         assert_eq!(game.stack.len(), if triggers { 2 } else { 1 }, "trigger eligibility case {case}");
-        if triggers { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap_or_else(|error| panic!("cast case {case}: {error:?}")); }
+        if triggers { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap_or_else(|error| panic!("cast case {case}: {error:?}")).expect_complete(); }
         let cast = case == 0;
         assert_eq!(game.stack.len(), if cast { 2 } else { 1 }, "optional normal-cost cast case {case}");
         assert_eq!(game.player(alice).unwrap().mana_pool.red, if cast || case == 2 { 0 } else { 1 });
@@ -308,7 +308,7 @@ fn hive_mind_each_other_player_copies_the_cast_spell() {
         for trigger in ironsmith::triggers::check_triggers(&game, &event) { queue.add(trigger); }
         ironsmith::game_loop::put_triggers_on_stack(&mut game, &mut queue).unwrap();
         let mut dm = Retarget { accept, choosers: Vec::new(), target_choices: 0 };
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         dm.choosers.sort();
         assert_eq!(dm.choosers, vec![alice, PlayerId::from_index(2), PlayerId::from_index(3)], "each copier decides for their own copy");
         assert_eq!(dm.target_choices, if accept { 3 } else { 0 });

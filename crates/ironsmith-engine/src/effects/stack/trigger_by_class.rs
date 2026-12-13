@@ -5,9 +5,16 @@ use crate::game_state::GameState;
 use crate::ability::AbilityKind;
 use crate::triggers::{TriggeredAbilityEntry,TriggeredAbilitySourceKind,TriggerEvent};
 pub use ironsmith_core::TriggerAbilitiesByClassEffect;
-impl EffectExecutor for TriggerAbilitiesByClassEffect{
+crate::effect_defaults!(TriggerAbilitiesByClassEffect => TriggerAbilitiesByClassEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for TriggerAbilitiesByClassEffect {
  fn get_target_spec(&self)->Option<&crate::target::ChooseSpec>{self.source_selector.as_ref()}
  fn own_preflight_object_specs(&self)->Vec<crate::target::ChooseSpec>{vec![self.source_selector.clone().unwrap_or_else(||crate::target::ChooseSpec::All(self.sources.clone()))]}
+}
+
+impl EffectExecutor for TriggerAbilitiesByClassEffect {
  fn execute(&self,game:&mut GameState,ctx:&mut ExecutionContext)->Result<EffectOutcome,ExecutionError>{
   crate::effects::composition::execute_transaction(game,ctx,||EffectOutcome::count(0),|game,ctx|{
    if self.minimum>self.maximum {return Err(ExecutionError::InvalidTarget);}
@@ -128,7 +135,7 @@ mod invocation_tests {
   assert!(notification.cause_kind.is_none(),"an explicit invocation is not caused by another ability triggering");
   assert!(queue.entries[0].triggering_event.is_direct_trigger_invocation());
   crate::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut dm).unwrap();
-  crate::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+  crate::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
   assert_eq!(game.player(A).unwrap().life,22);assert_eq!(game.player(B).unwrap().life,20);
  }
  #[test]

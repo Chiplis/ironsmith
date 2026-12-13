@@ -95,7 +95,7 @@ fn reselect(game:&mut GameState,attacker:ObjectId,target:AttackTarget) {
     game.combat.as_mut().unwrap().attackers.iter_mut().find(|info|info.creature==attacker).unwrap().target=target;
 }
 fn admit(game:&mut GameState,queue:&mut TriggerQueue,choices:&mut Choices) {put_triggers_on_stack_with_dm(game,queue,choices).unwrap();}
-fn resolve(game:&mut GameState,choices:&mut Choices) {resolve_stack_entry_with(game,choices).unwrap();}
+fn resolve(game:&mut GameState,choices:&mut Choices) {resolve_stack_entry_with(game,choices).unwrap().expect_complete();}
 fn blocks(game:&mut GameState,declarations:&[BlockerDeclaration])->TriggerQueue {
     game.turn.step=Some(Step::DeclareBlockers);let mut combat=game.combat.clone().unwrap();let mut queue=TriggerQueue::new();
     apply_multiplayer_blocker_declarations(game,&mut combat,&mut queue,declarations).unwrap();game.combat=Some(combat);queue

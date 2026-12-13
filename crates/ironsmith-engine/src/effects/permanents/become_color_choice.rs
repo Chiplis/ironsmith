@@ -23,6 +23,10 @@ fn color_options() -> [(Color, &'static str); 5] {
     ]
 }
 
+crate::effect_defaults!(BecomeColorChoiceEffect => BecomeColorChoiceEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for BecomeColorChoiceEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(

@@ -146,7 +146,7 @@ fn unveil_source_faces_transform_after_full_payment_with_sorcery_and_zone_restri
             Some(3),
             "transform waits for resolution"
         );
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(
             game.object(source).unwrap().name.as_ref(),
             "Venerated Beast"
@@ -162,7 +162,7 @@ fn unveil_source_faces_transform_after_full_payment_with_sorcery_and_zone_restri
             1,
             "named transform completion reaches an independent watcher"
         );
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.player(A).unwrap().life, 25);
 
         assert!(

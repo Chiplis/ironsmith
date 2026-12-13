@@ -405,14 +405,14 @@ pub(super) fn queue_triggers_for_simultaneous_events(
     }
     crate::events::other::bind_die_roll_batch_results(&mut events);
     crate::events::damage::bind_received_damage_amounts(&mut events);
-    let previous_batch_start = game.turn_store.turn_history.begin_simultaneous_batch();
+    let previous_batch_start = game.history_for_publication().begin_simultaneous_batch();
     for event in &events {
         game.record_turn_history_event(event);
     }
 
     if let Err(error) = game.refresh_continuous_state() {
         game.record_token_resource_failure(&crate::effects::ExecutionError::ContinuousDiscovery(error));
-        game.turn_store.turn_history.end_simultaneous_batch(previous_batch_start);
+        game.history_for_publication().end_simultaneous_batch(previous_batch_start);
         return;
     }
     for event in &events {
@@ -420,7 +420,7 @@ pub(super) fn queue_triggers_for_simultaneous_events(
             Ok(choices) => trigger_queue.class_event_choices.extend(choices),
             Err(error) => {
                 game.record_token_resource_failure(&error);
-                game.turn_store.turn_history.end_simultaneous_batch(previous_batch_start);
+                game.history_for_publication().end_simultaneous_batch(previous_batch_start);
                 return;
             }
         }
@@ -433,9 +433,7 @@ pub(super) fn queue_triggers_for_simultaneous_events(
                 // Typed capture/drain adapters own rollback. No entry from this
                 // simultaneous action has reached the caller's queue yet.
                 game.record_token_resource_failure(&error);
-                game.turn_store
-                    .turn_history
-                    .end_simultaneous_batch(previous_batch_start);
+                game.history_for_publication().end_simultaneous_batch(previous_batch_start);
                 return;
             }
         };
@@ -565,9 +563,7 @@ pub(super) fn queue_triggers_for_simultaneous_events(
             damage_groups.entry(key).or_default().push(index);
         }
     }
-    game.turn_store
-        .turn_history
-        .end_simultaneous_batch(previous_batch_start);
+    game.history_for_publication().end_simultaneous_batch(previous_batch_start);
     if game.token_resource_failure().is_none() {
         for mut event in events {
             event.mark_ordinary_triggers_captured();

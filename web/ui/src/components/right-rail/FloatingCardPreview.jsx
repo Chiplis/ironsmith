@@ -398,6 +398,15 @@ function CardPreviewSurface({
   const fieldHoverDwell = useFieldHoverDwell();
   const isFieldObject = useCallback(id => (state?.players || []).some(player =>
     (player.battlefield || []).some(card => String(card.id) === String(id))), [state?.players]);
+  const stackFronts = useMemo(() => {
+    const names = knownFaceDownNames(state, "stack");
+    if (!names.size) return names;
+    for (const entry of getVisibleStackObjects(state)) {
+      const name = names.get(String(entry.inspect_object_id));
+      if (name && !entry.ability_kind) names.set(String(entry.id), name);
+    }
+    return names;
+  }, [state]);
   const directlyRequestedObjectId = (
     !disabled
     && !automaticOnly
@@ -409,7 +418,8 @@ function CardPreviewSurface({
       && document.querySelector(".priority-inline-panel:hover")
       && !document.querySelector("[data-decision-option-object]:hover")
     )
-    && !(cardStackMode && typeof document !== "undefined" && document.querySelector(".stack-card:hover"))
+    && !(cardStackMode && !stackFronts.has(String(hoveredObjectId))
+      && typeof document !== "undefined" && document.querySelector(".stack-card:hover"))
     && hoveredObjectId != null
     // The pointer is still moving over this battlefield card: its preview
     // waits for the pointer to rest (the battlefield shows the countdown).
@@ -440,7 +450,8 @@ function CardPreviewSurface({
   // spell on the stack or a card in another zone even though passive hand
   // hovers remain excluded from this surface.
   const anchoredObjectId = !automaticOnly && !disabled && !dragState
-    && !(cardStackMode && anchoredCardPreview?.placement === "stack")
+    && !(cardStackMode && anchoredCardPreview?.placement === "stack"
+      && !stackFronts.has(String(anchoredCardPreview.objectId)))
     && objectExistsInState(state, anchoredCardPreview?.objectId)
     ? String(anchoredCardPreview.objectId)
     : null;
@@ -450,8 +461,11 @@ function CardPreviewSurface({
   const pinnedPreviewObjectId = !automaticOnly && !disabled
     && !dragState
     && !targetingMode
-    && state?.decision?.kind !== "mana_payment"
-    && !(cardStackMode && !isFieldObject(pinnedObjectId) && getVisibleStackObjects(state).some((entry) => String(entry.id) === String(pinnedObjectId)))
+    && (stackFronts.has(String(pinnedObjectId)) || (
+      state?.decision?.kind !== "mana_payment"
+      && !(cardStackMode && !isFieldObject(pinnedObjectId)
+        && getVisibleStackObjects(state).some((entry) => String(entry.id) === String(pinnedObjectId)))
+    ))
     && objectExistsInState(state, pinnedObjectId)
     ? String(pinnedObjectId)
     : null;
@@ -531,13 +545,19 @@ function CardPreviewSurface({
       && familyIds.has(String(action.object_id))
     ));
   }, [renderedObjectId, state]);
-  // A face-down permanent this viewer can identify shows its front face too.
+  // Show the private front beside the game object’s public characteristics.
   const faceDownIdentity = useMemo(() => {
-    if (renderedObjectId == null || isStackSource(renderedObjectId)) return null;
+    if (renderedObjectId == null) return null;
+    if (lockedStackEntry && renderedObjectId === lockedObjectId) {
+      if (lockedStackEntry.ability_kind) return null;
+      return stackFronts.get(String(lockedStackEntry.inspect_object_id ?? lockedStackEntry.id)) ?? null;
+    }
+    const spell = stackFronts.get(String(renderedObjectId));
+    if (spell) return spell;
     const faceDown = (state?.players || []).some(player => (player?.battlefield || [])
       .some(card => String(card?.id) === String(renderedObjectId) && card?.face_down));
     return faceDown ? knownFaceDownNames(state).get(String(renderedObjectId)) || null : null;
-  }, [renderedObjectId, state, lockedStackEntry, lockedObjectId]);
+  }, [renderedObjectId, state, lockedStackEntry, lockedObjectId, stackFronts]);
   const previewFrames = faceDownIdentity ? 2 : 1;
 
   useEffect(() => {
@@ -776,6 +796,9 @@ function CardPreviewSurface({
             <HoverArtOverlay
               key={renderedObjectId}
               objectId={renderedObjectId}
+              selectedStackEntry={isStackSource(renderedObjectId) ? lockedStackEntry : null}
+              transientPreview={isStackSource(renderedObjectId) && lockedStackEntry === automaticPreview?.entry
+                ? { card: automaticPreview.card } : null}
               displayMode="card-frame"
               sourceImageUrl={renderedImageUrl}
               availableInspectorWidth={size.width}

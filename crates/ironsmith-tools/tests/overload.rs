@@ -132,7 +132,7 @@ fn cast_overload(kick: bool, mana_value: u32) -> (bool, u32) {
     );
     assert_eq!(game.stack[0].optional_costs_paid.was_kicked(), kick);
     let mana_left = game.player(alice).unwrap().mana_pool.total();
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     let zone = game
         .object(game.find_object_by_stable_id(target_stable).unwrap())
         .unwrap()

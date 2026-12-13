@@ -262,7 +262,9 @@ fn run_turn(game: &mut GameState, dm: &mut Script) {
     let mut queue = TriggerQueue::new();
     let result = ironsmith::game_loop::execute_turn_with(game, &mut combat, &mut queue, dm);
     match result {
-        Ok(()) | Err(ironsmith::game_loop::GameLoopError::GameOver) => {}
+        Ok(ironsmith::ExecutionProgress::Complete(())) => {}
+        Ok(ironsmith::ExecutionProgress::GameOver(_)) => return,
+        Ok(ironsmith::ExecutionProgress::Pending(_)) => panic!("native turn suspended"),
         Err(e) => panic!("native turn failed: {e:?}; log={:?}", dm.log.borrow()),
     }
     game.next_turn();

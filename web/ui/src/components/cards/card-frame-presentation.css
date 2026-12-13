@@ -4,12 +4,12 @@
 .simple-card-frame__heading{display:flex;align-items:center;justify-content:space-between;gap:1cqw;flex-shrink:0;min-width:0;font-size:4.3cqw;line-height:1.15}
 .simple-card-frame__heading>strong{min-width:0;overflow-wrap:anywhere}
 .simple-card-frame__heading>span{display:inline-flex;flex-shrink:0;gap:1px}
-.simple-card-frame img[aria-hidden=true]{width:1em;height:1em}
+.simple-card-frame img[aria-hidden=true],.card-frame-rules img[aria-hidden=true]{width:1em;height:1em}
 .simple-card-frame> .simple-card-frame__heading,.simple-card-frame__type{padding:1.2cqw 1.5cqw;border-radius:1cqw;background:var(--card-frame-bar-light);box-shadow:inset 0 0 0 1px #0005}
 .simple-card-frame__art{flex:0 1 40%;min-height:12%;overflow:hidden;background:linear-gradient(135deg,var(--card-frame-edge-light),var(--card-frame-edge));border:1px solid #0008;border-radius:1cqw}
 .simple-card-frame__art img{display:block;width:100%;height:100%;object-fit:cover}
 .simple-card-frame__type{flex-shrink:0;font-size:3.5cqw;line-height:1.15;overflow-wrap:anywhere}
-.simple-card-frame__rules{flex:1;min-height:0;overflow:auto;padding:2cqw;background:var(--card-frame-paper);border-radius:1cqw;font-size:4cqw;line-height:1.2;scrollbar-width:thin}
+.simple-card-frame__rules{flex:1;min-height:0;overflow:hidden;overflow-wrap:anywhere;padding:2cqw;background:var(--card-frame-paper);border-radius:1cqw;font-size:4cqw;line-height:1.2;scrollbar-width:thin}
 .simple-card-frame__rules p{margin:0 0 .45em}
 .simple-card-frame__rules p:last-child{margin-bottom:0}
 .simple-card-frame__rules section+section{margin-top:.6em;padding-top:.5em;border-top:1px solid #0005}
@@ -67,22 +67,89 @@
 .simple-card-frame[data-rules-source] .simple-card-frame__art{background:#142127}
 .simple-card-frame[data-rules-source] .simple-card-frame__rules{background:#1b292f;color:#f1eee3}
 
-.card-glint-surface{position:relative;flex:none;container-type:inline-size;width:min(100cqw,71.765cqh);height:min(100cqh,139.344cqw)}
+/* Keep final hit-target highlights and keyword underlines below moving ink. */
+.card-glint-surface{position:relative;isolation:isolate;flex:none;container-type:inline-size;width:min(100cqw,71.765cqh);height:min(100cqh,139.344cqw)}
 .card-glint-surface>canvas{display:block;width:100%;height:100%}
 
 .card-frame-source-link{position:absolute;z-index:1;bottom:1.5%;left:50%;transform:translateX(-50%);max-width:90%;box-sizing:border-box;padding:0.5cqw 1.5cqw;border-radius:3px;color:#fff;font:2.25cqw/1.35 "CardRenderer MTG Relay",sans-serif;text-decoration:none;text-underline-offset:2px;white-space:nowrap;pointer-events:auto}
 .card-frame-source-link:hover{color:#fff;text-decoration:underline}
 .card-frame-source-link:focus-visible{outline:2px solid #73c8ff;outline-offset:2px}
 
-/* Baked stock frame and its measured windows stay visible during cold loads. */
+/* Use the stock image for its texture. All colors share CardGlint's modern
+   488 x 680 composition so art, labels and controls stay put on upgrade. */
 .simple-card-frame__art{position:relative;isolation:isolate}
-.simple-card-frame[data-frame-mode=baked]{position:relative;display:block;padding:0;border:0;background:#171717}
-.simple-card-frame__stock{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.simple-card-frame[data-frame-mode=baked]>:is(.simple-card-frame__heading,.simple-card-frame__type,.simple-card-frame__art,.simple-card-frame__rules){position:absolute;box-sizing:border-box;margin:0;border:0;border-radius:0;box-shadow:none;background:transparent;min-height:0}
-.simple-card-frame[data-frame-mode=baked]>.simple-card-frame__type{display:flex;align-items:center}
-.simple-card-frame[data-frame-mode=baked]>.simple-card-frame__art{background:var(--card-frame-edge)}
-.simple-card-frame[data-frame-mode=baked]>.simple-card-frame__rules{padding-bottom:6cqw}
-.simple-card-frame[data-frame-mode=baked]>.simple-card-frame__footer{position:absolute;bottom:2%;left:7%;right:7%}
+.simple-card-frame[data-frame-mode=baked]{
+  --pin:var(--card-frame-accent);
+  --panel:color-mix(in srgb,var(--card-frame-bar-light) 70%,#eee);
+  --paper:color-mix(in srgb,var(--card-frame-paper) 56%,#fff);
+  position:relative;display:block;width:100%;height:100%;padding:0;border:0;
+  border-radius:4.15%/2.98%;background:#171410;color:#17140f;
+}
+.simple-card-frame[data-frame-mode=baked][data-card-frame-tone=blue]{--pin:#0969b6;--panel:#c4d5e9;--paper:#dee3f0}
+.simple-card-frame[data-frame-mode=baked][data-card-frame-tone=green]{--pin:#176541;--panel:#c2d7c8}
+.simple-card-frame[data-frame-mode=baked][data-card-frame-tone=red]{--pin:#b13824;--panel:#f0c8b9}
+.simple-card-frame[data-frame-mode=baked][data-card-frame-tone=black]{--pin:#514958;--panel:#c7c2c6}
+.simple-card-frame[data-frame-mode=baked][data-card-frame-tone=gold]{--pin:#bd8731;--panel:#ecd59c}
+.simple-card-frame[data-frame-mode=baked][data-stock=land]{--panel:#ddd1bd;--paper:#eee7db}
+.simple-card-frame[data-frame-mode=baked][data-stock=C]{--panel:#d5e0e5;--paper:#e6ebef}
+.simple-card-frame__stock{
+  position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
+  clip-path:inset(2.9% 3.94% 7.8% round 1.7cqw 1.7cqw 7cqw 7cqw);
+}
+.simple-card-frame[data-frame-mode=baked]>:is(.simple-card-frame__heading,.simple-card-frame__type,.simple-card-frame__art,.simple-card-frame__rules){
+  position:absolute;box-sizing:border-box;margin:0;min-height:0;border:0;border-radius:0;
+  box-shadow:0 0 0 .4cqw #171410,0 0 0 1.06cqw var(--pin);
+}
+.simple-card-frame[data-frame-mode=baked]>:is(.simple-card-frame__heading,.simple-card-frame__type){
+  left:5.67%;width:88.66%;height:5.74%;z-index:1;display:flex;align-items:center;
+  padding:0 1.65cqw 0 2.45cqw;border-radius:1.7cqw/4.1cqw;line-height:1;
+  background:linear-gradient(115deg,#fff3,transparent 36%,#fff2 77%,transparent),var(--panel);
+  box-shadow:inset 0 .24cqw .25cqw #fff9,inset 0 -.55cqw .42cqw #0006,
+    0 0 0 .42cqw #12100d,0 0 0 1cqw var(--pin),0 .36cqw 0 1.12cqw #14110f;
+}
+.simple-card-frame[data-frame-mode=baked] [data-fit-label]{flex:1;min-width:0;white-space:nowrap;transform-origin:left center}
+.simple-card-frame[data-frame-mode=baked]>.simple-card-frame__heading{top:4.65%;font-size:5.53cqw}
+.simple-card-frame[data-frame-mode=baked]>.simple-card-frame__heading>span{
+  font-size:4.8cqw;flex-wrap:nowrap;gap:.38cqw;filter:drop-shadow(-.15cqw .4cqw .06cqw #14110f);
+}
+.simple-card-frame[data-frame-mode=baked]>.simple-card-frame__art{
+  left:7.63%;top:11.35%;width:84.74%;height:44.26%;background:var(--card-frame-edge);
+  box-shadow:0 0 0 .47cqw #14110f,0 0 0 1.22cqw var(--pin),0 0 0 1.47cqw #14110f;
+}
+.simple-card-frame[data-frame-mode=baked]>.simple-card-frame__type{top:56.13%;font-size:4.55cqw;padding-top:.5cqw}
+.simple-card-frame__set{width:6cqw;height:5.4cqw;mask-size:contain;mask-repeat:no-repeat;mask-position:center;background:#161412}
+.simple-card-frame__set[data-rarity=rare]{background:linear-gradient(120deg,#846130,#f9de91,#886739)}
+.simple-card-frame__set[data-rarity=mythic]{background:linear-gradient(120deg,#a84418,#fc9626,#a84418)}
+.simple-card-frame__set[data-rarity=uncommon]{background:linear-gradient(120deg,#465766,#d4e7ec,#495760)}
+.simple-card-frame[data-frame-mode=baked]>.simple-card-frame__rules{
+  left:7.4%;top:62.54%;width:85.2%;height:29.65%;
+  padding:1.3cqw;display:flex;flex-direction:column;justify-content:safe center;
+  background:linear-gradient(130deg,#fff4,transparent 45%,#fff2),var(--paper);
+  box-shadow:inset 0 .3cqw .55cqw #0005,0 0 0 .78cqw var(--pin),0 -.64cqw 0 1.75cqw var(--card-frame-edge);
+  --rules-size:4.95cqw;font-size:var(--rules-size);line-height:1.14;scrollbar-gutter:auto;
+}
+.simple-card-frame[data-frame-mode=baked]>.simple-card-frame__rules[data-has-stats=true]{padding-block:5cqw}
+.simple-card-frame[data-frame-mode=baked]>.simple-card-frame__rules[data-scroll=true][data-density=long]{--rules-size:3.81cqw}
+.simple-card-frame[data-frame-mode=baked]>.simple-card-frame__rules[data-scroll=true][data-density=dense]{--rules-size:3.28cqw}
+/* Ordinary CardGlint starts at 24.5px on a 488px card. Let the measured
+   fit shrink only overflowing text so long paragraphs keep their wraps. */
+.simple-card-frame[data-frame-mode=baked]>.simple-card-frame__rules[data-scroll=false]{--rules-size:5.02cqw;line-height:1}
+.simple-card-frame[data-frame-mode=baked]>.simple-card-frame__rules>*{flex:none}
+.simple-card-frame[data-frame-mode=baked]>.simple-card-frame__rules p{margin:0 0 .45em}
+.simple-card-frame[data-frame-mode=baked]>.simple-card-frame__rules[data-scroll=true] p:not(:last-child){margin-bottom:.24em}
+.simple-card-frame[data-frame-mode=baked]>.simple-card-frame__rules p:last-child{margin-bottom:0}
+.simple-card-frame[data-frame-mode=baked]>.simple-card-frame__footer{
+  position:absolute;top:92.65%;left:0;width:100%;height:7.35%;color:white;align-items:center;
+  padding:0 6.4cqw;pointer-events:none;
+}
+.simple-card-frame__credit{margin-right:auto;max-width:77%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:2.2cqw/1.08 "CardRenderer MTG Relay",sans-serif;letter-spacing:.14cqw;text-transform:uppercase}
+.simple-card-frame__stamp{position:absolute;left:45.5%;top:-6%;width:9%;height:37%;border-radius:50%;background:linear-gradient(110deg,#888,#dee8ce,#a89ca1,#dcddd3);box-shadow:0 0 0 1cqw #171410,0 0 0 1.35cqw var(--pin)}
+.simple-card-frame[data-frame-mode=baked]>.simple-card-frame__footer strong{
+  position:absolute;right:5.65%;bottom:74%;width:16.2%;height:75%;display:grid;place-items:center;
+  padding:0;white-space:nowrap;border-radius:1.2cqw/3.8cqw;color:#17140f;background:var(--card-frame-bar-light);
+  font:700 5.33cqw/1 "Beleren",Georgia,serif;
+  box-shadow:inset 0 .32cqw .35cqw #fffc,inset 0 -.32cqw .36cqw #0007,0 0 0 .28cqw #23201c,-.56cqw .9cqw .6cqw #000b;
+}
 
 /* Build's live card-glint preview: stable rectangular faces over renderer-owned pixels. */
 .card-glint-live{position:relative;width:100%;height:100%;min-height:0;display:grid;place-items:center;container-type:size}
@@ -102,11 +169,9 @@
 }
 .card-glint-surface>canvas.card-glint-surface__live{position:absolute;inset:0;pointer-events:none}
 
-/* Fade only the outgoing stock frame; the finished canvas is already opaque. */
 .card-frame-fallback{position:absolute;inset:0;display:grid;place-items:center;z-index:1}
-.card-frame-fallback[data-leaving=true]{pointer-events:none;animation:card-frame-fallback-out 140ms ease-out forwards}
-@keyframes card-frame-fallback-out{to{opacity:0}}
-@media (prefers-reduced-motion:reduce){.card-frame-fallback[data-leaving=true]{animation:none;visibility:hidden}}
+.simple-card-frame.card-frame-old-paper{position:absolute;inset:0;z-index:1;pointer-events:none}
+.card-frame-text-motion{position:absolute;inset:0;width:100%;height:100%;border-radius:4.15%/2.98%;z-index:1;pointer-events:none}
 /* Ability ink is painted with the same glyph metrics as the rendered card. */
 .ability-text-ink{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
 .mse-card-hit-target{z-index:2}
@@ -123,12 +188,19 @@
 .ability-tap-symbol{display:none}
 .card-frame-rules button:is(:hover,:focus-visible,[data-ability-state=selected]):not([data-ability-state=pending]) .ability-tap-symbol{display:block}
 .card-frame-rules .inspector-oracle-line-action{display:block;width:100%;padding:3px 4px;margin:-3px -4px}
+/* The inspector's highlight extends 6px past plain text. Keep it inside
+   the frame so invisible decoration never registers as text overflow. */
+.card-frame-rules .inspector-ability-section:not(:has(> .inspector-oracle-line-action)){
+  --ability-highlight-inset:0;--ability-highlight-left:0;--ability-highlight-y:0;
+}
 .mse-card-hit-target[data-ability-state=available]:focus-visible{outline-color:#1763a6}
 .mse-card-hit-target[data-ability-state=unavailable]:focus-visible{outline-color:#b52c28}
-/* Interactive rules remain readable regardless of inherited ability count. */
-.simple-card-frame[data-interactive-rules=true] .simple-card-frame__rules{font-size:max(14px,4cqw);line-height:1.25;overflow-y:auto;scrollbar-gutter:stable;overscroll-behavior:contain}
+/* Only cards with granted abilities keep a minimum text size and scroll. */
+.simple-card-frame[data-interactive-rules=true] .simple-card-frame__rules[data-scroll=true]{font-size:max(14px,var(--rules-size,4cqw));overflow-y:auto;overscroll-behavior:contain}
 .simple-card-frame[data-interactive-rules=true] .inspector-ability-section{margin:0 0 .25em;padding-block:0;min-height:0}
 .simple-card-frame[data-interactive-rules=true] .inspector-oracle-line-action{padding-block:2px;margin-block:-2px}
+/* A clickable paragraph gets the same line width as ordinary printed text. */
+.simple-card-frame[data-frame-mode=baked] .simple-card-frame__rules[data-scroll=false] .inspector-oracle-line-action{padding-inline:0;margin-inline:0}
 .card-frame-rules .scrollable-loyalty-ability{display:grid;grid-template-columns:2.35em minmax(0,1fr);align-items:start;gap:.35em;min-height:2em;line-height:1.25}
 .card-frame-rules .scrollable-loyalty-badge{display:block;width:2.35em;height:2em;overflow:visible;flex:none;filter:drop-shadow(0 1px 1px #0006)}
 .card-frame-rules .scrollable-loyalty-ability>span{padding-top:.2em;min-width:0}
@@ -145,7 +217,34 @@
 .simple-card-frame .simple-card-frame__type{font-family:"Beleren",Georgia,serif!important;font-weight:700;letter-spacing:0}
 .card-glint-scrollable{position:absolute;inset:0;pointer-events:none}
 .card-glint-scrollable>canvas{position:absolute;inset:0;width:100%;height:100%}
-.card-glint-scrollable__rules{position:absolute;box-sizing:border-box;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-gutter:stable;overscroll-behavior:contain;pointer-events:auto;padding:2px 4px;font-size:max(12px,3.33cqw);line-height:1.15;color:#17140f}
+.card-glint-scrollable__rules{position:absolute;box-sizing:border-box;overflow:hidden;overflow-wrap:anywhere;overscroll-behavior:contain;pointer-events:auto;padding:2px 4px;font-size:max(12px,3.33cqw);line-height:1.15;color:#17140f}
 .card-glint-scrollable__rules,.card-glint-scrollable__rules :not(svg):not(svg *){font-family:"CardRenderer MTG MPlantin","MPlantin",Georgia,serif!important;font-weight:400;letter-spacing:0}
 .card-glint-scrollable__rules .inspector-ability-section{margin:0 0 .5em;padding:0;min-height:0}
-.card-glint-scrollable__rules{scrollbar-color:#696862 #d9d9de}
+.card-glint-scrollable__rules[data-scroll=false] .inspector-ability-section{margin-bottom:.24em}
+.card-glint-scrollable__rules[data-scroll=false] .inspector-ability-section:last-child{margin-bottom:0}
+.card-glint-scrollable__rules[data-scroll=true]{overflow-y:auto;scrollbar-width:thin;scrollbar-gutter:stable;scrollbar-color:#696862 #d9d9de}
+
+/* Live spell colors while the replacement frame is being painted. */
+.card-glint-pending-colors {
+  position: absolute;
+  left: 7%;
+  bottom: 49%;
+  display: flex;
+  pointer-events: none;
+}
+.card-glint-pending-colors > span {
+  display: grid;
+  place-items: center;
+  width: 9cqw;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  color: #121317;
+  background: #cecac6;
+  box-shadow: 0 0 0 .6cqw #121317;
+  font: bold 6cqw/1 Georgia, serif;
+}
+.card-glint-pending-colors [data-color="W"] { background: #fff6d8; }
+.card-glint-pending-colors [data-color="U"] { background: #83c8ed; }
+.card-glint-pending-colors [data-color="B"] { background: #332b3d; color: white; }
+.card-glint-pending-colors [data-color="R"] { background: #fa8865; }
+.card-glint-pending-colors [data-color="G"] { background: #84cd91; }

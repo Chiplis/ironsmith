@@ -16,12 +16,19 @@ pub(crate) struct GrantExactObjects {
     pub source: GrantSource,
     pub starts_on_turn: Option<u32>,
 }
-impl EffectExecutor for GrantExactObjects {
+crate::effect_defaults!(GrantExactObjects => Native;
+    TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for GrantExactObjects {
     fn library_movement_policy(
         &self,
     ) -> ironsmith_core::effect_capabilities::LibraryMovementPolicy {
         ironsmith_core::effect_capabilities::LibraryMovementPolicy::Deferred
     }
+}
+
+impl EffectExecutor for GrantExactObjects {
     fn execute(
         &self,
         game: &mut GameState,

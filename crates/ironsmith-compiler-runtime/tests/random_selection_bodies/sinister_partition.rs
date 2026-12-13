@@ -49,7 +49,7 @@ fn sinister_declares_three_then_partitions_only_the_surviving_announced_incarnat
                 let exiled = game.move_object_by_effect(*id, Zone::Exile).unwrap();
                 game.move_object_by_effect(exiled, Zone::Graveyard).unwrap();
             }
-            resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             let survivors = 3 - lost;
             let returned = identities.iter().filter(|identity| game.find_object_by_stable_id(**identity)
                 .is_some_and(|id| game.object(id).unwrap().zone == Zone::Battlefield)).count();
@@ -82,7 +82,7 @@ fn sinister_complement_excludes_selected_cards_even_when_their_returns_are_preve
                 ironsmith::events::zones::matchers::WouldEnterBattlefieldMatcher::new(
                     ironsmith::target::ObjectFilter::creature()),
                 ironsmith::replacement::ReplacementAction::Prevent));
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert!(game.battlefield.is_empty());
         assert_eq!(game.player(A).unwrap().library.len(), 1);
         assert_eq!(targets.iter().filter(|id| game.object(**id).is_some_and(|object| object.zone == Zone::Graveyard)).count(), 2);
@@ -113,7 +113,7 @@ fn replacement_added_movement_cannot_make_the_remainder_follow_a_fresh_incarnati
                     ironsmith::events::zones::matchers::WouldEnterBattlefieldMatcher::new(
                         ironsmith::target::ObjectFilter::creature()),
                     ironsmith::replacement::ReplacementAction::Additionally(additions)));
-            resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             assert_eq!(game.battlefield.len(), 2);
             assert!(game.player(A).unwrap().library.is_empty(),
                 "Sinister may move only the original unselected incarnation");

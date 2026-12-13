@@ -1063,7 +1063,7 @@ pub(super) fn pre_rule_phase_in_while_source_tapped_followup(
                     ),
                 ..
             }) if *duration == crate::effects::PhaseOutDuration::UntilNextUntap => {
-                *duration = crate::effects::PhaseOutDuration::UntilSourceUntapsOrLeaves;
+                *duration = crate::effects::PhaseOutDuration::WhileSourceTappedWithReturnTrigger;
                 true
             }
             _ => {

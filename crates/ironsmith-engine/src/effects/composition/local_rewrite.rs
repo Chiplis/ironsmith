@@ -102,7 +102,11 @@ pub(super) fn prepare_local_replacements(
     Ok(replacements)
 }
 
-impl EffectExecutor for LocalRewriteEffect {
+crate::effect_defaults!(LocalRewriteEffect => LocalRewriteEffect;
+    CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for LocalRewriteEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
         visitor(&self.effect);
     }
@@ -110,22 +114,9 @@ impl EffectExecutor for LocalRewriteEffect {
     fn transparent_child_effect(&self) -> Option<&Effect> {
         Some(&self.effect)
     }
+}
 
-    fn execute(
-        &self,
-        game: &mut GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<EffectOutcome, ExecutionError> {
-        let replacements = prepare_local_replacements(self, game, ctx)?;
-        if ctx.decision_maker.awaiting_choice() {
-            return Ok(EffectOutcome::count(0));
-        }
-
-        ctx.with_temp_additional_replacement_effects(replacements, |ctx| {
-            execute_effect(game, &self.effect, ctx)
-        })
-    }
-
+impl crate::effects::TargetingCapability for LocalRewriteEffect {
     fn get_target_spec(&self) -> Option<&crate::target::ChooseSpec> {
         self.effect.0.get_target_spec()
     }
@@ -140,5 +131,22 @@ impl EffectExecutor for LocalRewriteEffect {
 
     fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
         self.effect.0.get_target_count()
+    }
+}
+
+impl EffectExecutor for LocalRewriteEffect {
+    fn execute(
+        &self,
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<EffectOutcome, ExecutionError> {
+        let replacements = prepare_local_replacements(self, game, ctx)?;
+        if ctx.decision_maker.awaiting_choice() {
+            return Ok(EffectOutcome::count(0));
+        }
+
+        ctx.with_temp_additional_replacement_effects(replacements, |ctx| {
+            execute_effect(game, &self.effect, ctx)
+        })
     }
 }

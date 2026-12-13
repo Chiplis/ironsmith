@@ -150,7 +150,7 @@ fn arise_pays_complete_cost_and_retains_mana_cost_with_black_zombie_copy_excepti
             &mut EffectContext::new_default(exiled, A),
         )
         .unwrap();
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.battlefield.len(), 1);
         let token = game.battlefield[0];
         let object = game.object(token).unwrap();
@@ -194,7 +194,7 @@ fn arise_pays_complete_cost_and_retains_mana_cost_with_black_zombie_copy_excepti
             1,
             "copied entry trigger remains functional"
         );
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.player(A).unwrap().life, 21);
     }
 }

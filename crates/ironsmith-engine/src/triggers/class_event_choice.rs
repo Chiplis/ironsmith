@@ -273,7 +273,7 @@ mod tests {
   let mut dm=Pick{source:Some(victim),offers:0,option_counts:Vec::new()};
   crate::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut dm).unwrap();
   assert_eq!(dm.offers,1);assert_eq!(dm.option_counts,vec![3]);assert_eq!(game.stack.len(),1);
-  crate::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+  crate::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
   assert_eq!(game.player(A).unwrap().life,29,"the chosen departed source owns its original body");
  }
  #[test]
@@ -321,7 +321,7 @@ mod tests {
   assert!(game.stack.is_empty());
   crate::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut dm).unwrap();
   assert_eq!(dm.offers,2);assert_eq!(dm.option_counts,vec![3,3]);assert_eq!(game.stack.len(),2);
-  for _ in 0..2 {crate::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();}
+  for _ in 0..2 {crate::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();}
   assert_eq!(game.player(A).unwrap().life,22,"event-time programs survive ability removal before stacking");
  }
  #[test]
@@ -340,7 +340,7 @@ mod tests {
   let mut queue=super::super::TriggerQueue::new();queue.class_event_choices=choices;
   let mut dm=Pick{source:Some(provider),offers:0,option_counts:Vec::new()};
   crate::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut dm).unwrap();
-  crate::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+  crate::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
   assert_eq!(game.player(A).unwrap().life,21);assert_eq!(game.player(B).unwrap().life,20);
   game.move_object_by_effect(provider,Zone::Graveyard).unwrap();
   let next=game.create_object_from_definition(&vanilla,A,Zone::Battlefield);
@@ -386,7 +386,7 @@ mod tests {
     crate::game_loop::drain_pending_trigger_events_with_dm(&mut game,&mut queue,&mut dm).unwrap();
     crate::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut dm).unwrap();
     if game.stack.is_empty(){break;}
-    assert!(step<9);crate::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+    assert!(step<9);crate::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
    }
    assert_eq!(game.player(A).unwrap().life,31,"notification is captured before observer loss, and never emitted twice after queue transfer");
   }

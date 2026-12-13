@@ -1,3 +1,4 @@
+import { animatePileTransfers, pileTransfers } from './pile-motion.js';
 import { OrthographicCamera, Scene } from 'three';
 import { CSS3DObject, CSS3DRenderer } from 'three/addons/renderers/CSS3DRenderer.js';
 import { advanceBattlefieldPose, battlefieldSceneCellAtPoint, fitBattlefieldScene,
@@ -23,6 +24,12 @@ export function createBattlefieldScene(root, registry) {
   for (const [key, value] of Object.entries({ position: 'absolute', top: '0px', left: '0px', margin: '0px', overflow: 'hidden', contain: 'size layout paint' })) renderer.domElement.style.setProperty(key, value, 'important');
   root.append(renderer.domElement);
   const objects = new Map();
+  const pileMotions = new Set();
+  let displayedLayout;
+  function cancelPileMotions() {
+    for (const motion of pileMotions) motion.cancel();
+    pileMotions.clear();
+  }
   const media = matchMedia('(prefers-reduced-motion: reduce)');
   let config, geometry, viewport, growTimer, frame = 0, lastTime = 0, disposed = false;
   let configurationDirty = false;
@@ -38,7 +45,7 @@ export function createBattlefieldScene(root, registry) {
   function wake() {
     if (!disposed && !frame && !document.hidden) frame = requestAnimationFrame(tick);
   }
-  function syncObjects() {
+  function syncObjects(origins) {
     for (const [key, entry] of objects) if (!registry.has(key)) {
       scene.remove(entry.object); objects.delete(key);
     }
@@ -46,11 +53,14 @@ export function createBattlefieldScene(root, registry) {
       const object = new CSS3DObject(element);
       object.element.style.pointerEvents = 'none';
       scene.add(object);
-      objects.set(key, { object, current: null });
+      objects.set(key, { object, current: origins?.get(key) ?? null });
     }
   }
   function solve(allowGrowth = false) {
     if (!config || !viewport?.width || !viewport?.height) return;
+    // Resolve any pending growth as part of making room, never halfway
+    // through the drag. Restore the original fit on cancellation as well.
+    if (config.layout.hasPlacement || displayedLayout?.hasPlacement) allowGrowth = true;
     const wanted = fitBattlefieldScene(config.layout, viewport, sceneOptions());
     let scale = wanted.scale;
     if (targetScale != null && scale > targetScale && !allowGrowth) {
@@ -79,7 +89,18 @@ export function createBattlefieldScene(root, registry) {
     root.style.setProperty('--bf-cols', String(config.layout.maxCols));
     root.style.setProperty('--bf-rows', String(config.layout.rowCount));
     root.dataset.sceneScale = String(scale);
-    syncObjects();
+    // Read outgoing poses before unregistering the old piles. A React
+    // commit may have already replaced every card inside a surviving host.
+    let origins;
+    if (displayedLayout && displayedLayout !== config.layout && !media.matches) {
+      const transfers = pileTransfers(displayedLayout, config.layout);
+      if (transfers.length) {
+        origins = new Map(transfers.map(({ from, to }) => [to, objects.get(from)?.current]));
+        animatePileTransfers(transfers, objects, registry, pileMotions);
+      }
+    }
+    displayedLayout = config.layout;
+    syncObjects(origins);
     draw(0, true);
     wake();
   }
@@ -103,11 +124,14 @@ export function createBattlefieldScene(root, registry) {
     renderer.render(scene, camera);
     root.dataset.sceneMoving = String(moving);
     // Placement previews use the same geometry as the scene, outside CSS grid.
-    for (const node of root.querySelectorAll('[data-battlefield-drop-slot]')) {
+    for (const node of root.querySelectorAll('[data-battlefield-drop-slot], [data-placement-id]')) {
       let pose = geometry.cells.get(`${node.dataset.row}:${node.dataset.column}`);
       const preview = config.placementPreview;
-      if (preview?.automatic) {
-        pose = geometry.poses.get(config.layout.visualKeyById.get('placement-preview'));
+      const placementId = node.dataset.placementId;
+      let card = preview?.card;
+      if (placementId) {
+        pose = geometry.poses.get(config.layout.visualKeyById.get(placementId));
+        card = config.layout.orderedCards.find(item => String(item.id) === placementId);
       } else if (pose && preview?.compact && preview.card) {
         // A move preview includes the compact land packing at its destination.
         const id = String(preview.card.id);
@@ -117,8 +141,8 @@ export function createBattlefieldScene(root, registry) {
           { ...sceneOptions(), gap: geometry.gap }, geometry.scale);
         pose = moved.poses.get(config.layout.visualKeyById.get(id)) || pose;
       }
-      const p = pose && battlefieldPlacementOutline(pose, preview?.card, preview?.compact);
-      if (p) Object.assign(node.style, { position: 'absolute', left: `${p.x}px`, top: `${p.y}px`,
+      const p = pose && battlefieldPlacementOutline(pose, card, preview?.compact);
+      if (p) Object.assign(node.style, { position: 'absolute', visibility: 'visible', left: `${p.x}px`, top: `${p.y}px`,
         width: `${p.width}px`, minWidth: '0', height: `${p.height}px`, minHeight: '0', borderRadius: p.borderRadius });
     }
     return moving;
@@ -153,7 +177,7 @@ export function createBattlefieldScene(root, registry) {
   observer.observe(root);
   window.addEventListener('resize', resize);
   function visibility() { if (document.hidden) { cancelAnimationFrame(frame); frame = 0; lastTime = 0; } else wake(); }
-  function motion() { wake(); }
+  function motion() { if (media.matches) cancelPileMotions(); wake(); }
   document.addEventListener('visibilitychange', visibility);
   media.addEventListener('change', motion);
   return {
@@ -198,6 +222,7 @@ export function createBattlefieldScene(root, registry) {
       return result;
     },
     dispose() {
+      cancelPileMotions();
       disposed = true; cancelAnimationFrame(frame); clearTimeout(growTimer); observer.disconnect();
       window.removeEventListener('resize', resize);
       document.removeEventListener('visibilitychange', visibility); media.removeEventListener('change', motion);

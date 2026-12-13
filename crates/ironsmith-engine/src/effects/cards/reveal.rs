@@ -55,11 +55,17 @@ struct RevealObjects {
     context_amount: Option<i32>,
 }
 
-impl EffectExecutor for RevealObjects {
+crate::effect_defaults!(RevealObjects => RevealObjects;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability
+);
+
+impl crate::effects::EffectForecast for RevealObjects {
     fn result_action(&self) -> Option<crate::effect::PriorEffectAction> {
         Some(crate::effect::PriorEffectAction::Revealed)
     }
+}
 
+impl EffectExecutor for RevealObjects {
     fn execute(
         &self,
         game: &mut GameState,

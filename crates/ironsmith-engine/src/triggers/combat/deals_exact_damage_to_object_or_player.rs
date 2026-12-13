@@ -106,6 +106,10 @@ impl TriggerMatcher for DealsExactDamageToObjectOrPlayerTrigger {
         Some(vec![EventKind::Damage])
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         format!(
             "Whenever {} deals exactly {} damage to {}",

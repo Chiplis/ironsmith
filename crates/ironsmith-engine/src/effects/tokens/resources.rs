@@ -383,6 +383,10 @@ mod tests {
 
     #[derive(Debug, Clone)]
     struct AbsorbedChildError;
+    crate::effect_defaults!(AbsorbedChildError => Native;
+        EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+    );
+
     impl EffectExecutor for AbsorbedChildError {
         fn execute(
             &self,

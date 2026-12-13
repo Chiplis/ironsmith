@@ -101,11 +101,11 @@ fn vote_child_effect_groups(vote: &VoteEffect) -> Vec<&[Effect]> {
     }
 }
 
-impl EffectExecutor for VoteEffect {
-    fn forecast_children(&self) -> crate::effects::ForecastChildren {
-        crate::effects::ForecastChildren::Chosen
-    }
+crate::effect_defaults!(VoteEffect => VoteEffect;
+    CostCapability, PreparedActionCapability, ManaProductionCapability
+);
 
+impl crate::effects::EffectStructure for VoteEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
         for group in vote_child_effect_groups(self) {
             for effect in group {
@@ -113,23 +113,9 @@ impl EffectExecutor for VoteEffect {
             }
         }
     }
+}
 
-    fn execute(
-        &self,
-        game: &mut GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<EffectOutcome, ExecutionError> {
-        super::vote_runtime::run_vote(self, game, ctx)
-    }
-
-    fn execute_with_outputs(
-        &self,
-        game: &mut GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<crate::effects::CompletedEffectOutputs, ExecutionError> {
-        super::vote_runtime::run_vote_with_outputs(self, game, ctx)
-    }
-
+impl crate::effects::TargetingCapability for VoteEffect {
     fn get_target_spec(&self) -> Option<&ChooseSpec> {
         let groups = vote_child_effect_groups(self);
         super::target_metadata::first_target_spec(&groups)
@@ -151,8 +137,33 @@ impl EffectExecutor for VoteEffect {
     }
 }
 
+impl crate::effects::EffectForecast for VoteEffect {
+    fn forecast_children(&self) -> crate::effects::ForecastChildren {
+        crate::effects::ForecastChildren::Chosen
+    }
+}
+
+impl EffectExecutor for VoteEffect {
+    fn execute(
+        &self,
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<EffectOutcome, ExecutionError> {
+        super::vote_runtime::run_vote(self, game, ctx)
+    }
+
+    fn execute_with_outputs(
+        &self,
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<crate::effects::CompletedEffectOutputs, ExecutionError> {
+        super::vote_runtime::run_vote_with_outputs(self, game, ctx)
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    use crate::effects::TargetingCapability as _;
     use super::*;
     use crate::decision::AutoPassDecisionMaker;
     use crate::decision::DecisionMaker;

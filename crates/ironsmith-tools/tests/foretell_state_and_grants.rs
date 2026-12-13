@@ -123,7 +123,7 @@ fn finish(game: &mut GameState, choices: &mut Choices) {
         drain_pending_trigger_events(game, &mut queue);
         put_triggers_on_stack_with_dm(game, &mut queue, choices).unwrap();
         if game.stack.is_empty() { return; }
-        resolve_stack_entry_with(game, choices).unwrap();
+        resolve_stack_entry_with(game, choices).unwrap().expect_complete();
     }
     panic!("unresolved native stack");
 }
@@ -262,7 +262,7 @@ fn an_actual_copied_foretold_starnheim_uses_its_ordinary_body_while_the_original
         assert_ne!(copy.object_id, spell); assert_eq!(copy.x_value, Some(3));
         assert_eq!(copy.optional_costs_paid.cast_was_foretold, Some(false));
         assert_eq!(game.turn_store.turn_history.spells_cast_by_player(ALICE), casts);
-        resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+        resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
         assert_eq!(game.battlefield.len(), 1); assert_receipt(&game, spell, true);
         finish(&mut game, &mut choices); assert_eq!(game.battlefield.len(), 4);
     }

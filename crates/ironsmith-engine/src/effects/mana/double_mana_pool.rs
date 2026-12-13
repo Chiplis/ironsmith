@@ -1,5 +1,6 @@
 //! Double a player's unspent mana.
 
+use crate::effects::ManaProductionCapability as _;
 use crate::effects::EffectExecutor;
 use crate::effects::{ExecutionContext, ExecutionError};
 use crate::game_state::GameState;
@@ -29,7 +30,11 @@ impl DoubleManaPoolEffect {
     }
 }
 
-impl EffectExecutor for DoubleManaPoolEffect {
+crate::effect_defaults!(DoubleManaPoolEffect => DoubleManaPoolEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, EffectForecast
+);
+
+impl crate::effects::ManaProductionCapability for DoubleManaPoolEffect {
     fn mana_production(&self) -> Option<crate::mana_payment::program::ManaProduction<'_>> {
         use crate::mana_payment::program::ManaProduction;
         Some(ManaProduction::DoublePool {
@@ -40,7 +45,9 @@ impl EffectExecutor for DoubleManaPoolEffect {
     fn directly_produces_mana(&self) -> bool {
         true
     }
+}
 
+impl EffectExecutor for DoubleManaPoolEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,

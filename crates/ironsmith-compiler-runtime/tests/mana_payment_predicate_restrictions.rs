@@ -470,7 +470,7 @@ fn equipment_mana_pays_exact_equip_but_not_other_attachment_abilities() {
             assert!(actions.contains(&action));
             assert!(!actions.contains(&LegalAction::ActivateAbility { source: equip, ability_index: ordinary }));
             announce_action(&mut g, action);
-            ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut SelectFirstDecisionMaker).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
             assert_eq!(g.object(equip).unwrap().attached_to, Some(ironsmith::object::AttachmentTarget::Object(host)));
         }
     }
@@ -528,7 +528,7 @@ fn quinjet_restricted_and_unrestricted_abilities_remain_distinct() {
         assert!(actions.contains(&action));
         assert!(!actions.contains(&LegalAction::ActivateAbility { source: target, ability_index: ordinary }));
         announce_action(&mut g, action);
-        ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut SelectFirstDecisionMaker).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         assert_eq!(g.player(alice).unwrap().life, 21);
         assert!(!compute_legal_actions(&g, alice).unwrap().contains(&LegalAction::ActivateAbility { source: target, ability_index: typed }));
 
@@ -574,7 +574,7 @@ fn ronin_sacrifices_attached_equipment_at_sorcery_speed_for_real_minus_four_effe
         announce_with_dm(&mut g, action, &mut TargetCreature(victim));
         assert!(g.is_tapped(source));
         assert_eq!(g.object(g.find_object_by_stable_id(stable).unwrap()).unwrap().zone, Zone::Graveyard);
-        ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut SelectFirstDecisionMaker).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         assert_eq!(g.current_power(victim), Some(2));
         assert_eq!(g.current_toughness(victim), Some(2));
     }

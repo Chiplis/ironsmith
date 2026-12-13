@@ -7,6 +7,10 @@ use crate::effects::{ExecutionContext, ExecutionError};
 use crate::game_state::GameState;
 pub use ironsmith_core::LoseTheGameEffect;
 
+crate::effect_defaults!(LoseTheGameEffect => LoseTheGameEffect;
+    EffectStructure, TargetingCapability, CostCapability, ManaProductionCapability, EffectForecast
+);
+
 /// Effect that causes a player to lose the game.
 ///
 /// Checks for effects that prevent losing (e.g., Platinum Angel).
@@ -24,7 +28,7 @@ pub use ironsmith_core::LoseTheGameEffect;
 /// // You lose the game (alternate win condition trigger)
 /// let effect = LoseTheGameEffect::you();
 /// ```
-impl EffectExecutor for LoseTheGameEffect {
+impl crate::effects::PreparedActionCapability for LoseTheGameEffect {
     fn supports_simultaneous_player_action(&self) -> bool {
         true
     }
@@ -39,7 +43,9 @@ impl EffectExecutor for LoseTheGameEffect {
             receipt: None,
         }))
     }
+}
 
+impl EffectExecutor for LoseTheGameEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,

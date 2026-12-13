@@ -13,23 +13,38 @@ use crate::target::ChooseSpec;
 /// Effect that grants one or more abilities to a target creature.
 pub type GrantAbilitiesTargetEffect = ironsmith_core::GrantAbilitiesTargetEffect<StaticAbility>;
 
-impl EffectExecutor for GrantAbilitiesTargetEffect {
-    fn forecast_children(&self) -> crate::effects::ForecastChildren {
-        crate::effects::ForecastChildren::Deferred
-    }
+crate::effect_defaults!(GrantAbilitiesTargetEffect => GrantAbilitiesTargetEffect;
+    CostCapability, PreparedActionCapability, ManaProductionCapability
+);
 
+impl crate::effects::EffectStructure for GrantAbilitiesTargetEffect {
+    fn visit_child_effects(&self, visitor: &mut dyn FnMut(&crate::effect::Effect)) {
+        for ability in &self.abilities {
+            crate::ability::visit_static_owned_effects(ability, visitor);
+        }
+    }
+}
+
+impl crate::effects::TargetingCapability for GrantAbilitiesTargetEffect {
     fn supports_additional_target_role(&self,spec:&ChooseSpec)->bool {self.target==*spec}
 
     fn own_preflight_object_specs(&self) -> Vec<ChooseSpec> {
         std::iter::once(self.target.clone()).chain(self.activated_from.iter().cloned())
             .chain(self.keyword_from.iter().filter(|source|!source.last_known).map(|source|source.source.clone())).collect()
     }
-    fn visit_child_effects(&self, visitor: &mut dyn FnMut(&crate::effect::Effect)) {
-        for ability in &self.abilities {
-            crate::ability::visit_static_owned_effects(ability, visitor);
-        }
-    }
 
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        Some(&self.target)
+    }
+}
+
+impl crate::effects::EffectForecast for GrantAbilitiesTargetEffect {
+    fn forecast_children(&self) -> crate::effects::ForecastChildren {
+        crate::effects::ForecastChildren::Deferred
+    }
+}
+
+impl EffectExecutor for GrantAbilitiesTargetEffect {
     fn execute(
         &self,
         game: &mut GameState,
@@ -85,10 +100,6 @@ impl EffectExecutor for GrantAbilitiesTargetEffect {
         apply.target_spec=Some(self.target.clone());
         apply.additional_modifications=modifications.collect();
         apply.execute(game,ctx)
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.target)
     }
 }
 

@@ -3,7 +3,7 @@ use crate::tag::TagKeyWalk;
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(from = "DesignationWire"))]
-#[derive(Debug, Clone, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, Eq, TagKeyWalk, Hash)]
 pub struct AscendEffect {
     pub minimum: u32,
     #[cfg_attr(feature = "serde", serde(default))]
@@ -48,7 +48,7 @@ impl From<DesignationWire> for AscendEffect {
 /// Independent completed turn actions. A conjunction preserves each actor and
 /// its historical receipt even after the originating object changes zones.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, Eq, TagKeyWalk, Hash)]
 pub enum DesignationHistoryRequirement {
     CastSpellMatchingTypes(Vec<crate::types::CardType>),
     ActivatedAbility { nonmana_only: bool },

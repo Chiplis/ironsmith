@@ -1,5 +1,6 @@
 //! Scry and fateseal effect implementation.
 
+use crate::effects::PreparedActionCapability as _;
 use crate::decisions::ask_choose_one;
 use crate::effect::{EffectOutcome, Value};
 use crate::effects::helpers::{resolve_player_filter, resolve_value};
@@ -177,7 +178,11 @@ fn apply_scry_arrangement(game: &mut GameState, arrangement: &ScryArrangement) {
 /// ```
 pub type ScryEffect = ironsmith_core::ScryEffect;
 
-impl EffectExecutor for ScryEffect {
+crate::effect_defaults!(ScryEffect => ScryEffect;
+    EffectStructure, TargetingCapability, CostCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::PreparedActionCapability for ScryEffect {
     fn supports_simultaneous_player_action(&self) -> bool {
         true
     }
@@ -195,7 +200,9 @@ impl EffectExecutor for ScryEffect {
             sealed: false,
         }))
     }
+}
 
+impl EffectExecutor for ScryEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -492,6 +499,10 @@ impl FatesealEffect {
     }
 }
 
+crate::effect_defaults!(FatesealEffect => FatesealEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for FatesealEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
@@ -538,6 +549,10 @@ impl EffectExecutor for FatesealEffect {
 
 /// Effect that makes multiple players scry at once.
 pub type EachPlayerScryEffect = ironsmith_core::EachPlayerScryEffect;
+
+crate::effect_defaults!(EachPlayerScryEffect => EachPlayerScryEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
 
 impl EffectExecutor for EachPlayerScryEffect {
     #[crate::effects::project_effect_outcome]

@@ -183,6 +183,10 @@ impl TriggerMatcher for PlayerDrawsNthCardEachTurnTrigger {
         Some(vec![EventKind::CardsDrawn])
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         let ordinal =
             ironsmith_core::ordinal_word(self.card_number).unwrap_or_else(|| "nth".to_string());
@@ -218,6 +222,10 @@ impl TriggerMatcher for PlayerDrawsNumberedCardsEachTurnTrigger {
 
     fn subscribed_kinds(&self) -> Option<Vec<EventKind>> {
         Some(vec![EventKind::CardsDrawn])
+    }
+
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
     }
 
     fn display(&self) -> String {

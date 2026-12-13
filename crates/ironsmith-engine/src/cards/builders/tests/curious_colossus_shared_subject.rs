@@ -64,7 +64,7 @@ fn coordinated_continuous_chain_uses_the_original_opponents_creature_set() {
         "the controller qualifier must create one target-opponent slot"
     );
     crate::game_loop::resolve_stack_entry_with(&mut game, &mut decisions)
-        .expect("enter trigger should resolve");
+        .expect("enter trigger should resolve").expect_complete();
 
     for id in [bob_flying, bob_vanilla] {
         let characteristics = game

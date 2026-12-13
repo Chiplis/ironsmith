@@ -129,7 +129,7 @@ fn resolve_all(game: &mut GameState) -> Result<usize, String> {
         if game.stack.is_empty() {
             return Ok(resolved);
         }
-        resolve_stack_entry_with(game, &mut dm).map_err(|error| error.to_string())?;
+        resolve_stack_entry_with(game, &mut dm).map_err(|error| error.to_string())?.expect_complete();
         resolved += 1;
     }
     Err("fixture exceeded resolution bound".into())

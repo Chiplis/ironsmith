@@ -6,8 +6,15 @@ use crate::game_state::{GameState, FaceDownCastPermission};
 use crate::filter::ObjectFilterExt;
 use crate::zone::Zone;
 use super::runtime_helpers::{EffectDrivenCastOption, EffectDrivenCastPayment};
-impl EffectExecutor for CastFaceDownUsingActivationManaEffect {
+crate::effect_defaults!(CastFaceDownUsingActivationManaEffect => CastFaceDownUsingActivationManaEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability
+);
+
+impl crate::effects::EffectForecast for CastFaceDownUsingActivationManaEffect {
     fn result_action(&self) -> Option<crate::effect::PriorEffectAction> { Some(crate::effect::PriorEffectAction::Cast) }
+}
+
+impl EffectExecutor for CastFaceDownUsingActivationManaEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(&self, game: &mut GameState, ctx: &mut ExecutionContext) -> Result<CompletedEffectOutputs, ExecutionError> {
         crate::effects::composition::execute_transaction(game, ctx,

@@ -32,7 +32,7 @@ fn resolve_trigger(
     game.push_to_stack(entry);
     let mut decision_maker = crate::decision::SelectFirstDecisionMaker;
     crate::game_loop::resolve_stack_entry_with(game, &mut decision_maker)
-        .expect("the triggered ability should resolve");
+        .expect("the triggered ability should resolve").expect_complete();
 }
 
 #[test]

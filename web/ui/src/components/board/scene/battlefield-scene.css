@@ -28,4 +28,10 @@
 @media (hover: hover) and (pointer: fine) {
   .battlefield-scene-object:has(> .game-card:hover) { z-index: 40; transition: none; }
 }
-.battlefield-row[data-scene-layout="true"] .battlefield-grid-drop-slot { pointer-events: none; }
+/* The controller reveals each outline at its solved position on the first
+   frame. Never paint a grid-sized placeholder at the viewport origin. */
+.battlefield-row[data-scene-layout="true"] .battlefield-grid-drop-slot {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+}

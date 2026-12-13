@@ -274,7 +274,7 @@ fn cr_117_2c_117_3a_turn_based_actions_and_beginning_triggers_precede_priority()
                     p03_priority_player(&progress),
                 ));
                 ironsmith::game_loop::run_priority_loop_with(&mut game, &mut queue, &mut dm)
-                    .unwrap();
+                    .unwrap().expect_complete();
                 runner.priority_done();
                 if windows.len() >= 2 {
                     break;
@@ -331,7 +331,7 @@ fn cr_117_2e_choices_during_resolution_are_not_priority_decisions() {
     let spell = game.create_object_from_definition(&spell, alice, Zone::Stack);
     game.push_to_stack(StackEntry::new(spell, alice));
     let mut dm = Recorder { booleans: 0, priorities: 0 };
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     assert_eq!(game.player(alice).unwrap().life, 22);
     assert_eq!(
         (dm.booleans, dm.priorities),
@@ -938,7 +938,7 @@ fn cr_118_8c_cast_if_able_does_not_force_a_hidden_zone_additional_cost() {
     let omen = game.create_object_from_definition(&omen, alice, Zone::Stack);
     game.push_to_stack(StackEntry::new(omen, alice));
     let mut dm = Decline(0);
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     let asked = dm.0;
     let player = game.player(alice).unwrap();
     let graveyard: Vec<String> = player
@@ -1025,7 +1025,7 @@ fn cr_120_9_that_much_damage_refers_only_to_the_specified_source() {
     game.turn.priority_player = Some(alice);
     let mut queue = TriggerQueue::new();
     let mut dm = ironsmith::decision::SelectFirstDecisionMaker;
-    ironsmith::game_loop::run_priority_loop_with(&mut game, &mut queue, &mut dm).unwrap();
+    ironsmith::game_loop::run_priority_loop_with(&mut game, &mut queue, &mut dm).unwrap().expect_complete();
     assert_eq!(
         game.player(alice).unwrap().life,
         22,
@@ -1126,7 +1126,7 @@ fn cr_118_5a_zero_cost_spell_and_ability_are_not_cast_or_activated_automatically
     );
     let mut queue = TriggerQueue::new();
     let mut dm = ironsmith::decision::SelectFirstDecisionMaker;
-    ironsmith::game_loop::run_priority_loop_with(&mut game, &mut queue, &mut dm).unwrap();
+    ironsmith::game_loop::run_priority_loop_with(&mut game, &mut queue, &mut dm).unwrap().expect_complete();
     assert!(
         game.player(alice).unwrap().hand.contains(&thopter) && game.player(alice).unwrap().life == 20,
         "CR 118.5a: when every player passes, the {{0}} spell isn't cast and the {{0}} ability isn't activated automatically"

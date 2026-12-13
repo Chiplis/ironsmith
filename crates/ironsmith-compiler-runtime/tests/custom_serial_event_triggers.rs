@@ -40,7 +40,7 @@ fn entry_attack_and_death_each_execute_the_complete_shared_action_program() {
             ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game, &mut queue, &mut dm).unwrap();
             ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
             assert_eq!(game.stack.len(), 1, "exactly one trigger for {event}");
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             let armies: Vec<_> = game.battlefield.iter().filter_map(|id| game.object(*id)).filter(|o| o.subtypes.contains(&ironsmith::types::Subtype::Army)).collect();
             assert_eq!(armies.len(), 1, "{event} must create the token");
             assert_eq!(game.counter_count(armies[0].id, ironsmith::object::CounterType::PlusOnePlusOne), 1);

@@ -7,6 +7,43 @@ use crate::target::ChooseSpec;
 
 pub use ironsmith_core::ReconfigureEffect;
 
+crate::effect_defaults!(ReconfigureEffect => ReconfigureEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for ReconfigureEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        (!matches!(self.target.base(), ChooseSpec::Source)).then_some(&self.target)
+    }
+
+    fn target_selection_profile(&self) -> Option<TargetSelectionProfile<'_>> {
+        self.get_target_spec()?;
+        Some(TargetSelectionProfile {
+            spec: &self.target,
+            chooser: None,
+            description: "target creature to attach to",
+            min_targets: 1,
+            max_targets: Some(1),
+            count_value: None,
+            distribution_value: None,
+            distribution_min_per_target: 1,
+            reuse_policy: TargetReusePolicy::ReuseCompatiblePrevious,
+        })
+    }
+
+    fn get_target_count(&self) -> Option<ChoiceCount> {
+        self.get_target_spec()?;
+        Some(ChoiceCount {
+            min: 1,
+            max: Some(1),
+            dynamic_x: false,
+            up_to_x: false,
+            random: false,
+            explicit_exactly: false,
+        })
+    }
+}
+
 impl EffectExecutor for ReconfigureEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
@@ -51,41 +88,11 @@ impl EffectExecutor for ReconfigureEffect {
             EffectOutcome::resolved(),
         ))
     }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        (!matches!(self.target.base(), ChooseSpec::Source)).then_some(&self.target)
-    }
-
-    fn target_selection_profile(&self) -> Option<TargetSelectionProfile<'_>> {
-        self.get_target_spec()?;
-        Some(TargetSelectionProfile {
-            spec: &self.target,
-            chooser: None,
-            description: "target creature to attach to",
-            min_targets: 1,
-            max_targets: Some(1),
-            count_value: None,
-            distribution_value: None,
-            distribution_min_per_target: 1,
-            reuse_policy: TargetReusePolicy::ReuseCompatiblePrevious,
-        })
-    }
-
-    fn get_target_count(&self) -> Option<ChoiceCount> {
-        self.get_target_spec()?;
-        Some(ChoiceCount {
-            min: 1,
-            max: Some(1),
-            dynamic_x: false,
-            up_to_x: false,
-            random: false,
-            explicit_exactly: false,
-        })
-    }
 }
 
 #[cfg(test)]
 mod composition_tests {
+    use crate::effects::TargetingCapability as _;
     use super::*;
     use crate::{
         card::CardBuilder,

@@ -51,7 +51,7 @@ fn kheru_keeps_payment_decline_empty_pool_and_returned_identity_separate() {
                 let before_random = game.irreversible_random_count();
                 upkeep(&mut game, &mut dm);
                 assert_eq!(game.stack.len(), 1);
-                resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 assert_eq!(game.player(A).unwrap().mana_pool.total(), before_mana - if pay { 3 } else { 0 });
                 assert_eq!(game.irreversible_random_count(), before_random + u64::from(pay && has_card));
                 assert_eq!(game.object(foreign).unwrap().zone, Zone::Graveyard);
@@ -69,7 +69,7 @@ fn kheru_keeps_payment_decline_empty_pool_and_returned_identity_separate() {
                     // or a creature belonging to another graveyard.
                     end_step(&mut game, A, &mut dm);
                     while !game.stack.is_empty() {
-                        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                     }
                     assert_eq!(game.battlefield, vec![source]);
                     assert_eq!(game.object(foreign).unwrap().zone, Zone::Graveyard);
@@ -88,7 +88,7 @@ fn kheru_rider_survives_source_departure_and_uses_ability_controllers_end_step()
         let mut dm = Payment { pay: true };
         upkeep(&mut game, &mut dm);
         movement(&mut game, source, source, Zone::Hand, &mut dm);
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         let returned = game.battlefield[0];
         let stable = game.object(returned).unwrap().stable_id;
         has_riders(&game, returned, true);
@@ -99,7 +99,7 @@ fn kheru_rider_survives_source_departure_and_uses_ability_controllers_end_step()
         end_step(&mut game, A, &mut dm);
         assert_eq!(game.stack.len(), 1);
         assert_eq!(game.stack[0].controller, A);
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.object(game.find_object_by_stable_id(stable).unwrap()).unwrap().zone, Zone::Exile);
         assert!(game.effect_store.delayed_triggers.is_empty());
     }
@@ -114,7 +114,7 @@ fn kheru_leave_replacement_and_delayed_exile_do_not_follow_a_new_incarnation() {
             let unrelated = creature(&mut game, A, Zone::Battlefield, "Unrelated creature", "Bear", 2);
             let mut dm = Payment { pay: true };
             upkeep(&mut game, &mut dm);
-            resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             let returned = game.battlefield.iter().find(|id| **id != source && **id != unrelated).copied().unwrap();
             let stable = game.object(returned).unwrap().stable_id;
             has_riders(&game, returned, true);
@@ -127,7 +127,7 @@ fn kheru_leave_replacement_and_delayed_exile_do_not_follow_a_new_incarnation() {
             assert_ne!(fresh, returned);
             has_riders(&game, fresh, false);
             end_step(&mut game, A, &mut dm);
-            while !game.stack.is_empty() { resolve_stack_entry_with(&mut game, &mut dm).unwrap(); }
+            while !game.stack.is_empty() { resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete(); }
             assert_eq!(game.object(fresh).unwrap().zone, Zone::Battlefield, "stale delayed exile cannot follow a fresh incarnation");
             movement(&mut game, source, fresh, Zone::Hand, &mut dm);
             let fresh = game.find_object_by_stable_id(stable).unwrap();
@@ -144,7 +144,7 @@ fn countering_kherus_delayed_exile_does_not_expire_the_granted_abilities() {
         creature(&mut game, A, Zone::Graveyard, "Returned creature", "Bear", 2);
         let mut dm = Payment { pay: true };
         upkeep(&mut game, &mut dm);
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         let returned = game.battlefield.iter().find(|id| **id != source).copied().unwrap();
         end_step(&mut game, A, &mut dm);
         assert_eq!(game.stack.len(), 1);

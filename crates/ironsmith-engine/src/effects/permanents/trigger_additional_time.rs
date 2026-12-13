@@ -10,6 +10,16 @@ use crate::zone::Zone;
 
 pub use ironsmith_core::TriggerAdditionalTimeEffect;
 
+crate::effect_defaults!(TriggerAdditionalTimeEffect => TriggerAdditionalTimeEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for TriggerAdditionalTimeEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        Some(&self.target)
+    }
+}
+
 impl EffectExecutor for TriggerAdditionalTimeEffect {
     fn execute(
         &self,
@@ -64,9 +74,5 @@ impl EffectExecutor for TriggerAdditionalTimeEffect {
             count += 1;
         }
         Ok(EffectOutcome::count(count))
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.target)
     }
 }

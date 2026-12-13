@@ -22,7 +22,7 @@ pub use lose_life::LoseLifeEffect;
 pub use note_life_total::NoteLifeTotalEffect;
 pub use pay_life::PayLifeEffect;
 pub use redistribute_life_totals::RedistributeLifeTotalsEffect;
-pub(crate) use pay_life::life_payment_cost_description;
+pub(crate) use pay_life::{life_payment_cost_description, life_payment_cost_description_parts};
 pub use set_life_total::SetLifeTotalEffect;
 
 #[cfg(test)]

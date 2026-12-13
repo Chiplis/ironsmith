@@ -74,7 +74,7 @@ fn exact_source_total_price_and_counter_entry_are_replacement_not_trigger() {
  assert_eq!(game.stack.len(),1,"entry counters do not create cast trigger");
  assert_eq!(game.stack[0].optional_costs_paid.paid_custom_keyword("colossal"),alternative);
  assert_eq!(game.player(A).unwrap().mana_pool.total(),if alternative{0}else{3});
- let stable=game.object(spell).unwrap().stable_id;resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();
+ let stable=game.object(spell).unwrap().stable_id;resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();
  let permanent=game.find_object_by_stable_id(stable).unwrap();assert_eq!(game.object(permanent).unwrap().zone,Zone::Battlefield);
  assert_eq!(game.counter_count(permanent,CounterType::PlusOnePlusOne),if alternative{3}else{0});
  assert!(game.stack.is_empty());let mut queue=TriggerQueue::new();ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();assert!(game.stack.is_empty(),"counters already exist without resolving an entry trigger");
@@ -88,9 +88,9 @@ fn activation_checks_counter_absence_at_resolution_and_obeys_sorcery_timing() {
  assert!(!compute_legal_actions(&game,A).unwrap().iter().any(|a|matches!(a,LegalAction::ActivateAbility{source:id,..} if *id==source)));
  game.turn.phase=ironsmith::game_state::Phase::FirstMain;activate(&mut game,source);assert_eq!(game.stack.len(),1);assert_eq!(game.player(A).unwrap().mana_pool.total(),0);
  if added_in_response {game.object_mut(source).unwrap().counters.insert(CounterType::PlusOnePlusOne,1);}
- resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();assert_eq!(game.counter_count(source,CounterType::PlusOnePlusOne),if added_in_response{1}else{3});
+ resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();assert_eq!(game.counter_count(source,CounterType::PlusOnePlusOne),if added_in_response{1}else{3});
  fund(&mut game,6);activate(&mut game,source);assert_eq!(game.stack.len(),1,"existing counters are not an activation restriction");
  game.object_mut(source).unwrap().counters.remove(&CounterType::PlusOnePlusOne);
- resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();assert_eq!(game.counter_count(source,CounterType::PlusOnePlusOne),3,"absence is checked anew when the paid activation resolves");
+ resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();assert_eq!(game.counter_count(source,CounterType::PlusOnePlusOne),3,"absence is checked anew when the paid activation resolves");
  }}
 }

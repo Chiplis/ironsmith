@@ -46,7 +46,11 @@ impl PoisonCountersEffect {
     }
 }
 
-impl EffectExecutor for PoisonCountersEffect {
+crate::effect_defaults!(PoisonCountersEffect => PoisonCountersEffect;
+    EffectStructure, TargetingCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::CostCapability for PoisonCountersEffect {
     fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
         Some(self)
     }
@@ -57,7 +61,9 @@ impl EffectExecutor for PoisonCountersEffect {
             _ => Some("Get poison counters".to_string()),
         }
     }
+}
 
+impl EffectExecutor for PoisonCountersEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,

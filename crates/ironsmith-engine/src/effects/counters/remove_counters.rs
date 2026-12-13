@@ -8,6 +8,10 @@ use crate::game_state::GameState;
 use crate::target::ChooseSpec;
 pub use ironsmith_core::RemoveCountersEffect;
 
+crate::effect_defaults!(RemoveCountersEffect => RemoveCountersEffect;
+    EffectStructure, ManaProductionCapability, EffectForecast
+);
+
 /// Effect that removes counters from a target permanent.
 ///
 /// # Fields
@@ -26,26 +30,54 @@ pub use ironsmith_core::RemoveCountersEffect;
 ///     ChooseSpec::creature(),
 /// );
 /// ```
-impl EffectExecutor for RemoveCountersEffect {
+impl crate::effects::TargetingCapability for RemoveCountersEffect {
     fn scalar_target_resolution_specs(&self) -> Vec<ChooseSpec> {
         self.target.is_target().then(|| self.target.clone()).into_iter().collect()
     }
 
-    fn supports_replacement_draw_continuation(&self) -> bool {
-        true
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        Some(&self.target)
     }
 
-    fn prepare_replacement_draw_continuation_with_outputs(
-        &self,
-        game: &mut GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<
-        crate::effects::SimultaneousEffectCommit<crate::effects::CompletedEffectOutputs>,
-        ExecutionError,
-    > {
-        crate::effects::replacement::prepare_native_draw_continuation_with_outputs(self, game, ctx)
+    fn target_description(&self) -> &'static str {
+        "target to remove counters from"
+    }
+}
+
+impl crate::effects::CostCapability for RemoveCountersEffect {
+    fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
+        Some(self)
     }
 
+    fn cost_description(&self) -> Option<String> {
+        self.cost_description_parts().map(|parts| parts.text())
+    }
+
+    fn cost_description_parts(&self) -> Option<crate::effects::CostDescriptionParts> {
+        use crate::effects::{CostDescriptionParts, CostVerb};
+        if matches!(self.count.unhinted(), Value::CountersOn(spec, Some(kind))
+            if *kind == self.counter_type && spec.base() == self.target.base())
+        {
+            return Some(CostDescriptionParts::new(
+                CostVerb::Remove,
+                format!("all {} counters from that permanent", self.counter_type.description()),
+            ));
+        }
+        if matches!(self.target.base(), ChooseSpec::Source)
+            && let Some(count) = self.count.constant_integer()
+        {
+            let label = self.counter_type.description();
+            return Some(CostDescriptionParts::new(CostVerb::Remove, if count == 1 {
+                format!("a {label} counter from this source")
+            } else {
+                format!("{} {label} counters from this source", count)
+            }));
+        }
+        None
+    }
+}
+
+impl crate::effects::PreparedActionCapability for RemoveCountersEffect {
     fn supports_simultaneous_player_action(&self) -> bool {
         true
     }
@@ -60,9 +92,22 @@ impl EffectExecutor for RemoveCountersEffect {
             prepared: None,
         }))
     }
+}
 
-    fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
-        Some(self)
+impl EffectExecutor for RemoveCountersEffect {
+    fn supports_replacement_draw_continuation(&self) -> bool {
+        true
+    }
+
+    fn prepare_replacement_draw_continuation_with_outputs(
+        &self,
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<
+        crate::effects::SimultaneousEffectCommit<crate::effects::CompletedEffectOutputs>,
+        ExecutionError,
+    > {
+        crate::effects::replacement::prepare_native_draw_continuation_with_outputs(self, game, ctx)
     }
 
     #[crate::effects::project_effect_outcome]
@@ -98,36 +143,6 @@ impl EffectExecutor for RemoveCountersEffect {
             ));
         }
         result
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.target)
-    }
-
-    fn target_description(&self) -> &'static str {
-        "target to remove counters from"
-    }
-
-    fn cost_description(&self) -> Option<String> {
-        if matches!(self.count.unhinted(), Value::CountersOn(spec, Some(kind))
-            if *kind == self.counter_type && spec.base() == self.target.base())
-        {
-            return Some(format!(
-                "Remove all {} counters from that permanent",
-                self.counter_type.description()
-            ));
-        }
-        if matches!(self.target.base(), ChooseSpec::Source)
-            && let Some(count) = self.count.constant_integer()
-        {
-            let label = self.counter_type.description();
-            return Some(if count == 1 {
-                format!("Remove a {label} counter from this source")
-            } else {
-                format!("Remove {} {label} counters from this source", count)
-            });
-        }
-        None
     }
 }
 
@@ -1259,6 +1274,7 @@ impl CostExecutableEffect for RemoveCountersEffect {
 
 #[cfg(test)]
 mod tests {
+    use crate::effects::TargetingCapability as _;
     use super::*;
     use crate::card::{CardBuilder, PowerToughness};
     use crate::effects::ResolvedTarget;

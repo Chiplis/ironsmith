@@ -245,7 +245,7 @@ pub(in crate::compiled_text) fn describe_choose_outside_game_then_put_into_hand(
     let noun = if card == ObjectFilter::default() {
         "a card".to_string()
     } else {
-        with_indefinite_article(&format!("{} card", strip_indefinite_article(&card.description())))
+        with_indefinite_article(&format!("{} card", card.describe().without_article()))
     };
     Some(format!("Put {noun} you own from outside the game {destination}"))
 }
@@ -294,51 +294,6 @@ pub(in crate::compiled_text) fn describe_choose_one_then_manifest_from_hand(
     Some(format!("{verb} {}", describe_choose_selection(choose)))
 }
 
-
-/// "Tezzeret deals X damage to each opponent, where X is the number of
-/// artifacts you control. You gain X life." (Tezzeret, Master of the
-/// Bridge): the second sentence reuses the X its predecessor defined, so the
-/// shared where-X basis is stated once.
-pub(in crate::compiled_text) fn describe_where_x_damage_then_gain_x_life(
-    damage_effect: &Effect,
-    gain_effect: &Effect,
-) -> Option<String> {
-    fn damage_amount(effect: &Effect) -> Option<&Value> {
-        let effect = structural_unwrap_render_wrappers(effect);
-        if let Some(damage) = effect.downcast_ref::<crate::effects::DealDamageEffect>() {
-            return Some(&damage.amount);
-        }
-        if let Some(each) = effect.downcast_ref::<crate::effects::ForPlayersEffect>()
-            && let [only] = each.effects.as_slice()
-        {
-            return damage_amount(only);
-        }
-        if let Some(with_source) =
-            effect.downcast_ref::<crate::effects::ExecuteWithSourceEffect>()
-        {
-            return damage_amount(&with_source.effect);
-        }
-        None
-    }
-    let gain = structural_unwrap_render_wrappers(gain_effect)
-        .downcast_ref::<crate::effects::GainLifeEffect>()?;
-    let amount = damage_amount(damage_effect)?;
-    if !matches!(gain.player.base(), ChooseSpec::Player(PlayerFilter::You))
-        || !gain
-            .amount
-            .has_surface_hint(ironsmith_core::ValueSurfaceHint::WhereXIs)
-        || !amount.has_surface_hint(ironsmith_core::ValueSurfaceHint::WhereXIs)
-        || amount.unhinted() != gain.amount.unhinted()
-    {
-        return None;
-    }
-    let damage = describe_effect(damage_effect);
-    let damage = damage.trim().trim_end_matches('.');
-    if !damage.contains(", where X is ") {
-        return None;
-    }
-    Some(format!("{damage}. You gain X life"))
-}
 
 
 /// "Put all cards with the chosen name from among them into your hand and
@@ -511,9 +466,6 @@ pub(in crate::compiled_text) fn describe_prior_result_branch_then_negated_branch
     let mut negated = surface.clone();
     negated.negated = true;
     let negated_text = describe_effect_predicate(&EffectPredicate::PriorEffectResult(negated));
-    if negated_text.starts_with("not (") {
-        return None;
-    }
     let first_text = describe_effect(first);
     let first_text = first_text.trim().trim_end_matches('.');
     let then = describe_effect_list(&second_if.then);
@@ -702,7 +654,7 @@ pub(in crate::compiled_text) fn describe_control_target_then_former_opponent_dra
     }
     let control = describe_effect(control_effect);
     let control = control.trim().trim_end_matches('.');
-    if control.is_empty() || control.contains(". ") {
+    if control.is_empty() {
         return None;
     }
     Some(format!(
@@ -774,7 +726,7 @@ pub(in crate::compiled_text) fn describe_tap_target_then_greater_power_differenc
     }
     let tap_text = describe_effect(tap_effect);
     let tap_text = tap_text.trim().trim_end_matches('.');
-    if tap_text.is_empty() || tap_text.contains(". ") {
+    if tap_text.is_empty() {
         return None;
     }
     let subject = describe_choose_spec(&put.target);
@@ -873,7 +825,7 @@ pub(in crate::compiled_text) fn negated_prior_result_branch_condition(
     let mut negated = surface.clone();
     negated.negated = true;
     let text = describe_effect_predicate(&EffectPredicate::PriorEffectResult(negated));
-    (!text.starts_with("not (") && !text.trim().is_empty()).then_some(text)
+    (!text.trim().is_empty()).then_some(text)
 }
 
 /// "Exile cards from the top of your library until you exile a nonland card.
@@ -901,12 +853,10 @@ pub(in crate::compiled_text) fn describe_consult_then_grant_to_match(
     let consult_text = consult_text.trim().trim_end_matches('.');
     let grant_text = describe_effect(grant_effect);
     let grant_text = grant_text.trim();
-    let rest = grant_text
-        .strip_prefix("It gains ")
-        .or_else(|| grant_text.strip_prefix("it gains "))?;
+    let rest = grant_text.strip_prefix("it gains ")?;
     let noun = consult.filter.description();
     let noun = strip_indefinite_article(noun.trim());
-    if consult_text.is_empty() || consult_text.contains(". ") || noun.is_empty() || !noun.ends_with("card") {
+    if consult_text.is_empty() || noun.is_empty() || !noun.ends_with("card") {
         return None;
     }
     Some(format!("{consult_text}. That {noun} gains {rest}"))
@@ -993,7 +943,7 @@ pub(in crate::compiled_text) fn describe_target_player_free_cast_copy_or_fallbac
     }
     let fallback_text = describe_effect_list(&fallback.then);
     let fallback_text = lowercase_first(fallback_text.trim().trim_end_matches('.'));
-    if fallback_text.is_empty() || fallback_text.contains(". ") {
+    if fallback_text.is_empty() {
         return None;
     }
     // The fallback is yours: "If they don't, you draw a card."
@@ -1245,7 +1195,6 @@ pub(in crate::compiled_text) fn definite_player_pronoun_followup(followup: &str)
     let trimmed = followup.trim_start();
     match trimmed
         .strip_prefix("that player ")
-        .or_else(|| trimmed.strip_prefix("That player "))
     {
         Some(rest) => format!(
             "they {}",
@@ -1319,7 +1268,7 @@ pub(in crate::compiled_text) fn describe_entered_attached_host_copy(
         !(constraint.tag == tag_attached.tag
             && constraint.relation == crate::filter::TaggedOpbjectRelation::IsNotTaggedObject)
     });
-    let subject = strip_indefinite_article(&base.description()).to_string();
+    let subject = base.describe().without_article().to_string();
     Some(format!(
         "Each other {subject} becomes a copy of that {}",
         host.name()

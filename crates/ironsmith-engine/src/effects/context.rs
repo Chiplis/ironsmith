@@ -548,6 +548,7 @@ pub struct ExecutionContext<'a> {
     /// Provenance parent node for events emitted during this execution.
     pub provenance: ProvNodeId,
     pub(crate) duration_window_start: Option<crate::game_state::DurationWindowStart>,
+    pub(crate) resolution_window_start: Option<crate::game_state::DurationWindowStart>,
     /// Mana-choice restrictions scoped to this execution.
     pub mana: ManaExecutionContext,
     /// Ephemeral replacement effects scoped to this execution.
@@ -727,6 +728,7 @@ execution_context_snapshots! {
         mana: ManaExecutionContext,
         resolution_object_id_floor: Option<ObjectId>,
         duration_window_start: Option<crate::game_state::DurationWindowStart>,
+        resolution_window_start: Option<crate::game_state::DurationWindowStart>,
     }
     payment_binds_locally {
         source: ObjectId,
@@ -908,6 +910,7 @@ impl<'a> ExecutionContext<'a> {
             cause: EventCause::from_effect(source, controller),
             provenance: ProvNodeId::default(),
             duration_window_start: None,
+            resolution_window_start: None,
             mana: ManaExecutionContext::default(),
             replacement: ReplacementExecutionContext::default(),
             executing_effect: None,

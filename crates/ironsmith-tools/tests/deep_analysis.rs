@@ -104,7 +104,7 @@ fn cast(game: &mut GameState, spell: ironsmith::ObjectId, target: PlayerId) -> R
     if game.stack.len() != 1 {
         return Err(format!("{result:?}"));
     }
-    ironsmith::game_loop::resolve_stack_entry_with(game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(game, &mut dm).unwrap().expect_complete();
     Ok(())
 }
 

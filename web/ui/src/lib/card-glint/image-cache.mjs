@@ -28,6 +28,18 @@ export class CardGlintImageCache {
       this.entries.delete(url);this.bytes-=entry.bytes;entry.lease.dispose();
     }
   }
+  // A synchronous paint may borrow live images until it returns. Never
+  // start a second load or retain these across a cache eviction.
+  peekImages(urls){
+    const images=new Map();
+    for(const url of urls){
+      if(!url)continue;
+      const lease=this.entries.get(url)?.lease;
+      if(!lease)return null;
+      for(const [key,image] of lease.images)images.set(key,image);
+    }
+    return images;
+  }
   async images(urls,signal){
     const pending=[...new Set(urls.filter(Boolean))], leases=[];
     let index=0;

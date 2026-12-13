@@ -77,8 +77,20 @@ impl CasterControlWhileResolving for CastTaggedEffect {
     }
 }
 
+crate::effect_defaults!(CastTaggedEffect => CastTaggedEffect;
+    TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability
+);
+
 /// Effect that casts a tagged card immediately.
-impl EffectExecutor for CastTaggedEffect {
+impl crate::effects::EffectStructure for CastTaggedEffect {
+    fn visit_child_effects(&self, visitor: &mut dyn FnMut(&crate::effect::Effect)) {
+        if let Some(cost) = &self.alternative_cost {
+            crate::ability::visit_total_cost_owned_effects(cost, visitor);
+        }
+    }
+}
+
+impl crate::effects::EffectForecast for CastTaggedEffect {
     fn forecast_children(&self) -> crate::effects::ForecastChildren {
         crate::effects::ForecastChildren::Deferred
     }
@@ -86,12 +98,9 @@ impl EffectExecutor for CastTaggedEffect {
     fn result_action(&self) -> Option<crate::effect::PriorEffectAction> {
         Some(crate::effect::PriorEffectAction::Cast)
     }
-    fn visit_child_effects(&self, visitor: &mut dyn FnMut(&crate::effect::Effect)) {
-        if let Some(cost) = &self.alternative_cost {
-            crate::ability::visit_total_cost_owned_effects(cost, visitor);
-        }
-    }
+}
 
+impl EffectExecutor for CastTaggedEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,

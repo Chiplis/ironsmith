@@ -34,7 +34,7 @@ fn initiative_and_token_coordination_executes_both_entry_actions_once() {
                 crate::effects::execute_effect(&mut game, effect, &mut ctx).unwrap();
             }
         }
-        assert_eq!(game.initiative, Some(alice));
+        assert_eq!(game.initiative(), Some(alice));
         let tokens = game
             .battlefield
             .iter()

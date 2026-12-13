@@ -75,7 +75,7 @@ fn actual_batch_observers_fire_once_and_use_created_card_count_on_both_routes(){
   for event in resolve(&mut game,&creators[route]){game.queue_trigger_event(Default::default(),event);}
   let mut queue=ironsmith::triggers::TriggerQueue::new();let mut dm=ironsmith::decision::SelectFirstDecisionMaker;
   ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game,&mut queue,&mut dm).unwrap();assert_eq!(queue.entries.len(),2,"one completion, one trigger peractual observer");
-  ironsmith::game_loop::put_triggers_on_stack(&mut game,&mut queue).unwrap();while !game.stack.is_empty(){ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();}
+  ironsmith::game_loop::put_triggers_on_stack(&mut game,&mut queue).unwrap();while !game.stack.is_empty(){ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();}
   let treasures=game.battlefield.iter().filter(|id|game.object(**id).is_some_and(|object|object.kind==ironsmith::object::ObjectKind::Token)&&game.current_subtypes(**id).is_some_and(|types|types.contains(&ironsmith::types::Subtype::Treasure))).count();assert_eq!(treasures,3,"amount is number of real cards, not number of child creation nodes");
   let elementals=game.battlefield.iter().filter(|id|game.object(**id).is_some_and(|object|object.kind==ironsmith::object::ObjectKind::Token)&&game.current_subtypes(**id).is_some_and(|types|types.contains(&ironsmith::types::Subtype::Elemental))).count();assert_eq!(elementals,1,"multi-identity batch is one Conjure operation");
  }

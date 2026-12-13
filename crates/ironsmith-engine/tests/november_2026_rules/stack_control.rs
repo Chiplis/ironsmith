@@ -236,7 +236,7 @@ fn the_player_taking_a_duress_can_choose_its_caster_as_the_new_target() {
             StackEntry::new(changing, TAKER).with_targets(vec![Target::Object(duress)]),
         );
         let mut choices = Retarget(false);
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
         assert!(choices.0, "{control} should offer to retarget Duress");
         assert_eq!(game.stack[0].targets, [Target::Player(CASTER)]);
     }
@@ -255,7 +255,7 @@ fn invert_polarity_publishes_control_only_for_a_won_flip() {
         game.push_to_stack(StackEntry::new(steal, TAKER).with_targets(vec![Target::Object(spell)]));
         game.force_next_coin_flip(face);
         ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker)
-            .unwrap();
+            .unwrap().expect_complete();
         if face == CoinFace::Heads {
             assert_eq!(game.stack.len(), 1);
             assert_eq!(game.stack[0].controller, TAKER);

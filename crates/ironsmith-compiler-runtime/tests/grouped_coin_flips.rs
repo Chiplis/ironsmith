@@ -144,7 +144,7 @@ fn stack(g: &mut GameState, events: Vec<TriggerEvent>, dm: &mut Choices) -> usiz
 fn settle(g: &mut GameState, dm: &mut Choices) {
     for _ in 0..64 {
         if g.stack.is_empty() { return; }
-        resolve_stack_entry_with(g, dm).unwrap();
+        resolve_stack_entry_with(g, dm).unwrap().expect_complete();
         assert!(!dm.pending, "settle requires completed decisions");
         put_triggers_on_stack_with_dm(g, &mut TriggerQueue::new(), dm).unwrap();
     }
@@ -403,7 +403,7 @@ fn partner_combat_runs_only_on_controllers_turn_and_each_win_gets_its_own_trigge
             assert_eq!(begin_combat(&mut g, B, &mut dm), 0);
             force(&mut g, &[H, H, T]);
             assert_eq!(begin_combat(&mut g, A, &mut dm), 1);
-            resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+            resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_complete();
             assert_eq!(stack(&mut g, vec![], &mut dm), 2,
                 "the terminal loss is not a win; equal-looking wins remain separate occurrences");
             settle(&mut g, &mut dm);
@@ -670,14 +670,14 @@ fn pending_native_firecat_trigger_cannot_publish_partial_counters_or_win_trigger
         library(&mut g, A, 4);
         let mut dm = Choices::default();
         cast(&mut g, card, &mut dm);
-        resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_complete();
         assert_eq!(stack(&mut g, vec![], &mut dm), 1);
         let cat = g.find_object_by_stable_id(stable).unwrap();
         force(&mut g, &[H, H, T]);
         let saved = g.clone();
         dm.option_players.clear();
         dm.pause_on_option = Some(2);
-        resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_pending();
         assert!(dm.pending);
         assert_eq!(g.stack.len(), 1, "the original ETB trigger stays on the stack");
         assert_eq!(g.counter_count(cat, CounterType::PlusOnePlusOne), 0);
@@ -860,7 +860,7 @@ fn mirror_march_copies_exact_entry_lki_grants_noncopiable_haste_and_exiles_only_
                 let stable = g.object(card).unwrap().stable_id;
                 let mut dm = Choices::default();
                 cast(&mut g, card, &mut dm);
-                resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+                resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_complete();
                 assert_eq!(stack(&mut g, vec![], &mut dm), 1);
                 let original = g.find_object_by_stable_id(stable).unwrap();
                 if leaves {
@@ -924,7 +924,7 @@ fn mutalith_retains_each_opponents_coin_and_damages_only_the_losing_associations
             library(&mut g, A, 5);
             let mut dm = Choices::default();
             cast(&mut g, spell, &mut dm);
-            resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+            resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_complete();
             assert_eq!(stack(&mut g, vec![], &mut dm), 1);
             let source = g.find_object_by_stable_id(stable).unwrap();
             assert!(g.current_has_static_ability_id(source, StaticAbilityId::Trample));
@@ -1078,7 +1078,7 @@ fn yusri_pending_numeric_choice_publishes_no_flip_or_permission_and_can_resume()
         force(&mut g, &[H; 5]);
         attack(&mut g, source, &mut dm);
         let before = g.irreversible_random_count();
-        resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_pending();
         assert!(dm.pending);
         assert_eq!(g.stack.len(), 1);
         assert_eq!(g.irreversible_random_count(), before);
@@ -1140,7 +1140,7 @@ fn frozen_edgar_draws_for_current_controlled_artifacts_and_its_batch_rule_needs_
             let stable = g.object(spell).unwrap().stable_id;
             let mut dm = Choices::default();
             cast(&mut g, spell, &mut dm);
-            resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+            resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_complete();
             assert_eq!(stack(&mut g, vec![], &mut dm), 1);
             let source = g.find_object_by_stable_id(stable).unwrap();
             object(&mut g, A, Zone::Battlefield, "Artifact before resolution", "Type: Artifact");

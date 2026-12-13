@@ -204,21 +204,17 @@ fn collect_counter_removal_candidate_zones(filter: &ObjectFilter, zones: &mut Ve
     }
 }
 
-impl EffectExecutor for RemoveAnyCountersAmongEffect {
-    fn supports_simultaneous_player_action(&self) -> bool {
-        true
-    }
+crate::effect_defaults!(RemoveAnyCountersAmongEffect => RemoveAnyCountersAmongEffect;
+    EffectStructure, ManaProductionCapability, EffectForecast
+);
 
-    fn prepare_simultaneous_player_action(
-        &self,
-        _game: &GameState,
-        _ctx: &mut ExecutionContext,
-    ) -> Result<Box<dyn crate::effects::SimultaneousEffectProposal>, ExecutionError> {
-        Ok(super::remove_counters::selected_counter_removal_proposal(
-            super::remove_counters::CounterRemovalSelector::Among(self.clone()),
-        ))
+impl crate::effects::TargetingCapability for RemoveAnyCountersAmongEffect {
+    fn decision_related_object_specs(&self) -> Vec<ChooseSpec> {
+        vec![ChooseSpec::All(self.filter.clone())]
     }
+}
 
+impl crate::effects::CostCapability for RemoveAnyCountersAmongEffect {
     fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
         Some(self)
     }
@@ -239,10 +235,28 @@ impl EffectExecutor for RemoveAnyCountersAmongEffect {
         Some(self.count.min(available))
     }
 
-    fn decision_related_object_specs(&self) -> Vec<ChooseSpec> {
-        vec![ChooseSpec::All(self.filter.clone())]
+    fn cost_description(&self) -> Option<String> {
+        Some(cost_display(self))
+    }
+}
+
+impl crate::effects::PreparedActionCapability for RemoveAnyCountersAmongEffect {
+    fn supports_simultaneous_player_action(&self) -> bool {
+        true
     }
 
+    fn prepare_simultaneous_player_action(
+        &self,
+        _game: &GameState,
+        _ctx: &mut ExecutionContext,
+    ) -> Result<Box<dyn crate::effects::SimultaneousEffectProposal>, ExecutionError> {
+        Ok(super::remove_counters::selected_counter_removal_proposal(
+            super::remove_counters::CounterRemovalSelector::Among(self.clone()),
+        ))
+    }
+}
+
+impl EffectExecutor for RemoveAnyCountersAmongEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -252,10 +266,6 @@ impl EffectExecutor for RemoveAnyCountersAmongEffect {
         super::remove_counters::execute_selected_removal_transaction(game, ctx, |game, ctx| {
             execute_distributed_counter_removal(self, game, ctx)
         })
-    }
-
-    fn cost_description(&self) -> Option<String> {
-        Some(cost_display(self))
     }
 }
 
@@ -1443,6 +1453,10 @@ mod wide_distributed_continuation_contract_tests {
         }
     }
     #[derive(Debug,Clone)]struct FailLater;
+    crate::effect_defaults!(FailLater => Native;
+        EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+    );
+
     impl EffectExecutor for FailLater {
         fn execute(&self,game:&mut GameState,_ctx:&mut ExecutionContext)->Result<EffectOutcome,ExecutionError> {
             if game.player(PlayerId::from_index(0)).unwrap().life!=21 {return Err(ExecutionError::InternalError("earlier replacement was reordered behind later failure".into()));}

@@ -23,7 +23,7 @@ pub enum LinkedFaceLayout {
 
 /// Represents power or toughness values that may be variable.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk, Hash)]
 pub enum PtValue {
     /// Fixed numeric value (e.g., 4)
     Fixed(i32),

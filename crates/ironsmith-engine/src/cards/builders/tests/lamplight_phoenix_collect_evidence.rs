@@ -86,7 +86,7 @@ fn resolve_death_trigger(accept: bool) -> (crate::GameState, StableId, Vec<Stabl
     crate::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut decisions)
         .expect("death trigger should go on the stack");
     crate::game_loop::resolve_stack_entry_with(&mut game, &mut decisions)
-        .expect("death trigger should resolve");
+        .expect("death trigger should resolve").expect_complete();
 
     (game, source_stable, evidence_stable)
 }

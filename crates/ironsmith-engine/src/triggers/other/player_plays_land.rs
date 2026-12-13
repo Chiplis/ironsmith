@@ -75,6 +75,10 @@ impl TriggerMatcher for PlayerPlaysLandTrigger {
         }
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         let player_text = match &self.player {
             PlayerFilter::You => "you play",

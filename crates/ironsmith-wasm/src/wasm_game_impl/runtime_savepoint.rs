@@ -98,6 +98,7 @@ runtime_savepoint! {
     runner: Option<ironsmith::turn_runner::TurnRunner>,
     grand_melee_host_lanes: HashMap<u32, GrandMeleeHostLane>,
     suspended_subgame_hosts: Vec<(Option<ironsmith::turn_runner::TurnRunner>, bool, TriggerQueue, PriorityLoopState, HashMap<u32, GrandMeleeHostLane>)>,
+    pending_puzzle_start: bool,
     runner_awaiting_priority: bool,
     runner_pending_decision: bool,
     auto_cleanup_discard: bool,

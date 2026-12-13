@@ -13,34 +13,11 @@ use crate::target::ChooseSpec;
 use crate::zone::Zone;
 pub use ironsmith_core::ReturnFromGraveyardToHandEffect;
 
-impl EffectExecutor for ReturnFromGraveyardToHandEffect {
-    fn result_action(&self) -> Option<crate::effect::PriorEffectAction> {
-        Some(crate::effect::PriorEffectAction::Returned)
-    }
-    fn supports_simultaneous_player_action(&self) -> bool {
-        true
-    }
+crate::effect_defaults!(ReturnFromGraveyardToHandEffect => ReturnFromGraveyardToHandEffect;
+    EffectStructure, CostCapability, ManaProductionCapability
+);
 
-    fn prepare_simultaneous_player_action(
-        &self,
-        _game: &GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<Box<dyn crate::effects::SimultaneousEffectProposal>, ExecutionError> {
-        Ok(super::movement_instruction::prepare_movement_instruction(
-            self.clone(),
-            ctx,
-        ))
-    }
-
-    #[crate::effects::project_effect_outcome]
-    fn execute_with_outputs(
-        &self,
-        game: &mut GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<CompletedEffectOutputs, ExecutionError> {
-        super::movement_instruction::execute_movement_instruction(self.clone(), game, ctx)
-    }
-
+impl crate::effects::TargetingCapability for ReturnFromGraveyardToHandEffect {
     fn get_target_spec(&self) -> Option<&ChooseSpec> {
         if self.random {
             None
@@ -63,6 +40,40 @@ impl EffectExecutor for ReturnFromGraveyardToHandEffect {
 
     fn target_description(&self) -> &'static str {
         "card in graveyard to return"
+    }
+}
+
+impl crate::effects::PreparedActionCapability for ReturnFromGraveyardToHandEffect {
+    fn supports_simultaneous_player_action(&self) -> bool {
+        true
+    }
+
+    fn prepare_simultaneous_player_action(
+        &self,
+        _game: &GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<Box<dyn crate::effects::SimultaneousEffectProposal>, ExecutionError> {
+        Ok(super::movement_instruction::prepare_movement_instruction(
+            self.clone(),
+            ctx,
+        ))
+    }
+}
+
+impl crate::effects::EffectForecast for ReturnFromGraveyardToHandEffect {
+    fn result_action(&self) -> Option<crate::effect::PriorEffectAction> {
+        Some(crate::effect::PriorEffectAction::Returned)
+    }
+}
+
+impl EffectExecutor for ReturnFromGraveyardToHandEffect {
+    #[crate::effects::project_effect_outcome]
+    fn execute_with_outputs(
+        &self,
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<CompletedEffectOutputs, ExecutionError> {
+        super::movement_instruction::execute_movement_instruction(self.clone(), game, ctx)
     }
 }
 

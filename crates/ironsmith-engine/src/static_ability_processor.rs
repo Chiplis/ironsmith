@@ -1726,6 +1726,10 @@ mod checked_discovery_tests {
 
     #[derive(Debug, Clone)]
     struct EnterWithUnboundedDiscovery;
+    crate::effect_defaults!(EnterWithUnboundedDiscovery => Native;
+        EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+    );
+
     impl crate::effects::EffectExecutor for EnterWithUnboundedDiscovery {
         fn execute(&self, game: &mut GameState, ctx: &mut crate::effects::ExecutionContext)
             -> Result<crate::effect::EffectOutcome, crate::effects::ExecutionError> {
@@ -3064,6 +3068,10 @@ fn typed_text_domain_failure_is_checked_without_a_power_toughness_effect() {
     #[derive(Debug, Clone)]
     #[allow(dead_code)]
     struct UnmodeledWords(&'static str);
+    crate::effect_defaults!(UnmodeledWords => Native;
+        EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+    );
+
     impl crate::effects::EffectExecutor for UnmodeledWords {
         fn execute(&self, _: &mut GameState, _: &mut crate::effects::ExecutionContext)
             -> Result<crate::effect::EffectOutcome, crate::effects::ExecutionError>

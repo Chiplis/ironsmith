@@ -391,7 +391,7 @@ impl GameState {
         }
         // Prior zone changes may still name a retired object. They cannot
         // resolve to a new position; discard those dead aliases altogether.
-        self.zone_change_result_objects
+        self.object_store.zone_change_result_objects
             .retain(|source, destinations| {
                 !retired.contains(source) && !destinations.iter().any(|id| retired.contains(id))
             });

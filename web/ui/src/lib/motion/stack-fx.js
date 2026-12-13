@@ -166,10 +166,14 @@ export function launchComet({
   duration = null,
   durationScale = 1,
   size = 1,
+  onLaunch,
 } = {}) {
   const origin = center(from);
   const end0 = center(to);
-  if (!origin || !end0 || prefersReducedMotion() || !ensureCanvas()) return Promise.resolve();
+  if (!origin || !end0 || prefersReducedMotion() || !ensureCanvas()) {
+    onLaunch?.(0);
+    return Promise.resolve();
+  }
   const distance = Math.hypot(end0.x - origin.x, end0.y - origin.y);
   const total = (duration ?? {
     star: 420 + distance * 0.42,
@@ -205,6 +209,7 @@ export function launchComet({
   let lastRaw = 0;
   let previousT = 0;
   const began = performance.now();
+  onLaunch?.(total);
   return new Promise((resolve) => {
     let landed = false;
     effects.add({
@@ -243,6 +248,7 @@ export function launchComet({
             renderer.line(core[i - 1], core[i], (style === "spark" ? 1.2 : 2.4) * size, "255, 255, 255", 0.75);
           }
         }
+        if (style === "wisp") renderer.flare(point.x, point.y, 46 * size, rgb, 0.76);
         drawHead(point.x, point.y, (style === "spark" ? 3.5 : style === "bolt" ? 4.5 : 8) * size, rgb);
         // Shed sparks and the odd four-point star.
         const shed = Math.min(14, (style === "spark" ? 1 : style === "wisp" ? 3 : 4) * Math.max(1, Math.round(fresh.length / 2)));
@@ -314,6 +320,21 @@ export function burst({ at, rect = null, rgb = "183, 156, 255", accentRgb = null
 }
 
 /** A ring that expands from a point and fades: the shockwave of a landing. */
+export function lightFlash({ at, rgb, radius = 72, duration = 320, delay = 0 }) {
+  const point = center(at);
+  if (!point || prefersReducedMotion() || !ensureCanvas()) return;
+  const began = performance.now() + delay;
+  effects.add({
+    step(now) {
+      if (now < began) return true;
+      const t = clamp01((now - began) / duration);
+      renderer.flare(point.x, point.y, radius * (0.32 + 0.68 * easeOut(t)), rgb, (1 - t) ** 2);
+      return t < 1;
+    },
+  });
+  start();
+}
+
 export function shockwave({ at, rgb = "183, 156, 255", radius = 90, duration = 520, width = 3 }) {
   const origin = center(at);
   if (!origin || prefersReducedMotion() || !ensureCanvas()) return;

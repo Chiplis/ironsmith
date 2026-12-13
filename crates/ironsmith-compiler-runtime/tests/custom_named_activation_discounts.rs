@@ -29,7 +29,7 @@ fn actual_fallow_grave_reduces_only_its_controllers_graveyard_revive_price() {
    play::activate(&mut game,card,play::activated_at(&source[route],0),&mut play::Script::default());
    assert_eq!(game.player(play::A).unwrap().mana_pool.total(),0);
    let original=game.find_object_by_stable_id(stable).unwrap();assert_eq!(game.object(original).unwrap().zone,Zone::Exile);
-   while !game.stack.is_empty(){ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut play::Script::default()).unwrap();}
+   while !game.stack.is_empty(){ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut play::Script::default()).unwrap().expect_complete();}
    let token=*game.battlefield.iter().find(|id|game.object(**id).unwrap().kind==ironsmith::object::ObjectKind::Token).unwrap();
    assert_eq!(game.object(token).unwrap().name.as_ref(),"Revived Colpah");assert!(game.object(token).unwrap().mana_cost.is_none());
   }

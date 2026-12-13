@@ -73,7 +73,7 @@ fn hand_cost_exile_link_and_optional_attack_copy_follow_recipient_controller() {
         assert_eq!(game.player(A).unwrap().mana_pool.total(), 0);
         assert!(dm.public_views > 0, "authoritative reveal cost is paid before ability resolution");
         assert_eq!(game.object(source).unwrap().zone, Zone::Hand, "exile is the resolving effect, not an extra cost");
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         let exiled = game.find_object_by_stable_id(stable).unwrap();
         assert_eq!(game.object(exiled).unwrap().zone, Zone::Exile);
         let has_trigger=|game:&GameState,id:ObjectId|game.current_abilities(id).unwrap_or_default().iter().any(|ability|matches!(&ability.kind,ironsmith::ability::AbilityKind::Triggered(_)));
@@ -85,11 +85,11 @@ fn hand_cost_exile_link_and_optional_attack_copy_follow_recipient_controller() {
         attack(&mut game, host, &mut dm);
         assert_eq!(game.stack.len(), 1);
         assert_eq!(game.stack[0].controller, controller);
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.stack.len(), usize::from(take));
         if take {
             assert_eq!(game.stack[0].controller, controller);
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         }
         assert_eq!(game.player(controller).unwrap().life, if take {21} else {20});
         assert_eq!(game.object(exiled).unwrap().zone, Zone::Exile, "copy cast never consumes original");
@@ -106,7 +106,7 @@ fn leaving_either_linked_incarnation_ends_grant_without_revival_on_reentry() {
         let stable=game.object(source).unwrap().stable_id;
         game.player_mut(A).unwrap().mana_pool.add(ironsmith::mana::ManaSymbol::Blue,1);
         let mut dm=Choices {host,cast:false,public_views:0}; activate(&mut game,source,&mut dm);
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
         let host=if departure_of_card {let exiled=game.find_object_by_stable_id(stable).unwrap();let hand=move_to(&mut game,exiled,Zone::Hand);move_to(&mut game,hand,Zone::Exile);host} else {let hand=move_to(&mut game,host,Zone::Hand);move_to(&mut game,hand,Zone::Battlefield)};
         attack(&mut game,host,&mut dm);assert!(game.stack.is_empty(), "new incarnation cannot revive expired inscription relationship");
     }}
@@ -138,12 +138,12 @@ fn copied_or_stolen_activation_checks_current_controller_hand_and_cannot_exile_t
             // not the unrelated spell that performs the control change.
             game.stack[0].controller=controller;
         }
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
         let arrival=game.find_object_by_stable_id(stable).unwrap();
         assert_eq!(game.object(arrival).unwrap().zone,if controller==A {Zone::Exile}else{Zone::Hand},"foreign-controlled ability cannot exile a card from someone else's hand");
         if copied {
             game.set_current_controller(host,A).unwrap();
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
             let arrival=game.find_object_by_stable_id(stable).unwrap();assert_eq!(game.object(arrival).unwrap().zone,Zone::Exile);
             attack(&mut game,host,&mut dm);assert_eq!(game.stack.len(),1,"only successful exact hand exile creates one link");
         } else if controller==B {
@@ -157,7 +157,7 @@ fn missing_source_or_empty_creature_choice_does_not_exile_or_create_a_link() {
         let (mut game,source,host,mut dm)=pending_activation(&definition,A);
         let stable=game.object(source).unwrap().stable_id;
         if source_left {move_to(&mut game,source,Zone::Graveyard);} else {move_to(&mut game,host,Zone::Graveyard);}
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
         let arrival=game.find_object_by_stable_id(stable).unwrap();
         assert_eq!(game.object(arrival).unwrap().zone,if source_left {Zone::Graveyard}else{Zone::Hand});
         if source_left {attack(&mut game,host,&mut dm);assert!(game.stack.is_empty());}
@@ -171,7 +171,7 @@ fn prevented_or_redirected_exile_cannot_create_a_granted_attack_trigger() {
         let mut replacement=ironsmith::replacement::ZoneReplacementSpec::new(ironsmith::target::ObjectFilter::specific(source),Zone::Graveyard).from_zone(Zone::Hand).to_zone(Zone::Exile).build(source,A);
         if prevent {replacement.replacement=ironsmith::replacement::ReplacementAction::Prevent;}
         game.effect_store.replacement_effects.add_one_shot_effect(replacement);
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
         let arrival=game.find_object_by_stable_id(stable).unwrap();assert_eq!(game.object(arrival).unwrap().zone,if prevent {Zone::Hand}else{Zone::Graveyard});
         attack(&mut game,host,&mut dm);assert!(game.stack.is_empty(),"no successful exile arrival means no inscription link");
     }}
@@ -193,20 +193,20 @@ fn exact_inner_thoughts_source_activates_from_hand_and_attack_casts_draw_copy() 
         let source=game.create_object_from_definition(&definition,A,Zone::Hand);let source_stable=game.object(source).unwrap().stable_id;
         game.player_mut(A).unwrap().mana_pool.add(ironsmith::mana::ManaSymbol::Colorless,1);game.player_mut(A).unwrap().mana_pool.add(ironsmith::mana::ManaSymbol::Blue,1);
         let mut dm=Choices{host,cast:true,public_views:0};activate(&mut game,source,&mut dm);assert!(dm.public_views>0);
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();let exiled=game.find_object_by_stable_id(source_stable).unwrap();assert_eq!(game.object(exiled).unwrap().zone,Zone::Exile);
-        attack(&mut game,host,&mut dm);assert_eq!(game.stack.len(),1);ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();assert_eq!(game.stack.len(),1,"source spell is copied and cast, never consumed");
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();let drawn=game.find_object_by_stable_id(drawn_stable).unwrap();assert!(game.player(A).unwrap().hand.contains(&drawn));assert_eq!(game.object(exiled).unwrap().zone,Zone::Exile);
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();let exiled=game.find_object_by_stable_id(source_stable).unwrap();assert_eq!(game.object(exiled).unwrap().zone,Zone::Exile);
+        attack(&mut game,host,&mut dm);assert_eq!(game.stack.len(),1);ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();assert_eq!(game.stack.len(),1,"source spell is copied and cast, never consumed");
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();let drawn=game.find_object_by_stable_id(drawn_stable).unwrap();assert!(game.player(A).unwrap().hand.contains(&drawn));assert_eq!(game.object(exiled).unwrap().zone,Zone::Exile);
     }
 }
 #[test]
 fn copying_recipient_does_not_copy_resolution_granted_attack_ability() {
     for definition in definitions() {
-        let (mut game,source,host,mut dm)=pending_activation(&definition,A);ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+        let (mut game,source,host,mut dm)=pending_activation(&definition,A);ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
         let outcome=execute_effect(&mut game,&Effect::new(ironsmith::effects::CreateTokenCopyEffect::one(ironsmith::target::ChooseSpec::SpecificObject(host))),&mut EffectContext::new_default(source,A)).unwrap();
         let ironsmith::effect::OutcomeValue::Objects(copies)=outcome.value else {panic!("ordinary recipient token copy expected")};assert_eq!(copies.len(),1);
         attack(&mut game,copies[0],&mut dm);assert!(game.stack.is_empty(),"gained attack trigger is not part of recipient copiable values");
         attack(&mut game,host,&mut dm);assert_eq!(game.stack.len(),1,"original creature retains its independent gained trigger");
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();assert!(game.stack.is_empty(),"declining copied-card cast remains optional");
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();assert!(game.stack.is_empty(),"declining copied-card cast remains optional");
     }
 }
 
@@ -215,11 +215,11 @@ fn independent_inscriptions_on_one_recipient_capture_distinct_exact_card_ids() {
     for definition in definitions() {for departing in [None,Some(0usize),Some(1usize)] {
         let (mut game,source,host,mut dm)=pending_activation(&definition,A);
         let first_stable=game.object(source).unwrap().stable_id;
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
         let first=game.find_object_by_stable_id(first_stable).unwrap();
         let second=game.create_object_from_definition(&definition,A,Zone::Hand);let second_stable=game.object(second).unwrap().stable_id;
         game.player_mut(A).unwrap().mana_pool.add(ironsmith::mana::ManaSymbol::Blue,1);
-        activate(&mut game,second,&mut dm);ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+        activate(&mut game,second,&mut dm);ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
         let second=game.find_object_by_stable_id(second_stable).unwrap();
         let references=game.effect_store.continuous_effects.effects().iter().filter_map(|effect| {
             let ironsmith::continuous::Modification::AddAbilityGeneric(ability)=&effect.modification else{return None;};
@@ -238,9 +238,9 @@ fn independent_inscriptions_on_one_recipient_capture_distinct_exact_card_ids() {
         dm.cast=true;attack(&mut game,host,&mut dm);
         let count=if departing.is_some(){1}else{2};assert_eq!(game.stack.len(),count);
         for _ in 0..count {
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
             // The newly cast copy is above any remaining attack trigger.
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
         }
         assert!(game.stack.is_empty());assert_eq!(game.player(A).unwrap().life,20+count as i32);
     }}
@@ -249,10 +249,10 @@ fn independent_inscriptions_on_one_recipient_capture_distinct_exact_card_ids() {
 fn departing_or_reexiled_card_after_trigger_announcement_cannot_satisfy_captured_reference() {
     for definition in definitions() {for reexile in [false,true] {
         let (mut game,source,host,mut dm)=pending_activation(&definition,A);let stable=game.object(source).unwrap().stable_id;
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();let exiled=game.find_object_by_stable_id(stable).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();let exiled=game.find_object_by_stable_id(stable).unwrap();
         dm.cast=true;attack(&mut game,host,&mut dm);assert_eq!(game.stack.len(),1);
         let hand=move_to(&mut game,exiled,Zone::Hand);if reexile {move_to(&mut game,hand,Zone::Exile);}
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
         assert!(game.stack.is_empty(),"a new incarnation never revives the exact exiled-card reference");assert_eq!(game.player(A).unwrap().life,20);
     }}
 }
@@ -268,9 +268,9 @@ fn gained_body_local_exile_shadows_the_granting_abilitys_parent_exile_receipt() 
     for definition in [direct,ironsmith_runtime_catalog::artifact_materializer::materialize_artifact(&decoded).unwrap()] {
         let (mut game,source,host,mut dm)=pending_activation(&definition,A);let original_stable=game.object(source).unwrap().stable_id;
         let local=ironsmith_compiler_runtime::compile_to_runtime_definition("Local result reward","Type: Sorcery\nYou gain 3 life.",false).unwrap();let local=game.create_object_from_definition(&local,A,Zone::Library);let local_stable=game.object(local).unwrap().stable_id;
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();dm.cast=true;attack(&mut game,host,&mut dm);assert_eq!(game.stack.len(),1);
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();assert_eq!(game.stack.len(),1,"locally exiled card is copied");
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();assert_eq!(game.player(A).unwrap().life,23,"local result wins over the identically named parent reference");
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();dm.cast=true;attack(&mut game,host,&mut dm);assert_eq!(game.stack.len(),1);
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();assert_eq!(game.stack.len(),1,"locally exiled card is copied");
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();assert_eq!(game.player(A).unwrap().life,23,"local result wins over the identically named parent reference");
         assert_eq!(game.object(game.find_object_by_stable_id(original_stable).unwrap()).unwrap().zone,Zone::Exile);
         assert_eq!(game.object(game.find_object_by_stable_id(local_stable).unwrap()).unwrap().zone,Zone::Exile);
     }

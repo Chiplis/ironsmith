@@ -2080,6 +2080,10 @@ fn unmodeled_codec_payer() -> ironsmith::costs::Cost {
 fn unmodeled_codec_callback() -> ironsmith::effect::Effect {
     #[derive(Debug, Clone)]
     struct Callback;
+    ironsmith::effect_defaults!(Callback => Native;
+        EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+    );
+
     impl ironsmith::effects::EffectExecutor for Callback {
         fn execute(&self, _game: &mut ironsmith::GameState, _ctx: &mut ironsmith::effects::EffectContext)
             -> Result<ironsmith::effect::EffectOutcome, ironsmith::effects::ExecutionError> {
@@ -3426,7 +3430,7 @@ mod compiled_counter_transfer_mode_tests {
             }
         }
         let mut chooser = PickOne { choices: 0 };
-        resolve_stack_entry_with(&mut game, &mut chooser).unwrap();
+        resolve_stack_entry_with(&mut game, &mut chooser).unwrap().expect_complete();
         assert!(chooser.choices > 0, "actual any-number transfer must offer a legal subset choice");
         assert_eq!(game.counter_count(from, CounterType::PlusOnePlusOne), 1);
         assert_eq!(game.counter_count(to, CounterType::PlusOnePlusOne), 1);

@@ -43,12 +43,12 @@ fn remember_single_cross_ability_player_choice(builder: &mut CardDefinitionBuild
         // (Stalking Leonin): a later activation reads the source's chosen
         // player, so the entry choice must be remembered on the source.
         AbilityKind::Activated(activated) => {
-            format!("{:?}", activated.effects).contains("ChosenPlayer")
+            ironsmith_core::tag::TagKeyWalk::contains_player_reference(&activated.effects, &crate::target::PlayerFilter::ChosenPlayer)
         }
         // "When the chosen player draws a card ..." (Booby Trap): another
         // ability's event subject is the remembered player.
         AbilityKind::Triggered(triggered) => {
-            format!("{:?}", triggered.trigger).contains("ChosenPlayer")
+            ironsmith_core::tag::TagKeyWalk::contains_player_reference(&triggered.trigger, &crate::target::PlayerFilter::ChosenPlayer)
         }
     });
     if !has_persistent_reference {
@@ -678,6 +678,7 @@ pub fn lower_normalized_card_ast_with_facts(
             crate::lowering_support::bind_activation_value_samples(&mut activated.effects);
         }
     }
+    super::linked_exile::bind_shuffled_exile_piles(&mut definition);
     super::linked_exile::bind_scalar_linked_exile(&mut definition);
     super::linked_exile::bind_champion_pairs(&mut definition);
     super::linked_exile::bind_static_linked_exile(&mut definition);

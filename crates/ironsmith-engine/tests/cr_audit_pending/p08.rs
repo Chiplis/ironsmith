@@ -558,7 +558,7 @@ fn cr_613_7m_simultaneous_entry_timestamps_follow_apnap() {
     let spell = game.create_object_from_definition(&mass, alice(), Zone::Stack);
     game.stack.push(ironsmith::StackEntry::new(spell, alice()));
     let mut dm = OrderBobFirst { prompts: Vec::new() };
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     let a = game.find_object_by_stable_id(sa).unwrap();
     let b = game.find_object_by_stable_id(sb).unwrap();
     assert!(game.battlefield.contains(&a) && game.battlefield.contains(&b), "fixture: both returned");
@@ -609,7 +609,7 @@ fn cast_with(
 ) {
     let spell = game.create_object_from_definition(def, controller, Zone::Stack);
     game.stack.push(ironsmith::StackEntry::new(spell, controller).with_targets(targets));
-    ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap().expect_complete();
 }
 fn cast(game: &mut GameState, def: &CardDefinition, controller: PlayerId, targets: Vec<ironsmith::Target>) {
     let mut dm = ironsmith::decision::SelectFirstDecisionMaker;
@@ -825,7 +825,7 @@ fn cr_614_11b_616_2_replaced_draw_is_not_revealed_and_gain_becomes_draw_becomes_
     let src = put_creature(&mut game, alice(), "Healer", 1, 1, ColorSet::WHITE);
     game.stack.push(ironsmith::StackEntry::ability(src, alice(), vec![ironsmith::Effect::gain_life(1)]));
     let mut dm = ironsmith::decision::SelectFirstDecisionMaker;
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     let moved = game.find_object_by_stable_id(stable).unwrap();
     assert_eq!(game.player(alice()).unwrap().life, 20, "CR 616.2: no life gained");
     assert_eq!(game.player(alice()).unwrap().library.len(), 3, "CR 616.2: no card drawn");
@@ -1085,7 +1085,7 @@ fn cr_616_1e_affected_player_chooses_any_applicable_replacement() {
         }
         game.stack.push(ironsmith::StackEntry::ability(src, alice(), vec![ironsmith::Effect::gain_life(1)]));
         let mut dm = PickReplacement(first);
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         results.push(game.player(alice()).unwrap().life - 20);
     }
     results.sort();
@@ -1154,7 +1154,7 @@ fn native_cast(game: &mut GameState, def: &CardDefinition, player: PlayerId, tar
         result = ironsmith::game_loop::apply_decision_context_with_dm(game, &mut queue, &mut state, &ctx, &mut dm);
     }
     assert!(!game.stack.is_empty(), "fixture: spell on stack");
-    ironsmith::game_loop::resolve_stack_entry_with(game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(game, &mut dm).unwrap().expect_complete();
 }
 // ---------------------------------------------------------------------------
 // 614.1b / 614.10 skips, 700, 703 turn-based actions
@@ -1189,7 +1189,7 @@ fn drive_turn(
                     log.life_at_first_main = Some(game.player(active).unwrap().life);
                     log.pool_green_at_first_main = Some(game.player(active).unwrap().mana_pool.green);
                 }
-                ironsmith::run_priority_loop_with(game, &mut queue, &mut dm).unwrap();
+                ironsmith::run_priority_loop_with(game, &mut queue, &mut dm).unwrap().expect_complete();
                 runner.priority_done();
             }
             TurnAction::Decision(ctx) => match ctx {
@@ -1369,6 +1369,67 @@ fn cr_614_1b_614_10_skip_effects_skip_the_next_occurrence_only() {
 }
 
 #[test]
+fn cr_614_10a_first_turn_draw_skip_preserves_a_one_shot_skip() {
+    use ironsmith::{Step, TurnAction, TurnRunner, TurnRunnerState};
+    let mut game = new_game();
+    game.skip_next_step(alice(), Step::Draw);
+    let mut queue = ironsmith::triggers::TriggerQueue::new();
+    for (turn, expected_remaining) in [(1, 1), (3, 0)] {
+        game.turn.turn_number = turn;
+        let mut runner = TurnRunner::from_state_for_sync(TurnRunnerState::Draw);
+        assert!(matches!(runner.advance(&mut game, &mut queue).unwrap(), TurnAction::Continue));
+        assert_eq!(game.pending_step_skips(alice(), Step::Draw), expected_remaining);
+    }
+}
+
+#[test]
+fn cr_103_8a_adding_a_draw_step_before_the_regular_turn_one_draw_skips_only_the_regular_step() {
+    use ironsmith::{Step, TurnAction, TurnRunner, TurnRunnerState};
+    let mut game = new_game();
+    let mut queue = ironsmith::triggers::TriggerQueue::new();
+    library_cards(&mut game, alice(), 4);
+    game.turn.phase = ironsmith::Phase::Beginning;
+    game.turn.step = Some(Step::Upkeep);
+    game.add_step_before(Step::Draw, Step::Draw);
+    let mut runner = TurnRunner::from_state_for_sync(TurnRunnerState::UpkeepPriority);
+    runner.advance(&mut game, &mut queue).unwrap();
+    assert!(matches!(runner.advance(&mut game, &mut queue).unwrap(), TurnAction::RunPriority));
+    assert_eq!(game.player(alice()).unwrap().hand.len(), 1);
+    runner.advance(&mut game, &mut queue).unwrap();
+    assert!(matches!(runner.state(), TurnRunnerState::Draw));
+    assert!(matches!(runner.advance(&mut game, &mut queue).unwrap(), TurnAction::Continue));
+    assert_eq!(game.player(alice()).unwrap().hand.len(), 1);
+}
+
+#[test]
+fn cr_616_1_player_selects_continuous_or_one_shot_skip() {
+    use ironsmith::{Step, TurnAction, TurnRunner, TurnRunnerState};
+    use ironsmith::decisions::context::DecisionContext;
+    for (step, state, text) in [
+        (Step::Draw, TurnRunnerState::Draw, "Skip your draw step."),
+        (Step::Untap, TurnRunnerState::Untap, "Players skip their untap steps."),
+    ] {
+        let definition = compile("Step replacement", &format!("Type: Enchantment\n{text}"));
+        for consume_next in [false, true] {
+            let mut game = new_game();
+            game.turn.turn_number = 3;
+            game.create_object_from_definition(&definition, alice(), Zone::Battlefield);
+            game.skip_next_step(alice(), step);
+            let mut queue = ironsmith::triggers::TriggerQueue::new();
+            let mut runner = TurnRunner::from_state_for_sync(state.clone());
+            let action = runner.advance(&mut game, &mut queue).unwrap();
+            let TurnAction::Decision(DecisionContext::Boolean(prompt)) = action else {
+                panic!("expected a choice between two applicable {step} replacements, got {action:?}");
+            };
+            assert_eq!(prompt.player, alice());
+            runner.respond_boolean(consume_next);
+            assert!(matches!(runner.advance(&mut game, &mut queue).unwrap(), TurnAction::Continue));
+            assert_eq!(game.pending_step_skips(alice(), step), u32::from(!consume_next));
+        }
+    }
+}
+
+#[test]
 fn cr_614_10b_action_after_skipping_happens_in_the_next_step() {
     let fasting = compile(
         "Mana Fasting",
@@ -1501,7 +1562,7 @@ fn cr_704_5t_completed_dungeon_is_removed_after_its_last_room_ability() {
             alice(),
             vec![ironsmith::Effect::venture_into_dungeon_player(ironsmith::PlayerFilter::You)],
         ));
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         let mut queue = ironsmith::triggers::TriggerQueue::new();
         ironsmith::game_loop::check_and_apply_sbas(&mut game, &mut queue).unwrap();
         let active_with_room_pending = game.active_dungeon(alice()).is_some() && !queue.entries.is_empty();
@@ -1511,7 +1572,7 @@ fn cr_704_5t_completed_dungeon_is_removed_after_its_last_room_ability() {
             }
             ironsmith::game_loop::put_triggers_on_stack(&mut game, &mut queue).unwrap();
             while !game.stack.is_empty() {
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             }
             ironsmith::game_loop::check_and_apply_sbas(&mut game, &mut queue).unwrap();
         }
@@ -1757,7 +1818,7 @@ fn cr_614_12c_anchor_word_choice_grants_only_the_chosen_ability() {
         let stable = game.object(spell).unwrap().stable_id;
         game.stack.push(ironsmith::StackEntry::new(spell, alice()));
         let mut dm = PickReplacement(first);
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         let s = game.find_object_by_stable_id(stable).unwrap();
         assert!(game.battlefield.contains(&s), "fixture: Siege entered");
         let c = put_creature(&mut game, alice(), "Leaver", 1, 1, ColorSet::RED);
@@ -1771,7 +1832,7 @@ fn cr_614_12c_anchor_word_choice_grants_only_the_chosen_ability() {
         ironsmith::game_loop::put_triggers_on_stack(&mut game, &mut queue).unwrap();
         let mut dm = ironsmith::decision::SelectFirstDecisionMaker;
         while !game.stack.is_empty() {
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         }
         let after = game.player(alice()).unwrap().life + game.player(bob()).unwrap().life;
         let creature_damage: u32 = game.battlefield.iter().map(|id| game.damage_on(*id)).sum();

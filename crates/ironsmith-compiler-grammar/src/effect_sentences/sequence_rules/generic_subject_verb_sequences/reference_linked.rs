@@ -1555,6 +1555,16 @@ pub fn parse_exile_face_down_pile_then_restack(
 
     let target = effect_sentences::parse_target_phrase(shape.target_tokens)?;
     let pile_tag = helper_tag_for_tokens(first_tokens, "face_down_pile");
+    // "If you do" requires both the named object and every requested library
+    // card to have entered this pile. Missing cards stay missing (CR 118.12).
+    let complete_pile = PredicateAst::ValueComparison {
+        left: Value::TaggedSnapshotCount {
+            tag: pile_tag.key.clone(),
+            filter: ObjectFilter::default(),
+        },
+        operator: crate::effect::ValueComparisonOperator::Equal,
+        right: Value::Add(Box::new(shape.library_count.clone()), Box::new(Value::Fixed(1))),
+    };
     Ok(Some(vec![
         EffectAst::TagAffected {
             effect: Box::new(EffectAst::subject_verb_exile(target, true)),
@@ -1565,9 +1575,10 @@ pub fn parse_exile_face_down_pile_then_restack(
             shape.library_count,
             crate::tag::TagRef::of(pile_tag.clone()),
         ),
-        EffectAst::Conditionals(ConditionalEffectAst::IfResult {
-            predicate: IfResultPredicate::Did,
-            effects: vec![
+        EffectAst::Conditionals(ConditionalEffectAst::Conditional {
+            predicate: complete_pile,
+            if_false: Vec::new(),
+            if_true: vec![
                 EffectAst::subject_verb_move_to_zone(
                     TargetAst::Tagged(crate::tag::TagRef::of(pile_tag), None),
                     crate::zone::Zone::Library,

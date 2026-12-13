@@ -25,6 +25,10 @@ impl SkipCombatPhasesEffect {
     }
 }
 
+crate::effect_defaults!(SkipCombatPhasesEffect => SkipCombatPhasesEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for SkipCombatPhasesEffect {
     fn execute(
         &self,

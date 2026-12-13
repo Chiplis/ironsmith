@@ -27,13 +27,31 @@ fn add_accepted_payment(total: u32, amount: u32) -> u32 {
     total.saturating_add(amount).min(i32::MAX as u32)
 }
 
-impl EffectExecutor for CollectManaPaymentsEffect {
+crate::effect_defaults!(CollectManaPaymentsEffect => CollectManaPaymentsEffect;
+    CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for CollectManaPaymentsEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
         for effect in &self.effects {
             visitor(effect);
         }
     }
+}
 
+impl crate::effects::TargetingCapability for CollectManaPaymentsEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        super::target_metadata::first_target_spec(&[&self.effects])
+    }
+    fn decision_related_object_specs(&self) -> Vec<ChooseSpec> {
+        super::target_metadata::related_object_specs(&[&self.effects])
+    }
+    fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
+        super::target_metadata::first_target_count(&[&self.effects])
+    }
+}
+
+impl EffectExecutor for CollectManaPaymentsEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -113,16 +131,6 @@ impl EffectExecutor for CollectManaPaymentsEffect {
                 result
             },
         )
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        super::target_metadata::first_target_spec(&[&self.effects])
-    }
-    fn decision_related_object_specs(&self) -> Vec<ChooseSpec> {
-        super::target_metadata::related_object_specs(&[&self.effects])
-    }
-    fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
-        super::target_metadata::first_target_count(&[&self.effects])
     }
 }
 

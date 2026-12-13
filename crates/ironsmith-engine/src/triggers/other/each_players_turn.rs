@@ -13,6 +13,10 @@ impl TriggerMatcher for EachPlayersTurnTrigger {
         event.kind() == EventKind::BeginningOfUpkeep
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::At)
+    }
+
     fn display(&self) -> String {
         "At the beginning of each player's turn".to_string()
     }

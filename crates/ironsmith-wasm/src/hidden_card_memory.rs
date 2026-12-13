@@ -27,22 +27,22 @@ pub(crate) struct HiddenCardMemory {
     known: HashMap<PlayerId, Vec<KnownHiddenCard>>,
 }
 
-fn tracked_zone(game: &GameState, object: &ironsmith::object::Object) -> bool {
-    match object.zone {
+fn tracked_zone(game: &GameState, id: ObjectId, zone: Zone) -> bool {
+    match zone {
         Zone::Hand | Zone::Library => true,
-        Zone::Exile | Zone::Battlefield => game.is_face_down(object.id),
+        Zone::Exile | Zone::Battlefield => game.physical_card_is_face_down(id),
         _ => false,
     }
 }
 
 fn still_known(game: &GameState, card: &KnownHiddenCard) -> bool {
-    let Some(object) = game.object(card.id) else {
+    let Some((object, zone)) = game.hidden_card_physical_object(card.id) else {
         return false;
     };
     if object.stable_id != card.stable_id
-        || object.zone != card.zone
+        || zone != card.zone
         || game.is_hidden_card_placeholder(card.id)
-        || !tracked_zone(game, object)
+        || !tracked_zone(game, card.id, zone)
     {
         return false;
     }
@@ -58,22 +58,38 @@ fn still_known(game: &GameState, card: &KnownHiddenCard) -> bool {
                 HiddenInfoOperation::LibraryShuffle { player, .. } if *player == object.owner))
 }
 
+/// Return the physical cards underneath a merged permanent, including a
+/// face-down component covered by a face-up card (CR 731.2e).
+pub(super) fn inspectable_merged_faces<'a>(
+    game: &'a GameState, may_inspect: impl Fn(ObjectId) -> bool + Copy + 'a,
+) -> impl Iterator<Item = (StableId, &'a ironsmith::object::Object)> + 'a {
+    game.battlefield.iter().filter_map(move |&id| {
+        let host = game.object(id)?.stable_id;
+        Some((host, game.merged_permanent(host)?))
+    }).flat_map(move |(host, merged)| {
+        merged.components.iter().filter(move |component| {
+            component.face_down && !game.is_hidden_card_placeholder(component.object.id)
+                && may_inspect(component.object.id)
+        }).map(move |component| (host, &component.destination_object))
+    })
+}
+
 impl HiddenCardMemory {
     fn remember(&mut self, game: &GameState, viewer: PlayerId, id: ObjectId) {
-        let Some(object) = game.object(id) else {
+        let Some((object, zone)) = game.hidden_card_physical_object(id) else {
             return;
         };
         // A player's own hand is always open to them.
-        if !tracked_zone(game, object)
+        if !tracked_zone(game, id, zone)
             || game.is_hidden_card_placeholder(id)
-            || (object.zone == Zone::Hand && game.controlling_player_for(object.owner) == viewer)
+            || (zone == Zone::Hand && game.controlling_player_for(object.owner) == viewer)
         {
             return;
         }
         let entry = KnownHiddenCard {
             id,
             stable_id: object.stable_id,
-            zone: object.zone,
+            zone,
             audit_checkpoint: game.crypto_audit_checkpoint(),
         };
         let known = self.known.entry(viewer).or_default();
@@ -127,22 +143,20 @@ impl HiddenCardMemory {
         }
         self.known.retain(|_, known| !known.is_empty());
 
-        // The controller may look at its own face-down permanents (CR 708.5).
-        let own_face_down = game.object_store.battlefield.iter().copied().filter(|id| {
-            game.is_face_down(*id)
-                && !game.is_hidden_card_placeholder(*id)
-                && game
-                    .current_controller(*id)
-                    .is_some_and(|controller| game.controlling_player_for(controller) == perspective)
-        });
-        let known_ids: Vec<ObjectId> = self
-            .known
-            .get(&perspective)
-            .into_iter()
-            .flatten()
-            .map(|card| card.id)
-            .chain(own_face_down)
-            .collect();
+        // A spell is already on the stack during payment, before the
+        // pending cast has a committed stack entry (CR 601.2a, 708.5).
+        let face_down = game.battlefield.iter().copied()
+            .chain(snapshot.stack_objects.iter().filter(|entry| entry.ability_kind.is_none())
+                .filter_map(|entry| entry.inspect_object_id.map(ObjectId::from_raw)))
+            .filter(|id| game.is_face_down(*id) && !game.is_hidden_card_placeholder(*id)
+                && game.object(*id).is_some_and(|object| game.merged_permanent(object.stable_id).is_none())
+                && game.physical_card_viewable_by(*id, perspective));
+        let merged = inspectable_merged_faces(game, |id| game.physical_card_viewable_by(id, perspective))
+            .map(|(_, object)| object.id);
+        let mut seen = HashSet::new();
+        let known_ids: Vec<_> = self.known.get(&perspective)
+            .into_iter().flatten().map(|card| card.id).chain(face_down).chain(merged)
+            .filter(|id| seen.insert(*id)).collect();
 
         for player in &mut snapshot.players {
             let owner = PlayerId::from_index(player.id);
@@ -175,11 +189,11 @@ impl HiddenCardMemory {
                 }
             }
             let needs_position = player.persistent_look_cards.iter().any(|card| card.zone.as_deref() == Some("library"));
-            let additions: Vec<&ironsmith::object::Object> = known_ids
+            let additions: Vec<_> = known_ids
                 .iter()
-                .filter_map(|id| game.object(*id))
-                .filter(|object| object.owner == owner)
-                .filter(|object| !player.persistent_look_cards.iter().any(|card| card.id == object.id.0))
+                .filter_map(|id| game.hidden_card_physical_object(*id))
+                .filter(|(object, _)| object.owner == owner)
+                .filter(|(object, _)| !player.persistent_look_cards.iter().any(|card| card.id == object.id.0))
                 .collect();
             if additions.is_empty() && !needs_position {
                 continue;
@@ -196,12 +210,13 @@ impl HiddenCardMemory {
                     }
                 })
                 .collect();
-            for object in additions {
-                // A face-down permanent's own characteristics hide its face.
-                let mut identity = object.clone();
-                identity.end_face_down_cast_overlay();
-                let mut card = ui_snapshot::viewed_card_snapshot(&identity);
-                card.zone = Some(decision_zone_name(object.zone));
+            for (object, zone) in additions {
+                let mut card = if game.physical_card_is_face_down(object.id) {
+                    ui_snapshot::inspected_face_snapshot(object)
+                } else {
+                    ui_snapshot::viewed_card_snapshot(object)
+                };
+                card.zone = Some(decision_zone_name(zone));
                 card.position = exact(object.id);
                 cards.push(Arc::new(card));
             }

@@ -82,11 +82,24 @@ fn keyword_saddle_event(
     )
 }
 
-impl EffectExecutor for SaddleCostEffect {
+crate::effect_defaults!(SaddleCostEffect => SaddleCostEffect;
+    EffectStructure, TargetingCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::CostCapability for SaddleCostEffect {
     fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
         Some(self)
     }
 
+    fn cost_description(&self) -> Option<String> {
+        Some(format!(
+            "Tap any number of other untapped creatures you control with total power {} or more",
+            self.required_power
+        ))
+    }
+}
+
+impl EffectExecutor for SaddleCostEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -176,13 +189,6 @@ impl EffectExecutor for SaddleCostEffect {
             },
         )
     }
-
-    fn cost_description(&self) -> Option<String> {
-        Some(format!(
-            "Tap any number of other untapped creatures you control with total power {} or more",
-            self.required_power
-        ))
-    }
 }
 
 impl CostExecutableEffect for SaddleCostEffect {
@@ -225,6 +231,10 @@ impl BecomeSaddledUntilEotEffect {
         Self
     }
 }
+
+crate::effect_defaults!(BecomeSaddledUntilEotEffect => BecomeSaddledUntilEotEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
 
 impl EffectExecutor for BecomeSaddledUntilEotEffect {
     fn execute(

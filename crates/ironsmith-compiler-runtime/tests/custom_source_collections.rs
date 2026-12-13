@@ -26,14 +26,14 @@ fn collection_pools_registrations_excludes_other_exiles_and_returns_only_one_car
  store(&mut game,source,first);store(&mut game,source,second);
  execute_effect(&mut game,&Effect::new(ironsmith::effects::ExileUntilEffect::source_leaves(ChooseSpec::SpecificObject(other))),&mut EffectContext::new_default(source,A)).unwrap();
  assert_eq!(game.effect_store.delayed_triggers.len(),1);assert_eq!(game.source_collection_objects(source,"cargo").len(),2);
- hit(&mut game,source,B);let mut queue=ironsmith::triggers::TriggerQueue::new();ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();assert_eq!(queue.entries.len(),1);ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();
+ hit(&mut game,source,B);let mut queue=ironsmith::triggers::TriggerQueue::new();ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();assert_eq!(queue.entries.len(),1);ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();
  assert_eq!(game.player(A).unwrap().hand.len(),1);assert_eq!(game.source_collection_objects(source,"cargo").len(),1);assert_eq!(game.object(game.find_object_by_stable_id(other_stable).unwrap()).unwrap().zone,Zone::Exile);
 }
 #[test]
 fn collection_uses_current_controller_and_does_not_revive_a_card_after_it_leaves_and_returns(){
  let mut game=GameState::new(vec!["A".into(),"B".into(),"C".into()],20);let source=game.create_object_from_definition(&body(),A,Zone::Battlefield);let first=game.create_object_from_definition(&body(),A,Zone::Graveyard);let second=game.create_object_from_definition(&body(),A,Zone::Graveyard);
  store(&mut game,source,first);store(&mut game,source,second);let departed=game.source_collection_objects(source,"cargo")[0];let hand=game.move_object(departed,Zone::Hand,ironsmith::events::EventCause::effect()).unwrap();game.move_object(hand,Zone::Exile,ironsmith::events::EventCause::effect()).unwrap();assert_eq!(game.source_collection_objects(source,"cargo").len(),1);
- game.set_current_controller(source,B).unwrap();hit(&mut game,source,C);let mut queue=ironsmith::triggers::TriggerQueue::new();ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();assert_eq!(queue.entries.len(),1);assert_eq!(queue.entries[0].controller,B);ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();assert_eq!(game.player(A).unwrap().hand.len(),1);assert_eq!(game.player(B).unwrap().hand.len(),0);
+ game.set_current_controller(source,B).unwrap();hit(&mut game,source,C);let mut queue=ironsmith::triggers::TriggerQueue::new();ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();assert_eq!(queue.entries.len(),1);assert_eq!(queue.entries[0].controller,B);ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();assert_eq!(game.player(A).unwrap().hand.len(),1);assert_eq!(game.player(B).unwrap().hand.len(),0);
 }
 #[test]
 fn collection_duration_returns_to_original_graveyard_and_blink_does_not_inherit_the_old_relation(){
@@ -133,7 +133,7 @@ fn tagged_watched_recipient_owns_collection_independently_of_producing_ability_s
  ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();assert!(queue.entries.is_empty());
  hit(&mut game,host,C);
  ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();assert_eq!(queue.entries.len(),1);assert_eq!(queue.entries[0].controller,B);
- ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();
+ ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();
  let card=game.find_object_by_stable_id(card_stable).unwrap();assert_eq!(game.object(card).unwrap().zone,Zone::Hand);assert_eq!(game.object(card).unwrap().owner,A);
 }
 
@@ -156,7 +156,7 @@ fn pending_collection_trigger_reads_live_pool_including_a_later_actual_exile(){
  let first=game.create_object_from_definition(&body(),A,Zone::Graveyard);store(&mut game,source,first);
  hit(&mut game,source,B);let mut queue=ironsmith::triggers::TriggerQueue::new();ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();assert_eq!(queue.entries.len(),1);
  let later=game.create_object_from_definition(&body(),A,Zone::Graveyard);let stable=game.object(later).unwrap().stable_id;store(&mut game,source,later);
- ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut Last).unwrap();ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut Last).unwrap();
+ ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut Last).unwrap();ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut Last).unwrap().expect_complete();
  assert_eq!(game.object(game.find_object_by_stable_id(stable).unwrap()).unwrap().zone,Zone::Hand);assert_eq!(game.source_collection_objects(source,"cargo").len(),1);
 }
 
@@ -203,8 +203,8 @@ fn repeated_scope_capture_grows_only_its_declared_slot_and_casts_each_original_a
   execute_effect(&mut game,&Effect::new(watcher),&mut ctx).unwrap();
  }
  let watcher=&game.effect_store.delayed_triggers[0];assert_eq!(game.effect_store.delayed_triggers.len(),1);assert_eq!(watcher.effects.captured_object_references.iter().find(|(key,_)|key==&tag).unwrap().1.len(),2);assert_eq!(watcher.effects.captured_object_references.iter().find(|(key,_)|key==&anchor).unwrap().1,vec![anchor_a]);
- hit(&mut game,source,B);let mut queue=ironsmith::triggers::TriggerQueue::new();ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();assert_eq!(game.stack.len(),2);
- for _ in 0..2{ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();}assert_eq!(game.player(A).unwrap().life,23);
+ hit(&mut game,source,B);let mut queue=ironsmith::triggers::TriggerQueue::new();ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();assert_eq!(game.stack.len(),2);
+ for _ in 0..2{ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();}assert_eq!(game.player(A).unwrap().life,23);
 }
 #[test]
 fn authored_salvage_return_watcher_keeps_its_live_collection_out_of_cast_imports(){

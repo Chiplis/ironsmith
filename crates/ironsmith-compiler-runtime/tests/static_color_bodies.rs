@@ -108,7 +108,7 @@ fn announce(game: &mut GameState, definition: &CardDefinition, target: Target) -
 }
 fn cast(game: &mut GameState, definition: &CardDefinition, target: Target) {
     announce(game, definition, target);
-    resolve_stack_entry_with(game, &mut TargetChoice(target)).unwrap();
+    resolve_stack_entry_with(game, &mut TargetChoice(target)).unwrap().expect_complete();
     assert!(game.stack_is_empty());
 }
 
@@ -351,9 +351,9 @@ fn copied_ghostfire_keeps_literal_colorless_and_the_full_damage_program() {
         assert_eq!(game.object(copy).unwrap().color_identity(), ColorSet::RED);
         assert!(!game.current_abilities(copy).unwrap().iter().any(|ability|
             matches!(&ability.kind, AbilityKind::Static(ability) if ability.is_devoid())));
-        resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+        resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
         assert_eq!(game.player(B).unwrap().life, 17);
-        resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+        resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
         assert_eq!(game.player(B).unwrap().life, 14);
     }
 }
@@ -556,9 +556,9 @@ fn ghostfire_copy_keeps_printed_colorless_but_does_not_copy_an_ordinary_blue_gra
         assert!(game.object(copy).unwrap().temporary_static_ability_grants.is_empty());
         assert_eq!(color(&game, copy), ColorSet::COLORLESS);
         assert_eq!(color(&game, original), ColorSet::BLUE);
-        resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+        resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
         assert_eq!(game.player(B).unwrap().life, 17);
-        resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+        resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
         assert_eq!(game.player(B).unwrap().life, 14);
     }
 }
@@ -596,7 +596,7 @@ fn spell_copies_reconstruct_dash_and_blitz_riders_from_their_copied_cast_choices
                 &mut game, &mut EffectContext::new(original, A, &mut choices)).unwrap();
             let copy = game.stack.last().unwrap().object_id;
             assert!(game.object(copy).unwrap().temporary_static_ability_grants.is_empty());
-            resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+            resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
             let copied_permanent = *game.battlefield.last().unwrap();
             assert!(game.object_has_ability(copied_permanent, &StaticAbility::haste()));
             assert!(ironsmith::rules::combat::can_attack(game.object(copied_permanent).unwrap(), &game));
@@ -604,7 +604,7 @@ fn spell_copies_reconstruct_dash_and_blitz_riders_from_their_copied_cast_choices
                 assert!(game.current_abilities(copied_permanent).unwrap().iter()
                     .any(ironsmith::alternative_cast::is_blitz_death_draw_ability));
             }
-            resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+            resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
             assert_eq!(game.battlefield.len(), 2);
             for id in game.battlefield.iter() {
                 assert!(game.object_has_ability(*id, &StaticAbility::haste()));

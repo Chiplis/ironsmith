@@ -95,13 +95,33 @@ fn admit_keyword_counter(
     .map_err(ExecutionError::Impossible)
 }
 
-impl EffectExecutor for PutCountersEffect {
+crate::effect_defaults!(PutCountersEffect => PutCountersEffect;
+    EffectStructure, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for PutCountersEffect {
     fn supports_additional_target_role(&self,spec:&ChooseSpec)->bool {self.target==*spec}
 
-    fn supports_replacement_draw_continuation(&self) -> bool {
-        true
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        Some(&self.target)
     }
 
+    fn target_description(&self) -> &'static str {
+        "target for counters"
+    }
+
+    fn get_target_count(&self) -> Option<ChoiceCount> {
+        self.target_count
+    }
+
+    fn get_target_distribution_value(&self) -> Option<&Value> {
+        // CR 601.2d: "distribute N counters among ... targets" is divided
+        // when the targets are announced, at least one per target.
+        (self.distributed && self.target.is_target()).then_some(&self.amount)
+    }
+}
+
+impl crate::effects::CostCapability for PutCountersEffect {
     /// "Blight X" as a cost: the number of counters is the announced X
     /// (CR 601.2b). Putting counters has no upper bound of its own; the
     /// spell's own "X can't be greater than ..." rule supplies one.
@@ -110,17 +130,44 @@ impl EffectExecutor for PutCountersEffect {
             && matches!(self.amount.unhinted(), Value::X)
     }
 
-    fn prepare_replacement_draw_continuation_with_outputs(
-        &self,
-        game: &mut GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<
-        crate::effects::SimultaneousEffectCommit<crate::effects::CompletedEffectOutputs>,
-        ExecutionError,
-    > {
-        crate::effects::replacement::prepare_native_draw_continuation_with_outputs(self, game, ctx)
+    fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
+        Some(self)
     }
 
+    fn cost_description(&self) -> Option<String> {
+        if self.completion_action == Some(crate::events::KeywordActionKind::Blight)
+            && let Value::Fixed(count) = self.amount
+        {
+            return Some(format!("Blight {count}"));
+        }
+        if self.completion_action == Some(crate::events::KeywordActionKind::Blight)
+            && matches!(self.amount.unhinted(), Value::X)
+        {
+            return Some("Blight X".to_string());
+        }
+        if matches!(self.target.base(), ChooseSpec::Source)
+            && let Value::Fixed(count) = self.amount
+        {
+            return Some(if count == 1 {
+                format!(
+                    "Put a {} counter on {}",
+                    self.counter_type.description(),
+                    ironsmith_core::filter_model::this_src()
+                )
+            } else {
+                format!(
+                    "Put {} {} counters on {}",
+                    count,
+                    self.counter_type.description(),
+                    ironsmith_core::filter_model::this_src()
+                )
+            });
+        }
+        None
+    }
+}
+
+impl crate::effects::PreparedActionCapability for PutCountersEffect {
     fn supports_simultaneous_player_action(&self) -> bool {
         true
     }
@@ -141,9 +188,22 @@ impl EffectExecutor for PutCountersEffect {
             prepared: Vec::new(),
         }))
     }
+}
 
-    fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
-        Some(self)
+impl EffectExecutor for PutCountersEffect {
+    fn supports_replacement_draw_continuation(&self) -> bool {
+        true
+    }
+
+    fn prepare_replacement_draw_continuation_with_outputs(
+        &self,
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<
+        crate::effects::SimultaneousEffectCommit<crate::effects::CompletedEffectOutputs>,
+        ExecutionError,
+    > {
+        crate::effects::replacement::prepare_native_draw_continuation_with_outputs(self, game, ctx)
     }
 
     #[crate::effects::project_effect_outcome]
@@ -228,56 +288,6 @@ impl EffectExecutor for PutCountersEffect {
             ));
         }
         result
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.target)
-    }
-
-    fn target_description(&self) -> &'static str {
-        "target for counters"
-    }
-
-    fn get_target_count(&self) -> Option<ChoiceCount> {
-        self.target_count
-    }
-
-    fn get_target_distribution_value(&self) -> Option<&Value> {
-        // CR 601.2d: "distribute N counters among ... targets" is divided
-        // when the targets are announced, at least one per target.
-        (self.distributed && self.target.is_target()).then_some(&self.amount)
-    }
-
-    fn cost_description(&self) -> Option<String> {
-        if self.completion_action == Some(crate::events::KeywordActionKind::Blight)
-            && let Value::Fixed(count) = self.amount
-        {
-            return Some(format!("Blight {count}"));
-        }
-        if self.completion_action == Some(crate::events::KeywordActionKind::Blight)
-            && matches!(self.amount.unhinted(), Value::X)
-        {
-            return Some("Blight X".to_string());
-        }
-        if matches!(self.target.base(), ChooseSpec::Source)
-            && let Value::Fixed(count) = self.amount
-        {
-            return Some(if count == 1 {
-                format!(
-                    "Put a {} counter on {}",
-                    self.counter_type.description(),
-                    ironsmith_core::filter_model::this_src()
-                )
-            } else {
-                format!(
-                    "Put {} {} counters on {}",
-                    count,
-                    self.counter_type.description(),
-                    ironsmith_core::filter_model::this_src()
-                )
-            });
-        }
-        None
     }
 }
 
@@ -1746,6 +1756,7 @@ mod tests {
 
 #[cfg(test)]
 mod prepared_ceiling_tests {
+    use crate::effects::PreparedActionCapability as _;
     use super::*;
     use crate::ids::{CardId, PlayerId};
     use crate::object::CounterType;

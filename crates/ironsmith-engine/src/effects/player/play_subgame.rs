@@ -15,6 +15,18 @@ impl PlaySubgameEffect {
     }
 }
 
+crate::effect_defaults!(PlaySubgameEffect => PlaySubgameEffect;
+    TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for PlaySubgameEffect {
+    fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
+        for effect in &self.nonwinner_effects {
+            visitor(effect);
+        }
+    }
+}
+
 impl EffectExecutor for PlaySubgameEffect {
     fn execute(
         &self,
@@ -28,11 +40,5 @@ impl EffectExecutor for PlaySubgameEffect {
         )
         .map_err(ExecutionError::Impossible)?;
         Ok(EffectOutcome::resolved())
-    }
-
-    fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
-        for effect in &self.nonwinner_effects {
-            visitor(effect);
-        }
     }
 }

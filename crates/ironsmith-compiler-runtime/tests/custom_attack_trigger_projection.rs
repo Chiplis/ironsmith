@@ -16,6 +16,6 @@ fn exact_source_projects_owned_graveyard_creature_abilities_into_original_trigge
  let attacker=if matching_attacker{provider}else{other};game.remove_summoning_sickness(attacker);let mut combat=CombatState::default();let mut queue=TriggerQueue::new();apply_attacker_declarations(&mut game,&mut combat,&mut queue,&[AttackerDeclaration{creature:attacker,target:AttackTarget::Player(B)}]).unwrap();
  assert_eq!(queue.entries.iter().filter(|entry|entry.source==card).count(),usize::from(matching_attacker));assert_eq!(game.turn_store.turn_history.creatures_attacked_this_turn.len(),1);assert!(!game.creature_attacked_this_turn(card));assert_eq!(combat.attackers.len(),1);assert_eq!(game.object(card).unwrap().zone,Zone::Graveyard);
  if matching_attacker{let entry=queue.entries.iter().find(|entry|entry.source==card).unwrap();assert_eq!(entry.source_snapshot.as_ref().unwrap().zone,Zone::Graveyard);execute_effect(&mut game,&Effect::move_to_zone(ChooseSpec::SpecificObject(card),Zone::Exile,false),&mut EffectContext::new_default(provider,A)).unwrap();}
- put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();while !game.stack.is_empty(){resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();}assert_eq!(game.player(A).unwrap().life,22);
+ put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();while !game.stack.is_empty(){resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();}assert_eq!(game.player(A).unwrap().life,22);
  }}
 }

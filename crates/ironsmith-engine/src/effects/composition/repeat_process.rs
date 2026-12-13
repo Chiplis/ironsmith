@@ -5,13 +5,19 @@ use crate::game_state::GameState;
 
 pub type RepeatProcessEffect = ironsmith_core::RepeatProcessEffect<Effect>;
 
-impl EffectExecutor for RepeatProcessEffect {
+crate::effect_defaults!(RepeatProcessEffect => RepeatProcessEffect;
+    TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for RepeatProcessEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
         for effect in &self.effects {
             visitor(effect);
         }
     }
+}
 
+impl EffectExecutor for RepeatProcessEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,

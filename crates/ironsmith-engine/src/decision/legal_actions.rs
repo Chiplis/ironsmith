@@ -2472,7 +2472,9 @@ fn compute_legal_actions_checked(
             true,
         )?;
     }
-    if view.player_has_active_grants_for_zone(player, Zone::OutsideGame) {
+    if view.player_has_active_grants_for_zone(player, Zone::OutsideGame)
+        && game.can_access_own_sideboard(player)
+    {
         for &card_id in &game.player(player).expect("active player").sideboard {
             if !requested_action_source(card_id) {
                 continue;
@@ -2730,22 +2732,18 @@ pub(crate) fn activation_timing_allows(
         crate::ability::ActivationTiming::DuringSourceOwnersUpkeep => {
             game.object(source)
                 .is_some_and(|object| game.is_active_player(object.owner))
-                && game.turn.phase == Phase::Beginning
                 && game.turn.step == Some(crate::game_state::Step::Upkeep)
         }
         crate::ability::ActivationTiming::DuringYourUpkeep => {
             game.is_active_player(controller)
-                && game.turn.phase == Phase::Beginning
                 && game.turn.step == Some(crate::game_state::Step::Upkeep)
         }
         crate::ability::ActivationTiming::DuringOpponentsUpkeep => {
             !game.is_active_player(controller)
-                && game.turn.phase == Phase::Beginning
                 && game.turn.step == Some(crate::game_state::Step::Upkeep)
         }
         crate::ability::ActivationTiming::DuringAnyUpkeep => {
-            game.turn.phase == Phase::Beginning
-                && game.turn.step == Some(crate::game_state::Step::Upkeep)
+            game.turn.step == Some(crate::game_state::Step::Upkeep)
         }
         crate::ability::ActivationTiming::AnyTimeByGrantingPlayer(granter) => {
             granter.is_none_or(|granter| granter == controller)
@@ -2767,14 +2765,13 @@ pub(crate) fn activation_step_window_allows(
     match timing {
         ActivationTiming::DuringYourDrawStep => {
             game.is_active_player(controller)
-                && game.turn.phase == Phase::Beginning
                 && game.turn.step == Some(Step::Draw)
         }
         ActivationTiming::DuringDeclareAttackersStep => {
-            game.turn.phase == Phase::Combat && game.turn.step == Some(Step::DeclareAttackers)
+            game.turn.step == Some(Step::DeclareAttackers)
         }
         ActivationTiming::DuringDeclareBlockersStep => {
-            game.turn.phase == Phase::Combat && game.turn.step == Some(Step::DeclareBlockers)
+            game.turn.step == Some(Step::DeclareBlockers)
         }
         ActivationTiming::BeforeAttackersDeclared => {
             turn_is_before_first_combat_step(game, Step::DeclareAttackers)
@@ -2793,7 +2790,7 @@ pub(crate) fn activation_step_window_allows(
             turn_is_before_first_combat_step(game, Step::EndCombat)
         }
         ActivationTiming::DuringEndOfCombatStep => {
-            game.turn.phase == Phase::Combat && game.turn.step == Some(Step::EndCombat)
+            game.turn.step == Some(Step::EndCombat)
         }
         ActivationTiming::DuringCombatAfterBlockersDeclared => {
             game.turn.phase == Phase::Combat

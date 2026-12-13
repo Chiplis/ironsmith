@@ -40,7 +40,7 @@ fn nonmana_unless_payment_fixture(name: &str, failing: std::sync::Arc<std::sync:
     let smasher = if name == "Reality Smasher" {
         let spell = nonmana_unless_announce(&mut wasm, &nonmana_unless_definition(name), PlayerId(0), None);
         let stable = wasm.game.object(spell).unwrap().stable_id;
-        ironsmith::game_loop::resolve_stack_entry_with(&mut wasm.game, &mut ironsmith::decision::SelectFirstDecisionMaker).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut wasm.game, &mut ironsmith::decision::SelectFirstDecisionMaker).unwrap().expect_complete();
         Some(wasm.game.find_object_by_stable_id(stable).unwrap())
     } else { None };
     let mut hand = Vec::new();

@@ -233,7 +233,7 @@ fn cast(game: &mut GameState, spell: ObjectId, dm: &mut Choices) {
 fn settle(game: &mut GameState, dm: &mut Choices) {
     for _ in 0..32 {
         if game.stack.is_empty() { return; }
-        resolve_stack_entry_with(game, dm).unwrap();
+        resolve_stack_entry_with(game, dm).unwrap().expect_complete();
         put_triggers_on_stack_with_dm(game, &mut TriggerQueue::new(), dm).unwrap();
     }
     panic!("stack did not settle");
@@ -762,7 +762,7 @@ fn reversal_uses_saved_stack_target_and_power_then_independently_retargets_origi
             game.force_next_die_roll(natural);
             dm.targets.push_back(vec![Target::Player(B)]);
             if copy { dm.targets.push_back(vec![Target::Player(A)]); }
-            resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             assert_die_receipt(&game, natural, (natural as i32 + power.unwrap_or(0)).max(0) as u32);
             assert_eq!(game.stack.len(), if copy { 2 } else { 1 });
             let original_entry = game.stack.iter().find(|entry| entry.target_id() == original_stack).unwrap();
@@ -794,7 +794,7 @@ fn reversal_can_copy_the_exact_activated_ability_after_its_source_leaves_and_dec
         cast(&mut game, reversal, &mut dm);
         game.move_object_by_effect(source, Zone::Graveyard).unwrap();
         game.force_next_die_roll(20);
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_die_receipt(&game, 20, 20);
         assert_eq!(game.stack.len(), 2);
         let original = game.stack.iter().find(|entry| entry.target_id() == original_stack).unwrap();
@@ -909,7 +909,7 @@ fn bag_publicly_opens_each_examined_identity_before_matching_and_never_opens_the
                 let before = game.irreversible_random_count();
                 game.force_next_die_roll(3);
                 let mut dm = ConsultOpenings { pause_at: Some(1), pending: false, opened: Vec::new(), viewed: Vec::new() };
-                resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_pending();
                 assert!(dm.pending);
                 assert_eq!(dm.opened, vec![wrong.unwrap_or(hit)]);
                 assert!(dm.viewed.is_empty());
@@ -924,7 +924,7 @@ fn bag_publicly_opens_each_examined_identity_before_matching_and_never_opens_the
                 dm.pause_at = None;
                 dm.pending = false;
                 dm.opened.clear();
-                resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 assert!(game.stack.is_empty());
                 assert_eq!(dm.opened, wrong.into_iter().chain(std::iter::once(hit)).collect::<Vec<_>>());
                 assert!(!dm.opened.contains(&untouched) && !dm.viewed.contains(&untouched));
@@ -993,7 +993,7 @@ fn prior_explicit_target_reveal_programs_keep_authenticated_match_full_reveal_an
                 assert_eq!(game.stack.last().unwrap().targets, vec![target]);
                 let paid = game.player(A).unwrap().mana_pool.total();
                 let mut dm = ConsultOpenings { pause_at: Some(2), pending: false, opened: Vec::new(), viewed: Vec::new() };
-                resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_pending();
                 assert!(dm.pending);
                 assert_eq!(dm.opened, vec![land, hit]);
                 assert!(dm.viewed.iter().all(|id| *id == land));
@@ -1007,7 +1007,7 @@ fn prior_explicit_target_reveal_programs_keep_authenticated_match_full_reveal_an
                 dm.pause_at = None;
                 dm.opened.clear();
                 dm.viewed.clear();
-                resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 assert_eq!(dm.opened, vec![land, hit]);
                 assert!(!dm.viewed.contains(&suffix));
                 assert!(game.is_hidden_card_placeholder(suffix));

@@ -443,6 +443,32 @@ fn resolve_retarget_objects(
     }
 }
 
+crate::effect_defaults!(RetargetStackObjectEffect => RetargetStackObjectEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for RetargetStackObjectEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        if self.target.is_target() {
+            Some(&self.target)
+        } else {
+            None
+        }
+    }
+
+    fn get_target_count(&self) -> Option<ChoiceCount> {
+        if self.target.is_target() {
+            Some(self.target.count())
+        } else {
+            None
+        }
+    }
+
+    fn target_description(&self) -> &'static str {
+        "spell or ability to retarget"
+    }
+}
+
 impl EffectExecutor for RetargetStackObjectEffect {
     fn execute(
         &self,
@@ -855,26 +881,6 @@ impl EffectExecutor for RetargetStackObjectEffect {
                 .collect();
         }
         Ok(EffectOutcome::count(changed).with_events(events))
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        if self.target.is_target() {
-            Some(&self.target)
-        } else {
-            None
-        }
-    }
-
-    fn get_target_count(&self) -> Option<ChoiceCount> {
-        if self.target.is_target() {
-            Some(self.target.count())
-        } else {
-            None
-        }
-    }
-
-    fn target_description(&self) -> &'static str {
-        "spell or ability to retarget"
     }
 }
 

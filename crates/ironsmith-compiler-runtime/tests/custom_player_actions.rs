@@ -49,7 +49,7 @@ fn player_target_prelude_binds_a_following_life_instruction() {
         let mut game=game(); let mut dm=Choices::default();
         cast(&mut game,&definition,&mut dm);
         assert_eq!(game.stack[0].targets, vec![Target::Player(B)]);
-        resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();
         assert_eq!(game.player(B).unwrap().life,17);
         assert_eq!(game.player(A).unwrap().life,20);
     }
@@ -75,7 +75,7 @@ fn repeated_target_player_action_announces_one_target_and_keeps_all_iterations_o
         cast(&mut game,&definition,&mut dm);
         assert_eq!(dm.target_prompts,1);assert_eq!(dm.requirements,1);
         resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker)
-            .unwrap_or_else(|error| panic!("{error:?}\nCompiled player program: {:#?}", definition.spell_effect));
+            .unwrap_or_else(|error| panic!("{error:?}\nCompiled player program: {:#?}", definition.spell_effect)).expect_complete();
         assert_eq!(game.player(A).unwrap().life,20);
         let expected_life = if matches!(resource, "card" | "permanent") {14} else {11};
         if game.player(B).unwrap().life != expected_life {
@@ -106,7 +106,7 @@ fn repeated_token_then_group_counters_keeps_each_complete_action_in_order() {
             let mut dm = Choices::default();
             cast(&mut game, &definition, &mut dm);
             assert_eq!(dm.target_prompts, 0, "group counter placement is not targeted");
-            resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+            resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
             assert_eq!(game.counter_count(own, CounterType::PlusOnePlusOne), 2 + count as u32);
             assert_eq!(game.counter_count(opponent, CounterType::PlusOnePlusOne), 0);
             assert_eq!(game.counter_count(other, CounterType::PlusOnePlusOne), 0);

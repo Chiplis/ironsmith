@@ -88,7 +88,7 @@ fn attack(game: &mut GameState, avenger: ObjectId, choice: &mut Choice) -> Trigg
 fn resolve(game: &mut GameState, queue: &mut TriggerQueue, choice: &mut Choice) {
     put_triggers_on_stack_with_dm(game, queue, choice).unwrap();
     assert_eq!(game.stack.len(), 1);
-    resolve_stack_entry_with(game, choice).unwrap();
+    resolve_stack_entry_with(game, choice).unwrap().expect_complete();
     assert!(game.stack.is_empty());
 }
 fn untap(game: &mut GameState, player: PlayerId) {

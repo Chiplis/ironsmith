@@ -3,6 +3,10 @@ use crate::effect::{EffectOutcome, ExecutionFact};
 use crate::effects::{EffectExecutor, ExecutionContext, ExecutionError};
 use crate::game_state::GameState;
 pub use ironsmith_core::ChooseNumberEffect;
+crate::effect_defaults!(ChooseNumberEffect => ChooseNumberEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for ChooseNumberEffect {
     fn execute(&self, game: &mut GameState, ctx: &mut ExecutionContext) -> Result<EffectOutcome, ExecutionError> {
         if self.max.is_some_and(|max| self.min > max) { return Err(ExecutionError::Impossible("numeric choice has an empty range".into())); }

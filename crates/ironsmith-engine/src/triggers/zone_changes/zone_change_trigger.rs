@@ -2127,6 +2127,41 @@ impl TriggerMatcher for ZoneChangeTrigger {
         leaves_battlefield || leaves_graveyard || public_to_hand_or_library
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        // The source's own move is a one-time event ("When this creature
+        // dies"), as is the champion exile caused by the source; every other
+        // watcher is "Whenever".
+        let championed = self.from == ZonePattern::Specific(Zone::Battlefield)
+            && self.to == ZonePattern::Specific(Zone::Exile)
+            && !self.this_object
+            && self.cause_filter.as_ref().is_some_and(|cause| cause.ability_kind == Some(crate::events::cause::CauseAbilityKindFilter::ChampionTrigger))
+            && self
+                .cause_filter
+                .as_ref()
+                .and_then(|cause| cause.source_filter.as_ref())
+                .is_some_and(|source| source.source);
+        Some(if self.this_object || championed {
+            crate::triggers::TriggerLead::When
+        } else {
+            crate::triggers::TriggerLead::Whenever
+        })
+    }
+
+    fn event_kind(&self) -> Option<crate::triggers::TriggerEventKind> {
+        use crate::triggers::TriggerEventKind;
+        match (&self.from, &self.to) {
+            (ZonePattern::Specific(Zone::Battlefield), ZonePattern::Specific(Zone::Graveyard)) => {
+                Some(TriggerEventKind::Dies)
+            }
+            (_, ZonePattern::Specific(Zone::Graveyard)) => Some(TriggerEventKind::PutIntoGraveyard),
+            (_, ZonePattern::Specific(Zone::Battlefield)) => Some(TriggerEventKind::Enters),
+            (ZonePattern::Specific(Zone::Battlefield), ZonePattern::Any) => {
+                Some(TriggerEventKind::LeavesBattlefield)
+            }
+            _ => None,
+        }
+    }
+
     fn display(&self) -> String {
         // A battlefield-to-exile move caused by this very object is the
         // champion exile: "When a Faerie is championed with this creature".

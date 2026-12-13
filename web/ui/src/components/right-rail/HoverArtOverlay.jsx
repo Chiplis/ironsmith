@@ -758,8 +758,10 @@ export default function HoverArtOverlay({
         });
       })
       .catch(() => {
-        // Keep any stale entry; a transient failure must not blank this
-        // object's details for the rest of the session.
+        // A failed initial lookup can still paint from the zone snapshot.
+        if (active) setDetailsCache(prev=>({...prev,[detailsObjectIdKey]:{
+          state,value:prev[detailsObjectIdKey]?.value ?? null,
+        }}));
       });
 
     return () => {
@@ -929,7 +931,9 @@ export default function HoverArtOverlay({
     setFailedImageUrl(null);
   }
   const imageErrored = !!imageUrl && failedImageUrl === imageUrl;
-  const defaultFlavorText = useScryfallFlavorText(imageErrored ? "" : imageUrl);
+  // CardGlint already resolves the displayed printing (including its face's
+  // flavor). Fetching it again here used to repaint the text after the reveal.
+  const defaultFlavorText = useScryfallFlavorText(isCardFrameMode || imageErrored ? "" : imageUrl);
   const localizedFlavorText = useScryfallFlavorText(locale === "en" ? "" : sourceImageUrl || imageUrl, locale);
   // Never mix English flavor into translated rules.
   // A card compiled in the forge may carry an existing card's name. That
@@ -938,7 +942,8 @@ export default function HoverArtOverlay({
   const compiledCustomCard = isCompiledCardName(objectName);
   const flavorText = customCardFlavorText(objectName) || (compiledCustomCard ? ""
     : locale !== "en" ? localizedFlavorText
-      : details?.flavor_text ?? cardSnapshot?.flavor_text ?? previewCard?.flavor_text ?? defaultFlavorText);
+      : details?.flavor_text ?? cardSnapshot?.flavor_text ?? previewCard?.flavor_text
+        ?? (isCardFrameMode ? undefined : defaultFlavorText));
   const topStackObject = visibleStackObjects[0] || null;
   const detailCompiledText = Array.isArray(details?.compiled_text) ? details.compiled_text : null;
   const detailAbilities = Array.isArray(details?.abilities) ? details.abilities : null;
@@ -994,8 +999,7 @@ export default function HoverArtOverlay({
     Boolean(hoveredStackObject?.ability_kind)
     && compiledRulesLines.length > 0
   );
-  // Intrinsic basic-land mana is used from the land's mana strip, and is
-  // never printed on the card, so the text box leaves it out.
+  // Use the same intrinsic mana visibility as the rendered frame.
   const landRulesLines = useMemo(
     () => withoutIntrinsicManaLines(compiledRulesLines, intrinsicManaColors(details?.type_line || typeLine)),
     [compiledRulesLines, details?.type_line, typeLine]
@@ -1056,9 +1060,9 @@ export default function HoverArtOverlay({
       return undefined;
     }
 
-    loadTranslatedCardView(locale, cardView).then((next) => {
+    loadTranslatedCardView(locale, cardView).catch(()=>null).then((next) => {
       if (cancelled) return;
-      setTranslatedCardText(next ? { key: cardTranslationKey, view: next } : null);
+      setTranslatedCardText({ key: cardTranslationKey, view: next });
     });
 
     return () => {
@@ -2406,6 +2410,13 @@ export default function HoverArtOverlay({
   };
 
   if (isCardFrameMode) {
+    const detailsPending = !isMiniatureFrame && game && detailsObjectIdKey
+      && !sharedDetails?.ready && !detailsCache[detailsObjectIdKey];
+    const translationPending = !debugInspector && locale !== "en"
+      && Boolean(baseDisplayObjectName || baseDisplayTypeLine || baseDisplayRulesText || cardTranslationOracleId)
+      && translatedCardText?.key !== cardTranslationKey;
+    const framePending = !image.ready || detailsPending || translationPending
+      || (locale !== "en" && flavorText === undefined);
     const liveCard = handManaCostPresentation({...hoveredStackObject, ...previewCard, ...cardSnapshot, ...details}, state);
     const faceIndex = cardFrameFaceIndex(liveCard, sourceImageUrl || imageUrl);
     const display = {name: displayObjectName, type_line_display: displayTypeLine,
@@ -2420,7 +2431,7 @@ export default function HoverArtOverlay({
           loyalty: liveCard.loyalty ?? face.loyalty, defense: liveCard.defense ?? face.defense} : face);
     }
     return <div onContextMenu={openAbilityPreferences} className="absolute inset-0 z-30 pointer-events-auto" data-zone-transition-token={transientPreview?.token || undefined}>
-      <CardFramePresentation card={frameCard} imageUrl={imageUrl} faceIndex={faceIndex} inspector
+      <CardFramePresentation card={frameCard} imageUrl={imageUrl} faceIndex={faceIndex} inspector pending={framePending}
         rulesView={isMiniatureFrame ? null : frameRulesView} onActivate={onInteractiveAction}
         highlighted={highlightedRuleLineIndices} stats={displayStatsText} counters={displayCountersLine}
         zone={displayZoneLine} badges={displayTypeLineBadges} onReadyChange={onCardFrameReadyChange}/>

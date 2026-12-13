@@ -121,7 +121,7 @@ fn resolve_all(game: &mut GameState, choices: &mut Choices) {
     for _ in 0..12 {
         stack_triggers(game, choices);
         if game.stack_is_empty() { return; }
-        resolve_stack_entry_with(game, choices).unwrap();
+        resolve_stack_entry_with(game, choices).unwrap().expect_complete();
     }
     panic!("bounded fixture did not settle");
 }

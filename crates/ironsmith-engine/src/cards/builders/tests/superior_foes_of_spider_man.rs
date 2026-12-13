@@ -49,7 +49,7 @@ fn resolve_accepting_trigger_for_source(
         crate::game_loop::put_triggers_on_stack(game, &mut queue)
             .expect("Superior Foes trigger should go on the stack");
         crate::game_loop::resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker)
-            .expect("accepted Superior Foes trigger should resolve");
+            .expect("accepted Superior Foes trigger should resolve").expect_complete();
     }
     count
 }

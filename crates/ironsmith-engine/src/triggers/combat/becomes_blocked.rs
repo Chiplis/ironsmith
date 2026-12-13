@@ -63,6 +63,10 @@ impl TriggerMatcher for BecomesBlockedTrigger {
         (self.one_or_more && event.kind() == EventKind::CreatureBecameBlocked)
             .then_some(crate::triggers::matcher_trait::SimultaneousTriggerKey::BecomesBlockedBatch)
     }
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         if self.one_or_more {
             format!(

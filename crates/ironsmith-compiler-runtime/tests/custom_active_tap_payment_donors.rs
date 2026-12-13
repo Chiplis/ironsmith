@@ -162,7 +162,7 @@ fn actual_swords_dance_adds_only_to_the_original_paid_donor_after_the_primary_ta
             announce(&mut g, spell, &mut dm);
             assert_eq!(g.is_tapped(donor), pay);
             let current = if again { reenter(&mut g, donor) } else { donor };
-            ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_complete();
             assert_eq!(g.counter_count(target, CounterType::PlusOnePlusOne), 2);
             assert_eq!(
                 g.counter_count(current, CounterType::PlusOnePlusOne),
@@ -187,7 +187,7 @@ fn actual_magnitude_excludes_only_exact_paid_donor_and_preserves_player_and_flyi
             };
             announce(&mut g, spell, &mut dm);
             let current = if again { reenter(&mut g, donor) } else { donor };
-            ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_complete();
             assert_eq!(g.player(A).unwrap().life, 19);
             assert_eq!(g.player(B).unwrap().life, 19);
             assert_eq!(g.damage_on(other), 1);

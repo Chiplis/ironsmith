@@ -14,13 +14,19 @@ use crate::game_state::{GameState, RepeatableManaPaymentAction};
 pub type GrantRepeatableManaPaymentActionUntilEndOfTurnEffect =
     ironsmith_core::GrantRepeatableManaPaymentActionUntilEndOfTurnEffect<Effect>;
 
-impl EffectExecutor for GrantRepeatableManaPaymentActionUntilEndOfTurnEffect {
+crate::effect_defaults!(GrantRepeatableManaPaymentActionUntilEndOfTurnEffect => GrantRepeatableManaPaymentActionUntilEndOfTurnEffect;
+    TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for GrantRepeatableManaPaymentActionUntilEndOfTurnEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
         for effect in &self.effects {
             visitor(effect);
         }
     }
+}
 
+impl EffectExecutor for GrantRepeatableManaPaymentActionUntilEndOfTurnEffect {
     fn execute(
         &self,
         game: &mut GameState,
@@ -54,6 +60,10 @@ impl EffectExecutor for GrantRepeatableManaPaymentActionUntilEndOfTurnEffect {
 /// instructions created: the continuous effects this resolution registered
 /// before this instruction. Paying once ends them all and uses up the offer.
 pub type GrantEndThisEffectPaymentEffect = ironsmith_core::GrantEndThisEffectPaymentEffect;
+
+crate::effect_defaults!(GrantEndThisEffectPaymentEffect => GrantEndThisEffectPaymentEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
 
 impl EffectExecutor for GrantEndThisEffectPaymentEffect {
     fn execute(

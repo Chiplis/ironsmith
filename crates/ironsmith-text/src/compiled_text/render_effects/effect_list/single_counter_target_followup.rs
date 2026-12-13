@@ -261,7 +261,7 @@ pub(in crate::compiled_text) fn describe_single_counter_target_then_double(
 
 pub(in crate::compiled_text) fn describe_single_counter_target_self_replacement(
     segment: &crate::resolution::ResolutionSegment,
-) -> Option<String> {
+) -> Option<crate::compiled_text::ast_render::SelfReplacementSentence> {
     let [default_effect] = segment.default_effects.as_slice() else {
         return None;
     };
@@ -289,11 +289,14 @@ pub(in crate::compiled_text) fn describe_single_counter_target_self_replacement(
     {
         return None;
     }
-    Some(format!(
-        "{}. Put {} on that creature instead if {}",
+    Some(crate::compiled_text::ast_render::SelfReplacementSentence::new(
         describe_counter_producer(default_effect),
-        describe_put_counter_phrase(&replacement.amount, replacement.counter_type),
-        describe_condition(&branch.condition)
+        crate::compiled_text::ast_render::SelfReplacementConnective::ConditionLast,
+        describe_condition(&branch.condition),
+        format!(
+            "Put {} on that creature",
+            describe_put_counter_phrase(&replacement.amount, replacement.counter_type)
+        ),
     ))
 }
 

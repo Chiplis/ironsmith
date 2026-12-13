@@ -825,7 +825,7 @@ fn indefinite_article_for(word: &str) -> &'static str {
     }
 }
 
-fn with_indefinite_article_unless_present(text: String) -> String {
+pub(super) fn with_indefinite_article_unless_present(text: String) -> String {
     if text.starts_with("a ")
         || text.starts_with("an ")
         || text.starts_with("the ")
@@ -3681,6 +3681,23 @@ pub(super) fn describe_static_condition(condition: &crate::ConditionExpr) -> Str
             {
                 return "as long as it has a counter on it".to_string();
             }
+            // "As long as there are four or more card types among cards
+            // exiled with this creature" (Keen-Eyed Curator): a threshold on
+            // a count of card types reads as an existential.
+            if let (
+                crate::effect::Value::CardTypesAmong(filter),
+                crate::effect::ValueComparisonOperator::GreaterThanOrEqual,
+                crate::effect::Value::Fixed(threshold),
+            ) = (left, operator, right)
+                && *threshold >= 2
+                && ironsmith_core::semantic_audit::semantic_audit_active()
+            {
+                return format!(
+                    "as long as there are {} or more card types among {}",
+                    number_word_u32(*threshold as u32).unwrap_or_else(|| threshold.to_string()),
+                    crate::static_abilities::pluralized_subject_text(filter)
+                );
+            }
             let operator_text = match operator {
                 crate::effect::ValueComparisonOperator::GreaterThan => "is greater than",
                 crate::effect::ValueComparisonOperator::GreaterThanOrEqual => {
@@ -4918,17 +4935,9 @@ fn signed_dynamic_anthem_basis(value: &Value) -> (&'static str, &Value) {
     }
 }
 
-impl StaticAbilityKind for Anthem {
-    fn id(&self) -> StaticAbilityId {
-        StaticAbilityId::Anthem
-    }
-
-    fn structural_effect_filter(&self) -> Option<&ObjectFilter> {
-        (!self.source_only).then_some(&self.filter)
-    }
-
-    fn display(&self) -> String {
-        let source_and_land_creatures = !self.source_only
+impl Anthem {
+    fn is_source_and_land_creatures(&self) -> bool {
+        !self.source_only
             && self.filter.source
             && self.filter.zone == Some(crate::zone::Zone::Battlefield)
             && self.filter.controller == Some(crate::target::PlayerFilter::You)
@@ -4942,7 +4951,14 @@ impl StaticAbilityKind for Anthem {
                 .card_types
                 .contains(&crate::types::CardType::Creature)
             && self.filter.subtypes.is_empty()
-            && self.filter.any_of.is_empty();
+            && self.filter.any_of.is_empty()
+    }
+
+    /// The subject this anthem's sentence names ("this creature", "Wurms you
+    /// control", "Each creature you control") and whether it takes a singular
+    /// verb.
+    pub fn display_subject(&self) -> (String, bool) {
+        let source_and_land_creatures = self.is_source_and_land_creatures();
         let subject = if self.source_only {
             "this creature".to_string()
         } else if source_and_land_creatures {
@@ -4995,8 +5011,14 @@ impl StaticAbilityKind for Anthem {
             || subject.starts_with("that ")
             || ((subject.starts_with("enchanted ") || subject.starts_with("equipped "))
                 && !subject_mentions_plural);
-        let verb = if singular { "gets" } else { "get" };
+        (subject, singular)
+    }
 
+    /// What this anthem's sentence says after its verb ("+1/+1", "+1/+1 for
+    /// each artifact you control"), before any condition. The flag is set for
+    /// the one reading whose subject is always "Creatures you control" (a
+    /// commander-cast count over your creatures).
+    pub fn display_modifier(&self) -> (String, bool) {
         let signed = |value: i32| {
             if value >= 0 {
                 format!("+{value}")
@@ -5035,22 +5057,7 @@ impl StaticAbilityKind for Anthem {
                 })
                 .flatten()
         };
-
-        if let (Some(surface), Some(condition)) = (self.replacement_surface, &self.condition) {
-            let described = describe_attached_subject_static_condition(condition, &subject)
-                .unwrap_or_else(|| describe_static_condition(condition));
-            let condition_text = described
-                .strip_prefix("as long as ")
-                .unwrap_or(&described)
-                .to_string();
-            return format!(
-                "{subject} {verb} {}/{} instead as long as {condition_text}",
-                signed(surface.power),
-                signed_toughness(surface.power, surface.toughness),
-            );
-        }
-
-        let mut text = match (&self.power, &self.toughness) {
+        let modifier = match (&self.power, &self.toughness) {
             (AnthemValue::Fixed(power), AnthemValue::Fixed(toughness)) => {
                 let additional = if self.additional_surface {
                     "an additional "
@@ -5065,7 +5072,7 @@ impl StaticAbilityKind for Anthem {
                     signed(*power)
                 };
                 format!(
-                    "{subject} {verb} {additional}{power_text}/{}",
+                    "{additional}{power_text}/{}",
                     signed_toughness(*power, *toughness),
                 )
             }
@@ -5079,7 +5086,7 @@ impl StaticAbilityKind for Anthem {
                 let (toughness, _) = dynamic_for_each(toughness)
                     .expect("matching for-each value checked in match guard");
                 format!(
-                    "{subject} {verb} {}/{} for each {basis}",
+                    "{}/{} for each {basis}",
                     signed(power),
                     signed_toughness(power, toughness),
                 )
@@ -5090,7 +5097,7 @@ impl StaticAbilityKind for Anthem {
                 let (power, basis) =
                     dynamic_for_each(power).expect("for-each value checked in match guard");
                 format!(
-                    "{subject} {verb} {}/{} for each {basis}",
+                    "{}/{} for each {basis}",
                     signed(power),
                     signed_toughness(power, *toughness),
                 )
@@ -5103,7 +5110,7 @@ impl StaticAbilityKind for Anthem {
                 let (power, basis) =
                     anthem_for_every_group(power).expect("for-every value checked in match guard");
                 format!(
-                    "{subject} {verb} {}/{} for every {basis}",
+                    "{}/{} for every {basis}",
                     signed(power),
                     signed_toughness(power, *toughness),
                 )
@@ -5114,7 +5121,7 @@ impl StaticAbilityKind for Anthem {
                 let (toughness, basis) =
                     dynamic_for_each(toughness).expect("for-each value checked in match guard");
                 format!(
-                    "{subject} {verb} {}/{} for each {basis}",
+                    "{}/{} for each {basis}",
                     signed(*power),
                     signed_toughness(*power, toughness),
                 )
@@ -5137,7 +5144,7 @@ impl StaticAbilityKind for Anthem {
                 let right = anthem_sum_count_noun(&crate::runtime_display::describe_value(right))
                     .unwrap_or_default();
                 format!(
-                    "{subject} {verb} +1/+1 for each {left} you control and +1/+1 for each {right} you control"
+                    "+1/+1 for each {left} you control and +1/+1 for each {right} you control"
                 )
             }
             // "Squirrels you control get +3/+3 for every seven Foods you
@@ -5149,7 +5156,7 @@ impl StaticAbilityKind for Anthem {
                 let (amount, basis) =
                     anthem_for_every_group(power).expect("for-every value checked in match guard");
                 format!(
-                    "{subject} {verb} {}/{} for every {basis}",
+                    "{}/{} for every {basis}",
                     signed(amount),
                     signed_toughness(amount, amount),
                 )
@@ -5169,14 +5176,14 @@ impl StaticAbilityKind for Anthem {
                 let location = basis
                     .strip_prefix("the number of counters on ")
                     .unwrap_or(basis.as_str());
-                format!("{subject} {verb} +1/+1 for each counter on {location}")
+                format!("+1/+1 for each counter on {location}")
             }
             (AnthemValue::Dynamic(power), AnthemValue::Dynamic(toughness))
                 if power == toughness =>
             {
                 let (sign, basis) = signed_dynamic_anthem_basis(power);
                 format!(
-                    "{subject} {verb} {sign}X/{sign}X, where X is {}",
+                    "{sign}X/{sign}X, where X is {}",
                     crate::runtime_display::describe_value(basis)
                 )
             }
@@ -5184,7 +5191,7 @@ impl StaticAbilityKind for Anthem {
                 let (power_sign, power_basis) = signed_dynamic_anthem_basis(power);
                 let (toughness_sign, toughness_basis) = signed_dynamic_anthem_basis(toughness);
                 format!(
-                    "{subject} {verb} {power_sign}X/{toughness_sign}Y, where X is {}, and Y is {}",
+                    "{power_sign}X/{toughness_sign}Y, where X is {}, and Y is {}",
                     crate::runtime_display::describe_value(power_basis),
                     crate::runtime_display::describe_value(toughness_basis)
                 )
@@ -5193,14 +5200,14 @@ impl StaticAbilityKind for Anthem {
                 let (sign, basis) = signed_dynamic_anthem_basis(power);
                 let toughness = signed_toughness(if sign == "-" { -1 } else { 1 }, *toughness);
                 format!(
-                    "{subject} {verb} {sign}X/{toughness}, where X is {}",
+                    "{sign}X/{toughness}, where X is {}",
                     crate::runtime_display::describe_value(basis)
                 )
             }
             (AnthemValue::Fixed(power), AnthemValue::Dynamic(toughness)) => {
                 let (sign, basis) = signed_dynamic_anthem_basis(toughness);
                 format!(
-                    "{subject} {verb} {}/{sign}X, where X is {}",
+                    "{}/{sign}X, where X is {}",
                     signed(*power),
                     crate::runtime_display::describe_value(basis)
                 )
@@ -5223,7 +5230,7 @@ impl StaticAbilityKind for Anthem {
                 let count_subject = describe_anthem_for_each_count_expression(power_count)
                     .expect("checked capped anthem count surface");
                 format!(
-                    "{subject} {verb} {}/{} for each {count_subject}, to a maximum of {power_maximum}",
+                    "{}/{} for each {count_subject}, to a maximum of {power_maximum}",
                     signed(*power),
                     signed_toughness(*power, *toughness),
                 )
@@ -5246,7 +5253,7 @@ impl StaticAbilityKind for Anthem {
                     matching_counter_source_location(power_count, toughness_count)
                         .expect("checked counter source location");
                 format!(
-                    "{subject} {verb} +X/+X, where X is the number of {} counters on {location}",
+                    "+X/+X, where X is the number of {} counters on {location}",
                     counter_type.description(),
                 )
             }
@@ -5264,7 +5271,7 @@ impl StaticAbilityKind for Anthem {
                 && power == toughness =>
             {
                 format!(
-                    "{subject} {verb} {}/{}, where X is {}",
+                    "{}/{}, where X is {}",
                     x_component(*power),
                     x_component(*toughness),
                     describe_anthem_where_x_count_expression(power_count),
@@ -5283,7 +5290,7 @@ impl StaticAbilityKind for Anthem {
                 && matches!(power_count, AnthemCountExpression::PlayerSpeed(_)) =>
             {
                 format!(
-                    "{subject} {verb} {}/{}, where X is {}",
+                    "{}/{}, where X is {}",
                     x_component(*power),
                     x_component(*toughness),
                     describe_anthem_count_expression(power_count),
@@ -5301,7 +5308,7 @@ impl StaticAbilityKind for Anthem {
             ) if power_count == toughness_count && *power == 1 && *toughness == 1 => {
                 if self.count_uses_where_x {
                     format!(
-                        "{subject} {verb} +X/+X, where X is {}",
+                        "+X/+X, where X is {}",
                         describe_anthem_where_x_count_expression(power_count),
                     )
                 } else if let Some(count_subject) =
@@ -5313,9 +5320,9 @@ impl StaticAbilityKind for Anthem {
                         && self.filter.controller == Some(crate::target::PlayerFilter::You)
                         && self.filter.card_types == vec![CardType::Creature]
                     {
-                        format!("Creatures you control get +1/+1 for each {count_subject}")
+                        return (format!("+1/+1 for each {count_subject}"), true)
                     } else {
-                        format!("{subject} {verb} +1/+1 for each {count_subject}")
+                        format!("+1/+1 for each {count_subject}")
                     }
                 } else if let Some(count_subject) =
                     describe_anthem_for_each_graveyard_count_expression(power_count)
@@ -5323,10 +5330,10 @@ impl StaticAbilityKind for Anthem {
                     // The original oracle wrote "for each …" (no "where X is" clause):
                     // prefer the "for each" surface for counts the primary helper can't
                     // express on its own, such as cards in a graveyard.
-                    format!("{subject} {verb} +1/+1 for each {count_subject}")
+                    format!("+1/+1 for each {count_subject}")
                 } else {
                     format!(
-                        "{subject} {verb} +X/+X, where X is {}",
+                        "+X/+X, where X is {}",
                         describe_anthem_where_x_count_expression(power_count),
                     )
                 }
@@ -5342,7 +5349,7 @@ impl StaticAbilityKind for Anthem {
                 },
             ) if power_count == toughness_count => {
                 format!(
-                    "{subject} {verb} {}/{} for each {}",
+                    "{}/{} for each {}",
                     signed(*power),
                     signed_toughness(*power, *toughness),
                     describe_anthem_count_expression(power_count),
@@ -5356,7 +5363,7 @@ impl StaticAbilityKind for Anthem {
                 AnthemValue::Fixed(toughness),
             ) if *toughness == 0 => {
                 format!(
-                    "{subject} {verb} {}/+0, where X is {}",
+                    "{}/+0, where X is {}",
                     x_component(*power),
                     describe_anthem_count_expression(count),
                 )
@@ -5372,7 +5379,7 @@ impl StaticAbilityKind for Anthem {
                     // "gets -X/-0" (Fear of Death): a negative power keeps
                     // the printed minus on its zero toughness.
                     format!(
-                        "{subject} {verb} {}/{}, where X is {}",
+                        "{}/{}, where X is {}",
                         x_component(*power),
                         signed_toughness(*power, 0),
                         describe_anthem_where_x_count_expression(count),
@@ -5380,7 +5387,7 @@ impl StaticAbilityKind for Anthem {
                 } else if let Some(count_subject) = describe_anthem_for_each_count_expression(count)
                 {
                     format!(
-                        "{subject} {verb} {}/{} for each {count_subject}",
+                        "{}/{} for each {count_subject}",
                         signed(*power),
                         signed_toughness(*power, 0),
                     )
@@ -5388,13 +5395,13 @@ impl StaticAbilityKind for Anthem {
                     describe_anthem_for_each_graveyard_count_expression(count)
                 {
                     format!(
-                        "{subject} {verb} {}/{} for each {count_subject}",
+                        "{}/{} for each {count_subject}",
                         signed(*power),
                         signed_toughness(*power, 0),
                     )
                 } else {
                     format!(
-                        "{subject} {verb} {}/{}, where X is {}",
+                        "{}/{}, where X is {}",
                         x_component(*power),
                         signed_toughness(*power, *toughness),
                         describe_anthem_where_x_count_expression(count),
@@ -5408,7 +5415,7 @@ impl StaticAbilityKind for Anthem {
                 },
                 AnthemValue::Fixed(toughness),
             ) => format!(
-                "{subject} {verb} {}/{}, where X is {}",
+                "{}/{}, where X is {}",
                 x_component(*power),
                 signed_toughness(*power, *toughness),
                 describe_anthem_where_x_count_expression(count),
@@ -5422,19 +5429,19 @@ impl StaticAbilityKind for Anthem {
             ) if *power == 0 => {
                 if let Some(count_subject) = describe_anthem_for_each_count_expression(count) {
                     format!(
-                        "{subject} {verb} +0/{} for each {count_subject}",
+                        "+0/{} for each {count_subject}",
                         signed(*toughness),
                     )
                 } else if let Some(count_subject) =
                     describe_anthem_for_each_graveyard_count_expression(count)
                 {
                     format!(
-                        "{subject} {verb} +0/{} for each {count_subject}",
+                        "+0/{} for each {count_subject}",
                         signed(*toughness),
                     )
                 } else {
                     format!(
-                        "{subject} {verb} {}/{}, where X is {}",
+                        "{}/{}, where X is {}",
                         signed(*power),
                         x_component(*toughness),
                         describe_anthem_where_x_count_expression(count),
@@ -5449,7 +5456,7 @@ impl StaticAbilityKind for Anthem {
                 },
             ) if *power == 0 => {
                 format!(
-                    "{subject} {verb} +0/{}, where X is {}",
+                    "+0/{}, where X is {}",
                     x_component(*toughness),
                     describe_anthem_count_expression(count),
                 )
@@ -5461,76 +5468,269 @@ impl StaticAbilityKind for Anthem {
                     count,
                 },
             ) => format!(
-                "{subject} {verb} {}/{}, where X is the number of {}",
+                "{}/{}, where X is the number of {}",
                 signed(*power),
                 x_component(*toughness),
                 describe_anthem_count_expression(count),
             ),
-            _ => format!("{subject} {verb} dynamic power/toughness"),
+            _ => format!("dynamic power/toughness"),
+        };
+        (modifier, false)
+    }
+
+    /// Where this anthem's condition reads around the sentence `text` it
+    /// gates.
+    fn display_condition(
+        &self,
+        condition: &crate::ConditionExpr,
+        subject: &str,
+        singular: bool,
+        text: &str,
+    ) -> AnthemConditionReading {
+        let condition_text = if self.source_only {
+            describe_same_source_static_condition(condition)
+        } else if let Some(described) = describe_attached_subject_static_condition(condition, subject)
+        {
+            described
+        } else {
+            describe_static_condition(condition)
+        };
+        if static_condition_is_during_your_turn(condition) {
+            return AnthemConditionReading::Reading(StaticConditionReading::DuringYourTurn);
+        }
+        if matches!(condition, crate::ConditionExpr::SourceControllersEndStep) {
+            return AnthemConditionReading::Reading(StaticConditionReading::DuringYourEndStep);
+        }
+        if self.is_source_and_land_creatures()
+            && let Some(rest) = condition_text.strip_prefix("as long as ")
+        {
+            return AnthemConditionReading::Reading(StaticConditionReading::Leading(format!(
+                "As long as {rest}"
+            )));
+        }
+        if !singular
+            && text.contains(" that shares a color with it ")
+            && let Some(rest) =
+                condition_text.strip_prefix("as long as the top card of your library is ")
+        {
+            let rest = rest.strip_suffix(" in library").unwrap_or(rest);
+            return AnthemConditionReading::SharedColorWithTopCard(rest.to_string());
+        }
+        // Only the "different kinds of counters among ..." count condition reads
+        // naturally in the leading form (e.g. Hundred-Battle Veteran). All other
+        // source-only pump conditions keep the trailing "... as long as ..." form.
+        if self.source_only
+            && matches!(
+                condition,
+                crate::ConditionExpr::CountComparison {
+                    count: AnthemCountExpression::DistinctCounterTypesAmong(_),
+                    ..
+                }
+            )
+            && let Some(rest) = condition_text.strip_prefix("as long as ")
+        {
+            return AnthemConditionReading::Reading(StaticConditionReading::Leading(format!(
+                "As long as {rest}"
+            )));
+        }
+        AnthemConditionReading::Reading(StaticConditionReading::Trailing(condition_text))
+    }
+
+    /// This anthem as the typed parts of "<subject> gets <modifier>
+    /// [<condition>]", exactly as [`StaticAbilityKind::display`] words them.
+    /// `None` for the readings that are not that sentence (a replacement
+    /// bonus, a shared-color reference into the condition).
+    pub fn clause_reading(&self) -> Option<StaticClauseReading> {
+        if self.replacement_surface.is_some() && self.condition.is_some() {
+            return None;
+        }
+        let (subject, singular) = self.display_subject();
+        let (modifier, creatures_you_control_subject) = self.display_modifier();
+        let condition = match &self.condition {
+            None => None,
+            Some(condition) => {
+                let verb = if singular { "gets" } else { "get" };
+                let text = if creatures_you_control_subject {
+                    format!("Creatures you control get {modifier}")
+                } else {
+                    format!("{subject} {verb} {modifier}")
+                };
+                match self.display_condition(condition, &subject, singular, &text) {
+                    AnthemConditionReading::Reading(reading) => Some(reading),
+                    AnthemConditionReading::SharedColorWithTopCard(_) => return None,
+                }
+            }
+        };
+        let (subject, singular) = if creatures_you_control_subject {
+            ("Creatures you control".to_string(), false)
+        } else {
+            (subject, singular)
+        };
+        Some(StaticClauseReading {
+            subject,
+            singular,
+            predicate: StaticClausePredicate::Gets(modifier),
+            condition,
+            pronoun_after_lead: false,
+            granted_closing: None,
+        })
+    }
+}
+
+enum AnthemConditionReading {
+    Reading(StaticConditionReading),
+    SharedColorWithTopCard(String),
+}
+
+/// How a static sentence words its condition, apart from the sentence.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum StaticConditionReading {
+    /// "During your turn, <sentence>".
+    DuringYourTurn,
+    /// "During your end step, <sentence>".
+    DuringYourEndStep,
+    /// The condition opens the sentence ("As long as you control an
+    /// artifact"); the sentence follows a comma.
+    Leading(String),
+    /// The condition closes the sentence ("as long as you control an
+    /// artifact").
+    Trailing(String),
+}
+
+/// What a static sentence says of its subject.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum StaticClausePredicate {
+    /// "gets <modifier>".
+    Gets(String),
+    /// "has <granted>"; `keyword` when the granted ability is a keyword.
+    Has { granted: String, keyword: bool },
+    /// "can't be blocked".
+    CantBeBlocked,
+    /// "is <complement>" ("is a Ninja in addition to its other types"); the
+    /// complement is worded for the reading's own number.
+    Is(String),
+}
+
+/// The card a characteristic-defining ability is printed on, for the installed
+/// audit reader ([`ironsmith_core::semantic_audit::described_value`]) to name
+/// by its own kind ("this creature", "this spell").
+pub struct SourceCardSubject;
+
+/// A static ability read as "<subject> <verb> <predicate> [<condition>]":
+/// the parts its display joins, for a renderer that prints several such
+/// abilities of one printed sentence together.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StaticClauseReading {
+    pub subject: String,
+    pub singular: bool,
+    pub predicate: StaticClausePredicate,
+    pub condition: Option<StaticConditionReading>,
+    /// After a leading condition that names the subject ("As long as
+    /// enchanted creature is red"), the sentence refers back to it as "it".
+    pub pronoun_after_lead: bool,
+    /// The granted ability of a "has" predicate as it reads when it ends the
+    /// sentence, for a quoted ability that then closes inside its quotation
+    /// marks.
+    pub granted_closing: Option<String>,
+}
+
+/// The condition of a grant to the attached object, worded as that grant's
+/// display words it after the sentence about `subject` ("enchanted
+/// creature").
+pub fn attached_grant_condition_reading(condition: &crate::ConditionExpr, subject: Option<&str>) -> String {
+    subject
+        .and_then(|subject| describe_attached_subject_static_condition(condition, subject))
+        .unwrap_or_else(|| describe_static_condition(condition))
+}
+
+impl StaticAbilityKind for Anthem {
+    fn id(&self) -> StaticAbilityId {
+        StaticAbilityId::Anthem
+    }
+
+    fn structural_effect_filter(&self) -> Option<&ObjectFilter> {
+        (!self.source_only).then_some(&self.filter)
+    }
+
+    fn display(&self) -> String {
+        let (subject, singular) = self.display_subject();
+        let verb = if singular { "gets" } else { "get" };
+
+        let signed = |value: i32| {
+            if value >= 0 {
+                format!("+{value}")
+            } else {
+                value.to_string()
+            }
+        };
+        let signed_toughness = |power: i32, toughness: i32| {
+            if power < 0 && toughness == 0 {
+                "-0".to_string()
+            } else {
+                signed(toughness)
+            }
+        };
+
+        if let (Some(surface), Some(condition)) = (self.replacement_surface, &self.condition) {
+            let described = describe_attached_subject_static_condition(condition, &subject)
+                .unwrap_or_else(|| describe_static_condition(condition));
+            let condition_text = described
+                .strip_prefix("as long as ")
+                .unwrap_or(&described)
+                .to_string();
+            return format!(
+                "{subject} {verb} {}/{} instead as long as {condition_text}",
+                signed(surface.power),
+                signed_toughness(surface.power, surface.toughness),
+            );
+        }
+
+        let (modifier, creatures_you_control_subject) = self.display_modifier();
+        let mut text = if creatures_you_control_subject {
+            format!("Creatures you control get {modifier}")
+        } else {
+            format!("{subject} {verb} {modifier}")
         };
 
         if let Some(condition) = &self.condition {
-            let condition_text = if self.source_only {
-                describe_same_source_static_condition(condition)
-            } else if let Some(described) =
-                describe_attached_subject_static_condition(condition, &subject)
-            {
-                described
-            } else {
-                describe_static_condition(condition)
-            };
-            if static_condition_is_during_your_turn(condition) {
-                return format!("During your turn, {text}");
+            match self.display_condition(condition, &subject, singular, &text) {
+                AnthemConditionReading::Reading(StaticConditionReading::DuringYourTurn) => {
+                    return format!("During your turn, {text}");
+                }
+                AnthemConditionReading::Reading(StaticConditionReading::DuringYourEndStep) => {
+                    return format!("During your end step, {text}");
+                }
+                AnthemConditionReading::Reading(StaticConditionReading::Leading(lead)) => {
+                    return format!("{lead}, {text}");
+                }
+                // "As long as the top card of your library is a creature card,
+                // creatures you control that share a color with that card get
+                // +1/+1." (Crown of Convergence): the shared-color reference
+                // names the top card the condition introduces.
+                AnthemConditionReading::SharedColorWithTopCard(rest) => {
+                    let body = text.replacen(
+                        " that shares a color with it ",
+                        " that share a color with that card ",
+                        1,
+                    );
+                    let mut chars = body.chars();
+                    let body = match chars.next() {
+                        Some(first) => format!("{}{}", first.to_ascii_lowercase(), chars.as_str()),
+                        None => body,
+                    };
+                    return format!("As long as the top card of your library is {rest}, {body}");
+                }
+                AnthemConditionReading::Reading(StaticConditionReading::Trailing(condition_text)) => {
+                    text.push(' ');
+                    text.push_str(&condition_text);
+                }
             }
-            if matches!(condition, crate::ConditionExpr::SourceControllersEndStep) {
-                return format!("During your end step, {text}");
-            }
-            if source_and_land_creatures
-                && let Some(rest) = condition_text.strip_prefix("as long as ")
-            {
-                return format!("As long as {rest}, {text}");
-            }
-            // "As long as the top card of your library is a creature card,
-            // creatures you control that share a color with that card get
-            // +1/+1." (Crown of Convergence): the shared-color reference
-            // names the top card the condition introduces.
-            if !singular
-                && text.contains(" that shares a color with it ")
-                && let Some(rest) =
-                    condition_text.strip_prefix("as long as the top card of your library is ")
-            {
-                let rest = rest.strip_suffix(" in library").unwrap_or(rest);
-                let body = text.replacen(
-                    " that shares a color with it ",
-                    " that share a color with that card ",
-                    1,
-                );
-                let mut chars = body.chars();
-                let body = match chars.next() {
-                    Some(first) => format!("{}{}", first.to_ascii_lowercase(), chars.as_str()),
-                    None => body,
-                };
-                return format!("As long as the top card of your library is {rest}, {body}");
-            }
-            // Only the "different kinds of counters among ..." count condition reads
-            // naturally in the leading form (e.g. Hundred-Battle Veteran). All other
-            // source-only pump conditions keep the trailing "... as long as ..." form.
-            if self.source_only
-                && matches!(
-                    condition,
-                    crate::ConditionExpr::CountComparison {
-                        count: AnthemCountExpression::DistinctCounterTypesAmong(_),
-                        ..
-                    }
-                )
-                && let Some(rest) = condition_text.strip_prefix("as long as ")
-            {
-                return format!("As long as {rest}, {text}");
-            }
-            text.push(' ');
-            text.push_str(&condition_text);
         }
         text
+    }
+
+    fn clause_reading(&self) -> Option<StaticClauseReading> {
+        Anthem::clause_reading(self)
     }
 
     fn with_static_condition(&self, condition: crate::ConditionExpr) -> Option<StaticAbility> {
@@ -6266,22 +6466,50 @@ impl SetBasePowerToughnessForFilter {
     }
 }
 
-impl StaticAbilityKind for SetBasePowerToughnessForFilter {
-    fn id(&self) -> StaticAbilityId {
-        StaticAbilityId::SetBasePowerToughnessForFilter
-    }
-
-    fn display(&self) -> String {
+impl SetBasePowerToughnessForFilter {
+    /// The subject this sentence names and whether it takes a singular verb.
+    fn display_subject(&self) -> (String, bool) {
         let subject = pluralized_subject_text(&self.filter);
         let singular = subject.starts_with("enchanted ")
             || subject.starts_with("equipped ")
             || subject.starts_with("this ")
             || subject.starts_with("that ");
+        (subject, singular)
+    }
+
+    /// What the subject has: "base power and toughness 0/2".
+    fn display_base_pt(&self) -> String {
+        format!("base power and toughness {}/{}", self.power, self.toughness)
+    }
+}
+
+impl StaticAbilityKind for SetBasePowerToughnessForFilter {
+    fn id(&self) -> StaticAbilityId {
+        StaticAbilityId::SetBasePowerToughnessForFilter
+    }
+
+    fn clause_reading(&self) -> Option<StaticClauseReading> {
+        if self.condition.is_some() {
+            return None;
+        }
+        let (subject, singular) = self.display_subject();
+        Some(StaticClauseReading {
+            subject,
+            singular,
+            predicate: StaticClausePredicate::Has {
+                granted: self.display_base_pt(),
+                keyword: true,
+            },
+            condition: None,
+            pronoun_after_lead: false,
+            granted_closing: None,
+        })
+    }
+
+    fn display(&self) -> String {
+        let (subject, singular) = self.display_subject();
         let verb = if singular { "has" } else { "have" };
-        let mut text = format!(
-            "{subject} {verb} base power and toughness {}/{}",
-            self.power, self.toughness
-        );
+        let mut text = format!("{subject} {verb} {}", self.display_base_pt());
         if let Some(condition) = &self.condition {
             if matches!(
                 condition,
@@ -6919,7 +7147,11 @@ impl StaticAbilityKind for SetColorsForFilter {
                 {
                     capitalize_first_ascii(surface)
                 }
-                _ => "This card".to_string(),
+                // The audit reader names the card by its own kind ("This
+                // creature is all colors", "This spell is colorless").
+                _ => ironsmith_core::semantic_audit::described_value(&SourceCardSubject)
+                    .map(|subject| capitalize_first_ascii(&subject))
+                    .unwrap_or_else(|| "This card".to_string()),
             }
         } else {
             pluralized_subject_text(&self.filter)
@@ -7119,12 +7351,10 @@ impl PartialEq for AddCardTypesForFilter {
     }
 }
 
-impl StaticAbilityKind for AddCardTypesForFilter {
-    fn id(&self) -> StaticAbilityId {
-        StaticAbilityId::AddCardTypes
-    }
-
-    fn display(&self) -> String {
+impl AddCardTypesForFilter {
+    /// The subject, its verb, and what the sentence says it is ("a creature
+    /// in addition to its other types").
+    fn display_parts(&self) -> (String, &'static str, String) {
         let (subject, _) =
             grant_subject_with_set_quantifier(&self.filter, self.filter.set_quantifier_surface());
         let (verb, possessive) = subject_verb_and_possessive(&subject);
@@ -7150,10 +7380,34 @@ impl StaticAbilityKind for AddCardTypesForFilter {
         } else {
             join_with_and(&types)
         };
-        let mut text = format!(
-            "{subject} {verb} {} in addition to {possessive} other types",
-            types
-        );
+        let complement = format!("{types} in addition to {possessive} other types");
+        (subject, verb, complement)
+    }
+}
+
+impl StaticAbilityKind for AddCardTypesForFilter {
+    fn id(&self) -> StaticAbilityId {
+        StaticAbilityId::AddCardTypes
+    }
+
+    fn clause_reading(&self) -> Option<StaticClauseReading> {
+        if self.condition.is_some() {
+            return None;
+        }
+        let (subject, verb, complement) = self.display_parts();
+        Some(StaticClauseReading {
+            subject,
+            singular: verb == "is",
+            predicate: StaticClausePredicate::Is(complement),
+            condition: None,
+            pronoun_after_lead: false,
+            granted_closing: None,
+        })
+    }
+
+    fn display(&self) -> String {
+        let (subject, verb, complement) = self.display_parts();
+        let mut text = format!("{subject} {verb} {complement}");
         if let Some(condition) = &self.condition {
             if static_condition_is_during_your_turn(condition) {
                 return format!("During your turn, {text}");
@@ -7413,9 +7667,106 @@ impl PartialEq for AddSubtypesForFilter {
     }
 }
 
+impl AddSubtypesForFilter {
+    /// The subject the general sentence names ("this creature", "Each
+    /// creature your opponents control", "Zombies you control").
+    fn display_subject(&self) -> String {
+        if self.filter == ObjectFilter::source() {
+            "this creature".to_string()
+        } else if self.condition.is_none()
+            && self.filter.set_quantifier_surface()
+                == Some(ironsmith_core::SetQuantifierSurface::Each)
+        {
+            // "Each creature your opponents control is an Illusion in
+            // addition to its other types" (Dismiss into Dream). Conditional
+            // animation bundles keep the plural layer surfaces their
+            // sentence merge rebuilds (Bello, Bard of the Brambles).
+            grant_subject_with_set_quantifier(
+                &self.filter,
+                Some(ironsmith_core::SetQuantifierSurface::Each),
+            )
+            .0
+        } else {
+            pluralized_subject_text(&self.filter)
+        }
+    }
+
+    /// What the general sentence says its subject is: "a Ninja in addition
+    /// to its other types", "Zombies in addition to their other types".
+    fn display_added_subtypes(
+        &self,
+        verb: &str,
+        possessive: &str,
+        subtype_words: &[String],
+    ) -> String {
+        let base_phrase = subtype_words.join(" ");
+        let subtype_phrase = if verb == "are" {
+            pluralize_terminal_word(&base_phrase)
+        } else if let Some(first) = subtype_words.first() {
+            format!("{} {base_phrase}", indefinite_article_for(first))
+        } else {
+            base_phrase
+        };
+        let filter_subject = subject_text(&self.filter);
+        let (base, suffix) = split_subject_suffix(&filter_subject);
+        let filter_is_single_creature_type = suffix.is_empty()
+            && !base.contains(' ')
+            && base
+                .chars()
+                .next()
+                .is_some_and(|ch| ch.is_ascii_uppercase());
+        let adding_creature_types = self.subtypes.iter().all(Subtype::is_creature_type);
+        // A single object keeps "its other types"; a creature-type group
+        // keeps "their other creature types" (Sliver and tribal lords).
+        let other_types = if filter_is_single_creature_type && adding_creature_types && verb == "are"
+        {
+            "other creature types"
+        } else {
+            "other types"
+        };
+        format!("{subtype_phrase} in addition to {possessive} {other_types}")
+    }
+
+    /// The general, unconditional sentence as typed parts; `None` for the
+    /// land-type and "is also" readings.
+    fn general_clause_reading(&self) -> Option<StaticClauseReading> {
+        if self.condition.is_some()
+            || (self.filter == ObjectFilter::land()
+                && matches!(self.subtypes.as_slice(), [subtype] if subtype.is_land_subtype()))
+            || is_exactly_nonbasic_land_types(&self.subtypes)
+            || is_exactly_basic_land_types(&self.subtypes)
+            || (self.filter == ObjectFilter::source()
+                && self.subtypes.len() >= 3
+                && self.subtypes.iter().all(Subtype::is_creature_type))
+        {
+            return None;
+        }
+        let subject = self.display_subject();
+        let (verb, possessive) = subject_verb_and_possessive(&subject);
+        let subtype_words = self
+            .subtypes
+            .iter()
+            .map(std::string::ToString::to_string)
+            .collect::<Vec<_>>();
+        let complement = self.display_added_subtypes(verb, possessive, &subtype_words);
+        Some(StaticClauseReading {
+            subject,
+            singular: verb == "is",
+            predicate: StaticClausePredicate::Is(complement),
+            condition: None,
+            pronoun_after_lead: false,
+            granted_closing: None,
+        })
+    }
+}
+
 impl StaticAbilityKind for AddSubtypesForFilter {
     fn id(&self) -> StaticAbilityId {
         StaticAbilityId::AddSubtypes
+    }
+
+    fn clause_reading(&self) -> Option<StaticClauseReading> {
+        self.general_clause_reading()
     }
 
     fn characteristic_defining_subtypes(&self) -> Option<&[Subtype]> {
@@ -7448,24 +7799,7 @@ impl StaticAbilityKind for AddSubtypesForFilter {
             return text;
         }
 
-        let subject = if self.filter == ObjectFilter::source() {
-            "this creature".to_string()
-        } else if self.condition.is_none()
-            && self.filter.set_quantifier_surface()
-                == Some(ironsmith_core::SetQuantifierSurface::Each)
-        {
-            // "Each creature your opponents control is an Illusion in
-            // addition to its other types" (Dismiss into Dream). Conditional
-            // animation bundles keep the plural layer surfaces their
-            // sentence merge rebuilds (Bello, Bard of the Brambles).
-            grant_subject_with_set_quantifier(
-                &self.filter,
-                Some(ironsmith_core::SetQuantifierSurface::Each),
-            )
-            .0
-        } else {
-            pluralized_subject_text(&self.filter)
-        };
+        let subject = self.display_subject();
         let (verb, possessive) = subject_verb_and_possessive(&subject);
         if is_exactly_nonbasic_land_types(&self.subtypes) && self.condition.is_none() {
             // "This land is every nonbasic land type." (Planar Nexus). The
@@ -7513,33 +7847,10 @@ impl StaticAbilityKind for AddSubtypesForFilter {
                 leading.join(", ")
             );
         }
-        let base_phrase = subtype_words.join(" ");
-        let subtype_phrase = if verb == "are" {
-            pluralize_terminal_word(&base_phrase)
-        } else if let Some(first) = subtype_words.first() {
-            format!("{} {base_phrase}", indefinite_article_for(first))
-        } else {
-            base_phrase
-        };
-        let filter_subject = subject_text(&self.filter);
-        let (base, suffix) = split_subject_suffix(&filter_subject);
-        let filter_is_single_creature_type = suffix.is_empty()
-            && !base.contains(' ')
-            && base
-                .chars()
-                .next()
-                .is_some_and(|ch| ch.is_ascii_uppercase());
-        let adding_creature_types = self.subtypes.iter().all(Subtype::is_creature_type);
-        // A single object keeps "its other types"; a creature-type group
-        // keeps "their other creature types" (Sliver and tribal lords).
-        let other_types = if filter_is_single_creature_type && adding_creature_types && verb == "are"
-        {
-            "other creature types"
-        } else {
-            "other types"
-        };
-        let mut text =
-            format!("{subject} {verb} {subtype_phrase} in addition to {possessive} {other_types}",);
+        let mut text = format!(
+            "{subject} {verb} {}",
+            self.display_added_subtypes(verb, possessive, &subtype_words)
+        );
         if let Some(condition) = &self.condition {
             let condition_text =
                 normalize_source_counter_condition_text(&describe_static_condition(condition));
@@ -8759,9 +9070,121 @@ pub fn ability_reading_ends_with_quotation(ability: &crate::ability::Ability) ->
     })
 }
 
+impl AttachedAbilityGrant {
+    /// The parts of the audit reading: the attached host, the granted
+    /// abilities after "has", how the last one ends, and the predicate of a
+    /// granted self-referential bonus ("gets +1/+1") that reads as the
+    /// host's own.
+    fn audit_reading_parts(
+        &self,
+    ) -> (
+        String,
+        Vec<String>,
+        ironsmith_core::sentence_punctuation::SentenceEnding,
+        Option<String>,
+    ) {
+        let last = self.additional_abilities.len();
+        let abilities = std::iter::once(&self.ability)
+            .chain(&self.additional_abilities)
+            .enumerate()
+            .map(|(index, ability)| match &ability.kind {
+                AbilityKind::Static(granted) => {
+                    quote_granted_static_sentence_r5f(granted, granted.display(), true)
+                }
+                _ => quote_granted_ability_reading_ending(
+                    ironsmith_core::semantic_audit::audited_value("GrantedAbility", ability, ability),
+                    index == last && self.condition.is_none(),
+                    ability_reading_ends_with_quotation(ability),
+                ),
+            })
+            .collect::<Vec<_>>();
+        let last_ending = abilities.last().map(|(_, ending)| *ending).unwrap_or_default();
+        let abilities = abilities.into_iter().map(|(text, _)| text).collect::<Vec<_>>();
+        // A granted self-referential static ("this token gets +1/+1")
+        // applies to the object it is granted to: "The object this is
+        // attached to gets +1/+1".
+        let self_rule = |text: &str| {
+            ["this token ", "this creature ", "this permanent ", "this "]
+                .iter()
+                .find_map(|subject| text.strip_prefix(*subject))
+                .filter(|rest| rest.starts_with("gets ") || rest.starts_with("get "))
+                .map(str::to_string)
+        };
+        let self_rest = match abilities.as_slice() {
+            [only] => self_rule(only.as_str()),
+            _ => None,
+        };
+        let host = ironsmith_core::filter_model::attached_object_subject();
+        let mut host_chars = host.chars();
+        let host = host_chars
+            .next()
+            .map(|first| first.to_uppercase().chain(host_chars).collect::<String>())
+            .unwrap_or_default();
+        (host, abilities, last_ending, self_rest)
+    }
+
+    /// The audit display as the typed parts of "<host> has <granted>
+    /// [<condition>]". `None` outside the audit (the ordinary sentence is the
+    /// authored one, read from `authored_parts`), for several granted
+    /// abilities, and for the readings that are not that sentence.
+    fn audit_clause_reading(&self) -> Option<StaticClauseReading> {
+        use ironsmith_core::sentence_punctuation::SentenceEnding;
+        if !ironsmith_core::semantic_audit::semantic_audit_active()
+            || !self.additional_abilities.is_empty()
+            || self.protection_does_not_remove_controlled_attachments
+        {
+            return None;
+        }
+        // A granted keyword, or a granted activated or triggered ability in
+        // quotation marks; a granted rule sentence is not a "has" fragment.
+        let keyword = match &self.ability.kind {
+            AbilityKind::Static(granted) if granted.is_keyword() => true,
+            AbilityKind::Static(_) => return None,
+            _ => false,
+        };
+        let (host, mut abilities, last_ending, self_rest) = self.audit_reading_parts();
+        if self_rest.is_some() {
+            return None;
+        }
+        let granted = abilities.pop()?;
+        // The same ability closing the sentence, whatever follows it here.
+        let granted_closing = if keyword {
+            None
+        } else if last_ending == SentenceEnding::ClosedQuote {
+            Some(granted.clone())
+        } else {
+            Some(quote_granted_ability_reading_ending(
+                ironsmith_core::semantic_audit::audited_value("GrantedAbility", &self.ability, &self.ability),
+                true,
+                ability_reading_ends_with_quotation(&self.ability),
+            ))
+            .filter(|(_, ending)| *ending == SentenceEnding::ClosedQuote)
+            .map(|(text, _)| text)
+        };
+        if !keyword && granted_closing.is_none() {
+            return None;
+        }
+        Some(StaticClauseReading {
+            subject: host,
+            singular: true,
+            predicate: StaticClausePredicate::Has { granted, keyword },
+            condition: self
+                .condition
+                .as_ref()
+                .map(|condition| StaticConditionReading::Trailing(describe_static_condition(condition))),
+            pronoun_after_lead: false,
+            granted_closing,
+        })
+    }
+}
+
 impl StaticAbilityKind for AttachedAbilityGrant {
     fn id(&self) -> StaticAbilityId {
         StaticAbilityId::AttachedAbilityGrant
+    }
+
+    fn clause_reading(&self) -> Option<StaticClauseReading> {
+        self.audit_clause_reading()
     }
 
     fn display(&self) -> String {
@@ -8772,43 +9195,38 @@ impl StaticAbilityKind for AttachedAbilityGrant {
         use ironsmith_core::sentence_punctuation::SentenceEnding;
         if ironsmith_core::semantic_audit::semantic_audit_active() {
             // The granted abilities and the gate, never the authored sentence.
-            let last = self.additional_abilities.len();
-            let abilities = std::iter::once(&self.ability)
-                .chain(&self.additional_abilities)
-                .enumerate()
-                .map(|(index, ability)| match &ability.kind {
-                    AbilityKind::Static(granted) => {
-                        quote_granted_static_sentence_r5f(granted, granted.display(), true)
-                    }
-                    _ => quote_granted_ability_reading_ending(
-                        ironsmith_core::semantic_audit::audited_value("GrantedAbility", ability, ability),
-                        index == last && self.condition.is_none(),
-                        ability_reading_ends_with_quotation(ability),
-                    ),
-                })
-                .collect::<Vec<_>>();
-            let last_ending = abilities.last().map(|(_, ending)| *ending).unwrap_or_default();
-            let abilities = abilities.into_iter().map(|(text, _)| text).collect::<Vec<_>>();
-            // A granted self-referential static ("this token gets +1/+1")
-            // applies to the object it is granted to: "The object this is
-            // attached to gets +1/+1".
-            let self_rule = |text: &str| {
-                ["this token ", "this creature ", "this permanent ", "this "]
-                    .iter()
-                    .find_map(|subject| text.strip_prefix(*subject))
-                    .filter(|rest| rest.starts_with("gets ") || rest.starts_with("get "))
-                    .map(str::to_string)
-            };
-            let self_rest = match abilities.as_slice() {
-                [only] => self_rule(only.as_str()),
+            let (host, abilities, last_ending, self_rest) = self.audit_reading_parts();
+            // A granted rule with no subject of its own ("can't attack or
+            // block") is the attached object's own rule.
+            let host_rule = match &self.ability.kind {
+                AbilityKind::Static(granted) => granted
+                    .recipient_reading(&host, true)
+                    .filter(|reading| {
+                        reading.subject_led
+                            || (self.additional_abilities.is_empty() && self.condition.is_none())
+                    }),
                 _ => None,
             };
-            let host = ironsmith_core::filter_model::attached_object_subject();
-            let mut host_chars = host.chars();
-            let host = host_chars
-                .next()
-                .map(|first| first.to_uppercase().chain(host_chars).collect::<String>())
-                .unwrap_or_default();
+            if let Some(reading) = host_rule
+                && !self.protection_does_not_remove_controlled_attachments
+            {
+                // What else the host has follows its rule.
+                let mut sentence = reading.sentence.clone();
+                for other in abilities.iter().skip(1) {
+                    sentence.push_str(" and ");
+                    sentence.push_str(other);
+                }
+                let ending = if self.condition.is_none() && abilities.len() > 1 {
+                    last_ending
+                } else {
+                    SentenceEnding::Open
+                };
+                let gate = self.condition.as_ref().map(describe_static_condition);
+                return (
+                    super::RecipientReading { sentence, ..reading }.gated(gate.as_deref()),
+                    ending,
+                );
+            }
             let (mut text, mut ending) = match self_rest {
                 Some(rest) => (format!("{host} {rest}"), SentenceEnding::Open),
                 None => (format!("{host} has {}", abilities.join(" and ")), last_ending),
@@ -8866,9 +9284,7 @@ impl StaticAbilityKind for AttachedAbilityGrant {
                         .split_once(" have ")
                         .map(|(subject, _)| subject)
                 });
-            let condition_text = attached_subject
-                .and_then(|subject| describe_attached_subject_static_condition(condition, subject))
-                .unwrap_or_else(|| describe_static_condition(condition));
+            let condition_text = attached_grant_condition_reading(condition, attached_subject);
             // An imperative prevention rule takes its condition first: "As
             // long as you have a full party, prevent all damage that would be
             // dealt to equipped creature." (Multiclass Baldric)

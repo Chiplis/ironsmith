@@ -92,7 +92,7 @@ fn settle(game: &mut GameState) {
             game.refresh_continuous_state().unwrap();
             return;
         }
-        resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
     }
     panic!("bounded scenario failed to settle");
 }
@@ -115,7 +115,7 @@ fn enter(game: &mut GameState, definition: &CardDefinition) -> ObjectId {
     }
     put_triggers_on_stack_with_dm(game, &mut queue, &mut SelectFirstDecisionMaker).unwrap();
     while !game.stack_is_empty() {
-        resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
     }
     settle(game);
     host
@@ -530,7 +530,7 @@ fn treefolk_umbra_still_replaces_destruction_and_gauntlets_retains_untap_ability
             })
             .unwrap();
         game.push_to_stack(StackEntry::ability(recipient, A, program));
-        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         assert!(!game.is_tapped(recipient));
     }
 }
@@ -568,7 +568,7 @@ fn ghoulish_delayed_return_retains_only_the_authorized_graveyard_incarnation() {
                 game.move_object_by_effect(exiled, Zone::Graveyard).unwrap();
             }
             while !game.stack_is_empty() {
-                resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+                resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
             }
             let mut runner = ironsmith::turn_runner::TurnRunner::from_state_for_sync(
                 ironsmith::turn_runner::TurnState::EndStep,
@@ -577,7 +577,7 @@ fn ghoulish_delayed_return_retains_only_the_authorized_graveyard_incarnation() {
             put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut SelectFirstDecisionMaker)
                 .unwrap();
             while !game.stack_is_empty() {
-                resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+                resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
             }
             let current = game.find_object_by_stable_id(stable).unwrap();
             assert_eq!(

@@ -353,7 +353,7 @@ pub(super) fn describe_prior_exiled_collection_cast(
             return None;
         }
         let spell = describe_cast_spell_filter(&filter, CastSpellFilterContext::EnclosingPermission);
-        if spell.contains("card") || !spell.ends_with("spell") {
+        if !spell.ends_with("spell") {
             return None;
         }
         Some(spell)
@@ -481,7 +481,7 @@ pub(super) fn describe_iterated_player_milled_card_cast(
         || choose.filter.zone != Some(Zone::Graveyard)
         || choose.filter.owner != Some(PlayerFilter::IteratedPlayer)
         || membership.relation != crate::filter::TaggedOpbjectRelation::IsTaggedObject
-        || !membership.tag.as_str().starts_with("milled_")
+        || !membership.tag.kind().is_result_of(crate::tag::TagRole::Milled)
         || for_each.tag != choose.tag
         || for_each.controller_at_last_blocked_by.is_some()
     {

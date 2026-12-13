@@ -723,7 +723,7 @@ impl DieRollTransaction {
 #[derive(Clone, Copy)]
 pub(crate) enum DieRollCompletion {
     Single,
-    Simultaneous,
+    Simultaneous(Option<crate::provenance::ProvNodeId>),
     AttractionVisit,
 }
 
@@ -744,7 +744,6 @@ pub(crate) fn complete_die_rolls(
         false,
     )?;
     game.mark_continuous_state_dirty();
-    let simultaneous = matches!(mode, DieRollCompletion::Simultaneous);
     let attraction_visit = matches!(mode, DieRollCompletion::AttractionVisit);
     game.record_ui_effect_event(
         if attraction_visit {
@@ -758,9 +757,12 @@ pub(crate) fn complete_die_rolls(
         Some(i64::from(displayed_result)),
         Some(format!("d{sides}")),
     );
-    let batch = simultaneous.then(|| {
-        game.alloc_child_event_provenance(ctx.provenance, crate::events::EventKind::DieRolled)
-    });
+    let batch = match mode {
+        DieRollCompletion::Simultaneous(batch) => Some(batch.unwrap_or_else(|| {
+            game.alloc_child_event_provenance(ctx.provenance, crate::events::EventKind::DieRolled)
+        })),
+        DieRollCompletion::Single | DieRollCompletion::AttractionVisit => None,
+    };
     let events = rolls
         .iter()
         .enumerate()

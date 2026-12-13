@@ -7674,7 +7674,7 @@ fn copy_static_ability_variants_into(
 fn object_abilities_match(candidate: &Ability, template: &Ability) -> bool {
     match (&candidate.kind, &template.kind) {
         (AbilityKind::Static(candidate), AbilityKind::Static(template)) => candidate == template,
-        _ => format!("{candidate:?}") == format!("{template:?}"),
+        _ => crate::ability_program_identity::abilities_match(candidate, template),
     }
 }
 

@@ -83,7 +83,7 @@ pub use ability_model::{
     RestrictedManaUnit, TriggeredAbility,
 };
 pub use alternative_cast_model::{
-    AlternativeCastRequirements, AlternativeCastingMethod, ZoneCastInstructions, ZoneChangeRedirectSpec, FREE_CAST_AS_THOUGH_FLASH_METHOD,
+    AlternativeCastRequirements, AlternativeCastingMethod, ComposedCostKeyword, ZoneCastInstructions, ZoneChangeRedirectSpec, FREE_CAST_AS_THOUGH_FLASH_METHOD,
     TrapCondition,
 };
 pub use anthem_model::{AnthemCountExpression, AnthemValue, SourceCounterPronounSurface};
@@ -272,6 +272,7 @@ pub use static_ability_model::{
     keyword_marker_mechanic,
     AbilityLossMode, ActivatedAbilityCostCondition, AdditionalTokenKind, Anthem,
     AnthemReplacementSurface, AttachedAbilityGrant, AttachedChosenLandwalkGrant,
+    AttachedGrantAuthoredParts,
     AttackCostCondition, AttackingGroupAttackCondition, CantAttackUnlessConditionSpec,
     CompanionDeckCardFacts, CompanionDeckCondition, ConditionalAdditionalCounters,
     ConditionalSpellKeywordKind, ConditionalSpellKeywordSpec, CopyActivatedAbilities, FlashCastChoice,

@@ -106,7 +106,7 @@ fn resolve_pending(game: &mut GameState, dm: &mut Decisions) -> Result<usize, St
         if game.stack.is_empty() {
             return Ok(resolved);
         }
-        resolve_stack_entry_with(game, dm).map_err(|e| e.to_string())?;
+        resolve_stack_entry_with(game, dm).map_err(|e| e.to_string())?.expect_complete();
         resolved += 1;
     }
     Err("fixture stack resolution budget exceeded".into())

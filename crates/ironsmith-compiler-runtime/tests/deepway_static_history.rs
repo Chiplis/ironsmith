@@ -68,7 +68,7 @@ fn cast(game: &mut GameState, definition: &CardDefinition) -> ObjectId {
         // triggers on the stack. Drain again after the spell resolves.
         put_triggers_on_stack_with_dm(game, &mut queue, &mut dm).unwrap();
         if game.stack_is_empty() { break; }
-        resolve_stack_entry_with(game, &mut dm).unwrap();
+        resolve_stack_entry_with(game, &mut dm).unwrap().expect_complete();
     }
     put_triggers_on_stack_with_dm(game, &mut queue, &mut dm).unwrap();
     assert!(game.stack_is_empty()); game.find_object_by_stable_id(stable).unwrap()

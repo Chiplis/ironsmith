@@ -47,6 +47,10 @@ impl TriggerMatcher for QualifiedPlayerDrawTrigger {
             .downcast::<CardsDrawnEvent>()
             .map_or(0, |draw| self.count(draw))
     }
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         let subject = describe_player_filter_subject(&self.player);
         let you = self.player == PlayerFilter::You;

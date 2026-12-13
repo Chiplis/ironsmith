@@ -9,6 +9,10 @@ use crate::ids::PlayerId;
 
 pub type GrantNextSpellCostReductionEffect = ironsmith_core::GrantNextSpellCostReductionEffect;
 
+crate::effect_defaults!(GrantNextSpellCostReductionEffect => GrantNextSpellCostReductionEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for GrantNextSpellCostReductionEffect {
     fn execute(
         &self,

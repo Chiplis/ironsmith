@@ -97,7 +97,7 @@ fn event(game: &mut GameState, event: TriggerEvent) -> usize {
     let count = queue.entries.len();
     put_triggers_on_stack_with_dm(game, &mut queue, &mut ChooseBob).unwrap();
     while !game.stack_is_empty() {
-        resolve_stack_entry_with(game, &mut ChooseBob).unwrap();
+        resolve_stack_entry_with(game, &mut ChooseBob).unwrap().expect_complete();
     }
     count
 }
@@ -327,7 +327,7 @@ fn avizoa_full_activated_body_retains_pump_and_next_untap_skip() {
         );
         game.stack
             .push(StackEntry::ability(source, A, ability.effects.clone()));
-        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         assert_eq!(game.current_power(source), Some(power + 2));
         assert_eq!(game.pending_step_skips(A, Step::Untap), 1);
     }
@@ -374,7 +374,7 @@ fn dovin_taps_only_the_selected_opponents_permanents_and_binds_followup_skip() {
             StackEntry::ability(source, A, ability.effects.clone())
                 .with_targets(vec![Target::Player(B)]),
         );
-        resolve_stack_entry_with(&mut game, &mut ChooseBob).unwrap();
+        resolve_stack_entry_with(&mut game, &mut ChooseBob).unwrap().expect_complete();
         assert!(game.is_tapped(bob));
         assert!(!game.is_tapped(own));
         assert!(!game.is_tapped(carol));

@@ -1,5 +1,6 @@
 #[path = "coin_flip_transaction.rs"]
 mod coin_flip_transaction;
+use coin_flip_transaction::PhysicalCoinBatch;
 use crate::effect::{EffectOutcome, ExecutionFact};
 use crate::effects::{EffectExecutor, helpers::resolve_player_filter};
 use crate::effects::{ExecutionContext, ExecutionError};
@@ -10,6 +11,8 @@ use crate::target::PlayerFilter;
 /// Flip a coin for a player using the game's deterministic RNG.
 #[derive(Debug, Clone, PartialEq)]
 pub struct FlipCoinEffect {
+    /// Resolution-time labels for the fixed object associated with each flip.
+    pub(crate) association_labels: Vec<String>,
     /// Each retained flip is a fresh batch until an actual loss ends the process.
     pub repeat_until_loss: bool,
     pub opponent_results: Option<ironsmith_core::CoinFlipOpponentTags>,
@@ -28,6 +31,7 @@ impl FlipCoinEffect {
     pub fn new(player: PlayerFilter) -> Self {
         Self {
             repeat_until_loss: false,
+            association_labels: Vec::new(),
             stop_condition: None,
             loss_action: None,
             opponent_results: None,
@@ -44,6 +48,7 @@ impl FlipCoinEffect {
     pub fn face_only(player: PlayerFilter) -> Self {
         Self {
             repeat_until_loss: false,
+            association_labels: Vec::new(),
             stop_condition: None,
             loss_action: None,
             opponent_results: None,
@@ -73,7 +78,11 @@ impl FlipCoinEffect {
     }
 }
 
-impl EffectExecutor for FlipCoinEffect {
+crate::effect_defaults!(FlipCoinEffect => FlipCoinEffect;
+    EffectStructure, TargetingCapability, CostCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::PreparedActionCapability for FlipCoinEffect {
     fn is_read_only_simultaneous_player_action(&self) -> bool {
         // A flip consumes randomness and records presentation events, but it
         // does not change cards, life totals, counters, or any other game
@@ -82,11 +91,98 @@ impl EffectExecutor for FlipCoinEffect {
         // later result-correlated action mutates the game.
         true
     }
+}
 
+impl EffectExecutor for FlipCoinEffect {
     fn execute(
         &self,
         game: &mut GameState,
         ctx: &mut ExecutionContext,
+    ) -> Result<EffectOutcome, ExecutionError> {
+        self.execute_batches(game, ctx, None)
+    }
+}
+
+pub(crate) struct SimultaneousCoinFlips {
+    batches: std::collections::VecDeque<PhysicalCoinBatch>,
+    description: String,
+}
+
+impl SimultaneousCoinFlips {
+    pub(crate) fn execute_next(
+        &mut self,
+        effect: &FlipCoinEffect,
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<crate::effects::CompletedEffectOutputs, ExecutionError> {
+        let batch = self.batches.pop_front().ok_or_else(|| {
+            ExecutionError::InternalError("missing simultaneous coin batch".into())
+        })?;
+        let player = batch.player;
+        let chose = batch.multiplicity > 1;
+        let outcome = effect.execute_batches(game, ctx, Some((batch, &self.description)))?;
+        if chose
+            && !self.batches.is_empty()
+            && let Some(results) = outcome.coin_flip_results()
+        {
+            // CR 101.4b: subsequent players also know which results earlier players retained.
+            let name = &game
+                .player(player)
+                .expect("coin flipper is in the game")
+                .name;
+            let faces = results
+                .iter()
+                .map(|result| format!("{:?}", result.face))
+                .collect::<Vec<_>>();
+            self.description
+                .push_str(&format!(" {name} kept {}.", faces.join(", ")));
+        }
+        Ok(crate::effects::CompletedEffectOutputs::aggregate_only(
+            outcome,
+        ))
+    }
+}
+
+impl FlipCoinEffect {
+    /// An unconditional, fixed face-only instruction needs no player input before its physical flips.
+    pub(crate) fn simultaneous_face_batch(&self) -> bool {
+        self.player == PlayerFilter::IteratedPlayer
+            && self.kind == ironsmith_core::CoinFlipKind::FaceOnly
+            && self.count_value.is_none()
+            && !self.repeat_until_loss
+            && self.opponent_results.is_none()
+            && self.stop_condition.is_none()
+            && self.loss_action.is_none()
+    }
+
+    pub(crate) fn prepare_simultaneous_batches(
+        &self,
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+        players: impl Iterator<Item = crate::ids::PlayerId>,
+    ) -> Result<SimultaneousCoinFlips, ExecutionError> {
+        let batches = players
+            .map(|player| {
+                ctx.with_temp_iterated_player(Some(player), |ctx| {
+                    coin_flip_transaction::prepare_batch(game, ctx, self, player, self.count, Vec::new())?
+                        .ok_or_else(|| {
+                            ExecutionError::InternalError(
+                                "face-only flip unexpectedly requested a call".into(),
+                            )
+                        })
+                })
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        let description = PhysicalCoinBatch::describe_simultaneous(game, &batches);
+        Ok(SimultaneousCoinFlips {
+            batches: batches.into(),
+            description,
+        })
+    }
+
+    fn execute_batches(
+        &self, game: &mut GameState, ctx: &mut ExecutionContext,
+        mut prepared: Option<(PhysicalCoinBatch, &str)>,
     ) -> Result<EffectOutcome, ExecutionError> {
         crate::effects::composition::execute_transaction_from_body(
             game,
@@ -171,9 +267,22 @@ impl EffectExecutor for FlipCoinEffect {
                     let start = u32::try_from(results.len())
                         .unwrap_or(u32::MAX)
                         .saturating_add(1);
-                    let Some(mut batch) =
-                        coin_flip_transaction::flip_batch(game, ctx, self, player, count, start)?
-                    else {
+                    let description;
+                    let (physical, prompt) = if let Some(prepared) = prepared.take() {
+                        prepared
+                    } else {
+                        let labels = match &associated {
+                            Some(opponents) => opponents.iter().map(|&id|
+                                game.player(id).expect("associated opponent is in the game").name.clone()).collect(),
+                            None => self.association_labels.clone(),
+                        };
+                        let Some(physical) = coin_flip_transaction::prepare_batch(game, ctx, self, player, count, labels)? else {
+                            return Ok(EffectOutcome::count(0));
+                        };
+                        description = PhysicalCoinBatch::describe_simultaneous(game, std::slice::from_ref(&physical));
+                        (physical, description.as_str())
+                    };
+                    let Some(mut batch) = coin_flip_transaction::retain_results(game, ctx, physical, prompt, start)? else {
                         return Ok(EffectOutcome::count(0));
                     };
                     events.try_reserve(batch.len()).map_err(|_| {

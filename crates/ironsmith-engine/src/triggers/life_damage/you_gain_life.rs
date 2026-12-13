@@ -95,26 +95,11 @@ impl TriggerMatcher for YouGainLifeTrigger {
     }
 
     fn display(&self) -> String {
-        if let Some(cause_filter) = &self.cause_filter {
-            format!(
-                "Whenever {} causes you to gain life",
-                if cause_filter.source {
-                    cause_filter.description()
-                } else {
-                    with_indefinite_article(&cause_filter.description())
-                }
-            )
-        } else if let Some(during_turn) = &self.during_turn {
-            let suffix = match during_turn {
-                PlayerFilter::You => " during your turn",
-                PlayerFilter::Opponent => " during an opponent's turn",
-                PlayerFilter::Specific(_) => " during that player's turn",
-                _ => "",
-            };
-            format!("Whenever you gain life{suffix}")
-        } else {
-            "Whenever you gain life".to_string()
-        }
+        self.reading().text()
+    }
+
+    fn clause_reading(&self) -> Option<crate::triggers::TriggerClauseReading> {
+        Some(self.reading())
     }
 }
 
@@ -132,6 +117,31 @@ fn with_indefinite_article(text: &str) -> String {
         "a"
     };
     format!("{article} {trimmed}")
+}
+
+impl YouGainLifeTrigger {
+    /// "Whenever you gain life [during <whose> turn]", or "Whenever <cause>
+    /// causes you to gain life".
+    fn reading(&self) -> crate::triggers::TriggerClauseReading {
+        if let Some(cause_filter) = &self.cause_filter {
+            let cause = if cause_filter.source {
+                cause_filter.description()
+            } else {
+                with_indefinite_article(&cause_filter.description())
+            };
+            crate::triggers::TriggerClauseReading::whenever(crate::triggers::TriggerEventKind::GainsLife, cause, "causes you to gain life")
+        } else {
+            let during = match &self.during_turn {
+                Some(PlayerFilter::You) => "during your turn",
+                Some(PlayerFilter::Opponent) => "during an opponent's turn",
+                Some(PlayerFilter::Specific(_)) => "during that player's turn",
+                _ => "",
+            };
+            crate::triggers::TriggerClauseReading::whenever(crate::triggers::TriggerEventKind::GainsLife, "you", "gain life")
+                .with_subject_player(PlayerFilter::You)
+                .with_qualifier(crate::triggers::TriggerQualifierKind::DuringTurn, during)
+        }
+    }
 }
 
 #[cfg(test)]

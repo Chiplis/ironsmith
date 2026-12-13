@@ -36,7 +36,7 @@ fn settle(game:&mut GameState,dm:&mut impl DecisionMaker) {
   ironsmith::game_loop::drain_pending_trigger_events_with_dm(game,&mut queue,dm).unwrap();
   ironsmith::game_loop::put_triggers_on_stack_with_dm(game,&mut queue,dm).unwrap();
   if game.stack_is_empty(){return;}
-  assert!(step<59,"source work did not settle");ironsmith::game_loop::resolve_stack_entry_with(game,dm).unwrap();
+  assert!(step<59,"source work did not settle");ironsmith::game_loop::resolve_stack_entry_with(game,dm).unwrap().expect_complete();
  }
 }
 fn move_card(game:&mut GameState,id:ObjectId,to:Zone,dm:&mut impl DecisionMaker) {

@@ -161,7 +161,7 @@ fn creature_and_basic_land_predicates_only_grant_one_extra_draw_on_the_first_act
         assert_eq!(reveal_events(&outcome).len(), 1);
         queue(&mut game, outcome, &mut answers);
         assert_eq!(game.stack.len(), usize::from(qualifies));
-        if qualifies { resolve_stack_entry_with(&mut game, &mut answers).unwrap(); }
+        if qualifies { resolve_stack_entry_with(&mut game, &mut answers).unwrap().expect_complete(); }
         assert_eq!(game.player(A).unwrap().hand.len(), if qualifies { 2 } else { 1 });
         assert!(game.stack.is_empty());
         resource(&mut game, A, Zone::Library, kind, "");
@@ -187,7 +187,7 @@ fn keranos_own_turn_predicate_and_both_linked_bodies_survive_devotion_changes() 
         assert_eq!(reveal_events(&outcome).len(), usize::from(own_turn));
         queue(&mut game, outcome, &mut answers);
         assert_eq!(game.stack.len(), usize::from(own_turn));
-        if own_turn { resolve_stack_entry_with(&mut game, &mut answers).unwrap(); }
+        if own_turn { resolve_stack_entry_with(&mut game, &mut answers).unwrap().expect_complete(); }
         assert_eq!(game.player(A).unwrap().hand.len(), if own_turn && land { 2 } else { 1 });
         assert_eq!(game.player(B).unwrap().life, if own_turn && !land { 17 } else { 20 });
     } } }
@@ -205,7 +205,7 @@ fn eisenhorn_reveal_is_optional_and_creates_the_full_legendary_flying_demon() {
         queue(&mut game, outcome, &mut answers);
         assert_eq!(game.stack.len(), usize::from(accept && instant));
         if accept && instant {
-            resolve_stack_entry_with(&mut game, &mut answers).unwrap();
+            resolve_stack_entry_with(&mut game, &mut answers).unwrap().expect_complete();
             let token = game.battlefield.iter().filter_map(|id| game.object(*id)).find(|object| object.name == "Cherubael").unwrap();
             assert_eq!((token.power(), token.toughness()), (Some(4), Some(4)));
             assert!(token.has_supertype(ironsmith::types::Supertype::Legendary));
@@ -231,7 +231,7 @@ fn eisenhorn_combat_body_investigates_the_damage_amount_and_rejects_noncombat() 
         let mut answers = Answers::default();
         put_triggers_on_stack_with_dm(&mut game, &mut triggers, &mut answers).unwrap();
         assert_eq!(game.stack.len(), usize::from(combat));
-        if combat { resolve_stack_entry_with(&mut game, &mut answers).unwrap(); }
+        if combat { resolve_stack_entry_with(&mut game, &mut answers).unwrap().expect_complete(); }
         assert_eq!(game.battlefield.iter().filter_map(|id| game.object(*id)).filter(|object|
             object.subtypes.contains(&ironsmith::types::Subtype::Clue)).count(), if combat { 3 } else { 0 });
         for clue in game.battlefield.iter().filter_map(|id| game.object(*id)).filter(|object|
@@ -261,14 +261,14 @@ fn kefnet_copy_cost_payment_pending_and_departed_card_use_the_exact_drawn_defini
         }
         game.player_mut(A).unwrap().mana_pool.add(ironsmith::mana::ManaSymbol::Blue, 2);
         answers.pause_payment = pause_payment;
-        resolve_stack_entry_with(&mut game, &mut answers).unwrap();
+        assert_eq!(resolve_stack_entry_with(&mut game, &mut answers).unwrap().is_pending(), pause_payment);
         if pause_payment {
             assert!(answers.pending);
             assert_eq!(game.stack.len(), 1, "the original trigger remains unresolved");
             assert_eq!(game.player(A).unwrap().mana_pool.total(), 2);
             answers.pause_payment = false; answers.pending = false;
             game = game.clone(); // Full native recovery retains the draw receipt.
-            resolve_stack_entry_with(&mut game, &mut answers).unwrap();
+            resolve_stack_entry_with(&mut game, &mut answers).unwrap().expect_complete();
         }
         let copy = game.object(game.stack.last().unwrap().object_id).unwrap();
         assert_eq!(copy.name, "Retained draw spell");
@@ -280,7 +280,7 @@ fn kefnet_copy_cost_payment_pending_and_departed_card_use_the_exact_drawn_defini
             if leave_hand { Zone::Graveyard } else { Zone::Hand });
         resource(&mut game, A, Zone::Library, "Land", "");
         let hand_before_copy = game.player(A).unwrap().hand.len();
-        resolve_stack_entry_with(&mut game, &mut answers).unwrap();
+        resolve_stack_entry_with(&mut game, &mut answers).unwrap().expect_complete();
         assert!(game.stack.is_empty());
         assert_eq!(game.player(A).unwrap().hand.len(), hand_before_copy + 1,
             "the retained copied Draw a card body actually executes");
@@ -301,7 +301,7 @@ fn kefnet_dies_or_battlefield_exile_body_returns_the_same_incarnation_third_from
         let mut answers = Answers { cast: accept, ..Default::default() };
         put_triggers_on_stack_with_dm(&mut game, &mut triggers, &mut answers).unwrap();
         assert_eq!(game.stack.len(), 1);
-        resolve_stack_entry_with(&mut game, &mut answers).unwrap();
+        resolve_stack_entry_with(&mut game, &mut answers).unwrap().expect_complete();
         let library = &game.player(A).unwrap().library;
         assert_eq!(library.len(), if accept { 5 } else { 4 });
         if accept {
@@ -337,8 +337,8 @@ fn independent_sources_and_two_groups_on_one_host_do_not_cross_trigger() {
         assert_eq!(check_triggers(&game, event).len(), 1, "each reveal belongs to one authored group");
     }
     queue(&mut game, outcome, &mut answers);
-    resolve_stack_entry_with(&mut game, &mut answers).unwrap();
-    resolve_stack_entry_with(&mut game, &mut answers).unwrap();
+    resolve_stack_entry_with(&mut game, &mut answers).unwrap().expect_complete();
+    resolve_stack_entry_with(&mut game, &mut answers).unwrap().expect_complete();
     assert_eq!(game.player(A).unwrap().life, 23);
 }
 
@@ -371,7 +371,7 @@ fn pending_first_draw_rolls_back_later_draws_and_replacement_additions_then_reco
         assert_eq!(game.player(A).unwrap().hand.len(), 2);
         queue(&mut game, outcome, &mut answers);
         assert_eq!(game.stack.len(), 1, "the original reveal source survives by its captured rules acquisition");
-        resolve_stack_entry_with(&mut game, &mut answers).unwrap();
+        resolve_stack_entry_with(&mut game, &mut answers).unwrap().expect_complete();
         assert!(game.battlefield.iter().filter_map(|id| game.object(*id)).any(|object| object.name == "Cherubael"));
     }
 }
@@ -392,7 +392,7 @@ fn token_failure_restores_eisenhorn_trigger_and_retries_without_repeating_the_dr
         assert_eq!(game.stack.len(), 1);
         assert_eq!(game.player(A).unwrap().hand.len(), 1);
         game.set_token_creation_limits(Default::default());
-        resolve_stack_entry_with(&mut game, &mut answers).unwrap();
+        resolve_stack_entry_with(&mut game, &mut answers).unwrap().expect_complete();
         assert_eq!(game.player(A).unwrap().hand.len(), 1);
         assert!(game.stack.is_empty());
     }
@@ -590,7 +590,7 @@ fn legacy_native_unmarked_reveal_pair_keeps_its_compatibility_path() {
     assert!(reveals[0].first_draw.as_ref().unwrap().owner.is_none());
     queue(&mut game, outcome, &mut answers);
     assert_eq!(game.stack.len(), 1);
-    resolve_stack_entry_with(&mut game, &mut answers).unwrap();
+    resolve_stack_entry_with(&mut game, &mut answers).unwrap().expect_complete();
     assert_eq!(game.player(A).unwrap().life, 23);
 }
 
@@ -641,7 +641,7 @@ fn unrelated_legacy_tagged_copy_keeps_its_existing_reference_policy() {
     assert!(outcome.status.is_success());
     drop(context);
     assert_eq!(game.stack.len(), 1);
-    resolve_stack_entry_with(&mut game, &mut answers).unwrap();
+    resolve_stack_entry_with(&mut game, &mut answers).unwrap().expect_complete();
     assert_eq!(game.player(A).unwrap().life, 22);
 }
 
@@ -735,7 +735,7 @@ fn departed_first_draw_copy_requires_complete_cast_lki_and_native_recovery_resto
         assert!(effect.execute(&mut game, &mut context).unwrap().status.is_success());
         drop(context);
         assert_eq!(game.player(A).unwrap().mana_pool.total(), 0);
-        resolve_stack_entry_with(&mut game, &mut answers).unwrap();
+        resolve_stack_entry_with(&mut game, &mut answers).unwrap().expect_complete();
         assert_eq!(game.player(A).unwrap().life, 22);
     }
 }

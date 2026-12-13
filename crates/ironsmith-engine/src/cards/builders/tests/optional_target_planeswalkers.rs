@@ -102,7 +102,7 @@ fn activate_loyalty(
         .targets
         .clone();
     crate::game_loop::resolve_stack_entry_with(game, &mut decisions)
-        .expect("loyalty ability should resolve");
+        .expect("loyalty ability should resolve").expect_complete();
     targets
 }
 

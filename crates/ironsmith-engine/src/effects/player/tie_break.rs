@@ -22,6 +22,10 @@ fn players_in_turn_order(game: &GameState) -> Vec<PlayerId> {
     )
 }
 
+crate::effect_defaults!(TagPlayersEffect => TagPlayersEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for TagPlayersEffect {
     fn execute(
         &self,
@@ -38,6 +42,10 @@ impl EffectExecutor for TagPlayersEffect {
         Ok(EffectOutcome::count(count as i32))
     }
 }
+
+crate::effect_defaults!(KeepGreatestManaValuePlayersEffect => KeepGreatestManaValuePlayersEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
 
 impl EffectExecutor for KeepGreatestManaValuePlayersEffect {
     fn execute(
@@ -73,6 +81,10 @@ impl EffectExecutor for KeepGreatestManaValuePlayersEffect {
         Ok(EffectOutcome::count(count as i32))
     }
 }
+
+crate::effect_defaults!(RollDieKeepHighestPlayersEffect => RollDieKeepHighestPlayersEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
 
 impl EffectExecutor for RollDieKeepHighestPlayersEffect {
     fn execute(

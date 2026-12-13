@@ -75,7 +75,7 @@ fn activate(game: &mut GameState, source: ObjectId) {
         progress = apply_decision_context_with_dm(game, &mut queue, &mut state, &context, &mut dm).unwrap();
     }
     assert!(state.pending_activation.is_none() && state.pending_mana_ability.is_none());
-    while !game.stack_is_empty() { resolve_stack_entry_with(game, &mut dm).unwrap(); }
+    while !game.stack_is_empty() { resolve_stack_entry_with(game, &mut dm).unwrap().expect_complete(); }
 }
 
 #[test]

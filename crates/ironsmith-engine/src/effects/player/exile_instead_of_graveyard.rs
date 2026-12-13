@@ -11,6 +11,10 @@ use crate::target::{ObjectFilter, PlayerFilter};
 use crate::zone::Zone;
 pub use ironsmith_core::ExileInsteadOfGraveyardEffect;
 
+crate::effect_defaults!(ExileInsteadOfGraveyardEffect => ExileInsteadOfGraveyardEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 /// Effect that exiles cards that would go to a player's graveyard this turn.
 impl EffectExecutor for ExileInsteadOfGraveyardEffect {
     fn execute(

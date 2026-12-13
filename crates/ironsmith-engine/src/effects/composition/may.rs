@@ -1,5 +1,7 @@
 //! May effect implementation.
 
+use crate::effects::PreparedActionCapability as _;
+use super::choose_objects_runtime::{FixedChoiceAvailability, fixed_choice_availability};
 use crate::decision::FallbackStrategy;
 use crate::effect::{Effect, EffectOutcome, ExecutionFact, OutcomeValue};
 use crate::effects::helpers::{resolve_player_from_spec, resolve_value};
@@ -300,6 +302,16 @@ impl MayEffect {
         if self.should_auto_decline_without_prompt(game, ctx)? {
             return Ok(None);
         }
+        let leading_choice = self.effects.first().and_then(|effect| {
+            effect.downcast_ref::<crate::effects::ChooseObjectsEffect>()
+        });
+        let availability = match leading_choice {
+            Some(choose) => fixed_choice_availability(choose, game, ctx)?,
+            None => FixedChoiceAvailability::Available,
+        };
+        if matches!(availability, FixedChoiceAvailability::Impossible) {
+            return Ok(None);
+        }
 
         // Prefer a friendly search prompt over the raw compiled lowering text
         // for same-name library searches like Doubling Chant.
@@ -338,16 +350,15 @@ impl MayEffect {
         // CR 701.17b: a player can't choose to mill more cards than are in
         // the milling player's library.
         let mill_impossible = self.leading_mill_exceeds_library(game, ctx);
-        let should_do = super::resolved_program::optional_decision(
-            game, ctx, deciding_player,
-            crate::decisions::MaySpec::new(ctx.source, description)
-                .with_can_accept(
-                    !mill_impossible
-                        && identity_guard.as_ref().is_none_or(|guard| guard.can_accept),
-                ),
-            self.fallback,
+        let group_impossible = matches!(availability, FixedChoiceAvailability::Private { can_accept: false });
+        let mut spec = crate::decisions::MaySpec::new(ctx.source, description).with_can_accept(
+            !mill_impossible && !group_impossible
+                && identity_guard.as_ref().is_none_or(|guard| guard.can_accept),
         );
-        if should_do != Some(true) || mill_impossible { return Ok(None); }
+        spec.private_acceptance = matches!(availability, FixedChoiceAvailability::Private { .. })
+            || identity_guard.is_some();
+        let should_do = super::resolved_program::optional_decision(game, ctx, deciding_player, spec, self.fallback);
+        if should_do != Some(true) || mill_impossible || group_impossible { return Ok(None); }
         if identity_guard
             .as_ref()
             .is_some_and(|guard| !guard.can_accept)
@@ -424,29 +435,51 @@ impl MayEffect {
     }
 }
 
-impl EffectExecutor for MayEffect {
-    fn forecast_children(&self) -> crate::effects::ForecastChildren {
-        crate::effects::ForecastChildren::Chosen
-    }
+crate::effect_defaults!(MayEffect => MayEffect;
+    ManaProductionCapability
+);
 
-    fn directly_mentions_player_filter(&self, needle: &PlayerFilter) -> bool {
-        self.decider.as_ref().is_some_and(|decider| decider.mentions_player_filter(needle))
-    }
+impl crate::effects::EffectStructure for MayEffect {
     fn contains_current_source_suspend_cast(&self) -> bool {
         self.effects.iter().any(|effect| effect.0.contains_current_source_suspend_cast())
     }
 
-    fn supports_replacement_draw_continuation(&self) -> bool {
-        !self.pay_as_cost && self.effects.iter().all(crate::effects::replacement::replacement_effect_supported)
+    fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
+        for effect in &self.effects {
+            visitor(effect);
+        }
     }
-    fn prepare_replacement_draw_continuation_with_outputs(
-        &self, game: &mut GameState, ctx: &mut ExecutionContext,
-    ) -> Result<crate::effects::SimultaneousEffectCommit<crate::effects::CompletedEffectOutputs>, ExecutionError> {
-        let parent = crate::effects::ExecutionContextCheckpoint::capture(ctx);
-        let cursor = self.select_prepared_action_program(game, ctx)?;
-        super::object_iteration::prepare_iteration_continuation(cursor, game, ctx, parent)
+}
+
+impl crate::effects::TargetingCapability for MayEffect {
+    fn directly_mentions_player_filter(&self, needle: &PlayerFilter) -> bool {
+        self.decider.as_ref().is_some_and(|decider| decider.mentions_player_filter(needle))
     }
 
+    fn get_target_spec(&self) -> Option<&crate::target::ChooseSpec> {
+        super::target_metadata::first_target_spec(&[&self.effects])
+    }
+
+    fn decision_related_object_specs(&self) -> Vec<crate::target::ChooseSpec> {
+        super::target_metadata::related_object_specs(&[&self.effects])
+    }
+
+    fn target_description(&self) -> &'static str {
+        super::target_metadata::first_target_description(&[&self.effects], "target")
+    }
+
+    fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
+        super::target_metadata::first_target_count(&[&self.effects])
+    }
+}
+
+impl crate::effects::CostCapability for MayEffect {
+    fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
+        Some(self)
+    }
+}
+
+impl crate::effects::PreparedActionCapability for MayEffect {
     fn supports_prepared_action_program(&self) -> bool {
         !self.pay_as_cost && self.effects
             .iter()
@@ -484,30 +517,6 @@ impl EffectExecutor for MayEffect {
                 Ok(())
             }),
         )))
-    }
-
-    fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
-        for effect in &self.effects {
-            visitor(effect);
-        }
-    }
-
-    fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
-        Some(self)
-    }
-
-    #[crate::effects::project_effect_outcome]
-    fn execute_with_outputs(
-        &self,
-        game: &mut GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<crate::effects::CompletedEffectOutputs, ExecutionError> {
-        execute_may_with_outputs(
-            self,
-            game,
-            ctx,
-            crate::effects::EffectExecutionPurpose::Action,
-        )
     }
 
     fn supports_simultaneous_player_action(&self) -> bool {
@@ -565,21 +574,38 @@ impl EffectExecutor for MayEffect {
             acceptance,
         }))
     }
+}
 
-    fn get_target_spec(&self) -> Option<&crate::target::ChooseSpec> {
-        super::target_metadata::first_target_spec(&[&self.effects])
+impl crate::effects::EffectForecast for MayEffect {
+    fn forecast_children(&self) -> crate::effects::ForecastChildren {
+        crate::effects::ForecastChildren::Chosen
+    }
+}
+
+impl EffectExecutor for MayEffect {
+    fn supports_replacement_draw_continuation(&self) -> bool {
+        !self.pay_as_cost && self.effects.iter().all(crate::effects::replacement::replacement_effect_supported)
+    }
+    fn prepare_replacement_draw_continuation_with_outputs(
+        &self, game: &mut GameState, ctx: &mut ExecutionContext,
+    ) -> Result<crate::effects::SimultaneousEffectCommit<crate::effects::CompletedEffectOutputs>, ExecutionError> {
+        let parent = crate::effects::ExecutionContextCheckpoint::capture(ctx);
+        let cursor = self.select_prepared_action_program(game, ctx)?;
+        super::object_iteration::prepare_iteration_continuation(cursor, game, ctx, parent)
     }
 
-    fn decision_related_object_specs(&self) -> Vec<crate::target::ChooseSpec> {
-        super::target_metadata::related_object_specs(&[&self.effects])
-    }
-
-    fn target_description(&self) -> &'static str {
-        super::target_metadata::first_target_description(&[&self.effects], "target")
-    }
-
-    fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
-        super::target_metadata::first_target_count(&[&self.effects])
+    #[crate::effects::project_effect_outcome]
+    fn execute_with_outputs(
+        &self,
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<crate::effects::CompletedEffectOutputs, ExecutionError> {
+        execute_may_with_outputs(
+            self,
+            game,
+            ctx,
+            crate::effects::EffectExecutionPurpose::Action,
+        )
     }
 }
 
@@ -935,19 +961,6 @@ impl MayEffect {
             let possible = crate::special_actions::can_pay_non_mana_parts_of_cost_in_context(game, payer, ctx.source, &cost, crate::costs::PaymentReason::Effect, ctx);
             if crate::costs::acknowledged_total_cost(possible)?.is_none() { return Ok(true); }
         }
-        // "Any player may sacrifice two creatures of their choice" is not an
-        // option for a player who controls one: an optional action has to be
-        // performed in full, so a leading fixed-count choice the deciding
-        // player cannot satisfy withdraws the offer instead of shrinking it.
-        if let Some(choose) = self
-            .effects
-            .first()
-            .and_then(|effect| effect.downcast_ref::<crate::effects::ChooseObjectsEffect>())
-            && super::choose_objects_runtime::fixed_choice_requirement_is_unmet(choose, game, ctx)?
-        {
-            return Ok(true);
-        }
-
         // A fixed optional discard must be possible in full before accepting
         // the offer. Accepting with an empty hand must not suppress an
         // attached "if they don't" consequence via the Accepted receipt.
@@ -1101,6 +1114,7 @@ impl MayEffect {
 
 #[cfg(test)]
 mod tests {
+    use crate::effects::TargetingCapability as _;
     use super::*;
     use crate::card::PowerToughness;
     use crate::cards::tokens::lander_token_definition;

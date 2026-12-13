@@ -187,7 +187,7 @@ fn ward_source_power_uses_current_and_departure_power_at_payment_time() {
             if leave {
                 game.move_object_by_effect(target, Zone::Graveyard).unwrap();
             }
-            resolve_stack_entry_with(&mut game, &mut decisions).unwrap();
+            resolve_stack_entry_with(&mut game, &mut decisions).unwrap().expect_complete();
             assert_eq!(decisions.ward_prompts, 1);
             assert_eq!(
                 game.player(alice).unwrap().life,
@@ -200,7 +200,7 @@ fn ward_source_power_uses_current_and_departure_power_at_payment_time() {
                 "the opponent pays, never the protected permanent's controller"
             );
             assert_eq!(game.stack.len(), 1, "paying preserves the targeting spell");
-            resolve_stack_entry_with(&mut game, &mut decisions).unwrap();
+            resolve_stack_entry_with(&mut game, &mut decisions).unwrap().expect_complete();
             if !leave {
                 assert!(game.is_tapped(target));
             }
@@ -232,7 +232,7 @@ fn ward_source_power_decline_insufficient_life_and_uncounterable_spell() {
             assert_eq!(game.stack.len(), 2);
             game.add_counters(target, CounterType::PlusOnePlusOne, 3)
                 .unwrap();
-            resolve_stack_entry_with(&mut game, &mut decisions).unwrap();
+            resolve_stack_entry_with(&mut game, &mut decisions).unwrap().expect_complete();
             assert_eq!(
                 game.player(alice).unwrap().life,
                 life - if paid { 5 } else { 0 }
@@ -244,7 +244,7 @@ fn ward_source_power_decline_insufficient_life_and_uncounterable_spell() {
             );
             assert!(!game.is_tapped(target), "the spell has not resolved yet");
             if survives {
-                resolve_stack_entry_with(&mut game, &mut decisions).unwrap();
+                resolve_stack_entry_with(&mut game, &mut decisions).unwrap().expect_complete();
                 assert!(game.is_tapped(target));
             }
         }
@@ -273,11 +273,11 @@ fn ward_source_power_ignores_own_targeting_and_clamps_nonpositive_power() {
             }
             if owner != alice {
                 assert!(game.current_power(target).unwrap() <= 0);
-                resolve_stack_entry_with(&mut game, &mut decisions).unwrap();
+                resolve_stack_entry_with(&mut game, &mut decisions).unwrap().expect_complete();
                 assert_eq!(game.stack.len(), 1, "zero life is payable");
             }
             assert_eq!(game.player(alice).unwrap().life, 20);
-            resolve_stack_entry_with(&mut game, &mut decisions).unwrap();
+            resolve_stack_entry_with(&mut game, &mut decisions).unwrap().expect_complete();
             assert!(game.is_tapped(target));
             assert_eq!(decisions.ward_prompts, usize::from(owner != alice));
         }

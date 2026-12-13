@@ -1,5 +1,6 @@
 //! Add one mana of a color found among objects matching a filter.
 
+use crate::effects::ManaProductionCapability as _;
 use super::add_mana_of_colors_among::{colors_among_filter};
 use crate::effects::{EffectExecutor, ExecutionContext, ExecutionError};
 use crate::game_state::GameState;
@@ -8,7 +9,11 @@ use crate::mana::ManaSymbol;
 
 pub type AddOneManaOfAnyColorAmongEffect = ironsmith_core::AddOneManaOfAnyColorAmongEffect;
 
-impl EffectExecutor for AddOneManaOfAnyColorAmongEffect {
+crate::effect_defaults!(AddOneManaOfAnyColorAmongEffect => AddOneManaOfAnyColorAmongEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, EffectForecast
+);
+
+impl crate::effects::ManaProductionCapability for AddOneManaOfAnyColorAmongEffect {
     fn mana_production(&self) -> Option<crate::mana_payment::program::ManaProduction<'_>> {
         use crate::mana_payment::program::ManaProduction;
         Some(ManaProduction::ColorsAmong {
@@ -22,6 +27,18 @@ impl EffectExecutor for AddOneManaOfAnyColorAmongEffect {
         true
     }
 
+    fn producible_mana_symbols(
+        &self,
+        game: &GameState,
+        source: ObjectId,
+        controller: PlayerId,
+    ) -> Option<Vec<ManaSymbol>> {
+        let symbols = colors_among_filter(game, &self.filter, source, controller);
+        (!symbols.is_empty()).then_some(symbols)
+    }
+}
+
+impl EffectExecutor for AddOneManaOfAnyColorAmongEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -31,16 +48,6 @@ impl EffectExecutor for AddOneManaOfAnyColorAmongEffect {
         use super::production_resolution::{execute_production, ManaOutputProjection, ManaChoiceMenu};
         execute_production(self.mana_production().expect("mana production descriptor"),
             game, ctx, ManaOutputProjection::AuthoredCount, ManaChoiceMenu::AvailableColors)
-    }
-
-    fn producible_mana_symbols(
-        &self,
-        game: &GameState,
-        source: ObjectId,
-        controller: PlayerId,
-    ) -> Option<Vec<ManaSymbol>> {
-        let symbols = colors_among_filter(game, &self.filter, source, controller);
-        (!symbols.is_empty()).then_some(symbols)
     }
 }
 

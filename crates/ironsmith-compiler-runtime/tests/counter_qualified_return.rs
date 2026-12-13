@@ -94,7 +94,7 @@ fn complete_wave_uses_only_plus_one_counters_and_returns_cards_to_their_owners()
         let charge_stable = game.object(charge).unwrap().stable_id;
         let stolen_stable = game.object(stolen).unwrap().stable_id;
         cast(&mut game, &definition);
-        resolve_stack_entry_with(&mut game, &mut NoTargets).unwrap();
+        resolve_stack_entry_with(&mut game, &mut NoTargets).unwrap().expect_complete();
         assert_eq!(game.object(plus).unwrap().zone, Zone::Battlefield);
         assert_eq!(game.object(land).unwrap().zone, Zone::Battlefield);
         assert_eq!(location(&game, charge_stable), Zone::Hand);
@@ -118,7 +118,7 @@ fn the_counter_filter_and_affected_set_are_read_at_resolution() {
         game.remove_counters(loses_counter, CounterType::PlusOnePlusOne, 1, None, None);
         let later = object(&mut game, B, CardType::Creature);
         let later_stable = game.object(later).unwrap().stable_id;
-        resolve_stack_entry_with(&mut game, &mut NoTargets).unwrap();
+        resolve_stack_entry_with(&mut game, &mut NoTargets).unwrap().expect_complete();
         assert_eq!(game.object(gains_counter).unwrap().zone, Zone::Battlefield);
         assert_eq!(location(&game, loses_stable), Zone::Hand);
         assert_eq!(location(&game, later_stable), Zone::Hand);
@@ -130,7 +130,7 @@ fn empty_wave_is_a_legal_paid_spell() {
     for definition in definitions() {
         let mut game = game();
         cast(&mut game, &definition);
-        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         assert!(game.battlefield.is_empty());
         assert_eq!(game.player(A).unwrap().graveyard.len(), 1);
     }

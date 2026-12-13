@@ -574,9 +574,7 @@ retain_original_types: false, retain_original_name: false,
         }
 
         if self.enters_face_down { prospective.set_face_down(self.object); }
-        if !prospective.battlefield.contains(&self.object) {
-            prospective.battlefield.push(self.object);
-        }
+        prospective.project_battlefield_entry(self.object);
         prospective.install_entry_subtypes(self.object, &self.entry_granted_subtypes);
         if self.creation.is_some() { prospective.activate_originless_entry_projection(self.object); }
         if let Some(controller) = self.controller_override {

@@ -37,7 +37,7 @@ fn r01_resolve_with_triggers(game: &mut GameState, effect: ironsmith::Effect, co
     };
     let mut dm = ironsmith::decision::SelectFirstDecisionMaker;
     game.stack.push(StackEntry::ability(source, controller, vec![effect]));
-    ironsmith::game_loop::resolve_stack_entry_with(game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(game, &mut dm).unwrap().expect_complete();
     let mut queue = TriggerQueue::new();
     ironsmith::game_loop::check_and_apply_sbas(game, &mut queue).unwrap();
     for _ in 0..10 {
@@ -46,7 +46,7 @@ fn r01_resolve_with_triggers(game: &mut GameState, effect: ironsmith::Effect, co
         }
         ironsmith::game_loop::put_triggers_on_stack(game, &mut queue).unwrap();
         while !game.stack.is_empty() {
-            ironsmith::game_loop::resolve_stack_entry_with(game, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(game, &mut dm).unwrap().expect_complete();
         }
         ironsmith::game_loop::check_and_apply_sbas(game, &mut queue).unwrap();
     }

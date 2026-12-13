@@ -113,7 +113,7 @@ fn cast(game: &mut GameState, action: LegalAction, dm: &mut impl DecisionMaker) 
         );
     }
     assert_eq!(game.stack.len(), 1, "{result:?}");
-    ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap().expect_complete();
 }
 
 #[test]

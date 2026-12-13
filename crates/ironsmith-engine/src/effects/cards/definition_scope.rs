@@ -78,16 +78,29 @@ fn bind_native_definition(definition:CardDefinition,scope:CardId,nodes:&[CardDef
         |cost|cost.try_map(|cost|wrap_cost(cost,&scope)))
 }
 
-impl EffectExecutor for CardDefinitionScopeEffect {
+crate::effect_defaults!(CardDefinitionScopeEffect => CardDefinitionScopeEffect;
+    CostCapability, PreparedActionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for CardDefinitionScopeEffect {
     fn transparent_child_effect(&self)->Option<&Effect>{Some(&self.effect)}
+    fn visit_child_effects(&self,visitor:&mut dyn FnMut(&Effect)){visitor(&self.effect)}
+    fn visit_card_definitions(&self,visitor:&mut dyn FnMut(&CardDefinition)){for definition in &self.definitions{visitor(definition)}}
+}
+
+impl crate::effects::TargetingCapability for CardDefinitionScopeEffect {
+    fn get_target_spec(&self)->Option<&crate::target::ChooseSpec>{self.effect.0.get_target_spec()}
+}
+
+impl crate::effects::ManaProductionCapability for CardDefinitionScopeEffect {
     fn mana_production(&self)->Option<crate::mana_payment::program::ManaProduction<'_>>{self.effect.0.mana_production()}
     fn directly_produces_mana(&self)->bool{self.effect.0.directly_produces_mana()}
     fn producible_mana_symbols(&self,game:&GameState,source:crate::ObjectId,controller:crate::PlayerId)->Option<Vec<crate::mana::ManaSymbol>>{
         self.effect.0.producible_mana_symbols(game,source,controller)
     }
-    fn visit_child_effects(&self,visitor:&mut dyn FnMut(&Effect)){visitor(&self.effect)}
-    fn visit_card_definitions(&self,visitor:&mut dyn FnMut(&CardDefinition)){for definition in &self.definitions{visitor(definition)}}
-    fn get_target_spec(&self)->Option<&crate::target::ChooseSpec>{self.effect.0.get_target_spec()}
+}
+
+impl EffectExecutor for CardDefinitionScopeEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(&self,game:&mut GameState,ctx:&mut ExecutionContext)->Result<CompletedEffectOutputs,ExecutionError>{
         let previous=ctx.card_definition_scopes.clone();

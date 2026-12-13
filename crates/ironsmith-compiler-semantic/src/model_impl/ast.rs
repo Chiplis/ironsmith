@@ -45,6 +45,72 @@ pub use effects::*;
 mod nodes;
 pub use nodes::*;
 
+/// The authored sentence of a grant to the attached object and, when that
+/// sentence reads "<subject> has <granted>", its two parts as the grammar
+/// read them.
+#[derive(Debug, Clone, PartialEq, Default, TagKeyWalk)]
+pub struct AttachedGrantDisplay {
+    pub text: String,
+    pub parts: Option<ironsmith_core::AttachedGrantAuthoredParts>,
+}
+
+impl AttachedGrantDisplay {
+    /// "<subject> has <granted>".
+    pub fn has(subject: impl AsRef<str>, granted: impl std::fmt::Display) -> Self {
+        let parts = ironsmith_core::AttachedGrantAuthoredParts {
+            subject: subject.as_ref().to_string(),
+            granted: granted.to_string(),
+            quoted: false,
+        };
+        Self {
+            text: parts.sentence(),
+            parts: Some(parts),
+        }
+    }
+
+    /// "<subject> has "<granted>"": the granted ability authored inside
+    /// quotation marks.
+    pub fn has_quoted(subject: impl AsRef<str>, granted: impl std::fmt::Display) -> Self {
+        let parts = ironsmith_core::AttachedGrantAuthoredParts {
+            subject: subject.as_ref().to_string(),
+            granted: granted.to_string(),
+            quoted: true,
+        };
+        Self {
+            text: parts.sentence(),
+            parts: Some(parts),
+        }
+    }
+
+    /// A sentence that continues past the granted ability (an appended
+    /// rider): the parts still name the subject and the granted ability.
+    pub fn followed_by(mut self, rider: &str) -> Self {
+        self.text.push_str(rider);
+        self
+    }
+}
+
+impl From<String> for AttachedGrantDisplay {
+    fn from(text: String) -> Self {
+        Self { text, parts: None }
+    }
+}
+
+impl From<&str> for AttachedGrantDisplay {
+    fn from(text: &str) -> Self {
+        Self {
+            text: text.to_string(),
+            parts: None,
+        }
+    }
+}
+
+impl std::fmt::Display for AttachedGrantDisplay {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.text)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, TagKeyWalk)]
 pub enum StaticAbilityAst {
     Static(crate::model::CompilerStaticAbilityCore),
@@ -110,12 +176,12 @@ pub enum StaticAbilityAst {
     },
     AttachedStaticAbilityGrant {
         ability: Box<StaticAbilityAst>,
-        display: String,
+        display: AttachedGrantDisplay,
         condition: Option<PredicateAst>,
     },
     AttachedKeywordActionGrant {
         action: KeywordAction,
-        display: String,
+        display: AttachedGrantDisplay,
         condition: Option<PredicateAst>,
         protection_does_not_remove_controlled_attachments: bool,
     },
@@ -135,7 +201,7 @@ pub enum StaticAbilityAst {
     },
     AttachedObjectAbilityGrant {
         ability: ParsedAbility,
-        display: String,
+        display: AttachedGrantDisplay,
         condition: Option<PredicateAst>,
     },
     EntryReplacementWithGrantedAbilities {

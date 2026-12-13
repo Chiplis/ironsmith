@@ -110,7 +110,7 @@ fn activate(game: &mut GameState, source: ObjectId, ability_index: usize) {
         );
     }
     assert_eq!(game.stack.len(), 1, "{result:?}");
-    ironsmith::game_loop::resolve_stack_entry_with(game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(game, &mut dm).unwrap().expect_complete();
 }
 
 #[test]

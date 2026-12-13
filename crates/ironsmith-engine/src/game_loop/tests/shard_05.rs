@@ -826,7 +826,7 @@ pub(super) fn ecological_appreciation_puts_two_chosen_cards_back_and_recruits_th
         caster: alice,
         opponent: bob,
     };
-    resolve_stack_entry_with(&mut game, &mut dm).expect("Ecological Appreciation should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("Ecological Appreciation should resolve").expect_complete();
 
     let zone_has_name = |ids: &[ObjectId], name: &str| {
         ids.iter()
@@ -967,7 +967,7 @@ pub(super) fn elemental_teachings_buries_two_opponent_chosen_lands_and_recruits_
         caster: alice,
         opponent: bob,
     };
-    resolve_stack_entry_with(&mut game, &mut dm).expect("Elemental Teachings should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("Elemental Teachings should resolve").expect_complete();
 
     let zone_has_name = |ids: &[ObjectId], name: &str| {
         ids.iter()
@@ -1688,7 +1688,7 @@ pub(super) fn run_exchange_of_words_swapped_myr_moonvessel_dies_trigger_stacks_w
     put_triggers_on_stack_with_dm(&mut game, &mut trigger_queue, &mut dm)
         .expect("Exchange of Words trigger should go on the stack");
     resolve_stack_entry_with_dm_and_triggers(&mut game, &mut dm, &mut trigger_queue)
-        .expect("Exchange of Words trigger should resolve");
+        .expect("Exchange of Words trigger should resolve").expect_complete();
 
     game.refresh_continuous_state();
 
@@ -1720,7 +1720,7 @@ pub(super) fn run_exchange_of_words_swapped_myr_moonvessel_dies_trigger_stacks_w
     );
 
     resolve_stack_entry_with_dm_and_triggers(&mut game, &mut dm, &mut trigger_queue)
-        .expect("sacrifice spell should resolve");
+        .expect("sacrifice spell should resolve").expect_complete();
 
     assert_eq!(
         trigger_queue.entries.len(),
@@ -1744,7 +1744,7 @@ pub(super) fn run_exchange_of_words_swapped_myr_moonvessel_dies_trigger_stacks_w
     );
 
     resolve_stack_entry_with_dm_and_triggers(&mut game, &mut dm, &mut trigger_queue)
-        .expect("borrowed dies trigger should resolve");
+        .expect("borrowed dies trigger should resolve").expect_complete();
     assert_eq!(
         game.player(bob)
             .expect("Bob should exist")
@@ -1960,7 +1960,7 @@ pub(super) fn run_exchange_of_words_cast_from_hand_swapping_alices_yawgmoth_and_
     };
 
     resolve_stack_entry_with_dm_and_triggers(&mut game, &mut dm, &mut trigger_queue)
-        .expect("Exchange of Words spell should resolve from the stack");
+        .expect("Exchange of Words spell should resolve from the stack").expect_complete();
     assert_eq!(
         trigger_queue.entries.len(),
         1,
@@ -1970,7 +1970,7 @@ pub(super) fn run_exchange_of_words_cast_from_hand_swapping_alices_yawgmoth_and_
     put_triggers_on_stack_with_dm(&mut game, &mut trigger_queue, &mut dm)
         .expect("Exchange of Words ETB trigger should go on the stack");
     resolve_stack_entry_with_dm_and_triggers(&mut game, &mut dm, &mut trigger_queue)
-        .expect("Exchange of Words ETB trigger should resolve");
+        .expect("Exchange of Words ETB trigger should resolve").expect_complete();
 
     game.refresh_continuous_state();
 

@@ -121,7 +121,7 @@ fn settle(game: &mut GameState, dm: &mut dyn DecisionMaker) {
         if game.stack.is_empty() {
             return;
         }
-        ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap().expect_complete();
     }
     panic!("game did not settle");
 }
@@ -716,7 +716,7 @@ mod discard_choice {
             ironsmith::game_state::StackEntry::new(recoil, alice()).with_targets(vec![Target::Object(memnite)]),
         );
         let mut dm = Dm::yes().prefer(&["Discard Me"]);
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         let graveyard = game.player(bob()).unwrap().graveyard.iter().map(|id| game.object(*id).unwrap().name.to_string()).collect::<Vec<_>>();
         assert_eq!(graveyard, vec!["Discard Me".to_string()]);
     }
@@ -732,7 +732,7 @@ mod sacrifice_control {
         let spell = game.create_object_from_definition(&card("Through the Breach"), alice(), Zone::Stack);
         game.push_to_stack(ironsmith::game_state::StackEntry::new(spell, alice()));
         let mut dm = Dm::yes().prefer(&["Breached Giant"]);
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         let giant = named_on_battlefield(&game, "Breached Giant");
         assert_eq!(giant.len(), 1, "put onto the battlefield");
         let giant = giant[0];
@@ -800,7 +800,7 @@ mod cant_be_regenerated {
         let wrath = card("Wrath of God");
         let spell = game.create_object_from_definition(&wrath, bob(), Zone::Stack);
         game.push_to_stack(ironsmith::game_state::StackEntry::new(spell, bob()));
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         settle(&mut game, &mut dm);
         assert!(!on_battlefield(&game, bear));
     }
@@ -1036,7 +1036,7 @@ mod face_down {
         let truth = game.create_object_from_definition(&card("Echoing Truth"), alice(), Zone::Stack);
         game.push_to_stack(ironsmith::game_state::StackEntry::new(truth, alice()).with_targets(vec![Target::Object(a)]));
         let mut dm = Dm::default();
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert!(!on_battlefield(&game, a));
         assert!(on_battlefield(&game, b), "the other face-down creature stays");
     }
@@ -1089,7 +1089,7 @@ mod day_night {
         game.next_turn();
         // CR 502.2: the day/night check is performed in the untap step.
         ironsmith::turn::execute_untap_step(&mut game);
-        assert!(game.is_night);
+        assert!(game.is_night());
     }
 
     #[test]
@@ -1099,7 +1099,7 @@ mod day_night {
         cast_event(&mut game, alice());
         game.next_turn();
         ironsmith::turn::execute_untap_step(&mut game);
-        assert!(!game.is_night);
+        assert!(!game.is_night());
     }
 
     /// D2-04 / CR 701.27e, 702.145: transforming because day returned is a
@@ -1218,7 +1218,7 @@ mod rooms {
         let spell = game.create_object_from_definition(&pool, alice(), Zone::Stack);
         game.push_to_stack(ironsmith::game_state::StackEntry::new(spell, alice()));
         let mut dm = Dm::yes().prefer(&["Pool Target"]);
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         settle(&mut game, &mut dm);
         assert!(!on_battlefield(&game, bear), "returned to its owner's hand");
     }
@@ -1248,7 +1248,7 @@ mod class_levels {
             .expect("Level 2 ability");
         game.push_to_stack(ironsmith::game_state::StackEntry::ability(talent, alice(), level_two));
         let mut dm = Dm { yes: true, take_max: true, ..Dm::default() };
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.class_level(talent), 2);
         assert_eq!(game.counter_count(talent, CounterType::Level), 0);
         game.object_mut(talent).unwrap().add_counters(CounterType::Level, 1);

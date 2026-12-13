@@ -331,7 +331,7 @@ fn cadence_rechecks_power_and_filters_the_complete_spell_type_union() {
                         game.add_counters(source, CounterType::PlusOnePlusOne, 2);
                     }
                     while !game.stack.is_empty() {
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                     }
                     assert_eq!(
                         game.counter_count(source, CounterType::PlusOnePlusOne),

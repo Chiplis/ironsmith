@@ -85,6 +85,10 @@ pub(crate) fn granted_madness_route(
         })
 }
 
+crate::effect_defaults!(MayCastForMadnessCostEffect => MayCastForMadnessCostEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for MayCastForMadnessCostEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(

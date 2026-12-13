@@ -878,11 +878,11 @@ pub(super) fn test_suspend_creature_gains_haste_until_control_changes() {
         .expect("upkeep trigger should go on the stack");
 
     resolve_stack_entry_with_dm_and_triggers(&mut game, &mut dm, &mut trigger_queue)
-        .expect("suspend upkeep trigger should resolve");
+        .expect("suspend upkeep trigger should resolve").expect_complete();
     put_triggers_on_stack(&mut game, &mut trigger_queue)
         .expect("last-counter trigger should go on the stack");
     resolve_stack_entry_with_dm_and_triggers(&mut game, &mut dm, &mut trigger_queue)
-        .expect("suspend cast trigger should resolve");
+        .expect("suspend cast trigger should resolve").expect_complete();
     assert_eq!(
         game.stack.len(),
         1,
@@ -3206,7 +3206,7 @@ pub(super) fn test_fumble_uses_lki_for_every_former_attachment_and_one_chosen_re
         recipient: recipient_id,
         prompts: 0,
     };
-    resolve_stack_entry_with(&mut game, &mut recipient_choice).expect("Fumble should resolve");
+    resolve_stack_entry_with(&mut game, &mut recipient_choice).expect("Fumble should resolve").expect_complete();
     assert_eq!(
         recipient_choice.prompts, 1,
         "all attachments must use one shared new-recipient choice"
@@ -3649,7 +3649,7 @@ pub(super) fn test_asinine_antics_attaches_cursed_roles_to_each_opponent_creatur
     assert_eq!(game.stack.len(), 1, "Asinine Antics should be on the stack");
 
     let mut dm = AsinineAnticsDecisionMaker::default();
-    resolve_stack_entry_with(&mut game, &mut dm).expect("Asinine Antics should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("Asinine Antics should resolve").expect_complete();
     assert_eq!(
         dm.attach_aura_prompts, 0,
         "attached Role token creation should not ask the player to choose what the Aura attaches to"

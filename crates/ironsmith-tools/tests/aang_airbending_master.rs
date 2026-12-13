@@ -77,7 +77,7 @@ fn airbend_exiles_another_creature_and_grants_only_its_owner_the_exact_incarnati
             &mut queue,
             &mut SelectFirstDecisionMaker,
         )
-        .unwrap();
+        .unwrap().expect_complete();
         assert_eq!(game.object(source).unwrap().zone, Zone::Battlefield);
         assert!(game.object(target).is_none());
         let exiled = game.find_object_by_stable_id(stable).unwrap();
@@ -316,7 +316,7 @@ fn experience_counts_controlled_creature_departures_but_not_deaths() {
             &mut queue,
             &mut SelectFirstDecisionMaker,
         )
-        .unwrap();
+        .unwrap().expect_complete();
         assert_eq!(game.player(alice).unwrap().experience_counters, expected);
         assert_eq!(game.player(bob).unwrap().experience_counters, 0);
     }
@@ -359,7 +359,7 @@ fn one_or_more_departures_include_source_and_form_one_trigger_per_batch() {
         &mut queue,
         &mut SelectFirstDecisionMaker,
     )
-    .unwrap();
+    .unwrap().expect_complete();
     assert_eq!(game.player(alice).unwrap().experience_counters, 1);
     assert_eq!(game.player(bob).unwrap().experience_counters, 0);
 }
@@ -440,7 +440,7 @@ fn airbend_permission_casts_spell_faces_without_permitting_land_plays() {
             &mut queue,
             &mut SelectFirstDecisionMaker,
         )
-        .unwrap();
+        .unwrap().expect_complete();
         let exiled = game.find_object_by_stable_id(stable).unwrap();
         assert_eq!(game.object(exiled).unwrap().zone, Zone::Exile);
         game.turn.active_player = bob;
@@ -641,7 +641,7 @@ fn airbend_event_requires_an_actual_exile_and_keeps_the_trigger_controller() {
                 &mut queue,
                 &mut SelectFirstDecisionMaker,
             )
-            .unwrap();
+            .unwrap().expect_complete();
             assert!(
                 game.find_object_by_stable_id(stable).is_none(),
                 "exiled token ceases to exist"

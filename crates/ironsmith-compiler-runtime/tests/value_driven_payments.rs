@@ -231,7 +231,7 @@ fn sphinx_energy_x_is_announced_paid_and_retained_after_source_departure() {
             assert!(game.player(A).unwrap().hand.is_empty());
             game.move_object_by_effect(source, Zone::Exile).unwrap();
             game.player_mut(A).unwrap().energy_counters = 9;
-            resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             assert_eq!(
                 game.player(A).unwrap().hand.len(),
                 x as usize,
@@ -311,7 +311,7 @@ fn helios_exact_x_target_survives_announcement_then_dies_after_source_is_sacrifi
         assert_eq!(game.player(A).unwrap().energy_counters, 1);
         assert_eq!(game.player(A).unwrap().mana_pool.total(), 0);
         assert_eq!(game.object(target).unwrap().zone, Zone::Battlefield);
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert!(game.object(target).is_none());
         assert_eq!(game.object(wrong).unwrap().zone, Zone::Battlefield);
         assert_eq!(game.object(land).unwrap().zone, Zone::Battlefield);
@@ -371,7 +371,7 @@ fn chthonian_energy_is_payers_resource_and_bounce_uses_sources_owner() {
                 .any(|id| game.object(*id).unwrap().name == "Chthonian Nightmare")
         );
         assert_eq!(game.object(target).unwrap().zone, Zone::Graveyard);
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert!(game.battlefield.iter().any(|id| {
             game.object(*id)
                 .is_some_and(|o| o.name == "Return creature" && game.current_controller(o.id) == Some(A))
@@ -403,7 +403,7 @@ fn krumar_x_is_bounded_by_both_life_and_mana_and_endure_keeps_announced_amount()
                 game.player(A).unwrap().mana_pool.total(),
                 available_mana - x - 1
             );
-            resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             assert_eq!(
                 game.object(source)
                     .unwrap()
@@ -459,7 +459,7 @@ fn half_life_rounds_up_and_the_determined_cost_does_not_drift_during_payment() {
         game.player_mut(A).unwrap().life = 15;
         activate(&mut game, action(&definition, source), &mut dm);
         assert_eq!(game.player(A).unwrap().life, 7);
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.current_power(source), Some(4));
         assert_eq!(game.current_toughness(source), Some(4));
         assert!(game.current_has_static_ability_id(
@@ -498,7 +498,7 @@ fn murderous_betrayal_pays_half_life_and_does_not_allow_a_regeneration_shield() 
         activate(&mut game, action(&definition, source), &mut dm);
         assert_eq!(game.player(A).unwrap().life, 7);
         assert_eq!(game.player(A).unwrap().mana_pool.total(), 0);
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert!(
             game.object(target).is_none(),
             "no-regeneration clause bypasses an existing shield"
@@ -534,7 +534,7 @@ fn tornado_uses_velocity_not_age_counters_and_remains_once_per_turn() {
             let act = action(&definition, source);
             activate(&mut game, act.clone(), &mut dm);
             assert_eq!(game.player(A).unwrap().life, 20 - 3 * velocity as i32);
-            resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             assert!(game.object(target).is_none());
             assert_eq!(
                 game.object(source)
@@ -593,7 +593,7 @@ fn partial_scavengers_cost_uses_existing_dynamic_mana_and_modifies_the_total_aft
         let mut dm = Choices::default();
         activate(&mut game, action(&definition, source), &mut dm);
         assert_eq!(game.player(A).unwrap().mana_pool.total(), 0);
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.player(A).unwrap().hand.len(), 1);
     }
 }

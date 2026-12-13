@@ -2548,6 +2548,10 @@ fn cast_spell_from_resolving_effect_with_captured_price_and_outputs(
                     }
                 };
             }
+            GameProgress::Suspended(_) => {
+                state.rollback_action(game);
+                return Ok(None);
+            }
             GameProgress::Continue if state.pending_cast.is_none() => {
                 if game
                     .stack

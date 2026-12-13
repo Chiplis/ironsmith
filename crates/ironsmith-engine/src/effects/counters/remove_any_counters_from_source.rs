@@ -35,7 +35,11 @@ fn max_removable(
     })
 }
 
-impl EffectExecutor for RemoveAnyCountersFromSourceEffect {
+crate::effect_defaults!(RemoveAnyCountersFromSourceEffect => RemoveAnyCountersFromSourceEffect;
+    EffectStructure, TargetingCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::CostCapability for RemoveAnyCountersFromSourceEffect {
     fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
         Some(self)
     }
@@ -56,6 +60,12 @@ impl EffectExecutor for RemoveAnyCountersFromSourceEffect {
         max_removable(self, game, source).ok()
     }
 
+    fn cost_description(&self) -> Option<String> {
+        Some(self.cost_display())
+    }
+}
+
+impl EffectExecutor for RemoveAnyCountersFromSourceEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -65,10 +75,6 @@ impl EffectExecutor for RemoveAnyCountersFromSourceEffect {
         super::remove_counters::execute_selected_removal_transaction(game, ctx, |game, ctx| {
             execute_source_counter_removal(self, game, ctx)
         })
-    }
-
-    fn cost_description(&self) -> Option<String> {
-        Some(self.cost_display())
     }
 }
 
@@ -469,6 +475,10 @@ mod mixed_removal_transaction_tests {
     use super::*;
     #[derive(Debug, Clone)]
     struct FailRemovalProgram;
+    crate::effect_defaults!(FailRemovalProgram => Native;
+        EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+    );
+
     impl EffectExecutor for FailRemovalProgram {
         fn execute(&self, _game: &mut GameState, _ctx: &mut ExecutionContext) -> Result<EffectOutcome, ExecutionError> {
             Err(ExecutionError::InternalError("injected removal program failure".into()))

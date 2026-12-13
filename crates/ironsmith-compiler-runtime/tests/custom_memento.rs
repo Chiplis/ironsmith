@@ -99,7 +99,7 @@ fn original_front_spell_resolves_then_enters_transformed_with_scoped_departure_r
         announce(&mut normal, action);
         let stack = normal.stack[0].object_id;
         let stable = normal.object(stack).unwrap().stable_id;
-        ironsmith::game_loop::resolve_stack_entry_with(&mut normal, &mut SelectFirstDecisionMaker).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut normal, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         let finished = normal.find_object_by_stable_id(stable).unwrap();
         assert_eq!(normal.object(finished).unwrap().zone, Zone::Graveyard);
         assert_eq!(normal.player(A).unwrap().life, 21);
@@ -126,7 +126,7 @@ fn original_front_spell_resolves_then_enters_transformed_with_scoped_departure_r
         let exiled = countered.find_object_by_stable_id(stable).unwrap();
         assert_eq!(countered.object(exiled).unwrap().zone, Zone::Exile, "counter replaces the stack departure");
         assert_eq!(countered.player(A).unwrap().life, 20, "countered front instructions do not run");
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         let permanent = game.find_object_by_stable_id(stable).unwrap();
         assert_eq!(game.object(permanent).unwrap().zone, Zone::Battlefield, "successful resolution must not be exiled");
         assert_eq!(game.player(A).unwrap().life, 21, "the original front spell instructions resolved before back-face entry");

@@ -84,16 +84,36 @@ impl DestroyNoRegenerationEffect {
     }
 }
 
-impl EffectExecutor for DestroyNoRegenerationEffect {
+crate::effect_defaults!(DestroyNoRegenerationEffect => DestroyNoRegenerationEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability
+);
+
+impl crate::effects::TargetingCapability for DestroyNoRegenerationEffect {
     fn supports_additional_target_role(&self,spec:&ChooseSpec)->bool {self.spec==*spec}
 
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        Some(&self.spec)
+    }
+
+    fn get_target_count(&self) -> Option<ChoiceCount> {
+        Some(self.spec.count())
+    }
+
+    fn target_description(&self) -> &'static str {
+        "permanent to destroy"
+    }
+}
+
+impl crate::effects::EffectForecast for DestroyNoRegenerationEffect {
     fn result_action(&self) -> Option<crate::effect::PriorEffectAction> {
         Some(crate::effect::PriorEffectAction::Destroyed)
     }
     fn result_action_object_spec(&self) -> Option<&ChooseSpec> {
         Some(&self.spec)
     }
+}
 
+impl EffectExecutor for DestroyNoRegenerationEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -110,18 +130,6 @@ impl EffectExecutor for DestroyNoRegenerationEffect {
             );
         }
         super::destroy::execute_simultaneous_destroy_with_outputs(game, ctx, &self.spec, false)
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.spec)
-    }
-
-    fn get_target_count(&self) -> Option<ChoiceCount> {
-        Some(self.spec.count())
-    }
-
-    fn target_description(&self) -> &'static str {
-        "permanent to destroy"
     }
 }
 

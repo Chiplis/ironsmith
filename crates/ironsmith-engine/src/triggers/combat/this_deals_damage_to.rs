@@ -89,11 +89,24 @@ impl TriggerMatcher for ThisDealsDamageToTrigger {
     }
 
     fn display(&self) -> String {
+        self.reading().text()
+    }
+
+    fn clause_reading(&self) -> Option<crate::triggers::TriggerClauseReading> {
+        Some(self.reading())
+    }
+}
+
+impl ThisDealsDamageToTrigger {
+    /// "Whenever <this permanent> deals [combat] damage to <recipient>".
+    fn reading(&self) -> crate::triggers::TriggerClauseReading {
         let target = damage_target_description(&self.target_filter);
+        let this_perm = ironsmith_core::filter_model::this_perm();
         if self.combat_only {
-            format!("Whenever {this_perm} deals combat damage to {}", target, this_perm = ironsmith_core::filter_model::this_perm())
+            crate::triggers::TriggerClauseReading::whenever(crate::triggers::TriggerEventKind::DealsCombatDamage, this_perm, "deals combat damage to")
+                .with_object(target)
         } else {
-            format!("Whenever {this_perm} deals damage to {}", target, this_perm = ironsmith_core::filter_model::this_perm())
+            crate::triggers::TriggerClauseReading::whenever(crate::triggers::TriggerEventKind::DealsDamage, this_perm, "deals damage to").with_object(target)
         }
     }
 }

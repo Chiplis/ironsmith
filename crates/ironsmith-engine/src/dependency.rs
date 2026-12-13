@@ -651,6 +651,29 @@ fn effect_output_changed(
     false
 }
 
+/// Small unordered sets of executable definitions. Erased callbacks without a
+/// canonical model can match only their own immutable acquisition.
+#[derive(Default)]
+struct AbilitySet(Vec<Ability>);
+
+impl AbilitySet {
+    fn contains(&self, ability: &Ability) -> bool {
+        self.0.iter().any(|item| crate::ability_program_identity::abilities_match(item, ability))
+    }
+
+    fn insert(&mut self, ability: Ability) {
+        if !self.contains(&ability) {
+            self.0.push(ability);
+        }
+    }
+}
+
+impl PartialEq for AbilitySet {
+    fn eq(&self, other: &Self) -> bool {
+        self.0.len() == other.0.len() && self.0.iter().all(|item| other.contains(item))
+    }
+}
+
 fn collect_triggered_ability_signatures(
     filter: &ObjectFilter,
     exclude_source_name: bool,
@@ -659,8 +682,8 @@ fn collect_triggered_ability_signatures(
     baseline: &HashMap<ObjectId, CalculatedCharacteristics>,
     objects: &ObjectMap,
     game: &GameState,
-) -> HashSet<String> {
-    let mut signatures = HashSet::new();
+) -> AbilitySet {
+    let mut signatures = AbilitySet::default();
     let source_name = objects
         .get(&effect.source)
         .map(|o| o.name.as_str())
@@ -687,7 +710,7 @@ fn collect_triggered_ability_signatures(
         }
         for ability in &chars.abilities {
             if matches!(ability.kind, AbilityKind::Triggered(_)) {
-                signatures.insert(format!("{:?}", ability.kind));
+                signatures.insert(ability.clone());
             }
         }
     }
@@ -1349,10 +1372,10 @@ fn collect_activated_ability_signatures(
     baseline: &HashMap<ObjectId, CalculatedCharacteristics>,
     objects: &ObjectMap,
     game: &GameState,
-) -> HashSet<String> {
+) -> AbilitySet {
     use crate::ability::AbilityKind;
 
-    let mut signatures = HashSet::new();
+    let mut signatures = AbilitySet::default();
     let source_name = objects
         .get(&effect.source)
         .map(|o| o.name.as_str())
@@ -1386,7 +1409,7 @@ fn collect_activated_ability_signatures(
             if ability_is_mana_for_object(ability, game, obj) && !include_mana {
                 continue;
             }
-            signatures.insert(format!("{:?}", ability.kind));
+            signatures.insert(ability.clone());
         }
     }
 
@@ -1401,8 +1424,8 @@ fn collect_static_ability_variant_signatures(
     baseline: &HashMap<ObjectId, CalculatedCharacteristics>,
     objects: &ObjectMap,
     game: &GameState,
-) -> HashSet<String> {
-    let mut signatures = HashSet::new();
+) -> AbilitySet {
+    let mut signatures = AbilitySet::default();
     for (&id, chars) in baseline {
         let Some(object) = objects.get(&id) else {
             continue;
@@ -1424,7 +1447,7 @@ fn collect_static_ability_variant_signatures(
             if selectors.iter().copied().any(|selector| {
                 crate::continuous::static_ability_matches_variant_selector(ability, selector)
             }) {
-                signatures.insert(format!("{ability:?}"));
+                signatures.insert(Ability::static_ability(ability.clone()));
             }
         }
     }
@@ -1444,7 +1467,7 @@ struct AppliedBaselineRound {
     entries: Vec<(usize, AppliedBaseline)>,
     /// The activated abilities a sorted copy effect copies from the round's
     /// baseline: the "before" half of every probe of that effect this round.
-    copied_activated: Vec<(usize, std::rc::Rc<HashSet<String>>)>,
+    copied_activated: Vec<(usize, std::rc::Rc<AbilitySet>)>,
 }
 
 thread_local! {

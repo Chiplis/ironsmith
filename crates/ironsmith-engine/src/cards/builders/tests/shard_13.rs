@@ -248,7 +248,7 @@ pub(super) fn zack_fair_resolves_etb_sacrifice_counters_indestructible_and_equip
     game.push_to_stack(entry);
     let mut resolution_dm = crate::decision::SelectFirstDecisionMaker;
     crate::game_loop::resolve_stack_entry_with(&mut game, &mut resolution_dm)
-        .expect("Zack Fair's ability should resolve from source LKI");
+        .expect("Zack Fair's ability should resolve from source LKI").expect_complete();
 
     assert_eq!(
         game.counter_count(target, crate::object::CounterType::PlusOnePlusOne),
@@ -351,7 +351,7 @@ pub(super) fn cult_of_skaro_parser_backed_random_mode_uses_rng_without_prompting
     ));
     let mut decisions = CultRandomModeDecisionMaker::default();
     crate::game_loop::resolve_stack_entry_with(&mut game, &mut decisions)
-        .expect("Cult of Skaro's random mode should resolve");
+        .expect("Cult of Skaro's random mode should resolve").expect_complete();
 
     assert_eq!(
         decisions.option_prompts, 0,
@@ -459,7 +459,7 @@ pub(super) fn nettling_nuisance_parser_backed_token_stays_goaded_for_the_game() 
     );
     let mut decisions = crate::decision::AutoPassDecisionMaker;
     crate::game_loop::resolve_stack_entry_with(&mut game, &mut decisions)
-        .expect("Nettling Nuisance's trigger should resolve");
+        .expect("Nettling Nuisance's trigger should resolve").expect_complete();
 
     let pirate = game
         .battlefield
@@ -531,7 +531,7 @@ pub(super) fn narset_parser_backed_attack_grants_only_noncreature_exiled_spells_
     ));
     let mut decisions = crate::decision::SelectFirstDecisionMaker;
     crate::game_loop::resolve_stack_entry_with(&mut game, &mut decisions)
-        .expect("Narset's attack trigger should resolve");
+        .expect("Narset's attack trigger should resolve").expect_complete();
     assert_eq!(game.exile.len(), 4, "Narset should exile all four cards");
 
     let exiled = |name: &str| {

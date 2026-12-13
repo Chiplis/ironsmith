@@ -8,6 +8,10 @@ use crate::game_state::GameState;
 use crate::target::ChooseSpec;
 pub use ironsmith_core::UntapEffect;
 
+crate::effect_defaults!(UntapEffect => UntapEffect;
+    EffectStructure, ManaProductionCapability, EffectForecast
+);
+
 /// Effect that untaps permanents.
 ///
 /// Supports both targeted and non-targeted (all) selection modes.
@@ -21,9 +25,31 @@ pub use ironsmith_core::UntapEffect;
 /// // Untap all creatures you control (non-targeted - cannot fizzle)
 /// let effect = UntapEffect::all(ObjectFilter::creature().you_control());
 /// ```
-impl EffectExecutor for UntapEffect {
+impl crate::effects::TargetingCapability for UntapEffect {
     fn supports_additional_target_role(&self,spec:&ChooseSpec)->bool {self.target==*spec}
 
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        if self.target.is_target() {
+            Some(&self.target)
+        } else {
+            None
+        }
+    }
+
+    fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
+        if self.target.is_target() {
+            Some(self.target.count())
+        } else {
+            None
+        }
+    }
+
+    fn target_description(&self) -> &'static str {
+        "permanent to untap"
+    }
+}
+
+impl crate::effects::CostCapability for UntapEffect {
     fn cost_choice_bindings(&self) -> crate::effects::CostChoiceBindings {
         crate::effects::CostChoiceBindings::from_spec(&self.target)
     }
@@ -32,6 +58,33 @@ impl EffectExecutor for UntapEffect {
         Some(self)
     }
 
+    fn is_untap_source_cost(&self) -> bool {
+        matches!(self.target, ChooseSpec::Source)
+    }
+
+    fn cost_description(&self) -> Option<String> {
+        if matches!(self.target, ChooseSpec::Source) {
+            Some("{Q}".to_string())
+        } else {
+            None
+        }
+    }
+}
+
+impl crate::effects::PreparedActionCapability for UntapEffect {
+    fn supports_simultaneous_player_action(&self) -> bool {
+        true
+    }
+    fn prepare_simultaneous_player_action(
+        &self,
+        _game: &GameState,
+        _ctx: &mut ExecutionContext,
+    ) -> Result<Box<dyn crate::effects::SimultaneousEffectProposal>, ExecutionError> {
+        Ok(Box::new(UntapInstructionProposal::new(self.clone())))
+    }
+}
+
+impl EffectExecutor for UntapEffect {
     fn supports_replacement_draw_continuation(&self) -> bool {
         true
     }
@@ -44,17 +97,6 @@ impl EffectExecutor for UntapEffect {
         ExecutionError,
     > {
         crate::effects::replacement::prepare_native_draw_continuation_with_outputs(self, game, ctx)
-    }
-
-    fn supports_simultaneous_player_action(&self) -> bool {
-        true
-    }
-    fn prepare_simultaneous_player_action(
-        &self,
-        _game: &GameState,
-        _ctx: &mut ExecutionContext,
-    ) -> Result<Box<dyn crate::effects::SimultaneousEffectProposal>, ExecutionError> {
-        Ok(Box::new(UntapInstructionProposal::new(self.clone())))
     }
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
@@ -81,38 +123,6 @@ impl EffectExecutor for UntapEffect {
                 )
             },
         )
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        if self.target.is_target() {
-            Some(&self.target)
-        } else {
-            None
-        }
-    }
-
-    fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
-        if self.target.is_target() {
-            Some(self.target.count())
-        } else {
-            None
-        }
-    }
-
-    fn target_description(&self) -> &'static str {
-        "permanent to untap"
-    }
-
-    fn is_untap_source_cost(&self) -> bool {
-        matches!(self.target, ChooseSpec::Source)
-    }
-
-    fn cost_description(&self) -> Option<String> {
-        if matches!(self.target, ChooseSpec::Source) {
-            Some("{Q}".to_string())
-        } else {
-            None
-        }
     }
 }
 
@@ -383,6 +393,8 @@ impl CostExecutableEffect for UntapEffect {
 
 #[cfg(test)]
 mod tests {
+    use crate::effects::CostCapability as _;
+    use crate::effects::TargetingCapability as _;
     use super::*;
     use crate::ability::Ability;
     use crate::card::{CardBuilder, PowerToughness};
@@ -528,13 +540,13 @@ mod tests {
         let effect = UntapEffect::with_spec(ChooseSpec::Source);
 
         assert_eq!(
-            crate::effects::EffectExecutor::can_execute_as_cost(&effect, &game, creature_id, alice),
+            crate::effects::CostCapability::can_execute_as_cost(&effect, &game, creature_id, alice),
             Err(crate::effects::CostValidationError::AlreadyUntapped)
         );
 
         game.tap(creature_id);
         assert!(
-            crate::effects::EffectExecutor::can_execute_as_cost(
+            crate::effects::CostCapability::can_execute_as_cost(
                 &effect,
                 &game,
                 creature_id,
@@ -555,7 +567,7 @@ mod tests {
         game.set_summoning_sick(creature_id);
 
         assert_eq!(
-            crate::effects::EffectExecutor::can_execute_as_cost(&effect, &game, creature_id, alice),
+            crate::effects::CostCapability::can_execute_as_cost(&effect, &game, creature_id, alice),
             Err(crate::effects::CostValidationError::SummoningSickness)
         );
     }
@@ -573,7 +585,7 @@ mod tests {
             .push(Ability::static_ability(StaticAbility::haste()));
 
         assert!(
-            crate::effects::EffectExecutor::can_execute_as_cost(
+            crate::effects::CostCapability::can_execute_as_cost(
                 &effect,
                 &game,
                 creature_id,

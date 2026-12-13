@@ -233,7 +233,7 @@ fn ransom_activation_sacrifices_only_its_own_granting_aura_and_draws_for_that_au
   let index=game.current_abilities(host).unwrap().iter().position(|ability|matches!(&ability.kind,AbilityKind::Activated(_))).expect("host has the actual granted activated ability");
   play::give_mana(&mut game,play::B,ironsmith::mana::ManaSymbol::Colorless,7);let mut dm=play::Script::default();activate_as(&mut game,play::B,host,index,&mut dm);
   assert_eq!(game.object(aura).unwrap().zone,Zone::Battlefield,"the source is sacrificed on resolution, not as the host's activation cost");assert_eq!(game.player(play::B).unwrap().mana_pool.total(),0);
-  ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();let departed=game.find_object_by_stable_id(aura_stable).unwrap();assert_eq!(game.object(departed).unwrap().zone,Zone::Graveyard);
+  ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();let departed=game.find_object_by_stable_id(aura_stable).unwrap();assert_eq!(game.object(departed).unwrap().zone,Zone::Graveyard);
   assert_eq!(game.object(host).unwrap().zone,Zone::Battlefield);assert_eq!(game.object(other_aura).unwrap().zone,Zone::Battlefield,"same printed name is not an identity link");
   assert_eq!(game.player(grantor).unwrap().hand.len(),1);assert_eq!(game.player(if grantor==play::A{play::C}else{play::A}).unwrap().hand.len(),0);assert_eq!(game.player(play::B).unwrap().hand.len(),0,"activating host controller is not the named Aura's controller");
   game.refresh_continuous_state().unwrap();assert!(game.can_attack(host));assert!(game.can_block(host));assert!(!game.can_attack(other_host));assert!(!game.can_block(other_host));

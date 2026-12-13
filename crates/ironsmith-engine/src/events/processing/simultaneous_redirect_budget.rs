@@ -450,8 +450,8 @@ pub(super) fn process(
                         }
                         TraitApplyResult::Replaced(effects) => {
                             let result = TraitEventResult::Replaced {
-                                context: Box::new(ReplacementEventContext::new(
-                                    game, proposal.event.clone(), &proposal.state,
+                                context: Box::new(ReplacementEventContext::for_effect(
+                                    game, proposal.event.clone(), &proposal.state, &effect,
                                 )),
                                 effects, effect_id: effect.id,
                                 replacement: effect.replacement.clone(),

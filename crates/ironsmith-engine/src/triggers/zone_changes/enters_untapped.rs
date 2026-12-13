@@ -46,6 +46,10 @@ impl TriggerMatcher for EntersBattlefieldUntappedTrigger {
         }
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         format!(
             "Whenever {} enters untapped",

@@ -51,6 +51,20 @@ fn hidden_decision_visibility(
     }
 }
 
+crate::effect_defaults!(MayMoveToZoneEffect => MayMoveToZoneEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for MayMoveToZoneEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        Some(&self.target)
+    }
+
+    fn target_description(&self) -> &'static str {
+        "object to optionally move"
+    }
+}
+
 impl EffectExecutor for MayMoveToZoneEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
@@ -86,14 +100,6 @@ impl EffectExecutor for MayMoveToZoneEffect {
             )),
         }
         .execute_child_with_outputs(game, ctx)
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.target)
-    }
-
-    fn target_description(&self) -> &'static str {
-        "object to optionally move"
     }
 }
 

@@ -73,7 +73,7 @@ fn lavabrink_counter_sacrifice_upkeep_choice_and_reflexive_damage() {
             mode,
             options: 0,
         };
-        crate::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        crate::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert!(
             game.stack.is_empty(),
             "sacrifice's reflexive trigger is pending after parent resolution"

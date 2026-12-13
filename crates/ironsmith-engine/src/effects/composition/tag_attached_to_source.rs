@@ -7,12 +7,18 @@ use crate::game_state::GameState;
 use crate::snapshot::ObjectSnapshot;
 pub use ironsmith_core::TagAttachedToSourceEffect;
 
+crate::effect_defaults!(TagAttachedToSourceEffect => TagAttachedToSourceEffect;
+    EffectStructure, TargetingCapability, CostCapability, ManaProductionCapability, EffectForecast
+);
+
 /// Effect that tags the object attached to the source.
-impl EffectExecutor for TagAttachedToSourceEffect {
+impl crate::effects::PreparedActionCapability for TagAttachedToSourceEffect {
     fn as_resolution_prelude(&self) -> Option<&dyn crate::effects::ResolutionPreludeBinding> {
         Some(self)
     }
+}
 
+impl EffectExecutor for TagAttachedToSourceEffect {
     fn execute(
         &self,
         game: &mut GameState,

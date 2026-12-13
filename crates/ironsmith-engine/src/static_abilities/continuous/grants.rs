@@ -148,7 +148,7 @@ impl StaticAbilityKind for MonarchControlsAttachedPermanent {
         controller: PlayerId,
         game: &GameState,
     ) -> Vec<ContinuousEffect> {
-        let Some(monarch) = game.monarch else {
+        let Some(monarch) = game.monarch() else {
             return Vec::new();
         };
         vec![
@@ -554,6 +554,15 @@ impl StaticAbilityKind for SetChosenColorForFilter {
         ]
     }
 }
+
+/// The recipients of a grant to every object matching the filter, for the
+/// installed audit reader ([`ironsmith_core::semantic_audit::described_value`])
+/// to name as one plural set.
+pub struct GrantRecipientSet(pub ObjectFilter);
+
+/// The recipients of a grant to every object matching the filter, for the
+/// installed audit reader to name member by member ("each ...").
+pub struct GrantRecipientEach(pub ObjectFilter);
 
 /// Permanents matching a filter have an activated or triggered ability.
 #[derive(Clone, PartialEq)]
@@ -1155,6 +1164,10 @@ impl StaticAbilityKind for GrantObjectAbilityForFilter {
         self.condition.as_ref()
     }
 
+    fn clause_reading(&self) -> Option<StaticClauseReading> {
+        GrantObjectAbilityForFilter::clause_reading(self)
+    }
+
     fn source_granted_inline_abilities(&self) -> Vec<&crate::ability::Ability> {
         if !self.applies_to_source() {
             return Vec::new();
@@ -1364,6 +1377,12 @@ impl StaticAbilityKind for AttachedIsCopyOfSource {
     }
 }
 
+/// A request to the installed audit reader
+/// ([`ironsmith_core::semantic_audit::described_value`]): the keyword a
+/// granted activated or triggered ability is the whole of ("exploit",
+/// "ripple 4"), if it is one.
+pub struct GrantedAbilityKeyword(pub Ability);
+
 impl GrantObjectAbilityForFilter {
     /// The display, recording in `ending` when the audit reading ends with
     /// its last granted ability's closed quote.
@@ -1374,36 +1393,7 @@ impl GrantObjectAbilityForFilter {
         // An audit reads the subject, the granted abilities and the gate,
         // never the quoted text.
         if ironsmith_core::semantic_audit::semantic_audit_active() {
-            let creature_subject = self.filter.card_types.contains(&crate::types::CardType::Creature);
-            // A trailing gate continues the sentence past the last quote
-            // (an escape entry rider does not: it replaces the gate).
-            let gate_follows = self.condition.as_ref().is_some_and(|condition| {
-                !(matches!(condition, crate::ConditionExpr::ThisSpellEscaped)
-                    && self.filter.source
-                    && self.additional_abilities.is_empty())
-            });
-            let last = self.additional_abilities.len();
-            let granted = std::iter::once(&self.ability)
-                .chain(&self.additional_abilities)
-                .enumerate()
-                .map(|(index, ability)| match &ability.kind {
-                    AbilityKind::Static(granted) => super::quote_granted_static_sentence_r5f(
-                        granted,
-                        granted.display(),
-                        creature_subject,
-                    ),
-                    _ => super::quote_granted_ability_reading_ending(
-                        ironsmith_core::semantic_audit::described_value(&(ability.clone(), self.filter.clone()))
-                            .unwrap_or_else(|| {
-                                ironsmith_core::semantic_audit::audited_value("GrantedAbility", ability, ability)
-                            }),
-                        index == last && !gate_follows,
-                        super::ability_reading_ends_with_quotation(ability),
-                    ),
-                })
-                .collect::<Vec<_>>();
-            let last_ending = granted.last().map(|(_, ending)| *ending).unwrap_or_default();
-            let granted = granted.into_iter().map(|(text, _)| text).collect::<Vec<_>>();
+            let (granted, last_ending) = self.audit_granted_fragments();
             // "Creatures you control can attack as though they didn't have
             // defender" (Felothar the Steadfast), "Tapped creatures you
             // control can block as though they were untapped" (Masako the
@@ -1441,62 +1431,25 @@ impl GrantObjectAbilityForFilter {
                     describe_static_condition(condition)
                 );
             }
-            // A spell subject reads from its typed filter ("instant and
-            // sorcery spells you cast from your hand").
-            let mut text = match super::spell_grant_subject_text(&self.filter) {
-                Some(spells) => format!("{spells} have {}", granted.join(" and ")),
-                // "Henry Wu and other Human creatures you control have
-                // exploit": the source+other union is one plural subject.
-                None if source_and_other_grant_subject(&self.filter).is_some() => format!(
-                    "{} have {}",
-                    source_and_other_grant_subject(&self.filter).unwrap_or_default(),
-                    granted.join(" and ")
-                ),
-                // The authored set quantifier ("All Cleric creatures") and a
-                // union subject read from the typed subject helper; a bare
-                // subtype-qualified set ("Cleric creatures") stays bare.
-                None if self.set_quantifier_surface == Some(ironsmith_core::SetQuantifierSurface::All)
-                    || (self.set_quantifier_surface.is_none()
-                        && (self.filter.any_of.len() >= 2
-                            // "Goblins you control and Elementals you
-                            // control": an authored conjunctive member list
-                            // is one plural set.
-                            || self.filter.has_conjunctive_set_surface())) =>
-                {
-                    let (subject, _) =
-                        grant_subject_with_set_quantifier(&self.filter, self.set_quantifier_surface);
-                    let verb = if grant_subject_is_plural(&subject) { "have" } else { "has" };
-                    format!("{subject} {verb} {}", granted.join(" and "))
+            let (subject, verb) = self.audit_subject_and_verb();
+            // A granted rule with no subject of its own ("can't block",
+            // "attacks each combat if able") is the recipients' own rule, in
+            // their number.
+            if let AbilityKind::Static(granted_rule) = &self.ability.kind
+                && let Some(reading) = granted_rule.recipient_reading(&subject, verb == "has")
+                && (reading.subject_led
+                    || (self.additional_abilities.is_empty() && self.condition.is_none()))
+            {
+                // What else the recipients have follows their rule.
+                let mut text = reading.sentence.clone();
+                for other in granted.iter().skip(1) {
+                    text.push_str(" and ");
+                    text.push_str(other);
                 }
-                // "Each creature that's attacking one of your opponents has
-                // trample" (Oviya, Automech Artisan): an authored "each" keeps
-                // its distributive singular subject.
-                None if self.set_quantifier_surface
-                    == Some(ironsmith_core::SetQuantifierSurface::Each)
-                    // Cards in a hand or graveyard keep their plural keyword
-                    // grant readings (scavenge, ninjutsu).
-                    && self.filter.zone.is_none_or(|zone| zone == crate::zone::Zone::Battlefield)
-                    && !self.filter.description().to_ascii_lowercase().starts_with("each ") =>
-                {
-                    let (subject, _) =
-                        grant_subject_with_set_quantifier(&self.filter, self.set_quantifier_surface);
-                    format!("{subject} has {}", granted.join(" and "))
-                }
-                // "As long as you control exactly one creature, that
-                // creature has deathtouch" (Deadly Wanderings): the gate's
-                // single counted object is the recipient.
-                None if exact_one_condition_antecedent_subject(&self.filter, self.condition.as_ref())
-                    .is_some() =>
-                {
-                    format!(
-                        "{} has {}",
-                        exact_one_condition_antecedent_subject(&self.filter, self.condition.as_ref())
-                            .unwrap_or_default(),
-                        granted.join(" and ")
-                    )
-                }
-                None => format!("{} has {}", self.filter.description(), granted.join(" and ")),
-            };
+                let gate = self.condition.as_ref().map(describe_static_condition);
+                return crate::static_abilities::RecipientReading { sentence: text, ..reading }.gated(gate.as_deref());
+            }
+            let mut text = format!("{subject} {verb} {}", granted.join(" and "));
             // "This creature escapes with "<ability>"" (Skyway Robber): a
             // self grant gated on the permanent having escaped (CR 702.138c)
             // reads as the escape entry, not as a standing condition.
@@ -1523,6 +1476,261 @@ impl GrantObjectAbilityForFilter {
         {
             return self.derived_ability_display_text(granted);
         }
+        let (rendered_ability, _) = self.display_granted_fragment();
+        if self.condition.is_none()
+            && self.filter.has_mana_source_spent_trailing_if_surface()
+            && let Some(source_filter) = &self.filter.mana_from_source_spent_to_cast
+        {
+            let mut affected_filter = self.filter.clone();
+            affected_filter.mana_from_source_spent_to_cast = None;
+            affected_filter.set_mana_source_spent_trailing_if_surface(false);
+            let (affected, singular) =
+                grant_subject_with_set_quantifier(&affected_filter, self.set_quantifier_surface);
+            let verb = if singular { "has" } else { "have" };
+            let mana_source = with_indefinite_article_unless_present(source_filter.description());
+            let mut rendered = format!(
+                "{affected} {verb} {rendered_ability} if mana from {mana_source} was spent to cast it"
+            );
+            if matches!(
+                &self.ability.kind,
+                AbilityKind::Static(ability)
+                    if ability.id() == StaticAbilityId::SplitSecond
+            ) && !rendered.to_ascii_lowercase().contains("as long as")
+            {
+                rendered.push_str(
+                    ". (As long as it's on the stack, players can't cast spells or activate abilities that aren't mana abilities.)",
+                );
+            }
+            return rendered;
+        }
+        let (subject, verb, renders_unblockable_restriction) = self.display_subject_and_verb();
+        let mut text = if renders_unblockable_restriction {
+            format!("{subject} can't be blocked")
+        } else {
+            format!("{subject} {verb} {rendered_ability}")
+        };
+        if let Some(condition) = &self.condition {
+            match self.display_condition(condition, &subject, renders_unblockable_restriction, &text) {
+                // "This creature escapes with "<ability>"" (Skyway Robber): a
+                // self grant gated on the permanent having escaped.
+                GrantConditionReading::EscapesWith => {
+                    let escaped_subject = if subject == "this source" {
+                        "this creature".to_string()
+                    } else {
+                        subject.clone()
+                    };
+                    return format!("{escaped_subject} escapes with {rendered_ability}");
+                }
+                GrantConditionReading::EachPlayerControls(display) => {
+                    let predicate = text.strip_prefix(&subject).unwrap_or_default();
+                    return format!("{subject} each player controls{predicate} as long as {display}");
+                }
+                GrantConditionReading::AttachedLead(condition_text) => {
+                    let predicate = if renders_unblockable_restriction {
+                        "it can't be blocked".to_string()
+                    } else {
+                        format!("it has {rendered_ability}")
+                    };
+                    return format!("{condition_text}, {predicate}");
+                }
+                GrantConditionReading::FirstSpellDuringYourTurns => {
+                    let (head, tail) = text.split_once(" each turn ").unwrap_or_default();
+                    return format!("{head} during each of your turns {tail}");
+                }
+                GrantConditionReading::DuringYourTurn => {
+                    return format!("During your turn, {text}");
+                }
+                GrantConditionReading::Lead(lead) => {
+                    return format!("{lead}, {text}");
+                }
+                GrantConditionReading::Trailing(condition_text) => {
+                    text.push(' ');
+                    text.push_str(&condition_text);
+                }
+            }
+        }
+        text
+    }
+
+    /// The granted abilities as the audit reading words them after the
+    /// verb, and how the last one ends.
+    fn audit_granted_fragments(
+        &self,
+    ) -> (Vec<String>, ironsmith_core::sentence_punctuation::SentenceEnding) {
+        // A trailing gate continues the sentence past the last quote
+        // (an escape entry rider does not: it replaces the gate).
+        let gate_follows = self.condition.as_ref().is_some_and(|condition| {
+            !(matches!(condition, crate::ConditionExpr::ThisSpellEscaped)
+                && self.filter.source
+                && self.additional_abilities.is_empty())
+        });
+        let last = self.additional_abilities.len();
+        let granted = std::iter::once(&self.ability)
+            .chain(&self.additional_abilities)
+            .enumerate()
+            .map(|(index, ability)| self.audit_granted_fragment(ability, index == last && !gate_follows))
+            .collect::<Vec<_>>();
+        let last_ending = granted.last().map(|(_, ending)| *ending).unwrap_or_default();
+        (granted.into_iter().map(|(text, _)| text).collect(), last_ending)
+    }
+
+    /// One granted ability as the audit reading words it after the verb;
+    /// `terminal` when it ends the sentence.
+    fn audit_granted_fragment(
+        &self,
+        ability: &Ability,
+        terminal: bool,
+    ) -> (String, ironsmith_core::sentence_punctuation::SentenceEnding) {
+        match &ability.kind {
+            AbilityKind::Static(granted) => super::quote_granted_static_sentence_r5f(
+                granted,
+                granted.display(),
+                self.filter.card_types.contains(&crate::types::CardType::Creature),
+            ),
+            _ => {
+                // A granted ability that is a whole keyword ("exploit",
+                // "ripple 4") reads as that keyword, unquoted.
+                if let Some(keyword) = ironsmith_core::semantic_audit::described_value(
+                    &GrantedAbilityKeyword(ability.clone()),
+                ) {
+                    return (keyword, ironsmith_core::sentence_punctuation::SentenceEnding::Open);
+                }
+                super::quote_granted_ability_reading_ending(
+                    ironsmith_core::semantic_audit::described_value(&(ability.clone(), self.filter.clone()))
+                        .unwrap_or_else(|| {
+                            ironsmith_core::semantic_audit::audited_value("GrantedAbility", ability, ability)
+                        }),
+                    terminal,
+                    super::ability_reading_ends_with_quotation(ability),
+                )
+            }
+        }
+    }
+
+    /// The subject and verb of the audit reading "<subject> has <granted>".
+    fn audit_subject_and_verb(&self) -> (String, &'static str) {
+        // A spell subject reads from its typed filter ("instant and
+        // sorcery spells you cast from your hand").
+        if let Some(spells) = super::spell_grant_subject_text(&self.filter) {
+            return (spells, "have");
+        }
+        // "Henry Wu and other Human creatures you control have exploit":
+        // the source+other union is one plural subject.
+        if let Some(subject) = source_and_other_grant_subject(&self.filter) {
+            return (subject, "have");
+        }
+        // The authored set quantifier ("All Cleric creatures") and a union
+        // subject read from the typed subject helper; a bare
+        // subtype-qualified set ("Cleric creatures") stays bare.
+        if self.set_quantifier_surface == Some(ironsmith_core::SetQuantifierSurface::All)
+            || (self.set_quantifier_surface.is_none()
+                && (self.filter.any_of.len() >= 2
+                    // "Goblins you control and Elementals you control": an
+                    // authored conjunctive member list is one plural set.
+                    || self.filter.has_conjunctive_set_surface()))
+        {
+            let (subject, _) =
+                grant_subject_with_set_quantifier(&self.filter, self.set_quantifier_surface);
+            let verb = if grant_subject_is_plural(&subject) { "have" } else { "has" };
+            return (subject, verb);
+        }
+        // "Each creature that's attacking one of your opponents has trample"
+        // (Oviya, Automech Artisan): an authored "each" keeps its
+        // distributive singular subject.
+        if self.set_quantifier_surface == Some(ironsmith_core::SetQuantifierSurface::Each)
+            // Cards in a hand or graveyard keep their plural keyword grant
+            // readings (scavenge, ninjutsu).
+            && self.filter.zone.is_none_or(|zone| zone == crate::zone::Zone::Battlefield)
+            && !self.filter.description().to_ascii_lowercase().starts_with("each ")
+        {
+            let (subject, _) =
+                grant_subject_with_set_quantifier(&self.filter, self.set_quantifier_surface);
+            return (subject, "has");
+        }
+        // "As long as you control exactly one creature, that creature has
+        // deathtouch" (Deadly Wanderings): the gate's single counted object
+        // is the recipient.
+        if let Some(subject) =
+            exact_one_condition_antecedent_subject(&self.filter, self.condition.as_ref())
+        {
+            return (subject, "has");
+        }
+        // A grant to every object of a kind names the kind in the plural
+        // ("Slivers you control have ...", "All lands have ..."), or each of
+        // its members where the kind is told apart by a state of its own
+        // ("Each creature you control with a +1/+1 counter on it has ...").
+        // The installed audit reader words either from the typed filter.
+        if !self.filter.source {
+            if let Some(subject) = ironsmith_core::semantic_audit::described_value(
+                &GrantRecipientSet(self.filter.clone()),
+            ) {
+                return (subject, "have");
+            }
+            if let Some(subject) = ironsmith_core::semantic_audit::described_value(
+                &GrantRecipientEach(self.filter.clone()),
+            ) {
+                return (subject, "has");
+            }
+        }
+        (self.filter.description(), "has")
+    }
+
+    /// The audit display as the typed parts of "<subject> has <granted>
+    /// [<condition>]". `None` for the audit readings that are not that
+    /// sentence (a combat permission, a per-controller count, an escape
+    /// entry) and for a grant of several abilities.
+    fn audit_clause_reading(&self) -> Option<StaticClauseReading> {
+        use ironsmith_core::sentence_punctuation::SentenceEnding;
+        if !self.additional_abilities.is_empty()
+            || (self.has_per_controller_count() && self.condition.is_some())
+            || (self.filter.source && matches!(self.condition, Some(crate::ConditionExpr::ThisSpellEscaped)))
+        {
+            return None;
+        }
+        let keyword = match &self.ability.kind {
+            AbilityKind::Static(granted) => {
+                if matches!(
+                    granted.id(),
+                    StaticAbilityId::CanAttackAsThoughNoDefender
+                        | StaticAbilityId::CanBlockAsThoughUntapped
+                ) {
+                    return None;
+                }
+                granted.is_keyword()
+            }
+            _ => false,
+        };
+        let (granted, ending) = self.audit_granted_fragment(&self.ability, false);
+        // The same ability closing the sentence: a quotation closes inside
+        // its marks.
+        let granted_closing = if ending == SentenceEnding::ClosedQuote {
+            Some(granted.clone())
+        } else {
+            Some(self.audit_granted_fragment(&self.ability, true))
+                .filter(|(_, ending)| *ending == SentenceEnding::ClosedQuote)
+                .map(|(text, _)| text)
+        };
+        // A granted rule sentence that is neither is not a "has" fragment.
+        if !keyword && granted_closing.is_none() {
+            return None;
+        }
+        let (subject, verb) = self.audit_subject_and_verb();
+        Some(StaticClauseReading {
+            subject,
+            singular: verb == "has",
+            predicate: StaticClausePredicate::Has { granted, keyword },
+            condition: self
+                .condition
+                .as_ref()
+                .map(|condition| StaticConditionReading::Trailing(describe_static_condition(condition))),
+            pronoun_after_lead: false,
+            granted_closing: if keyword { None } else { granted_closing },
+        })
+    }
+
+    /// The granted ability as this grant's sentence words it after its verb
+    /// ("flying", "\"{T}: Add {G}.\""), and whether it reads as a keyword.
+    pub fn display_granted_fragment(&self) -> (String, bool) {
         let mut ability_text = normalize_symbol_case(&self.display);
         if let AbilityKind::Activated(activated) = &self.ability.kind
             && activated.is_loyalty_ability
@@ -1537,7 +1745,6 @@ impl GrantObjectAbilityForFilter {
             ability_text = format!("{head}: {}", capitalize_first(tail));
         }
 
-        let filter_desc = self.filter.description();
         let keyword_label = object_ability_keyword_label(&self.ability)
             .or_else(|| explicit_granted_keyword_label(&ability_text));
         // "Legendary creature spells you cast have convoke." (We Ride at
@@ -1570,32 +1777,15 @@ impl GrantObjectAbilityForFilter {
             }
             _ => ability_text,
         };
-        if self.condition.is_none()
-            && self.filter.has_mana_source_spent_trailing_if_surface()
-            && let Some(source_filter) = &self.filter.mana_from_source_spent_to_cast
-        {
-            let mut affected_filter = self.filter.clone();
-            affected_filter.mana_from_source_spent_to_cast = None;
-            affected_filter.set_mana_source_spent_trailing_if_surface(false);
-            let (affected, singular) =
-                grant_subject_with_set_quantifier(&affected_filter, self.set_quantifier_surface);
-            let verb = if singular { "has" } else { "have" };
-            let mana_source = with_indefinite_article_unless_present(source_filter.description());
-            let mut rendered = format!(
-                "{affected} {verb} {rendered_ability} if mana from {mana_source} was spent to cast it"
-            );
-            if matches!(
-                &self.ability.kind,
-                AbilityKind::Static(ability)
-                    if ability.id() == StaticAbilityId::SplitSecond
-            ) && !rendered.to_ascii_lowercase().contains("as long as")
-            {
-                rendered.push_str(
-                    ". (As long as it's on the stack, players can't cast spells or activate abilities that aren't mana abilities.)",
-                );
-            }
-            return rendered;
-        }
+        let keyword = keyword_label.is_some()
+            || object_ability_is_static_keyword(&self.ability)
+            || granted_cost_keyword;
+        (rendered_ability, keyword)
+    }
+
+    /// The subject and verb of this grant's sentence, and whether the
+    /// granted ability reads as the restriction "can't be blocked".
+    fn display_subject_and_verb(&self) -> (String, &'static str, bool) {
         let source_and_others = source_and_other_grant_subject(&self.filter);
         let (mut subject, explicitly_singular_subject) = if let Some(subject) =
             source_and_others.clone()
@@ -1605,7 +1795,7 @@ impl GrantObjectAbilityForFilter {
             exact_one_condition_antecedent_subject(&self.filter, self.condition.as_ref())
         {
             (subject, true)
-        } else if filter_desc == "Sliver" {
+        } else if self.filter.description() == "Sliver" {
             ("All Slivers".to_string(), false)
         } else {
             grant_subject_with_set_quantifier(&self.filter, self.set_quantifier_surface)
@@ -1634,82 +1824,132 @@ impl GrantObjectAbilityForFilter {
         if renders_unblockable_restriction && self.filter.source && subject == "this source" {
             subject = "this creature".to_string();
         }
-        let mut text = if renders_unblockable_restriction {
+        (subject, verb, renders_unblockable_restriction)
+    }
+
+    /// Where this grant's condition reads around the sentence `text` it
+    /// gates.
+    fn display_condition(
+        &self,
+        condition: &crate::ConditionExpr,
+        subject: &str,
+        renders_unblockable_restriction: bool,
+        text: &str,
+    ) -> GrantConditionReading {
+        if self.filter.source
+            && !renders_unblockable_restriction
+            && matches!(condition, crate::ConditionExpr::ThisSpellEscaped)
+        {
+            return GrantConditionReading::EscapesWith;
+        }
+        if self.filter.controller.is_none()
+            && grant_subject_is_plural(subject)
+            && let crate::ConditionExpr::CountComparison {
+                count: AnthemCountExpression::MatchingFilter(counted_filter),
+                display: Some(display),
+                ..
+            } = condition
+            && counted_filter.controller == Some(PlayerFilter::IteratedPlayer)
+            && display.starts_with("that player ")
+            && text.strip_prefix(subject).is_some()
+        {
+            return GrantConditionReading::EachPlayerControls(display.clone());
+        }
+        if (subject.starts_with("equipped ") || subject.starts_with("enchanted "))
+            && let Some(condition_text) =
+                describe_attached_subject_static_condition(condition, subject)
+        {
+            return GrantConditionReading::AttachedLead(condition_text);
+        }
+        if renders_unblockable_restriction
+            && self.filter.source
+            && (matches!(
+                condition,
+                crate::ConditionExpr::SourceIsEquipped
+                    | crate::ConditionExpr::SourceIsEnchanted
+                    | crate::ConditionExpr::SourceIsMonstrous
+                    | crate::ConditionExpr::SourceIsAttacking
+                    | crate::ConditionExpr::SourceIsUntapped
+            ) || source_is_attacking_alone_condition(condition))
+        {
+            return GrantConditionReading::Trailing(describe_same_source_static_condition(condition));
+        }
+        let condition_text = describe_static_condition(condition);
+        if static_condition_is_during_your_turn(condition) {
+            // "The first spell you cast during each of your turns has
+            // assist" (Yume): a first-spell-each-turn subject gated to
+            // your turn names its turns directly.
+            if self.filter.first_spell_cast_each_turn && text.split_once(" each turn ").is_some() {
+                return GrantConditionReading::FirstSpellDuringYourTurns;
+            }
+            return GrantConditionReading::DuringYourTurn;
+        }
+        if let Some(rest) = condition_text.strip_prefix("as long as ") {
+            return GrantConditionReading::Lead(format!("as long as {rest}"));
+        }
+        GrantConditionReading::Trailing(condition_text)
+    }
+
+    /// This grant as the typed parts of "<subject> has <granted>
+    /// [<condition>]", exactly as [`StaticAbilityKind::display`] words them
+    /// on the path that is rendering (ordinary text or the semantic audit).
+    /// `None` for the readings that are not that sentence.
+    pub fn clause_reading(&self) -> Option<StaticClauseReading> {
+        if ironsmith_core::semantic_audit::semantic_audit_active() {
+            return self.audit_clause_reading();
+        }
+        if !self.additional_abilities.is_empty()
+            || (self.derived_ability_display && self.granted_static_ability().is_some())
+            || (self.condition.is_none() && self.filter.has_mana_source_spent_trailing_if_surface())
+        {
+            return None;
+        }
+        let (granted, keyword) = self.display_granted_fragment();
+        let (subject, verb, renders_unblockable_restriction) = self.display_subject_and_verb();
+        let text = if renders_unblockable_restriction {
             format!("{subject} can't be blocked")
         } else {
-            format!("{subject} {verb} {rendered_ability}")
+            format!("{subject} {verb} {granted}")
         };
-        if let Some(condition) = &self.condition {
-            // "This creature escapes with "<ability>"" (Skyway Robber): a
-            // self grant gated on the permanent having escaped.
-            if self.filter.source
-                && !renders_unblockable_restriction
-                && matches!(condition, crate::ConditionExpr::ThisSpellEscaped)
-            {
-                let escaped_subject = if subject == "this source" {
-                    "this creature".to_string()
-                } else {
-                    subject.clone()
-                };
-                return format!("{escaped_subject} escapes with {rendered_ability}");
-            }
-            if self.filter.controller.is_none()
-                && grant_subject_is_plural(&subject)
-                && let crate::ConditionExpr::CountComparison {
-                    count: AnthemCountExpression::MatchingFilter(counted_filter),
-                    display: Some(display),
-                    ..
-                } = condition
-                && counted_filter.controller == Some(PlayerFilter::IteratedPlayer)
-                && display.starts_with("that player ")
-                && let Some(predicate) = text.strip_prefix(&subject)
-            {
-                return format!("{subject} each player controls{predicate} as long as {display}");
-            }
-            if (subject.starts_with("equipped ") || subject.starts_with("enchanted "))
-                && let Some(condition_text) =
-                    describe_attached_subject_static_condition(condition, &subject)
-            {
-                let predicate = if renders_unblockable_restriction {
-                    "it can't be blocked".to_string()
-                } else {
-                    format!("it has {rendered_ability}")
-                };
-                return format!("{condition_text}, {predicate}");
-            }
-            if renders_unblockable_restriction
-                && self.filter.source
-                && (matches!(
-                    condition,
-                    crate::ConditionExpr::SourceIsEquipped
-                        | crate::ConditionExpr::SourceIsEnchanted
-                        | crate::ConditionExpr::SourceIsMonstrous
-                        | crate::ConditionExpr::SourceIsAttacking
-                        | crate::ConditionExpr::SourceIsUntapped
-                ) || source_is_attacking_alone_condition(condition))
-            {
-                text.push(' ');
-                text.push_str(&describe_same_source_static_condition(condition));
-                return text;
-            }
-            let condition_text = describe_static_condition(condition);
-            if static_condition_is_during_your_turn(condition) {
-                // "The first spell you cast during each of your turns has
-                // assist" (Yume): a first-spell-each-turn subject gated to
-                // your turn names its turns directly.
-                if self.filter.first_spell_cast_each_turn
-                    && let Some((head, tail)) = text.split_once(" each turn ")
-                {
-                    return format!("{head} during each of your turns {tail}");
-                }
-                return format!("During your turn, {text}");
-            }
-            if let Some(rest) = condition_text.strip_prefix("as long as ") {
-                return format!("as long as {rest}, {text}");
-            }
-            text.push(' ');
-            text.push_str(&condition_text);
-        }
-        text
+        let mut pronoun_after_lead = false;
+        let condition = match &self.condition {
+            None => None,
+            Some(condition) => Some(
+                match self.display_condition(condition, &subject, renders_unblockable_restriction, &text) {
+                    GrantConditionReading::EscapesWith
+                    | GrantConditionReading::EachPlayerControls(_)
+                    | GrantConditionReading::FirstSpellDuringYourTurns => return None,
+                    GrantConditionReading::AttachedLead(lead) => {
+                        pronoun_after_lead = true;
+                        StaticConditionReading::Leading(lead)
+                    }
+                    GrantConditionReading::DuringYourTurn => StaticConditionReading::DuringYourTurn,
+                    GrantConditionReading::Lead(lead) => StaticConditionReading::Leading(lead),
+                    GrantConditionReading::Trailing(text) => StaticConditionReading::Trailing(text),
+                },
+            ),
+        };
+        Some(StaticClauseReading {
+            subject,
+            singular: verb == "has",
+            predicate: if renders_unblockable_restriction {
+                StaticClausePredicate::CantBeBlocked
+            } else {
+                StaticClausePredicate::Has { granted, keyword }
+            },
+            condition,
+            pronoun_after_lead,
+            granted_closing: None,
+        })
     }
+}
+
+enum GrantConditionReading {
+    EscapesWith,
+    EachPlayerControls(String),
+    AttachedLead(String),
+    FirstSpellDuringYourTurns,
+    DuringYourTurn,
+    Lead(String),
+    Trailing(String),
 }

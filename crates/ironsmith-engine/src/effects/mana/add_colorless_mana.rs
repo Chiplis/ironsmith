@@ -1,5 +1,6 @@
 //! Add colorless mana effect implementation.
 
+use crate::effects::ManaProductionCapability as _;
 use crate::effect::Value;
 use crate::effects::EffectExecutor;
 use crate::effects::{ExecutionContext, ExecutionError};
@@ -43,7 +44,11 @@ impl AddColorlessManaEffect {
     }
 }
 
-impl EffectExecutor for AddColorlessManaEffect {
+crate::effect_defaults!(AddColorlessManaEffect => AddColorlessManaEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, EffectForecast
+);
+
+impl crate::effects::ManaProductionCapability for AddColorlessManaEffect {
     fn mana_production(&self) -> Option<crate::mana_payment::program::ManaProduction<'_>> {
         use crate::mana_payment::program::ManaProduction;
         Some(ManaProduction::Repeated {
@@ -57,6 +62,17 @@ impl EffectExecutor for AddColorlessManaEffect {
         true
     }
 
+    fn producible_mana_symbols(
+        &self,
+        _game: &GameState,
+        _source: crate::ids::ObjectId,
+        _controller: crate::ids::PlayerId,
+    ) -> Option<Vec<ManaSymbol>> {
+        Some(vec![ManaSymbol::Colorless])
+    }
+}
+
+impl EffectExecutor for AddColorlessManaEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -66,15 +82,6 @@ impl EffectExecutor for AddColorlessManaEffect {
         use super::production_resolution::{execute_production, ManaOutputProjection, ManaChoiceMenu};
         execute_production(self.mana_production().expect("mana production descriptor"),
             game, ctx, ManaOutputProjection::Symbols, ManaChoiceMenu::AvailableColors)
-    }
-
-    fn producible_mana_symbols(
-        &self,
-        _game: &GameState,
-        _source: crate::ids::ObjectId,
-        _controller: crate::ids::PlayerId,
-    ) -> Option<Vec<ManaSymbol>> {
-        Some(vec![ManaSymbol::Colorless])
     }
 }
 

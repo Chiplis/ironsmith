@@ -1513,6 +1513,10 @@ mod tests {
     #[derive(Debug, Clone)]
     #[allow(dead_code)]
     struct UnknownNative(&'static str);
+    crate::effect_defaults!(UnknownNative => Native;
+        EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+    );
+
     impl EffectExecutor for UnknownNative {
         fn execute(&self, _: &mut crate::game_state::GameState, _: &mut ExecutionContext)
             -> Result<crate::effect::EffectOutcome, ExecutionError>

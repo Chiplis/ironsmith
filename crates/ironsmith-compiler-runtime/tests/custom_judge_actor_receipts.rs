@@ -102,7 +102,7 @@ fn actual(name:&str)->[CardDefinition;2]{
   for event in result.events{if event.downcast::<ironsmith::events::NamedActionEvent>().is_some(){game.queue_trigger_event(event.provenance(),event);}}
   let mut pending=ironsmith::triggers::TriggerQueue::new();ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game,&mut pending,&mut SelectFirstDecisionMaker).unwrap();
   assert_eq!(pending.entries.len(),1,"only the actual honor/condemn actor's observer fires");
-  ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut pending,&mut SelectFirstDecisionMaker).unwrap();ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();
+  ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut pending,&mut SelectFirstDecisionMaker).unwrap();ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();
   if option==0{assert_eq!(game.battlefield.iter().filter(|id|game.controller_of_id(**id)==Some(B)&&game.object(**id).unwrap().subtypes.contains(&ironsmith::Subtype::Soldier)).count(),2);}
   else{assert_eq!(game.player(A).unwrap().life,17);assert_eq!(game.player(B).unwrap().life,24,"condemned recipient LKI, not operation source power/toughness");}
  }}}

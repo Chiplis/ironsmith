@@ -134,7 +134,7 @@ fn rob() -> Board {
     };
     apply(&mut game, &mut queue, action, &mut dm);
     assert_eq!(game.stack.len(), 1);
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     Board {
         game,
         queue,
@@ -186,7 +186,7 @@ fn you_may_cast_an_exiled_spell_with_mana_of_any_type() {
     apply(&mut board.game, &mut board.queue, action, &mut dm);
     assert_eq!(board.game.stack.len(), 1, "Opt is on the stack");
     assert_eq!(board.game.player(alice).unwrap().mana_pool.total(), 0);
-    ironsmith::game_loop::resolve_stack_entry_with(&mut board.game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut board.game, &mut dm).unwrap().expect_complete();
     assert_eq!(
         board.game.player(alice).unwrap().hand.len(),
         1,

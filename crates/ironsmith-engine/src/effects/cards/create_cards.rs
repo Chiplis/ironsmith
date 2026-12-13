@@ -53,18 +53,28 @@ impl CardCreationDefinitionGraphExt for CreateCardsEffect {
     }
 }
 
-impl EffectExecutor for CreateCardsEffect {
+crate::effect_defaults!(CreateCardsEffect => CreateCardsEffect;
+    CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for CreateCardsEffect {
+    fn visit_card_definitions(&self, visitor: &mut dyn FnMut(&CardDefinition)) {
+        for definition in &self.definitions {
+            visitor(definition);
+        }
+    }
+}
+
+impl crate::effects::TargetingCapability for CreateCardsEffect {
     fn get_target_spec(&self) -> Option<&crate::target::ChooseSpec> {
         match &self.selection {
             CardCreationSelection::Duplicate(target) => Some(target),
             _ => None,
         }
     }
-    fn visit_card_definitions(&self, visitor: &mut dyn FnMut(&CardDefinition)) {
-        for definition in &self.definitions {
-            visitor(definition);
-        }
-    }
+}
+
+impl EffectExecutor for CreateCardsEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,

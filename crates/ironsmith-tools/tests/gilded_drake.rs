@@ -115,7 +115,7 @@ fn cast_drake(target_ogre: bool) -> Board {
         );
     }
     assert_eq!(game.stack.len(), 1, "{progress:?}");
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
     assert_eq!(game.stack.len(), 1, "the enter trigger");
     Board {

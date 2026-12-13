@@ -341,7 +341,7 @@ fn cohort_each_player_sacrifices_their_own_nontoken_creature_or_loses_life() {
             selected: selected.clone(),
             players: players.clone(),
         };
-        crate::game_loop::resolve_stack_entry_with(&mut game, &mut payments).unwrap();
+        crate::game_loop::resolve_stack_entry_with(&mut game, &mut payments).unwrap().expect_complete();
         for index in 0..3 {
             let available = index != 1 || !bob_has_no_candidate;
             let paid = accept[index] && available;

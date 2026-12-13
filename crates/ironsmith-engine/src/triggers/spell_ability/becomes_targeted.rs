@@ -19,6 +19,10 @@ impl TriggerMatcher for BecomesTargetedTrigger {
         e.target_object() == Some(ctx.source_id)
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         format!("Whenever {this_perm} becomes the target of a spell or ability", this_perm = ironsmith_core::filter_model::this_perm()).to_string()
     }

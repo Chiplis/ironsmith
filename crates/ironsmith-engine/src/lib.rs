@@ -143,7 +143,7 @@ pub mod engine {
     /// High-signal engine types and functions for external consumers.
     pub mod prelude {
         pub use crate::{
-            CardCatalog, CardDefinition, CardRegistry, CombatState, EffectContext, GameSession,
+            CardCatalog, CardDefinition, CardRegistry, CombatState, EffectContext, ExecutionProgress, PendingDecision, GameSession,
             GameState, ManaSymbol, PlayerId, TriggerQueue, Zone, execute_turn_with,
         };
     }
@@ -250,7 +250,7 @@ pub use effects::{
     validate_target,
 };
 pub use game_loop::{
-    CombatDamageEvent, GameLoopError, PriorityLoopState, PriorityResponse, advance_priority,
+    CombatDamageEvent, ExecutionProgress, PendingDecision, GameLoopError, PriorityLoopState, PriorityResponse, advance_priority,
     apply_attacker_declarations, apply_blocker_declarations, apply_priority_response,
     check_and_apply_sbas, compute_legal_targets, execute_combat_damage_step,
     execute_combat_damage_step_with_dm, execute_turn_with,

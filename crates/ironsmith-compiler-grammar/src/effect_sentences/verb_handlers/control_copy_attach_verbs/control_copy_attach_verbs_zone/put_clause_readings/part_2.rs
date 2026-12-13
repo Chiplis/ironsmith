@@ -457,10 +457,6 @@ pub(super) fn read_into_destination(
             } else {
                 None
             };
-            // "the top card of the pile you exiled" (Parallel Thoughts): the
-            // pile is a face-down exiled set linked to this source whose order
-            // was randomized and is known to no one, so its top card is a
-            // uniformly random member of the cards exiled with this source.
             if zone == Zone::Hand
                 && matches!(
                     crate::lexer::token_word_refs(shape.target_tokens).as_slice(),
@@ -469,13 +465,12 @@ pub(super) fn read_into_destination(
                 )
             {
                 crate::word_claims::claim_tokens(shape.target_tokens);
-                let target = TargetAst::WithCount(
-                    Box::new(TargetAst::Tagged(
-                        crate::tag::CompilerReferenceTag::SourceExiled.bind(),
-                        span_from_tokens(shape.target_tokens),
-                    )),
-                    crate::effect::ChoiceCount::exactly(1).at_random(),
-                );
+                let pile = if crate::lexer::token_word_refs(shape.target_tokens).contains(&"you") {
+                    crate::tag::CompilerReferenceTag::YourExiledPileTop
+                } else {
+                    crate::tag::CompilerReferenceTag::ExiledPileTop
+                };
+                let target = TargetAst::Tagged(pile.bind(), span_from_tokens(shape.target_tokens));
                 return Ok(Some(
                     EffectAst::subject_verb_move_to_zone(
                         target,

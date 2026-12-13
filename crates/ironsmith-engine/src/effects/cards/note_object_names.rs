@@ -12,10 +12,17 @@ fn current_or_lki(game:&GameState,snapshot:&ObjectSnapshot)->Result<ObjectSnapsh
     }
     Ok(game.source_last_known_snapshot(snapshot.object_id).filter(|last|last.zone==snapshot.zone).unwrap_or(snapshot).clone())
 }
-impl EffectExecutor for NoteObjectNamesEffect {
+crate::effect_defaults!(NoteObjectNamesEffect => NoteObjectNamesEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for NoteObjectNamesEffect {
     fn get_target_spec(&self)->Option<&ChooseSpec>{self.object.is_target().then_some(&self.object)}
     fn decision_related_object_specs(&self)->Vec<ChooseSpec>{vec![self.object.clone(),self.for_object.clone()]}
     fn scalar_target_resolution_specs(&self)->Vec<ChooseSpec>{vec![self.object.clone()]}
+}
+
+impl EffectExecutor for NoteObjectNamesEffect {
     fn execute(&self,game:&mut GameState,ctx:&mut ExecutionContext)->Result<EffectOutcome,ExecutionError>{
         let owners:Vec<ObjectId>=match self.for_object.base(){
             ChooseSpec::Source=>vec![ctx.source],

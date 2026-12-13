@@ -121,6 +121,10 @@ impl TriggerMatcher for ThisDealsDamageTrigger {
         Some(vec![EventKind::Damage])
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         let amount = self.amount.as_ref().map(describe_comparison);
         let this_perm = ironsmith_core::filter_model::trigger_source_subject();

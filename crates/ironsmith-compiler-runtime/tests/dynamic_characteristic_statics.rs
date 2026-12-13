@@ -133,7 +133,7 @@ fn resolve_all(game: &mut GameState, choices: &mut Choices) {
     for _ in 0..32 {
         queue(game, choices);
         if game.stack_is_empty() { return; }
-        resolve_stack_entry_with(game, choices).unwrap();
+        resolve_stack_entry_with(game, choices).unwrap().expect_complete();
     }
     panic!("bounded full-body scenario did not settle");
 }
@@ -364,7 +364,7 @@ fn roiling_paid_suspend_enforces_positive_x_and_last_counter_preserves_both_trig
         generate_and_queue_step_triggers(&mut game, &mut triggers);
         put_triggers_on_stack_with_dm(&mut game, &mut triggers, &mut choices).unwrap();
         assert_eq!(game.stack.len(), 1);
-        resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+        resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
         queue(&mut game, &mut choices);
         assert_eq!(game.stack.len(), 2, "the last removal causes both suspend-cast and the authored body");
         resolve_all(&mut game, &mut choices);

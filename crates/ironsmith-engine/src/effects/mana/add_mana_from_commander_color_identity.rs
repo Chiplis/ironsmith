@@ -1,11 +1,16 @@
 //! Add mana from commander color identity effect implementation.
 
+use crate::effects::ManaProductionCapability as _;
 use crate::color::Color;
 use crate::effects::EffectExecutor;
 use crate::effects::{ExecutionContext, ExecutionError};
 use crate::game_state::GameState;
 use crate::mana::ManaSymbol;
 pub use ironsmith_core::AddManaFromCommanderColorIdentityEffect;
+
+crate::effect_defaults!(AddManaFromCommanderColorIdentityEffect => AddManaFromCommanderColorIdentityEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, EffectForecast
+);
 
 /// Effect that adds mana of any color in the player's commander's color identity.
 ///
@@ -23,7 +28,7 @@ pub use ironsmith_core::AddManaFromCommanderColorIdentityEffect;
 /// // Arcane Signet: Tap to add one mana of any color in your commander's identity
 /// let effect = AddManaFromCommanderColorIdentityEffect::you(1);
 /// ```
-impl EffectExecutor for AddManaFromCommanderColorIdentityEffect {
+impl crate::effects::ManaProductionCapability for AddManaFromCommanderColorIdentityEffect {
     fn mana_production(&self) -> Option<crate::mana_payment::program::ManaProduction<'_>> {
         use crate::mana_payment::program::ManaProduction;
         Some(ManaProduction::CommanderIdentity {
@@ -34,17 +39,6 @@ impl EffectExecutor for AddManaFromCommanderColorIdentityEffect {
 
     fn directly_produces_mana(&self) -> bool {
         true
-    }
-
-    #[crate::effects::project_effect_outcome]
-    fn execute_with_outputs(
-        &self,
-        game: &mut GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<crate::effects::CompletedEffectOutputs, ExecutionError> {
-        use super::production_resolution::{execute_production, ManaOutputProjection, ManaChoiceMenu};
-        execute_production(self.mana_production().expect("mana production descriptor"),
-            game, ctx, ManaOutputProjection::AuthoredCount, ManaChoiceMenu::AvailableColors)
     }
 
     fn producible_mana_symbols(
@@ -75,5 +69,18 @@ impl EffectExecutor for AddManaFromCommanderColorIdentityEffect {
             symbols.push(ManaSymbol::Green);
         }
         Some(symbols)
+    }
+}
+
+impl EffectExecutor for AddManaFromCommanderColorIdentityEffect {
+    #[crate::effects::project_effect_outcome]
+    fn execute_with_outputs(
+        &self,
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<crate::effects::CompletedEffectOutputs, ExecutionError> {
+        use super::production_resolution::{execute_production, ManaOutputProjection, ManaChoiceMenu};
+        execute_production(self.mana_production().expect("mana production descriptor"),
+            game, ctx, ManaOutputProjection::AuthoredCount, ManaChoiceMenu::AvailableColors)
     }
 }

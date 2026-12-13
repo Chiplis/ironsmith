@@ -31,7 +31,7 @@ fn stack_triggers(game:&mut GameState)->usize{
  let mut q=ironsmith::triggers::TriggerQueue::new();let mut dm=SelectFirstDecisionMaker;
  ironsmith::game_loop::drain_pending_trigger_events_with_dm(game,&mut q,&mut dm).unwrap();let n=q.entries.len();ironsmith::game_loop::put_triggers_on_stack_with_dm(game,&mut q,&mut dm).unwrap();n
 }
-fn resolve_all(game:&mut GameState){while !game.stack.is_empty(){ironsmith::game_loop::resolve_stack_entry_with(game,&mut SelectFirstDecisionMaker).unwrap();}}
+fn resolve_all(game:&mut GameState){while !game.stack.is_empty(){ironsmith::game_loop::resolve_stack_entry_with(game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();}}
 fn banners(game:&GameState,owner:PlayerId)->Vec<ObjectId>{game.battlefield.iter().copied().filter(|id|game.object(*id).is_some_and(|o|o.name.as_str()=="Solidarity"&&game.controller_of(o)==owner)).collect()}
 #[test]
 fn solidarity_counts_distinct_attacking_types_and_shares_first_resolution_across_sources(){
@@ -114,7 +114,7 @@ fn edgeland_postcreation_reflexive_modes_charge_only_the_selected_cost() {
         game.push_to_stack(ironsmith::StackEntry::new(source,A));
         game.player_mut(A).unwrap().mana_pool.add(ironsmith::ManaSymbol::Green,1);
         let mut dm=Mode(choose);
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
         let solidarity=game.battlefield.iter().copied().find(|id|game.object(*id).is_some_and(|object|object.name=="Solidarity")).unwrap();
         assert!(game.current_has_card_type(solidarity,ironsmith::CardType::Enchantment));
         assert!(!game.current_has_card_type(solidarity,ironsmith::CardType::Artifact));
@@ -123,7 +123,7 @@ fn edgeland_postcreation_reflexive_modes_charge_only_the_selected_cost() {
         ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game,&mut queue,&mut dm).unwrap();
         ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut dm).unwrap();
         assert_eq!(game.stack.len(),1,"postcreation choice is its own reflexive stack entry");
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
         assert_eq!(game.player(A).unwrap().mana_pool.total(),u32::from(!choose));
         let soldiers=game.battlefield.iter().copied().filter(|id|game.object(*id).is_some_and(|object|object.has_subtype(ironsmith::Subtype::Soldier))).collect::<Vec<_>>();
         assert_eq!(soldiers.len(),usize::from(choose));
@@ -152,13 +152,13 @@ fn edgeland_red_mode_declares_its_target_before_resolving_the_mode_payment() {
         let source=game.create_object_from_definition(&definition,A,Zone::Stack);game.push_to_stack(ironsmith::StackEntry::new(source,A));
         game.player_mut(A).unwrap().mana_pool.add(ironsmith::ManaSymbol::Red,1);
         let mut dm=RedMode{targets:0,payments:0};
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
         let mut queue=ironsmith::triggers::TriggerQueue::new();
         ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game,&mut queue,&mut dm).unwrap();
         ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut dm).unwrap();
         assert_eq!(game.stack.len(),1);assert_eq!(game.stack[0].targets,vec![ironsmith::Target::Player(B)]);
         assert_eq!(game.player(A).unwrap().mana_pool.red,1);assert_eq!(dm.payments,0);
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
         assert_eq!(game.player(B).unwrap().life,18);assert_eq!(game.player(A).unwrap().mana_pool.red,0);
         assert_eq!(dm.targets,1);assert_eq!(dm.payments,1);
     }

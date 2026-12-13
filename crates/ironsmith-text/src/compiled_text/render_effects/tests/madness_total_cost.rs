@@ -78,7 +78,7 @@ fn madness_total_cost_discard_pays_all_components_or_none() {
             .expect("madness trigger must go on the stack");
         assert_eq!(game.stack.len(), 1, "exactly one linked madness trigger must be created");
         crate::game_loop::resolve_stack_entry_with(&mut game, &mut decision)
-            .expect("madness trigger must resolve");
+            .expect("madness trigger must resolve").expect_complete();
         let succeeds = accept && life >= 8 && mana >= 3;
         assert_eq!(
             game.player(alice).unwrap().life,

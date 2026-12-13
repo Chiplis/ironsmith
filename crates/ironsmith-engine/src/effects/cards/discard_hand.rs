@@ -51,6 +51,10 @@ impl crate::effects::SimultaneousEffectProposal for DiscardHandProposal {
     }
 }
 
+crate::effect_defaults!(DiscardHandEffect => DiscardHandEffect;
+    EffectStructure, TargetingCapability, ManaProductionCapability
+);
+
 /// Effect that causes a player to discard their entire hand.
 ///
 /// # Fields
@@ -66,10 +70,22 @@ impl crate::effects::SimultaneousEffectProposal for DiscardHandProposal {
 /// // Target player discards their hand
 /// let effect = DiscardHandEffect::new(PlayerFilter::Any);
 /// ```
-impl EffectExecutor for DiscardHandEffect {
-    fn result_action(&self) -> Option<crate::effect::PriorEffectAction> {
-        Some(crate::effect::PriorEffectAction::Discarded)
+impl crate::effects::CostCapability for DiscardHandEffect {
+    fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
+        Some(self)
     }
+
+    fn cost_description(&self) -> Option<String> {
+        self.cost_description_parts().map(|parts| parts.text())
+    }
+
+    fn cost_description_parts(&self) -> Option<crate::effects::CostDescriptionParts> {
+        use crate::effects::{CostDescriptionParts, CostVerb};
+        Some(CostDescriptionParts::new(CostVerb::Discard, format!("{} hand", ironsmith_core::filter_model::payer_possessive())))
+    }
+}
+
+impl crate::effects::PreparedActionCapability for DiscardHandEffect {
     fn supports_simultaneous_player_action(&self) -> bool {
         true
     }
@@ -119,11 +135,15 @@ impl EffectExecutor for DiscardHandEffect {
             revealed,
         }))
     }
+}
 
-    fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
-        Some(self)
+impl crate::effects::EffectForecast for DiscardHandEffect {
+    fn result_action(&self) -> Option<crate::effect::PriorEffectAction> {
+        Some(crate::effect::PriorEffectAction::Discarded)
     }
+}
 
+impl EffectExecutor for DiscardHandEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -150,10 +170,6 @@ impl EffectExecutor for DiscardHandEffect {
                 outcome
             },
         )
-    }
-
-    fn cost_description(&self) -> Option<String> {
-        Some(format!("Discard {} hand", ironsmith_core::filter_model::payer_possessive()))
     }
 }
 
@@ -282,6 +298,7 @@ impl CostExecutableEffect for DiscardHandEffect {
 
 #[cfg(test)]
 mod tests {
+    use crate::effects::PreparedActionCapability as _;
     use super::*;
     use crate::card::{Card, CardBuilder};
     use crate::ids::{CardId, ObjectId, PlayerId};
@@ -582,6 +599,10 @@ mod direct_cost_opening_transaction_tests {
     use std::sync::{Arc, atomic::{AtomicBool, Ordering}};
     #[derive(Clone, Debug)]
     struct LateError(Arc<AtomicBool>);
+    crate::effect_defaults!(LateError => Native;
+        EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+    );
+
     impl EffectExecutor for LateError {
         fn execute(&self, _: &mut GameState, _: &mut ExecutionContext) -> Result<EffectOutcome, ExecutionError> {
             if self.0.load(Ordering::SeqCst) { Err(ExecutionError::InternalError("late discard payment error".into())) }

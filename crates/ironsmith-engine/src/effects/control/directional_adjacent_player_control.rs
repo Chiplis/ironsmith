@@ -85,6 +85,10 @@ fn matching_adjacent_objects(
         .collect()
 }
 
+crate::effect_defaults!(DirectionalAdjacentPlayerControlEffect => DirectionalAdjacentPlayerControlEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for DirectionalAdjacentPlayerControlEffect {
     fn execute(
         &self,

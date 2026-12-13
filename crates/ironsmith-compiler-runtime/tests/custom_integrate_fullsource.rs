@@ -64,7 +64,7 @@ fn sacrificed_source_reads_its_last_known_relationship_collection(){
   let mut dm=play::Script::default();
   play::activate(&mut game,host,play::activated_at(&definition,0),&mut dm);
   assert!(!game.battlefield.contains(&host));
-  ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+  ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
   assert_eq!(game.player(A).unwrap().life,21);
  }
 }

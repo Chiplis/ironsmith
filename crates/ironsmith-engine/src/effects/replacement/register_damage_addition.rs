@@ -5,6 +5,16 @@ use crate::game_state::GameState;
 use crate::static_abilities::StaticAbilityKind;
 pub type RegisterDamageAdditionEffect = ironsmith_core::RegisterDamageAdditionEffect;
 
+crate::effect_defaults!(RegisterDamageAdditionEffect => RegisterDamageAdditionEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability
+);
+
+impl crate::effects::EffectForecast for RegisterDamageAdditionEffect {
+    fn primary_execution_category(&self) -> crate::effects::EffectExecutionCategory {
+        crate::effects::EffectExecutionCategory::ReplacementRegistration
+    }
+}
+
 impl EffectExecutor for RegisterDamageAdditionEffect {
     fn execute(
         &self,
@@ -33,9 +43,6 @@ impl EffectExecutor for RegisterDamageAdditionEffect {
             mode: self.mode,
         }
         .execute_child(game, ctx)
-    }
-    fn primary_execution_category(&self) -> crate::effects::EffectExecutionCategory {
-        crate::effects::EffectExecutionCategory::ReplacementRegistration
     }
 }
 

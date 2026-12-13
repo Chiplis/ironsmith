@@ -25,11 +25,17 @@ fn program(effect: &GrantTaggedSpellFreeCastUntilEndOfTurnEffect) -> GrantPlayTa
     grant
 }
 
-impl EffectExecutor for GrantTaggedSpellFreeCastUntilEndOfTurnEffect {
+crate::effect_defaults!(GrantTaggedSpellFreeCastUntilEndOfTurnEffect => GrantTaggedSpellFreeCastUntilEndOfTurnEffect;
+    TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for GrantTaggedSpellFreeCastUntilEndOfTurnEffect {
     fn canonical_program(&self) -> Option<Effect> {
         Some(Effect::new(program(self)))
     }
+}
 
+impl EffectExecutor for GrantTaggedSpellFreeCastUntilEndOfTurnEffect {
     fn execute(
         &self,
         game: &mut GameState,

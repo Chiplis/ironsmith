@@ -159,7 +159,7 @@ fn pay_sage(game: &mut GameState, definition: &CardDefinition, dm: &mut Choices)
     source
 }
 fn resolve_and_check(game: &mut GameState, dm: &mut Choices, player: PlayerId, old: ObjectId, draw_count: usize) {
-    resolve_stack_entry_with(game, dm).unwrap(); assert!(game.stack.is_empty());
+    resolve_stack_entry_with(game, dm).unwrap().expect_complete(); assert!(game.stack.is_empty());
     assert_eq!(game.object(old).unwrap().zone, Zone::Hand);
     assert_eq!(game.player(player).unwrap().hand.len(), 1 + draw_count.saturating_sub(1));
     assert_eq!(game.turn_store.turn_history.cards_drawn_by_player(player), draw_count as u32);
@@ -243,7 +243,7 @@ fn sage_pending_discard_rolls_back_resolution_but_preserves_paid_costs_and_retri
         let source = pay_sage(&mut game, &definition, &mut dm);
         let library_before = game.player(A).unwrap().library.to_vec();
         let graves_before = [game.player(A).unwrap().graveyard.clone(), game.player(B).unwrap().graveyard.clone()];
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_pending();
         assert!(dm.pending); assert_eq!(game.stack.len(), 1); assert!(game.is_tapped(source));
         assert_eq!(game.player(A).unwrap().hand, vec![old]); assert_eq!(game.player(A).unwrap().library, library_before);
         assert_eq!(game.turn_store.turn_history.cards_drawn_by_player(A), 0);
@@ -265,7 +265,7 @@ fn cast_aura(game: &mut GameState, definition: &CardDefinition, host: ObjectId) 
     announce(game, action, &mut dm);
     assert_eq!(game.player(A).unwrap().mana_pool.total(), 0);
     assert_eq!(game.stack.last().unwrap().targets, vec![Target::Object(host)]);
-    resolve_stack_entry_with(game, &mut dm).unwrap();
+    resolve_stack_entry_with(game, &mut dm).unwrap().expect_complete();
     let aura = game.find_object_by_stable_id(stable).unwrap();
     assert_eq!(game.object(aura).unwrap().attached_to, Some(AttachmentTarget::Object(host))); aura
 }
@@ -307,7 +307,7 @@ fn bones_pending_choice_and_empty_library_keep_the_draw_receipt_after_aura_depar
         let mut dm = Choices { expected: expected_draws(&game, A, count), before_draw_ids: game.player(A).unwrap().library.to_vec(), pause: count > 0, ..Default::default() };
         game.take_pending_trigger_events(); destroy_and_stack(&mut game, aura, &[host]);
         if count > 0 {
-            resolve_stack_entry_with(&mut game, &mut dm).unwrap(); assert!(dm.pending);
+            resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_pending(); assert!(dm.pending);
             assert_eq!(game.stack.len(), 1); assert_eq!(game.player(A).unwrap().hand, vec![old]);
             assert_eq!(game.player(A).unwrap().library.len(), count);
             assert_eq!(game.turn_store.turn_history.cards_drawn_by_player(A), 0);
@@ -362,7 +362,7 @@ fn bones_paid_aura_spell_fizzles_when_its_only_creature_target_leaves() {
         let mut dm = Choices { target: Some(Target::Object(host)), ..Default::default() };
         announce(&mut game, action, &mut dm); assert_eq!(game.player(A).unwrap().mana_pool.total(), 0);
         game.move_object_by_effect(host, Zone::Exile).unwrap();
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert!(game.stack.is_empty());
         let current = game.find_object_by_stable_id(stable).unwrap();
         assert_eq!(game.object(current).unwrap().zone, Zone::Graveyard);

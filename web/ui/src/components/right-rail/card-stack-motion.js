@@ -9,6 +9,7 @@ import {
   burst,
   chargePulse,
   launchComet,
+  lightFlash,
   prefersReducedMotion,
   shockwave,
   sigil,
@@ -16,6 +17,7 @@ import {
 } from "@/lib/motion/stack-fx";
 import { beginStackArrival } from "@/lib/stack-arrival-activity";
 import { castOrigin } from "@/lib/stack-cast-origins";
+import { reserveImpact } from "@/lib/motion/card-impact";
 import { getZoneAnchorRect } from "@/lib/zone-anchors";
 import { getPlayerTargetRect } from "@/hooks/useCardPositions";
 import { samePlayerId } from "@/lib/player-display";
@@ -74,7 +76,7 @@ function stackTransitions(state, entry, direction) {
   const stableId = entry?.stable_id;
   // Abilities share their source identity but do not move that card between zones.
   if (stableId == null || entry?.ability_kind) return null;
-  return (state?.zone_transitions || []).find((transition) => (
+  return (state?.zone_transitions || []).findLast((transition) => (
     String(transition?.stable_id) === String(stableId)
     && zoneName(direction === "in" ? transition.to_zone : transition.from_zone) === "stack"
   )) || null;
@@ -160,6 +162,7 @@ export function materialize(node, rgb, { subtle = false, onComplete = () => {} }
   const rect = node.getBoundingClientRect();
   node.dataset.arriving = "true";
   node.dataset.materialize = "true";
+  lightFlash({ at: rect, rgb, radius: rect.width * (subtle ? 0.48 : 0.9), duration: 480 });
   window.setTimeout(() => {
     delete node.dataset.arriving;
     delete node.dataset.materialize;
@@ -209,6 +212,7 @@ export function playArrival({ node, entry, state, inspectId, owner, rgb, pileNod
     };
   }
   const finishArrival = beginStackArrival();
+  const impact = entry.ability_kind ? undefined : reserveImpact(state, `stack:${entry.stable_id ?? entry.id}`);
   let watchdog = null;
   node.style.opacity = "0";
   (async () => {
@@ -220,6 +224,7 @@ export function playArrival({ node, entry, state, inspectId, owner, rgb, pileNod
       if (!cancelled && node.style.opacity === "0") node.style.opacity = "";
     }, ARRIVAL_WATCHDOG_MS);
     if (plan.copyOf) {
+      impact?.(520);
       const rect = node.getBoundingClientRect();
       burst({ at: plan.copyOf, rgb, kind: "sparks", count: 24 });
       node.style.opacity = "";
@@ -247,18 +252,21 @@ export function playArrival({ node, entry, state, inspectId, owner, rgb, pileNod
       shockwave({ at: plan.from, rgb, radius: 46, duration: 420 });
       burst({ at: plan.from, rgb, accentRgb: plan.accentRgb, kind: "impact", count: 22 });
     }
-    await launchComet({ from: plan.from, to: nodeCenterRect(node), rgb, accentRgb: plan.accentRgb, style: plan.style, durationScale: plan.durationScale });
+    await launchComet({ from: plan.from, to: nodeCenterRect(node), rgb, accentRgb: plan.accentRgb,
+      style: plan.style, durationScale: plan.durationScale, onLaunch: impact });
     if (cancelled) return;
     window.clearTimeout(watchdog);
     onMotion(materialize(node, rgb, { onComplete: finishArrival }));
   })().catch((error) => {
     // A failed flourish must never leave the card invisible.
     console.error("[card stack] arrival animation failed", error);
+    impact?.(0);
     if (!cancelled) node.style.opacity = "";
     finishArrival();
   });
   return () => {
     cancelled = true;
+    impact?.(null);
     window.clearTimeout(watchdog);
     finishArrival();
   };
@@ -295,14 +303,19 @@ export function playExit({ node, entry, state, inspectId, owner, rgb, onMotion }
     return;
   }
 
+  // A rotating seal distinguishes resolution from the countered shatter.
+  sigil({ rect, rgb, duration: 340 });
+  lightFlash({ at: rect, rgb, radius: rect.width * 0.8, delay: 100 });
   if (toZone === "battlefield") {
     // Collapse into a star that lands on the new permanent.
+    const impact = reserveImpact(state, `flight:${moved.id}`);
     const reveal = holdBattlefieldReveal(moved?.new_object_id);
     const target = () => objectRect(moved?.new_object_id) || zoneRect(state, moved?.controller ?? owner, "battlefield");
     window.setTimeout(async () => {
       try {
-        const point = await launchComet({ from: rect, to: target, rgb, style: "star", size: 1.15 });
+        const point = await launchComet({ from: rect, to: target, rgb, style: "star", size: 1.15, onLaunch: impact });
         if (!point) return;
+        lightFlash({ at: point, rgb, radius: 105, duration: 440 });
         shockwave({ at: point, rgb, radius: 70 });
         burst({ at: point, rgb, kind: "impact", count: 30 });
         // Let the explosion bloom before the permanent becomes visible.
@@ -310,6 +323,7 @@ export function playExit({ node, entry, state, inspectId, owner, rgb, onMotion }
       } catch (error) {
         console.error("[card stack] battlefield arrival animation failed", error);
       } finally {
+        impact(0);
         reveal();
       }
     }, 160);
@@ -324,6 +338,7 @@ export function playExit({ node, entry, state, inspectId, owner, rgb, onMotion }
 
   if (toZone === "graveyard" || toZone === "exile") {
     // Burns away: embers rise off the face, the last spark drifts to its pile.
+    reserveImpact(state, `flight:${moved.id}`)(100);
     const accent = ZONE_ACCENTS[toZone];
     burst({ rect, rgb, accentRgb: toZone === "exile" ? accent : "255, 170, 90", kind: "embers" });
     window.setTimeout(() => {

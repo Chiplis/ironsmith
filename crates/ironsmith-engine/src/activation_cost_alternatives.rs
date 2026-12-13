@@ -218,6 +218,16 @@ pub(crate) fn has_available_alternative(
     .is_empty()
 }
 
+crate::effect_defaults!(ironsmith_core::GrantActivationCostAlternativeEffect => GrantActivationCostAlternativeEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for ironsmith_core::GrantActivationCostAlternativeEffect {
+    fn get_target_spec(&self) -> Option<&crate::target::ChooseSpec> {
+        Some(&self.target)
+    }
+}
+
 impl EffectExecutor for ironsmith_core::GrantActivationCostAlternativeEffect {
     fn execute(
         &self,
@@ -256,8 +266,5 @@ impl EffectExecutor for ironsmith_core::GrantActivationCostAlternativeEffect {
             }
             Ok(crate::effect::EffectOutcome::with_objects(affected))
         })
-    }
-    fn get_target_spec(&self) -> Option<&crate::target::ChooseSpec> {
-        Some(&self.target)
     }
 }

@@ -54,7 +54,7 @@ fn announced_value_survives_costs_responses_and_checkpoint_clone() {
         // Costs already removed the source; a response adds another creature.
         for _ in 0..3 { game.create_object_from_definition(&other, play::A, ironsmith::Zone::Battlefield); }
         let mut restored = game.clone();
-        ironsmith::game_loop::resolve_stack_entry_with(&mut restored, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut restored, &mut dm).unwrap().expect_complete();
         assert_eq!(restored.player(play::A).unwrap().hand.len(), 2);
     }
 }

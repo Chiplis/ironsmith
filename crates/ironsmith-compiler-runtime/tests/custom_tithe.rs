@@ -121,7 +121,7 @@ fn optional_exact_three_cost_uses_only_distinct_untapped_controlled_artifacts_or
   let paid=accept && enough;assert_eq!(game.stack[0].optional_costs_paid.paid_custom_keyword("tithe"),paid);
   assert_eq!(game.is_tapped(first),paid);assert_eq!(game.is_tapped(second),paid);if let Some(third)=third{assert_eq!(game.is_tapped(third),paid);}
   assert!(game.is_tapped(excluded));assert!(!game.is_tapped(opponent));
-  resolve_stack_entry_with(&mut game,&mut dm).unwrap();assert_eq!(game.player(A).unwrap().life,if paid{23}else{21});
+  resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();assert_eq!(game.player(A).unwrap().life,if paid{23}else{21});
  }}}
 }
 #[test]

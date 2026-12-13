@@ -125,7 +125,7 @@ fn cheering_crowd_event_player_gets_the_counter_scaled_mana() {
     );
     let mut decisions = SelectFirstDecisionMaker;
     crate::game_loop::resolve_stack_entry_with(&mut game, &mut decisions)
-        .expect("Cheering Crowd trigger resolves");
+        .expect("Cheering Crowd trigger resolves").expect_complete();
 
     assert_eq!(
         game.counter_count(source, crate::object::CounterType::PlusOnePlusOne),

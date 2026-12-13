@@ -561,7 +561,7 @@ fn cr_709_5a_d_g_h_cast_room_half_enters_unlocked_triggers_and_lock_removes_one_
                 &mut game,
                 &mut Q09LockNamed(cast_name.to_string()),
             )
-            .unwrap();
+            .unwrap().expect_complete();
             let after = game.current_characteristics(room).unwrap();
             if game.is_room_fully_unlocked(room)
                 || game.room_has_no_unlocked_door(room)
@@ -1271,7 +1271,7 @@ fn cr_720_5_player_may_choose_an_omen_cards_alternative_name() {
                 ))],
             ));
             ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut Name("Skimming Strike"))
-                .unwrap();
+                .unwrap().expect_complete();
             let chosen = game.chosen_named_option(source);
             if chosen != Some("Skimming Strike") {
                 mismatches.push(format!(

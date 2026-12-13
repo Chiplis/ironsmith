@@ -43,11 +43,17 @@ fn learn_body(filter: Option<&ObjectFilter>) -> Effect {
     })
 }
 
-impl EffectExecutor for LearnEffect {
+crate::effect_defaults!(LearnEffect => LearnEffect;
+    TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for LearnEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
         visitor(&learn_body(self.outside_card_filter.as_ref()));
     }
+}
 
+impl EffectExecutor for LearnEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,

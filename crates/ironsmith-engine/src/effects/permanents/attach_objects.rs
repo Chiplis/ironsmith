@@ -280,7 +280,25 @@ pub(crate) fn aura_preview_can_enter_attached_to(
     }
 }
 
+crate::effect_defaults!(AttachObjectsEffect => AttachObjectsEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 /// Effect that attaches one or more objects to a destination object.
+impl crate::effects::TargetingCapability for AttachObjectsEffect {
+    fn supports_additional_target_role(&self, spec: &ChooseSpec) -> bool {
+        self.target == *spec || self.objects == *spec
+    }
+
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        self.target.is_target().then_some(&self.target)
+    }
+
+    fn target_description(&self) -> &'static str {
+        "object to attach to"
+    }
+}
+
 impl EffectExecutor for AttachObjectsEffect {
     fn execute(
         &self,
@@ -433,18 +451,6 @@ impl EffectExecutor for AttachObjectsEffect {
         }
 
         Ok(EffectOutcome::count(attached_count))
-    }
-
-    fn supports_additional_target_role(&self, spec: &ChooseSpec) -> bool {
-        self.target == *spec || self.objects == *spec
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        self.target.is_target().then_some(&self.target)
-    }
-
-    fn target_description(&self) -> &'static str {
-        "object to attach to"
     }
 }
 

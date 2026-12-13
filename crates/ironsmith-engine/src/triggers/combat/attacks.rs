@@ -8,6 +8,7 @@ use crate::filter::{ObjectFilterExt as _, PlayerFilterExt as _};
 use crate::ids::ObjectId;
 use crate::target::{ObjectFilter, PlayerFilter};
 use crate::triggers::TriggerEvent;
+use crate::triggers::{TriggerClauseReading, TriggerEventKind, TriggerNounPhrase};
 use crate::triggers::matcher_trait::{TriggerContext, TriggerMatcher};
 
 /// Trigger that fires when a matching creature attacks.
@@ -580,61 +581,17 @@ fn source_and_your_commander_attack_subject(filter: &ObjectFilter) -> Option<Str
     )
 }
 
-impl TriggerMatcher for AttacksTrigger {
-    fn matches(&self, event: &TriggerEvent, ctx: &TriggerContext) -> bool {
-        if event.kind() != EventKind::CreatureAttacked {
-            return false;
-        }
-        let Some(e) = event.downcast::<CreatureAttackedEvent>() else {
-            return false;
-        };
-        let Some(obj) = ctx.game.object(e.attacker) else {
-            return false;
-        };
-        let attack_target = crate::combat_state::AttackTarget::from(e.target);
-        if !self.matches_attacker_object_and_target(obj, &attack_target, ctx) {
-            return false;
-        }
-        if e.total_attackers < self.min_total_attackers {
-            return false;
-        }
-        let matching_attackers = self
-            .matching_attacker_count_this_combat(e, ctx)
-            .map(|count| count.max(0) as usize)
-            .unwrap_or(e.total_attackers);
-        if matching_attackers < self.min_total_attackers {
-            return false;
-        }
-        if let Some(max_total_attackers) = self.max_total_attackers
-            && matching_attackers > max_total_attackers
-        {
-            return false;
-        }
-        if let Some((metric, comparison)) = &self.aggregate_constraint {
-            let Some(total) = self.matching_attacker_aggregate_this_combat(*metric, e, ctx) else {
-                return false;
-            };
-            if !comparison.satisfies(total) {
-                return false;
-            }
-        }
-        if self.one_or_more {
-            return self.is_first_matching_attacker_this_combat(e, &attack_target, ctx);
-        }
-        true
-    }
-
-    fn subscribed_kinds(&self) -> Option<Vec<EventKind>> {
-        Some(vec![EventKind::CreatureAttacked])
-    }
-
-    fn display(&self) -> String {
+impl AttacksTrigger {
+    /// The single-attacker sentence "Whenever <subject> attacks
+    /// [<attacked>]" in typed parts; `Err` carries the group and
+    /// attacking-player sentences, which are worded whole.
+    fn display_parts(&self) -> Result<TriggerClauseReading, String> {
         if self.one_or_more
             && self.min_total_attackers == 1
             && self.max_total_attackers.is_none()
             && let Some(source_subject) = source_and_your_commander_attack_subject(&self.filter)
         {
-            return format!("Whenever you attack with {source_subject} and/or your commander");
+            return Err(format!("Whenever you attack with {source_subject} and/or your commander"));
         }
         let mut display_filter = self.filter.clone();
         let explicit_attack_with_group = display_filter.union_is_one_or_more();
@@ -692,7 +649,7 @@ impl TriggerMatcher for AttacksTrigger {
         } else {
             subject
         };
-        let target_tail = match (attacked_player.as_ref(), attacked_target_must_be_player) {
+        let attacked: Option<String> = match (attacked_player.as_ref(), attacked_target_must_be_player) {
             // "Whenever a creature attacks one of your opponents" (Calculating
             // Lich, Genestealer Locus): an unrestricted attacker names the
             // opponents relative to you; your own attackers and the source
@@ -705,44 +662,48 @@ impl TriggerMatcher for AttacksTrigger {
                     && !base_subject.contains(" you control")
                     && display_filter.controller != Some(PlayerFilter::You) =>
             {
-                " one of your opponents".to_string()
+                Some("one of your opponents".to_string())
             }
-            (Some(PlayerFilter::Opponent), true) => " an opponent".to_string(),
-            (Some(PlayerFilter::Any), true) => " a player".to_string(),
-            (None, true) if self.one_or_more => " one or more players".to_string(),
+            (Some(PlayerFilter::Opponent), true) => Some("an opponent".to_string()),
+            (Some(PlayerFilter::Any), true) => Some("a player".to_string()),
+            (None, true) if self.one_or_more => Some("one or more players".to_string()),
             (Some(PlayerFilter::Opponent), false) => {
                 if self.one_or_more {
-                    " one of your opponents or a planeswalker they control".to_string()
+                    Some("one of your opponents or a planeswalker they control".to_string())
                 } else {
-                    " one of your opponents or a planeswalker an opponent controls".to_string()
+                    Some("one of your opponents or a planeswalker an opponent controls".to_string())
                 }
             }
-            (Some(PlayerFilter::Any), false) => " a player or planeswalker".to_string(),
-            (Some(PlayerFilter::You), true) => " you".to_string(),
+            (Some(PlayerFilter::Any), false) => Some("a player or planeswalker".to_string()),
+            (Some(PlayerFilter::You), true) => Some("you".to_string()),
             (Some(PlayerFilter::TaggedPlayer(tag)), true) if tag.as_str() == "enchanted" => {
-                format!(" {}", ironsmith_core::filter_model::enchanted_player_name())
+                Some(ironsmith_core::filter_model::enchanted_player_name())
             }
             (Some(PlayerFilter::TaggedPlayer(tag)), true)
                 if tag.as_str() == crate::tag::INITIATIVE_HOLDER_TAG =>
             {
-                " the player who has the initiative".to_string()
+                Some("the player who has the initiative".to_string())
             }
             (Some(PlayerFilter::TaggedPlayer(tag)), false) if tag.as_str() == "enchanted" => {
-                format!(
-                    " {} or a planeswalker they control",
+                Some(format!(
+                    "{} or a planeswalker they control",
                     ironsmith_core::filter_model::enchanted_player_name()
-                )
+                ))
             }
             (Some(PlayerFilter::HasMoreLifeThanYou { base }), true) => {
-                format!(" {} who has more life than you", base.description())
+                Some(format!("{} who has more life than you", base.description()))
             }
             (Some(PlayerFilter::MostLifeTied), true) => {
-                " the player with the most life or tied for most life".to_string()
+                Some("the player with the most life or tied for most life".to_string())
             }
-            (None, false) if attacks_battle => " a battle".to_string(),
-            (None, false) if attacks_planeswalker => " a planeswalker".to_string(),
-            _ => String::new(),
+            (None, false) if attacks_battle => Some("a battle".to_string()),
+            (None, false) if attacks_planeswalker => Some("a planeswalker".to_string()),
+            _ => None,
         };
+        let target_tail = attacked
+            .as_ref()
+            .map(|attacked| format!(" {attacked}"))
+            .unwrap_or_default();
 
         if self.per_attacking_player
             && self.aggregate_constraint.is_none()
@@ -772,7 +733,7 @@ impl TriggerMatcher for AttacksTrigger {
             } else {
                 "one or more".to_string()
             };
-            return format!("Whenever {player_subject} {verb}{target_tail} with {count} {group}");
+            return Err(format!("Whenever {player_subject} {verb}{target_tail} with {count} {group}"));
         }
 
         if let Some((metric, comparison)) = &self.aggregate_constraint {
@@ -810,13 +771,13 @@ impl TriggerMatcher for AttacksTrigger {
                     .replace(" an opponent controls", ""),
             );
             if base_subject.ends_with(" you control") {
-                return format!(
+                return Err(format!(
                     "Whenever you attack{target_tail} with {group_subject} with total {metric} {comparison}"
-                );
+                ));
             }
-            return format!(
+            return Err(format!(
                 "Whenever {group_subject} with total {metric} {comparison} attack{target_tail}"
-            );
+            ));
         }
 
         // "Whenever one or more creatures that are enchanted by an Aura you
@@ -841,9 +802,9 @@ impl TriggerMatcher for AttacksTrigger {
             } else {
                 "a"
             };
-            return format!(
+            return Err(format!(
                 "Whenever one or more {host_subject} that are enchanted by {article} {attachment} attack"
-            );
+            ));
         }
 
         if self.one_or_more {
@@ -856,32 +817,32 @@ impl TriggerMatcher for AttacksTrigger {
                     let other_count = exact_total.saturating_sub(1) as u32;
                     let other_text = ironsmith_core::cardinal_word(other_count)
                         .unwrap_or_else(|| other_count.to_string());
-                    return format!(
+                    return Err(format!(
                         "Whenever this creature and exactly {other_text} other creatures attack{target_tail}"
-                    );
+                    ));
                 }
                 if target_tail.is_empty()
                     && explicit_attack_with_group
                     && subject.contains(" you control")
                 {
                     let controlled_subject = subject.replacen(" you control", "", 1);
-                    return format!(
+                    return Err(format!(
                         "Whenever you attack with exactly {exact_total_text} {}",
                         pluralize_attack_subject(&controlled_subject)
-                    );
+                    ));
                 }
-                return format!(
+                return Err(format!(
                     "Whenever exactly {exact_total_text} {subject} attack{target_tail}"
-                );
+                ));
             }
             if self.min_total_attackers > 1 {
                 if display_filter.source {
                     let other_count = self.min_total_attackers.saturating_sub(1) as u32;
                     let other_text = ironsmith_core::cardinal_word(other_count)
                         .unwrap_or_else(|| other_count.to_string());
-                    return format!(
+                    return Err(format!(
                         "Whenever this creature and at least {other_text} other creatures attack{target_tail}"
-                    );
+                    ));
                 }
                 let min_total = ironsmith_core::cardinal_word(self.min_total_attackers as u32)
                     .unwrap_or_else(|| self.min_total_attackers.to_string());
@@ -890,10 +851,10 @@ impl TriggerMatcher for AttacksTrigger {
                     && subject.contains(" you control")
                 {
                     let controlled_subject = subject.replacen(" you control", "", 1);
-                    return format!(
+                    return Err(format!(
                         "Whenever you attack with {min_total} or more {}",
                         pluralize_attack_subject(&controlled_subject)
-                    );
+                    ));
                 }
                 if explicit_attack_with_group
                     && base_subject == "creature an opponent controls"
@@ -902,9 +863,9 @@ impl TriggerMatcher for AttacksTrigger {
                 {
                     let attacker_subject =
                         pluralize_attack_subject(&subject.replacen(" an opponent controls", "", 1));
-                    return format!(
+                    return Err(format!(
                         "Whenever an opponent attacks you with {min_total} or more {attacker_subject}"
-                    );
+                    ));
                 }
                 // "Whenever another player attacks with two or more
                 // creatures" (Firemane Commando): the attacking player is
@@ -913,27 +874,27 @@ impl TriggerMatcher for AttacksTrigger {
                     && base_subject == "creature you don't control"
                     && target_tail.is_empty()
                 {
-                    return format!(
+                    return Err(format!(
                         "Whenever another player attacks with {min_total} or more creatures"
-                    );
+                    ));
                 }
-                return format!("Whenever {min_total} or more {subject} attack{target_tail}");
+                return Err(format!("Whenever {min_total} or more {subject} attack{target_tail}"));
             }
             if explicit_attack_with_group && subject.contains(" you control") {
                 let controlled_subject = subject.replacen(" you control", "", 1);
-                return format!(
+                return Err(format!(
                     "Whenever you attack{target_tail} with one or more {}",
                     pluralize_attack_subject(&controlled_subject)
-                );
+                ));
             }
             if base_subject == "creature you control" && target_tail.is_empty() {
-                return "Whenever you attack".to_string();
+                return Err("Whenever you attack".to_string());
             }
             if base_subject == "creature you control"
                 && matches!(attacked_player.as_ref(), Some(PlayerFilter::Any))
                 && attacked_target_must_be_player
             {
-                return "Whenever you attack a player".to_string();
+                return Err("Whenever you attack a player".to_string());
             }
             if base_subject == "creature you control"
                 && matches!(
@@ -945,22 +906,22 @@ impl TriggerMatcher for AttacksTrigger {
                         )
                 )
             {
-                return format!("Whenever you attack{target_tail}");
+                return Err(format!("Whenever you attack{target_tail}"));
             }
             if base_subject == "creature"
                 && matches!(attacked_player.as_ref(), Some(PlayerFilter::You))
                 && attacked_target_must_be_player
             {
                 if explicit_attack_with_group {
-                    return "Whenever a player attacks you with one or more creatures".to_string();
+                    return Err("Whenever a player attacks you with one or more creatures".to_string());
                 }
-                return "Whenever a player attacks you".to_string();
+                return Err("Whenever a player attacks you".to_string());
             }
             if base_subject == "creature an opponent controls"
                 && matches!(attacked_player.as_ref(), Some(PlayerFilter::Opponent))
                 && attacked_target_must_be_player
             {
-                return "Whenever an opponent attacks another one of your opponents".to_string();
+                return Err("Whenever an opponent attacks another one of your opponents".to_string());
             }
             // "Whenever a player attacks with one or more creatures" (Total
             // War): the attacking player is named, and the effect refers back
@@ -970,15 +931,15 @@ impl TriggerMatcher for AttacksTrigger {
                 && display_filter.controller == Some(PlayerFilter::Any)
                 && target_tail.is_empty()
             {
-                return "Whenever a player attacks with one or more creatures".to_string();
+                return Err("Whenever a player attacks with one or more creatures".to_string());
             }
-            return format!("Whenever one or more {subject} attack{target_tail}");
+            return Err(format!("Whenever one or more {subject} attack{target_tail}"));
         }
         if self.min_total_attackers > 1 {
-            return format!(
+            return Err(format!(
                 "Whenever {} or more {subject} attack{target_tail}",
                 self.min_total_attackers,
-            );
+            ));
         }
         if display_filter.source {
             let source_subject = display_filter
@@ -986,29 +947,130 @@ impl TriggerMatcher for AttacksTrigger {
                 .as_ref()
                 .map(crate::target::SourceReferenceSurface::display_text)
                 .unwrap_or_else(|| "this creature".to_string());
-            return format!("Whenever {source_subject} attacks{target_tail}");
+            return Ok(Self::single_attacker_reading(
+                TriggerNounPhrase::bare(source_subject),
+                attacked,
+            ));
         }
+        let names_attached_object = display_filter.tagged_constraints.iter().any(|constraint| {
+            constraint.relation == crate::filter::TaggedOpbjectRelation::IsTaggedObject
+                && matches!(constraint.tag.as_str(), "enchanted" | "equipped")
+        });
         let subject = if articleless_attachment_subject || antecedent_reference {
-            subject
+            let mut phrase = TriggerNounPhrase::bare(subject);
+            // "enchanted creature" names the one object the source is
+            // attached to (CR 303.4e); "that creature" an earlier object.
+            phrase.names_attached_object = names_attached_object;
+            if !names_attached_object && !antecedent_reference {
+                // An attachment state the filter only describes ("enchanted
+                // creature you control", Dogmeat) holds for any number of
+                // attackers: a sentence about one of them takes the article
+                // this display leaves out.
+                phrase.elided_article = Some(noun_phrase_indefinite_article(&phrase.noun));
+            }
+            phrase
         } else if own_source_exclusion_determiner {
-            described_subject
+            TriggerNounPhrase::bare(described_subject)
         } else if display_filter_takes_indefinite_article(&display_filter) {
             // "Whenever a creature attacks this turn" (Basri, Devoted
             // Paladin): a filter with no determiner of its own (no
             // controller, owner, exclusion, target or reference) names one
             // arbitrary attacker.
-            let article = if described_subject
-                .starts_with(['a', 'e', 'i', 'o', 'u', 'A', 'E', 'I', 'O', 'U'])
-            {
-                "an"
-            } else {
-                "a"
-            };
-            format!("{article} {described_subject}")
+            TriggerNounPhrase::with_article(
+                noun_phrase_indefinite_article(&described_subject),
+                described_subject,
+            )
         } else {
-            described_subject
+            TriggerNounPhrase::bare(described_subject)
         };
-        format!("Whenever {subject} attacks{target_tail}")
+        Ok(Self::single_attacker_reading(subject, attacked))
+    }
+
+    /// "Whenever <subject> attacks [<attacked>]".
+    fn single_attacker_reading(
+        subject: TriggerNounPhrase,
+        attacked: Option<String>,
+    ) -> TriggerClauseReading {
+        let mut reading = TriggerClauseReading::whenever(TriggerEventKind::Attacks, "", "attacks")
+            .with_subject_phrase(subject);
+        if let Some(attacked) = attacked {
+            reading = reading.with_object(attacked);
+        }
+        reading
+    }
+}
+
+/// "an" before a vowel letter, else "a".
+fn noun_phrase_indefinite_article(noun: &str) -> &'static str {
+    if noun.starts_with(['a', 'e', 'i', 'o', 'u', 'A', 'E', 'I', 'O', 'U']) {
+        "an"
+    } else {
+        "a"
+    }
+}
+
+impl TriggerMatcher for AttacksTrigger {
+    fn matches(&self, event: &TriggerEvent, ctx: &TriggerContext) -> bool {
+        if event.kind() != EventKind::CreatureAttacked {
+            return false;
+        }
+        let Some(e) = event.downcast::<CreatureAttackedEvent>() else {
+            return false;
+        };
+        let Some(obj) = ctx.game.object(e.attacker) else {
+            return false;
+        };
+        let attack_target = crate::combat_state::AttackTarget::from(e.target);
+        if !self.matches_attacker_object_and_target(obj, &attack_target, ctx) {
+            return false;
+        }
+        if e.total_attackers < self.min_total_attackers {
+            return false;
+        }
+        let matching_attackers = self
+            .matching_attacker_count_this_combat(e, ctx)
+            .map(|count| count.max(0) as usize)
+            .unwrap_or(e.total_attackers);
+        if matching_attackers < self.min_total_attackers {
+            return false;
+        }
+        if let Some(max_total_attackers) = self.max_total_attackers
+            && matching_attackers > max_total_attackers
+        {
+            return false;
+        }
+        if let Some((metric, comparison)) = &self.aggregate_constraint {
+            let Some(total) = self.matching_attacker_aggregate_this_combat(*metric, e, ctx) else {
+                return false;
+            };
+            if !comparison.satisfies(total) {
+                return false;
+            }
+        }
+        if self.one_or_more {
+            return self.is_first_matching_attacker_this_combat(e, &attack_target, ctx);
+        }
+        true
+    }
+
+    fn subscribed_kinds(&self) -> Option<Vec<EventKind>> {
+        Some(vec![EventKind::CreatureAttacked])
+    }
+
+
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
+    fn display(&self) -> String {
+        match self.display_parts() {
+            Ok(reading) => reading.text(),
+            Err(sentence) => sentence,
+        }
+    }
+
+    fn clause_reading(&self) -> Option<TriggerClauseReading> {
+        self.display_parts().ok()
     }
 
     fn event_value_amount(&self, event: &TriggerEvent, ctx: &TriggerContext) -> Option<i32> {
@@ -1034,6 +1096,10 @@ impl TriggerMatcher for PlayersAttackedTrigger {
 
     fn subscribed_kinds(&self) -> Option<Vec<EventKind>> {
         Some(vec![EventKind::CreatureAttacked])
+    }
+
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
     }
 
     fn display(&self) -> String {
@@ -1068,6 +1134,10 @@ impl TriggerMatcher for PlayerAttacksOneOrMoreTrigger {
         Some(vec![EventKind::CreatureAttacked])
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         let target = if self.group_by_target {
             player_attack_target_with_one_or_more_creatures(&self.target)
@@ -1092,7 +1162,10 @@ fn defending_player_for_attack_target(
 /// Whether the filter's own description opens without a determiner, so a
 /// singular trigger subject needs an indefinite article.
 fn display_filter_takes_indefinite_article(filter: &ObjectFilter) -> bool {
-    matches!(filter.controller, None | Some(PlayerFilter::Any))
+    // Subtype lists own their determiner, including an explicit shared one.
+    !filter.has_shared_indefinite_article_surface()
+        && filter.subtypes.len() <= 1
+        && matches!(filter.controller, None | Some(PlayerFilter::Any))
         && filter.owner.is_none()
         && !filter.other
         && !filter.source

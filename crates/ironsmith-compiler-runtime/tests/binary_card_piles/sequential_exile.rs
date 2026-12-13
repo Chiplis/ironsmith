@@ -91,7 +91,7 @@ fn hostile_has_two_sequential_finite_exile_groups_and_keeps_the_full_life_loss_t
                     let (mut game, all, mut dm) = setup(available, exposed, chosen);
                     cast(&mut game, &definition, &mut dm);
                     assert!(game.stack[0].targets.is_empty());
-                    resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                    resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                     assert!(game.stack.is_empty());
                     assert_eq!(dm.choices, 1);
                     assert_eq!(game.player(A).unwrap().life, 17);
@@ -117,7 +117,7 @@ fn hostile_pending_exposure_rolls_back_both_exiles_and_life_then_replays() {
         let (mut game, all, mut dm) = setup(8, 1, 0);
         dm.pause_exposure = true;
         cast(&mut game, &definition, &mut dm);
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_pending();
         assert!(dm.pending);
         assert_eq!(game.stack.len(), 1);
         assert_eq!(game.player(A).unwrap().library, all);
@@ -125,7 +125,7 @@ fn hostile_pending_exposure_rolls_back_both_exiles_and_life_then_replays() {
         dm.pending = false;
         dm.pause_exposure = false;
         dm.views.clear();
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.player(A).unwrap().life, 17);
         assert_eq!(game.player(A).unwrap().hand.len(), 3);
     }
@@ -149,7 +149,7 @@ fn prevented_first_exile_makes_the_second_group_from_the_new_actual_top() {
                 ironsmith::events::zones::matchers::WouldChangeZoneMatcher::new(
                     ironsmith::target::ObjectFilter::specific(prevented), Some(Zone::Library), Some(Zone::Exile)),
                 ironsmith::replacement::ReplacementAction::Prevent));
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.player(A).unwrap().hand.len(), 3);
         assert_eq!(game.player(A).unwrap().library.as_slice(), &all[..3]);
         assert_eq!(game.player(A).unwrap().life, 17);
@@ -178,7 +178,7 @@ fn hostile_full_native_owner_and_peer_wait_for_the_exact_selected_exile_opening(
                         pause_opening: true, openings: vec![],
                     };
                     cast(&mut game, &definition, &mut dm);
-                    resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                    resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_pending();
                     assert!(dm.pending);
                     assert_eq!(dm.choices, 0, "opponent cannot choose before the exposure completes");
                     assert_eq!(game.player(A).unwrap().library, all);
@@ -201,7 +201,7 @@ fn hostile_full_native_owner_and_peer_wait_for_the_exact_selected_exile_opening(
                         }
                     }
                     dm.pending = false; dm.pause_opening = false; dm.views.clear();
-                    resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                    resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                     assert!(game.stack.is_empty());
                     assert_eq!(game.player(A).unwrap().life, 17);
                     assert_eq!(game.player(A).unwrap().hand.len(), 3);

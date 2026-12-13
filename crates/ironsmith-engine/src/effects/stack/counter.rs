@@ -505,14 +505,31 @@ fn countered_ability_outcome(
         .with_affected_object_memory(objects)
 }
 
-impl EffectExecutor for CounterEffect {
+crate::effect_defaults!(CounterEffect => CounterEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability
+);
+
+impl crate::effects::TargetingCapability for CounterEffect {
     fn supports_additional_target_role(&self, spec: &ChooseSpec) -> bool {
         &self.target == spec && self.exile_permission_target_is_supported()
     }
 
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        Some(&self.target)
+    }
+
+    fn target_description(&self) -> &'static str {
+        "spell to counter"
+    }
+}
+
+impl crate::effects::EffectForecast for CounterEffect {
     fn result_action(&self) -> Option<crate::effect::PriorEffectAction> {
         Some(crate::effect::PriorEffectAction::Countered)
     }
+}
+
+impl EffectExecutor for CounterEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -576,14 +593,6 @@ impl EffectExecutor for CounterEffect {
                 )
             },
         )
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.target)
-    }
-
-    fn target_description(&self) -> &'static str {
-        "spell to counter"
     }
 }
 

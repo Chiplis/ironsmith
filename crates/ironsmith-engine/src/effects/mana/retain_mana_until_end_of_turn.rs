@@ -4,6 +4,10 @@ use crate::effects::{ExecutionContext, ExecutionError};
 use crate::game_state::GameState;
 pub type RetainManaUntilEndOfTurnEffect = ironsmith_core::RetainManaUntilEndOfTurnEffect;
 
+crate::effect_defaults!(RetainManaUntilEndOfTurnEffect => RetainManaUntilEndOfTurnEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for RetainManaUntilEndOfTurnEffect {
     fn execute(
         &self,

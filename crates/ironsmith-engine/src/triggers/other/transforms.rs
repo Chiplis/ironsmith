@@ -167,6 +167,14 @@ impl TriggerMatcher for TransformsTrigger {
         }
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(if self.permanent_filter.is_some() || self.destination_name.is_some() {
+            crate::triggers::TriggerLead::Whenever
+        } else {
+            crate::triggers::TriggerLead::When
+        })
+    }
+
     fn display(&self) -> String {
         let mut display = if let Some(filter) = &self.permanent_filter {
             format!("Whenever {} transforms{}", filter.description(),

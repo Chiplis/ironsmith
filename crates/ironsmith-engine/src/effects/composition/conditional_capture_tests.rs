@@ -14,14 +14,21 @@ struct PreparedWithAddition;
 #[derive(Debug)]
 struct Original(PlayerId);
 struct Addition;
-impl EffectExecutor for PreparedWithAddition {
-    fn execute(&self, _: &mut GameState, _: &mut ExecutionContext) -> Result<EffectOutcome, ExecutionError> {
-        Err(ExecutionError::InternalError("test action requires the original/completion owner".into()))
-    }
+crate::effect_defaults!(PreparedWithAddition => Native;
+    EffectStructure, TargetingCapability, CostCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::PreparedActionCapability for PreparedWithAddition {
     fn supports_simultaneous_player_action(&self) -> bool { true }
     fn prepare_simultaneous_player_action(&self, _: &GameState, ctx: &mut ExecutionContext)
         -> Result<Box<dyn SimultaneousEffectProposal>, ExecutionError> {
         Ok(Box::new(Original(ctx.iteration.iterated_player.unwrap())))
+    }
+}
+
+impl EffectExecutor for PreparedWithAddition {
+    fn execute(&self, _: &mut GameState, _: &mut ExecutionContext) -> Result<EffectOutcome, ExecutionError> {
+        Err(ExecutionError::InternalError("test action requires the original/completion owner".into()))
     }
 }
 impl SimultaneousEffectProposal for Original {

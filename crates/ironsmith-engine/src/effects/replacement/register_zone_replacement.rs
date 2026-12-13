@@ -329,6 +329,26 @@ fn granted_suspend_abilities() -> Vec<crate::ability::Ability> {
     ]
 }
 
+crate::effect_defaults!(RegisterZoneReplacementEffect => RegisterZoneReplacementEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability
+);
+
+impl crate::effects::TargetingCapability for RegisterZoneReplacementEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        Some(&self.target)
+    }
+
+    fn target_description(&self) -> &'static str {
+        "target for replacement"
+    }
+}
+
+impl crate::effects::EffectForecast for RegisterZoneReplacementEffect {
+    fn primary_execution_category(&self) -> EffectExecutionCategory {
+        EffectExecutionCategory::ReplacementRegistration
+    }
+}
+
 impl EffectExecutor for RegisterZoneReplacementEffect {
     fn execute(
         &self,
@@ -373,18 +393,6 @@ impl EffectExecutor for RegisterZoneReplacementEffect {
         }
 
         Ok(EffectOutcome::with_objects(object_ids))
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.target)
-    }
-
-    fn target_description(&self) -> &'static str {
-        "target for replacement"
-    }
-
-    fn primary_execution_category(&self) -> EffectExecutionCategory {
-        EffectExecutionCategory::ReplacementRegistration
     }
 }
 

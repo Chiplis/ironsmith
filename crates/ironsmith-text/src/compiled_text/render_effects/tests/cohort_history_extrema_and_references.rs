@@ -199,7 +199,7 @@ fn cohort_random_discard_returns_only_creature_unless_any_player_pays() {
                 payer: payer_index.map(|i| game.players[i].id),
                 asked: Vec::new(),
             };
-            crate::game_loop::resolve_stack_entry_with(&mut game, &mut pay).unwrap();
+            crate::game_loop::resolve_stack_entry_with(&mut game, &mut pay).unwrap().expect_complete();
             assert!(game.player(alice).unwrap().hand.is_empty());
             assert_eq!(game.object(other).unwrap().zone, Zone::Graveyard);
             let creature_discarded = kind == Some(CardType::Creature);
@@ -441,7 +441,7 @@ fn cohort_hand_cast_consult_returns_exiled_pool_to_casters_library_bottom() {
                         accept,
                     },
                 )
-                .unwrap();
+                .unwrap().expect_complete();
                 assert_eq!(game.object(unrelated).unwrap().zone, Zone::Exile);
                 assert_eq!(game.player(alice).unwrap().library, vec![own_library]);
                 let library = &game.player(bob).unwrap().library;

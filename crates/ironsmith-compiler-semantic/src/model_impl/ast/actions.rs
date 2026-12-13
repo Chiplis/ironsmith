@@ -1108,6 +1108,7 @@ impl std::fmt::Debug for SubjectVerbActionAst {
                 follow_up_effects,
                 portion,
                 combat_only,
+                this_combat,
             }) => f
                 .debug_struct("PreventNextTimeDamage")
                 .field("source", source)
@@ -1120,6 +1121,7 @@ impl std::fmt::Debug for SubjectVerbActionAst {
                 .field("follow_up_effects", follow_up_effects)
                 .field("portion", portion)
                 .field("combat_only", combat_only)
+                .field("this_combat", this_combat)
                 .finish(),
             Self::DamagePrevention(DamagePreventionActionAst::ReplaceNextDamageToTarget {
                 target,
@@ -2552,6 +2554,7 @@ impl std::fmt::Debug for SubjectVerbActionAst {
                 target,
                 face_down,
                 source_controller_may_look,
+                shuffle_face_down_pile,
                 source_top_only,
                 source_bottom_only,
                 target_plural_surface,
@@ -2559,6 +2562,7 @@ impl std::fmt::Debug for SubjectVerbActionAst {
                 .debug_struct("Exile")
                 .field("target", target)
                 .field("face_down", face_down)
+                .field("shuffle_face_down_pile", shuffle_face_down_pile)
                 .field("source_controller_may_look", source_controller_may_look)
                 .field("source_top_only", source_top_only)
                 .field("source_bottom_only", source_bottom_only)

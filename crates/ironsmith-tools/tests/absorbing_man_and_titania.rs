@@ -51,7 +51,7 @@ fn canonical_multiplier_applies_to_all_damage_recipients_only_from_your_creature
                     &mut game,
                     &mut ironsmith::decision::SelectFirstDecisionMaker,
                 )
-                .unwrap();
+                .unwrap().expect_complete();
                 let expected = amount * if source_kind < 2 { 2 } else { 1 };
                 assert_eq!(
                     game.player(bob).unwrap().life,
@@ -190,7 +190,7 @@ fn canonical_multiplier_uses_current_source_characteristics_and_departed_source_
             }
             _ => {}
         }
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(
             game.player(bob).unwrap().life,
             if change == 0 || change == 3 { 14 } else { 17 },
@@ -256,7 +256,7 @@ fn canonical_multiplier_and_prevention_respect_affected_players_order() {
             player: bob,
             choices: 0,
         };
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert!(dm.choices > 0, "both replacement orders must be offered");
         results.push(20 - game.player(bob).unwrap().life);
     }
@@ -355,7 +355,7 @@ fn canonical_multiplier_includes_creature_sources_outside_the_battlefield() {
             &mut game,
             &mut ironsmith::decision::SelectFirstDecisionMaker,
         )
-        .unwrap();
+        .unwrap().expect_complete();
         assert_eq!(
             game.player(bob).unwrap().life,
             14,

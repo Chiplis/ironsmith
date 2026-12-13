@@ -64,7 +64,7 @@ fn decline_resumes_original_splice_once_through_real_boolean_channel(){
   let progress=answer(&mut game,&mut queue,&mut state,&mut dm,progress,false);finish(&mut game,&mut queue,&mut state,&mut dm,progress);
   assert_eq!(dm.splice_prompts,1);assert_eq!(dm.views,2);assert_eq!(completed_offers(&game),0);assert_eq!(reveal_count(&game),1);
   assert_eq!(game.object(game.find_object_by_stable_id(stable[0]).unwrap()).unwrap().zone,Zone::Hand);
-  assert_eq!(game.stack.len(),1);resolve_stack_entry_with(&mut game,&mut dm).unwrap();assert_eq!(game.player(A).unwrap().life,25);
+  assert_eq!(game.stack.len(),1);resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();assert_eq!(game.player(A).unwrap().life,25);
  }
 }
 #[test]
@@ -82,7 +82,7 @@ fn accepted_offer_and_nested_decision_replay_only_the_private_child(){
   let progress=answer(&mut game,&mut queue,&mut state,&mut dm,progress,true);finish(&mut game,&mut queue,&mut state,&mut dm,progress);
   assert_eq!(game.object(game.find_object_by_stable_id(stable[0]).unwrap()).unwrap().zone,Zone::Exile);
   assert_eq!(game.player(A).unwrap().life,24);assert_eq!(completed_offers(&game),1);assert_eq!(reveal_count(&game),1);assert_eq!(dm.views,2);assert_eq!(dm.splice_prompts,1);
-  assert_eq!(game.stack.len(),1);resolve_stack_entry_with(&mut game,&mut dm).unwrap();assert_eq!(game.player(A).unwrap().life,29);
+  assert_eq!(game.stack.len(),1);resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();assert_eq!(game.player(A).unwrap().life,29);
  }
 }
 #[test]
@@ -95,7 +95,7 @@ fn quota_rechecks_next_frozen_donor_without_revealing_or_splicing_again(){
   assert_eq!(completed_offers(&game),1);assert_eq!(reveal_count(&game),2);assert_eq!(dm.views,2);assert_eq!(dm.splice_prompts,1);
   assert_eq!(game.object(game.find_object_by_stable_id(stable[0]).unwrap()).unwrap().zone,Zone::Exile);
   assert_eq!(game.object(game.find_object_by_stable_id(stable[1]).unwrap()).unwrap().zone,Zone::Hand);
-  assert_eq!(game.stack.len(),1);resolve_stack_entry_with(&mut game,&mut dm).unwrap();assert_eq!(game.player(A).unwrap().life,29);
+  assert_eq!(game.stack.len(),1);resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();assert_eq!(game.player(A).unwrap().life,29);
  }
 }
 #[test]
@@ -105,7 +105,7 @@ fn reprise_moving_source_cost_is_not_reinterpreted_as_a_hand_reveal_offer(){
   let progress=start(&mut game,&mut queue,&mut state,&mut dm,main);finish(&mut game,&mut queue,&mut state,&mut dm,progress);
   assert_eq!(completed_offers(&game),0);assert_eq!(reveal_count(&game),0);assert_eq!(dm.splice_prompts,1);
   assert_eq!(game.object(game.find_object_by_stable_id(stable[0]).unwrap()).unwrap().zone,Zone::Exile);
-  assert_eq!(game.stack.len(),1);resolve_stack_entry_with(&mut game,&mut dm).unwrap();assert_eq!(game.player(A).unwrap().life,25);
+  assert_eq!(game.stack.len(),1);resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();assert_eq!(game.player(A).unwrap().life,25);
  }
 }
 #[test]
@@ -230,6 +230,6 @@ fn nested_splice_price_pays_the_chosen_discounted_donor_cost_before_exile() {
             .zone,
         Zone::Exile
     );
-    resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     assert_eq!(game.player(A).unwrap().life, 25);
 }

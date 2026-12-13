@@ -15,7 +15,7 @@ const MOVING: &str = "__shuffle_union";
 use crate::zone::Zone;
 
 /// Effect that moves all cards from a player's hand and graveyard to their library, then shuffles.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Hash)]
 pub struct ShuffleHandAndGraveyardIntoLibraryEffect {
     /// Which player's hand, graveyard, and library to use.
     pub player: PlayerFilter,
@@ -79,7 +79,11 @@ impl ShuffleHandAndGraveyardIntoLibraryEffect {
     }
 }
 
-impl EffectExecutor for ShuffleHandAndGraveyardIntoLibraryEffect {
+crate::effect_defaults!(ShuffleHandAndGraveyardIntoLibraryEffect => ShuffleHandAndGraveyardIntoLibraryEffect;
+    EffectStructure, TargetingCapability, CostCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::PreparedActionCapability for ShuffleHandAndGraveyardIntoLibraryEffect {
     fn supports_simultaneous_player_action(&self) -> bool {
         true
     }
@@ -94,7 +98,9 @@ impl EffectExecutor for ShuffleHandAndGraveyardIntoLibraryEffect {
             instruction.prepare_simultaneous_player_action(game, ctx)
         })
     }
+}
 
+impl EffectExecutor for ShuffleHandAndGraveyardIntoLibraryEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,

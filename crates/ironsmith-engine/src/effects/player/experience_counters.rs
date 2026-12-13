@@ -43,6 +43,10 @@ impl ExperienceCountersEffect {
     }
 }
 
+crate::effect_defaults!(ExperienceCountersEffect => ExperienceCountersEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for ExperienceCountersEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(

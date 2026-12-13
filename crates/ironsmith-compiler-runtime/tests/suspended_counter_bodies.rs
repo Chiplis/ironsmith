@@ -325,7 +325,7 @@ fn cast(g: &mut GameState, id: ObjectId, method: CastingMethod, dm: &mut Choices
 }
 
 fn resolve(g: &mut GameState, dm: &mut Choices) {
-    resolve_stack_entry_with(g, dm).unwrap();
+    resolve_stack_entry_with(g, dm).unwrap().expect_complete();
     queue(g, dm);
 }
 

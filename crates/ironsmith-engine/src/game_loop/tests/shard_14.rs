@@ -677,7 +677,7 @@ pub(super) fn test_invasive_surgery_with_delirium_exiles_same_name_cards_from_co
     );
 
     let mut decisions = InvasiveSurgeryDecisionMaker::default();
-    resolve_stack_entry_with(&mut game, &mut decisions).expect("Invasive Surgery should resolve");
+    resolve_stack_entry_with(&mut game, &mut decisions).expect("Invasive Surgery should resolve").expect_complete();
 
     assert_eq!(
         decisions.object_selection_calls, 1,
@@ -736,7 +736,7 @@ pub(super) fn test_invasive_surgery_without_delirium_only_counters_target_sorcer
     );
 
     let mut decisions = InvasiveSurgeryDecisionMaker::default();
-    resolve_stack_entry_with(&mut game, &mut decisions).expect("Invasive Surgery should resolve");
+    resolve_stack_entry_with(&mut game, &mut decisions).expect("Invasive Surgery should resolve").expect_complete();
 
     assert_eq!(
         decisions.object_selection_calls, 0,
@@ -1329,7 +1329,7 @@ pub(super) fn surtland_elementalist_attack_trigger_casts_matching_hand_spell_for
         object_choice: None,
     };
     resolve_stack_entry_with(&mut game, &mut dm)
-        .expect("Surtland Elementalist attack trigger should resolve");
+        .expect("Surtland Elementalist attack trigger should resolve").expect_complete();
 
     assert!(
         stack_contains_named_object(&game, "Surtland Matching Instant"),
@@ -1375,7 +1375,7 @@ pub(super) fn surtland_elementalist_attack_trigger_can_be_declined() {
         object_choice: None,
     };
     resolve_stack_entry_with(&mut game, &mut dm)
-        .expect("Surtland Elementalist attack trigger should resolve when declined");
+        .expect("Surtland Elementalist attack trigger should resolve when declined").expect_complete();
 
     assert_eq!(
         game.object(matching_id)
@@ -1752,7 +1752,7 @@ pub(super) fn test_brain_in_a_jar_first_ability_casts_matching_mana_value_spell_
     .expect("Brain in a Jar activation should be put on the stack");
 
     resolve_stack_entry_with(&mut game, &mut dm)
-        .expect("Brain in a Jar first ability should resolve");
+        .expect("Brain in a Jar first ability should resolve").expect_complete();
 
     assert_eq!(
         game.counter_count(brain_id, crate::object::CounterType::Charge),
@@ -1850,7 +1850,7 @@ pub(super) fn test_brain_in_a_jar_first_ability_casts_nothing_without_matching_m
     .expect("Brain in a Jar activation should be put on the stack");
 
     resolve_stack_entry_with(&mut game, &mut dm)
-        .expect("Brain in a Jar first ability should resolve without a matching spell");
+        .expect("Brain in a Jar first ability should resolve without a matching spell").expect_complete();
 
     assert_eq!(
         game.counter_count(brain_id, crate::object::CounterType::Charge),
@@ -2014,7 +2014,7 @@ pub(super) fn test_brain_in_a_jar_second_ability_removes_x_charge_counters_for_s
     );
 
     resolve_stack_entry_with(&mut game, &mut dm)
-        .expect("Brain in a Jar scry ability should resolve");
+        .expect("Brain in a Jar scry ability should resolve").expect_complete();
 }
 
 #[cfg(ironsmith_runtime_parser_tests)]

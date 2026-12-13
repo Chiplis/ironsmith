@@ -191,7 +191,7 @@ fn cast(game: &mut GameState, definition: &CardDefinition, dm: &mut Choices) {
     );
 }
 fn resolve(game: &mut GameState, dm: &mut Choices) {
-    resolve_stack_entry_with(game, dm).unwrap();
+    resolve_stack_entry_with(game, dm).unwrap().expect_complete();
     assert!(game.stack_is_empty());
 }
 fn has_empower(effect: &Effect) -> bool {

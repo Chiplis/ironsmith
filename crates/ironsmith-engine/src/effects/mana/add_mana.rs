@@ -1,10 +1,15 @@
 //! Add mana effect implementation.
 
+use crate::effects::ManaProductionCapability as _;
 use crate::effects::EffectExecutor;
 use crate::effects::{ExecutionContext, ExecutionError};
 use crate::game_state::GameState;
 use crate::mana::ManaSymbol;
 pub use ironsmith_core::AddManaEffect;
+
+crate::effect_defaults!(AddManaEffect => AddManaEffect;
+    EffectStructure, TargetingCapability, PreparedActionCapability, EffectForecast
+);
 
 /// Effect that adds specific mana symbols to a player's mana pool.
 ///
@@ -19,10 +24,13 @@ pub use ironsmith_core::AddManaEffect;
 /// // Add two green mana
 /// let effect = AddManaEffect::new(vec![ManaSymbol::Green, ManaSymbol::Green], PlayerFilter::You);
 /// ```
-impl EffectExecutor for AddManaEffect {
+impl crate::effects::CostCapability for AddManaEffect {
     fn as_cost_executable(&self) -> Option<&dyn crate::effects::CostExecutableEffect> {
         Some(self)
     }
+}
+
+impl crate::effects::ManaProductionCapability for AddManaEffect {
     fn mana_production(&self) -> Option<crate::mana_payment::program::ManaProduction<'_>> {
         use crate::mana_payment::program::ManaProduction;
         Some(ManaProduction::Fixed {
@@ -35,6 +43,17 @@ impl EffectExecutor for AddManaEffect {
         !self.mana.is_empty()
     }
 
+    fn producible_mana_symbols(
+        &self,
+        _game: &GameState,
+        _source: crate::ids::ObjectId,
+        _controller: crate::ids::PlayerId,
+    ) -> Option<Vec<ManaSymbol>> {
+        Some(self.mana.clone())
+    }
+}
+
+impl EffectExecutor for AddManaEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -44,15 +63,6 @@ impl EffectExecutor for AddManaEffect {
         use super::production_resolution::{execute_production, ManaOutputProjection, ManaChoiceMenu};
         execute_production(self.mana_production().expect("mana production descriptor"),
             game, ctx, ManaOutputProjection::Symbols, ManaChoiceMenu::AvailableColors)
-    }
-
-    fn producible_mana_symbols(
-        &self,
-        _game: &GameState,
-        _source: crate::ids::ObjectId,
-        _controller: crate::ids::PlayerId,
-    ) -> Option<Vec<ManaSymbol>> {
-        Some(self.mana.clone())
     }
 }
 

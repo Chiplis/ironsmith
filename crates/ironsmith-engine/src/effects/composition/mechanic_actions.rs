@@ -3,6 +3,7 @@
 //! These mechanics are represented as first-class effects so parser output does
 //! not depend on raw oracle text passthrough for rendering.
 
+use crate::effects::EffectStructure as _;
 use crate::decisions::make_decision;
 use crate::decisions::specs::ChooseObjectsSpec;
 use crate::effect::{ChoiceCount, Effect, EffectOutcome, ExecutionFact, Until, Value};
@@ -46,6 +47,10 @@ pub use ironsmith_core::{
     BolsterEffect, CipherEffect, DevourEffect, ResolvesDespiteIllegalTargetsEffect,
 };
 
+crate::effect_defaults!(ResolvesDespiteIllegalTargetsEffect => ResolvesDespiteIllegalTargetsEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for ResolvesDespiteIllegalTargetsEffect {
     fn execute(
         &self,
@@ -80,7 +85,11 @@ fn backup_grant_program(effect: &BackupEffect, target: ChooseSpec) -> Vec<Effect
     )).collect()
 }
 
-impl EffectExecutor for BackupEffect {
+crate::effect_defaults!(BackupEffect => BackupEffect;
+    CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for BackupEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&crate::effect::Effect)) {
         visitor(&Effect::new(crate::effects::PutCountersEffect::new(
             CounterType::PlusOnePlusOne,
@@ -91,7 +100,16 @@ impl EffectExecutor for BackupEffect {
             visitor(&child);
         }
     }
+}
 
+impl crate::effects::TargetingCapability for BackupEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        static TARGET: std::sync::OnceLock<ChooseSpec> = std::sync::OnceLock::new();
+        Some(TARGET.get_or_init(ChooseSpec::target_creature))
+    }
+}
+
+impl EffectExecutor for BackupEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -130,11 +148,6 @@ impl EffectExecutor for BackupEffect {
                 .execute_child_with_outputs(game, ctx)
             },
         )
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        static TARGET: std::sync::OnceLock<ChooseSpec> = std::sync::OnceLock::new();
-        Some(TARGET.get_or_init(ChooseSpec::target_creature))
     }
 }
 
@@ -296,7 +309,11 @@ fn explore_followup_program(target: Option<ChooseSpec>, card: Option<(ChooseSpec
     }
 }
 
-impl EffectExecutor for ExploreEffect {
+crate::effect_defaults!(ExploreEffect => ExploreEffect;
+    CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for ExploreEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
         visitor(&Effect::new(crate::effects::RevealTopEffect::tagged(PlayerFilter::You, "__explore_top")));
         for is_land in [true, false] {
@@ -304,7 +321,19 @@ impl EffectExecutor for ExploreEffect {
                 Some((ChooseSpec::tagged("__explore_top"), is_land)), PlayerFilter::You) { visitor(&effect); }
         }
     }
+}
 
+impl crate::effects::TargetingCapability for ExploreEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        Some(&self.target)
+    }
+
+    fn target_description(&self) -> &'static str {
+        "permanent to explore"
+    }
+}
+
+impl EffectExecutor for ExploreEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -400,14 +429,6 @@ impl EffectExecutor for ExploreEffect {
             },
         )
     }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.target)
-    }
-
-    fn target_description(&self) -> &'static str {
-        "permanent to explore"
-    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -431,6 +452,10 @@ impl OpenAttractionEffect {
         self
     }
 }
+
+crate::effect_defaults!(OpenAttractionEffect => OpenAttractionEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
 
 impl EffectExecutor for OpenAttractionEffect {
     #[crate::effects::project_effect_outcome]
@@ -598,6 +623,20 @@ impl Default for ManifestCardFromHandEffect {
 impl ManifestCardFromHandEffect {
     pub fn new() -> Self {
         Self
+    }
+}
+
+crate::effect_defaults!(ManifestObjectsEffect => ManifestObjectsEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for ManifestObjectsEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        self.target.is_target().then_some(&self.target)
+    }
+
+    fn target_description(&self) -> &'static str {
+        "cards to manifest"
     }
 }
 
@@ -852,14 +891,6 @@ impl EffectExecutor for ManifestObjectsEffect {
             },
         )
     }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        self.target.is_target().then_some(&self.target)
-    }
-
-    fn target_description(&self) -> &'static str {
-        "cards to manifest"
-    }
 }
 
 const DREAD_LOOKED: &str = "__manifest_dread_look";
@@ -871,14 +902,20 @@ fn manifest_dread_choice(player: PlayerFilter) -> crate::effects::ChooseObjectsE
     ).with_description("Choose one of the top two cards of your library to manifest")
 }
 
-impl EffectExecutor for ManifestDreadEffect {
+crate::effect_defaults!(ManifestDreadEffect => ManifestDreadEffect;
+    TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for ManifestDreadEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
         visitor(&Effect::new(crate::effects::LookAtTopCardsEffect::new(self.player.clone(), 2, DREAD_LOOKED).viewed_by(self.player.clone())));
         visitor(&Effect::new(manifest_dread_choice(self.player.clone())));
         visitor(&Effect::new(ManifestObjectsEffect::new(ChooseSpec::tagged(DREAD_CHOSEN), self.player.clone())));
         visitor(&Effect::new(crate::effects::MoveToZoneEffect::new(ChooseSpec::tagged(DREAD_LOOKED), Zone::Graveyard, false)));
     }
+}
 
+impl EffectExecutor for ManifestDreadEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -1074,6 +1111,10 @@ fn manifest_selected_card(
     )
 }
 
+crate::effect_defaults!(ManifestTopCardOfLibraryEffect => ManifestTopCardOfLibraryEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for ManifestTopCardOfLibraryEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
@@ -1098,6 +1139,10 @@ impl EffectExecutor for ManifestTopCardOfLibraryEffect {
         })
     }
 }
+
+crate::effect_defaults!(ManifestCardFromHandEffect => ManifestCardFromHandEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
 
 impl EffectExecutor for ManifestCardFromHandEffect {
     #[crate::effects::project_effect_outcome]
@@ -1166,7 +1211,11 @@ fn populate_body(effect: &PopulateEffect, target: ChooseSpec) -> super::KeywordC
     }
 }
 
-impl EffectExecutor for PopulateEffect {
+crate::effect_defaults!(PopulateEffect => PopulateEffect;
+    TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for PopulateEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
         visitor(&Effect::new(populate_body(
             self,
@@ -1177,7 +1226,9 @@ impl EffectExecutor for PopulateEffect {
             ),
         )));
     }
+}
 
+impl EffectExecutor for PopulateEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -1265,7 +1316,11 @@ fn bolster_body(target: ChooseSpec, amount: crate::effect::Value) -> super::Keyw
     }
 }
 
-impl EffectExecutor for BolsterEffect {
+crate::effect_defaults!(BolsterEffect => BolsterEffect;
+    TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for BolsterEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
         let mut filter = crate::target::ObjectFilter::creature().you_control();
         filter.toughness = Some(crate::filter::Comparison::EqualExpr(Box::new(
@@ -1278,7 +1333,9 @@ impl EffectExecutor for BolsterEffect {
                 .unwrap_or_else(|| self.amount.into()),
         )));
     }
+}
 
+impl EffectExecutor for BolsterEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -1370,7 +1427,11 @@ fn linked_exile_ability_program(target: ChooseSpec, linked: ironsmith_core::Cont
     grant
 }
 
-impl EffectExecutor for CipherEffect {
+crate::effect_defaults!(CipherEffect => CipherEffect;
+    TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for CipherEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
         visitor(&Effect::new(cipher_choice()));
         visitor(&Effect::new(crate::effects::MoveToZoneEffect::new(ChooseSpec::Source, Zone::Exile, false)));
@@ -1380,7 +1441,9 @@ impl EffectExecutor for CipherEffect {
                 vec![Effect::may(vec![Effect::new(CastTaggedEffect::new("__cipher_exiled", PlayerFilter::You)
                     .as_copy().without_paying_mana_cost())])]))));
     }
+}
 
+impl EffectExecutor for CipherEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -1574,14 +1637,20 @@ impl CastEncodedCardCopyEffect {
     }
 }
 
-impl EffectExecutor for CastEncodedCardCopyEffect {
+crate::effect_defaults!(CastEncodedCardCopyEffect => CastEncodedCardCopyEffect;
+    TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for CastEncodedCardCopyEffect {
     fn canonical_program(&self) -> Option<Effect> {
         Some(Effect::may(vec![Effect::new(
             CastTaggedEffect::new("cipher_encoded", PlayerFilter::You)
                 .as_copy().without_paying_mana_cost(),
         )]))
     }
+}
 
+impl EffectExecutor for CastEncodedCardCopyEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -1623,6 +1692,10 @@ fn source_is_entering_or_on_battlefield(game: &GameState, ctx: &ExecutionContext
             .object(ctx.source)
             .is_some_and(|obj| obj.zone == Zone::Battlefield)
 }
+
+crate::effect_defaults!(DevourEffect => DevourEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
 
 impl EffectExecutor for DevourEffect {
     #[crate::effects::project_effect_outcome]
@@ -1750,6 +1823,10 @@ impl EffectExecutor for DevourEffect {
         )
     }
 }
+
+crate::effect_defaults!(AmplifyEffect => AmplifyEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
 
 impl EffectExecutor for AmplifyEffect {
     #[crate::effects::project_effect_outcome]
@@ -1992,7 +2069,11 @@ impl SupportEffect {
     }
 }
 
-impl EffectExecutor for SupportEffect {
+crate::effect_defaults!(SupportEffect => SupportEffect;
+    CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for SupportEffect {
     fn canonical_program(&self) -> Option<Effect> {
         Some(Effect::new(super::KeywordCompletionProgram {
             action: KeywordActionKind::Support,
@@ -2003,14 +2084,9 @@ impl EffectExecutor for SupportEffect {
             ).with_target_count(if self.amount_value.is_some() { ChoiceCount::up_to_dynamic_x() } else { ChoiceCount::up_to(self.amount as usize) })),
         }))
     }
+}
 
-    #[crate::effects::project_effect_outcome]
-    fn execute_with_outputs(
-        &self, game: &mut GameState, ctx: &mut ExecutionContext,
-    ) -> Result<crate::effects::CompletedEffectOutputs, ExecutionError> {
-        self.canonical_program().expect("support program").0.execute_child_with_outputs(game, ctx)
-    }
-
+impl crate::effects::TargetingCapability for SupportEffect {
     fn get_target_spec(&self) -> Option<&ChooseSpec> {
         Some(&self.target)
     }
@@ -2021,6 +2097,15 @@ impl EffectExecutor for SupportEffect {
 
     fn target_description(&self) -> &'static str {
         "target creature to support"
+    }
+}
+
+impl EffectExecutor for SupportEffect {
+    #[crate::effects::project_effect_outcome]
+    fn execute_with_outputs(
+        &self, game: &mut GameState, ctx: &mut ExecutionContext,
+    ) -> Result<crate::effects::CompletedEffectOutputs, ExecutionError> {
+        self.canonical_program().expect("support program").0.execute_child_with_outputs(game, ctx)
     }
 }
 
@@ -2039,11 +2124,17 @@ impl AdaptEffect {
     }
 }
 
-impl EffectExecutor for AdaptEffect {
+crate::effect_defaults!(AdaptEffect => AdaptEffect;
+    TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for AdaptEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
         visitor(&Effect::new(self.counter_program()));
     }
+}
 
+impl EffectExecutor for AdaptEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -2130,7 +2221,11 @@ fn ability_counter_primitive() -> &'static Effect {
     })
 }
 
-impl EffectExecutor for CounterAbilityEffect {
+crate::effect_defaults!(CounterAbilityEffect => CounterAbilityEffect;
+    CostCapability, PreparedActionCapability, ManaProductionCapability
+);
+
+impl crate::effects::EffectStructure for CounterAbilityEffect {
     fn transparent_child_effect(&self) -> Option<&Effect> {
         Some(ability_counter_primitive())
     }
@@ -2138,20 +2233,9 @@ impl EffectExecutor for CounterAbilityEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
         visitor(ability_counter_primitive());
     }
+}
 
-    fn result_action(&self) -> Option<crate::effect::PriorEffectAction> {
-        ability_counter_primitive().0.result_action()
-    }
-
-    #[crate::effects::project_effect_outcome]
-    fn execute_with_outputs(
-        &self,
-        game: &mut GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<crate::effects::CompletedEffectOutputs, ExecutionError> {
-        crate::effects::execute_effect_with_outputs(game, ability_counter_primitive(), ctx)
-    }
-
+impl crate::effects::TargetingCapability for CounterAbilityEffect {
     fn get_target_spec(&self) -> Option<&ChooseSpec> {
         ability_counter_primitive().0.get_target_spec()
     }
@@ -2165,8 +2249,26 @@ impl EffectExecutor for CounterAbilityEffect {
     }
 }
 
+impl crate::effects::EffectForecast for CounterAbilityEffect {
+    fn result_action(&self) -> Option<crate::effect::PriorEffectAction> {
+        ability_counter_primitive().0.result_action()
+    }
+}
+
+impl EffectExecutor for CounterAbilityEffect {
+    #[crate::effects::project_effect_outcome]
+    fn execute_with_outputs(
+        &self,
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<crate::effects::CompletedEffectOutputs, ExecutionError> {
+        crate::effects::execute_effect_with_outputs(game, ability_counter_primitive(), ctx)
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    use crate::effects::TargetingCapability as _;
     use super::*;
     use crate::CardDefinitionBuilder;
     use crate::ability::Ability;

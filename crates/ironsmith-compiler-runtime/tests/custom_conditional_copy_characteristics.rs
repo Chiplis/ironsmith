@@ -26,7 +26,7 @@ fn activate(game:&mut GameState,source:ObjectId,index:usize,dm:&mut CopyChoice) 
  let mut progress=apply_priority_response_with_dm(game,&mut queue,&mut state,&PriorityResponse::PriorityAction(action),dm).unwrap();
  for _ in 0..60 {if !state.has_pending_action(){break;}let ironsmith::GameProgress::NeedsDecisionCtx(ctx)=progress else{panic!("{progress:?}")};progress=apply_decision_context_with_dm(game,&mut queue,&mut state,&ctx,dm).unwrap();}
  assert!(!state.has_pending_action());assert_eq!(game.stack.len(),1);
- while !game.stack.is_empty(){ironsmith::game_loop::resolve_stack_entry_with(game,dm).unwrap();}
+ while !game.stack.is_empty(){ironsmith::game_loop::resolve_stack_entry_with(game,dm).unwrap().expect_complete();}
 }
 #[test]
 fn actual_imitator_card_copy_does_not_take_token_exception_even_when_donor_is_a_token() {

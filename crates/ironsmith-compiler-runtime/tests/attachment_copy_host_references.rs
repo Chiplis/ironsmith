@@ -103,7 +103,7 @@ fn polymorph(game: &mut GameState, guest: ObjectId, copied: ObjectId) {
             .with_targets(vec![Target::Object(guest), Target::Object(copied)])
             .with_target_assignments(assignments),
     );
-    resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap();
+    resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
 }
 fn assert_host_aliases(game: &GameState, guest: ObjectId, host: ObjectId) {
     let context = game.filter_context_for(A, Some(guest));
@@ -138,7 +138,7 @@ fn resolve_host_attack(game: &mut GameState, guest: ObjectId, host: ObjectId) {
     let mut dm = SelectFirstDecisionMaker;
     put_triggers_on_stack_with_dm(game, &mut queue, &mut dm).unwrap();
     assert_eq!(game.stack.len(), 1);
-    resolve_stack_entry_with(game, &mut dm).unwrap();
+    resolve_stack_entry_with(game, &mut dm).unwrap().expect_complete();
 }
 
 #[test]

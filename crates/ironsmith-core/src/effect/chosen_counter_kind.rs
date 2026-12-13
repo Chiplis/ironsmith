@@ -15,7 +15,7 @@ use crate::tag::TagKeyWalk;
 use super::*;
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct PutCounterOfKindChosenFromEffect {
     /// Objects whose counters may be chosen.
     pub kind_source: ObjectFilter,
@@ -57,7 +57,7 @@ impl PutCounterOfKindChosenFromEffect {
 /// counter of that kind is put on the recipient. With no eligible kind,
 /// nothing happens.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct PutCounterOfRandomKindEffect {
     /// Use an ordinary controller decision instead of random selection.
     #[cfg_attr(feature = "serde", serde(default))]

@@ -34,7 +34,7 @@ fn highway_robbery_resolution_options_have_visible_labels() {
     let answers = [crate::ReplayDecisionAnswer::Boolean(true)];
     let mut dm = WasmReplayDecisionMaker::new(&answers);
     ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm)
-        .expect("spell should suspend for a resolution choice");
+        .expect("spell should suspend for a resolution choice").expect_pending();
     let (context, viewed, _, pending_game) = dm.finish();
     let context = context.expect("expected the discard/sacrifice choice");
     let visible_game = pending_game.as_deref().unwrap_or(&game);
@@ -72,7 +72,7 @@ fn highway_robbery_resolution_options_have_visible_labels() {
         ];
         let mut dm = WasmReplayDecisionMaker::new(&answers);
         ironsmith::game_loop::resolve_stack_entry_with(&mut branch, &mut dm)
-            .expect("selected alternative should resolve");
+            .expect("selected alternative should resolve").expect_complete();
         let (pending, _, _, _) = dm.finish();
         assert!(
             pending.is_none(),

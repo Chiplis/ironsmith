@@ -1226,7 +1226,7 @@ pub(super) fn parse_oracle_stubborn_denial_lets_target_controller_pay_without_fe
         &mut game,
         &mut crate::decision::SelectFirstDecisionMaker,
     )
-    .expect("Stubborn Denial should resolve");
+    .expect("Stubborn Denial should resolve").expect_complete();
 
     let target_after = game
         .find_object_by_stable_id(target_stable_id)
@@ -1283,7 +1283,7 @@ pub(super) fn parse_oracle_stubborn_denial_ferocious_counters_without_payment() 
         &mut game,
         &mut crate::decision::SelectFirstDecisionMaker,
     )
-    .expect("Stubborn Denial should resolve");
+    .expect("Stubborn Denial should resolve").expect_complete();
 
     let target_after = game
         .find_object_by_stable_id(target_stable_id)
@@ -1430,7 +1430,7 @@ pub(super) fn parse_oracle_anticognition_under_threshold_lets_target_controller_
         &mut game,
         &mut crate::decision::SelectFirstDecisionMaker,
     )
-    .expect("Anticognition should resolve");
+    .expect("Anticognition should resolve").expect_complete();
 
     let target_after = game
         .find_object_by_stable_id(target_stable_id)
@@ -1489,7 +1489,7 @@ pub(super) fn parse_oracle_anticognition_threshold_counters_without_payment_and_
         &mut game,
         &mut crate::decision::SelectFirstDecisionMaker,
     )
-    .expect("Anticognition should resolve");
+    .expect("Anticognition should resolve").expect_complete();
 
     let target_after = game
         .find_object_by_stable_id(target_stable_id)
@@ -1557,7 +1557,7 @@ pub(super) fn parse_oracle_anticognition_multiplayer_checks_any_opponent_graveya
         &mut game,
         &mut crate::decision::SelectFirstDecisionMaker,
     )
-    .expect("Anticognition should resolve in multiplayer");
+    .expect("Anticognition should resolve in multiplayer").expect_complete();
 
     let target_after = game
         .find_object_by_stable_id(target_stable_id)

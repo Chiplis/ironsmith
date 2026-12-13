@@ -107,6 +107,10 @@ impl TriggerMatcher for AbilityTriggeredTrigger {
         Some(vec![EventKind::AbilityTriggered])
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         if self.caused_by_permanent_entering {
             return "Whenever a permanent entering causes a triggered ability to trigger".to_string();

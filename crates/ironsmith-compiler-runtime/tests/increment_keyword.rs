@@ -69,7 +69,7 @@ fn settle(game: &mut GameState, dm: &mut impl DecisionMaker) {
         if game.stack_is_empty() {
             return;
         }
-        resolve_stack_entry_with(game, dm).unwrap();
+        resolve_stack_entry_with(game, dm).unwrap().expect_complete();
         stack(game, dm);
     }
     panic!("increment did not settle")

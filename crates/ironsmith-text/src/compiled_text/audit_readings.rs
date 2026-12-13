@@ -48,6 +48,16 @@ fn effects(list: &[Effect]) -> String {
     if text.is_empty() { "do nothing".to_string() } else { lowercase_first(text) }
 }
 
+/// What a token-creating effect creates ("a Food token"): its imperative
+/// clause without the verb, from the clause parts its renderer reports. An
+/// effect whose renderer reports no parts reads as its whole clause.
+fn created_object(template: &Effect) -> String {
+    match super::normalize_common::describe_effect_object(template) {
+        Some(object) => lowercase_first(object.trim().trim_end_matches('.')),
+        None => effects(std::slice::from_ref(template)),
+    }
+}
+
 fn may(optional: bool) -> &'static str {
     if optional { "you may " } else { "" }
 }
@@ -171,10 +181,11 @@ fn damage_source_objects(source: &ObjectFilter) -> String {
     let description = if source.zone.is_none()
         && source.card_types.is_empty()
         && !source.subtypes.is_empty()
-        && !description.contains("source")
-        && let Some(at) = description.find(" you control")
+        && source.controller == Some(PlayerFilter::You)
     {
-        format!("{} source{}", &description[..at], &description[at..])
+        let mut dealer = source.clone();
+        dealer.controller = None;
+        format!("{} source you control", dealer.description_with_default_noun("source"))
     } else {
         description
     };
@@ -183,6 +194,17 @@ fn damage_source_objects(source: &ObjectFilter) -> String {
 
 /// "a source you control would deal noncombat damage to an opponent or a
 /// permanent an opponent controls"; `kind` is "", "combat " or "noncombat ".
+/// Whether damage with these recipient filters names no recipient: none is
+/// given, or any player and any object in no zone (every damage recipient).
+fn damage_names_no_recipient(
+    player_filter: &Option<PlayerFilter>,
+    object_filter: &Option<ObjectFilter>,
+) -> bool {
+    (player_filter.is_none() && object_filter.is_none())
+        || (matches!(player_filter, Some(PlayerFilter::Any))
+            && object_filter.as_ref().is_some_and(|filter| *filter == ObjectFilter::default()))
+}
+
 fn damage_scope(
     source: &ObjectFilter,
     player_filter: &Option<PlayerFilter>,
@@ -263,6 +285,38 @@ fn granted_trigger_keyword(ability: &Ability) -> Option<String> {
         .map(|keyword| keyword.to_ascii_lowercase())
 }
 
+/// The answer to the engine's `GrantedAbilityKeyword` request: exploit,
+/// evolve, training (CR 702.149a) and ripple N (CR 702.60a), each recognized
+/// from the granted ability's trigger and effects.
+pub(in crate::compiled_text) fn granted_ability_keyword(ability: &Ability) -> Option<String> {
+    if let Some(keyword) = granted_trigger_keyword(ability) {
+        return Some(keyword);
+    }
+    if super::ast_render::describe_structural_training_keyword(ability).is_some() {
+        return Some("training".to_string());
+    }
+    if granted_ability_is_exploit(ability) {
+        return Some("exploit".to_string());
+    }
+    let AbilityKind::Triggered(triggered) = &ability.kind else {
+        return None;
+    };
+    if triggered.intervening_if.is_some()
+        || !triggered.choices.is_empty()
+        || triggered
+            .trigger
+            .downcast_ref::<crate::triggers::YouCastThisSpellTrigger>()
+            .is_none()
+    {
+        return None;
+    }
+    let [effect] = triggered.effects.flattened_default_effects() else {
+        return None;
+    };
+    let ripple = effect.downcast_ref::<crate::effects::RippleEffect>()?;
+    Some(format!("ripple {}", ripple.amount))
+}
+
 fn ability_model(ability: &AbilityModel) -> String {
     ability_model_within(ability, true)
 }
@@ -309,7 +363,7 @@ fn ability_model_within_ending(
                 );
                 activated.mana_output = None;
             }
-            if let Some(keyword) = granted_trigger_keyword(&ability) {
+            if let Some(keyword) = granted_ability_keyword(&ability) {
                 return (keyword, SentenceEnding::Open);
             }
             let text = ability_surface_text(&ability);
@@ -347,7 +401,7 @@ fn ability_model_for_recipient_within_ending(
     use ironsmith_core::sentence_punctuation::SentenceEnding;
     let period = if terminal { "." } else { "" };
     let runtime = crate::static_abilities::StaticAbilityModelInterpreter::ability_from_model(ability);
-    if let Some(keyword) = granted_trigger_keyword(&runtime) {
+    if let Some(keyword) = granted_ability_keyword(&runtime) {
         return (keyword, SentenceEnding::Open);
     }
     let subject = super::render_effects::granted_ability_self_subject_for_filter(recipient);
@@ -901,6 +955,75 @@ fn audit_alternative_price_grant(grant: &crate::grant::GrantSpec) -> Option<Stri
     Some(capitalize_first(&format!("{lead}{body}")))
 }
 
+/// An alternative price for spells cast the ordinary way (from hand, no
+/// stated origin), in Oracle's order (CR 118.9): "You may pay eight {E}
+/// rather than pay the mana cost for permanent spells you cast" (Nissa,
+/// Worldsoul Speaker), "You may collect evidence 10 rather than pay the mana
+/// cost for spells you cast" (Conspiracy Unraveler). Granted to every player
+/// for every spell, the spell's controller pays it (Dream Halls).
+fn audit_hand_alternative_price_grant(grant: &crate::grant::GrantSpec) -> Option<String> {
+    let ironsmith_core::Grantable::AlternativePrice { costs, origin: None } = &grant.grantable else {
+        return None;
+    };
+    if costs.is_empty() || grant.zone != Zone::Hand || grant.usage_limit.is_some()
+        || !grant.additional_zones.is_empty() || grant.max_plays.is_some()
+        || !grant.cast_this_way_grants.is_empty() || !grant.permanent_this_way_grants.is_empty()
+        || !grant.on_use_effects.is_empty() || grant.instant_timing || grant.land_play_companion
+        || grant.top_card_only || grant.may_look_at_top || grant.may_look_at_linked_exile
+        || grant.requires_linked_exile_pair || grant.linked_exile_pair.is_some()
+        || grant.linked_exile_class_level.is_some() || grant.cast_this_way_filter.is_some()
+        || grant.cast_mana_spend_mode != ironsmith_core::value_model::ManaSpendMode::Normal
+    {
+        return None;
+    }
+    // A mana or energy price is paid; any other cost is an action the
+    // player performs ("discard a card", "collect evidence 10").
+    let payment = costs
+        .iter()
+        .map(|cost| {
+            let price = ironsmith_core::CostComponent::price_display(cost);
+            let price = price.trim().trim_end_matches('.');
+            let paid = cost.mana_cost_ref().is_some()
+                || cost.dynamic_mana_cost_ref().is_some()
+                || cost
+                    .effect_ref()
+                    .is_some_and(|effect| effect.downcast_ref::<crate::effects::PayEnergyEffect>().is_some());
+            if paid { format!("pay {price}") } else { lowercase_first(price) }
+        })
+        .collect::<Vec<_>>()
+        .join(" and ");
+    let mut filter = grant.filter.clone();
+    filter.zone = None;
+    if filter.owner == Some(PlayerFilter::You) {
+        filter.owner = None;
+    }
+    // "nonland card" names every spell (a land is never cast).
+    let mut unrestricted = filter.clone();
+    unrestricted.excluded_card_types.retain(|card_type| *card_type != CardType::Land);
+    unrestricted.union_surface = Default::default();
+    let every_spell = unrestricted == ObjectFilter::default();
+    match &grant.beneficiary {
+        PlayerFilter::You => {
+            let spells = if every_spell {
+                "spells".to_string()
+            } else {
+                format!(
+                    "{}s",
+                    super::normalize_common::describe_cast_spell_filter(
+                        &unrestricted,
+                        super::normalize_common::CastSpellFilterContext::EnclosingPermission,
+                    )
+                )
+            };
+            Some(format!("You may {payment} rather than pay the mana cost for {spells} you cast"))
+        }
+        PlayerFilter::Any if every_spell => Some(format!(
+            "Rather than pay the mana cost for a spell, its controller may {payment}"
+        )),
+        _ => None,
+    }
+}
+
 /// "Once during each of your turns, you may play lands and permanent spells
 /// with mana value 3 or less from your graveyard": a play permission read
 /// from its typed fields.
@@ -1000,6 +1123,38 @@ fn audit_play_from_grant(grant: &crate::grant::GrantSpec) -> Option<String> {
     // Agenda), "play lands and cast Insect spells" (Zask): a land arm and a
     // nonland arm are a land play plus a spell cast.
     let land_play_and_cast = match filter.any_of.as_slice() {
+        // "play a land or cast a permanent spell with mana value 3 or less"
+        // (Serra Paragon), "play a historic land or cast a historic
+        // permanent spell" (The Eighth Doctor): one use each turn is one
+        // land play or one permanent spell.
+        [land, permanent]
+            if grant.usage_limit == Some(ironsmith_core::GrantUsageLimit::OnceDuringEachOfYourTurns)
+                && land.card_types.as_slice() == [CardType::Land]
+                && permanent.excluded_card_types.as_slice() == [CardType::Land]
+                && permanent.card_types.contains(&CardType::Artifact)
+                && permanent.card_types.contains(&CardType::Creature)
+                && permanent.card_types.contains(&CardType::Enchantment)
+                && permanent.card_types.contains(&CardType::Planeswalker)
+                && {
+                    let mut rest_filter = filter.clone();
+                    rest_filter.any_of.clear();
+                    rest_filter.union_surface = Default::default();
+                    rest_filter == ObjectFilter::default()
+                } =>
+        {
+            let mut land = land.clone();
+            land.union_surface = Default::default();
+            let mut permanent = permanent.clone();
+            permanent.union_surface = Default::default();
+            Some(format!(
+                "{} or cast {}",
+                with_indefinite_article(land.describe().without_article()),
+                with_indefinite_article(&super::normalize_common::describe_cast_spell_filter(
+                    &permanent,
+                    super::normalize_common::CastSpellFilterContext::EnclosingPermission,
+                ))
+            ))
+        }
         [land, nonland]
             if land.card_types.as_slice() == [CardType::Land]
                 && nonland.excluded_card_types.as_slice() == [CardType::Land]
@@ -1268,7 +1423,7 @@ pub(super) fn mana_spend_scope(scope: &ironsmith_core::ManaSpendScope) -> String
         Scope::AllCosts => String::new(),
         Scope::ActivationCostsOf(filter) => {
             let holder = objects(filter);
-            if holder.starts_with("this ") && holder.split(' ').count() == 2 {
+            if filter.is_source_only() {
                 format!(" to pay the activation costs of {holder}'s abilities")
             } else {
                 let (holder, _, _) = set_subject(filter);
@@ -1727,13 +1882,14 @@ fn replaced_event(event: &ironsmith_core::ReplacedEventSpec) -> String {
                 );
             }
             let self_reference = object.source;
+            let names_creature = object.card_types.contains(&CardType::Creature);
             let object = event_object(object);
             match (from, to) {
                 (None, Some(Zone::Battlefield)) => format!("{object} would enter the battlefield"),
                 // CR 700.4: only a creature dies; another named permanent kind
                 // is put into a graveyard from the battlefield.
                 (Some(Zone::Battlefield), Some(Zone::Graveyard))
-                    if object.contains("creature")
+                    if names_creature
                         || (self_reference
                             && !matches!(
                                 object.as_str(),
@@ -1817,14 +1973,19 @@ fn amount_replacement(
             )
         }
         E::KeywordAction { action, performer } => {
-            let verb = action.infinitive();
-            let verb = verb.strip_suffix(" cards").unwrap_or(verb);
+            // The action's verb, without the cards an action that counts
+            // cards names in its infinitive.
+            let verb = match *action {
+                ironsmith_core::KeywordActionKind::Mill => "mill",
+                ironsmith_core::KeywordActionKind::DrawCards => "draw",
+                other => other.infinitive(),
+            };
             let subject = if matches!(performer, PlayerFilter::You) { "you" } else { "they" };
             // Copying counts times, not cards: "If you would copy a spell one
             // or more times, you copy it that many times plus one instead".
-            let (noun, again) = match verb.strip_suffix(" a spell") {
-                Some(base) => ("times", format!("{base} it")),
-                None => ("cards", verb.to_string()),
+            let (noun, again) = match *action {
+                ironsmith_core::KeywordActionKind::CopySpell => ("times", "copy it".to_string()),
+                _ => ("cards", verb.to_string()),
             };
             let changed = amount(&format!("many {noun}"), noun);
             let changed = match modifier {
@@ -1906,7 +2067,7 @@ fn companion_condition(condition: &ironsmith_core::CompanionDeckCondition) -> St
 /// The subject of a characteristic-setting rule: a definite object reads
 /// in the singular ("Enchanted land is ..."), a class of objects in the
 /// plural ("Lands you control are ... in addition to their other types").
-fn set_subject(filter: &ObjectFilter) -> (String, &'static str, &'static str) {
+pub(in crate::compiled_text) fn set_subject(filter: &ObjectFilter) -> (String, &'static str, &'static str) {
     let description = objects(filter);
     if ["enchanted ", "equipped ", "this ", "that ", "the ", "target "]
         .iter()
@@ -1980,6 +2141,9 @@ fn audit_payload_reading_into(
     model: &crate::static_abilities::CompiledStaticAbility,
     ending: &mut ironsmith_core::sentence_punctuation::SentenceEnding,
 ) -> Option<String> {
+    if let Some(reading) = conditional_source_lure(model) {
+        return Some(reading);
+    }
     Some(match &model.payload {
         P::OptionalTextFragments(spec) => if spec.casting_payment.is_some() {
             "For each time you pay this spell's optional additional cost, remove one bracketed text fragment from it".to_string()
@@ -2052,6 +2216,9 @@ fn audit_payload_reading_into(
                 if let Some(price) = audit_limited_dynamic_mana_value_price_grant(&grant) {
                     return price;
                 }
+                if let Some(price) = audit_hand_alternative_price_grant(&grant) {
+                    return price;
+                }
                 if let Some(free) = audit_source_exiled_free_cast_grant(&grant) {
                     return free;
                 }
@@ -2083,7 +2250,7 @@ fn audit_payload_reading_into(
                     audit_play_from_grant(&grant).unwrap_or(display)
                 } else {
                     let riders = audit_permanent_this_way_riders(&grant);
-                    if riders.is_empty() || display.contains(" this way") {
+                    if riders.is_empty() {
                         display
                     } else {
                         format!("{}{riders}", display.trim_end_matches('.'))
@@ -2157,9 +2324,7 @@ fn audit_payload_reading_into(
         {
             let (subject, verb, _) = set_subject(&grant.filter);
             // The authored "All lands have ..." quantifier is kept.
-            let subject = if grant.set_quantifier_surface == Some(ironsmith_core::SetQuantifierSurface::All)
-                && !subject.starts_with("All ")
-            {
+            let subject = if grant.set_quantifier_surface == Some(ironsmith_core::SetQuantifierSurface::All) {
                 format!("All {}", lowercase_first(&subject))
             } else {
                 subject
@@ -2233,6 +2398,74 @@ fn audit_payload_reading_into(
         {
             let (subject, verb, _) = set_subject(&grant.filter);
             format!("{subject} {} {}", if verb == "is" { "has" } else { "have" }, ability_model(&grant.ability))
+        }
+        // "As long as this Spacecraft isn't a creature, it has hexproof"
+        // (Romulan Bird-of-Prey): a keyword the source has while it is not a
+        // creature leads with that gate.
+        P::GrantObjectAbilityForFilter(grant)
+            if grant.additional_abilities.is_empty()
+                && grant.filter.source
+                && matches!(&grant.ability.kind, ironsmith_core::AbilityKind::Static(_))
+                && merge_passes::is_keyword_phrase(&ability_model(&grant.ability))
+                && matches!(
+                    &grant.condition,
+                    Some(crate::effect::Condition::Not(negated))
+                        if matches!(negated.as_ref(), crate::effect::Condition::SourceMatches(kind)
+                            if kind.card_types.as_slice() == [CardType::Creature] && {
+                                let mut rest = kind.clone();
+                                rest.card_types.clear();
+                                rest.zone = None;
+                                rest.union_surface = Default::default();
+                                rest == ObjectFilter::default()
+                            })
+                ) =>
+        {
+            format!(
+                "As long as {} isn't a creature, it has {}",
+                card_self_subject().unwrap_or_else(this_perm),
+                ability_model(&grant.ability).to_ascii_lowercase()
+            )
+        }
+        // "This creature has indestructible as long as you control at least
+        // two other Merfolk" (Svyelun of Sea and Sky, Ice-Fang Coatl): a
+        // keyword the card itself has while you control enough other
+        // permanents of a kind.
+        P::GrantObjectAbilityForFilter(grant)
+            if grant.additional_abilities.is_empty()
+                && grant.filter.source
+                && matches!(&grant.ability.kind, ironsmith_core::AbilityKind::Static(_))
+                && merge_passes::is_keyword_phrase(&ability_model(&grant.ability))
+                && matches!(
+                    &grant.condition,
+                    Some(crate::effect::Condition::CountComparison {
+                        count: crate::static_abilities::AnthemCountExpression::MatchingFilter(counted),
+                        comparison: ironsmith_core::Comparison::GreaterThanOrEqual(2..=7),
+                        ..
+                    }) if counted.other
+                        && counted.controller == Some(PlayerFilter::You)
+                        && counted.zone == Some(Zone::Battlefield)
+                ) =>
+        {
+            let Some(crate::effect::Condition::CountComparison {
+                count: crate::static_abilities::AnthemCountExpression::MatchingFilter(counted),
+                comparison: ironsmith_core::Comparison::GreaterThanOrEqual(minimum),
+                ..
+            }) = &grant.condition
+            else {
+                return None;
+            };
+            let mut kind = counted.clone();
+            kind.other = false;
+            kind.controller = None;
+            kind.zone = None;
+            let amount = ironsmith_core::cardinal_word(*minimum as u32)
+                .unwrap_or_else(|| minimum.to_string());
+            format!(
+                "{} has {} as long as you control at least {amount} other {}",
+                capitalize_first(&card_self_subject().unwrap_or_else(this_perm)),
+                ability_model(&grant.ability).to_ascii_lowercase(),
+                pluralize_noun_phrase(kind.describe().without_article())
+            )
         }
         // "Other Dogs you control have unleash" (Tesak): the granted keyword
         // (CR 702.98a) names itself.
@@ -2346,6 +2579,16 @@ fn audit_payload_reading_into(
                 subject.push_str(&format!(
                     " dealt damage this turn by {}",
                     with_indefinite_article(&damager_noun)
+                ));
+            }
+            // "exile it with an ice counter on it instead" (Draugr
+            // Necromancer, Rayami): one counter placed by the exile itself.
+            if let [(counter, 1)] = exile_with_counters.as_slice()
+                && follow_up_effects.is_empty()
+            {
+                return Some(format!(
+                    "If {subject} would die, exile it with {} on it instead",
+                    with_indefinite_article(&format!("{} counter", describe_counter_type(*counter)))
                 ));
             }
             let mut text = format!("If {subject} would die, exile it instead");
@@ -2559,6 +2802,14 @@ fn audit_payload_reading_into(
                 .collect::<Vec<_>>();
             let choice = if *kinds > 1 {
                 format!("your choice of {} different counters from among {}", count_words(*kinds), or_list(&choices))
+            } else if counter_types.len() >= 3 && matches!(count, crate::effect::Value::Fixed(1)) {
+                // Three or more single counters name the noun once: "your
+                // choice of a +1/+1, first strike, or vigilance counter".
+                let names = counter_types
+                    .iter()
+                    .map(|counter| describe_counter_type(*counter))
+                    .collect::<Vec<_>>();
+                format!("your choice of {} counter", with_indefinite_article(&or_list(&names)))
             } else {
                 format!("your choice of {}", or_list(&choices))
             };
@@ -2767,18 +3018,6 @@ fn audit_payload_reading_into(
             "{} cost an additional {amount} life to cast",
             capitalize_first(&objects(filter))
         ),
-        // Only a permanent's controller activates its abilities (CR 602.2),
-        // so "you control" makes "you" the activator.
-        P::ActivateAbilitiesAsThoughHaste { filter, .. }
-            if objects(filter).ends_with(" you control")
-                && pluralize_relative_object_phrase(&strip_leading_article(&objects(filter)))
-                    .starts_with("creatures ") =>
-        {
-            format!(
-                "You may activate abilities of {} as though those creatures had haste",
-                pluralize_relative_object_phrase(&strip_leading_article(&objects(filter)))
-            )
-        }
         P::ActivateAbilitiesAsThoughHaste { filter, .. } => {
             let (subject, is, _) = set_subject(filter);
             let pronoun = if is == "is" { "it" } else { "those creatures" };
@@ -2805,7 +3044,8 @@ fn audit_payload_reading_into(
         }
         P::BandsWithOther(filter) => format!("Bands with other {}", objects(filter)),
         P::CounterLimit { counter_type, maximum, .. } => format!(
-            "This can't have more than {maximum} {} counters on it",
+            "{} can't have more than {maximum} {} counters on it",
+            cap_this_perm(),
             describe_counter_type(*counter_type)
         ),
         P::UntapDuringEachOtherPlayersUntapStep { filter, opponents_only, .. } => format!(
@@ -3016,10 +3256,6 @@ fn audit_payload_reading_into(
             }
             let described = objects(&hand_filter);
             let noun = strip_indefinite_article(&described).to_string();
-            let noun = match noun.strip_prefix("another ") {
-                Some(rest) if count.max != Some(1) => format!("other {rest}"),
-                _ => noun,
-            };
             let simple = !count.dynamic_x && !count.up_to_x && !count.random;
             let quantity = match (count.min, count.max) {
                 (0, None) if simple => format!(
@@ -3184,6 +3420,35 @@ fn audit_payload_reading_into(
             {
                 return Some(rendered);
             }
+            // "As this creature enters, you may return a nonland permanent
+            // you control to its owner's hand. If you do, this creature
+            // enters with a +1/+1 counter on it" (Rescuer Sphinx, Devouring
+            // Hellion; CR 614.1c): counters gained for taking the optional
+            // action are counters the permanent enters with.
+            if *uses_enters_with_counter_surface
+                && !*turns_face_up_only
+                && !*also_turns_face_up
+                && transforms_into.is_none()
+                && !*entry_instead_surface
+                && let [may_effect, if_effect] = program.flattened_default_effects()
+                && let Some(with_id) = may_effect.downcast_ref::<crate::effects::WithIdEffect>()
+                && with_id.effect.downcast_ref::<crate::effects::MayEffect>().is_some()
+                && let Some(followup) = if_effect.downcast_ref::<crate::effects::IfEffect>()
+                && followup.condition == with_id.id
+                && followup.predicate == crate::effect::EffectPredicate::Happened
+                && followup.else_.is_empty()
+                && let [put_effect] = followup.then.as_slice()
+                && let Some(put) = put_effect.downcast_ref::<crate::effects::PutCountersEffect>()
+                && matches!(put.target.base(), crate::target::ChooseSpec::Source)
+            {
+                let option = effects(std::slice::from_ref(may_effect));
+                return Some(format!(
+                    "As {this_perm} enters, {}. If you do, {this_perm} enters with {}",
+                    lowercase_first(option.trim().trim_end_matches('.')),
+                    super::render_effects::describe_as_enters_counter_phrase_on_it(&put.amount, put.counter_type),
+                    this_perm = this_perm()
+                ));
+            }
             let event = if *turns_face_up_only {
                 "is turned face up"
             } else if *also_turns_face_up {
@@ -3321,10 +3586,9 @@ fn audit_payload_reading_into(
             {
                 let steps = effects(prefix);
                 let steps = steps.trim().trim_end_matches('.');
-                let steps = steps.strip_prefix("you choose ").map_or(steps.to_string(), |rest| format!("choose {rest}"));
                 return Some(format!(
                     "As {this_perm} enters, {}. {cap_this_perm} enters with that many {} counters on it",
-                    lowercase_first(&steps),
+                    lowercase_first(steps),
                     describe_counter_type(put.counter_type)
                 , cap_this_perm = cap_this_perm(), this_perm = this_perm()));
             }
@@ -3341,22 +3605,18 @@ fn audit_payload_reading_into(
                             .downcast_ref::<crate::effects::ChoosePlayerEffect>()
                             .is_some_and(|choice| choice.chooser == PlayerFilter::You && !choice.random) =>
                 {
+                    // What each choice chooses, from its clause parts.
                     let choice = |effect: &Effect| -> String {
-                        let text = effects(std::slice::from_ref(effect));
-                        let rest = text
-                            .strip_prefix("you choose ")
-                            .or_else(|| text.strip_prefix("choose "))
-                            .map(str::to_string);
-                        rest.unwrap_or(text)
+                        match super::normalize_common::describe_effect_object(effect) {
+                            Some(object) => object.trim().trim_end_matches('.').to_string(),
+                            None => effects(std::slice::from_ref(effect)),
+                        }
                     };
                     format!("choose {} and {}", choice(first), choice(second))
                 }
                 list => effects(list),
             };
-            let body = match body.strip_prefix("you choose ") {
-                Some(rest) => format!("choose {rest}"),
-                None => body,
-            };
+
             // An "as this transforms into <this face>" program (CR 712.x)
             // runs as the permanent becomes the face that carries it, which
             // the card-level pass names ("transforms into Shinryu, ...").
@@ -3397,8 +3657,8 @@ fn audit_payload_reading_into(
             source_filter, target_player_filter, target_object_filter, factor: 2, combat_only: false, noncombat_only: false, ..
         } if {
             let source = damage_source_objects(source_filter);
-            let head = if source.starts_with("this ") { source.clone() } else { "equipped creature".to_string() };
-            (source.starts_with("this ") || source == "a creature with this Equipment attached to it")
+            let head = if source_filter.is_source_only() { source.clone() } else { "equipped creature".to_string() };
+            (source_filter.is_source_only() || source == "a creature with this Equipment attached to it")
                 && matches!(
                     damage_scope(source_filter, target_player_filter, target_object_filter, "")
                         .strip_prefix(head.as_str()),
@@ -3410,7 +3670,7 @@ fn audit_payload_reading_into(
                 )
         } => {
             let source = damage_source_objects(source_filter);
-            let source = if source.starts_with("this ") { source } else { "equipped creature".to_string() };
+            let source = if source_filter.is_source_only() { source } else { "equipped creature".to_string() };
             format!("Double all damage {source} would deal")
         }
         // "Double all damage that sources you control of the chosen type
@@ -3420,8 +3680,7 @@ fn audit_payload_reading_into(
             source_filter, target_player_filter, target_object_filter, factor,
             combat_only: false, noncombat_only: false, double_all_damage_surface: true, ..
         } if matches!(*factor, 2 | 3)
-            && damage_scope(source_filter, target_player_filter, target_object_filter, "")
-                .ends_with(" would deal damage") =>
+            && damage_names_no_recipient(target_player_filter, target_object_filter) =>
         {
             // "Double all damage that creature sources you control would
             // deal" (Absorbing Man and Titania): an unzoned creature dealer
@@ -3822,11 +4081,13 @@ fn audit_payload_reading_into(
                     right: crate::effect::Value::Fixed(right),
                 } if left == right);
             // A timing window reads as the window ("during your draw step").
-            let condition = describe_condition(condition);
-            let when = match condition.strip_prefix("timing restriction: ") {
+            let when = match condition {
                 _ if always => String::new(),
-                Some(window) => format!(" {window}"),
-                None => format!(" while {condition}"),
+                crate::ConditionExpr::ActivationTiming(timing) => format!(
+                    " {}",
+                    super::normalize_common::describe_activation_timing_window(timing)
+                ),
+                condition => format!(" while {}", describe_condition(condition)),
             };
             // "instead return a creature card from your graveyard to the
             // battlefield. If you can't, you lose the game." (Out of the
@@ -3967,7 +4228,7 @@ fn audit_payload_reading_into(
             {
                 let noun = objects(filter);
                 let noun = strip_indefinite_article(&noun);
-                if noun.contains("card") { pluralize_relative_object_phrase(noun) } else { format!("{noun} cards") }
+                format!("{noun} cards")
             },
             match order {
                 ironsmith_core::LibraryBottomOrder::Random => "a random",
@@ -4112,7 +4373,6 @@ fn audit_payload_reading_into(
             };
             let described = objects(filter);
             let noun = strip_indefinite_article(&described);
-            let noun = noun.strip_suffix(" card").unwrap_or(noun);
             format!(
                 "You may cast {noun} spells from {from} using their {} abilities",
                 sr(method).to_ascii_lowercase()
@@ -4147,8 +4407,7 @@ fn audit_payload_reading_into(
             let added = templates
                 .iter()
                 .map(|template| {
-                    let text = effects(std::slice::from_ref(template));
-                    let text = text.strip_prefix("create ").unwrap_or(&text).to_string();
+                    let text = created_object(template);
                     if !per_token {
                         // "those tokens plus an additional Map token"
                         // (Worldwalker Helm): the authored "additional".
@@ -4215,8 +4474,7 @@ fn audit_payload_reading_into(
                     let singles = templates
                         .iter()
                         .map(|template| {
-                            let text = effects(std::slice::from_ref(template));
-                            text.strip_prefix("create ").unwrap_or(&text).to_string()
+                            created_object(template)
                         })
                         .collect::<Vec<_>>();
                     if *choose_one {
@@ -4645,7 +4903,7 @@ fn audit_payload_reading_into(
             let inner = capitalize_first(audit_conditional_inner_reading(ability).trim());
             let inner = inner.trim_end_matches('.');
             let condition = describe_condition(condition);
-            let gate = condition.strip_prefix("as long as ").unwrap_or(&condition);
+            let gate = condition.as_str();
             match inner.split_once(". ") {
                 Some((permission, rider)) => format!("{permission} if {gate}. {rider}"),
                 None => format!("{inner} if {gate}"),
@@ -4697,6 +4955,72 @@ fn audit_payload_reading_into(
             });
             format!("{} if {}", inner.trim().trim_end_matches('.'), describe_condition(condition))
         }
+        // "As long as an opponent lost life this turn, each other Vampire you
+        // control enters with an additional +1/+1 counter on it" (Vampire
+        // Socialite): a gate on an entry-counter rule for other permanents
+        // leads the rule.
+        P::Conditional { ability, condition, .. }
+            if matches!(&ability.payload, P::EntersWithCountersAndSubtypesForFilter { .. }) =>
+        {
+            let inner = audit_conditional_inner_reading(ability);
+            format!(
+                "As long as {}, {}",
+                super::normalize_common::with_perfect_history_conditions(|| describe_condition(condition)),
+                lowercase_first(inner.trim().trim_end_matches('.'))
+            )
+        }
+        // "As long as this artifact is on the battlefield, it has all
+        // activated abilities of all land cards in all graveyards" (Mirran
+        // Safehouse, Necrotic Ooze); "As long as this creature is on the
+        // battlefield, it's a land in addition to its other types" (Awakened
+        // Skyclave): a rule about the card itself, gated on its own location,
+        // names the card in the gate and "it" in the rule.
+        P::Conditional { ability, condition: crate::ConditionExpr::SourceIsInZone(Zone::Battlefield), .. }
+            if matches!(&ability.payload, P::CopyActivatedAbilities(_))
+                || matches!(
+                    &ability.payload,
+                    P::AddCardTypes { filter, card_types } if filter.source && card_types.len() == 1
+                ) =>
+        {
+            let subject = card_self_subject().unwrap_or_else(this_perm);
+            let inner = if let P::AddCardTypes { card_types, .. } = &ability.payload {
+                format!(
+                    "it is {} in addition to its other types",
+                    with_indefinite_article(&card_types[0].name().to_ascii_lowercase())
+                )
+            } else {
+                let _pronoun = ironsmith_core::filter_model::SourceSelfReferenceScope::install("it");
+                audit_conditional_inner_reading(ability)
+            };
+            format!(
+                "As long as {subject} is on the battlefield, {}",
+                lowercase_first(inner.trim().trim_end_matches('.'))
+            )
+        }
+        // "As long as this artifact is untapped, each player chooses
+        // artifact, creature, or land during their untap step. That player
+        // can untap only permanents of the chosen type this step." (Storage
+        // Matrix, CR 502.3): the gate scopes both sentences, so it leads.
+        P::Conditional { ability, condition, .. }
+            if matches!(
+                &ability.payload,
+                P::UntapStepChosenCardTypeOnly { player: PlayerFilter::Any, card_types, .. }
+                    if card_types.len() >= 2
+            ) =>
+        {
+            let P::UntapStepChosenCardTypeOnly { card_types, .. } = &ability.payload else {
+                return None;
+            };
+            let kinds = card_types
+                .iter()
+                .map(|card_type| card_type.name().to_string())
+                .collect::<Vec<_>>();
+            format!(
+                "As long as {}, each player chooses {} during their untap step. That player can untap only permanents of the chosen type this step",
+                describe_condition(condition),
+                or_list(&kinds)
+            )
+        }
         P::Conditional { ability, condition, .. } => {
             let inner = audit_payload_reading(ability).unwrap_or_else(|| {
                 crate::static_abilities::StaticAbility::from_model(ability.as_ref().clone()).display()
@@ -4724,8 +5048,7 @@ fn audit_payload_reading_into(
             // 702.8a): "You may cast this spell as though it had flash if
             // you control a green or blue permanent".
             if ability.id == Some(crate::static_abilities::StaticAbilityId::Flash) {
-                let rest = condition.strip_prefix("as long as ").unwrap_or(&condition);
-                return Some(format!("You may cast this spell as though it had flash if {rest}"));
+                return Some(format!("You may cast this spell as though it had flash if {condition}"));
             }
             // "This ability costs {2} less to activate if you control a
             // legendary creature" (Esquire of the King): a cost change bound
@@ -4737,7 +5060,6 @@ fn audit_payload_reading_into(
                     | P::ActivatedAbilityCostIncrease { filter, .. }
                     if *filter == ObjectFilter::source()
             ) && !sentence
-                && !trimmed.contains(" as long as ")
                 // "During your turn, this ability costs {1} less" keeps its
                 // timing window first (Hylda's Crown of Winter).
                 && !matches!(
@@ -4746,16 +5068,15 @@ fn audit_payload_reading_into(
                         | crate::ConditionExpr::ActivationTiming(ActivationTiming::DuringYourTurn)
                 )
             {
-                let rest = condition.strip_prefix("as long as ").unwrap_or(&condition);
-                return Some(format!("{trimmed} if {rest}"));
+                return Some(format!("{trimmed} if {condition}"));
             }
-            match condition.strip_prefix("as long as ").or(Some(condition.as_str())) {
+            match condition.as_str() {
                 // "During your turn, prevent all damage ...".
-                Some("it's your turn") if sentence && !trimmed.contains(" as long as ") => format!(
+                "it's your turn" if sentence => format!(
                     "During your turn, {}",
                     lowercase_first(trimmed.trim_end_matches('.'))
                 ),
-                Some(rest) if sentence && !trimmed.contains(" as long as ") => format!(
+                rest if sentence => format!(
                     "As long as {rest}, {}",
                     lowercase_first(trimmed.trim_end_matches('.'))
                 ),
@@ -4763,14 +5084,108 @@ fn audit_payload_reading_into(
                 // of cards in your graveyard cost {2} less to activate. This
                 // effect can't reduce ..." (Convergence of Dominion): a gate
                 // over a multi-sentence rule scopes all of it, so it leads.
-                Some(rest)
-                    if trimmed.contains(". ")
-                        && !trimmed.contains(" as long as ")
-                        && !trimmed.contains('"') =>
+                rest if trimmed.contains(". ") && !trimmed.contains('"') =>
                 {
                     format!("As long as {rest}, {}", lowercase_first(trimmed.trim_end_matches('.')))
                 }
                 _ => format!("{inner} {}", static_condition_clause(gate)),
+            }
+        }
+        // "Power-up abilities of other creatures you control cost {3} less to
+        // activate" (Hulk, Gamma Goliath), "Equip abilities of other
+        // Equipment you control cost {1} less to activate" (Bladehold
+        // War-Whip): a reduction for one keyword's abilities names them.
+        P::ActivatedAbilityCostReduction {
+            optional: false,
+            filter,
+            reduction,
+            replacement_mana_cost: None,
+            condition: Some(
+                keyed @ (ironsmith_core::ActivatedAbilityCostCondition::Keyword(_)
+                | ironsmith_core::ActivatedAbilityCostCondition::EquipAbility { targeting: None }),
+            ),
+            per_matching_objects: None,
+            per_basic_land_types_among: None,
+            multiplier: None,
+            minimum_total_mana: None,
+            reduction_mana: None,
+            ..
+        } if filter.other
+            && filter.controller == Some(PlayerFilter::You)
+            && match keyed {
+                ironsmith_core::ActivatedAbilityCostCondition::Keyword(keyword) => {
+                    keyword.official_keyword().is_some()
+                }
+                _ => true,
+            } =>
+        {
+            let keyword = match keyed {
+                ironsmith_core::ActivatedAbilityCostCondition::Keyword(keyword) => {
+                    keyword.official_keyword().unwrap_or_default()
+                }
+                _ => "equip",
+            };
+            let mut kind = filter.clone();
+            kind.other = false;
+            kind.controller = None;
+            kind.zone = None;
+            let kinds = if kind.subtypes.as_slice() == [crate::types::Subtype::Equipment]
+                && kind.card_types.is_empty()
+            {
+                "Equipment".to_string()
+            } else {
+                pluralize_noun_phrase(strip_indefinite_article(&objects(&kind)))
+            };
+            format!(
+                "{} abilities of other {kinds} you control cost {{{reduction}}} less to activate",
+                capitalize_first(keyword)
+            )
+        }
+        // Behold (CR 701.62): reveal one from your hand or choose one you
+        // control. "As this land enters, you may behold a Jace. If you
+        // don't, this land enters tapped." (Theorist's Sanctum); a
+        // reveal-a-card land keeps its gate: "This land enters tapped unless
+        // you have a Soldier card in hand or you control a Soldier."
+        P::EntersTappedUnlessCondition { condition: crate::ConditionExpr::Or(held, controlled), if_not_surface: false, .. }
+            if matches!(
+                (held.as_ref(), controlled.as_ref()),
+                (
+                    crate::ConditionExpr::YouHaveCardInHandMatching(held),
+                    crate::ConditionExpr::YouControl(controlled),
+                ) if matches!(held.subtypes.as_slice(), [_])
+                    && held.subtypes == controlled.subtypes
+                    && {
+                        let mut rest = held.clone();
+                        rest.subtypes.clear();
+                        rest.union_surface = Default::default();
+                        rest == ObjectFilter::default()
+                    }
+                    && {
+                        let mut rest = controlled.clone();
+                        rest.subtypes.clear();
+                        rest.zone = None;
+                        rest.union_surface = Default::default();
+                        rest == ObjectFilter::default()
+                    }
+            ) =>
+        {
+            let crate::ConditionExpr::YouHaveCardInHandMatching(held) = held.as_ref() else {
+                return None;
+            };
+            let subtype = held.subtypes[0].to_string();
+            let land = card_self_subject().unwrap_or_else(this_perm);
+            if held.union_surface.explicit_card_noun() {
+                format!(
+                    "{} enters tapped unless you have {} in hand or you control {}",
+                    capitalize_first(land),
+                    with_indefinite_article(&format!("{subtype} card")),
+                    with_indefinite_article(&subtype)
+                )
+            } else {
+                format!(
+                    "As {land} enters, you may behold {}. If you don't, {land} enters tapped",
+                    with_indefinite_article(&subtype)
+                )
             }
         }
         P::ForetellSpecialActionModifier { generic_reduction, any_players_turn, first_each_turn, plot } => format!(
@@ -5465,9 +5880,6 @@ pub(crate) fn audit_noncreature_self_graveyard_replacement(
         return None;
     }
     let subject = event_object(object);
-    if subject.contains("creature") {
-        return None;
-    }
     Some(format!(
         "If {subject} would be put into a graveyard from the battlefield, {}{} instead",
         may(*optional),
@@ -5810,3 +6222,384 @@ fn conjunctive_controlled_set_subject(filter: &ObjectFilter) -> Option<String> {
 }
 
 use ironsmith_core::filter_model::{cap_this_perm, cap_this_src, this_perm, this_src};
+
+// ---------------------------------------------------------------------------
+// fa wave 8: typed readers answering the engine's audit requests.
+// ---------------------------------------------------------------------------
+
+/// How a grant to every object matching a filter names its recipients.
+enum GrantRecipients {
+    /// One plural set: "Slivers you control", "all lands".
+    Set(String),
+    /// Member by member: "each creature you control with a +1/+1 counter on
+    /// it".
+    Each(String),
+}
+
+/// The recipients of a grant to every object matching `filter`, read from the
+/// typed parts of the filter's description: its determiner (an indefinite
+/// article, the exclusion "another", or none), its head noun and the counter
+/// requirement's number. `None` for a filter that names definite objects or
+/// whose description reports no parts.
+fn grant_recipients(filter: &ObjectFilter) -> Option<GrantRecipients> {
+    // Cards in a hand or graveyard keep the reading of their own line: the
+    // authored number ("Each creature card in your graveyard has ...", "Land
+    // cards in your graveyard have ...") is not recorded on every such grant.
+    if !matches!(filter.zone, None | Some(Zone::Battlefield)) {
+        return None;
+    }
+    let phrase = filter.describe();
+    if phrase.is_target() {
+        return None;
+    }
+    let (other, kind) = match phrase.exclusion() {
+        Some(ironsmith_core::filter_model::FilterExclusionWord::Another) => {
+            ("other ", phrase.without_exclusion()?)
+        }
+        Some(ironsmith_core::filter_model::FilterExclusionWord::Other) => return None,
+        None if phrase.indefinite_article().is_some() => ("", phrase.without_article()),
+        // No determiner at all: an uncontrolled kind ("land", "Sliver
+        // creature", "creature with flying").
+        None => {
+            // The source, one known object and the attached object
+            // ("enchanted creature") are definite, not a kind.
+            if filter.source || filter.specific.is_some() || !filter.tagged_constraints.is_empty() {
+                return None;
+            }
+            phrase.head()?;
+            let plural = pluralize_relative_object_phrase(phrase.text());
+            // A kind that is only its head noun is every such object ("All
+            // lands", "All Sliver creatures"); a qualified one stays bare
+            // ("White creatures", "Creatures without flying").
+            let whole_kind = phrase.after_leading_head().is_some_and(str::is_empty)
+                && filter.card_types.len() <= 1;
+            return Some(GrantRecipients::Set(if whole_kind {
+                format!("all {plural}")
+            } else {
+                plural
+            }));
+        }
+    };
+    // A requirement on one object's own counters ("with a +1/+1 counter on
+    // it") tells the members apart one by one; a plural requirement ("with
+    // +1/+1 counters on them") already reads the set.
+    if filter.with_counter.is_some() && !filter.counter_requirement_surface().2 {
+        return Some(GrantRecipients::Each(format!("each {other}{kind}")));
+    }
+    Some(GrantRecipients::Set(format!("{other}{}", pluralize_relative_object_phrase(kind))))
+}
+
+/// The answer to the engine's `GrantRecipientSet` request.
+pub(in crate::compiled_text) fn grant_recipient_set(filter: &ObjectFilter) -> Option<String> {
+    match grant_recipients(filter)? {
+        GrantRecipients::Set(subject) => Some(subject),
+        GrantRecipients::Each(_) => None,
+    }
+}
+
+/// The answer to the engine's `GrantRecipientEach` request.
+pub(in crate::compiled_text) fn grant_recipient_each(filter: &ObjectFilter) -> Option<String> {
+    match grant_recipients(filter)? {
+        GrantRecipients::Each(subject) => Some(subject),
+        GrantRecipients::Set(_) => None,
+    }
+}
+
+/// "As long as seven or more cards are in your graveyard, all creatures able
+/// to block this creature do so" (Stone-Tongue Basilisk): a gated lure on the
+/// source leads with its gate.
+fn conditional_source_lure(
+    model: &crate::static_abilities::CompiledStaticAbility,
+) -> Option<String> {
+    let P::Conditional { ability, condition, .. } = &model.payload else {
+        return None;
+    };
+    let P::RuleRestriction { restriction, additional_restrictions, .. } = &ability.payload else {
+        return None;
+    };
+    if !additional_restrictions.is_empty() {
+        return None;
+    }
+    let lure = super::audit_source_lure_reading(restriction)?;
+    Some(format!("As long as {}, {}", describe_condition(condition), lowercase_first(&lure)))
+}
+
+// ---------------------------------------------------------------------------
+// fc wave 9: typed parts of rule restrictions and granted rules.
+// ---------------------------------------------------------------------------
+
+/// What a restriction says of the objects it restricts, worded for one such
+/// object and for several.
+pub(in crate::compiled_text) struct ObjectRuleWords {
+    singular: &'static str,
+    plural: &'static str,
+}
+
+impl ObjectRuleWords {
+    const fn uniform(words: &'static str) -> Self {
+        Self { singular: words, plural: words }
+    }
+
+    pub(in crate::compiled_text) fn words(&self, singular: bool) -> &'static str {
+        if singular { self.singular } else { self.plural }
+    }
+}
+
+/// A restriction that is one rule about the objects of one filter, as its
+/// typed parts: those objects, and the rule in their number.
+pub(in crate::compiled_text) fn restriction_object_rule(
+    restriction: &crate::effect::Restriction,
+) -> Option<(&ObjectFilter, ObjectRuleWords)> {
+    use crate::effect::Restriction as R;
+    let uniform = ObjectRuleWords::uniform;
+    Some(match restriction {
+        R::Attack(objects) => (objects, uniform("can't attack")),
+        R::AttackAlone(objects) => (objects, uniform("can't attack alone")),
+        R::AttackOnlyAlone(objects) => (objects, uniform("can only attack alone")),
+        R::Block(objects) => (objects, uniform("can't block")),
+        R::BlockAlone(objects) => (objects, uniform("can't block alone")),
+        R::AttackOrBlock(objects) => (objects, uniform("can't attack or block")),
+        R::AttackOrBlockAlone(objects) => (objects, uniform("can't attack or block alone")),
+        R::AttackBlockOrCrew(objects) => (objects, uniform("can't attack, block, or crew Vehicles")),
+        R::BeBlocked(objects) => (objects, uniform("can't be blocked")),
+        R::BeDestroyed(objects) => (objects, uniform("can't be destroyed")),
+        R::BeRegenerated(objects) => (objects, uniform("can't be regenerated")),
+        R::BeSacrificed(objects) => (objects, uniform("can't be sacrificed")),
+        R::BeTargeted(objects) => (objects, uniform("can't be targeted")),
+        R::BeCountered(objects) => (objects, uniform("can't be countered")),
+        R::BecomeUntapped(objects) => (objects, uniform("can't become untapped")),
+        R::BecomeSuspected(objects) => (objects, uniform("can't become suspected")),
+        R::Transform(objects) => (objects, uniform("can't transform")),
+        R::TurnFaceUp(objects) => (objects, uniform("can't be turned face up")),
+        R::PhaseOut(objects) => (objects, uniform("can't phase out")),
+        R::PhaseIn(objects) => (objects, uniform("can't phase in")),
+        R::MustBeBlocked(objects) => (objects, uniform("must be blocked if able")),
+        R::MustAttack(objects) => (
+            objects,
+            ObjectRuleWords {
+                singular: "attacks each combat if able",
+                plural: "attack each combat if able",
+            },
+        ),
+        R::MustBlock(objects) => (
+            objects,
+            ObjectRuleWords {
+                singular: "blocks each combat if able",
+                plural: "block each combat if able",
+            },
+        ),
+        R::Untap(objects) => (
+            objects,
+            ObjectRuleWords {
+                singular: "doesn't untap during its controller's untap step",
+                plural: "don't untap during their controllers' untap steps",
+            },
+        ),
+        _ => return None,
+    })
+}
+
+/// The answer to the engine's `SourceRuleReading` request: restrictions on
+/// their own source, read of the object that has them.
+pub(in crate::compiled_text) fn source_rule_reading(
+    request: &crate::static_abilities::SourceRuleReading,
+) -> Option<String> {
+    if request.subject_led {
+        // "Enchanted creature can't attack or block": each restriction is a
+        // rule of the recipient.
+        let rules = request
+            .restrictions
+            .iter()
+            .map(|restriction| {
+                // A granted sacrifice ban stays the recipient's own quoted
+                // ability ("have \"This token can't be sacrificed.\"").
+                if matches!(restriction, crate::effect::Restriction::BeSacrificed(_)) {
+                    return None;
+                }
+                let (objects, rule) = restriction_object_rule(restriction)?;
+                super::audit_filter_is_source(objects).then(|| rule.words(request.singular))
+            })
+            .collect::<Option<Vec<_>>>()?;
+        return Some(format!("{} {}", request.recipient, rules.join(" and ")));
+    }
+    // "All creatures able to block enchanted creature do so" (CR 509.1c): a
+    // lure names its recipient as the attacker.
+    let [crate::effect::Restriction::MustBlockSpecificAttacker { blockers, attacker }] =
+        request.restrictions.as_slice()
+    else {
+        return None;
+    };
+    if !super::audit_filter_is_source(attacker) {
+        return None;
+    }
+    Some(format!(
+        "All {} able to block {} do so",
+        super::audit_lured_blockers(blockers)?,
+        lowercase_first(&request.recipient)
+    ))
+}
+
+/// A static ability that is a rule with no subject of its own ("can't
+/// block", "doesn't untap during your untap step as long as you control a
+/// Reflection"), read from its model: the engine kind's own rule, under the
+/// gate of each `Conditional` around it.
+pub(in crate::compiled_text) fn model_recipient_rule(
+    model: &crate::static_abilities::CompiledStaticAbility,
+) -> Option<crate::static_abilities::RecipientRule> {
+    match &model.payload {
+        P::Conditional { ability, condition, .. } => {
+            let rule = model_recipient_rule(ability)?;
+            let gate = static_condition_clause(condition);
+            Some(crate::static_abilities::RecipientRule::numbered(
+                format!("{} {gate}", rule.words(true)),
+                format!("{} {gate}", rule.words(false)),
+            ))
+        }
+        // Restrictions that are all on the ability's own source.
+        P::RuleRestriction { restriction, additional_restrictions, .. } => {
+            let rules = std::iter::once(restriction)
+                .chain(additional_restrictions)
+                .map(|restriction| {
+                    restriction_object_rule(restriction)
+                        .filter(|(objects, _)| super::audit_filter_is_source(objects))
+                        .map(|(_, rule)| rule)
+                })
+                .collect::<Option<Vec<_>>>()?;
+            let words = |singular: bool| {
+                rules.iter().map(|rule| rule.words(singular)).collect::<Vec<_>>().join(" and ")
+            };
+            Some(crate::static_abilities::RecipientRule::numbered(words(true), words(false)))
+        }
+        _ => crate::static_abilities::StaticAbility::from_model(model.clone()).recipient_rule(),
+    }
+}
+
+/// The objects a restriction is about, read as the set they are ("Creatures
+/// with flying", "Green spells you control"): the typed filter's kind in the
+/// plural. `None` for definite objects (the source, one known or tagged
+/// object, a target), for an exclusion ("another ...") and for a union of
+/// kinds, which keep their own reading.
+fn restricted_object_set(filter: &ObjectFilter) -> Option<String> {
+    if !matches!(filter.zone, None | Some(Zone::Battlefield) | Some(Zone::Stack))
+        || filter.source
+        || filter.specific.is_some()
+        || !filter.tagged_constraints.is_empty()
+        || !filter.any_of.is_empty()
+        || filter.with_attached_object.is_some()
+    {
+        return None;
+    }
+    let phrase = filter.describe();
+    if phrase.is_target() || phrase.exclusion().is_some() {
+        return None;
+    }
+    let kind = if phrase.indefinite_article().is_some() {
+        phrase.without_article()
+    } else {
+        phrase.head()?;
+        phrase.text()
+    };
+    Some(capitalize_first(&pluralize_relative_object_phrase(kind)))
+}
+
+/// "Creatures with flying can't block", "Green spells you control can't be
+/// countered": a restriction that is one rule about every object of a kind
+/// names the kind as a set, with the rule in the plural.
+pub(in crate::compiled_text) fn restriction_set_reading(
+    restriction: &crate::effect::Restriction,
+) -> Option<String> {
+    use crate::effect::Restriction as R;
+    // These restrictions' own readings already choose their subject's number
+    // (a controller's sacrifice, a combat requirement, the untap step).
+    if matches!(
+        restriction,
+        R::BeSacrificed(_) | R::MustAttack(_) | R::MustBlock(_) | R::Untap(_)
+    ) {
+        return None;
+    }
+    let (objects, rule) = restriction_object_rule(restriction)?;
+    match restriction {
+        // Every creature one player controls is that player attacking.
+        R::Attack(attackers) if attackers.controller.is_some() => {
+            let mut rest = attackers.clone();
+            rest.zone = None;
+            rest.controller = None;
+            rest.card_types.clear();
+            if attackers.card_types.as_slice() == [CardType::Creature]
+                && !attackers.has_plural_object_noun_surface()
+                && rest == ObjectFilter::default()
+            {
+                return None;
+            }
+        }
+        // Spells named by a subtype or a keyword have their own reading.
+        R::BeCountered(spells) if !spells.subtypes.is_empty() || !spells.static_abilities.is_empty() => {
+            return None;
+        }
+        _ => {}
+    }
+    Some(format!("{} {}", restricted_object_set(objects)?, rule.words(false)))
+}
+
+/// "You can't sacrifice Treasure tokens" (Quark, Humble Proprietor): only a
+/// permanent's controller sacrifices it (CR 701.21a), so a sacrifice ban
+/// over a kind of permanents you control is a ban on you. The kind is one
+/// named by subtypes alone; a set of a card type you control keeps its own
+/// reading ("Creatures you control but don't own can't be sacrificed").
+pub(in crate::compiled_text) fn controller_sacrifice_ban(
+    restriction: &crate::effect::Restriction,
+) -> Option<String> {
+    let crate::effect::Restriction::BeSacrificed(objects) = restriction else {
+        return None;
+    };
+    if objects.controller != Some(PlayerFilter::You)
+        || !objects.card_types.is_empty()
+        || objects.owner.is_some()
+    {
+        return None;
+    }
+    let mut kind = objects.clone();
+    kind.controller = None;
+    Some(format!("You can't sacrifice {}", restricted_object_set(&kind).map(|set| lowercase_kind_set(&kind, set))?))
+}
+
+/// A set of objects inside a sentence: a subtype keeps its capital ("Treasure
+/// tokens"), any other kind reads lowercase ("nontoken permanents").
+fn lowercase_kind_set(kind: &ObjectFilter, set: String) -> String {
+    if kind.subtypes.is_empty() { lowercase_first(&set) } else { set }
+}
+
+/// Exploit (CR 702.110a) on a granted ability: its own enters trigger offers
+/// a sacrifice and, when one happened, emits the exploit keyword action.
+fn granted_ability_is_exploit(ability: &Ability) -> bool {
+    let AbilityKind::Triggered(triggered) = &ability.kind else {
+        return false;
+    };
+    if triggered.intervening_if.is_some()
+        || !triggered.choices.is_empty()
+        || !triggered
+            .trigger
+            .downcast_ref::<crate::triggers::ZoneChangeTrigger>()
+            .is_some_and(|enters| enters.this_object && enters.to.matches(Zone::Battlefield))
+    {
+        return false;
+    }
+    let [offer, consequence] = triggered.effects.flattened_default_effects() else {
+        return false;
+    };
+    let offered_sacrifice = offer
+        .downcast_ref::<crate::effects::WithIdEffect>()
+        .and_then(|identified| identified.effect.downcast_ref::<crate::effects::MayEffect>())
+        .is_some_and(|may| {
+            matches!(may.effects.as_slice(), [sacrifice]
+                if sacrifice.downcast_ref::<crate::effects::SacrificeEffect>().is_some())
+        });
+    offered_sacrifice
+        && consequence.downcast_ref::<crate::effects::IfEffect>().is_some_and(|then| {
+            then.else_.is_empty()
+                && matches!(then.then.as_slice(), [emit]
+                    if emit
+                        .downcast_ref::<crate::effects::EmitKeywordActionEffect>()
+                        .is_some_and(|emit| emit.action == ironsmith_core::KeywordActionKind::Exploit))
+        })
+}

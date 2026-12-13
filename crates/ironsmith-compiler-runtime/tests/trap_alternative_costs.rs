@@ -194,7 +194,7 @@ fn cast(
     game.turn.priority_player = Some(player);
     let action = action(game, player, spell, alternative).unwrap();
     announce(game, action, choices);
-    resolve_stack_entry_with(game, choices).unwrap();
+    resolve_stack_entry_with(game, choices).unwrap().expect_complete();
 }
 fn cast_fixture(
     game: &mut GameState,
@@ -724,7 +724,7 @@ fn nemesis_copies_the_exiled_creatures_copiable_values_and_exiles_only_that_toke
         }
         assert_eq!(queue.entries.len(), 1);
         put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut Choices::default()).unwrap();
-        resolve_stack_entry_with(&mut game, &mut Choices::default()).unwrap();
+        resolve_stack_entry_with(&mut game, &mut Choices::default()).unwrap().expect_complete();
         assert!(!game.battlefield.contains(&copy));
         assert!(game.battlefield.contains(&unrelated));
     }
@@ -985,7 +985,7 @@ fn foreign_owned_trap_permission_uses_the_prospective_caster_for_its_condition()
                 };
                 announce(&mut game, action, &mut choices);
                 assert_eq!(game.player(A).unwrap().mana_pool.total(), 0);
-                resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+                resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
                 assert_eq!(game.player(B).unwrap().library.len(), before - 13);
             }
         }
@@ -1363,7 +1363,7 @@ fn arrow_volley_keeps_announced_shares_and_commits_all_allocations_before_additi
                     ),
                 );
             }
-            resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+            resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
             let receipts = game
                 .turn_store
                 .turn_history

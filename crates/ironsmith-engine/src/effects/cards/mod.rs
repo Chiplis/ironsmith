@@ -79,7 +79,10 @@ pub(crate) use draw_cards::{
 };
 
 // Internal receipt consumers share the same discard observation/commit boundary.
-pub(crate) use discard::{commit_selected_discard_batch, prepare_selected_discard_batch};
+pub(crate) use discard::{
+    CleanupDiscardSelection, apply_shared_cleanup_discards, commit_selected_discard_batch,
+    prepare_selected_discard_batch,
+};
 pub(crate) use discard_hand::discard_hand_cards;
 
 pub(crate) use draw_cards::execute_turn_draw_proposal;
@@ -135,4 +138,4 @@ pub use note_object_names::NoteObjectNamesEffect;
 
 mod native_creation_graph;
 mod native_definition_equivalence;
-pub(crate) use native_definition_equivalence::trusted_native_scalar_effect;
+pub(crate) use native_definition_equivalence::{effect_equal, effects_equal, hash_scalar, scalar_mentions_player, trusted_native_scalar_effect};

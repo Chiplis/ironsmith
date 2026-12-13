@@ -32,6 +32,10 @@ use crate::grant_registry::GrantSource;
 use crate::target::ChooseSpec;
 pub type GrantEffect = ironsmith_core::GrantEffect<Grantable, GrantDuration>;
 
+crate::effect_defaults!(GrantEffect => GrantEffect;
+    CostCapability, PreparedActionCapability, ManaProductionCapability
+);
+
 /// Effect that grants something to a target card.
 ///
 /// This is the unified effect for granting abilities or alternative casting methods
@@ -41,15 +45,36 @@ pub type GrantEffect = ironsmith_core::GrantEffect<Grantable, GrantDuration>;
 /// - Derived alternative casting methods that use the granted card's mana cost
 ///
 /// The grant lasts for the specified duration (typically until end of turn).
-impl EffectExecutor for GrantEffect {
-    fn forecast_children(&self) -> crate::effects::ForecastChildren {
-        crate::effects::ForecastChildren::Deferred
-    }
-
+impl crate::effects::EffectStructure for GrantEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&crate::effect::Effect)) {
         crate::grant::visit_grantable_owned_effects(&self.grantable, visitor);
     }
+}
 
+impl crate::effects::TargetingCapability for GrantEffect {
+    fn supports_additional_target_role(&self, spec: &ChooseSpec) -> bool { self.target == *spec }
+
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        Some(&self.target)
+    }
+
+    fn target_description(&self) -> &'static str {
+        match &self.grantable {
+            Grantable::DerivedAlternativeCast(_) => "card",
+            Grantable::Ability(_) => "card",
+            Grantable::AlternativeCast(_) => "card",
+            Grantable::PlayFrom | Grantable::AlternativePrice { .. } => "card",
+        }
+    }
+}
+
+impl crate::effects::EffectForecast for GrantEffect {
+    fn forecast_children(&self) -> crate::effects::ForecastChildren {
+        crate::effects::ForecastChildren::Deferred
+    }
+}
+
+impl EffectExecutor for GrantEffect {
     fn execute(
         &self,
         game: &mut GameState,
@@ -179,21 +204,6 @@ impl EffectExecutor for GrantEffect {
                 );
                 Ok(EffectOutcome::resolved())
             }
-        }
-    }
-
-    fn supports_additional_target_role(&self, spec: &ChooseSpec) -> bool { self.target == *spec }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.target)
-    }
-
-    fn target_description(&self) -> &'static str {
-        match &self.grantable {
-            Grantable::DerivedAlternativeCast(_) => "card",
-            Grantable::Ability(_) => "card",
-            Grantable::AlternativeCast(_) => "card",
-            Grantable::PlayFrom | Grantable::AlternativePrice { .. } => "card",
         }
     }
 }

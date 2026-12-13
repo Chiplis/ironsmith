@@ -117,17 +117,17 @@ fn run(spell: &str, from_hand: bool, starting_energy: u32) -> Outcome {
             );
         }
         assert_eq!(game.stack.len(), 1, "{progress:?}");
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     } else {
         game.move_object_by_effect(raptor, Zone::Battlefield)
             .unwrap();
     }
     ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
     assert_eq!(game.stack.len(), 1, "enter trigger");
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     // Resolve a spell cast during the trigger, if any.
     while !game.stack.is_empty() {
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     }
     let zone_of = |stable| {
         game.object(game.find_object_by_stable_id(stable).unwrap())

@@ -7,6 +7,16 @@ use crate::replacement::{ReplacementAction, ReplacementEffect};
 
 pub type RegisterNextBatchEnterAsCopyEffect = ironsmith_core::RegisterNextBatchEnterAsCopyEffect;
 
+crate::effect_defaults!(RegisterNextBatchEnterAsCopyEffect => RegisterNextBatchEnterAsCopyEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability
+);
+
+impl crate::effects::EffectForecast for RegisterNextBatchEnterAsCopyEffect {
+    fn primary_execution_category(&self) -> EffectExecutionCategory {
+        EffectExecutionCategory::ReplacementRegistration
+    }
+}
+
 impl EffectExecutor for RegisterNextBatchEnterAsCopyEffect {
     fn execute(
         &self,
@@ -62,9 +72,5 @@ impl EffectExecutor for RegisterNextBatchEnterAsCopyEffect {
             .replacement_effects
             .add_batch_one_shot_effect(replacement);
         Ok(EffectOutcome::from_status(OutcomeStatus::Succeeded))
-    }
-
-    fn primary_execution_category(&self) -> EffectExecutionCategory {
-        EffectExecutionCategory::ReplacementRegistration
     }
 }

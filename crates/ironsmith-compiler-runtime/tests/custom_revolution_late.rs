@@ -78,7 +78,7 @@ fn final_chapter_removes_lore_before_state_based_actions() {
             std::sync::Arc::make_mut(&mut game.object_mut(source).unwrap().abilities).retain(|ability| !matches!(&ability.kind,ironsmith::ability::AbilityKind::Static(ability) if matches!(ability.keyword_marker_mechanic(),Some(ironsmith_core::KeywordMarkerMechanic::FinalChapterResolutionRemovesCounters{..}))));
             game.refresh_continuous_state().unwrap();
         }
-        if mode==2 {game.stack.clear();} else {resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();}
+        if mode==2 {game.stack.clear();} else {resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();}
         assert_eq!(game.counter_count(source,CounterType::Lore),if mode==0 {0}else{2},"only current static ability at successful chapter resolution removes counters");
         assert_eq!(check_state_based_actions(&game).iter().any(|action|matches!(action,StateBasedAction::SagaSacrifice(id) if *id==source)),mode!=0);
     }}

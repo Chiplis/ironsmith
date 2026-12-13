@@ -9,7 +9,21 @@ use crate::zone::Zone;
 
 pub type TurnFaceUpEffect = ironsmith_core::TurnFaceUpEffect;
 
-impl EffectExecutor for TurnFaceUpEffect {
+crate::effect_defaults!(TurnFaceUpEffect => TurnFaceUpEffect;
+    EffectStructure, CostCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for TurnFaceUpEffect {
+    fn get_target_spec(&self) -> Option<&crate::target::ChooseSpec> {
+        Some(&self.target)
+    }
+
+    fn target_description(&self) -> &'static str {
+        "card to turn face up"
+    }
+}
+
+impl crate::effects::PreparedActionCapability for TurnFaceUpEffect {
     fn supports_simultaneous_player_action(&self) -> bool {
         true
     }
@@ -21,7 +35,9 @@ impl EffectExecutor for TurnFaceUpEffect {
     ) -> Result<Box<dyn crate::effects::SimultaneousEffectProposal>, ExecutionError> {
         Ok(prepare_face_up_instruction(self.clone(), ctx))
     }
+}
 
+impl EffectExecutor for TurnFaceUpEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -47,14 +63,6 @@ impl EffectExecutor for TurnFaceUpEffect {
                 )
             },
         )
-    }
-
-    fn get_target_spec(&self) -> Option<&crate::target::ChooseSpec> {
-        Some(&self.target)
-    }
-
-    fn target_description(&self) -> &'static str {
-        "card to turn face up"
     }
 }
 

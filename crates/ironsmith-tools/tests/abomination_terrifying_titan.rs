@@ -83,7 +83,7 @@ fn abomination_power_up_cannot_be_reactivated_on_the_same_object() {
         7,
         "later-turn activation pays full seven mana"
     );
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     assert_eq!(
         game.object(source)
             .unwrap()
@@ -233,7 +233,7 @@ fn abomination_power_up_cannot_be_reactivated_on_the_same_object() {
         0,
         "becoming a copy is not an entry event"
     );
-    ironsmith::game_loop::resolve_stack_entry_with(&mut copied, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut copied, &mut dm).unwrap().expect_complete();
     assert!(
         !compute_legal_actions(&copied, alice).expect("fixture has complete replacement state").iter().any(
             |action| matches!(action,LegalAction::ActivateAbility{source:id,..} if *id==source)
@@ -542,7 +542,7 @@ fn abomination_fight_uses_countered_power_and_rechecks_target_identity() {
             }
             _ => {}
         }
-        ironsmith::game_loop::resolve_stack_entry_with(&mut branch, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut branch, &mut dm).unwrap().expect_complete();
         if change != 3 {
             let counters = branch
                 .object(source)
@@ -1010,7 +1010,7 @@ fn abomination_activation_records_announced_ability_when_mana_changes_its_text()
     );
     // Finish the announced activation before querying the separately
     // acquired ability, with enough mana available for another payment.
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     game.player_mut(alice).unwrap().mana_pool.add(ManaSymbol::Red, 7);
     assert!(
         compute_legal_actions(&game, alice).expect("fixture has complete replacement state").iter().any(

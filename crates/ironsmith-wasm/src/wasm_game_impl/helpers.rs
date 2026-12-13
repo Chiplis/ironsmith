@@ -513,6 +513,7 @@ pub(super) fn action_drag_metadata(
         LegalAction::ShortcutLoop => ("shortcut_loop", None, None, None, None),
         LegalAction::KeepOpeningHand => ("pass_priority", None, None, None, None),
         LegalAction::TakeMulligan => ("take_mulligan", None, None, None, None),
+        LegalAction::ChoosePregameTeammate { .. } => ("choose_pregame_teammate", None, None, None, None),
         LegalAction::ContinuePregame => ("pass_priority", None, None, None, None),
         LegalAction::BeginGame => ("pass_priority", None, None, None, None),
         LegalAction::UsePregameAction { card_id, .. } => (
@@ -720,6 +721,9 @@ fn describe_action_with_face_up_cost(game: &GameState, action: &LegalAction, fac
         },
         LegalAction::KeepOpeningHand => "Keep hand".to_string(),
         LegalAction::TakeMulligan => "Mulligan".to_string(),
+        LegalAction::ChoosePregameTeammate { player } => {
+            format!("Let {} act first", game.player(*player).map_or("teammate", |p| p.name.as_str()))
+        }
         LegalAction::ContinuePregame | LegalAction::BeginGame => "Pregame".to_string(),
         LegalAction::UsePregameAction {
             card_id,
@@ -1310,20 +1314,13 @@ pub(super) fn object_visible_to_perspective(
     if obj.zone == Zone::OutsideGame {
         return obj.owner == perspective || visible_via_view_effect;
     }
-    if obj.zone == Zone::Exile && game.is_face_down(id) {
-        return game.can_player_look_at_face_down_exiled_card(id, perspective)
-            || visible_via_view_effect;
+    if (obj.zone == Zone::Exile && game.is_face_down(id)) || game.is_face_down_conspiracy(id) {
+        return game.physical_card_viewable_by(id, perspective) || visible_via_view_effect;
     }
 
     match obj.zone {
         Zone::Hand => {
-            return obj.owner == perspective
-                || game.controlling_player_for(obj.owner) == perspective
-                || game.can_review_teammate_hand(perspective, obj.owner)
-                // A publicly revealed hand ("plays with their hand revealed",
-                // Sen Triplets) names its cards in every player's actions.
-                || crate::hand_revealed_by_static_ability(game, obj.owner)
-                || visible_via_view_effect;
+            return game.physical_card_viewable_by(id, perspective) || visible_via_view_effect;
         }
         Zone::Library => {
             return visible_via_view_effect
@@ -1417,6 +1414,7 @@ pub(super) fn priority_action_ref(action: &LegalAction) -> PriorityActionRef {
         LegalAction::ShortcutLoop => PriorityActionRef::ShortcutLoop,
         LegalAction::KeepOpeningHand => PriorityActionRef::KeepOpeningHand,
         LegalAction::TakeMulligan => PriorityActionRef::TakeMulligan,
+        LegalAction::ChoosePregameTeammate { player } => PriorityActionRef::ChoosePregameTeammate { player: player.0 },
         LegalAction::ContinuePregame => PriorityActionRef::ContinuePregame,
         LegalAction::BeginGame => PriorityActionRef::BeginGame,
         LegalAction::UsePregameAction {

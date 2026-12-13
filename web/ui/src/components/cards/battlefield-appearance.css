@@ -4,31 +4,17 @@
 }
   .battlefield-arena-card .game-card-surface { width: 100%; height: 100%; overflow: visible; }
   .battlefield-arena-card .arena-permanent { position: absolute; inset: 2px; overflow: hidden; border: 2px solid var(--arena-frame); border-radius: 4px; background: #0d1116; box-shadow: none; transform-origin: center; }
-  .arena-permanent-art { position: absolute; inset: 2px; overflow: hidden; }
-  .arena-permanent-art > img { width: 100%; height: 100%; object-fit: cover; }
-  /* Saga illustrations are tall: favor the upper subject when cropping to a
-     landscape tile. This also applies to land Sagas, regardless of their lane. */
-  .arena-permanent-art[data-saga-art] > img { object-position: center 25%; }
-  .arena-permanent-stat { position: absolute; right: 0; bottom: 0; min-width: 20px; padding: 0 3px; border: 1px solid #c2c7c7; border-radius: 4px 0 0 0; background: #d9dfdf; color: #12171c; font: 700 clamp(10px, calc(var(--bf-card-height, 90px) * .19), 16px)/1.05 Georgia, serif; text-align: center; }
+  /* Keep the top of the illustration visible as the available height changes. */
+  .arena-permanent-art > img { width: 100%; height: 100%; object-fit: cover; object-position: center top; }
   .arena-permanent[data-kind="land"] { border-width: 1px; border-radius: 2px; }
   .arena-permanent[data-kind="planeswalker"] { left: 17%; right: 17%; border-radius: 13px 13px 3px 3px; }
-  .arena-permanent[data-kind="planeswalker"] .arena-permanent-stat,
-  .arena-permanent[data-kind="battle"] .arena-permanent-stat { left: 50%; right: auto; transform: translateX(-50%); background: #1c232b; color: white; border-radius: 0; clip-path: polygon(15% 0, 85% 0, 100% 55%, 50% 100%, 0 55%); padding: 1px 6px 5px; }
   .arena-permanent[data-kind="battle"] { top: 15%; bottom: 15%; }
   .arena-permanent[data-token][data-kind="creature"] { border-radius: 45% 45% 4px 4px; }
   .arena-permanent[data-kind="saga"] { border-color: #b3a88c; }
-  .arena-saga-chapters { position: absolute; left: 0; bottom: 1px; font: 8px/1.25 Georgia,serif; color: #eee1be; background: #211e19c9; }
   .arena-permanent[data-kind="enchantment"] { border-top-width: 4px; }
   .arena-permanent[data-kind="artifact"] { border-color: #a0a5a5; }
   .battlefield-arena-card.tapped { transform: none !important; }
   .battlefield-arena-card.tapped .arena-permanent { transform: none; }
-  .battlefield-arena-card.tapped > :is(.game-card-surface, .battlefield-group-stack, .card-inspector-source-glow) {
-    transform: rotate(8deg) scale(.90); transform-origin: center;
-  }
-  /* Keyword auras pivot on the card centre (set inline), so they tilt with the face. */
-  .battlefield-arena-card.tapped > .keyword-aura { transform: rotate(8deg) scale(.90); }
-  .battlefield-arena-card.tapped > :is(.game-card-surface, .battlefield-group-stack) { filter: brightness(.65); }
-  .arena-tapped-mark { position: absolute; inset: 18% 0 0; text-align: center; font: 700 27px/1 Georgia,serif; color: #e0e5e6a6; text-shadow: 0 1px 2px black; }
   .battlefield-arena-card:is(.playable,.glow-ability,.glow-mana) .arena-permanent { box-shadow: 0 0 0 1px #80d6ef, 0 0 5px #5cc9ff70; }
   .battlefield-arena-card:is(.target-legal,.attack-candidate,.blocker-candidate) .arena-permanent { outline: 2px solid #64c9ff; outline-offset: -1px; }
   .battlefield-arena-card:is(.attack-selected,.action-link,.inspected) .arena-permanent { outline: 2px solid #eccd77; outline-offset: -1px; }
@@ -47,11 +33,26 @@
   --land-tile-size: max(28px, min(calc(var(--bf-card-width, 62px) * .88), var(--bf-card-height, 44px)));
 }
 
-.battlefield-artwork-card .arena-permanent {
+/* Only the name and a mana strip reserve space outside the artwork. */
+.battlefield-artwork-card {
   --arena-name-height: clamp(10px, calc(var(--bf-card-height, 90px) * .14), 16px);
+  --mana-strip-height: clamp(4px, calc(var(--bf-card-height, 90px) * .0425), 6px);
+}
+.battlefield-artwork-card .arena-permanent {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  padding: 1px;
+  container-type: inline-size;
+}
+.battlefield-artwork-card .arena-permanent-art {
+  /* Tokens omit the name, leaving the first row empty. */
+  grid-area: 2 / 1;
+  position: relative;
+  inset: auto;
+  min-height: 0;
+  overflow: hidden;
 }
 .battlefield-artwork-card .arena-permanent-name {
-  position: absolute; left: 1px; right: 1px; top: 1px;
   height: var(--arena-name-height); padding: 0 3px;
   overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
   border-radius: 2px 2px 0 0; border-bottom: 1px solid #171a1e;
@@ -77,23 +78,104 @@
 @media (prefers-reduced-motion: reduce) {
   .battlefield-artwork-card .arena-permanent-name { transition: none; }
 }
-/* The art sits flush under the name bar and spans the same width as the bars,
-   so every seam is the same 1px frame line. */
-.battlefield-artwork-card .arena-permanent-art { top: calc(var(--arena-name-height) + 1px); left: 1px; right: 1px; }
-/* Token silhouettes have an arched crown, distinct from printed card tiles. */
-.battlefield-artwork-card .arena-permanent[data-token] { border-radius: 48% 48% 4px 4px; }
-.battlefield-artwork-card .arena-permanent[data-token] .arena-permanent-art { top: 2px; }
-.battlefield-artwork-card .arena-permanent[data-token] .arena-permanent-name {
-  top: 20%; left: 7%; right: 7%; border-radius: 2px;
+.arena-permanent-indicators {
+  --badge-height: clamp(12px, 17cqi, 18px);
+  --badge-font: clamp(9px, 12cqi, 13px);
+  /* Share the bottom edge of the art without painting a bar between badges. */
+  grid-area: 2 / 1;
+  align-self: end;
+  display: flex;
+  width: max-content;
+  min-width: 100%;
+  transform-origin: left center;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1px;
+  position: relative;
 }
-.game-card.battlefield-artwork-card:has(.arena-permanent[data-token]) > .card-inspector-source-glow {
-  border-radius: 48% 48% 4px 4px;
+.arena-permanent-indicators > :is(.battlefield-group-badge, .arena-saga-chapters) {
+  margin-right: auto;
+}
+.battlefield-artwork-card .arena-permanent-indicators > :is(.battlefield-group-badge, .battlefield-pt-badge, .arena-permanent-stat, .arena-saga-chapters) {
+  position: relative;
+  inset: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--badge-height);
+  min-width: 0;
+  min-height: 0;
+  padding: 0 clamp(1px, 3cqi, 5px);
+  font-size: var(--badge-font);
+  line-height: 1;
+  letter-spacing: 0;
+  white-space: nowrap;
+  border-radius: 2px;
+  box-shadow: none;
+  clip-path: none;
+  transform-origin: top left;
+}
+.arena-permanent-indicators .arena-permanent-stat {
+  transform: none;
+  background: #1c232b;
+  color: white;
+  font-weight: bold;
+  border: 1px solid var(--arena-frame);
+}
+.arena-permanent:is([data-kind="planeswalker"], [data-kind="battle"]) .arena-permanent-indicators {
+  justify-content: center;
+  padding-inline: 4px;
+}
+.arena-permanent-indicators .arena-saga-chapters {
+  gap: 3px;
+  color: #eee1be;
+  background: #211e19e6;
+  font-family: Georgia, serif;
+}
+.arena-permanent-indicators .battlefield-chosen-values {
+  position: static;
+  flex-wrap: nowrap;
+  min-width: 0;
+  margin-inline: auto;
+  max-width: 70cqi;
+  white-space: nowrap;
+}
+.arena-permanent-indicators .battlefield-chosen-values span {
+  padding: 0 2px;
+  font-size: min(10px, var(--badge-font));
+}
+.battlefield-artwork-card .arena-permanent-indicators .battlefield-counter-rail {
+  display: contents;
+}
+.battlefield-artwork-card .arena-permanent-indicators .battlefield-counter-chip {
+  width: calc(var(--badge-height) * 1.9);
+  height: var(--badge-height);
+  padding: 0;
+}
+.arena-permanent-indicators .battlefield-counter-chip > .battlefield-counter-icon {
+  left: 12%;
+  width: 43%;
+  height: 80%;
+}
+.battlefield-artwork-card .arena-permanent-indicators .battlefield-counter-chip > .battlefield-counter-amount {
+  right: 10%;
+  transform: none;
+  font-size: var(--badge-font);
+}
+.arena-permanent-indicators .battlefield-counter-rail--power-toughness .battlefield-counter-chip {
+  min-width: 0;
+  min-height: 0 !important;
+  height: var(--badge-height) !important;
+  padding: 0 2px !important;
+}
+.arena-permanent-indicators .battlefield-counter-rail--power-toughness .battlefield-counter-chip > .battlefield-counter-symbol {
+  font-size: min(11px, var(--badge-font)) !important;
 }
 
-.arena-permanent > .battlefield-group-badge {
-  position: absolute;
-  right: 0;
-  top: calc(var(--arena-name-height) + 2px);
+/* Tokens retain their arched silhouette above the indicator row. */
+.battlefield-artwork-card .arena-permanent[data-token],
+.game-card.battlefield-artwork-card:has(.arena-permanent[data-token]) > .card-inspector-source-glow {
+  border-radius: 48% 48% 4px 4px;
 }
 
 /* Every copy follows the token crown, including the clipped backing art. */
@@ -102,85 +184,58 @@
   border-radius: 48% 48% 4px 4px;
   overflow: hidden;
 }
-.battlefield-artwork-card .arena-permanent[data-token] > .battlefield-group-badge {
-  top: auto;
-  right: auto;
-  bottom: 0;
-  left: 0;
-  border-radius: 0 4px 0 0;
-}
-
-.battlefield-artwork-card {
-  --mana-strip-height: clamp(4px, calc(var(--bf-card-height, 90px) * .0425), 6px);
-  /* Tall enough that a tap button's mana symbol always fits inside it. */
-  --mana-strip-open-height: max(14px, calc(var(--mana-strip-height) * 3));
-}
-/* Add a footer below the original art tile instead of taking height from it. */
+/* Extend compact lands by the closed strip height to preserve the artwork. */
 .game-card.field-card.battlefield-small-land:has(.arena-land-mana-strip) {
-  height: calc(var(--land-tile-size) + var(--mana-strip-height) + 3px) !important;
-  min-height: calc(var(--land-tile-size) + var(--mana-strip-height) + 3px) !important;
+  height: calc(var(--land-tile-size) + var(--mana-strip-height)) !important;
+  min-height: calc(var(--land-tile-size) + var(--mana-strip-height)) !important;
 }
-.battlefield-artwork-card .arena-permanent[data-mana-strip="true"] .arena-permanent-art { bottom: calc(var(--mana-strip-height) + 1px); }
 .arena-land-mana-strip {
-  position: absolute; top: calc(100% - 1px - var(--mana-strip-height)); left: 1px; right: 1px;
-  height: var(--mana-strip-height); display: flex;
-  border: 1px solid #151a20; border-radius: 0 0 2px 2px; overflow: hidden; pointer-events: none;
+  flex: 1;
+  align-self: flex-end;
+  min-width: 18cqi;
+  height: var(--mana-strip-height);
+  transition: height .14s ease-out;
+  display: flex;
+  border: 1px solid #151a20;
+  border-radius: 2px;
+  overflow: hidden;
+  pointer-events: none;
 }
 .arena-land-mana-strip > span { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; background-image: linear-gradient(#ffffff24, transparent 40%, #00000038); box-shadow: inset 0 1px #ffffff26; }
 .arena-land-mana-strip > :is(span, button) + :is(span, button) { border-left: 1px solid #151a2055; }
-/* Clicking a land opens its strip to three times its height, one tap button per color.
-   The strip is anchored by its top edge, so it grows out past the card's bottom instead of over the art. */
-.arena-land-mana-strip { transition: height .14s ease-out; }
+/* Reserve only the thin strip. Tall badges and open buttons grow upward
+   together without moving the card or taking extra space from the art. */
+.arena-permanent[data-mana-strip="true"] .arena-permanent-indicators {
+  grid-row: 3;
+  align-items: flex-end;
+  height: var(--mana-strip-height);
+  background: linear-gradient(color-mix(in srgb, var(--arena-frame) 24%, #10141a), #10141a);
+}
 .arena-land-mana-strip[data-open="true"] {
-  height: var(--mana-strip-open-height, calc(var(--mana-strip-height, 6px) * 3)); pointer-events: auto; z-index: 6;
-  box-shadow: 0 3px 6px #0008;
+  height: var(--badge-height);
+  pointer-events: auto;
+  z-index: 6;
 }
-/* On an art tile the open drawer continues the card's frame: it lines up with
-   the outer edge of the side borders, carries them down in the frame color and
-   rounds only where it ends, with the usual 1px dark seam under the art. */
-.battlefield-artwork-card .arena-permanent[data-mana-strip="true"] > .arena-land-mana-strip[data-open="true"] {
-  left: -1px; right: -1px;
-  border: 1px solid var(--arena-frame, #151a20); border-top: 0;
-  border-radius: 0 0 3px 3px;
-}
-/* The seam sits on the buttons, so it never runs over the side borders. */
-.battlefield-artwork-card .arena-permanent[data-mana-strip="true"] > .arena-land-mana-strip[data-open="true"] > button {
-  box-shadow: inset 0 1px #151a20, inset 0 2px #ffffff26;
-}
-.battlefield-artwork-card .arena-permanent[data-mana-strip="true"]:has(> .arena-land-mana-strip[data-open="true"]) {
-  border-bottom-left-radius: 0; border-bottom-right-radius: 0;
-}
-.arena-permanent:has(> .arena-land-mana-strip[data-open="true"]) { overflow: visible; }
-.game-card:has(.arena-land-mana-strip[data-open="true"]) { z-index: 30; }
 .arena-land-mana-strip > button {
+  container-type: size;
   flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; cursor: pointer;
   background-image: linear-gradient(#ffffff24, transparent 40%, #00000038); box-shadow: inset 0 1px #ffffff26; transition: filter .1s;
 }
 .arena-land-mana-strip > button:hover { filter: brightness(1.18); }
 .arena-land-mana-strip > button:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
-/* Sized from the strip's height variable: the symbol sits inside a tooltip wrapper
-   with no definite height, so a percentage height collapses it to nothing. */
+/* Fit both the available button height and multiple symbols per choice. */
 .arena-land-mana-strip > button img {
-  --mana-strip-icon-size: min(18px, calc(var(--mana-strip-open-height, calc(var(--mana-strip-height, 6px) * 3)) - 4px));
-  width: var(--mana-strip-icon-size); height: var(--mana-strip-icon-size); filter: drop-shadow(0 1px 1px #000a);
+  --mana-strip-icon-size: min(16px, 100cqb, calc(100cqi / var(--mana-amount)));
+  width: var(--mana-strip-icon-size);
+  height: var(--mana-strip-icon-size);
+  filter: drop-shadow(0 1px 1px #000a);
 }
-/* Cards without an art tile have no strip; the open one overlays their bottom edge. */
-.arena-land-mana-strip[data-overlay="true"] { --mana-strip-height: clamp(6px, calc(var(--bf-card-height, 96px) * .07), 9px); top: calc(100% - 2px - var(--mana-strip-height)); left: 2px; right: 2px; }
+.battlefield-portrait-card .battlefield-footer {
+  --mana-strip-height: 5px;
+  --badge-height: clamp(16px, calc(var(--bf-card-height, 96px) * .18), 20px);
+}
+.battlefield-portrait-card .arena-land-mana-strip { min-width: 0; }
 @media (prefers-reduced-motion: reduce) { .arena-land-mana-strip { transition: none; } }
-.arena-permanent[data-mana-strip="true"] :is(.arena-permanent-stat, .arena-permanent-pt) { bottom: calc(var(--mana-strip-height) + 3px); }
-
-/* Share the full-card badge styling; only its placement changes on art tiles. */
-.arena-permanent .arena-permanent-pt {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-}
-
-/* Keep typed counter badges clear of the name, group count and P/T box. */
-.battlefield-artwork-card > .battlefield-counter-rail:not(.battlefield-counter-rail--power-toughness) {
-  top: calc(clamp(10px, calc(var(--bf-card-height, 90px) * .14), 16px) + 18px);
-  bottom: auto;
-}
 
 .battlefield-artwork-card .battlefield-group-stack-layer {
   box-shadow: none;
@@ -209,13 +264,123 @@
 }
 
 /* A crisp ring with a faint halo marks the hovered or inspected artwork tile
-   without blurring its frame edge; an open mana drawer is inside the ring. */
+   without blurring its frame edge. */
 .game-card.battlefield-arena-card > .card-inspector-source-glow {
   box-shadow: 0 0 0 1.5px rgba(var(--inspected-object-rgb), 0.85),
     0 0 6px 1px rgba(var(--inspected-object-rgb), 0.3);
 }
-.game-card.battlefield-artwork-card:has(.arena-land-mana-strip[data-open="true"]:not([data-overlay="true"])) > .card-inspector-source-glow {
-  /* The glow's 2px inset, less the drawer's overhang: it starts 2px above the
-     tile's bottom edge (border plus inset) and is the open height tall. */
-  bottom: calc(4px - (var(--mana-strip-open-height) - var(--mana-strip-height)));
+
+/* Keep the fan inside its allocated slot, even between adjacent compact lands.
+   The front card and its backing layers share the same tap pivot. */
+.battlefield-arena-card:has(> .battlefield-group-stack) {
+  --pile-step: 13%;
+  --pile-span: var(--pile-step);
+}
+.battlefield-arena-card:has(> .battlefield-group-stack > :nth-child(2)) {
+  --pile-step: 9%;
+  --pile-span: calc(2 * var(--pile-step));
+}
+.battlefield-arena-card:has(> .battlefield-group-stack > :nth-child(3)) {
+  --pile-step: 6%;
+  --pile-span: calc(3 * var(--pile-step));
+}
+.battlefield-arena-card:has(> .battlefield-group-stack) .arena-permanent {
+  margin-left: var(--pile-span);
+}
+.game-card.battlefield-arena-card > .battlefield-group-stack > .battlefield-group-stack-layer {
+  inset: 2px;
+  margin-left: calc(var(--pile-span) - var(--group-stack-depth) * var(--pile-step));
+  margin-right: calc(var(--group-stack-depth) * var(--pile-step));
+  transform: none;
+  opacity: 1;
+  border-color: var(--arena-frame);
+  background: #17191c;
+  box-shadow: 0 0 0 2px #121316, 0 3px 0 1px #06070a, -2px 4px 5px #030409b0;
+  will-change: auto;
+}
+.battlefield-arena-card .battlefield-group-stack-art { opacity: .9; object-position: center top; }
+.battlefield-artwork-card:not(:has(.arena-permanent[data-token])) .battlefield-group-stack-art {
+  top: calc(1px + var(--arena-name-height));
+  height: calc(100% - 1px - var(--arena-name-height));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .battlefield-arena-card .battlefield-group-stack-layer[data-arriving] {
+    animation: pile-arrival 260ms cubic-bezier(.2,.8,.25,1);
+  }
+  @keyframes pile-arrival {
+    from { translate: -24% 4%; opacity: 0; }
+    to { translate: 0 0; opacity: 1; }
+  }
+}
+
+/* Raised dark edges, a narrow light-catching bevel, and a contact shadow.
+   Keep all of it outside the existing art, name and mana hit regions. */
+.battlefield-artwork-card .arena-permanent {
+  box-shadow: 0 0 0 2px #131418, 0 3px 0 1px #07090d, 0 5px 7px #020509a8,
+    inset 0 1px 0 #fff6;
+}
+.battlefield-artwork-card .arena-permanent-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 1px 3px #0008, inset 0 -3px 6px #0003;
+  background: linear-gradient(155deg, #fffae716, transparent 37%);
+}
+.battlefield-artwork-card .battlefield-group-stack-layer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-top: 2px solid #fff3;
+  background: linear-gradient(90deg, transparent, #0009 22%);
+}
+.battlefield-artwork-card:not(:has(.arena-permanent[data-token])) .battlefield-group-stack-layer::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 1px 1px auto;
+  height: var(--arena-name-height);
+  background: color-mix(in srgb, var(--arena-frame) 55%, #dfdaca);
+  border-bottom: 1px solid #0b1016;
+}
+
+/* Rotate the face, back copies and interactions around one pivot. Leave the
+   outer hit box, counters, and the scene's placement geometry unchanged. */
+.game-card.battlefield-arena-card.tapped > :is(.game-card-surface, .battlefield-group-stack, .card-inspector-source-glow, .keyword-aura) {
+  transform: rotate(12deg) scale(.87);
+}
+.battlefield-arena-card.tapped .arena-permanent-art::after {
+  background: linear-gradient(145deg, #0810224d, #060916a8);
+}
+.battlefield-arena-card.tapped > .battlefield-group-stack { filter: brightness(.65); }
+.arena-tapped-mark {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 33%;
+  z-index: 1;
+  transform: translate(-50%, -50%) rotate(-12deg);
+  pointer-events: none;
+}
+.arena-tapped-mark svg {
+  display: block;
+  width: 100%;
+  fill: #f3f5ffdc;
+  stroke: #152031;
+  stroke-width: 1.3;
+  filter: drop-shadow(0 2px 2px #000b);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .game-card.battlefield-arena-card > :is(.game-card-surface, .battlefield-group-stack, .card-inspector-source-glow, .keyword-aura) {
+    transition: transform 260ms cubic-bezier(.22,.78,.24,1.16), filter 200ms ease, opacity 140ms ease;
+  }
+  .battlefield-artwork-card .arena-permanent,
+  .battlefield-artwork-card .battlefield-group-stack-layer {
+    transition: margin 230ms cubic-bezier(.22,.74,.28,1), box-shadow 160ms ease;
+  }
+  .arena-tapped-mark svg { animation: tap-stamp 230ms ease-out; }
+  @keyframes tap-stamp {
+    from { transform: rotate(-25deg) scale(1.4); opacity: 0; }
+    to { transform: none; opacity: 1; }
+  }
 }

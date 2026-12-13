@@ -8,6 +8,10 @@ use crate::game_state::{GameState, Target};
 #[derive(Debug, Clone)]
 struct CounterPlacement(Event, Option<u32>);
 
+crate::effect_defaults!(CounterPlacement => CounterPlacement;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for CounterPlacement {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
@@ -138,6 +142,10 @@ pub(super) fn execute_counter_batch_with_limit_outputs(
 
 #[derive(Debug, Clone)]
 struct CounterRemoval(Event);
+
+crate::effect_defaults!(CounterRemoval => CounterRemoval;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
 
 impl EffectExecutor for CounterRemoval {
     #[crate::effects::project_effect_outcome]
@@ -356,6 +364,10 @@ pub(crate) fn prepare_counter_removal_cost(
 
 #[derive(Debug, Clone)]
 struct CounterRemovalCost(Vec<Event>);
+
+crate::effect_defaults!(CounterRemovalCost => CounterRemovalCost;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
 
 impl EffectExecutor for CounterRemovalCost {
     #[crate::effects::project_effect_outcome]

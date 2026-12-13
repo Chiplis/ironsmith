@@ -1287,7 +1287,7 @@ fn titania_elemental_death_mill_is_optional_and_uses_the_dead_creatures_controll
                         &mut game,
                         &mut AcceptElementalMill(accept),
                     )
-                    .unwrap();
+                    .unwrap().expect_complete();
                 } else {
                     assert!(
                         game.stack_is_empty(),

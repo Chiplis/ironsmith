@@ -248,13 +248,13 @@ fn plow_remembers_only_its_actual_paid_tap_creature_through_own_entry() {
             if mode == "paid-type-changed" {
                 game.object_mut(payer).unwrap().subtypes = vec![ironsmith::Subtype::Elf].into();
             }
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             let plow = game.find_object_by_stable_id(source_stable).unwrap();
             flush(&mut game, &mut dm);
             let expected = !matches!(mode, "declined" | "paid-elf");
             assert_eq!(game.stack.len(), usize::from(expected), "{mode}");
             if expected {
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             }
             let attached = matches!(mode, "paid-ox" | "paid-type-changed" | "copied-permanent");
             assert_eq!(
@@ -351,7 +351,7 @@ fn darutu_grants_actual_optional_reducer_only_to_own_enchantment_spells_and_only
                 announce(&mut game, spell, &mut dm);
                 assert!(game.is_tapped(payer));
                 assert_eq!(game.player(A).unwrap().mana_pool.total(), 0);
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 assert!(game.battlefield.iter().any(|id| {
                     game.object(*id)
                         .is_some_and(|object| object.name.as_ref() == "Granted payment recipient")
@@ -384,7 +384,7 @@ fn actual_confusion_payment_controls_draw_without_a_harness_designation() {
             announce(&mut game, source, &mut dm);
             assert_eq!(game.is_tapped(payer), paid);
             assert!(!game.is_harnessed(payer));
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             assert_eq!(
                 game.object(game.find_object_by_stable_id(stable).unwrap())
                     .unwrap()

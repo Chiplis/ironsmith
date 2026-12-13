@@ -178,7 +178,7 @@ fn kozileks_command_announces_x_before_modes_and_exiles_within_it() {
     );
     assert_eq!(stack_x(&game), Some(2));
 
-    resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     assert!(!game.battlefield.contains(&bear), "the targeted bear is exiled");
 }
 

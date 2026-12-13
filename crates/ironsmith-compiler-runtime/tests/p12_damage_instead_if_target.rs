@@ -55,7 +55,7 @@ fn barrage_upgrades_damage_only_for_a_white_or_blue_target() {
                 .with_target_assignments(vec![TargetAssignment {
                     spec: requirements[0].spec.clone(), range: 0..1,
                 }]));
-            resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+            resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
             assert_eq!(game.damage_on(target), expected, "target colors: {colors:?}");
         }
     }

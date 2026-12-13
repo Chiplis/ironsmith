@@ -194,7 +194,7 @@ fn settle(g: &mut GameState, dm: &mut dyn DecisionMaker) {
         if g.stack.is_empty() {
             return;
         }
-        ironsmith::game_loop::resolve_stack_entry_with(g, dm).expect("stack entry resolves");
+        ironsmith::game_loop::resolve_stack_entry_with(g, dm).expect("stack entry resolves").expect_complete();
     }
     panic!("stack did not settle");
 }
@@ -1245,7 +1245,7 @@ fn cast_peek(
     let id = put(g, def, caster, Zone::Stack);
     g.stack.push(StackEntry::new(id, caster).with_targets(targets));
     g.take_pending_trigger_events();
-    ironsmith::game_loop::resolve_stack_entry_with(g, dm).expect("resolves");
+    ironsmith::game_loop::resolve_stack_entry_with(g, dm).expect("resolves").expect_complete();
     kw_events(g)
 }
 
@@ -1421,7 +1421,7 @@ fn cr_701_49a_b_c_venture_starts_follows_arrows_and_completes() {
     let v = must("Venture Spell", "Mana cost: {1}\nType: Sorcery\nVenture into the dungeon.");
     let id = put(&mut g, &v, ALICE, Zone::Stack);
     g.stack.push(StackEntry::new(id, ALICE));
-    ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut bot).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut bot).unwrap().expect_complete();
     let mut q = TriggerQueue::new();
     ironsmith::game_loop::drain_pending_trigger_events(&mut g, &mut q);
     ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut g, &mut q, &mut bot).unwrap();

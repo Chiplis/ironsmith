@@ -62,7 +62,7 @@ fn generated_saga_quoted_chapter_and_live_resolution_instruction_repeat() {
   for cycle in 0..2 {
    for _ in 0..3 {if game.counter_count(saga,ironsmith::CounterType::Lore)>=3 {break;}add_saga_lore_counters(&mut game,&mut queue).unwrap();}
    put_triggers_on_stack(&mut game,&mut queue).unwrap();assert_eq!(game.stack.len(),1);
-   resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();
+   resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();
    assert_eq!(game.counter_count(saga,ironsmith::CounterType::Lore),0);assert_eq!(game.player(A).unwrap().life,23+cycle*3);assert_eq!(game.object(saga).unwrap().zone,Zone::Battlefield);
   }
  }

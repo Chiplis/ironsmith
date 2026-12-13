@@ -87,7 +87,7 @@ fn reappropriate_cost_selects_exactly_two_owned_matching_cards_across_zones() {
             assert_eq!(game.object(wrong_color).unwrap().zone, Zone::Graveyard);
             assert_eq!(game.object(enemy).unwrap().zone, Zone::Graveyard);
             assert_eq!(game.player(A).unwrap().life, 20, "price is paid before the effect resolves");
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut Accept(true)).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut Accept(true)).unwrap().expect_complete();
             assert_eq!(game.player(A).unwrap().life, 21);
         }
     }
@@ -194,7 +194,7 @@ fn scaled_exile_additional_cost_announces_x_and_pays_two_cards_per_unit() {
             }
             assert!(!state.has_pending_action());
             assert_eq!(materials.iter().filter(|stable| game.object(game.find_object_by_stable_id(**stable).unwrap()).unwrap().zone == Zone::Exile).count(), (2 * x) as usize);
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             assert_eq!(game.player(A).unwrap().life, 20 + x as i32);
         }
     }
@@ -309,7 +309,7 @@ fn adjudicate_creates_attached_aura_and_illegal_host_creates_nothing() {
                 activate(&mut game, aura);
                 assert!(!game.battlefield.contains(&aura), "sacrificing the Aura is a required activation cost");
                 assert!(game.is_tapped(host), "untap waits until the ability resolves");
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut Accept(true)).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut Accept(true)).unwrap().expect_complete();
                 assert!(!game.is_tapped(host), "sacrificed token's enchanted reference must retain its attached host");
             }
         }
@@ -439,7 +439,7 @@ fn object_target_inside_zero_token_count_is_announced_and_respects_shroud() {
             assert!(!state.has_pending_action());
             assert_eq!(game.stack.len(), 1);
             assert_eq!(game.stack[0].targets, vec![ironsmith::game_state::Target::Object(host)]);
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             assert_eq!(game.battlefield.len(), 1, "the target is real even when no Aura means no token");
         }
     }
@@ -475,7 +475,7 @@ fn nourish_variable_counts_creatures_at_trigger_resolution_for_both_branches() {
                 // State changes after triggering: X is evaluated at resolution.
                 game.create_object_from_definition(&body(), A, Zone::Battlefield);
                 let expected = initial_others + 2;
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut Accept(accept)).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut Accept(accept)).unwrap().expect_complete();
                 assert_eq!(game.counter_count(source, CounterType::PlusOnePlusOne), if accept {expected} else {0});
                 let citizens = game.battlefield.iter().filter(|id| game.object(**id).unwrap().subtypes.contains(&Subtype::Citizen)).count();
                 assert_eq!(citizens, if accept {0} else {expected as usize});
@@ -507,7 +507,7 @@ fn mixed_nourish_and_germinate_keep_two_independent_optional_decisions() {
                 let recipient = game.create_object_from_definition(&body(), B, Zone::Battlefield);
                 let source = enter_and_stack_token_trigger(&mut game, &definition);
                 let mut choices = MixedChoices { answers: [nourish, germinate], next: 0, recipient };
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
                 assert_eq!(choices.next, 2);
                 assert_eq!(game.counter_count(source, CounterType::PlusOnePlusOne), u32::from(nourish));
                 assert_eq!(game.counter_count(recipient, CounterType::PlusOnePlusOne), u32::from(germinate));

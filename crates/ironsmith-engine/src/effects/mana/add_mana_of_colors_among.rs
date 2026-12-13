@@ -1,5 +1,6 @@
 //! Add one mana of each color among objects matching a filter.
 
+use crate::effects::ManaProductionCapability as _;
 use std::collections::HashMap;
 
 use crate::color::Color;
@@ -15,7 +16,11 @@ use crate::target::ObjectFilter;
 
 pub type AddManaOfColorsAmongEffect = ironsmith_core::AddManaOfColorsAmongEffect;
 
-impl EffectExecutor for AddManaOfColorsAmongEffect {
+crate::effect_defaults!(AddManaOfColorsAmongEffect => AddManaOfColorsAmongEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, EffectForecast
+);
+
+impl crate::effects::ManaProductionCapability for AddManaOfColorsAmongEffect {
     fn mana_production(&self) -> Option<crate::mana_payment::program::ManaProduction<'_>> {
         use crate::mana_payment::program::ManaProduction;
         Some(ManaProduction::ColorsAmong {
@@ -29,6 +34,18 @@ impl EffectExecutor for AddManaOfColorsAmongEffect {
         true
     }
 
+    fn producible_mana_symbols(
+        &self,
+        game: &GameState,
+        source: ObjectId,
+        controller: PlayerId,
+    ) -> Option<Vec<ManaSymbol>> {
+        let symbols = colors_among_filter(game, &self.filter, source, controller);
+        (!symbols.is_empty()).then_some(symbols)
+    }
+}
+
+impl EffectExecutor for AddManaOfColorsAmongEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -38,16 +55,6 @@ impl EffectExecutor for AddManaOfColorsAmongEffect {
         use super::production_resolution::{execute_production, ManaOutputProjection, ManaChoiceMenu};
         execute_production(self.mana_production().expect("mana production descriptor"),
             game, ctx, ManaOutputProjection::CreditedCount, ManaChoiceMenu::AvailableColors)
-    }
-
-    fn producible_mana_symbols(
-        &self,
-        game: &GameState,
-        source: ObjectId,
-        controller: PlayerId,
-    ) -> Option<Vec<ManaSymbol>> {
-        let symbols = colors_among_filter(game, &self.filter, source, controller);
-        (!symbols.is_empty()).then_some(symbols)
     }
 }
 

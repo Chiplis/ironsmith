@@ -231,7 +231,7 @@ fn enspirit_pays_actual_exile_cost_and_returns_on_counter_or_resulting_permanent
                     &mut game,
                     &mut SelectFirstDecisionMaker,
                 )
-                .unwrap();
+                .unwrap().expect_complete();
                 drain(&mut game);
                 assert_eq!(game.object(exiled).unwrap().zone, Zone::Exile);
                 let permanent = game.find_object_by_stable_id(source_stable).unwrap();

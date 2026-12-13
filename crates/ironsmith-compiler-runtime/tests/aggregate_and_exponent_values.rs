@@ -73,7 +73,7 @@ fn april_actual_cast_history_draw(definition:&ironsmith::CardDefinition,program:
   let mut state=PriorityLoopState::new(2);let mut queue=ironsmith::triggers::TriggerQueue::new();let mut dm=SelectFirstDecisionMaker;
   let mut progress=apply_priority_response_with_dm(&mut game,&mut queue,&mut state,&PriorityResponse::PriorityAction(action),&mut dm).unwrap();
   for _ in 0..64{if !state.has_pending_action(){break;}let ironsmith::GameProgress::NeedsDecisionCtx(ctx)=progress else{panic!("{progress:?}")};progress=apply_decision_context_with_dm(&mut game,&mut queue,&mut state,&ctx,&mut dm).unwrap();}
-  assert!(!state.has_pending_action());while !game.stack.is_empty(){ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();}
+  assert!(!state.has_pending_action());while !game.stack.is_empty(){ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();}
  }
  let library=CardDefinitionBuilder::new(CardId::new(),"Draw supply").card_types(vec![CardType::Land]).build();for _ in 0..10{game.create_object_from_definition(&library,A,Zone::Library);}
  let before=game.player(A).unwrap().hand.len();let effect=Effect::new(ironsmith::effects::SequenceEffect::new(program.all_effects_owned()));

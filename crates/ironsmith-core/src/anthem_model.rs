@@ -6,7 +6,7 @@ use crate::{
 };
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk, Hash)]
 pub enum SourceCounterPronounSurface {
     Him,
     Her,
@@ -22,7 +22,7 @@ impl SourceCounterPronounSurface {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub enum AnthemCountExpression {
     MatchingFilter(ObjectFilter),
     /// Number of players whose graveyards contain at least `minimum_cards`

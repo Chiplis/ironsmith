@@ -25,6 +25,32 @@ impl RemoveFromCombatEffect {
     }
 }
 
+crate::effect_defaults!(RemoveFromCombatEffect => RemoveFromCombatEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for RemoveFromCombatEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        if self.spec.is_target() {
+            Some(&self.spec)
+        } else {
+            None
+        }
+    }
+
+    fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
+        if self.spec.is_target() {
+            Some(self.spec.count())
+        } else {
+            None
+        }
+    }
+
+    fn target_description(&self) -> &'static str {
+        "creature to remove from combat"
+    }
+}
+
 impl EffectExecutor for RemoveFromCombatEffect {
     fn execute(
         &self,
@@ -73,26 +99,6 @@ impl EffectExecutor for RemoveFromCombatEffect {
         )?;
 
         Ok(apply_result.outcome)
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        if self.spec.is_target() {
-            Some(&self.spec)
-        } else {
-            None
-        }
-    }
-
-    fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
-        if self.spec.is_target() {
-            Some(self.spec.count())
-        } else {
-            None
-        }
-    }
-
-    fn target_description(&self) -> &'static str {
-        "creature to remove from combat"
     }
 }
 

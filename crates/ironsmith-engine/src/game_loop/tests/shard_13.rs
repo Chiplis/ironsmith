@@ -1793,7 +1793,7 @@ pub(super) fn test_resolved_adventure_exiles_front_face_and_allows_creature_cast
     let mut dm = SelectFirstDecisionMaker;
     game.stack
         .push(StackEntry::new(stack_id, alice).with_casting_method(CastingMethod::SplitOtherHalf));
-    resolve_stack_entry_with(&mut game, &mut dm).expect("Adventure spell should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("Adventure spell should resolve").expect_complete();
 
     let exile_id = game
         .exile
@@ -1873,7 +1873,7 @@ pub(super) fn test_stable_exile_play_from_grant_survives_adventure_resolution() 
         .push(StackEntry::new(stack_id, alice).with_casting_method(CastingMethod::SplitOtherHalf));
 
     let mut dm = SelectFirstDecisionMaker;
-    resolve_stack_entry_with(&mut game, &mut dm).expect("Adventure spell should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("Adventure spell should resolve").expect_complete();
 
     let new_exile_id = game
         .find_object_by_stable_id(stable_id)
@@ -2614,7 +2614,7 @@ pub(super) fn test_split_other_half_cast_uses_back_face_characteristics_on_stack
             .with_targets(vec![Target::Object(reanimate_target)])
             .with_casting_method(CastingMethod::SplitOtherHalf),
     );
-    resolve_stack_entry_with(&mut game, &mut dm).expect("back-half split spell should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("back-half split spell should resolve").expect_complete();
     let reanimated = game
         .battlefield
         .iter()
@@ -2681,7 +2681,7 @@ pub(super) fn test_fused_split_cast_combines_effects_and_resolves_in_order() {
             .with_casting_method(CastingMethod::Fuse),
     );
     let library_before = game.player(bob).expect("bob exists").library.len();
-    resolve_stack_entry_with(&mut game, &mut dm).expect("fused split spell should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("fused split spell should resolve").expect_complete();
     assert_eq!(
         game.player(bob).expect("bob exists").library.len(),
         library_before.saturating_sub(8),
@@ -2718,7 +2718,7 @@ pub(super) fn test_cipher_resolution_encodes_and_combat_damage_casts_a_copy() {
     game.stack.push(StackEntry::new(stack_id, alice));
 
     let mut dm = SelectFirstDecisionMaker;
-    resolve_stack_entry_with(&mut game, &mut dm).expect("cipher spell should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("cipher spell should resolve").expect_complete();
 
     assert_eq!(
         game.player(alice).expect("alice exists").life,
@@ -2770,7 +2770,7 @@ pub(super) fn test_cipher_resolution_encodes_and_combat_damage_casts_a_copy() {
 
     put_triggers_on_stack_with_dm(&mut game, &mut trigger_queue, &mut dm)
         .expect("cipher trigger should go on stack");
-    resolve_stack_entry_with(&mut game, &mut dm).expect("cipher trigger should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("cipher trigger should resolve").expect_complete();
 
     let copied_spell_id = game
         .stack
@@ -2783,7 +2783,7 @@ pub(super) fn test_cipher_resolution_encodes_and_combat_damage_casts_a_copy() {
         "cipher should create a stack copy rather than moving the encoded card"
     );
 
-    resolve_stack_entry_with(&mut game, &mut dm).expect("cipher copy should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("cipher copy should resolve").expect_complete();
     assert_eq!(
         game.player(alice).expect("alice exists").life,
         26,
@@ -2871,7 +2871,7 @@ pub(super) fn test_cipher_copy_cast_prompts_for_targets_before_resolving() {
         encode_creature: encoded_creature,
         copied_spell_target: copy_target,
     };
-    resolve_stack_entry_with(&mut game, &mut dm).expect("targeted cipher spell should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("targeted cipher spell should resolve").expect_complete();
     assert_eq!(
         game.battlefield
             .iter()
@@ -2898,7 +2898,7 @@ pub(super) fn test_cipher_copy_cast_prompts_for_targets_before_resolving() {
     }
     put_triggers_on_stack_with_dm(&mut game, &mut trigger_queue, &mut dm)
         .expect("cipher trigger should go on stack");
-    resolve_stack_entry_with(&mut game, &mut dm).expect("cipher trigger should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("cipher trigger should resolve").expect_complete();
 
     let copied_spell_entry = game
         .stack
@@ -2910,7 +2910,7 @@ pub(super) fn test_cipher_copy_cast_prompts_for_targets_before_resolving() {
         "casting the encoded copy should ask for and store new targets"
     );
 
-    resolve_stack_entry_with(&mut game, &mut dm).expect("targeted cipher copy should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("targeted cipher copy should resolve").expect_complete();
     assert_eq!(
         game.battlefield
             .iter()
@@ -2960,7 +2960,7 @@ pub(super) fn resolve_prototype_portal_imprint(
     );
     let mut dm = SelectFirstDecisionMaker;
     resolve_stack_entry_with(game, &mut dm)
-        .expect("Prototype Portal imprint trigger should resolve");
+        .expect("Prototype Portal imprint trigger should resolve").expect_complete();
 }
 
 #[cfg(ironsmith_runtime_parser_tests)]
@@ -3668,7 +3668,7 @@ pub(super) fn frightful_delusion_unpaid_counter_discards_target_spell_controller
         accept_boolean: false,
     };
 
-    resolve_stack_entry_with(&mut game, &mut dm).expect("Frightful Delusion should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("Frightful Delusion should resolve").expect_complete();
 
     let countered_target = game
         .current_object_id_after_zone_change(target_spell)
@@ -3722,7 +3722,7 @@ pub(super) fn frightful_delusion_paid_target_survives_but_controller_still_disca
         accept_boolean: true,
     };
 
-    resolve_stack_entry_with(&mut game, &mut dm).expect("Frightful Delusion should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("Frightful Delusion should resolve").expect_complete();
 
     assert_eq!(
         game.object(target_spell).expect("target spell exists").zone,
@@ -3863,7 +3863,7 @@ pub(super) fn spell_contortion_two_kicks_draws_two_cards_when_target_controller_
 
     let alice_hand_before = game.player(alice).expect("alice exists").hand.len();
     let mut dm = SelectFirstDecisionMaker;
-    resolve_stack_entry_with(&mut game, &mut dm).expect("Spell Contortion should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("Spell Contortion should resolve").expect_complete();
 
     assert_eq!(
         game.object(target_spell).expect("target spell exists").zone,
@@ -3957,7 +3957,7 @@ pub(super) fn thassas_intervention_counter_mode_does_not_counter_when_target_con
         put_thassas_intervention_counter_mode_on_stack(&mut game, alice, target_spell, 2);
 
     let mut dm = SelectFirstDecisionMaker;
-    resolve_stack_entry_with(&mut game, &mut dm).expect("Thassa's Intervention should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("Thassa's Intervention should resolve").expect_complete();
 
     assert_eq!(
         game.object(target_spell).expect("target spell exists").zone,

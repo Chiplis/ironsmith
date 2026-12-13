@@ -363,7 +363,7 @@ fn perform_action_and_resolve_with(
         "an activation or cast must really reach the stack"
     );
     while !game.stack_is_empty() {
-        resolve_stack_entry_with(game, dm).unwrap();
+        resolve_stack_entry_with(game, dm).unwrap().expect_complete();
         put_triggers_on_stack_with_dm(game, &mut queue, dm).unwrap();
     }
 }
@@ -925,7 +925,7 @@ fn typed_named_source_power_toughness_is_sampled_when_attack_trigger_resolves() 
             // The printed 4/4 becomes 6/6 after triggering but before resolution.
             game.add_counters(actor, CounterType::PlusOnePlusOne, 2)
                 .unwrap();
-            resolve_stack_entry_with(&mut game, &mut chooser).unwrap();
+            resolve_stack_entry_with(&mut game, &mut chooser).unwrap().expect_complete();
             assert_eq!(game.current_power(actor), Some(6));
             assert_eq!(game.current_toughness(actor), Some(6));
             // Source characteristics are read at resolution; recipient counters
@@ -1058,7 +1058,7 @@ fn authored_connive_pronouns_draw_discard_and_put_the_counter_on_the_source() {
                     let mut chooser = SelectFirstDecisionMaker;
                     put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut chooser).unwrap();
                     assert_eq!(game.stack.len(), 1);
-                    resolve_stack_entry_with(&mut game, &mut chooser).unwrap();
+                    resolve_stack_entry_with(&mut game, &mut chooser).unwrap().expect_complete();
                 } else {
                     let spell_id =
                         game.create_object_from_definition(&definition, alice, Zone::Hand);

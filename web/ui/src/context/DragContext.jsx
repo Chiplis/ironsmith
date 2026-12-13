@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, useContext, useEffect, useState, useCallback, useMemo, useRef, useSyncExternalStore } from "react";
+import { startTransition, createContext, useLayoutEffect, useContext, useEffect, useState, useCallback, useMemo, useRef, useSyncExternalStore } from "react";
 import { castHoverTargetAtPoint } from "@/lib/hand-drag-intent";
 
 import { createFrameStore } from "@/lib/frame-store";
@@ -14,6 +14,7 @@ const DragStateContext = createContext(undefined);
 const DragActionsContext = createContext(undefined);
 const PlacementSlotsContext = createContext(undefined);
 const PlacementActionsContext = createContext(undefined);
+const ReservedPlacementsContext = createContext(null);
 const PendingPlacementContext = createContext(undefined);
 
 function placementKeys(card) {
@@ -177,9 +178,28 @@ export function DragProvider({ children }) {
     setPendingPlacement(null);
   }, []);
 
+  // A released permanent keeps its space while payment or other spells
+  // resolve. Each play owns its reservation independently of the next drag.
+  const [reservations, setReservations] = useState([]);
+  const reservePlacement = useCallback((card, action, slot, submitted) => {
+    const placement = battlefieldPlacementForDrag({ card, actions: [action] });
+    if (!placement) return;
+    const id = String(card.stable_id ?? card.id);
+    const entry = { id, slot, card: { ...card, lane: placement.lane }, submitting: true };
+    setReservations(list => [...list.filter(item => item.id !== id), entry]);
+    // Game snapshots render in a transition. Do not interpret the previous
+    // priority prompt as a cancellation while that render is outstanding.
+    Promise.resolve(submitted).then(
+      () => startTransition(() => setReservations(list => list.map(item =>
+        item === entry ? { ...entry, submitting: false } : item))),
+      () => setReservations(list => list.filter(item => item !== entry))
+    );
+  }, []);
+  const reservationContext = useMemo(() => ({ reservations, setReservations }), [reservations]);
+
   const placementActions = useMemo(
-    () => ({ commitPlacementSlot, stagePlacement, clearPendingPlacement }),
-    [clearPendingPlacement, commitPlacementSlot, stagePlacement]
+    () => ({ commitPlacementSlot, stagePlacement, clearPendingPlacement, reservePlacement }),
+    [clearPendingPlacement, commitPlacementSlot, stagePlacement, reservePlacement]
   );
 
   // A card held by the activation key has no button holding it down, so the
@@ -214,7 +234,7 @@ export function DragProvider({ children }) {
           window.dispatchEvent(new CustomEvent(HAND_KEYBOARD_CAST_EVENT, { detail: {
             ...held,
             anchorRect,
-            placementSlot: { row: current.row, column: current.column, anchorRect },
+            placementSlot: { row: current.row, column: current.column, anchorRect, automatic: current.node.hasAttribute("data-placement-id") },
           } }));
         }
         return;
@@ -241,7 +261,9 @@ export function DragProvider({ children }) {
             <PlacementSlotsContext.Provider value={placementSlots}>
               <PlacementActionsContext.Provider value={placementActions}>
                 <PendingPlacementContext.Provider value={pendingPlacement}>
-                  {children}
+                  <ReservedPlacementsContext.Provider value={reservationContext}>
+                    {children}
+                  </ReservedPlacementsContext.Provider>
                 </PendingPlacementContext.Provider>
               </PlacementActionsContext.Provider>
             </PlacementSlotsContext.Provider>
@@ -251,6 +273,10 @@ export function DragProvider({ children }) {
     </CastHoverContext.Provider>
     </DragMotionContext.Provider>
   );
+}
+
+export function useDragMotionStore() {
+  return useContext(DragMotionContext);
 }
 
 export function useDragSession() {
@@ -295,6 +321,21 @@ export function usePendingPlacement() {
   const pending = useContext(PendingPlacementContext);
   if (pending === undefined) throw new Error("usePendingPlacement must be inside DragProvider");
   return pending;
+}
+
+export function useReservedPlacements(state, enabled) {
+  const { reservations, setReservations } = useContext(ReservedPlacementsContext);
+  useLayoutEffect(() => {
+    if (!enabled || !reservations.length) return;
+    const onField = new Set((state?.players || []).flatMap(player => (player.battlefield || [])
+      .flatMap(card => card.member_stable_ids?.length ? card.member_stable_ids : [card.stable_id ?? card.id])).map(String));
+    const onStack = new Set((state?.stack_objects || []).filter(item => !item.ability_kind)
+      .map(item => String(item.stable_id ?? item.source_stable_id ?? item.id)));
+    const finished = reservations.filter(item => onField.has(item.id) || state?.game_over
+      || (!item.submitting && !onStack.has(item.id) && (!state?.decision || state.decision.kind === "priority")));
+    if (finished.length) setReservations(list => list.filter(item => !finished.includes(item)));
+  }, [enabled, reservations, setReservations, state]);
+  return reservations;
 }
 
 export function placementSlotForCard(placementSlots, card) {

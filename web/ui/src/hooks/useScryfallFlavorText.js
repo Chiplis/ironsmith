@@ -13,5 +13,7 @@ export default function useScryfallFlavorText(imageUrl, locale = "en") {
     });
     return () => { cancelled = true; };
   }, [imageUrl, locale]);
-  return resolved?.imageUrl === imageUrl && resolved?.locale === locale ? resolved.text : "";
+  // Distinguish a pending translation from a printing with no flavor text.
+  if (!imageUrl) return "";
+  return resolved?.imageUrl === imageUrl && resolved?.locale === locale ? resolved.text : undefined;
 }

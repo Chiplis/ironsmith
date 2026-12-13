@@ -49,7 +49,7 @@ fn combat(game: &mut GameState, attacker: ObjectId, defender: PlayerId) {
     ironsmith::game_loop::queue_combat_damage_triggers(game, &events, &mut queue);
     put_triggers_on_stack_with_dm(game, &mut queue, &mut SelectFirstDecisionMaker).unwrap();
 }
-fn resolve(game: &mut GameState) { resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap(); }
+fn resolve(game: &mut GameState) { resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap().expect_complete(); }
 fn prepared(game: &mut GameState, definition: &CardDefinition, land: bool) -> (ObjectId, ObjectId, ObjectId) {
     let class = game.create_object_from_definition(definition, A, Zone::Battlefield); let attacker = creature(game, A);
     let victim = top(game, land); let stable = game.object(victim).unwrap().stable_id; combat(game, attacker, B);

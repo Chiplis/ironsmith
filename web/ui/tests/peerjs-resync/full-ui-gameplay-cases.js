@@ -1010,10 +1010,58 @@ test("full UI PeerJS Selvala after host mulligans reveals ziffle libraries witho
   }
 });
 
-test("full UI PeerJS Mystical Tutor resolves into a searchable hidden library choice", { timeout: 300000 }, async () => {
+test("full UI Verified peers start with sealed decks and keep an opening hand", { timeout: 360000 }, async () => {
   const peerPort = await freePort();
   const peerServer = await startPeerServer(peerPort);
-  const { vite, baseUrl } = await startHarnessServer(peerPort);
+  const { vite, baseUrl } = await startHarnessServer(peerPort, {
+    VITE_PEER_HEARTBEAT_INTERVAL_MS: "3000",
+    VITE_PEER_HEARTBEAT_TIMEOUT_MS: "45000",
+  });
+  const browser = await chromium.launch();
+  try {
+    const hostContext = await browser.newContext({ viewport: { width: 1600, height: 1000 } });
+    const guestContext = await browser.newContext({ viewport: { width: 1600, height: 1000 } });
+    const { hostPage, guestPage } = await startFullUiPeerMatch({
+      baseUrl, hostContext, guestContext, securityMode: "verified",
+      hostDeckText: "52 Island\n4 Mystical Tutor\n4 Opt", guestDeckText: "60 Mountain",
+    });
+    const pages = [hostPage, guestPage];
+    const snapshots = await Promise.all(pages.map(page => fullUiSnapshot(page)));
+    for (const snapshot of snapshots) {
+      assert.equal(snapshot.multiplayer.securityMode, "verified");
+      assert.equal(snapshot.multiplayer.matchStarted, true);
+    }
+    const seat = snapshots[0].state.decision.player;
+    const keep = snapshots[seat].state.decisionActions.find(action => action.action_ref.kind === "keep_opening_hand");
+    assert.ok(keep, "the starting player may keep the opening hand");
+    await submitFullUiMultiplayerCommand(pages[seat], {
+      type: "priority_action", action_ref: keep.action_ref,
+    }, "Keep opening hand", { timeoutMs: 150000, routeRetryAttempts: 1 });
+    await waitForFullUiSequenceAdvance(hostPage, guestPage, snapshots[0].multiplayer.lastAppliedSequence,
+      "both verified peers apply the opening-hand choice");
+  } finally {
+    await browser.close();
+    await vite.close();
+    await closePeerServer(peerServer);
+  }
+});
+
+test("full UI PeerJS Mystical Tutor resolves into a searchable hidden library choice", { timeout: 600000 }, async () => {
+  const peerPort = await freePort();
+  const peerServer = await startPeerServer(peerPort);
+  // This case exercises a private library search with the normal peer heartbeat.
+  const { vite, baseUrl } = await startHarnessServer(peerPort, {
+    VITE_PEER_HEARTBEAT_INTERVAL_MS: "3000",
+    VITE_PEER_HEARTBEAT_TIMEOUT_MS: "45000",
+  }, [{
+    name: "trusted-tutor-opening-hand",
+    transform(source, id) {
+      if (!id.endsWith("/hooks/peer-lobby/messaging.js")) return;
+      // Seed 2 gives the starting player Island and Mystical Tutor in a legal opening hand.
+      return source.replaceAll("payload.seed = createMatchSeed(payload);",
+        "payload.seed = payload.securityMode === 'trusted' ? 2 : createMatchSeed(payload);");
+    },
+  }]);
   const browser = await chromium.launch();
   const hostContext = await browser.newContext({ viewport: { width: 1600, height: 1000 } });
   const guestContext = await browser.newContext({ viewport: { width: 1600, height: 1000 } });
@@ -1021,240 +1069,93 @@ test("full UI PeerJS Mystical Tutor resolves into a searchable hidden library ch
   let guestPage = null;
 
   try {
-    const hostDeck = deckUrlParam("30 Island\n30 Mystical Tutor");
-    const guestDeck = deckUrlParam("60 Mountain");
-    hostPage = await openFullUiPage(hostContext, `${baseUrl}/?name=Chiplis&deck=${hostDeck}`, "host-ui");
-    await hostPage.getByText("CREATE LOBBY").first().waitFor({ timeout: 30000 });
-    await hostPage.getByRole("button").filter({ hasText: /CREATE LOBBY/i }).first().click();
-    await hostPage.getByText("Host or join").waitFor({ timeout: 10000 });
-    await hostPage.getByRole("button").filter({ hasText: /CREATE LOBBY/i }).last().click();
-    await hostPage.getByText("Share this code").waitFor({ timeout: 40000 });
-
-    const lobbyCode = (await visibleBodyText(hostPage)).match(
-      /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i
-    )?.[0];
-    assert.ok(lobbyCode, "expected the full UI to create a lobby code");
-
-    guestPage = await openFullUiPage(
+    ({ hostPage, guestPage } = await startFullUiPeerMatch({
+      baseUrl,
+      hostContext,
       guestContext,
-      `${baseUrl}/?lobby=${encodeURIComponent(lobbyCode)}&name=Alice&deck=${guestDeck}`,
-      "guest-ui",
-    );
-    await hostPage.getByText("All players are ready").first().waitFor({ timeout: 70000 });
-    await guestPage.getByText("All players are ready").first().waitFor({ timeout: 70000 });
+      hostDeckText: "52 Island\n4 Mystical Tutor\n4 Opt",
+      guestDeckText: "60 Mountain",
+      securityMode: "trusted",
+    }));
+    // Each seat supplies the priority actions below. Use the same full-control
+    // setting a player uses to stop the client passing before they act.
+    await Promise.all([hostPage, guestPage].map(async page => {
+      const fullControl = page.getByRole("button", { name: "Full control", exact: true }).first();
+      if (await fullControl.getAttribute("aria-pressed") !== "true") await fullControl.click();
+    }));
 
-    await hostPage.getByRole("button").filter({ hasText: /START GAME/i }).click();
-    await hostPage.getByRole("button").filter({ hasText: /START GAME/i }).waitFor({
-      state: "detached",
-      timeout: 60000,
-    }).catch(() => {});
-    await sleep(8000);
-    await Promise.all([
-      hostPage.keyboard.press("Escape").catch(() => {}),
-      guestPage.keyboard.press("Escape").catch(() => {}),
-    ]);
-    await sleep(500);
-
-    let playedIsland = false;
     let castTutor = false;
-    let paidTutor = false;
-    let guestResolved = false;
-    const stackCardCount = async (page, cardName) =>
-      page.locator(".stack-card[data-card-name]").evaluateAll((cards, name) =>
-        cards.filter((card) => String(card.getAttribute("data-card-name") || "") === name).length,
-        cardName,
-      );
-    const finishTutorSearchIfVisible = async () => {
-      const searchText = await visibleBodyText(hostPage);
-      if (!/(?:CHOOSE OBJECTS[\s\S]*)?Search library[\s\S]*Mystical Tutor/i.test(searchText)) {
-        return false;
+    for (let step = 0; step < 50; step++) {
+      const { host, guest } = await waitForFullUiPair(hostPage, guestPage, (h, g) => {
+        for (const snap of [h, g]) assert.ok(!snap.status?.isError, snap.status?.msg);
+        return h.multiplayer.lastAppliedSequence === g.multiplayer.lastAppliedSequence
+          && h.state?.decision?.player != null
+          && h.state.decision.player === g.state?.decision?.player
+          && h.state.decision.kind === g.state.decision.kind
+          && !h.multiplayer.submittingAction && !g.multiplayer.submittingAction;
+      }, "peers agree on whose decision is pending");
+      const seat = host.state.decision.player;
+      const actor = seat === 0 ? hostPage : guestPage;
+      const state = seat === 0 ? host.state : guest.state;
+      const { decision } = state;
+      const hand = state.players[seat].hand_cards;
+      const actions = state.decisionActions || [];
+      const action = kind => actions.find(a => a.action_ref?.kind === kind);
+      let command;
+      if (decision.kind === "priority") {
+        const tutor = hand.find(c => c.name === "Mystical Tutor");
+        const canPay = state.players[seat].battlefield.some(card => card.name === "Island" && !card.tapped);
+        const cast = seat === 0 && canPay && tutor && actions.find(a =>
+          a.action_ref?.kind === "cast_spell" && Number(a.action_ref.spell_id) === Number(tutor.id));
+        const land = seat === 0 && action("play_land");
+        // The UI automatically submits a pregame decision with only Continue
+        // or Begin. Sending it again can reach the following player's turn.
+        if (actions.length === 1 && (action("continue_pregame") || action("begin_game"))) {
+          await waitForFullUiPair(hostPage, guestPage, (h, g) =>
+            h.state?.snapshot_id !== host.state.snapshot_id && g.state?.snapshot_id !== guest.state.snapshot_id,
+          "both peers finish the automatic pregame choice");
+          continue;
+        }
+        const chosen = action("keep_opening_hand") || action("continue_pregame") || action("begin_game")
+          || land || (!castTutor && cast) || action("pass_priority");
+        assert.ok(chosen, `Unexpected priority actions: ${JSON.stringify(actions)}`);
+        if (chosen === cast) castTutor = true;
+        command = { type: "priority_action", action_ref: chosen.action_ref };
+      } else if (decision.kind === "mana_payment") {
+        const { plan_id, request_hash } = state.decisionDetail;
+        command = { type: "mana_payment", response: { action: "confirm", plan_id, request_hash } };
+      } else if (decision.kind === "select_options") {
+        const options = state.decisionOptions.filter(option => option.legal !== false);
+        assert.ok(options.length, decision.description);
+        command = { type: "select_options", option_indices: options.slice(0, Math.max(1, state.decisionDetail.min)).map(o => o.index) };
+      } else if (decision.kind === "select_objects") {
+        const candidates = state.decisionCandidates.filter(candidate => candidate.legal !== false);
+        if (castTutor && seat === 0 && /search|Mystical Tutor/i.test(
+          [decision.description, decision.reason, decision.source_name].join(" "))) {
+          const found = candidates.find(candidate => ["Mystical Tutor", "Opt"].includes(candidate.name));
+          assert.ok(found, "the searcher sees an eligible instant");
+          assert.deepEqual(guest.state.decisionCandidates, [], "the guest cannot count or identify the matches");
+          await submitFullUiMultiplayerCommand(hostPage,
+            { type: "select_objects", object_ids: [Number(found.id)] }, "Select the instant to reveal");
+          await waitForFullUiPair(hostPage, guestPage, (h, g) =>
+            h.multiplayer.lastAppliedSequence === g.multiplayer.lastAppliedSequence
+            && [h, g].every(snap => snap.state.players[0].graveyard_size === 1
+              && !snap.state.stack_preview.length), "both peers resolve Mystical Tutor");
+          return;
+        }
+        assert.fail(`Unexpected card choice: ${JSON.stringify(decision)}`);
+      } else if (decision.kind === "attackers" || decision.kind === "blockers") {
+        command = { type: `declare_${decision.kind}`, declarations: [] };
+      } else {
+        assert.fail(`Unexpected tutor decision: ${JSON.stringify(decision)}`);
       }
-      guestResolved = true;
-      assertNoSyncFailureText(searchText, "search decision should not sync-fail");
-      await waitForFullUiPair(
-        hostPage,
-        guestPage,
-        (host, guest) =>
-          Number(host?.multiplayer?.lastAppliedSequence || 0)
-            === Number(guest?.multiplayer?.lastAppliedSequence || 0)
-          && host?.state?.decision?.kind === "select_objects"
-          && guest?.state?.decision?.kind === "select_objects",
-        "expected Mystical Tutor search decision to be synced before choosing",
-        60000,
-      );
-
-      const choice = await hostPage.evaluate(() => {
-        const snap = window.__ironsmithE2E?.snapshot?.();
-        const candidate = (snap?.state?.decisionCandidates || []).find((entry) =>
-          entry.legal !== false && /^Mystical Tutor$/i.test(String(entry.name || ""))
-        );
-        return candidate?.id == null ? null : { id: Number(candidate.id) };
-      });
-      assert.ok(
-        choice?.id != null,
-        `expected a Mystical Tutor choice in the searched library\nbuttons: ${JSON.stringify(await buttonDebugText(hostPage), null, 2)}\nbody:\n${await visibleBodyText(hostPage)}`
-      );
-      return true;
-    };
-
-    for (let step = 0; step < 120; step += 1) {
-      const combinedText = `${await visibleBodyText(hostPage)}\n${await visibleBodyText(guestPage)}`;
-      assertNoSyncFailureText(combinedText);
-
-      if (!playedIsland && await clickLocalButton(hostPage, "host-play-island", /PLAY ISLAND/i)) {
-        playedIsland = true;
-        await sleep(3000);
-        continue;
-      }
-
-      if (playedIsland && !castTutor) {
-        const hostText = await visibleBodyText(hostPage);
-        if (
-          /Pay [\s\S]*Mystical Tutor|CHOOSE OPTION/i.test(hostText)
-          || await stackCardCount(hostPage, "Mystical Tutor") > 0
-        ) {
-          castTutor = true;
-          continue;
-        }
-        if (await clickLocalButton(hostPage, "host-cast-tutor", /MYSTICAL TUTOR/i)) {
-          await sleep(3000);
-          continue;
-        }
-      }
-
-      if (castTutor && !paidTutor) {
-        const tutorPaymentPending = /Pay [\s\S]*Mystical Tutor|CHOOSE OPTION|remaining|Use\s+from mana pool/i.test(await visibleBodyText(hostPage));
-        if (!tutorPaymentPending && await stackCardCount(hostPage, "Mystical Tutor") > 0) {
-          paidTutor = true;
-          await sleep(1500);
-          continue;
-        }
-        const paid = await clickEnabledButton(hostPage, "host-pay-tutor", /Use\s+from mana pool|PAY|MANA|BLUE|ISLAND|\{U\}|U$|^CAST$/i)
-          || await clickLocalButton(hostPage, "host-tap-island", /TAP ISLAND|ADD/i);
-        if (paid) {
-          await sleep(6000);
-          continue;
-        }
-      }
-
-      if (paidTutor && !guestResolved) {
-        if (await finishTutorSearchIfVisible()) {
-          break;
-        }
-        const hostPass = await clickLocalButton(hostPage, "host-pass-tutor", /PASS PRIORITY|RESOLVE/i);
-        if (hostPass) {
-          await sleep(2500);
-          continue;
-        }
-        const guestPass = await clickLocalButton(guestPage, "guest-resolve-tutor", /RESOLVE|PASS/i);
-        if (guestPass) {
-          guestResolved = true;
-          const searchText = await waitForVisibleBodyText(
-            hostPage,
-            /(?:CHOOSE OBJECTS[\s\S]*)?Search library[\s\S]*Mystical Tutor/i,
-            "expected Mystical Tutor to create a searchable library decision",
-            90000,
-          );
-          assert.ok(searchText);
-          await finishTutorSearchIfVisible();
-          break;
-        }
-      }
-
-      if (!playedIsland) {
-        const hostAdvanced = await clickLocalButton(hostPage, "host-setup", /KEEP HAND|PREGAME|UPKEEP|DRAW|PASS PRIORITY|RESOLVE/i);
-        if (hostAdvanced) {
-          await sleep(4500);
-          continue;
-        }
-        const guestAdvanced = await clickLocalButton(guestPage, "guest-setup", /KEEP HAND|PREGAME|UPKEEP|DRAW|PASS PRIORITY|RESOLVE/i);
-        if (guestAdvanced) {
-          await sleep(4500);
-          continue;
-        }
-      }
-
-      await sleep(1000);
+      await submitFullUiMultiplayerCommand(actor, command, decision.description || decision.kind);
+      await waitForFullUiPair(hostPage, guestPage, (h, g) =>
+        h.multiplayer.lastAppliedSequence === g.multiplayer.lastAppliedSequence
+        && h.state.snapshot_id !== host.state.snapshot_id && g.state.snapshot_id !== guest.state.snapshot_id,
+      "both peers apply the tutor scenario action");
     }
-
-    assert.equal(playedIsland, true, "expected host to play Island");
-    assert.equal(castTutor, true, "expected host to cast Mystical Tutor");
-    assert.equal(paidTutor, true, "expected host to pay for Mystical Tutor");
-    assert.equal(
-      guestResolved,
-      true,
-      `expected guest to resolve Mystical Tutor\nhost buttons: ${JSON.stringify(await buttonDebugText(hostPage), null, 2)}\nguest buttons: ${JSON.stringify(await buttonDebugText(guestPage), null, 2)}\nhost body:\n${await visibleBodyText(hostPage)}\nguest body:\n${await visibleBodyText(guestPage)}`
-    );
-    assertNoSyncFailureText(
-      `${await visibleBodyText(hostPage)}\n${await visibleBodyText(guestPage)}`,
-      "Mystical Tutor should reach the searchable library choice without desync"
-    );
-    return;
-
-    // eslint-disable-next-line no-unreachable
-    const resolvedText = await waitForVisibleBodyText(
-      hostPage,
-      /GY\s*1[\s\S]*Mystical Tutor[\s\S]*Instant[\s\S]*Graveyard/i,
-      "expected Mystical Tutor to finish resolving into its owner's graveyard",
-      90000,
-    );
-    const guestResolvedText = await waitForVisibleBodyText(
-      guestPage,
-      /CHIPLIS[\s\S]*GY\s*1/i,
-      "expected guest peer to apply the resolved Mystical Tutor",
-      90000,
-    );
-    const finalCombinedText = `${resolvedText}\n${guestResolvedText}`;
-    assertNoSyncFailureText(finalCombinedText, "Mystical Tutor full flow should stay synced");
-    assert.doesNotMatch(finalCombinedText, /1 stack entry|STACK\s*1/i);
-
-    let drewToppedCard = false;
-    let lastAdvanceText = "";
-    for (let step = 0; step < 180; step += 1) {
-      const combinedText = `${await visibleBodyText(hostPage)}\n${await visibleBodyText(guestPage)}`;
-      lastAdvanceText = combinedText;
-      assertNoSyncFailureText(combinedText, "drawing the Mystical Tutor target should stay synced");
-      if (/CHIPLIS[\s\S]*HAND\s*6[\s\S]*GY\s*1[\s\S]*DECK\s*52/i.test(combinedText)) {
-        drewToppedCard = true;
-        break;
-      }
-      if (/DISCARD[\s\S]*Discard 1 card/i.test(combinedText)) {
-        const hostDiscardChoice = await clickEnabledButton(hostPage, "host-discard-choice", /^(Island|Mountain|Mystical Tutor)$/i);
-        if (hostDiscardChoice) {
-          const hostDiscardSubmit = await clickLocalButton(hostPage, "host-submit-discard", /SUBMIT/i);
-          if (hostDiscardSubmit) {
-            await sleep(2200);
-            continue;
-          }
-        }
-        const guestDiscardChoice = await clickEnabledButton(guestPage, "guest-discard-choice", /^(Island|Mountain|Mystical Tutor)$/i);
-        if (guestDiscardChoice) {
-          const guestDiscardSubmit = await clickLocalButton(guestPage, "guest-submit-discard", /SUBMIT/i);
-          if (guestDiscardSubmit) {
-            await sleep(2200);
-            continue;
-          }
-        }
-      }
-
-      const hostClicked = await clickLocalDecisionButton(hostPage, "host-advance-after-tutor");
-      if (hostClicked) {
-        await sleep(2200);
-        continue;
-      }
-      const guestClicked = await clickLocalDecisionButton(guestPage, "guest-advance-after-tutor");
-      if (guestClicked) {
-        await sleep(2200);
-        continue;
-      }
-      await sleep(1000);
-    }
-    assert.equal(
-      drewToppedCard,
-      true,
-      `expected Player 0 to draw the card Mystical Tutor put on top\n${lastAdvanceText}`
-    );
-    assertNoPageErrors(hostPage, guestPage);
+    assert.fail("Mystical Tutor did not finish its search");
   } finally {
     await withTimeout(Promise.allSettled([
       hostContext.close(),

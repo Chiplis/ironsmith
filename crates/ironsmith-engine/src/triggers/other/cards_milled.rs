@@ -41,6 +41,10 @@ impl TriggerMatcher for CardsMilledTrigger {
     fn event_value_amount(&self, event: &TriggerEvent, ctx: &TriggerContext) -> Option<i32> {
         self.matches(event, ctx).then_some(1)
     }
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         let object = self
             .filter

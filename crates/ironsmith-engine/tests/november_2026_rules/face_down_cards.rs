@@ -214,7 +214,7 @@ fn a_restart_or_completed_subgame_discloses_cards_from_the_game_that_ended() {
         let mut g = game();
         if subgame {
             g.begin_subgame(None, A, vec![]).unwrap();
-            g.complete_subgame_starting_procedure();
+            g.complete_subgame_starting_procedure().unwrap();
         }
         let id = put(&mut g, "grizzly-bears", B, Zone::Battlefield);
         merge_face_down_host(&mut g, id, true);
@@ -372,7 +372,7 @@ fn yedora_returns_a_copiable_forest_and_its_face_up_creature_keeps_its_printed_t
     ironsmith::game_loop::try_drain_pending_trigger_events(&mut g, &mut queue).unwrap();
     ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut g, &mut queue, &mut dm).unwrap();
     assert!(!g.stack.is_empty());
-    ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_complete();
     let forest = g.find_object_by_stable_id(stable).unwrap();
     assert!(g.is_face_down(forest));
     let values = g.calculated_copiable_values(forest).unwrap();
@@ -410,7 +410,7 @@ fn magars_two_quoted_abilities_are_part_of_its_face_down_creatures_copiable_valu
     let mut entry = StackEntry::ability(magar, A, program);
     entry.targets.push(Target::Object(instant));
     g.push_to_stack(entry);
-    ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut SelectFirstDecisionMaker).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
     let permanent = g.find_object_by_stable_id(stable).unwrap();
     assert!(g.is_face_down(permanent));
     let values = g.calculated_copiable_values(permanent).unwrap();
@@ -441,11 +441,11 @@ fn the_cyber_controller_defines_the_form_of_every_creature_returned_by_its_trigg
     entry.x_value = Some(1);
     g.push_to_stack(entry);
     let mut dm = SelectFirstDecisionMaker;
-    ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_complete();
     let mut queue = TriggerQueue::new();
     ironsmith::game_loop::try_drain_pending_trigger_events(&mut g, &mut queue).unwrap();
     ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut g, &mut queue, &mut dm).unwrap();
-    ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_complete();
     let returned = g.find_object_by_stable_id(stable).unwrap();
     assert!(g.is_face_down(returned));
     let cyberman = g.calculated_copiable_values(returned).unwrap();

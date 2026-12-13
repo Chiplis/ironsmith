@@ -69,7 +69,7 @@ fn play(game: &mut GameState, player: PlayerId, id: ObjectId) {
     }
     assert!(!state.has_pending_action());
 }
-fn resolve(game: &mut GameState) { resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap(); }
+fn resolve(game: &mut GameState) { resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap().expect_complete(); }
 fn enter(game: &mut GameState, definition: &CardDefinition, cast: bool) -> (ObjectId, ironsmith::linked_exile::LinkedExileOwner) {
     let source = game.create_object_from_definition(definition, A, Zone::Hand); let stable = game.object(source).unwrap().stable_id;
     if cast { mana(game, A); play(game, A, source); resolve(game); }

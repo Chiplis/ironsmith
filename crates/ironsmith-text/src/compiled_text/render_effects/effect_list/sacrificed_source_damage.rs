@@ -54,11 +54,7 @@ pub(in crate::compiled_text::render_effects) fn describe_sacrificed_source_damag
 
     let sacrifice_text = describe_effect(sacrifice_effect);
     let damage_text = describe_effect(damage_effect);
-    let predicate = damage_text
-        .strip_prefix("this creature ")
-        .or_else(|| damage_text.strip_prefix("This creature "))
-        .or_else(|| damage_text.strip_prefix("it "))
-        .or_else(|| damage_text.strip_prefix("It "))?;
+    let predicate = damage_text.strip_prefix("it ")?;
     Some(format!(
         "{} and it {predicate}",
         sacrifice_text.trim().trim_end_matches('.')
@@ -105,8 +101,8 @@ fn describe_sacrificed_source_damage_each_and_each_player(effects: &[Effect]) ->
     let mut objects = each.filter.clone();
     objects.zone = None;
     objects.union_surface = Default::default();
-    let objects = objects.description();
-    let objects = strip_leading_article(&objects);
+    let objects = objects.describe();
+    let objects = objects.without_article();
     let amount = match each.amount.unhinted() {
         Value::Fixed(amount) => format!("{amount} damage"),
         amount => format!(

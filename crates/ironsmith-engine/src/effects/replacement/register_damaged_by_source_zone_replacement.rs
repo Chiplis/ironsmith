@@ -7,6 +7,16 @@ use ironsmith_core::DamagedBySource;
 pub type RegisterDamagedBySourceZoneReplacementEffect =
     ironsmith_core::RegisterDamagedBySourceZoneReplacementEffect;
 
+crate::effect_defaults!(RegisterDamagedBySourceZoneReplacementEffect => RegisterDamagedBySourceZoneReplacementEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability
+);
+
+impl crate::effects::EffectForecast for RegisterDamagedBySourceZoneReplacementEffect {
+    fn primary_execution_category(&self) -> EffectExecutionCategory {
+        EffectExecutionCategory::ReplacementRegistration
+    }
+}
+
 impl EffectExecutor for RegisterDamagedBySourceZoneReplacementEffect {
     fn execute(
         &self,
@@ -34,10 +44,6 @@ impl EffectExecutor for RegisterDamagedBySourceZoneReplacementEffect {
             }.execute(game, ctx)?;
 
         Ok(EffectOutcome::from_status(OutcomeStatus::Succeeded))
-    }
-
-    fn primary_execution_category(&self) -> EffectExecutionCategory {
-        EffectExecutionCategory::ReplacementRegistration
     }
 }
 

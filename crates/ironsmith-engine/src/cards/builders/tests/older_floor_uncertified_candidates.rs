@@ -57,7 +57,7 @@ fn resolve_triggers_with_dm(
     }
     crate::game_loop::put_triggers_on_stack_with_dm(game, &mut queue, decisions)
         .expect("trigger should be put on the stack");
-    crate::game_loop::resolve_stack_entry_with(game, decisions).expect("trigger should resolve");
+    crate::game_loop::resolve_stack_entry_with(game, decisions).expect("trigger should resolve").expect_complete();
 }
 
 #[test]

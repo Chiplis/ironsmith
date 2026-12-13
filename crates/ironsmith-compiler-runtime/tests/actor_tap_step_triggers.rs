@@ -64,7 +64,7 @@ fn settle(game: &mut GameState) -> usize {
         if game.stack_is_empty() {
             return count;
         }
-        resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         stack(game);
     }
     panic!("actor tap triggers did not settle");
@@ -395,7 +395,7 @@ fn calendar_state_threshold_sacrifices_and_each_opponent_loses_the_full_thousand
             // The threshold is a state trigger, not an intervening-if gate.
             // Nor is the loss conditional on a successful sacrifice: the
             // authored body has ordinary "and", not "when you do".
-            resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             assert_eq!(game.player(A).unwrap().life, 2000);
             assert_eq!(game.player(B).unwrap().life, 1000);
             assert_eq!(game.player(PlayerId(2)).unwrap().life, 1000);
@@ -464,7 +464,7 @@ fn calendar_doubling_is_a_paid_tap_activation() {
         assert_eq!(game.stack.len(), 1);
         assert!(game.is_tapped(source));
         assert_eq!(game.player(A).unwrap().mana_pool.total(), 0);
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(time(&game, source), 4);
     }
 }

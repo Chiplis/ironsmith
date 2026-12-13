@@ -26,27 +26,19 @@ impl ManaRestrictedEffect {
     }
 }
 
-impl EffectExecutor for ManaRestrictedEffect {
+crate::effect_defaults!(ManaRestrictedEffect => ManaRestrictedEffect;
+    CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for ManaRestrictedEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
         for effect in &self.effects {
             visitor(effect);
         }
     }
+}
 
-    fn execute(
-        &self,
-        game: &mut GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<EffectOutcome, ExecutionError> {
-        let saved = ctx.mana.mana_usage_restrictions.clone();
-        ctx.mana
-            .mana_usage_restrictions
-            .extend(self.restrictions.clone());
-        let result = SequenceEffect::new(self.effects.clone()).execute_child(game, ctx);
-        ctx.mana.mana_usage_restrictions = saved;
-        result
-    }
-
+impl crate::effects::TargetingCapability for ManaRestrictedEffect {
     fn get_target_spec(&self) -> Option<&crate::target::ChooseSpec> {
         super::target_metadata::first_target_spec(&[&self.effects])
     }
@@ -61,6 +53,22 @@ impl EffectExecutor for ManaRestrictedEffect {
 
     fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
         super::target_metadata::first_target_count(&[&self.effects])
+    }
+}
+
+impl EffectExecutor for ManaRestrictedEffect {
+    fn execute(
+        &self,
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<EffectOutcome, ExecutionError> {
+        let saved = ctx.mana.mana_usage_restrictions.clone();
+        ctx.mana
+            .mana_usage_restrictions
+            .extend(self.restrictions.clone());
+        let result = SequenceEffect::new(self.effects.clone()).execute_child(game, ctx);
+        ctx.mana.mana_usage_restrictions = saved;
+        result
     }
 }
 

@@ -262,7 +262,7 @@ fn pay(
         0,
         "the actual total was paid"
     );
-    resolve_stack_entry_with(game, &mut Choices::default()).unwrap();
+    resolve_stack_entry_with(game, &mut Choices::default()).unwrap().expect_complete();
 }
 fn colored(game: &mut GameState, owner: PlayerId, color: ColorSet, power: i32) -> ObjectId {
     let card = CardBuilder::new(CardId::new(), "Price target")

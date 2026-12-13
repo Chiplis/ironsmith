@@ -67,7 +67,7 @@ fn exact_breathing_spellwork_reads_only_the_mana_paid_for_its_own_attain_activat
         }
         let mut dm=play::Script::default();
         play::activate(&mut game,id,play::activated_at(&front,0),&mut dm);
-        while !game.stack.is_empty(){ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();}
+        while !game.stack.is_empty(){ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();}
         let expected:[Color;5]=[Color::White,Color::Blue,Color::Black,Color::Red,Color::Green];
         assert_eq!(game.current_colors(id).unwrap(),expected.into_iter().collect::<ColorSet>());
         assert_eq!(game.player(play::A).unwrap().mana_pool.total(),0);

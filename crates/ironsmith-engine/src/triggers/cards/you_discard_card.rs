@@ -187,6 +187,10 @@ impl TriggerMatcher for YouDiscardCardTrigger {
         Some(self.batch_matching_count(e, ctx) as i32)
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         if self.effect_like_only
             && self.player == PlayerFilter::You

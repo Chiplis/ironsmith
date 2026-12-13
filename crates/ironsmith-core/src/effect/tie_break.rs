@@ -13,7 +13,7 @@ use crate::tag::{TagKey, TagKeyWalk};
 /// Tag every in-game player matching `filter` under `tag`, replacing any
 /// earlier players in that tag.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct TagPlayersEffect {
     pub filter: PlayerFilter,
     pub tag: TagKey,
@@ -33,7 +33,7 @@ impl TagPlayersEffect {
 /// kept (zero when none of them has such a card); the card tag is cleared so
 /// the next round compares only that round's cards.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct KeepGreatestManaValuePlayersEffect {
     pub players_tag: TagKey,
     pub objects_tag: TagKey,
@@ -54,7 +54,7 @@ impl KeepGreatestManaValuePlayersEffect {
 /// who rolled the highest result and also match `keep`. The outcome count
 /// is the number kept.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct RollDieKeepHighestPlayersEffect {
     pub players_tag: TagKey,
     pub sides: u32,

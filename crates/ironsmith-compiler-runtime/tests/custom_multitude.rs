@@ -75,10 +75,10 @@ fn selected_total_price_only_creates_a_cast_copy_trigger() {
         assert_eq!(game.stack.len(), if alternative {2} else {1});
         if alternative {
             assert!(game.stack[0].optional_costs_paid.paid_custom_keyword("Multitude"));
-            resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+            resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
             assert_eq!(game.stack.len(), 2, "copy is a spell, not another cast trigger");
         }
-        while !game.stack.is_empty() {resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();}
+        while !game.stack.is_empty() {resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();}
         assert_eq!(game.player(A).unwrap().life, if alternative {22} else {21});
     }}
 }
@@ -94,11 +94,11 @@ fn permanent_copy_resolves_as_token_and_cast_trigger_survives_original_counter()
             execute_effect(&mut game, &Effect::new(ironsmith::effects::CounterEffect::new(ironsmith::target::ChooseSpec::SpecificObject(original))), &mut EffectContext::new_default(original, A)).unwrap();
             assert_eq!(game.stack.len(), 1, "cast trigger remains after original is countered");
         }
-        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         assert_eq!(game.stack.len(), if counter_original {1} else {2});
         let copy = game.stack.last().unwrap().object_id;
         let stable = game.object(copy).unwrap().stable_id;
-        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         let token = game.find_object_by_stable_id(stable).unwrap();
         assert_eq!(game.object(token).unwrap().zone, Zone::Battlefield);
         assert_eq!(game.object(token).unwrap().kind, ironsmith::object::ObjectKind::Token);
@@ -153,7 +153,7 @@ fn optional_new_targets_are_legal_and_copy_and_original_can_be_countered_indepen
             assert_eq!(game.stack[0].targets, vec![Target::Object(first)]);
             assert_eq!(choices.target_prompts, 1);
             if alternative {
-                resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+                resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
                 assert_eq!(game.stack.len(), 2, "the copy is available for responses before either spell resolves");
                 assert_eq!(choices.retarget_prompts, 1);
                 assert_eq!(choices.target_prompts, if change {2} else {1});
@@ -168,7 +168,7 @@ fn optional_new_targets_are_legal_and_copy_and_original_can_be_countered_indepen
                 assert_eq!(game.stack.len(), 1, "ordinary-price cast never gets the copy trigger");
                 assert_eq!(choices.retarget_prompts, 0);
             }
-            while !game.stack.is_empty() {resolve_stack_entry_with(&mut game, &mut choices).unwrap();}
+            while !game.stack.is_empty() {resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();}
             let second_gets_counter = alternative && !counter_copy && change;
             assert_eq!(game.counter_count(first, CounterType::PlusOnePlusOne), u32::from(!second_gets_counter));
             assert_eq!(game.counter_count(second, CounterType::PlusOnePlusOne), u32::from(second_gets_counter));
@@ -195,7 +195,7 @@ fn complete_materialized_source_card_uses_total_price_and_resolves_original_and_
         cast(&mut game, &definition, alternative);
         assert_eq!(game.player(A).unwrap().mana_pool.total(), if alternative {0} else {2});
         assert_eq!(game.stack.len(), if alternative {2} else {1});
-        while !game.stack.is_empty() {resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();}
+        while !game.stack.is_empty() {resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();}
         let resolved: Vec<_> = game.battlefield.iter().filter_map(|id| game.object(*id)).filter(|object| object.name == name).collect();
         assert_eq!(resolved.len(), if alternative {2} else {1});
         assert_eq!(resolved.iter().filter(|object| object.kind == ironsmith::object::ObjectKind::Token).count(), usize::from(alternative));

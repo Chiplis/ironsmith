@@ -19,6 +19,10 @@ impl TriggerMatcher for BecomesTappedTrigger {
         e.permanent == ctx.source_id
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         format!("Whenever {this_perm} becomes tapped", this_perm = ironsmith_core::filter_model::this_perm()).to_string()
     }

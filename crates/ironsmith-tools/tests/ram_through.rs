@@ -124,7 +124,7 @@ fn ram(trample: bool) -> (Zone, i32, u32) {
         );
     }
     assert_eq!(game.stack.len(), 1, "{result:?}");
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     let id = game.find_object_by_stable_id(victim_stable).unwrap();
     let marked = game.damage_on(id);
     (

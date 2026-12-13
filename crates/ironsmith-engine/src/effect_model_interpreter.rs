@@ -182,9 +182,6 @@ where
             for component in cost.costs().iter().cloned() {
                 if let ironsmith_core::Cost::Effect(effect) = component {
                     let runtime_effect = interpret_effect_model::<M, H>(effect, hooks)?;
-                    if crate::costs::Cost::is_tagged_type_marker_effect(&runtime_effect) {
-                        continue;
-                    }
                     runtime_costs.push(
                         crate::costs::Cost::from_model(ironsmith_core::Cost::Effect(
                             runtime_effect,
@@ -1325,6 +1322,7 @@ where
         if let Some(filter) = &payload.reflect_source_filter {
             effect = effect.reflecting_only_from_source_matching(filter.clone());
         }
+        effect.this_combat = payload.this_combat;
         effect = effect.with_portion(payload.portion.clone());
         if payload.combat_only {
             effect = effect.combat_damage_only();

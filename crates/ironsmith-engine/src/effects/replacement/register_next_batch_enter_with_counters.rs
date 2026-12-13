@@ -7,6 +7,16 @@ use crate::replacement::{ReplacementAction, ReplacementEffect};
 pub type RegisterNextBatchEnterWithCountersEffect =
     ironsmith_core::RegisterNextBatchEnterWithCountersEffect;
 
+crate::effect_defaults!(RegisterNextBatchEnterWithCountersEffect => RegisterNextBatchEnterWithCountersEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability
+);
+
+impl crate::effects::EffectForecast for RegisterNextBatchEnterWithCountersEffect {
+    fn primary_execution_category(&self) -> EffectExecutionCategory {
+        EffectExecutionCategory::ReplacementRegistration
+    }
+}
+
 impl EffectExecutor for RegisterNextBatchEnterWithCountersEffect {
     fn execute(
         &self,
@@ -69,10 +79,6 @@ impl EffectExecutor for RegisterNextBatchEnterWithCountersEffect {
             .replacement_effects
             .add_batch_one_shot_effect(replacement);
         Ok(EffectOutcome::from_status(OutcomeStatus::Succeeded))
-    }
-
-    fn primary_execution_category(&self) -> EffectExecutionCategory {
-        EffectExecutionCategory::ReplacementRegistration
     }
 }
 

@@ -43,6 +43,10 @@ impl TriggerMatcher for BeginningOfCombatTrigger {
         player_filter_matches(&self.player, player, ctx)
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::At)
+    }
+
     fn display(&self) -> String {
         match &self.player {
             PlayerFilter::You => "At the beginning of combat on your turn".to_string(),
@@ -72,6 +76,10 @@ impl TriggerMatcher for BeginningOfAddedCombatTrigger {
 
     fn subscribed_kinds(&self) -> Option<Vec<EventKind>> {
         Some(vec![EventKind::BeginningOfCombat])
+    }
+
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::At)
     }
 
     fn display(&self) -> String {

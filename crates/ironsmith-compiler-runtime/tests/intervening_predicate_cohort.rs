@@ -105,7 +105,7 @@ impl DecisionMaker for Targets {
 }
 fn settle(game: &mut GameState, queue: &mut TriggerQueue, dm: &mut dyn DecisionMaker) {
     put_triggers_on_stack_with_dm(game, queue, dm).unwrap();
-    while !game.stack_is_empty() { resolve_stack_entry_with(game, dm).unwrap(); }
+    while !game.stack_is_empty() { resolve_stack_entry_with(game, dm).unwrap().expect_complete(); }
 }
 fn assert_team_effect(game: &GameState, name: &str, host: ObjectId, target: ObjectId, happened: bool) {
     match name {
@@ -256,7 +256,7 @@ fn team_gate_rechecks_live_qualifier_but_keeps_the_ability_controller_and_exact_
                 }
                 let saved = game.clone();
                 for mut resumed in [game, saved] {
-                    resolve_stack_entry_with(&mut resumed, &mut dm).unwrap();
+                    resolve_stack_entry_with(&mut resumed, &mut dm).unwrap().expect_complete();
                     assert_team_effect(&resumed, name, host, target, matches!(change, "source_control" | "replace_qualifier"));
                 }
             }
@@ -342,10 +342,10 @@ fn doubled_aurora_triggers_exclude_the_exact_source_even_with_a_targeted_sibling
                 "source_to_opponent_keep_qualifier" | "noncreature_qualifier" | "blink_source");
             let saved = game.clone();
             for mut resumed in [game, saved] {
-                resolve_stack_entry_with(&mut resumed, &mut dm).unwrap();
+                resolve_stack_entry_with(&mut resumed, &mut dm).unwrap().expect_complete();
                 assert_eq!(resumed.stack.len(), 1, "the targeted sibling remains during this check");
                 assert_eq!(resumed.is_tapped(target), qualifies, "top trigger: {change}");
-                resolve_stack_entry_with(&mut resumed, &mut dm).unwrap();
+                resolve_stack_entry_with(&mut resumed, &mut dm).unwrap().expect_complete();
                 assert!(resumed.stack_is_empty());
                 assert_eq!(resumed.is_tapped(target), qualifies, "lower trigger: {change}");
                 assert!(!resumed.is_tapped(land));
@@ -404,7 +404,7 @@ fn death_lesson_gate_rechecks_at_resolution_and_does_not_latch_the_original_card
                 if replacement { object(&mut game, A, Zone::Graveyard, "Instant — Lesson"); }
                 let saved = game.clone();
                 for mut resumed in [game, saved] {
-                    resolve_stack_entry_with(&mut resumed, &mut SelectFirstDecisionMaker).unwrap();
+                    resolve_stack_entry_with(&mut resumed, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
                     assert_death_reward(&resumed, name, A, replacement);
                 }
             }
@@ -506,11 +506,11 @@ fn dragonfly_full_body_retains_real_ward_payment_and_teammate_exclusion() {
                 let opponent = matches!(caster, C | D);
                 assert_eq!(game.stack.len(), if opponent { 2 } else { 1 });
                 if opponent {
-                    resolve_stack_entry_with(&mut game, &mut answers).unwrap();
+                    resolve_stack_entry_with(&mut game, &mut answers).unwrap().expect_complete();
                     assert_eq!(game.stack.len(), usize::from(pay));
                     assert!(!game.is_tapped(host));
                 }
-                if !game.stack_is_empty() { resolve_stack_entry_with(&mut game, &mut answers).unwrap(); }
+                if !game.stack_is_empty() { resolve_stack_entry_with(&mut game, &mut answers).unwrap().expect_complete(); }
                 assert_eq!(game.is_tapped(host), !opponent || pay);
                 assert_eq!(answers.prompts, usize::from(opponent));
                 assert_eq!(game.player(caster).unwrap().mana_pool.total(), if opponent && pay { 0 } else { 1 });
@@ -584,7 +584,7 @@ fn complete_lesson_bodies_route_contractions_and_recheck_exact_owned_graveyard()
                     }
                     if at_resolution { object(&mut game, B, Zone::Graveyard, "Instant — Lesson"); }
                     while !game.stack_is_empty() {
-                        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+                        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
                     }
                     let happened = at_death && at_resolution;
                     for (player, hand, mut library, life) in before {

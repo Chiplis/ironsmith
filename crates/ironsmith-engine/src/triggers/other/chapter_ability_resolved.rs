@@ -42,6 +42,10 @@ impl TriggerMatcher for FinalChapterAbilityResolvedTrigger {
             .is_some_and(|obj| self.filter.matches(obj, &ctx.filter_ctx, ctx.game))
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         let subject = if self.filter.subtypes == [Subtype::Saga]
             && self.filter.controller == Some(PlayerFilter::You)
@@ -121,6 +125,10 @@ impl TriggerMatcher for FinalChapterAbilityTriggersTrigger {
 
     fn subscribed_kinds(&self) -> Option<Vec<EventKind>> {
         Some(vec![EventKind::AbilityTriggered])
+    }
+
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
     }
 
     fn display(&self) -> String {

@@ -1826,7 +1826,7 @@ fn resolve_spell(
     let mut entry = ironsmith::StackEntry::new(spell, A);
     entry.targets = targets;
     game.push_to_stack(entry);
-    ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap().expect_complete();
 }
 
 fn can_cast(game: &GameState, card: ObjectId) -> bool {
@@ -1997,7 +1997,7 @@ fn another_player_excludes_the_chooser_before_transferring_control() {
         &mut g,
         &mut ironsmith::decision::SelectFirstDecisionMaker,
     )
-    .unwrap();
+    .unwrap().expect_complete();
     assert_eq!(g.current_controller(t), Some(PlayerId(1)));
     assert_eq!(g.player(A).unwrap().hand.len(), 1);
 }

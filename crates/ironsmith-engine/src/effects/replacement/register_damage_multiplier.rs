@@ -69,6 +69,16 @@ fn freeze_object_reference(
     Ok(frozen)
 }
 
+crate::effect_defaults!(RegisterDamageMultiplierEffect => RegisterDamageMultiplierEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability
+);
+
+impl crate::effects::EffectForecast for RegisterDamageMultiplierEffect {
+    fn primary_execution_category(&self) -> crate::effects::EffectExecutionCategory {
+        crate::effects::EffectExecutionCategory::ReplacementRegistration
+    }
+}
+
 impl EffectExecutor for RegisterDamageMultiplierEffect {
     fn execute(
         &self,
@@ -128,9 +138,6 @@ impl EffectExecutor for RegisterDamageMultiplierEffect {
             mode: self.mode,
         }
         .execute_child(game, ctx)
-    }
-    fn primary_execution_category(&self) -> crate::effects::EffectExecutionCategory {
-        crate::effects::EffectExecutionCategory::ReplacementRegistration
     }
 }
 

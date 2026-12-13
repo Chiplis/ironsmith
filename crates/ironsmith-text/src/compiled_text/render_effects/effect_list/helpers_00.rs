@@ -1,85 +1,5 @@
 use super::*;
 
-/// Compact a source-exile followed by an authored target declaration and a
-/// delayed trigger watching that exact target:
-///
-/// `Exile it and choose target creature. When that creature leaves ...`
-///
-/// The tag relationships make this structural rather than card-specific.
-pub(crate) fn describe_exile_then_choose_delayed_leaves(effects: &[Effect]) -> Option<String> {
-    let [
-        tag_triggering_effect,
-        exile_effect,
-        target_effect,
-        schedule_effect,
-    ] = effects
-    else {
-        return None;
-    };
-    let tag_triggering =
-        tag_triggering_effect.downcast_ref::<crate::effects::TagTriggeringObjectEffect>()?;
-    let exile = unwrap_basic_tag_wrappers(exile_effect)
-        .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
-    if exile.zone != Zone::Exile
-        || !choose_spec_is_tagged_object(&exile.target, &tag_triggering.tag)
-    {
-        return None;
-    }
-
-    let (target_tag, target_only) = tagged_target_only_effect(target_effect)?;
-    if !target_only.explicit_declaration {
-        return None;
-    }
-
-    let schedule =
-        schedule_effect.downcast_ref::<crate::effects::ScheduleDelayedTriggerEffect>()?;
-    let leaves = schedule
-        .trigger
-        .downcast_ref::<crate::triggers::ZoneChangeTrigger>()?;
-    if schedule.target_tag.as_ref() != Some(target_tag)
-        || !schedule.one_shot
-        || schedule.start_next_turn
-        || schedule.until_end_of_turn
-        || schedule.until_end_of_combat
-        || !leaves.this_object
-        || !matches!(
-            leaves.from,
-            crate::triggers::ZonePattern::Specific(Zone::Battlefield)
-        )
-        || !matches!(leaves.to, crate::triggers::ZonePattern::Any)
-        || !schedule
-            .target_filter
-            .as_ref()
-            .is_some_and(|filter| filter_references_exact_tag(filter, target_tag))
-    {
-        return None;
-    }
-
-    let exile_text = describe_effect(exile_effect)
-        .trim()
-        .trim_end_matches('.')
-        .to_string();
-    let choose_text = describe_effect(target_effect)
-        .trim()
-        .trim_end_matches('.')
-        .to_string();
-    if !choose_text
-        .to_ascii_lowercase()
-        .starts_with("choose target")
-    {
-        return None;
-    }
-    let delayed_text = capitalize_first(
-        describe_effect(schedule_effect)
-            .trim()
-            .trim_end_matches('.'),
-    );
-    Some(format!(
-        "{exile_text} and {}. {delayed_text}",
-        lowercase_first(&choose_text)
-    ))
-}
-
 pub(crate) fn describe_tag_attached_tap_then_become_monarch(effects: &[Effect]) -> Option<String> {
     fn choose_spec_references_attached_tag(spec: &ChooseSpec, tag: &str) -> bool {
         match spec {
@@ -205,7 +125,7 @@ pub(crate) fn describe_chosen_graveyard_card_for_return(
     let mut filter = choose.filter.clone();
     let owner = filter.owner.take();
     filter.zone = None;
-    let mut selection = strip_leading_article(&filter.description()).to_string();
+    let mut selection = filter.describe().without_article().to_string();
     if !selection.to_ascii_lowercase().contains("card") {
         selection.push_str(" card");
     }
@@ -229,7 +149,7 @@ pub(crate) fn filter_references_exact_tag(filter: &ObjectFilter, tag: &TagKey) -
 pub(crate) fn described_filter_without_tag(filter: &ObjectFilter) -> String {
     let mut base = filter.clone();
     base.tagged_constraints.clear();
-    let description = strip_leading_article(&base.description()).to_string();
+    let description = base.describe().without_article().to_string();
     if description.is_empty() || description == "object" {
         "permanent".to_string()
     } else {
@@ -1090,52 +1010,6 @@ pub(crate) fn describe_put_counters_then_conditional_animation(
     ))
 }
 
-pub(crate) fn describe_immediate_life_gain_then_delayed_source_return(
-    effects: &[&Effect],
-) -> Option<String> {
-    let [gain_effect, schedule_effect] = effects else {
-        return None;
-    };
-    let gain =
-        unwrap_basic_tag_wrappers(gain_effect).downcast_ref::<crate::effects::GainLifeEffect>()?;
-    if !matches!(gain.player.base(), ChooseSpec::Player(PlayerFilter::You)) {
-        return None;
-    }
-
-    let schedule =
-        schedule_effect.downcast_ref::<crate::effects::ScheduleDelayedTriggerEffect>()?;
-    let trigger = schedule.trigger.display().to_ascii_lowercase();
-    if !schedule.one_shot
-        || schedule.start_next_turn
-        || schedule.until_end_of_turn
-        || !trigger.contains("beginning of")
-        || !trigger.contains("end step")
-    {
-        return None;
-    }
-    let [return_effect] = schedule.effects.flattened_default_effects() else {
-        return None;
-    };
-    let returned = unwrap_basic_tag_wrappers(return_effect)
-        .downcast_ref::<crate::effects::ReturnFromGraveyardToHandEffect>()?;
-    if !matches!(returned.target.base(), ChooseSpec::Source) {
-        return None;
-    }
-
-    let gain_text = describe_effect(gain_effect)
-        .trim()
-        .trim_end_matches('.')
-        .to_string();
-    let return_text = describe_effect(return_effect);
-    let return_object = return_text
-        .trim()
-        .trim_end_matches('.')
-        .strip_prefix("Return ")?;
-    Some(format!(
-        "{gain_text}, and you return {return_object} at the beginning of the next end step"
-    ))
-}
-
 pub(crate) fn describe_return_with_counter_and_static_followups_text(
     return_effect: &Effect,
     counter_effect: &Effect,
@@ -1391,10 +1265,9 @@ pub(crate) fn describe_delayed_return_with_counter_and_static_followups(
     if !schedule.one_shot || schedule.start_next_turn || schedule.until_end_of_turn {
         return None;
     }
-    let trigger_lower = schedule.trigger.display().to_ascii_lowercase();
-    if !trigger_lower.contains("beginning of") || !trigger_lower.contains("end step") {
-        return None;
-    }
+    schedule
+        .trigger
+        .downcast_ref::<crate::triggers::BeginningOfEndStepTrigger>()?;
     let [return_effect, counter_effect] = schedule.effects.flattened_default_effects() else {
         return None;
     };
@@ -1414,39 +1287,6 @@ pub(crate) fn filter_is_tagged_object(filter: &ObjectFilter, tag: &crate::TagKey
     })
 }
 
-pub(crate) fn describe_artifact_enchantment_condition(condition: &Condition) -> Option<String> {
-    fn controlled_type(condition: &Condition) -> Option<CardType> {
-        let Condition::PlayerControls {
-            player: PlayerFilter::You,
-            filter,
-        } = condition
-        else {
-            return None;
-        };
-        if filter.controller == Some(PlayerFilter::You)
-            && filter.zone == Some(Zone::Battlefield)
-            && filter.card_types.len() == 1
-            && filter.subtypes.is_empty()
-        {
-            return filter.card_types.first().copied();
-        }
-        None
-    }
-
-    let Condition::And(left, right) = condition else {
-        return None;
-    };
-    let left_type = controlled_type(left)?;
-    let right_type = controlled_type(right)?;
-    if matches!(
-        (left_type, right_type),
-        (CardType::Artifact, CardType::Enchantment) | (CardType::Enchantment, CardType::Artifact)
-    ) {
-        return Some("you control an artifact and an enchantment".to_string());
-    }
-    None
-}
-
 fn describe_counter_presence_on_tagged_object(filter: &ObjectFilter) -> Option<String> {
     filter.with_counter.as_ref()?;
 
@@ -1462,7 +1302,6 @@ fn describe_counter_presence_on_tagged_object(filter: &ObjectFilter) -> Option<S
     let described = filter.description();
     described
         .strip_prefix("permanent with ")
-        .or_else(|| described.strip_prefix("a permanent with "))
         .map(str::to_string)
 }
 
@@ -1579,7 +1418,6 @@ pub(crate) fn describe_tagged_pump_then_conditional_keyword(effects: &[&Effect])
     }
 
     let pumped_tag = effect_tag(pump_effect)?;
-    let target_text = describe_choose_spec(target_spec);
     let conditional = followup_effect.downcast_ref::<crate::effects::ConditionalEffect>()?;
     let [grant_effect] = conditional.if_true.as_slice() else {
         return None;
@@ -1633,26 +1471,7 @@ pub(crate) fn describe_tagged_pump_then_conditional_keyword(effects: &[&Effect])
         ));
     }
 
-    if !target_text.contains("target") || !target_text.ends_with("creatures") {
-        return None;
-    }
-    let Some(crate::continuous::Modification::AddAbility(ability)) = &grant.modification else {
-        return None;
-    };
-    if ability.id() != crate::static_abilities::StaticAbilityId::Lifelink
-        || !grant.additional_modifications.is_empty()
-    {
-        return None;
-    }
-
-    let condition = describe_artifact_enchantment_condition(&conditional.condition)
-        .unwrap_or_else(|| describe_condition(&conditional.condition));
-    Some(format!(
-        "{} each get {}/{} until end of turn. If {condition}, those creatures also gain lifelink until end of turn",
-        capitalize_first(&target_text),
-        describe_signed_value(power),
-        describe_toughness_delta_with_power_context(power, toughness),
-    ))
+    None
 }
 
 fn player_filter_is_reference_to_target(candidate: &PlayerFilter, target: &PlayerFilter) -> bool {
@@ -2190,14 +2009,7 @@ pub(crate) fn describe_move_then_color_subtype_addition(effects: &[&Effect]) -> 
     }
 
     let move_text = describe_effect(move_effect);
-    let lower_move = move_text.to_ascii_lowercase();
-    let followup_subject = if lower_move.contains("creature card") {
-        "That creature"
-    } else if lower_move.contains("permanent card") {
-        "That permanent"
-    } else {
-        "That card"
-    };
+    let followup_subject = "That card";
     let subtype_words = subtypes
         .iter()
         .map(|subtype| subtype.to_string().to_ascii_lowercase())
@@ -2436,44 +2248,6 @@ pub(crate) fn describe_put_onto_battlefield_attached(effects: &[&Effect]) -> Opt
     Some(format!("{move_text} attached to {attachment_target}"))
 }
 
-pub(crate) fn describe_become_aura_manifest_then_attach(effects: &[&Effect]) -> Option<String> {
-    let [become_aura_effect, manifest_effect, attach_effect] = effects else {
-        return None;
-    };
-    let become_aura = describe_effect(become_aura_effect)
-        .trim_end_matches('.')
-        .to_string();
-    if !become_aura
-        .to_ascii_lowercase()
-        .contains("becomes an aura with enchant")
-    {
-        return None;
-    }
-    let tagged_manifest = manifest_effect.downcast_ref::<crate::effects::TaggedEffect>()?;
-    if tagged_manifest
-        .effect
-        .downcast_ref::<crate::effects::ManifestTopCardOfLibraryEffect>().filter(|effect| !effect.descriptive)
-        .is_none()
-        && tagged_manifest
-            .effect
-            .downcast_ref::<crate::effects::ManifestCardFromHandEffect>()
-            .is_none()
-    {
-        return None;
-    }
-    let attach = attach_effect.downcast_ref::<crate::effects::AttachObjectsEffect>()?;
-    if !matches!(attach.objects.base(), ChooseSpec::Source)
-        || !choose_spec_references_exact_tag(&attach.target, &tagged_manifest.tag)
-    {
-        return None;
-    }
-    let manifest = describe_effect(manifest_effect)
-        .trim_end_matches('.')
-        .to_string();
-    let attach = lowercase_first(describe_effect(attach_effect).trim_end_matches('.'));
-    Some(format!("{become_aura}. {manifest} and {attach}"))
-}
-
 pub(crate) fn describe_attached_battlefield_move_text(
     move_to_zone: &crate::effects::MoveToZoneEffect,
 ) -> Option<String> {
@@ -2558,8 +2332,7 @@ pub(crate) fn describe_return_attachment_target(target: &ChooseSpec) -> String {
         ChooseSpec::Tagged(tag) if tag.as_str() == "enchanted" => ironsmith_core::filter_model::enchanted_object_reference("creature"),
         ChooseSpec::Tagged(tag)
             if tag.as_str() == "__it__"
-                || tag.as_str() == "triggering"
-                || tag.as_str().starts_with("targeted_") =>
+                || tag.as_str() == "triggering" =>
         {
             "that creature".to_string()
         }
@@ -2726,9 +2499,7 @@ pub(crate) fn describe_energy_then_pay_any_then_destroy(effects: &[&Effect]) -> 
         return None;
     }
     let may_text = describe_effect(may_effect);
-    let may_tail = may_text
-        .strip_prefix("You may ")
-        .or_else(|| may_text.strip_prefix("you may "))?;
+    let may_tail = may_text.strip_prefix("you may ")?;
     Some(format!(
         "{}, then you may {}. {destroy}",
         describe_effect(energy_effect),
@@ -2862,16 +2633,10 @@ pub(crate) fn describe_copy_then_may_cast_copy(effects: &[&Effect]) -> Option<St
     }
 
     let copied = match &copy_spell.target {
-        ChooseSpec::Tagged(tag) if tag.as_str().starts_with("__sentence_helper_exiled") => {
-            "it".to_string()
-        }
         ChooseSpec::Tagged(tag)
             if tag.as_str() == "triggering" && cast.cost_reduction.is_some() =>
         {
             "that card".to_string()
-        }
-        ChooseSpec::Tagged(tag) if tag.as_str().starts_with("exiled_") => {
-            "the exiled card".to_string()
         }
         ChooseSpec::Tagged(tag) if tag.as_str() == crate::tag::PRIOR_EXILED_CARD_TAG => {
             "the exiled card".to_string()
@@ -4485,7 +4250,7 @@ pub(crate) fn describe_target_players_each_effects(effects: &[&Effect]) -> Optio
             {
                 let follow_up = describe_effect_list(&conditional.if_true);
                 let follow_up = lowercase_first(follow_up.trim().trim_end_matches('.'));
-                if !follow_up.is_empty() && !follow_up.contains("that player") {
+                if !follow_up.is_empty() {
                     let those = if matches!(target_filter, PlayerFilter::Opponent) {
                         "those opponents"
                     } else {
@@ -4514,7 +4279,6 @@ pub(crate) fn describe_target_players_each_effects(effects: &[&Effect]) -> Optio
                 let replacement = replacement.trim().trim_end_matches('.');
                 if let Some(action) = replacement
                     .strip_prefix("that player ")
-                    .or_else(|| replacement.strip_prefix("That player "))
                 {
                     instead_suffix = Some(format!(
                         "If {}, each of those players {action} instead",
@@ -4532,7 +4296,6 @@ pub(crate) fn describe_target_players_each_effects(effects: &[&Effect]) -> Optio
             let lower = text.to_ascii_lowercase();
             let clause = lower
                 .strip_prefix("that player ")
-                .or_else(|| lower.strip_prefix("target player "))
                 .unwrap_or(lower.as_str())
                 .to_string();
             clauses.push(
@@ -5845,11 +5608,7 @@ pub(crate) fn describe_choose_then_color_matched_combat_prevention(
         return None;
     }
     let chosen = describe_choose_selection(choose);
-    let chosen_noun = if chosen.contains("permanent") {
-        "permanent"
-    } else {
-        choose_reference_noun(choose)
-    };
+    let chosen_noun = choose_reference_noun(choose);
     Some(format!(
         "Choose {}. Prevent all combat damage {target_text} would deal this turn if it shares a color with that {}",
         chosen, chosen_noun
@@ -5958,7 +5717,6 @@ pub(crate) fn sticker_choice_selection(choose: &crate::effects::ChooseObjectsEff
     if choose.filter.zone.or(choose.zone) == Some(Zone::Graveyard)
         && choose.additional_zones.is_empty()
         && choose.filter.owner == Some(PlayerFilter::You)
-        && !selection.contains("graveyard")
     {
         selection.push_str(" in your graveyard");
     }
@@ -6508,13 +6266,7 @@ pub(in crate::compiled_text) fn describe_animation_then_counters_on_result(
     let counter_prefix = counter_text
         .trim()
         .trim_end_matches('.')
-        .strip_suffix(" on it")
-        .or_else(|| {
-            counter_text
-                .trim()
-                .trim_end_matches('.')
-                .strip_suffix(" on that object")
-        })?;
+        .strip_suffix(" on it")?;
     let producer_text = describe_effect(producer_effect);
     let producer_text = producer_text.trim().trim_end_matches('.');
     (!producer_text.is_empty()).then(|| {
@@ -6716,12 +6468,7 @@ pub(in crate::compiled_text) fn describe_each_player_exile_sacrifice_return_resu
     let sacrifice_text = lowercase_first(sacrifice_text.trim().trim_end_matches('.'));
     let sacrifice_tail = sacrifice_text
         .strip_prefix("that player ")
-        .or_else(|| sacrifice_text.strip_prefix("each player "))
         .unwrap_or(sacrifice_text.as_str());
-    let sacrifice_tail = sacrifice_tail
-        .strip_prefix("sacrifice ")
-        .map(|tail| format!("sacrifices {tail}"))
-        .unwrap_or_else(|| sacrifice_tail.to_string());
 
     Some(format!(
         "Each player exiles {exile_tail}, then {sacrifice_tail}, then puts all cards they exiled this way onto the battlefield"
@@ -6754,7 +6501,7 @@ pub(in crate::compiled_text) fn describe_result_producer_then_for_each_tagged(
         base.owner = None;
         base.controller = None;
         base.tagged_constraints.clear();
-        let mut noun = strip_leading_article(&base.description()).to_string();
+        let mut noun = base.describe().without_article().to_string();
         if noun.is_empty() {
             noun = "object".to_string();
         }
@@ -6791,7 +6538,7 @@ pub(in crate::compiled_text) fn describe_result_producer_then_for_each_tagged(
         if action == "exiled" && (force_card_noun || source_zone != Some(Zone::Battlefield)) {
             if noun == "permanent" || noun == "object" || noun == "card" || noun == "cards" {
                 noun = "card".to_string();
-            } else if !noun.ends_with(" card") && !noun.ends_with(" cards") {
+            } else if !noun.ends_with(" card") {
                 noun.push_str(" card");
             }
         }

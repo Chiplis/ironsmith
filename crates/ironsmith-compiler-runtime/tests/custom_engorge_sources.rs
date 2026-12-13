@@ -24,7 +24,7 @@ fn queue(game:&mut GameState)->ironsmith::triggers::TriggerQueue{let mut queue=i
  // Leaving exile after the successful action cannot rewrite the historical type.
  let exiled=exile[0];let movement=ironsmith::Effect::new(ironsmith::effects::MoveToZoneEffect::new(ironsmith::ChooseSpec::SpecificObject(exiled),Zone::Hand,false));ironsmith::effects::execute_effect(&mut game,&movement,&mut ironsmith::effects::EffectContext::new_default(entered,A)).unwrap();
  let departure=ironsmith::Effect::new(ironsmith::effects::MoveToZoneEffect::new(ironsmith::ChooseSpec::SpecificObject(entered),Zone::Hand,false));ironsmith::effects::execute_effect(&mut game,&departure,&mut ironsmith::effects::EffectContext::new_default(entered,A)).unwrap();
- ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();assert!(game.player(A).unwrap().hand.iter().any(|id|game.object(*id).is_some_and(|object|object.stable_id==unrelated_stable)));}
+ ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();assert!(game.player(A).unwrap().hand.iter().any(|id|game.object(*id).is_some_and(|object|object.stable_id==unrelated_stable)));}
 }}}}
 #[test]fn entry_source_new_incarnation_does_not_inherit_previous_entry_receipt(){for definition in definitions(){
  let mut game=GameState::new(vec!["A".into(),"B".into()],20);game.create_object_from_definition(&card("Creature to mill",true),A,Zone::Library);let source=game.create_object_from_definition(&definition,A,Zone::Hand);let source=enter(&mut game,source);assert!(game.object(source).unwrap().cast_tagged_objects.contains_key(&ironsmith::tag::TagKey::from("__entry_action_exiled__")));

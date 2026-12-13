@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { clearSourcePreferences, excludePaymentSource, paymentPreferences, paymentTransactionKey, preferenceKey, removePaymentStep, selectPaymentSource } from "@/lib/payment-draft";
+import { clearSourcePreferences, excludePaymentSource, paymentPreferences, paymentSourceOptions, paymentTransactionKey, preferenceKey, removePaymentStep, selectPaymentSource } from "@/lib/payment-draft";
 import { manaActivationCommand } from "@/lib/mana-payment-actions";
 import { selectPaymentPipSource } from "@/lib/payment-pip-rows";
 
@@ -58,12 +58,25 @@ export default function usePaymentDraft({ payment, dispatch, cancelBackgroundDis
     callbacks.current.cancelBackgroundDispatch?.();
     setConfirming(true);
     try {
+      // Pointer, shortcut and Pay & hold all reach this point after validation.
+      window.dispatchEvent(new Event("ironsmith:mana-payout"));
       await callbacks.current.dispatch({ type: "mana_payment", response: { action: "confirm", plan_id: String(payment.plan_id), request_hash: String(payment.request_hash) } }, `Paid mana for ${payment.source_name || "spell"}`, { waitForPaymentReady: true });
     } finally { if (session.current === active) setConfirming(false); }
   }, [payment]);
   const activate = useCallback(async (action, { manaColor = null } = {}) => {
     const active = session.current;
     if (dirty || confirming || !active.key) return;
+    // During a private preview, land clicks choose how to pay. Executing a
+    // mana ability here could reveal information before the player commits.
+    if (payment?.private_hand_activation) {
+      const color = { W: "white", U: "blue", B: "black", R: "red", G: "green", C: "colorless" }[manaColor?.color];
+      const option = paymentSourceOptions(payment).find(source =>
+        String(source.source_id) === String(action.source_id) && source.ability_index === action.ability_index
+        && (!color || source.expected_mana?.[color] > 0));
+      if (option) edit(draft => selectPaymentSource(draft, option, { replace: !option.repeatable }));
+      else setError("To use this mana ability, cancel and activate it before starting payment.");
+      return;
+    }
     callbacks.current.cancelBackgroundDispatch?.();
     // A real activation changes the pool and consumes sources. Adopt the
     // engine's resulting preferences instead of retaining satisfied pins.
@@ -75,7 +88,7 @@ export default function usePaymentDraft({ payment, dispatch, cancelBackgroundDis
       // so that render delay cannot silently drop the source activation.
       await callbacks.current.dispatch(manaActivationCommand(action), `Activated ${action.source_name}'s mana ability`, { waitForPaymentReady: true, paymentTransactionId: active.key, manaColor });
     } finally { if (session.current === active) setConfirming(false); }
-  }, [dirty, confirming]);
+  }, [dirty, confirming, edit, payment]);
   return {
     draft: current.draft, dirty, confirming, error, edited: current.edited,
     select: (source, options) => edit(draft => selectPaymentSource(draft, source, options)),

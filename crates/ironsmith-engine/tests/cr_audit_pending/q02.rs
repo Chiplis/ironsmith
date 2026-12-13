@@ -338,7 +338,7 @@ fn cr_121_5_searching_library_into_hand_is_not_a_draw() {
     game.stack
         .push(StackEntry::ability(source, alice, vec![Effect::new(search)]));
     let mut dm = Pick(card);
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     assert_eq!(game.player(alice).unwrap().hand.len(), 1, "fixture: card found");
     assert_eq!(
         game.player(alice).unwrap().life,

@@ -48,6 +48,7 @@ mod emit_gift_given;
 mod emit_keyword_action;
 pub(crate) mod execute_with_source;
 mod for_each_correlated_result;
+mod object_coin_round;
 mod for_each_object;
 mod for_each_tagged;
 mod for_each_announced_target_slot;

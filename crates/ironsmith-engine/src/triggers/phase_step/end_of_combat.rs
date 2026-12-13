@@ -15,6 +15,10 @@ impl TriggerMatcher for EndOfCombatTrigger {
         event.kind() == EventKind::EndOfCombat
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::At)
+    }
+
     fn display(&self) -> String {
         "At end of combat".to_string()
     }

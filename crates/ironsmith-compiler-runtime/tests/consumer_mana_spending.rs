@@ -87,7 +87,7 @@ fn announce(game: &mut GameState, action: LegalAction) {
 fn cast(game: &mut GameState, spell: ObjectId, alternative: bool) {
     let action = cast_action(game, spell, alternative).unwrap();
     announce(game, action);
-    resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap();
+    resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
 }
 fn activate(game: &mut GameState, source: ObjectId) {
     let action = compute_legal_actions(game, A).unwrap().into_iter().find(|action|

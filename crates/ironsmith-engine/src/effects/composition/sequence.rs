@@ -2,6 +2,7 @@
 //!
 //! Runs a list of effects in order and exposes the terminal outcome.
 
+use crate::effects::PreparedActionCapability as _;
 use crate::effect::{Effect, EffectOutcome};
 use crate::effects::{CostExecutableEffect, CostValidationError, EffectExecutor, ForPlayersEffect};
 use crate::effects::{ExecutionContext, ExecutionError, rebase_target_scope};
@@ -473,7 +474,37 @@ impl SequenceEffect {
     }
 }
 
-impl EffectExecutor for SequenceEffect {
+crate::effect_defaults!(SequenceEffect => SequenceEffect;
+    ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for SequenceEffect {
+    fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
+        for effect in &self.effects {
+            visitor(effect);
+        }
+    }
+}
+
+impl crate::effects::TargetingCapability for SequenceEffect {
+    fn get_target_spec(&self) -> Option<&crate::target::ChooseSpec> {
+        super::target_metadata::first_target_spec(&[&self.effects])
+    }
+
+    fn decision_related_object_specs(&self) -> Vec<crate::target::ChooseSpec> {
+        super::target_metadata::related_object_specs(&[&self.effects])
+    }
+
+    fn target_description(&self) -> &'static str {
+        super::target_metadata::first_target_description(&[&self.effects], "target")
+    }
+
+    fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
+        super::target_metadata::first_target_count(&[&self.effects])
+    }
+}
+
+impl crate::effects::CostCapability for SequenceEffect {
     fn references_cost_x(&self) -> bool {
         self.effects.iter().any(|effect| effect.0.references_cost_x())
     }
@@ -487,6 +518,24 @@ impl EffectExecutor for SequenceEffect {
             .collect::<Option<Vec<_>>>()?;
         (!descriptions.is_empty()).then(|| descriptions.join(", then "))
     }
+
+    fn cost_choice_bindings(&self) -> crate::effects::CostChoiceBindings {
+        let mut bindings = crate::effects::CostChoiceBindings::default();
+        for effect in &self.effects {
+            bindings.append(effect.0.cost_choice_bindings());
+        }
+        bindings
+    }
+
+    fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
+        self.effects
+            .iter()
+            .all(|effect| effect.0.as_cost_executable().is_some())
+            .then_some(self as &dyn CostExecutableEffect)
+    }
+}
+
+impl crate::effects::PreparedActionCapability for SequenceEffect {
     fn supports_damage_action_cohort(&self) -> bool {
         super::coordinated_damage::is_shared_clause(self)
     }
@@ -499,23 +548,6 @@ impl EffectExecutor for SequenceEffect {
         ctx: &mut ExecutionContext,
     ) -> Result<Box<dyn crate::effects::SimultaneousEffectProposal>, ExecutionError> {
         super::coordinated_damage::prepare(self, game, ctx)
-    }
-    fn supports_replacement_draw_continuation(&self) -> bool {
-        self.effects
-            .iter()
-            .all(crate::effects::replacement::replacement_effect_supported)
-    }
-    fn prepare_replacement_draw_continuation_with_outputs(
-        &self,
-        game: &mut GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<
-        crate::effects::SimultaneousEffectCommit<crate::effects::CompletedEffectOutputs>,
-        ExecutionError,
-    > {
-        let parent = crate::effects::ExecutionContextCheckpoint::capture(ctx);
-        let cursor = self.select_prepared_action_program(game, ctx)?;
-        super::object_iteration::prepare_iteration_continuation(cursor, game, ctx, parent)
     }
 
     fn supports_prepared_action_program(&self) -> bool {
@@ -542,26 +574,25 @@ impl EffectExecutor for SequenceEffect {
         }
         Ok(Some(resolving_sequence_cursor(self, game, ctx)))
     }
+}
 
-    fn cost_choice_bindings(&self) -> crate::effects::CostChoiceBindings {
-        let mut bindings = crate::effects::CostChoiceBindings::default();
-        for effect in &self.effects {
-            bindings.append(effect.0.cost_choice_bindings());
-        }
-        bindings
-    }
-
-    fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
+impl EffectExecutor for SequenceEffect {
+    fn supports_replacement_draw_continuation(&self) -> bool {
         self.effects
             .iter()
-            .all(|effect| effect.0.as_cost_executable().is_some())
-            .then_some(self as &dyn CostExecutableEffect)
+            .all(crate::effects::replacement::replacement_effect_supported)
     }
-
-    fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
-        for effect in &self.effects {
-            visitor(effect);
-        }
+    fn prepare_replacement_draw_continuation_with_outputs(
+        &self,
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<
+        crate::effects::SimultaneousEffectCommit<crate::effects::CompletedEffectOutputs>,
+        ExecutionError,
+    > {
+        let parent = crate::effects::ExecutionContextCheckpoint::capture(ctx);
+        let cursor = self.select_prepared_action_program(game, ctx)?;
+        super::object_iteration::prepare_iteration_continuation(cursor, game, ctx, parent)
     }
 
     #[crate::effects::project_effect_outcome]
@@ -576,22 +607,6 @@ impl EffectExecutor for SequenceEffect {
             ctx,
             crate::effects::EffectExecutionPurpose::Action,
         )
-    }
-
-    fn get_target_spec(&self) -> Option<&crate::target::ChooseSpec> {
-        super::target_metadata::first_target_spec(&[&self.effects])
-    }
-
-    fn decision_related_object_specs(&self) -> Vec<crate::target::ChooseSpec> {
-        super::target_metadata::related_object_specs(&[&self.effects])
-    }
-
-    fn target_description(&self) -> &'static str {
-        super::target_metadata::first_target_description(&[&self.effects], "target")
-    }
-
-    fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
-        super::target_metadata::first_target_count(&[&self.effects])
     }
 }
 
@@ -1024,6 +1039,7 @@ impl CostExecutableEffect for SequenceEffect {
 
 #[cfg(test)]
 mod tests {
+    use crate::effects::TargetingCapability as _;
     use super::*;
     use crate::card::{CardBuilder, PowerToughness};
     use crate::decision::DecisionMaker;
@@ -1054,6 +1070,10 @@ mod tests {
     #[derive(Clone, Debug)]
     struct PendingChoiceEffect;
 
+    crate::effect_defaults!(PendingChoiceEffect => Native;
+        EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+    );
+
     impl EffectExecutor for PendingChoiceEffect {
         fn execute(
             &self,
@@ -1068,6 +1088,10 @@ mod tests {
 
     #[derive(Clone, Debug)]
     struct PreventedEffect;
+
+    crate::effect_defaults!(PreventedEffect => Native;
+        EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+    );
 
     impl EffectExecutor for PreventedEffect {
         fn execute(
@@ -1236,6 +1260,10 @@ mod tests {
     #[test]
     fn sequence_preserves_full_resolution_stop_with_terminal_original_receipts() {
         #[derive(Debug, Clone)] struct Stop;
+        crate::effect_defaults!(Stop => Native;
+            EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+        );
+
         impl EffectExecutor for Stop {
             fn execute(&self, _: &mut GameState, ctx: &mut ExecutionContext) -> Result<EffectOutcome, ExecutionError> {
                 ctx.stop_resolution(); Ok(EffectOutcome::count(7))

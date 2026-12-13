@@ -636,7 +636,7 @@ pub(super) fn transfigure_activation_sacrifices_source_and_searches_by_its_lki_m
     );
 
     resolve_stack_entry_with_dm_and_triggers(&mut game, &mut dm, &mut trigger_queue)
-        .expect("Transfigure should resolve");
+        .expect("Transfigure should resolve").expect_complete();
 
     assert!(game.battlefield.iter().any(|object| {
         game.object(*object)
@@ -1034,7 +1034,7 @@ pub(super) fn case_of_the_shattered_pact_enters_searches_basic_land_into_hand() 
     let mut dm = SelectFirstDecisionMaker;
     put_triggers_on_stack_with_dm(&mut game, &mut trigger_queue, &mut dm)
         .expect("Case ETB trigger should go on the stack");
-    resolve_stack_entry_with(&mut game, &mut dm).expect("Case ETB trigger should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("Case ETB trigger should resolve").expect_complete();
 
     let basic_land_in_hand = game
         .player(alice)
@@ -1093,7 +1093,7 @@ pub(super) fn case_of_the_shattered_pact_solves_only_with_five_colors() {
     let mut dm = AutoPassDecisionMaker;
     put_triggers_on_stack_with_dm(&mut game, &mut trigger_queue, &mut dm)
         .expect("Case solve trigger should go on the stack");
-    resolve_stack_entry_with(&mut game, &mut dm).expect("Case solve trigger should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("Case solve trigger should resolve").expect_complete();
 
     assert!(
         game.is_case_solved(case_id),
@@ -1149,7 +1149,7 @@ pub(super) fn case_of_the_shattered_pact_solved_combat_trigger_is_gated_and_gran
     put_triggers_on_stack_with_dm(&mut game, &mut trigger_queue, &mut dm)
         .expect("Solved Case combat trigger should go on the stack");
     resolve_stack_entry_with(&mut game, &mut dm)
-        .expect("Solved Case combat trigger should resolve");
+        .expect("Solved Case combat trigger should resolve").expect_complete();
     game.refresh_continuous_state();
 
     assert!(
@@ -1438,7 +1438,7 @@ pub(super) fn activate_kargan_ability_and_resolve(
     )
     .expect("Kargan Dragonlord activation should start");
     resolve_stack_entry_with_dm_and_triggers(game, &mut dm, &mut trigger_queue)
-        .expect("Kargan Dragonlord activation should resolve");
+        .expect("Kargan Dragonlord activation should resolve").expect_complete();
 }
 
 #[cfg(ironsmith_runtime_parser_tests)]
@@ -2264,7 +2264,7 @@ pub(super) fn aligned_heart_triggers_only_on_second_spell_and_token_prowess_bran
     let mut dm = SelectFirstDecisionMaker;
     put_triggers_on_stack_with_dm(&mut game, &mut second_queue, &mut dm)
         .expect("Aligned Heart trigger should go on the stack");
-    resolve_stack_entry_with(&mut game, &mut dm).expect("Aligned Heart trigger should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("Aligned Heart trigger should resolve").expect_complete();
 
     assert_eq!(
         game.counter_count(source, crate::object::CounterType::Named("rally")),
@@ -2308,7 +2308,7 @@ pub(super) fn aligned_heart_triggers_only_on_second_spell_and_token_prowess_bran
     );
     put_triggers_on_stack_with_dm(&mut game, &mut prowess_queue, &mut dm)
         .expect("Prowess trigger should go on the stack");
-    resolve_stack_entry_with(&mut game, &mut dm).expect("Prowess trigger should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("Prowess trigger should resolve").expect_complete();
     assert_eq!(
         game.calculated_power(monk),
         Some(2),
@@ -2342,7 +2342,7 @@ pub(super) fn aligned_heart_creates_one_monk_for_each_rally_counter_on_it() {
     let mut dm = SelectFirstDecisionMaker;
     put_triggers_on_stack_with_dm(&mut game, &mut second_queue, &mut dm)
         .expect("Aligned Heart trigger should go on the stack");
-    resolve_stack_entry_with(&mut game, &mut dm).expect("Aligned Heart trigger should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("Aligned Heart trigger should resolve").expect_complete();
 
     assert_eq!(
         game.counter_count(source, crate::object::CounterType::Named("rally")),
@@ -2404,7 +2404,7 @@ pub(super) fn nymris_first_spell_on_opponents_turn_moves_one_top_card_to_hand_an
     let mut dm = SelectFirstDecisionMaker;
     put_triggers_on_stack_with_dm(&mut game, &mut trigger_queue, &mut dm)
         .expect("Nymris trigger should go on the stack");
-    resolve_stack_entry_with(&mut game, &mut dm).expect("Nymris trigger should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("Nymris trigger should resolve").expect_complete();
 
     let top_one_id = game
         .find_object_by_stable_id(top_one_stable)
@@ -2560,7 +2560,7 @@ pub(super) fn minds_dilation_first_opponent_spell_exiles_that_players_top_nonlan
     let mut dm = SelectFirstDecisionMaker;
     put_triggers_on_stack_with_dm(&mut game, &mut trigger_queue, &mut dm)
         .expect("Mind's Dilation trigger should go on the stack");
-    resolve_stack_entry_with(&mut game, &mut dm).expect("Mind's Dilation trigger should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("Mind's Dilation trigger should resolve").expect_complete();
 
     let cast_id = game
         .find_object_by_stable_id(bob_top_stable)
@@ -2619,7 +2619,7 @@ pub(super) fn minds_dilation_declined_may_cast_leaves_nonland_card_exiled() {
     let mut dm = AutoPassDecisionMaker;
     put_triggers_on_stack_with_dm(&mut game, &mut trigger_queue, &mut dm)
         .expect("Mind's Dilation trigger should go on the stack");
-    resolve_stack_entry_with(&mut game, &mut dm).expect("Mind's Dilation trigger should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("Mind's Dilation trigger should resolve").expect_complete();
 
     let exiled_id = game
         .find_object_by_stable_id(bob_top_stable)
@@ -2668,7 +2668,7 @@ pub(super) fn minds_dilation_land_card_is_exiled_but_not_cast() {
     let mut dm = SelectFirstDecisionMaker;
     put_triggers_on_stack_with_dm(&mut game, &mut trigger_queue, &mut dm)
         .expect("Mind's Dilation trigger should go on the stack");
-    resolve_stack_entry_with(&mut game, &mut dm).expect("Mind's Dilation trigger should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("Mind's Dilation trigger should resolve").expect_complete();
 
     let exiled_id = game
         .find_object_by_stable_id(bob_top_stable)
@@ -3031,7 +3031,7 @@ pub(super) fn test_monarch_end_step_draws_a_card() {
     game.turn.active_player = bob;
     game.turn.phase = Phase::Ending;
     game.turn.step = Some(crate::game_state::Step::End);
-    game.monarch = Some(bob);
+    game.set_monarch(Some(bob)).unwrap();
 
     let hand_before = game.player(bob).expect("bob exists").hand.len();
     let library_before = game.player(bob).expect("bob exists").library.len();
@@ -3212,7 +3212,7 @@ pub(super) fn dawnbreak_reclaimer_end_step_returns_both_chosen_graveyard_creatur
 
     let mut dm = SelectFirstDecisionMaker;
     resolve_stack_entry_with_dm_and_triggers(&mut game, &mut dm, &mut trigger_queue)
-        .expect("Dawnbreak Reclaimer trigger should resolve");
+        .expect("Dawnbreak Reclaimer trigger should resolve").expect_complete();
 
     let graveyard_has = |game: &GameState, player: PlayerId, name: &str| {
         game.player(player)
@@ -3738,7 +3738,7 @@ pub(super) fn clockspinning_buyback_put_branch_returns_to_hand_and_adds_counter(
 
     let mut dm = ClockspinningDecisionMaker { mode_index: 0 };
     resolve_stack_entry_with(&mut game, &mut dm)
-        .expect("Clockspinning should resolve its put branch");
+        .expect("Clockspinning should resolve its put branch").expect_complete();
 
     assert_eq!(
         game.counter_count(target, crate::object::CounterType::Charge),

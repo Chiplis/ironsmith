@@ -611,7 +611,9 @@ fn read_protection_attachment_exception(
             } = ability
             {
                 *protection_does_not_remove_controlled_attachments = true;
-                display.push_str(". This effect doesn't remove Auras and Equipment you control that are already attached to it");
+                *display = std::mem::take(display).followed_by(
+                    ". This effect doesn't remove Auras and Equipment you control that are already attached to it",
+                );
             }
         }
         // The exception sentence matched one of the word sequences above.

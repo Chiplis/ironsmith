@@ -114,7 +114,7 @@ fn exact_furies_any_number_player_targets_create_one_complete_blessing_per_selec
             ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm)
                 .unwrap();
             assert_eq!(game.stack.len(), 1);
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             let tokens = game
                 .battlefield
                 .iter()

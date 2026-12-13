@@ -317,7 +317,7 @@ fn cast_attached(g: &mut GameState, definition: &CardDefinition, host: ObjectId,
     for _ in 0..24 {
         put_triggers_on_stack_with_dm(g, &mut queue, &mut choices).unwrap();
         if g.stack_is_empty() { break; }
-        resolve_stack_entry_with(g, &mut choices).unwrap();
+        resolve_stack_entry_with(g, &mut choices).unwrap().expect_complete();
     }
     assert!(g.stack_is_empty());
     let aura = *g.battlefield.iter().find(|id| g.object(**id).unwrap().name == definition.card.name).unwrap();

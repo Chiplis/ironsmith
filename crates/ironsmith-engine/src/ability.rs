@@ -644,6 +644,10 @@ mod library_movement_tests {
     fn unmodeled_native_callback_cannot_silently_qualify_as_mana() {
         #[derive(Debug, Clone)]
         struct UnmodeledCallback;
+        crate::effect_defaults!(UnmodeledCallback => Native;
+            EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+        );
+
         impl crate::effects::EffectExecutor for UnmodeledCallback {
             fn execute(&self, _: &mut crate::game_state::GameState, _: &mut crate::effects::ExecutionContext)
                 -> Result<crate::effect::EffectOutcome, crate::effects::ExecutionError> {

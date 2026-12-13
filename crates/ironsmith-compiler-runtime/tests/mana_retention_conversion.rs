@@ -51,7 +51,7 @@ fn settle(game: &mut GameState, queue: &mut ironsmith::triggers::TriggerQueue) {
     for _ in 0..30 {
         ironsmith::game_loop::put_triggers_on_stack_with_dm(game, queue, &mut SelectFirstDecisionMaker).unwrap();
         if game.stack_is_empty() { return; }
-        ironsmith::game_loop::resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
     }
     panic!("bounded retention scenario failed to settle");
 }

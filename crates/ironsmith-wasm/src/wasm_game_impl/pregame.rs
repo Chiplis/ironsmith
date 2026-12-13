@@ -2370,6 +2370,10 @@ impl WasmGame {
         )
     }
 
+    fn can_offer_mulligan(&self, pregame: &PregameState, player: PlayerId) -> bool {
+        pregame.can_take_mulligan(player) && self.game.player(player).is_some_and(|p| !p.hand.is_empty())
+    }
+
     fn available_mulligan_pregame_actions(&self, player: PlayerId) -> Vec<LegalAction> {
         self.player_hand_ids(player)
             .into_iter()
@@ -2390,9 +2394,15 @@ impl WasmGame {
             .collect()
     }
 
+    fn on_starting_team_or_player(&self, player: PlayerId) -> bool {
+        let Some(start) = self.pregame.as_ref().and_then(|state| state.player_order.first()).copied() else {
+            return false;
+        };
+        start == player || (self.game.shared_team_turns_enabled() && self.game.are_teammates(start, player))
+    }
+
     fn available_pregame_actions(&self, player: PlayerId) -> Vec<LegalAction> {
         let hand_ids = self.player_hand_ids(player);
-        let other_cards_in_hand = hand_ids.len().saturating_sub(1);
         let mut actions = Vec::new();
         for card_id in hand_ids {
             let Some(object) = self.game.object(card_id) else {
@@ -2410,10 +2420,7 @@ impl WasmGame {
                 };
                 match kind {
                     ironsmith::static_abilities::PregameActionKind::BeginOnBattlefield(spec) => {
-                        if spec.require_not_starting_player && self.game.is_active_player(player) {
-                            continue;
-                        }
-                        if other_cards_in_hand < spec.exile_cards_from_hand {
+                        if spec.require_not_starting_player && self.on_starting_team_or_player(player) {
                             continue;
                         }
                     }
@@ -2518,25 +2525,26 @@ impl WasmGame {
             merge_carried_active_viewed_cards(self.active_viewed_cards.take(), viewed_cards);
         self.active_audit_viewed_cards.extend(audit_viewed_cards);
 
+        self.game.reveal_opening_hand_card(card_id);
         self.reveal_opening_hand_card_publicly(player, card_id);
         let Some(pregame) = self.pregame.as_mut() else {
             return Err(JsValue::from_str(
                 "pregame state disappeared while registering an opening-hand reveal",
             ));
         };
+        pregame.current_player_started_action = true;
         pregame
             .used_opening_actions
             .insert((card_id, ability_index));
         Ok(())
     }
 
-    fn shuffle_hand_into_library_and_draw(&mut self, player: PlayerId, opening_hand_size: usize) {
+    fn shuffle_hand_into_library(&mut self, player: PlayerId) {
         let hand_ids = self.player_hand_ids(player);
         for id in hand_ids {
             let _ = self.game.move_object_by_effect(id, Zone::Library);
         }
         self.game.shuffle_player_library(player);
-        let _ = self.game.draw_cards(player, opening_hand_size);
     }
 
     fn move_cards_to_library_bottom(&mut self, ordered_cards_bottom_first: &[ObjectId]) {
@@ -2635,6 +2643,22 @@ impl WasmGame {
         true
     }
 
+    fn mulligan_team_choice(&self, queue: &[PlayerId], chosen: bool, prompt: &str) -> Option<DecisionContext> {
+        use ironsmith::decisions::context::{SelectOptionsContext, SelectableOption};
+        let (&player, remaining) = queue.split_first()?;
+        if chosen || !self.game.shared_team_turns_enabled()
+            || !remaining.first().is_some_and(|next| self.game.are_teammates(player, *next))
+        {
+            return None;
+        }
+        let options = queue.iter().copied()
+            .take_while(|seat| *seat == player || self.game.are_teammates(player, *seat))
+            .enumerate()
+            .map(|(index, seat)| SelectableOption::new(index, self.game.player(seat).unwrap().name.clone()))
+            .collect();
+        Some(DecisionContext::SelectOptions(SelectOptionsContext::new(player, None, prompt, options, 1, 1)))
+    }
+
     fn normalize_pregame_state(&mut self) -> Result<(), JsValue> {
         loop {
             let Some(pregame) = self.pregame.as_ref() else {
@@ -2708,44 +2732,59 @@ impl WasmGame {
                         continue;
                     }
 
-                    let mulliganers = round_mulliganers.clone();
-                    if let Some(pregame) = self.pregame.as_mut() {
-                        for player in &mulliganers {
-                            *pregame.mulligans_taken.entry(*player).or_insert(0) += 1;
-                        }
+                    let mulliganers: Vec<_> = pregame.player_order.iter().copied()
+                        .filter(|player| round_mulliganers.contains(player)).collect();
+                    for &player in &mulliganers {
+                        self.shuffle_hand_into_library(player);
                     }
-                    for player in mulliganers.iter().copied() {
-                        let opening_hand_size = self
-                            .pregame
-                            .as_ref()
-                            .map(|pregame| pregame.opening_hand_size_for(player))
-                            .unwrap_or(7);
-                        self.shuffle_hand_into_library_and_draw(player, opening_hand_size);
+                    let pregame = self.pregame.as_mut().unwrap();
+                    for &player in &mulliganers {
+                        *pregame.mulligans_taken.entry(player).or_default() += 1;
+                    }
+                    pregame.stage = PregameStage::MulliganRedraws { queue: mulliganers.clone(), mulliganers };
+                    continue;
+                }
+                PregameStage::MulliganRedraws { queue, mulliganers } => {
+                    if let Some(&player) = queue.first() {
+                        if self.mulligan_team_choice(queue, pregame.current_player_started_action, "Who draws their new hand next?").is_some() {
+                            return Ok(());
+                        }
+                        self.game.draw_cards(player, pregame.opening_hand_size_for(player));
+                        let pregame = self.pregame.as_mut().unwrap();
+                        if let PregameStage::MulliganRedraws { queue, .. } = &mut pregame.stage {
+                            queue.remove(0);
+                        }
+                        pregame.current_player_started_action = false;
+                        continue;
                     }
                     // CR 103.5: a mulligan draws a new hand and then puts
                     // cards equal to the counted mulligans on the bottom,
                     // before the next round of declarations (so "any time you
                     // could mulligan" actions, CR 103.5b, see the reduced hand).
-                    if let Some(pregame) = self.pregame.as_mut() {
-                        let queue = mulliganers
-                            .iter()
-                            .copied()
-                            .filter(|player| pregame.cards_to_bottom(*player) > 0)
-                            .collect();
-                        pregame.stage = PregameStage::BottomCards {
-                            queue,
-                            pending_order: None,
-                            resume_mulligan_decision: mulliganers,
-                        };
-                    }
+                    let queue = mulliganers.iter().copied()
+                        .filter(|player| pregame.cards_to_bottom(*player) > 0
+                            && self.game.player(*player).is_some_and(|p| !p.hand.is_empty()))
+                        .collect();
+                    self.pregame.as_mut().unwrap().stage = PregameStage::BottomCards {
+                        queue,
+                        pending_order: None,
+                        ordered_bottom_cards: Vec::new(),
+                        resume_mulligan_decision: mulliganers.clone(),
+                    };
                     continue;
                 }
                 PregameStage::BottomCards {
                     queue,
                     pending_order,
                     resume_mulligan_decision,
+                    ordered_bottom_cards,
                 } if queue.is_empty() && pending_order.is_none() => {
                     let undecided_players = resume_mulligan_decision.clone();
+                    // Commit the simultaneous moves only after all players have
+                    // selected and ordered their cards (CR 101.4, 103.5).
+                    for ordered in ordered_bottom_cards.clone() {
+                        self.move_cards_to_library_bottom(&ordered);
+                    }
                     if let Some(pregame) = self.pregame.as_mut() {
                         pregame.stage = PregameStage::MulliganDecision {
                             undecided_players,
@@ -2760,28 +2799,18 @@ impl WasmGame {
                 } if pending_hand_exile.is_none()
                     && *current_index >= pregame.player_order.len() =>
                 {
-                    if self.game.planechase.is_some()
-                        && self.game.face_up_planar_objects().is_empty()
-                    {
-                        if self.match_format == MatchFormatInput::GrandMelee {
-                            self.game
-                                .reveal_grand_melee_starting_planes()
-                                .map_err(|error| JsValue::from_str(&error))?;
-                        } else {
-                            self.game
-                                .reveal_starting_plane()
-                                .map_err(|error| JsValue::from_str(&error))?;
-                        }
-                    }
                     if self.game.is_subgame() {
-                        self.game.complete_subgame_starting_procedure();
-                    }
+                        self.game.complete_subgame_starting_procedure()
+                    } else {
+                        self.game.set_starting_planes_after_opening_hands()
+                    }.map_err(|error| JsValue::from_str(&error))?;
                     // CR 726.4: a restarting effect's deferred battlefield
                     // entries finish resolving just before turn 1's untap
                     // step; the turn runner applies them there so the
                     // entering cards' choices reach their players.
                     self.game.complete_restart_starting_procedure();
                     if let Some(setup) = self.pregame.as_mut().and_then(|p|p.chosen_setup.as_mut()) { setup.finish(); }
+                    self.game.end_opening_hand_reveals();
                     self.pregame = None;
                     continue;
                 }
@@ -2795,6 +2824,13 @@ impl WasmGame {
             return Ok(None);
         };
 
+        let teammate_actions = |player, remaining: &[PlayerId]| -> Vec<LegalAction> {
+            if !self.game.shared_team_turns_enabled() || pregame.current_player_started_action {
+                return Vec::new();
+            }
+            remaining.iter().copied().filter(|seat| *seat != player && self.game.are_teammates(player, *seat))
+                .map(|player| LegalAction::ChoosePregameTeammate { player }).collect()
+        };
         let ctx = match &pregame.stage {
             PregameStage::SourceSetupPrograms { .. } => {
                 let Some(context)=pregame.source_setup_context.clone() else{return Ok(None);};
@@ -2811,6 +2847,9 @@ impl WasmGame {
                 };
                 Self::sticker_sheet_choice_decision(*player, offers)
             }
+            PregameStage::MulliganRedraws { queue, .. } => {
+                return Ok(self.mulligan_team_choice(queue, pregame.current_player_started_action, "Who draws their new hand next?"));
+            }
             PregameStage::MulliganDecision {
                 undecided_players, ..
             } => {
@@ -2818,10 +2857,14 @@ impl WasmGame {
                     return Ok(None);
                 };
                 let mut actions = vec![LegalAction::KeepOpeningHand];
-                if pregame.can_take_mulligan(player) {
+                let can_mulligan = self.can_offer_mulligan(pregame, player);
+                if can_mulligan {
                     actions.push(LegalAction::TakeMulligan);
                 }
-                actions.extend(self.available_mulligan_pregame_actions(player));
+                actions.extend(teammate_actions(player, undecided_players));
+                if can_mulligan {
+                    actions.extend(self.available_mulligan_pregame_actions(player));
+                }
                 DecisionContext::Priority(ironsmith::decisions::context::PriorityContext::new(
                     &self.game, player, actions,
                 ).map_err(|error| JsValue::from_str(&format!("pregame action preparation failed: {error}")))?)
@@ -2845,12 +2888,16 @@ impl WasmGame {
                         None,
                         "Order the selected cards for the bottom of your library. The first option becomes the bottom-most card.",
                         items,
-                    ))
+                    ).with_private_options(true))
                 } else {
                     let Some(player) = queue.first().copied() else {
                         return Ok(None);
                     };
-                    let amount = pregame.cards_to_bottom(player);
+                    if let Some(choice) = self.mulligan_team_choice(queue, pregame.current_player_started_action,
+                        "Who will choose which cards to put on the bottom next?") {
+                        return Ok(Some(choice));
+                    }
+                    let amount = pregame.cards_to_bottom(player).min(self.player_hand_ids(player).len());
                     DecisionContext::SelectObjects(
                         ironsmith::decisions::context::SelectObjectsContext::new(
                             player,
@@ -2907,6 +2954,7 @@ impl WasmGame {
                     } else {
                         LegalAction::ContinuePregame
                     }];
+                    actions.extend(teammate_actions(player, &pregame.player_order[*current_index..]));
                     actions.extend(self.available_pregame_actions(player));
                     DecisionContext::Priority(ironsmith::decisions::context::PriorityContext::new(
                         &self.game, player, actions,
@@ -2920,6 +2968,19 @@ impl WasmGame {
 
     fn apply_pregame_priority_action(&mut self, action: LegalAction) -> Result<(), JsValue> {
         match action {
+            LegalAction::ChoosePregameTeammate { player } => {
+                let state = self.pregame.as_mut().ok_or_else(|| JsValue::from_str("pregame has finished"))?;
+                let remaining = match &mut state.stage {
+                    PregameStage::MulliganDecision { undecided_players, .. } => undecided_players.as_mut_slice(),
+                    PregameStage::OpeningActions { current_index, .. } => &mut state.player_order[*current_index..],
+                    _ => return Err(JsValue::from_str("no team action order is being chosen")),
+                };
+                let index = remaining.iter().position(|seat| *seat == player)
+                    .filter(|&i| i > 0 && !state.current_player_started_action
+                        && self.game.shared_team_turns_enabled() && self.game.are_teammates(remaining[0], player))
+                    .ok_or_else(|| JsValue::from_str("that teammate cannot act next"))?;
+                remaining[..=index].rotate_right(1);
+            }
             LegalAction::KeepOpeningHand => {
                 let Some(PregameState {
                     stage:
@@ -2939,6 +3000,7 @@ impl WasmGame {
                     ));
                 }
                 undecided_players.remove(0);
+                self.pregame.as_mut().unwrap().current_player_started_action = false;
             }
             LegalAction::TakeMulligan => {
                 let Some((player, can_take_mulligan)) = self.pregame.as_ref().and_then(|pregame| {
@@ -2949,7 +3011,7 @@ impl WasmGame {
                         return None;
                     };
                     let player = undecided_players.first().copied()?;
-                    Some((player, pregame.can_take_mulligan(player)))
+                    Some((player, self.can_offer_mulligan(pregame, player)))
                 }) else {
                     return Err(JsValue::from_str(
                         "mulligan is only legal during mulligan decisions",
@@ -2981,6 +3043,7 @@ impl WasmGame {
                 debug_assert_eq!(waiting_player, player);
                 undecided_players.remove(0);
                 round_mulliganers.push(player);
+                self.pregame.as_mut().unwrap().current_player_started_action = false;
             }
             LegalAction::ContinuePregame | LegalAction::BeginGame => {
                 let Some(PregameState {
@@ -3002,6 +3065,7 @@ impl WasmGame {
                     ));
                 }
                 *current_index += 1;
+                self.pregame.as_mut().unwrap().current_player_started_action = false;
                 self.active_viewed_cards = None;
             }
             LegalAction::UsePregameAction {
@@ -3030,6 +3094,7 @@ impl WasmGame {
                             "mulligan redraw source must be in the current player's hand",
                         ));
                     }
+                    self.pregame.as_mut().unwrap().current_player_started_action = true;
                     let draw_count = hand_ids.len();
                     for id in hand_ids {
                         let _ = self.game.move_object_by_effect(id, Zone::Exile);
@@ -3058,7 +3123,9 @@ impl WasmGame {
                 if matches!(self.parsed_pregame_action_kind(card_id,ability_index),Some(ironsmith::static_abilities::PregameActionKind::ChosenOutsideGame(_))) {
                     let label=self.pregame.as_ref().and_then(|p|p.chosen_setup.as_ref()).and_then(|setup|setup.available_exchanges(&self.game,player).into_iter().find(|(id,_)|*id==card_id).map(|(_,label)|label))
                         .ok_or_else(||JsValue::from_str("that outside card is not an available chosen setup exchange"))?;
-                    self.pregame.as_mut().unwrap().pending_chosen_exchange=Some((player,card_id,label));
+                    let state = self.pregame.as_mut().unwrap();
+                    state.current_player_started_action = true;
+                    state.pending_chosen_exchange=Some((player,card_id,label));
                     return Ok(());
                 }
                 let hand_ids = self.player_hand_ids(player);
@@ -3099,17 +3166,11 @@ impl WasmGame {
                         ));
                     }
                 };
-                if spec.require_not_starting_player && self.game.is_active_player(player) {
+                if spec.require_not_starting_player && self.on_starting_team_or_player(player) {
                     return Err(JsValue::from_str(
                         "the starting player can't use that pregame action",
                     ));
                 }
-                if hand_ids.len().saturating_sub(1) < spec.exile_cards_from_hand {
-                    return Err(JsValue::from_str(
-                        "that pregame action requires more cards in hand to exile",
-                    ));
-                }
-                let exile_cards_from_hand = spec.exile_cards_from_hand;
                 let Some(new_id) = self.game.move_object_by_effect(card_id, Zone::Battlefield)
                 else {
                     return Err(JsValue::from_str(
@@ -3119,6 +3180,9 @@ impl WasmGame {
                 for (counter_type, count) in spec.counters.iter().cloned() {
                     let _ = self.game.add_counters(new_id, counter_type, count);
                 }
+                // The exile follows entry ("If you do"). Carry it out as far
+                // as the remaining hand permits (CR 101.3, 609.3).
+                let exile_cards_from_hand = spec.exile_cards_from_hand.min(self.player_hand_ids(player).len());
                 let Some(PregameState {
                     stage:
                         PregameStage::OpeningActions {
@@ -3139,6 +3203,7 @@ impl WasmGame {
                         amount: exile_cards_from_hand,
                     });
                 used_opening_actions.insert((card_id, ability_index));
+                self.pregame.as_mut().unwrap().current_player_started_action = true;
             }
             other => {
                 return Err(JsValue::from_str(&format!(
@@ -3297,8 +3362,7 @@ impl WasmGame {
 
                 match resolution {
                     PregameSelectResolution::BottomNow => {
-                        self.move_cards_to_library_bottom(&selected);
-                        let Some(PregameStage::BottomCards { queue, .. }) =
+                        let Some(PregameStage::BottomCards { queue, ordered_bottom_cards, .. }) =
                             self.pregame.as_mut().map(|pregame| &mut pregame.stage)
                         else {
                             return restore(
@@ -3307,9 +3371,9 @@ impl WasmGame {
                                 JsValue::from_str("pregame bottoming state disappeared"),
                             );
                         };
-                        if !queue.is_empty() {
-                            queue.remove(0);
-                        }
+                        ordered_bottom_cards.push(selected);
+                        queue.remove(0);
+                        self.pregame.as_mut().unwrap().current_player_started_action = false;
                     }
                     PregameSelectResolution::BottomNeedsOrdering(player) => {
                         let Some(PregameStage::BottomCards { pending_order, .. }) =
@@ -3391,12 +3455,29 @@ impl WasmGame {
                     .into_iter()
                     .filter_map(|index| selected_cards.get(index).copied())
                     .collect();
-                self.move_cards_to_library_bottom(&ordered_cards);
-                if let Some(PregameStage::BottomCards { queue, .. }) =
+                if let Some(PregameStage::BottomCards { queue, ordered_bottom_cards, .. }) =
                     self.pregame.as_mut().map(|pregame| &mut pregame.stage)
                     && !queue.is_empty()
                 {
+                    ordered_bottom_cards.push(ordered_cards);
                     queue.remove(0);
+                    self.pregame.as_mut().unwrap().current_player_started_action = false;
+                }
+            }
+            (DecisionContext::SelectOptions(options), UiCommand::SelectOptions { option_indices })
+                if matches!(self.pregame.as_ref().map(|p| &p.stage),
+                    Some(PregameStage::MulliganRedraws { .. } | PregameStage::BottomCards { .. })) =>
+            {
+                let [index] = option_indices.as_slice() else {
+                    return restore(self, pending_ctx, JsValue::from_str("choose one teammate to act next"));
+                };
+                if *index >= options.options.len() {
+                    return restore(self, pending_ctx, JsValue::from_str("that teammate cannot act next"));
+                }
+                let pregame = self.pregame.as_mut().unwrap();
+                if let PregameStage::MulliganRedraws { queue, .. } | PregameStage::BottomCards { queue, .. } = &mut pregame.stage {
+                    queue[..=*index].rotate_right(1);
+                    pregame.current_player_started_action = true;
                 }
             }
             _ => {
@@ -3446,7 +3527,7 @@ impl WasmGame {
         let chosen_setup = if source_queue.is_empty() { self.prepare_chosen_card_setup()? } else { None };
         let initial_shuffles = std::mem::take(&mut self.pending_setup_shuffles);
         if chosen_setup.is_none() && source_queue.is_empty() { for player in &initial_shuffles { self.game.shuffle_player_library(*player); } }
-        for player_id in player_ids.iter().filter(|_| sticker_sheet_choices.is_empty() && chosen_setup.is_none() && source_queue.is_empty()) {
+        for player_id in pregame_order.iter().filter(|_| sticker_sheet_choices.is_empty() && chosen_setup.is_none() && source_queue.is_empty()) {
             let size = opening_hand_sizes
                 .get(player_id)
                 .copied()
@@ -3481,6 +3562,7 @@ impl WasmGame {
     }
 
     fn reset_runtime_state(&mut self) {
+        self.pending_puzzle_start = false;
         self.loop_shortcut = None;
         self.trigger_queue = TriggerQueue::new();
         self.priority_state = PriorityLoopState::new(self.game.players.len());
@@ -3548,7 +3630,7 @@ mod subgame_host_tests {
         assert!(game.grand_melee_host_lanes.is_empty());
         assert!(!game.runner_awaiting_priority);
 
-        game.game.complete_subgame_starting_procedure();
+        game.game.complete_subgame_starting_procedure().unwrap();
         game.game
             .finish_subgame_with(
                 GameResult::Winner(alice),
@@ -3647,6 +3729,10 @@ mod mulligan_policy_tests {
             MatchFormatInput::Normal,
         );
         pregame.mulligans_taken.insert(alice, count);
+        for _ in count..7 {
+            let card = ironsmith::CardBuilder::new(CardId::new(), "Hand card").build();
+            game.game.create_object_from_card(&card, alice, Zone::Hand);
+        }
         game.pregame = Some(pregame);
         (game, alice)
     }
@@ -5781,7 +5867,21 @@ mod chosen_outside_setup_tests {
         let mut wasm=WasmGame::new();
         wasm.game=GameState::new(vec!["A".into(),"B".into()],20);
         let a=PlayerId(0);
-        let mate=compile("Lilia setup witness","Type: Creature\nPower/Toughness: 4/4\nChosen outside game card \"first mate\": Each nonland card in your starting deck has \"+1/+1 counter\" or \"harmonize\" in its printed rules text. You may exchange this card with a card in your opening hand.");
+        let choice = ironsmith_core::PregameChosenCardSpec {
+            designation: "first mate".into(),
+            deck_condition: ironsmith_core::PregameDeckCondition::EveryCardPrintedTextContainsAny {
+                exempt_types: vec![CardType::Land],
+                phrases: vec!["+1/+1 counter".into(), "harmonize".into()],
+            },
+            action: ironsmith_core::PregameChosenCardAction::ExchangeWithOpeningHand,
+        };
+        let ability = ironsmith::static_abilities::StaticAbility::pregame_action(
+            ironsmith_core::PregameActionKind::ChosenOutsideGame(choice), "Choose a first mate",
+        );
+        let mate = ironsmith::cards::builders::CardDefinitionBuilder::new(CardId::new(), "Lilia setup witness")
+            .card_types(vec![CardType::Creature])
+            .with_ability(ironsmith::Ability::static_ability(ability))
+            .build();
         let source=wasm.game.create_object_from_definition(&mate,a,Zone::OutsideGame);
         let stable=wasm.game.object(source).unwrap().stable_id;
         for (i,original) in ["Harmonize.","Put a +1/+1 counter on a creature.","Harmonize."].into_iter().enumerate(){

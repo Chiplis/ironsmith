@@ -234,6 +234,10 @@ impl TriggerMatcher for CounterPutOnTrigger {
         }
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         fn counter_text(counter_type: CounterType) -> String {
             match counter_type {

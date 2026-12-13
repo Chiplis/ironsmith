@@ -97,7 +97,7 @@ fn matopi_golem_gets_its_counter_from_a_stack_trigger_after_regenerating() {
         put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
         assert_eq!(game.stack.len(), 1, "the reflexive trigger waits for the stack");
         assert_eq!(game.stack.last().unwrap().controller, A, "the shield's controller");
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.counter_count(golem, ironsmith::CounterType::MinusOneMinusOne), 1);
     }
 }

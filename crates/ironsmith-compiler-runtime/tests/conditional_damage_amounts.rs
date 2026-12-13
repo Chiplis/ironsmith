@@ -178,7 +178,7 @@ fn receipts(game: &GameState, source: ObjectId) -> Vec<(DamageTarget, u32)> {
 
 fn resolve_one(game: &mut GameState, source: ObjectId, recipient: ObjectId, amount: u32, dm: &mut Choices) {
     let questions = dm.target_questions;
-    resolve_stack_entry_with(game, dm).unwrap();
+    resolve_stack_entry_with(game, dm).unwrap().expect_complete();
     assert_eq!(game.damage_on(recipient), amount);
     assert_eq!(receipts(game, source), vec![(DamageTarget::Object(recipient), amount)],
         "one completed occurrence with the original source and recipient");
@@ -313,7 +313,7 @@ fn illegal_original_recipient_stops_both_damage_arms_without_retargeting() {
                 optional: matches!(name, "Burst Lightning" | "Roil Eruption" | "Shivan Fire"), ..Default::default() };
             let source = cast(&mut game, &definition, &mut dm);
             game.move_object_by_effect(target, Zone::Graveyard).unwrap();
-            resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             assert!(receipts(&game, source).is_empty());
             assert_eq!(game.damage_on(decoy), 0);
             assert_eq!(dm.target_questions, 1);
@@ -361,7 +361,7 @@ fn x_binding_and_partial_target_legality_remain_owned_by_the_original_declaratio
         game.push_to_stack(StackEntry::new(source, A).with_x(3).with_targets(targets.map(Target::Object).to_vec())
             .with_target_assignments(vec![TargetAssignment { spec: requirements[0].spec.clone(), range: 0..2 }]));
         for target in targets.iter().take(illegal_count) { game.move_object_by_effect(*target, Zone::Graveyard).unwrap(); }
-        resolve_stack_entry_with(&mut game, &mut Choices::default()).unwrap();
+        resolve_stack_entry_with(&mut game, &mut Choices::default()).unwrap().expect_complete();
         let mut actual = receipts(&game, source);
         let mut expected = targets.iter().skip(illegal_count).map(|id| (DamageTarget::Object(*id), 5)).collect::<Vec<_>>();
         actual.sort_by_key(|entry| format!("{:?}", entry.0));

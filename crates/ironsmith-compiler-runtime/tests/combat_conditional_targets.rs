@@ -72,7 +72,7 @@ fn attacking_alone_conditional_announces_target_and_resolves_pump() {
     declare(&mut game, source);
     assert_eq!(game.stack.len(), 1);
     assert_eq!(game.stack[0].targets, vec![Target::Object(source)]);
-    resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+    resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
     assert_eq!(game.calculated_power(source), Some(3));
 }
 
@@ -83,7 +83,7 @@ fn ordinary_false_combat_condition_still_announces_target_and_resolves_no_pump()
     declare(&mut game, source);
     assert_eq!(game.stack.len(), 1);
     assert_eq!(game.stack[0].targets, vec![Target::Object(source)]);
-    resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+    resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
     assert_eq!(game.calculated_power(source), Some(2));
 }
 
@@ -94,7 +94,7 @@ fn ordinary_conditional_rechecks_combat_state_at_resolution() {
     declare(&mut game, source);
     assert_eq!(game.stack[0].targets, vec![Target::Object(source)]);
     game.combat.as_mut().unwrap().attackers.clear();
-    resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+    resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
     assert_eq!(game.calculated_power(source), Some(2));
 }
 
@@ -131,7 +131,7 @@ fn nonmodal_coin_followup_announces_target_before_receipt_and_resolves_after_fli
     assert_eq!(game.stack.len(), 1);
     assert_eq!(game.stack[0].targets, vec![Target::Object(source)]);
     game.force_next_coin_flip(ironsmith::CoinFace::Heads);
-    resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+    resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
     assert_eq!(game.calculated_power(source), Some(3));
 }
 
@@ -157,7 +157,7 @@ fn ordinary_conditional_announces_both_target_specs_and_executes_only_selected_b
         game.stack[0].targets,
         vec![Target::Object(source), Target::Player(PlayerId(0))]
     );
-    resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+    resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
     assert_eq!(game.calculated_power(source), Some(2));
     assert_eq!(game.player(PlayerId(0)).unwrap().life, 22);
 }

@@ -1178,14 +1178,14 @@ pub(super) fn ancient_bronze_dragon_trigger_uses_die_result_for_up_to_two_target
     put_triggers_on_stack_with_dm(&mut game, &mut trigger_queue, &mut dm)
         .expect("dragon trigger should go on stack");
     resolve_stack_entry_with_dm_and_triggers(&mut game, &mut dm, &mut trigger_queue)
-        .expect("dragon trigger should resolve");
+        .expect("dragon trigger should resolve").expect_complete();
     if !trigger_queue.entries.is_empty() {
         put_triggers_on_stack_with_dm(&mut game, &mut trigger_queue, &mut dm)
             .expect("reflexive trigger should go on stack");
     }
     if !game.stack.is_empty() {
         resolve_stack_entry_with_dm_and_triggers(&mut game, &mut dm, &mut trigger_queue)
-            .expect("reflexive trigger should resolve");
+            .expect("reflexive trigger should resolve").expect_complete();
     }
 
     let _ = (first_target, second_target);
@@ -1247,14 +1247,14 @@ pub(super) fn ancient_bronze_dragon_trigger_allows_zero_targets() {
     put_triggers_on_stack_with_dm(&mut game, &mut trigger_queue, &mut dm)
         .expect("dragon trigger should go on stack");
     resolve_stack_entry_with_dm_and_triggers(&mut game, &mut dm, &mut trigger_queue)
-        .expect("dragon trigger should resolve");
+        .expect("dragon trigger should resolve").expect_complete();
     if !trigger_queue.entries.is_empty() {
         put_triggers_on_stack_with_dm(&mut game, &mut trigger_queue, &mut dm)
             .expect("reflexive trigger should go on stack");
     }
     if !game.stack.is_empty() {
         resolve_stack_entry_with_dm_and_triggers(&mut game, &mut dm, &mut trigger_queue)
-            .expect("reflexive trigger should resolve with zero targets");
+            .expect("reflexive trigger should resolve with zero targets").expect_complete();
     }
 
     assert_eq!(
@@ -2547,7 +2547,7 @@ pub(super) fn riveteers_charm_mode_one_limits_sacrifice_to_greatest_mana_value_t
         seen_candidates: Vec::new(),
     };
     resolve_stack_entry_with(&mut game, &mut dm)
-        .expect("Riveteers Charm sacrifice mode should resolve cleanly");
+        .expect("Riveteers Charm sacrifice mode should resolve cleanly").expect_complete();
 
     let tie_survivors = [tie_creature_id, tie_planeswalker_id]
         .iter()
@@ -2634,7 +2634,7 @@ pub(super) fn riveteers_charm_mode_two_play_permission_lasts_through_next_end_st
     .expect("choosing Riveteers Charm exile mode should finish casting");
 
     resolve_stack_entry_with(&mut game, &mut AutoPassDecisionMaker)
-        .expect("Riveteers Charm exile mode should resolve cleanly");
+        .expect("Riveteers Charm exile mode should resolve cleanly").expect_complete();
 
     game.player_mut(alice)
         .expect("alice exists")
@@ -3223,6 +3223,7 @@ pub(super) fn test_full_game_with_decision_maker() {
                 match result {
                     GameProgress::Continue => return Some(GameProgress::Continue),
                     GameProgress::GameOver(r) => return Some(GameProgress::GameOver(r)),
+                    GameProgress::Suspended(prompt) => panic!("unexpected suspension: {prompt:?}"),
                     GameProgress::StackResolved => return Some(GameProgress::StackResolved),
                     GameProgress::NeedsDecisionCtx(ctx) => {
                         result =
@@ -3279,6 +3280,7 @@ pub(super) fn test_full_game_with_decision_maker() {
                 );
                 break;
             }
+            GameProgress::Suspended(prompt) => panic!("unexpected suspension: {prompt:?}"),
             GameProgress::StackResolved => {
                 // Stack resolved, continue loop to re-advance priority
             }

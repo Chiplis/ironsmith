@@ -3552,7 +3552,7 @@ mod tests {
         }
         let checkpoint = game.clone();
         game.players[0].library.reverse();
-        game.exile.reverse();
+        game.exile_order_mut().reverse();
         compare(&game);
         for id in ids.iter().take(5) {
             game.remove_object(*id);
@@ -4608,7 +4608,7 @@ mod tests {
 
         let mut dm = crate::decision::SelectFirstDecisionMaker;
         crate::game_loop::resolve_stack_entry_with(&mut game, &mut dm)
-            .expect("intrinsic defeat trigger should resolve");
+            .expect("intrinsic defeat trigger should resolve").expect_complete();
 
         assert_eq!(game.stack.len(), 1, "the linked face should be cast");
         let spell = game

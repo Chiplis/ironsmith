@@ -24,6 +24,10 @@ impl SacrificeSourceWhenTaggedLeavesEffect {
     }
 }
 
+crate::effect_defaults!(SacrificeSourceWhenTaggedLeavesEffect => SacrificeSourceWhenTaggedLeavesEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for SacrificeSourceWhenTaggedLeavesEffect {
     fn execute(
         &self,

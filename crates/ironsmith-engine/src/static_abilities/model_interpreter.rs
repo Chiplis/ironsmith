@@ -2374,6 +2374,7 @@ impl StaticAbilityModelInterpreter {
                 display.clone(),
             ),
             ironsmith_core::StaticAbilityPayload::ConditionalDrawReplacement {
+                linked_exile_pair: _,
                 condition,
                 replacement_effects,
                 optional,
@@ -3010,6 +3011,22 @@ impl StaticAbilityKind for StaticAbilityModelInterpreter {
         self.leaf_static_ability()?.rule_restriction_parts()
     }
 
+    fn clause_reading(&self) -> Option<crate::static_abilities::StaticClauseReading> {
+        self.leaf_static_ability()?.clause_reading()
+    }
+
+    fn recipient_rule(&self) -> Option<crate::static_abilities::RecipientRule> {
+        self.leaf_static_ability()?.recipient_rule()
+    }
+
+    fn recipient_reading(
+        &self,
+        recipient: &str,
+        singular: bool,
+    ) -> Option<crate::static_abilities::RecipientReading> {
+        self.leaf_static_ability()?.recipient_reading(recipient, singular)
+    }
+
     fn with_static_condition(&self, condition: crate::ConditionExpr) -> Option<StaticAbility> {
         if let Some(reduction) = &self.activated_ability_cost_reduction {
             return Some(StaticAbility::new(
@@ -3284,8 +3301,12 @@ impl StaticAbilityKind for StaticAbilityModelInterpreter {
                 crate::replacement::ReplacementAction::ChangeDestination(*destination),
             ));
         }
-        self.leaf_static_ability()?
-            .generate_replacement_effect(source, controller)
+        let mut effect = self.leaf_static_ability()?
+            .generate_replacement_effect(source, controller)?;
+        if let ironsmith_core::StaticAbilityPayload::ConditionalDrawReplacement { linked_exile_pair, .. } = &self.model.payload {
+            effect.linked_exile_pair = *linked_exile_pair;
+        }
+        Some(effect)
     }
 
     fn activity_is_constant(&self) -> bool {

@@ -77,10 +77,17 @@ fn slot_cursor(
     }), ctx))
 }
 
-impl EffectExecutor for ForEachAnnouncedTargetSlotEffect {
+crate::effect_defaults!(ForEachAnnouncedTargetSlotEffect => ForEachAnnouncedTargetSlotEffect;
+    TargetingCapability, CostCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for ForEachAnnouncedTargetSlotEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
         for effect in &self.effects { visitor(effect); }
     }
+}
+
+impl crate::effects::PreparedActionCapability for ForEachAnnouncedTargetSlotEffect {
     fn supports_prepared_action_program(&self) -> bool {
         self.effects.iter().all(super::action_program::action_program_child_is_prepared)
     }
@@ -90,6 +97,9 @@ impl EffectExecutor for ForEachAnnouncedTargetSlotEffect {
         if ctx.decision_maker.awaiting_choice() { return Ok(None); }
         Ok(Some(slot_cursor(self, game, ctx)?))
     }
+}
+
+impl EffectExecutor for ForEachAnnouncedTargetSlotEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self, game: &mut GameState, ctx: &mut ExecutionContext,

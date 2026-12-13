@@ -23,11 +23,17 @@ impl TagTriggeringDamageTargetEffect {
     }
 }
 
-impl EffectExecutor for TagTriggeringDamageTargetEffect {
+crate::effect_defaults!(TagTriggeringDamageTargetEffect => TagTriggeringDamageTargetEffect;
+    EffectStructure, TargetingCapability, CostCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::PreparedActionCapability for TagTriggeringDamageTargetEffect {
     fn as_resolution_prelude(&self) -> Option<&dyn crate::effects::ResolutionPreludeBinding> {
         Some(self)
     }
+}
 
+impl EffectExecutor for TagTriggeringDamageTargetEffect {
     fn execute(
         &self,
         game: &mut GameState,

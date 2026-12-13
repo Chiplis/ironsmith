@@ -8,6 +8,10 @@ use crate::static_abilities::StaticAbilityKind;
 pub type RegisterTokenCreationMultiplierEffect =
     ironsmith_core::RegisterTokenCreationMultiplierEffect;
 
+crate::effect_defaults!(RegisterTokenCreationMultiplierEffect => RegisterTokenCreationMultiplierEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for RegisterTokenCreationMultiplierEffect {
     fn execute(
         &self,

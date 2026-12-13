@@ -102,7 +102,7 @@ fn crack_wilds(searcher: PlayerId, forest_depth: usize) -> bool {
         );
     }
     assert_eq!(game.stack.len(), 1, "{result:?}");
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     game.battlefield.iter().any(|id| {
         game.object(*id)
             .is_some_and(|o| o.name.as_str() == "Forest")

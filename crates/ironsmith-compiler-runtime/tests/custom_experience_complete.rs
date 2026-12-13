@@ -17,7 +17,7 @@ fn definitions(text:&str)->[CardDefinition;2] {
 fn drain(game:&mut GameState)->usize {
  let mut q=ironsmith::triggers::TriggerQueue::new();ironsmith::game_loop::drain_pending_trigger_events_with_dm(game,&mut q,&mut SelectFirstDecisionMaker).unwrap();let n=q.entries.len();ironsmith::game_loop::put_triggers_on_stack(game,&mut q).unwrap();n
 }
-fn resolve(game:&mut GameState){ironsmith::game_loop::resolve_stack_entry_with(game,&mut SelectFirstDecisionMaker).unwrap();}
+fn resolve(game:&mut GameState){ironsmith::game_loop::resolve_stack_entry_with(game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();}
 fn attack(game:&mut GameState,id:ObjectId){
  game.turn.active_player=A;game.turn.phase=ironsmith::game_state::Phase::Combat;game.turn.step=Some(ironsmith::game_state::Step::DeclareAttackers);
  let mut combat=ironsmith::combat_state::CombatState::default();combat.attackers.push(ironsmith::combat_state::AttackerInfo{creature:id,target:ironsmith::combat_state::AttackTarget::Player(B)});game.combat=Some(combat);

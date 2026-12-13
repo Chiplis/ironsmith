@@ -157,7 +157,7 @@ fn aang_death_trigger_keeps_another_creature_controller_and_source_identity() {
             &mut queue,
             &mut SelectFirstDecisionMaker,
         )
-        .unwrap();
+        .unwrap().expect_complete();
         if let Some(departed) = departed_source {
             assert_eq!(
                 game.object(departed)
@@ -222,7 +222,7 @@ fn aang_sees_other_controlled_creatures_dying_simultaneously_with_it() {
         &mut queue,
         &mut SelectFirstDecisionMaker,
     )
-    .unwrap();
+    .unwrap().expect_complete();
     for id in &game.player(alice).unwrap().graveyard {
         assert_eq!(
             game.object(*id)

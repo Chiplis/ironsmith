@@ -144,7 +144,7 @@ fn settle(game: &mut GameState, dm: &mut Choices) {
         if game.stack_is_empty() {
             return;
         }
-        resolve_stack_entry_with(game, dm).unwrap();
+        assert_eq!(resolve_stack_entry_with(game, dm).unwrap().is_pending(), dm.waiting);
         if dm.waiting {
             return;
         }

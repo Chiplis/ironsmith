@@ -25,7 +25,7 @@ fn actual_honey_pot_retains_breach_and_its_independent_blocking_restriction() {
             ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game, &mut queue, &mut decisions).unwrap();
             ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut decisions).unwrap();
             if game.stack.is_empty() { break; }
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut decisions).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut decisions).unwrap().expect_complete();
         }
         assert!(game.stack.is_empty());
         let tokens: Vec<_> = game.battlefield.iter().copied().filter(|id|

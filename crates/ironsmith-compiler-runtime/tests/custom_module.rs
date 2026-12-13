@@ -32,7 +32,7 @@ fn entry_activates_a_real_submodule_for_free_on_an_opponents_turn_and_counts_its
  for definition in source("Morality Module"){
   let mut game=play::game();game.turn.active_player=play::B;game.turn.phase=ironsmith::game_state::Phase::Combat;
   let mut dm=play::Script::default();let id=enter(&mut game,&definition,&mut dm);
-  resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+  resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
   assert_eq!(game.stack.len(),1,"entry resolution announces a separate activated stack entry");
   assert_eq!(game.player(play::A).unwrap().life,20,"the chosen ability waits on the stack");
   game.stack.pop(); // Countering the activation still consumes its once receipt.
@@ -45,10 +45,10 @@ fn entry_activates_a_real_submodule_for_free_on_an_opponents_turn_and_counts_its
 fn optional_entry_can_be_declined_and_normal_activation_still_pays_its_printed_cost(){
  for definition in source("Morality Module"){
   let mut game=play::game();let mut dm=play::Script{decline:true,..Default::default()};let id=enter(&mut game,&definition,&mut dm);
-  resolve_stack_entry_with(&mut game,&mut dm).unwrap();assert!(game.stack.is_empty());assert_eq!(game.player(play::A).unwrap().life,20);
+  resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();assert!(game.stack.is_empty());assert_eq!(game.player(play::A).unwrap().life,20);
   let first=play::activated_at(&definition,0);assert!(!legal(&game,id,first),"ordinary activation is not made free by the intrinsic entry ability");
   play::give_mana(&mut game,play::A,ironsmith::mana::ManaSymbol::White,3);assert!(legal(&game,id,first));
-  dm.decline=false;play::activate(&mut game,id,first,&mut dm);resolve_stack_entry_with(&mut game,&mut dm).unwrap();assert_eq!(game.player(play::A).unwrap().life,26);assert!(!legal(&game,id,first));
+  dm.decline=false;play::activate(&mut game,id,first,&mut dm);resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();assert_eq!(game.player(play::A).unwrap().life,26);assert!(!legal(&game,id,first));
  }
 }
 #[test]
@@ -56,9 +56,9 @@ fn entry_chooses_legal_actual_targets_and_preserves_source_incarnation_boundarie
  for definition in source("Logic Module"){
   let mut game=play::game();let body=play::vanilla("Witness","{0}","Soldier",2,2);let target=game.create_object_from_definition(&body,play::B,Zone::Battlefield);
   let mut dm=play::Script{targets:vec![ironsmith::Target::Object(target)],..Default::default()};let id=enter(&mut game,&definition,&mut dm);
-  resolve_stack_entry_with(&mut game,&mut dm).unwrap();assert_eq!(game.stack.len(),1);assert!(dm.offered_targets.iter().any(|offered|offered.contains(&ironsmith::Target::Object(target))));
-  resolve_stack_entry_with(&mut game,&mut dm).unwrap();assert_eq!(game.battlefield.len(),3);
-  let exiled=game.move_object_by_effect(id,Zone::Exile).unwrap();dm.decline=true;let returned=enter_existing(&mut game,exiled,&mut dm);resolve_stack_entry_with(&mut game,&mut dm).unwrap();dm.decline=false;assert_ne!(id,returned);
+  resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();assert_eq!(game.stack.len(),1);assert!(dm.offered_targets.iter().any(|offered|offered.contains(&ironsmith::Target::Object(target))));
+  resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();assert_eq!(game.battlefield.len(),3);
+  let exiled=game.move_object_by_effect(id,Zone::Exile).unwrap();dm.decline=true;let returned=enter_existing(&mut game,exiled,&mut dm);resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();dm.decline=false;assert_ne!(id,returned);
   play::give_mana(&mut game,play::A,ironsmith::mana::ManaSymbol::Blue,3);game.turn.priority_player=Some(play::A);assert!(legal(&game,returned,play::activated_at(&definition,0)));
  }
 }
@@ -112,7 +112,7 @@ fn actual_pyp_resolution_chooses_one_real_free_cast_or_submodule_announcement(){
    let spell=game.find_object_by_stable_id(stable).unwrap();
    if !accept{assert_eq!(game.object(spell).unwrap().zone,Zone::Hand);continue;}
    if mode==0{assert!(!game.stack[0].is_ability);assert_eq!(game.object(spell).unwrap().zone,Zone::Stack);}else{assert!(game.stack[0].is_ability);assert_eq!(game.stack[0].object_id,module);assert_eq!(game.stack[0].ability_index,Some(play::activated_at(&morality,0)));assert_eq!(game.object(spell).unwrap().zone,Zone::Hand);}
-   resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+   resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
    if mode==0{let spell=game.find_object_by_stable_id(stable).unwrap();assert_eq!(game.object(spell).unwrap().zone,Zone::Battlefield);assert_eq!(game.player(play::A).unwrap().life,20);}else{assert_eq!(game.player(play::A).unwrap().life,26);}
   }}
  }
@@ -126,7 +126,7 @@ fn actual_fury_discount_starts_only_in_the_next_actual_turn_and_is_consumed_once
   play::give_mana(&mut game,play::A,ironsmith::ManaSymbol::Red,1);
   play::give_mana(&mut game,play::A,ironsmith::ManaSymbol::Colorless,3);
   play::activate(&mut game,issuer,play::activated_at(&definition,0),&mut dm);
-  resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+  resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
   let probe=ironsmith_compiler_runtime::compile_to_runtime_definition("Independent future payment","Mana cost: {3}\nType: Instant\nYou gain 1 life.",false).unwrap();
   let candidate=game.create_object_from_definition(&probe,play::A,Zone::Hand);
   let can_cast=|game:&GameState|compute_legal_actions(game,play::A).unwrap().iter().any(|action|matches!(action,LegalAction::CastSpell{spell_id,..} if *spell_id==candidate));

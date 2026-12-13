@@ -1,5 +1,7 @@
 //! Discard effect implementation.
 
+use crate::effects::CostCapability as _;
+use crate::effects::EffectForecast as _;
 use crate::effect::{EffectOutcome, ExecutionFact, Value};
 use crate::effects::helpers::{normalize_object_selection, resolve_player_filter, resolve_value};
 use crate::effects::{CostExecutableEffect, EffectExecutor};
@@ -920,6 +922,105 @@ pub(crate) fn prepare_selected_discard_batch(
     )
 }
 
+/// The set of identities requiring public openings is part of the choice.
+#[derive(Debug, Clone)]
+pub(crate) struct CleanupDiscardSelection {
+    pub player: crate::ids::PlayerId,
+    pub cards: Vec<ObjectId>,
+    private_cards: Vec<ObjectId>,
+}
+
+impl CleanupDiscardSelection {
+    pub(crate) fn new(game: &GameState, player: crate::ids::PlayerId, cards: Vec<ObjectId>) -> Self {
+        let private_cards = cards.iter().copied().filter(|id| game.hidden_identity_is_private(*id)).collect();
+        Self { player, cards, private_cards }
+    }
+
+    /// A peer may hydrate and mark the card public immediately before dispatch.
+    /// Replay must still consume the answer for the same previously chosen set.
+    fn open_cards(&self, game: &mut GameState, dm: &mut dyn crate::decision::DecisionMaker) -> Result<(), ExecutionError> {
+        use crate::decisions::{context::SelectionRevealPolicy, make_decision, specs::ChooseObjectsSpec};
+        let cards = &self.private_cards;
+        let Some(&source) = cards.first() else { return Ok(()); };
+        let mut spec = ChooseObjectsSpec::new(
+            source, "Reveal the cards chosen for cleanup discard", cards.clone(), cards.len(), Some(cards.len()),
+        ).require_explicit_choice().with_selection_reveal_policy(SelectionRevealPolicy::Public);
+        spec.automatic_public_reveal = game.player(self.player).is_some_and(|player|
+            player.hand.len() == cards.len() && player.hand.iter().all(|id| cards.contains(id)));
+        let opened = make_decision(game, dm, self.player, Some(source), spec);
+        if !dm.awaiting_choice() {
+            if opened.len() != cards.len() || !cards.iter().all(|id| opened.contains(id)) {
+                return Err(ExecutionError::InternalError("cleanup opening differs from the chosen cards".into()));
+            }
+            game.mark_hidden_cards_publicly_revealed(&opened);
+        }
+        Ok(())
+    }
+}
+
+/// CR 514.1 and 805.6. The runner retains every teammate's selection and owns
+/// rollback across prompts. Prepare all replacements before moving a card, and
+/// finish the original discards before running any added replacement programs.
+pub(crate) fn apply_shared_cleanup_discards(
+    game: &mut GameState,
+    selections: &[CleanupDiscardSelection],
+    dm: &mut dyn crate::decision::DecisionMaker,
+) -> Result<(), ExecutionError> {
+    use crate::effects::composition::{
+        execute_simultaneous_originals_with_default_outputs, with_original_execution_context,
+    };
+    use crate::events::cause::EventCause;
+
+    for selection in selections {
+        selection.open_cards(game, dm)?;
+        if dm.awaiting_choice() {
+            return Ok(());
+        }
+    }
+    let provenance = game.provenance_graph_mut().alloc_root_event(crate::events::EventKind::Discard);
+    let mut batches = Vec::with_capacity(selections.len());
+    for selection in selections {
+        let source = selection.cards[0];
+        let snapshot = ObjectSnapshot::from_object_id(game, source);
+        let mut ctx = ExecutionContext::new(source, selection.player, dm)
+            .with_cause(EventCause::from_game_rule())
+            .with_provenance(provenance);
+        let Some(batch) = prepare_selected_discard_batch_with_retention(
+            game, &mut ctx, selection.player, selection.cards.clone(), None, true, true,
+        )? else {
+            return Ok(());
+        };
+        ctx.source_snapshot = snapshot;
+        batches.push((ctx.into_checkpoint(), batch));
+    }
+    let first = &selections[0];
+    let mut ctx = ExecutionContext::new(first.cards[0], first.player, dm)
+        .with_cause(EventCause::from_game_rule())
+        .with_provenance(provenance);
+    let outputs = execute_simultaneous_originals_with_default_outputs(
+        game, &mut ctx, true, |game, parent| {
+            let mut receipts = Vec::with_capacity(batches.len());
+            for (frame, batch) in batches {
+                let mut child = frame.into_context(parent.decision_maker);
+                let receipt = commit_selected_discard_original_stream(game, &mut child, batch)?;
+                if child.decision_maker.awaiting_choice() {
+                    break;
+                }
+                receipts.push(with_original_execution_context(receipt, &child));
+            }
+            Ok(receipts)
+        },
+    )?;
+    for packet in outputs {
+        let mut outcome = packet.into_outcome();
+        crate::effects::retain_unmatched_outcome_events(game, &mut outcome.events);
+        for event in outcome.events {
+            game.queue_trigger_event(event.provenance(), event);
+        }
+    }
+    Ok(())
+}
+
 fn prepare_selected_discard_batch_with_retention(
     game: &mut GameState,
     ctx: &mut ExecutionContext,
@@ -1669,31 +1770,17 @@ pub(crate) fn discard_selected_cards_with_outputs(
     committed.complete_with_outputs(game, ctx)
 }
 
-impl EffectExecutor for DiscardEffect {
+crate::effect_defaults!(DiscardEffect => DiscardEffect;
+    EffectStructure, ManaProductionCapability
+);
+
+impl crate::effects::TargetingCapability for DiscardEffect {
     fn scalar_target_resolution_specs(&self)->Vec<crate::target::ChooseSpec>{
         crate::effects::helpers::scalar_player_target_spec(&self.player).into_iter().collect()
     }
+}
 
-    fn supports_replacement_draw_continuation(&self) -> bool {
-        true
-    }
-
-    fn prepare_replacement_draw_continuation_with_outputs(
-        &self,
-        game: &mut GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<
-        crate::effects::SimultaneousEffectCommit<crate::effects::CompletedEffectOutputs>,
-        ExecutionError,
-    > {
-        crate::effects::replacement::prepare_native_proposal_draw_continuation_with_outputs(
-            self.result_action(),
-            game,
-            ctx,
-            |_game, _ctx| Ok(Box::new(DiscardProposal::native(self.clone()))),
-        )
-    }
-
+impl crate::effects::CostCapability for DiscardEffect {
     fn cost_choice_bindings(&self) -> crate::effects::CostChoiceBindings {
         self.card_filter
             .as_ref()
@@ -1701,35 +1788,8 @@ impl EffectExecutor for DiscardEffect {
             .unwrap_or_default()
     }
 
-    fn result_action(&self) -> Option<crate::effect::PriorEffectAction> {
-        Some(crate::effect::PriorEffectAction::Discarded)
-    }
-    fn supports_simultaneous_player_action(&self)->bool {true}
-    fn prepare_simultaneous_player_action(
-        &self,_game:&GameState,_ctx:&mut ExecutionContext,
-    )->Result<Box<dyn crate::effects::SimultaneousEffectProposal>,ExecutionError>{
-        // The ordinary native proposal already freezes player, count and
-        // selected cards before any original commits. Reuse it for random,
-        // filtered and any-number discards as well as fixed plain discards.
-        Ok(Box::new(DiscardProposal::native(self.clone())))
-    }
-
     fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
         Some(self)
-    }
-
-    #[crate::effects::project_effect_outcome]
-    fn execute_with_outputs(
-        &self,
-        game: &mut GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<crate::effects::CompletedEffectOutputs, ExecutionError> {
-        // CR 701.9a / 603.2c: the cards one instruction discards are discarded
-        // at the same time, as one event.
-        let opened_batch = game.open_simultaneous_action();
-        let outcome = self.execute_in_simultaneous_batch(game, ctx);
-        game.close_simultaneous_action(opened_batch);
-        outcome
     }
 
     fn references_cost_x(&self) -> bool {
@@ -1782,8 +1842,13 @@ impl EffectExecutor for DiscardEffect {
     }
 
     fn cost_description(&self) -> Option<String> {
+        self.cost_description_parts().map(|parts| parts.text())
+    }
+
+    fn cost_description_parts(&self) -> Option<crate::effects::CostDescriptionParts> {
+        use crate::effects::{CostDescriptionParts, CostVerb};
         if self.discards_source_as_cost() {
-            return Some("Discard this card".to_string());
+            return Some(CostDescriptionParts::new(CostVerb::Discard, "this card"));
         }
 
         if self.any_number {
@@ -1808,7 +1873,7 @@ impl EffectExecutor for DiscardEffect {
                     && relation.characteristics == [crate::filter::ObjectCharacteristic::Color]
                     && relation.comparison.is_source_only()
                 {
-                    return Some("Discard a card that shares a color with that spell".to_string());
+                    return Some(CostDescriptionParts::new(CostVerb::Discard, "a card that shares a color with that spell"));
                 }
             }
             let mut unrendered = filter.clone();
@@ -1835,17 +1900,71 @@ impl EffectExecutor for DiscardEffect {
             type_phrase = format!("{} {type_phrase}", subtype.display_name());
         }
         let random_suffix = if self.random { " at random" } else { "" };
-        Some(if count == 1 {
+        Some(CostDescriptionParts::new(CostVerb::Discard, if count == 1 {
             // "Discard an enchantment, instant, or sorcery card" (Saruman).
             let article = if type_phrase.starts_with(['a', 'e', 'i', 'o', 'u', 'A', 'E', 'I', 'O', 'U']) {
                 "an"
             } else {
                 "a"
             };
-            format!("Discard {article} {type_phrase}{random_suffix}")
+            format!("{article} {type_phrase}{random_suffix}")
         } else {
-            format!("Discard {count} {type_phrase}s{random_suffix}")
-        })
+            format!("{count} {type_phrase}s{random_suffix}")
+        }))
+    }
+}
+
+impl crate::effects::PreparedActionCapability for DiscardEffect {
+    fn supports_simultaneous_player_action(&self)->bool {true}
+    fn prepare_simultaneous_player_action(
+        &self,_game:&GameState,_ctx:&mut ExecutionContext,
+    )->Result<Box<dyn crate::effects::SimultaneousEffectProposal>,ExecutionError>{
+        // The ordinary native proposal already freezes player, count and
+        // selected cards before any original commits. Reuse it for random,
+        // filtered and any-number discards as well as fixed plain discards.
+        Ok(Box::new(DiscardProposal::native(self.clone())))
+    }
+}
+
+impl crate::effects::EffectForecast for DiscardEffect {
+    fn result_action(&self) -> Option<crate::effect::PriorEffectAction> {
+        Some(crate::effect::PriorEffectAction::Discarded)
+    }
+}
+
+impl EffectExecutor for DiscardEffect {
+    fn supports_replacement_draw_continuation(&self) -> bool {
+        true
+    }
+
+    fn prepare_replacement_draw_continuation_with_outputs(
+        &self,
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<
+        crate::effects::SimultaneousEffectCommit<crate::effects::CompletedEffectOutputs>,
+        ExecutionError,
+    > {
+        crate::effects::replacement::prepare_native_proposal_draw_continuation_with_outputs(
+            self.result_action(),
+            game,
+            ctx,
+            |_game, _ctx| Ok(Box::new(DiscardProposal::native(self.clone()))),
+        )
+    }
+
+    #[crate::effects::project_effect_outcome]
+    fn execute_with_outputs(
+        &self,
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<crate::effects::CompletedEffectOutputs, ExecutionError> {
+        // CR 701.9a / 603.2c: the cards one instruction discards are discarded
+        // at the same time, as one event.
+        let opened_batch = game.open_simultaneous_action();
+        let outcome = self.execute_in_simultaneous_batch(game, ctx);
+        game.close_simultaneous_action(opened_batch);
+        outcome
     }
 }
 
@@ -2089,7 +2208,7 @@ mod tests {
 
         let effect = DiscardEffect::you_random(1);
         let can_pay =
-            crate::effects::EffectExecutor::can_execute_as_cost(&effect, &game, source, alice);
+            crate::effects::CostCapability::can_execute_as_cost(&effect, &game, source, alice);
         assert_eq!(
             can_pay,
             Err(crate::effects::CostValidationError::NotEnoughCards)
@@ -2097,7 +2216,7 @@ mod tests {
 
         add_card_to_hand(&mut game, "Card 1", alice);
         let can_pay =
-            crate::effects::EffectExecutor::can_execute_as_cost(&effect, &game, source, alice);
+            crate::effects::CostCapability::can_execute_as_cost(&effect, &game, source, alice);
         assert!(can_pay.is_ok(), "expected discard cost to be payable");
     }
 
@@ -2142,7 +2261,7 @@ mod tests {
             ),
         );
         assert!(
-            crate::effects::EffectExecutor::can_execute_as_cost(
+            crate::effects::CostCapability::can_execute_as_cost(
                 &discard_other,
                 &game,
                 source,
@@ -2158,7 +2277,7 @@ mod tests {
             Some(crate::filter::ObjectFilter::source().in_zone(Zone::Hand)),
         );
         assert!(
-            crate::effects::EffectExecutor::can_execute_as_cost(
+            crate::effects::CostCapability::can_execute_as_cost(
                 &discard_source,
                 &game,
                 source,
@@ -2549,6 +2668,11 @@ fn completed_discard_events(
         ));
     }
 
+    if !discard_events.is_empty()
+        && let Some(batch) = game.simultaneous_action_batch()
+    {
+        return discard_events.into_iter().map(|event| event.with_simultaneous_batch(batch)).collect();
+    }
     discard_events
 }
 

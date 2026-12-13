@@ -24,6 +24,32 @@ impl PreventAllCombatDamageFromEffect {
     }
 }
 
+crate::effect_defaults!(PreventAllCombatDamageFromEffect => PreventAllCombatDamageFromEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for PreventAllCombatDamageFromEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        if self.source.is_target() {
+            Some(&self.source)
+        } else {
+            None
+        }
+    }
+
+    fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
+        if self.source.is_target() {
+            Some(self.source.count())
+        } else {
+            None
+        }
+    }
+
+    fn target_description(&self) -> &'static str {
+        "source to prevent combat damage from"
+    }
+}
+
 impl EffectExecutor for PreventAllCombatDamageFromEffect {
     fn execute(
         &self,
@@ -53,26 +79,6 @@ impl EffectExecutor for PreventAllCombatDamageFromEffect {
             );
         }
         Ok(EffectOutcome::resolved())
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        if self.source.is_target() {
-            Some(&self.source)
-        } else {
-            None
-        }
-    }
-
-    fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
-        if self.source.is_target() {
-            Some(self.source.count())
-        } else {
-            None
-        }
-    }
-
-    fn target_description(&self) -> &'static str {
-        "source to prevent combat damage from"
     }
 }
 

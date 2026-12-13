@@ -67,13 +67,13 @@ fn embellish_selected_price_creates_thopter_only_after_entry_trigger() {
   let spell=cast(&mut game,&definition,alternative);let stable=game.object(spell).unwrap().stable_id;
   assert_eq!(game.stack[0].optional_costs_paid.paid_custom_keyword("embellish"),alternative);
   assert_eq!(game.player(A).unwrap().mana_pool.total(),if alternative{0}else{2});
-  resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();
+  resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();
   let permanent=game.find_object_by_stable_id(stable).unwrap();assert_eq!(game.object(permanent).unwrap().zone,Zone::Battlefield);
   let thopters=|g:&GameState|g.battlefield.iter().filter(|id|g.object(**id).unwrap().has_subtype(ironsmith::types::Subtype::Thopter)).count();
   assert_eq!(thopters(&game),0,"Embellish is an entry trigger, not an entry replacement");
   flush(&mut game);
   assert_eq!(game.stack.len(),usize::from(alternative),"normal payment must not pass intervening-if");
-  if alternative {resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();}
+  if alternative {resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();}
   assert_eq!(thopters(&game),usize::from(alternative));
   if alternative {
    let token=game.battlefield.iter().filter_map(|id|game.object(*id)).find(|o|o.has_subtype(ironsmith::types::Subtype::Thopter)).unwrap();

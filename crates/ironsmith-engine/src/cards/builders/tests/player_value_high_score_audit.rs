@@ -395,7 +395,7 @@ fn cephalid_broker_draws_and_discards_for_the_same_target_player() {
     .expect("Cephalid Broker should accept Bob as its target");
     assert!(game.is_tapped(broker), "tapping Cephalid Broker is a cost");
     crate::game_loop::resolve_stack_entry_with(&mut game, &mut decisions)
-        .expect("Cephalid Broker's ability should resolve");
+        .expect("Cephalid Broker's ability should resolve").expect_complete();
 
     assert_eq!(
         game.player(alice).expect("Alice exists").hand.len(),

@@ -71,7 +71,7 @@ mod tests {
             .push(StackEntry::new(spell_id, alice).with_targets(vec![Target::Object(target_id)]));
 
         let mut dm = SelectFirstDecisionMaker;
-        resolve_stack_entry_with(&mut game, &mut dm).expect("savine should resolve");
+        resolve_stack_entry_with(&mut game, &mut dm).expect("savine should resolve").expect_complete();
 
         assert!(
             game.battlefield.iter().any(|&id| {
@@ -114,8 +114,8 @@ mod tests {
         );
 
         let mut dm = SelectFirstDecisionMaker;
-        resolve_stack_entry_with(&mut game, &mut dm).expect("flashback savine should resolve");
-        resolve_stack_entry_with(&mut game, &mut dm).expect("copied savine should resolve");
+        resolve_stack_entry_with(&mut game, &mut dm).expect("flashback savine should resolve").expect_complete();
+        resolve_stack_entry_with(&mut game, &mut dm).expect("copied savine should resolve").expect_complete();
 
         for expected in ["Ornithopter", "Grizzly Bears"] {
             assert!(

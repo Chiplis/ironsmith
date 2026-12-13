@@ -1772,7 +1772,10 @@ fn can_take_companion_action(
 ) -> Result<(), ActionError> {
     has_sorcery_speed_special_action_timing(game, player)?;
     let player_state = game.player(player).ok_or(ActionError::PlayerNotFound)?;
-    if player_state.companion != Some(card_id) || player_state.companion_special_action_used {
+    if !game.can_access_own_sideboard(player)
+        || player_state.companion != Some(card_id)
+        || player_state.companion_special_action_used
+    {
         return Err(ActionError::InvalidTarget);
     }
     let companion = game.object(card_id).ok_or(ActionError::ObjectNotFound)?;
@@ -1930,6 +1933,9 @@ fn can_play_land(
     // a cloned Object to a live filter lets characteristic lookup by ObjectId
     // silently read the unchosen front face again.
     let object = game.object(card_id).ok_or(ActionError::ObjectNotFound)?;
+    if object.zone == Zone::OutsideGame && !game.can_access_own_sideboard(player) {
+        return Err(ActionError::LandPlayProhibited);
+    }
     let land_face = crate::decision::land_play_face_definition(game, object, back_face)
         .map_err(|()| ActionError::NotALand)?;
     let proposed_game;
@@ -8882,13 +8888,20 @@ mod retained_counter_follow_on_costs {
     use crate::effects::{ExecutionContext, ExecutionError, EffectExecutor, CostExecutableEffect, CostValidationError, WithIdEffect};
     #[derive(Clone, Debug)]
     struct CompletionGate { fail: bool }
+    crate::effect_defaults!(CompletionGate => Native;
+        EffectStructure, TargetingCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+    );
+
+    impl crate::effects::CostCapability for CompletionGate {
+        fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> { Some(self) }
+    }
+
     impl EffectExecutor for CompletionGate {
         fn execute(&self, game: &mut GameState, ctx: &mut ExecutionContext) -> Result<EffectOutcome, ExecutionError> {
             if self.fail { return Err(ExecutionError::InternalError("failure after paid prefix".into())); }
             ctx.decision_maker.decide_boolean(game, &crate::decisions::context::BooleanContext::new(ctx.controller, Some(ctx.source), "Pending suffix"));
             Ok(EffectOutcome::resolved())
         }
-        fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> { Some(self) }
     }
     impl CostExecutableEffect for CompletionGate {
         fn can_execute_as_cost(&self, _: &GameState, _: ObjectId, _: PlayerId) -> Result<(), CostValidationError> { Ok(()) }

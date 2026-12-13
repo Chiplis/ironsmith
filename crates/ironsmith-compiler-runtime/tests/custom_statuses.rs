@@ -175,7 +175,7 @@ fn pradus_conditions_and_granted_attack_trigger_follow_each_recipients_status() 
     assert!(check_triggers(&game, &attack).is_empty());
     // "Attacks while" is checked at the attack, not again on resolution.
     game.create_object_from_definition(&body, A, Zone::Library);
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut answers).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut answers).unwrap().expect_complete();
     assert_eq!(game.player(A).unwrap().hand.len(), 1);
 }
 
@@ -229,13 +229,13 @@ fn bribe_payment_and_scribe_return_resolve_through_the_stack() {
             }
             let mut answers = Answers(accept);
             put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut answers).unwrap();
-            resolve_stack_entry_with(&mut game, &mut answers).unwrap();
+            resolve_stack_entry_with(&mut game, &mut answers).unwrap().expect_complete();
             assert_eq!(game.has_custom_status(pradus, "bribed"), accept && can_pay);
             ironsmith::game_loop::drain_pending_trigger_events(&mut game, &mut queue);
             put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut answers).unwrap();
             if accept && can_pay {
                 assert_eq!(game.stack.len(), 1);
-                resolve_stack_entry_with(&mut game, &mut answers).unwrap();
+                resolve_stack_entry_with(&mut game, &mut answers).unwrap().expect_complete();
                 assert!(game.object(scribe).is_none());
                 assert!(
                     game.player(A)
@@ -395,7 +395,7 @@ fn defiance_damage_triggers_recheck_status_and_preserve_zone_identity() {
             let hand = game.move_object(source, Zone::Hand, ironsmith::events::EventCause::effect()).unwrap();
             Some(game.move_object(hand, Zone::Battlefield, ironsmith::events::EventCause::effect()).unwrap())
         } else { None };
-        while !game.stack.is_empty() { resolve_stack_entry_with(&mut game, &mut answers).unwrap(); }
+        while !game.stack.is_empty() { resolve_stack_entry_with(&mut game, &mut answers).unwrap().expect_complete(); }
         let current = returned.unwrap_or(source);
         assert_eq!(game.has_custom_status(current, "defiant"), !leave_before_resolution);
         assert_eq!(game.counter_count(current, CounterType::PlusOnePlusOne), if leave_before_resolution {0} else {1});
@@ -428,7 +428,7 @@ fn mark_instances_are_three_independent_targeted_attack_triggers() {
     ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
     assert_eq!(game.stack.len(), 3);
     while !game.stack.is_empty() {
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     }
     assert!(game.has_custom_status(source, "marked"));
     game.cleanup_custom_statuses_end_of_turn();
@@ -466,7 +466,7 @@ fn targeted_status_announces_a_real_legal_target_and_resolves() {
             assert!(!state.has_pending_action());
             assert_eq!(game.stack.len(), 1);
             assert_eq!(game.stack[0].targets, vec![ironsmith::game_state::Target::Object(host)]);
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             assert!(game.has_custom_status(host, "marked"));
             game.cleanup_custom_statuses_end_of_turn();
             assert!(!game.has_custom_status(host, "marked"));

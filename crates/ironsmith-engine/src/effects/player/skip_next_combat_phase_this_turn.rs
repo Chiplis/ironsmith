@@ -27,6 +27,10 @@ impl SkipNextCombatPhaseThisTurnEffect {
     }
 }
 
+crate::effect_defaults!(SkipNextCombatPhaseThisTurnEffect => SkipNextCombatPhaseThisTurnEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for SkipNextCombatPhaseThisTurnEffect {
     fn execute(
         &self,

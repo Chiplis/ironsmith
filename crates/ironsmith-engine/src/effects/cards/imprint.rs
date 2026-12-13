@@ -3,6 +3,7 @@
 //! Imprint exiles a card from a zone (typically hand) and associates it with
 //! the source permanent. Used by Chrome Mox, Isochron Scepter, etc.
 
+use crate::effects::EffectStructure as _;
 use crate::effects::CompletedEffectOutputs;
 use crate::effects::EffectExecutor;
 use crate::effects::{ExecutionContext, ExecutionError};
@@ -52,7 +53,11 @@ impl ImprintFromHandEffect {
     }
 }
 
-impl EffectExecutor for ImprintFromHandEffect {
+crate::effect_defaults!(ImprintFromHandEffect => ImprintFromHandEffect;
+    TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for ImprintFromHandEffect {
     fn canonical_program(&self) -> Option<crate::effect::Effect> {
         use crate::effect::{ChoiceCount, Effect};
         use crate::target::{ChooseSpec, PlayerFilter};
@@ -93,6 +98,9 @@ impl EffectExecutor for ImprintFromHandEffect {
             retain_result_snapshots: true,
         }))
     }
+}
+
+impl EffectExecutor for ImprintFromHandEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,

@@ -256,43 +256,9 @@ fn describe_observed_condition(
         .unwrap_or_else(|| join_with_or(&descriptions))
 }
 
-fn choose_spec_preserves_that_card_surface(spec: &ChooseSpec) -> bool {
-    match spec {
-        ChooseSpec::SurfaceHinted { spec, hints } => {
-            hints.iter().any(|hint| {
-                matches!(
-                    hint,
-                    crate::target::ChooseSpecSurfaceHint::SourceReference(
-                        crate::target::SourceReferenceSurface::ThisPermanentType(text)
-                    ) if text.eq_ignore_ascii_case("that card")
-                )
-            }) || choose_spec_preserves_that_card_surface(spec)
-        }
-        ChooseSpec::Target(inner)
-        | ChooseSpec::WithCount(inner, _)
-        | ChooseSpec::WithCountValue(inner, _, _) => choose_spec_preserves_that_card_surface(inner),
-        _ => false,
-    }
-}
-
-fn effect_preserves_that_card_surface(effect: &Effect) -> bool {
-    let effect = structural_unwrap_render_wrappers(effect);
-    effect
-        .downcast_ref::<crate::effects::ApplyContinuousEffect>()
-        .is_some_and(|apply| {
-            apply.runtime_modifications.iter().any(|modification| {
-                matches!(
-                    modification,
-                    crate::effects::continuous::RuntimeModification::CopyOf { source, .. } | crate::effects::continuous::RuntimeModification::CopyOfWithAbilities { source, .. }
-                        if choose_spec_preserves_that_card_surface(source)
-                )
-            })
-        })
-}
-
 fn normalize_observed_action(effect: &Effect, text: &str) -> Option<String> {
     let text = text.trim().trim_end_matches('.');
-    if text.is_empty() || text.contains(". ") || text.starts_with("If effect #") {
+    if text.is_empty() || text.contains(". ") {
         return None;
     }
     let mut text = lowercase_first(text);
@@ -314,9 +280,6 @@ fn normalize_observed_action(effect: &Effect, text: &str) -> Option<String> {
 /// its antecedent ("put it onto the battlefield"); a copy that names "that
 /// card" keeps its own reference.
 fn describe_observed_action_effect(effect: &Effect) -> String {
-    if effect_preserves_that_card_surface(effect) {
-        return describe_effect(effect);
-    }
     with_observed_card_pronoun(|| describe_effect(effect))
 }
 
@@ -445,36 +408,6 @@ fn describe_observed_life_stat_move_sequence(
     ))
 }
 
-fn describe_observed_move_with_actor(
-    effect: &Effect,
-    observed_tag: &TagKey,
-    observing_player: &PlayerFilter,
-) -> Option<String> {
-    if *observing_player == PlayerFilter::You {
-        return None;
-    }
-    let move_to_zone = structural_unwrap_render_wrappers(effect)
-        .downcast_ref::<crate::effects::MoveToZoneEffect>().filter(crate::effect_text_shared::is_plain_move)?;
-    if !choose_spec_references_tagged_object(&move_to_zone.target, observed_tag)
-        || !move_to_zone
-            .destination_player_surface
-            .as_ref()
-            .is_some_and(|player| player_filters_refer_to_same_player(player, observing_player))
-    {
-        return None;
-    }
-    let action = normalize_observed_action(effect, &describe_observed_action_effect(effect))?;
-    if *observing_player == PlayerFilter::IteratedPlayer {
-    }
-    let rest = action.strip_prefix("put ")?;
-    let actor = if *observing_player == PlayerFilter::IteratedPlayer {
-        "the player".to_string()
-    } else {
-        describe_player_filter(observing_player)
-    };
-    Some(format!("{actor} puts {rest}"))
-}
-
 fn describe_observed_branch(
     effects: &[Effect],
     observed_tag: &TagKey,
@@ -490,8 +423,7 @@ fn describe_observed_branch(
         effects
             .iter()
             .map(|effect| {
-                describe_observed_move_with_actor(effect, observed_tag, observing_player)
-                    .or_else(|| describe_branch_member(effect))
+                describe_branch_member(effect)
             })
             .collect::<Option<Vec<_>>>()
     };

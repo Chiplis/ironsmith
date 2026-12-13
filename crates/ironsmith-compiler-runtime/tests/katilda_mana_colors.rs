@@ -7,7 +7,7 @@ use ironsmith::continuous::{EffectTarget, Modification};
 use ironsmith::decision::{DecisionMaker, LegalAction, SelectFirstDecisionMaker, compute_legal_actions};
 use ironsmith::decisions::context::{ColorsContext, SelectOptionsContext};
 use ironsmith::effect::Until;
-use ironsmith::effects::{AddOneManaOfAnyColorAmongEffect, ApplyContinuousEffect, EffectContext, EffectExecutor};
+use ironsmith::effects::{AddOneManaOfAnyColorAmongEffect, ApplyContinuousEffect, EffectContext, EffectExecutor, ManaProductionCapability};
 use ironsmith::game_loop::{PriorityLoopState, PriorityResponse, apply_decision_context_with_dm,
     apply_priority_response_with_dm, resolve_stack_entry_with};
 use ironsmith::mana::ManaSymbol;
@@ -195,7 +195,7 @@ fn katilda_paid_counter_activation_pays_six_and_taps_then_uses_the_stack() {
         assert_eq!(game.player(A).unwrap().mana_pool.total(), 0);
         assert_eq!(game.stack.len(), 1);
         assert_eq!(game.counter_count(human, CounterType::PlusOnePlusOne), 0);
-        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         for own in [katilda, human, elf] { assert_eq!(game.counter_count(own, CounterType::PlusOnePlusOne), 1); }
         assert_eq!(game.counter_count(enemy, CounterType::PlusOnePlusOne), 0);
     }

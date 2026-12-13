@@ -237,6 +237,7 @@ fn p13_settle<D: DecisionMaker>(game: &mut GameState, queue: &mut TriggerQueue, 
         );
         for _ in 0..32 {
             match &result {
+                Ok(GameProgress::Suspended(prompt)) => panic!("unexpected suspension: {prompt:?}"),
                 Ok(GameProgress::NeedsDecisionCtx(DecisionContext::Priority(_)))
                 | Ok(GameProgress::Continue)
                 | Ok(GameProgress::StackResolved)

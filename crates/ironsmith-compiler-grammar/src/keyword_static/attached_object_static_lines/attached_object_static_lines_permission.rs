@@ -31,8 +31,7 @@ pub fn parse_enchanted_has_activated_ability_line(
 
     Ok(Some(StaticAbilityAst::AttachedObjectAbilityGrant {
         ability: parsed,
-        display: format!(
-            "{} has {}",
+        display: crate::model::ast::AttachedGrantDisplay::has(
             shape.subject.display(),
             display_text_for_tokens(&ability_tokens, true)
         ),

@@ -136,7 +136,7 @@ fn first_draw_of_the_turn_can_be_cast_for_its_miracle_cost() {
         1,
         "miracle triggers on the first draw"
     );
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     assert_eq!(dm.miracle_prompts, 1);
     assert_eq!(
         zone_of(&game, fanatic_stable),
@@ -149,7 +149,7 @@ fn first_draw_of_the_turn_can_be_cast_for_its_miracle_cost() {
         "paid {{1}}{{B}}, not its mana cost"
     );
 
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     assert_eq!(zone_of(&game, fanatic_stable), Zone::Battlefield);
     let pending = game.take_pending_trigger_events();
     assert_eq!(
@@ -157,7 +157,7 @@ fn first_draw_of_the_turn_can_be_cast_for_its_miracle_cost() {
         1,
         "the enters trigger"
     );
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     let bear = game.find_object_by_stable_id(old_bear_stable).unwrap();
     assert_eq!(game.object(bear).unwrap().zone, Zone::Battlefield);
     assert_eq!(
@@ -185,7 +185,7 @@ fn declining_the_miracle_keeps_the_card_in_hand() {
     };
     let events = ironsmith::turn::execute_draw_step_with(&mut game, &mut dm).unwrap();
     assert_eq!(queue_and_stack(&mut game, events, &mut dm), 1);
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     assert_eq!(zone_of(&game, fanatic_stable), Zone::Hand);
     assert!(game.stack.is_empty());
     assert_eq!(game.player(alice).unwrap().mana_pool.total(), 2);

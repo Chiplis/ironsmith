@@ -7,47 +7,11 @@ use crate::effects::{ExecutionContext, ExecutionError};
 use crate::game_state::GameState;
 pub type ChooseModeEffect = ironsmith_core::ChooseModeEffect<crate::effect::Effect>;
 
-impl EffectExecutor for ChooseModeEffect {
-    fn supports_prepared_action_program(&self) -> bool {
-        !self.has_resolution_mana_costs() && self.common_prefix_effects
-            .iter()
-            .chain(self.modes.iter().flat_map(|mode| mode.effects.iter()))
-            .all(super::action_program::action_program_child_is_prepared)
-    }
+crate::effect_defaults!(ChooseModeEffect => ChooseModeEffect;
+    ManaProductionCapability, EffectForecast
+);
 
-    fn select_prepared_action_program(
-        &self,
-        game: &mut GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<Option<Box<dyn crate::effects::ActionProgramCursor>>, ExecutionError> {
-        if self.has_resolution_mana_costs() { return Ok(None); }
-        Ok(
-            super::choose_mode_runtime::select_mode_program(self, game, ctx, crate::effects::EffectExecutionPurpose::Action)?.map(|program| {
-                super::choose_mode_runtime::selected_mode_cursor(self, program, ctx)
-            }),
-        )
-    }
-
-    fn supports_simultaneous_player_action(&self) -> bool {
-        !self.has_resolution_mana_costs()
-    }
-
-    fn prepare_simultaneous_player_action(
-        &self,
-        _game: &GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<Box<dyn crate::effects::SimultaneousEffectProposal>, ExecutionError> {
-        Ok(super::prepared_branch::prepare_selected_ordered_program(
-            crate::effect::Effect::new(self.clone()),
-            ctx,
-            super::prepared_branch::SelectedProgramTransaction::Compound,
-        ))
-    }
-
-    fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
-        Some(self)
-    }
-
+impl crate::effects::EffectStructure for ChooseModeEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&crate::effect::Effect)) {
         for effect in &self.common_prefix_effects {
             visitor(effect);
@@ -58,28 +22,9 @@ impl EffectExecutor for ChooseModeEffect {
             }
         }
     }
+}
 
-    fn execute(
-        &self,
-        game: &mut GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<EffectOutcome, ExecutionError> {
-        super::choose_mode_runtime::run_choose_mode(self, game, ctx)
-    }
-
-    fn execute_with_outputs(
-        &self,
-        game: &mut GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<crate::effects::CompletedEffectOutputs, ExecutionError> {
-        super::choose_mode_runtime::run_choose_mode_with_outputs(
-            self,
-            game,
-            ctx,
-            crate::effects::EffectExecutionPurpose::Action,
-        )
-    }
-
+impl crate::effects::TargetingCapability for ChooseModeEffect {
     fn get_modal_spec(&self) -> Option<ModalSpec> {
         if self.chooser.is_some() || self.announced_modes.is_some() {
             return None;
@@ -120,6 +65,73 @@ impl EffectExecutor for ChooseModeEffect {
             conditional_mode_range: self.conditional_mode_range.as_ref(),
             allowed_mode_counts: &self.allowed_mode_counts,
         })
+    }
+}
+
+impl crate::effects::CostCapability for ChooseModeEffect {
+    fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
+        Some(self)
+    }
+}
+
+impl crate::effects::PreparedActionCapability for ChooseModeEffect {
+    fn supports_prepared_action_program(&self) -> bool {
+        !self.has_resolution_mana_costs() && self.common_prefix_effects
+            .iter()
+            .chain(self.modes.iter().flat_map(|mode| mode.effects.iter()))
+            .all(super::action_program::action_program_child_is_prepared)
+    }
+
+    fn select_prepared_action_program(
+        &self,
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<Option<Box<dyn crate::effects::ActionProgramCursor>>, ExecutionError> {
+        if self.has_resolution_mana_costs() { return Ok(None); }
+        Ok(
+            super::choose_mode_runtime::select_mode_program(self, game, ctx, crate::effects::EffectExecutionPurpose::Action)?.map(|program| {
+                super::choose_mode_runtime::selected_mode_cursor(self, program, ctx)
+            }),
+        )
+    }
+
+    fn supports_simultaneous_player_action(&self) -> bool {
+        !self.has_resolution_mana_costs()
+    }
+
+    fn prepare_simultaneous_player_action(
+        &self,
+        _game: &GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<Box<dyn crate::effects::SimultaneousEffectProposal>, ExecutionError> {
+        Ok(super::prepared_branch::prepare_selected_ordered_program(
+            crate::effect::Effect::new(self.clone()),
+            ctx,
+            super::prepared_branch::SelectedProgramTransaction::Compound,
+        ))
+    }
+}
+
+impl EffectExecutor for ChooseModeEffect {
+    fn execute(
+        &self,
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<EffectOutcome, ExecutionError> {
+        super::choose_mode_runtime::run_choose_mode(self, game, ctx)
+    }
+
+    fn execute_with_outputs(
+        &self,
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<crate::effects::CompletedEffectOutputs, ExecutionError> {
+        super::choose_mode_runtime::run_choose_mode_with_outputs(
+            self,
+            game,
+            ctx,
+            crate::effects::EffectExecutionPurpose::Action,
+        )
     }
 }
 

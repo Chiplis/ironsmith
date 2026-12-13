@@ -1595,7 +1595,7 @@ mod tests {
                     pause: true, pending: false, replacement_choices: 0,
                 }, invalid,
             };
-            crate::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            crate::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_pending();
             assert!(dm.inner.pending);
             assert_eq!(game.stack.len(), 1, "pending stack resolution retains its root");
             assert_eq!(game.object(card).unwrap().zone, Zone::Library);
@@ -1614,7 +1614,7 @@ mod tests {
                 assert!(game.exile.is_empty());
                 assert!(game.take_pending_trigger_events().is_empty());
             } else {
-                result.unwrap();
+                result.unwrap().expect_complete();
                 assert!(game.stack.is_empty());
                 let arrival = game.find_object_by_stable_id(stable).unwrap();
                 assert_eq!(game.object(arrival).unwrap().zone, Zone::Exile);

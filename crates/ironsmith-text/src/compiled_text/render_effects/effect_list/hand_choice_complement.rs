@@ -52,7 +52,6 @@ pub(in crate::compiled_text::render_effects) fn describe_hand_choice_discard_com
     }
 
     let selection = describe_choose_selection(choose);
-    let selection = selection.trim_end_matches(" in your hand");
     let choice = format!("choose {selection} in your hand and discard the rest");
     match draw {
         Some(draw_effect) => {

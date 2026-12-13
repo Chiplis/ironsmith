@@ -119,7 +119,7 @@ fn ability(g: &mut GameState, def: &CardDefinition) -> StackEntry {
 }
 fn resolution(g: &mut GameState, entry: StackEntry, dm: &mut SearchChoices) {
     g.push_to_stack(entry);
-    ironsmith::game_loop::resolve_stack_entry_with(g, dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(g, dm).unwrap().expect_complete();
 }
 
 #[test]
@@ -935,7 +935,7 @@ fn a_single_searcher_can_inspect_every_library_before_choosing_for_jaces_ultimat
                     cast_offers: Vec::new(),
                 };
                 g.push_to_stack(StackEntry::ability(source, A, program.clone()));
-                ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_complete();
                 assert_eq!(
                     dm.finds,
                     vec![(A, 3, 0); 3],
@@ -1054,7 +1054,7 @@ fn casting_multiple_spells_during_resolution_puts_them_on_the_stack_in_the_caste
             g.turn.active_player = PlayerId(active);
             g.push_to_stack(entry.clone());
             let mut dm = CastOrder::default();
-            ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_complete();
             assert_eq!(dm.prompts, 1, "{slug}, active seat {active}");
             assert_eq!(dm.expected.len(), count, "{slug}");
             let actual: Vec<_> = g

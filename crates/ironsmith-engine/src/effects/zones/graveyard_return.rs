@@ -134,6 +134,7 @@ pub(super) struct GraveyardEntry {
 
 #[cfg(test)]
 mod tests {
+    use crate::effects::TargetingCapability as _;
     use super::*;
     use crate::card::{CardBuilder, PowerToughness};
     use crate::decision::DecisionMaker;

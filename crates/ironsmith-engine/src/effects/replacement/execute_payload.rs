@@ -377,6 +377,7 @@ pub(crate) fn with_replacement_child<R>(
     // the event history, not the interrupted instruction's local outcomes.
     let mut child = ExecutionContext::new(source, controller, &mut *parent.decision_maker);
     child.source_snapshot = source_snapshot;
+    child.linked_exile_owner = context.linked_exile_owner.clone();
     child.replacement = inherited_replacements;
     child.iteration.iterated_player = Some(affected_player);
     child.targets =

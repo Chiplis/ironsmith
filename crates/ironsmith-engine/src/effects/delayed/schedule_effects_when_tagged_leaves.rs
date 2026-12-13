@@ -20,17 +20,25 @@ pub use ironsmith_core::TaggedLeavesAbilitySource;
 pub type ScheduleEffectsWhenTaggedLeavesEffect =
     ironsmith_core::ScheduleEffectsWhenTaggedLeavesEffect<Effect>;
 
-impl EffectExecutor for ScheduleEffectsWhenTaggedLeavesEffect {
-    fn forecast_children(&self) -> crate::effects::ForecastChildren {
-        crate::effects::ForecastChildren::Deferred
-    }
+crate::effect_defaults!(ScheduleEffectsWhenTaggedLeavesEffect => ScheduleEffectsWhenTaggedLeavesEffect;
+    TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability
+);
 
+impl crate::effects::EffectStructure for ScheduleEffectsWhenTaggedLeavesEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
         for effect in &self.effects {
             visitor(effect);
         }
     }
+}
 
+impl crate::effects::EffectForecast for ScheduleEffectsWhenTaggedLeavesEffect {
+    fn forecast_children(&self) -> crate::effects::ForecastChildren {
+        crate::effects::ForecastChildren::Deferred
+    }
+}
+
+impl EffectExecutor for ScheduleEffectsWhenTaggedLeavesEffect {
     fn execute(
         &self,
         game: &mut GameState,

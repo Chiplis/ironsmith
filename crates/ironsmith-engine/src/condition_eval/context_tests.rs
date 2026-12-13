@@ -276,14 +276,14 @@ fn shared_source_predicates_are_available_even_at_cast_time() {
             expected
         );
     }
-    game.is_night = true;
+    game.set_daytime(false);
     assert!(evaluate_condition_cast_time(
         &game,
         &Condition::ItIsNight,
         alice,
         source
     ));
-    game.is_night = false;
+    game.set_daytime(true);
     assert!(!evaluate_condition_cast_time(
         &game,
         &Condition::ItIsNight,

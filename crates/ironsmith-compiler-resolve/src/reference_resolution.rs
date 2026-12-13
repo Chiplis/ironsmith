@@ -13821,7 +13821,7 @@ mod source_hand_antecedent_kind_tests {
   }
   frame.auto_tag_object_targets=true;
   let exile=EffectAst::subject_verb(SubjectVerbRoleAst::AffectedPlayer,PlayerAst::You,
-   SubjectVerbActionAst::ZoneMoves(ZoneMoveActionAst::Exile{target:TargetAst::Tagged(crate::tag::TagRef::of("chosen_source"),None),face_down:false,source_controller_may_look:false,source_top_only:false,source_bottom_only:false,target_plural_surface:false}));
+   SubjectVerbActionAst::ZoneMoves(ZoneMoveActionAst::Exile{target:TargetAst::Tagged(crate::tag::TagRef::of("chosen_source"),None),face_down:false,shuffle_face_down_pile:false,source_controller_may_look:false,source_top_only:false,source_bottom_only:false,target_plural_surface:false}));
   advance_reference_frame_for_effect(&exile,&mut ids,&mut frame).unwrap();
   let scope=ReferenceEnv::from_frame(&frame);
   assert_eq!(scope.known_last_object_tag(),Some(&crate::tag::TagKey::from("chosen_source")));
@@ -13853,7 +13853,7 @@ mod persistent_choice_recipient_tests {
         });
         let source=TargetAst::Object(ObjectFilter::from(ironsmith_core::filter_model::ObjectFilterFields {source:true,zone:Some(crate::zone::Zone::Hand),owner:Some(PlayerFilter::You),..Default::default()}),None,None);
         let exile=EffectAst::subject_verb(SubjectVerbRoleAst::AffectedPlayer,PlayerAst::You,
-            SubjectVerbActionAst::ZoneMoves(ZoneMoveActionAst::Exile{target:source,face_down:false,source_controller_may_look:false,source_top_only:false,source_bottom_only:false,target_plural_surface:false}));
+            SubjectVerbActionAst::ZoneMoves(ZoneMoveActionAst::Exile{target:source,face_down:false,shuffle_face_down_pile:false,source_controller_may_look:false,source_top_only:false,source_bottom_only:false,target_plural_surface:false}));
         let mut filter=ObjectFilter::tagged(crate::tag::CompilerReferenceTag::It.key());
         filter.set_explicit_card_type_noun(Some(crate::types::CardType::Creature));
         let grant=EffectAst::subject_verb(SubjectVerbRoleAst::AffectedPlayer,PlayerAst::You,

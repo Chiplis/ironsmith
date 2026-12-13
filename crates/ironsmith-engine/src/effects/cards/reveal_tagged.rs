@@ -48,14 +48,21 @@ impl crate::effects::SimultaneousEffectProposal for RevealTaggedProposal {
     }
 }
 
-impl EffectExecutor for RevealTaggedEffect {
+crate::effect_defaults!(RevealTaggedEffect => RevealTaggedEffect;
+    EffectStructure, TargetingCapability, ManaProductionCapability
+);
+
+impl crate::effects::CostCapability for RevealTaggedEffect {
     fn cost_choice_bindings(&self) -> crate::effects::CostChoiceBindings {
         crate::effects::CostChoiceBindings::requiring(self.tag.clone())
     }
 
-    fn result_action(&self) -> Option<crate::effect::PriorEffectAction> {
-        Some(crate::effect::PriorEffectAction::Revealed)
+    fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
+        Some(self)
     }
+}
+
+impl crate::effects::PreparedActionCapability for RevealTaggedEffect {
     fn supports_simultaneous_player_action(&self) -> bool {
         true
     }
@@ -70,11 +77,15 @@ impl EffectExecutor for RevealTaggedEffect {
             selected: ctx.get_tagged_all(&self.tag).cloned().unwrap_or_default(),
         }))
     }
+}
 
-    fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
-        Some(self)
+impl crate::effects::EffectForecast for RevealTaggedEffect {
+    fn result_action(&self) -> Option<crate::effect::PriorEffectAction> {
+        Some(crate::effect::PriorEffectAction::Revealed)
     }
+}
 
+impl EffectExecutor for RevealTaggedEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -252,6 +263,7 @@ mod selected_hidden_opening_tests {
 
 #[cfg(test)]
 mod multi_reveal_receipts {
+    use crate::effects::PreparedActionCapability as _;
     use super::*;
     #[test]
     fn revealed_cards_have_distinct_occurrences_and_disclosure_is_not_read_only_preparation() {
@@ -274,6 +286,7 @@ mod multi_reveal_receipts {
 
 #[cfg(test)]
 mod simultaneous_selected_reveal_tests {
+    use crate::effects::PreparedActionCapability as _;
     use super::*;
     #[derive(Default)]
     struct Observe { revealed: Vec<ObjectId> }

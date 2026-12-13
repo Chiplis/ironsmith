@@ -185,6 +185,36 @@ fn payment_is_atomic_moves_directly_to_hand_and_is_once_per_game() {
 }
 
 #[test]
+fn another_player_cannot_take_the_companion_action_during_a_controlled_turn() {
+    let (mut game, alice, bob, companion) = setup_even_companion_game();
+    game.player_mut(alice)
+        .unwrap()
+        .mana_pool
+        .add(ManaSymbol::Red, 3);
+    let action = SpecialAction::Companion { card_id: companion };
+    let control = game.add_scoped_player_control(bob, alice, None);
+    assert!(
+        !compute_legal_actions(&game, alice)
+            .unwrap()
+            .contains(&LegalAction::SpecialAction(action.clone()))
+    );
+    assert!(
+        perform(
+            action.clone(),
+            &mut game,
+            alice,
+            &mut SelectFirstDecisionMaker
+        )
+        .is_err()
+    );
+    assert_eq!(game.object(companion).unwrap().zone, Zone::OutsideGame);
+    assert_eq!(game.player(alice).unwrap().mana_pool.total(), 3);
+    game.remove_scoped_player_control(control);
+    perform(action, &mut game, alice, &mut SelectFirstDecisionMaker).unwrap();
+    assert_eq!(game.player(alice).unwrap().hand.len(), 1);
+}
+
+#[test]
 fn commander_is_part_of_the_starting_deck_for_companion_validation() {
     let mut game = GameState::new(vec!["Alice".into(), "Bob".into()], 40);
     let alice = PlayerId::from_index(0);

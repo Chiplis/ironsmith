@@ -17,6 +17,10 @@ impl ChooseNumberAtRandomEffect {
     }
 }
 
+crate::effect_defaults!(ChooseNumberAtRandomEffect => ChooseNumberAtRandomEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for ChooseNumberAtRandomEffect {
     fn execute(
         &self,

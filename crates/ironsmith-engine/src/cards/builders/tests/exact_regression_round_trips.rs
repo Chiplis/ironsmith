@@ -738,7 +738,7 @@ fn soul_swindler_keeps_the_typed_attraction_visit_condition() {
 
     let mut priority_dm = crate::decision::AutoPassDecisionMaker;
     crate::game_loop::run_priority_loop_with(&mut game, &mut trigger_queue, &mut priority_dm)
-        .expect("Information Booth's Visit ability should resolve through normal priority");
+        .expect("Information Booth's Visit ability should resolve through normal priority").expect_complete();
     assert_eq!(
         game.player(alice).expect("Alice").hand.len(),
         hand_before + 1,
@@ -864,7 +864,7 @@ fn storybook_ride_counts_actual_visits_not_controlled_attractions() {
 
     let mut priority_dm = crate::decision::AutoPassDecisionMaker;
     crate::game_loop::run_priority_loop_with(&mut game, &mut trigger_queue, &mut priority_dm)
-        .expect("Storybook Ride's Visit ability should resolve");
+        .expect("Storybook Ride's Visit ability should resolve").expect_complete();
     assert_eq!(
         game.player(alice).expect("Alice").library.len(),
         3,

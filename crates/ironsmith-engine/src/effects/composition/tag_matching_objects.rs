@@ -1,5 +1,6 @@
 //! Tag all objects matching a filter across one or more zones.
 
+use crate::effects::CostCapability as _;
 use crate::effect::EffectOutcome;
 use crate::effects::EffectExecutor;
 use crate::effects::helpers::resolve_objects_from_spec;
@@ -27,20 +28,11 @@ fn effect_zones(effect: &TagMatchingObjectsEffect) -> Vec<Zone> {
     zones
 }
 
-impl EffectExecutor for TagMatchingObjectsEffect {
-    fn cost_choice_bindings(&self) -> crate::effects::CostChoiceBindings {
-        let required = if self.source_tags.is_empty() {
-            crate::effects::CostChoiceBindings::from_spec(&ChooseSpec::All(self.filter.clone())).required
-        } else {
-            self.source_tags.clone()
-        };
-        crate::effects::CostChoiceBindings { required, published: vec![self.tag.clone()] }
-    }
-    fn is_object_selection_prelude(&self) -> bool { true }
-    fn visit_prepared_selection_bindings(&self, visitor: &mut dyn FnMut(crate::effects::PreparedSelectionBinding)) {
-        visitor(crate::effects::PreparedSelectionBinding::ObjectTag(self.tag.clone()));
-    }
-    fn as_cost_executable(&self) -> Option<&dyn crate::effects::CostExecutableEffect> { Some(self) }
+crate::effect_defaults!(TagMatchingObjectsEffect => TagMatchingObjectsEffect;
+    EffectStructure, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for TagMatchingObjectsEffect {
     fn decision_related_object_specs(&self) -> Vec<ChooseSpec> {
         if !self.source_tags.is_empty() {
             return Vec::new();
@@ -54,7 +46,28 @@ impl EffectExecutor for TagMatchingObjectsEffect {
             })
             .collect()
     }
+}
 
+impl crate::effects::CostCapability for TagMatchingObjectsEffect {
+    fn cost_choice_bindings(&self) -> crate::effects::CostChoiceBindings {
+        let required = if self.source_tags.is_empty() {
+            crate::effects::CostChoiceBindings::from_spec(&ChooseSpec::All(self.filter.clone())).required
+        } else {
+            self.source_tags.clone()
+        };
+        crate::effects::CostChoiceBindings { required, published: vec![self.tag.clone()] }
+    }
+    fn as_cost_executable(&self) -> Option<&dyn crate::effects::CostExecutableEffect> { Some(self) }
+}
+
+impl crate::effects::PreparedActionCapability for TagMatchingObjectsEffect {
+    fn is_object_selection_prelude(&self) -> bool { true }
+    fn visit_prepared_selection_bindings(&self, visitor: &mut dyn FnMut(crate::effects::PreparedSelectionBinding)) {
+        visitor(crate::effects::PreparedSelectionBinding::ObjectTag(self.tag.clone()));
+    }
+}
+
+impl EffectExecutor for TagMatchingObjectsEffect {
     fn execute(
         &self,
         game: &mut GameState,

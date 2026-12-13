@@ -25,11 +25,17 @@ fn program(effect: &GrantTaggedSpellLifeCostByManaValueEffect) -> GrantPlayTagge
     .with_alternative_cost(crate::cost::TotalCost::from_costs(vec![payment]))
 }
 
-impl EffectExecutor for GrantTaggedSpellLifeCostByManaValueEffect {
+crate::effect_defaults!(GrantTaggedSpellLifeCostByManaValueEffect => GrantTaggedSpellLifeCostByManaValueEffect;
+    TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for GrantTaggedSpellLifeCostByManaValueEffect {
     fn canonical_program(&self) -> Option<Effect> {
         Some(Effect::new(program(self)))
     }
+}
 
+impl EffectExecutor for GrantTaggedSpellLifeCostByManaValueEffect {
     fn execute(
         &self,
         game: &mut GameState,

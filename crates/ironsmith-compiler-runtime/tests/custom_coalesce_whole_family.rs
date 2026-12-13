@@ -112,7 +112,7 @@ fn additional_kindred_source_runs_its_land_search_before_entering_as_eldrazi_hor
         let land=game.create_object_from_definition(&basic_land(),A,Zone::Library);
         let land_stable=game.object(land).unwrap().stable_id;
         cast(&mut game,source);let stable=game.object(game.stack[0].object_id).unwrap().stable_id;
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();
         let land=game.find_object_by_stable_id(land_stable).unwrap();assert_eq!(game.object(land).unwrap().zone,Zone::Battlefield);assert!(game.is_tapped(land));
         let permanent=game.find_object_by_stable_id(stable).unwrap();
         assert_eq!(game.current_power(permanent),Some(4));assert_eq!(game.current_toughness(permanent),Some(5));
@@ -133,7 +133,7 @@ fn additional_search_partition_source_puts_one_found_land_tapped_and_the_other_i
             let land=game.create_object_from_definition(&basic_land(),A,Zone::Library);game.object(land).unwrap().stable_id
         }).collect();
         cast(&mut game,source);
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();
         let zones:Vec<_>=lands.iter().map(|stable|game.object(game.find_object_by_stable_id(*stable).unwrap()).unwrap().zone).collect();
         assert_eq!(zones.iter().filter(|zone|**zone==Zone::Hand).count(),1);
         assert_eq!(zones.iter().filter(|zone|**zone==Zone::Battlefield).count(),1);
@@ -173,7 +173,7 @@ fn additional_repeated_exile_source_collects_every_iteration_but_not_unrelated_e
         }).collect();
         cast(&mut game,source);let stable=game.object(game.stack[0].object_id).unwrap().stable_id;
         let mut dm=RepeatTwice {remaining:2,prompts:0};
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
         assert_eq!(dm.prompts,3);assert_eq!(dm.remaining,0);
         assert_eq!(game.player(A).unwrap().life,17,"loss belongs to all three process iterations");
         let zone_of=|stable|game.object(game.find_object_by_stable_id(stable).unwrap()).unwrap().zone;
@@ -210,7 +210,7 @@ fn additional_entry_cast_source_mills_every_player_and_keeps_optional_cast_actor
             let gift=game.create_object_from_definition(&gift,b,Zone::Graveyard);let gift_stable=game.object(gift).unwrap().stable_id;
             for owner in [A,b] {for _ in 0..4 {game.create_object_from_definition(&basic_land(),owner,Zone::Library);}}
             cast(&mut game,source);let stable=game.object(game.stack[0].object_id).unwrap().stable_id;
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();
             assert!(game.player(A).unwrap().library.is_empty());assert!(game.player(b).unwrap().library.is_empty());
             assert_eq!(game.player(A).unwrap().graveyard.len(),4);assert_eq!(game.player(b).unwrap().graveyard.len(),5);
             let mut queue=ironsmith::triggers::TriggerQueue::new();
@@ -220,14 +220,14 @@ fn additional_entry_cast_source_mills_every_player_and_keeps_optional_cast_actor
             let permanent=game.find_object_by_stable_id(stable).unwrap();
             ironsmith::effects::execute_effect(&mut game,&ironsmith::Effect::new(ironsmith::effects::MoveToZoneEffect::new(ironsmith::target::ChooseSpec::SpecificObject(permanent),Zone::Hand,false)),&mut ironsmith::effects::EffectContext::new_default(permanent,A)).unwrap();
             assert_eq!(game.object(game.find_object_by_stable_id(stable).unwrap()).unwrap().zone,Zone::Exile);
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut Accept(accept)).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut Accept(accept)).unwrap().expect_complete();
             let gift=game.find_object_by_stable_id(gift_stable).unwrap();
             if accept {
                 assert_eq!(game.stack.len(),1);assert!(!game.stack[0].is_ability);
                 assert_eq!(game.object(gift).unwrap().zone,Zone::Stack);assert_eq!(game.object(gift).unwrap().owner,b);
                 assert_eq!(game.current_controller(gift),Some(A));
                 assert_eq!(game.player(A).unwrap().mana_pool.total(),0,"the foreign spell is cast without its mana cost");
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();
                 assert_eq!(game.player(A).unwrap().life,25);assert_eq!(game.player(b).unwrap().life,20);
             } else {
                 assert!(game.stack.is_empty());assert_eq!(game.object(gift).unwrap().zone,Zone::Graveyard);
@@ -276,7 +276,7 @@ fn additional_instant_source_casts_on_opponents_turn_returns_each_owners_creatur
             progress=apply_decision_context_with_dm(&mut game,&mut queue,&mut state,&context,&mut dm).unwrap();
         }
         assert!(!state.has_pending_action());let stable=game.object(game.stack[0].object_id).unwrap().stable_id;
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
         for (owner,stable) in returned {
             let id=game.find_object_by_stable_id(stable).unwrap();assert_eq!(game.object(id).unwrap().zone,Zone::Hand);
             assert!(game.player(owner).unwrap().hand.contains(&id));

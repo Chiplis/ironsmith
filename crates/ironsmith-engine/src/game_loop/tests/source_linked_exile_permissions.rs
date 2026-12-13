@@ -207,7 +207,7 @@ fn scorched_ruins_sacrifices_exactly_two_controlled_untapped_lands_to_enter() {
 
     let mut dm = SacrificeLandsDecisionMaker { accept: true };
     crate::game_loop::resolve_stack_entry_with(&mut game, &mut dm)
-        .expect("Scorched Ruins should resolve");
+        .expect("Scorched Ruins should resolve").expect_complete();
 
     assert!(!game.battlefield.contains(&first));
     assert!(!game.battlefield.contains(&second));
@@ -239,7 +239,7 @@ fn scorched_ruins_redirects_without_partially_sacrificing_when_payment_fails_or_
 
         let mut dm = SacrificeLandsDecisionMaker { accept };
         crate::game_loop::resolve_stack_entry_with(&mut game, &mut dm)
-            .expect("Scorched Ruins should resolve to its redirect");
+            .expect("Scorched Ruins should resolve to its redirect").expect_complete();
 
         assert!(lands.iter().all(|land| game.battlefield.contains(land)));
         assert!(!game.battlefield.iter().any(|id| {

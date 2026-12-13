@@ -15,6 +15,10 @@ const P38_SWIRL_THE_MISTS: &str = "Mana cost: {2}{U}{U}\nType: Enchantment\nAs t
 /// An instruction outside the typed text-change domain, with no color word.
 #[derive(Debug, Clone)]
 struct P38WordlessNative;
+ironsmith::effect_defaults!(P38WordlessNative => Native;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl ironsmith::effects::EffectExecutor for P38WordlessNative {
     fn execute(&self, _: &mut ironsmith::GameState, _: &mut ironsmith::effects::EffectContext)
         -> Result<ironsmith::effect::EffectOutcome, ironsmith::effects::ExecutionError>

@@ -310,8 +310,8 @@ fn parse_attached_keyword_grant_and_loses_all_other_abilities_line(
             return Ok(None);
         }
         abilities.push(StaticAbilityAst::AttachedKeywordActionGrant {
-            display: format!(
-                "{subject} has {}",
+            display: crate::model::ast::AttachedGrantDisplay::has(
+                &subject,
                 action.display_text().to_ascii_lowercase()
             ),
             action,
@@ -360,7 +360,7 @@ pub fn parse_attached_conditional_loses_all_abilities_line(
         ability: Box::new(StaticAbilityAst::Static(
             StaticAbility::remove_all_abilities(ObjectFilter::source()),
         )),
-        display: format!("{subject} loses all abilities"),
+        display: format!("{subject} loses all abilities").into(),
         condition: Some(condition),
     }]))
 }
@@ -490,7 +490,10 @@ fn parse_attached_keyword_action_grants(
         if let KeywordAction::Annihilator(amount) = action {
             out.push(StaticAbilityAst::AttachedObjectAbilityGrant {
                 ability: parsed_ability_from_ability(annihilator_granted_ability(amount)),
-                display: format!("{subject} has annihilator {amount}"),
+                display: crate::model::ast::AttachedGrantDisplay::has(
+                    subject,
+                    format!("annihilator {amount}"),
+                ),
                 condition: condition.clone(),
             });
             continue;
@@ -498,7 +501,10 @@ fn parse_attached_keyword_action_grants(
         if let KeywordAction::CumulativeUpkeep { total_cost, text } = action {
             out.push(StaticAbilityAst::AttachedObjectAbilityGrant {
                 ability: parsed_ability_from_ability(cumulative_upkeep_granted_ability(total_cost)),
-                display: format!("{subject} has {}", text.to_ascii_lowercase()),
+                display: crate::model::ast::AttachedGrantDisplay::has(
+                    subject,
+                    text.to_ascii_lowercase(),
+                ),
                 condition: condition.clone(),
             });
             continue;
@@ -523,10 +529,11 @@ fn parse_attached_keyword_action_grants(
         }
     } else {
         for action in actions_to_grant {
-            let display = format!(
-                "{subject} has {}",
-                action.display_text().to_ascii_lowercase()
-            );
+            let display =
+                crate::model::ast::AttachedGrantDisplay::has(
+                    subject,
+                    action.display_text().to_ascii_lowercase(),
+                );
             out.push(StaticAbilityAst::AttachedKeywordActionGrant {
                 action,
                 display,
@@ -1027,9 +1034,9 @@ pub fn parse_attached_land_ability_reset_line(
         };
         abilities.push(StaticAbilityAst::AttachedObjectAbilityGrant {
             ability: parsed,
-            display: format!(
-                "enchanted land has {}",
-                display_text_for_tokens(ability_tokens, true)
+            display: crate::model::ast::AttachedGrantDisplay::has(
+                "enchanted land",
+                display_text_for_tokens(ability_tokens, true),
             ),
             condition: None,
         });
@@ -1219,9 +1226,9 @@ fn parse_attached_quoted_static_grant(
     let [ability]: [StaticAbilityAst; 1] = abilities.try_into().ok()?;
     Some(StaticAbilityAst::AttachedStaticAbilityGrant {
         ability: Box::new(ability),
-        display: format!(
-            "{subject} has \"{}\"",
-            display_text_for_tokens_in_mode(&tokens, true, true)
+        display: crate::model::ast::AttachedGrantDisplay::has_quoted(
+            subject,
+            display_text_for_tokens_in_mode(&tokens, true, true),
         ),
         condition: condition.clone(),
     })
@@ -1240,15 +1247,18 @@ fn parse_attached_quoted_ability_grant(
     if let Some(parsed) = parse_attached_granted_activated_line(&tokens)? {
         return Ok(Some(StaticAbilityAst::AttachedObjectAbilityGrant {
             ability: parsed,
-            display: format!("{subject} has {}", display_text_for_tokens(&tokens, true)),
+            display: crate::model::ast::AttachedGrantDisplay::has(
+                subject,
+                display_text_for_tokens(&tokens, true),
+            ),
             condition: condition.clone(),
         }));
     }
     if let Some(parsed) = parse_attached_granted_triggered_line(&tokens)? {
         return Ok(Some(StaticAbilityAst::AttachedObjectAbilityGrant {
             ability: parsed,
-            display: format!(
-                "{subject} has {}",
+            display: crate::model::ast::AttachedGrantDisplay::has(
+                subject,
                 display_text_for_tokens_in_mode(&tokens, false, true)
             ),
             condition: condition.clone(),
@@ -1323,7 +1333,10 @@ fn parse_attached_custom_keyword_grant_list(
                 };
                 grants.push(StaticAbilityAst::AttachedStaticAbilityGrant {
                     ability,
-                    display: format!("{subject} has {}", display_text_for_tokens(&item, true)),
+                    display: crate::model::ast::AttachedGrantDisplay::has(
+                        subject,
+                        display_text_for_tokens(&item, true),
+                    ),
                     condition: condition.clone(),
                 });
             }
@@ -1479,8 +1492,8 @@ pub fn parse_enchanted_creature_has_line(
         };
         grants.push(StaticAbilityAst::AttachedObjectAbilityGrant {
             ability: parsed,
-            display: format!(
-                "{subject} has {}",
+            display: crate::model::ast::AttachedGrantDisplay::has(
+                subject,
                 display_text_for_tokens(&activated_tokens, true)
             ),
             condition: condition.clone(),
@@ -1491,8 +1504,8 @@ pub fn parse_enchanted_creature_has_line(
     if let Some(parsed) = parse_attached_granted_activated_line(&ability_tokens)? {
         return Ok(Some(vec![StaticAbilityAst::AttachedObjectAbilityGrant {
             ability: parsed,
-            display: format!(
-                "{subject} has {}",
+            display: crate::model::ast::AttachedGrantDisplay::has(
+                subject,
                 display_text_for_tokens(&ability_tokens, true)
             ),
             condition,
@@ -1507,8 +1520,8 @@ pub fn parse_enchanted_creature_has_line(
     if let Some(parsed) = parse_attached_granted_triggered_line(&ability_tokens)? {
         return Ok(Some(vec![StaticAbilityAst::AttachedObjectAbilityGrant {
             ability: parsed,
-            display: format!(
-                "{subject} has {}",
+            display: crate::model::ast::AttachedGrantDisplay::has(
+                subject,
                 // A triggered grant has no activation colon, so its whole
                 // clause is effect text and its comma must not capitalize the
                 // following word as a cost action.
@@ -1536,16 +1549,21 @@ pub fn parse_enchanted_creature_has_line(
         if let KeywordAction::Annihilator(amount) = action {
             out.push(StaticAbilityAst::AttachedObjectAbilityGrant {
                 ability: parsed_ability_from_ability(annihilator_granted_ability(amount)),
-                display: format!("{subject} has annihilator {amount}"),
+                display: crate::model::ast::AttachedGrantDisplay::has(
+                    subject,
+                    format!("annihilator {amount}"),
+                ),
                 condition: condition.clone(),
             });
             continue;
         }
         if let KeywordAction::CumulativeUpkeep { total_cost, text } = action {
-            let ability_text = format!("{subject} has {}", text.to_ascii_lowercase());
             out.push(StaticAbilityAst::AttachedObjectAbilityGrant {
                 ability: parsed_ability_from_ability(cumulative_upkeep_granted_ability(total_cost)),
-                display: ability_text,
+                display: crate::model::ast::AttachedGrantDisplay::has(
+                    subject,
+                    text.to_ascii_lowercase(),
+                ),
                 condition: condition.clone(),
             });
             continue;
@@ -1554,10 +1572,11 @@ pub fn parse_enchanted_creature_has_line(
         if !action.lowers_to_static_ability() {
             continue;
         }
-        let ability_text = format!(
-            "{subject} has {}",
-            action.display_text().to_ascii_lowercase()
-        );
+        let ability_text =
+            crate::model::ast::AttachedGrantDisplay::has(
+                subject,
+                action.display_text().to_ascii_lowercase(),
+            );
         let preserves_controlled_attachments = protection_attachment_exception
             && matches!(action, KeywordAction::ProtectionFromChosenColor);
         if preserves_controlled_attachments {
@@ -1569,8 +1588,8 @@ pub fn parse_enchanted_creature_has_line(
             }
         }
         let ability_text = if preserves_controlled_attachments {
-            format!(
-                "{ability_text}. This effect doesn't remove Auras and Equipment you control that are already attached to it"
+            ability_text.followed_by(
+                ". This effect doesn't remove Auras and Equipment you control that are already attached to it",
             )
         } else {
             ability_text
@@ -2011,7 +2030,7 @@ pub fn parse_attached_cant_attack_or_block_line(
                 restrictions,
                 display.clone(),
             ))),
-            display,
+            display: display.into(),
             condition: None,
         }));
     }
@@ -2040,7 +2059,7 @@ pub fn parse_attached_cant_attack_or_block_line(
             let display = format!("{subject} can't be blocked");
             return Ok(Some(StaticAbilityAst::AttachedStaticAbilityGrant {
                 ability: Box::new(StaticAbilityAst::Static(StaticAbility::unblockable())),
-                display,
+                display: display.into(),
                 condition: None,
             }));
         }
@@ -2051,7 +2070,7 @@ pub fn parse_attached_cant_attack_or_block_line(
             restriction,
             display.clone(),
         ))),
-        display,
+        display: display.into(),
         condition: None,
     }))
 }
@@ -2072,7 +2091,7 @@ pub fn parse_attached_all_creatures_able_to_block_line(
             ),
             display.clone(),
         ))),
-        display,
+        display: display.into(),
         condition: None,
     }))
 }
@@ -2094,7 +2113,7 @@ pub fn parse_attached_tap_abilities_cant_be_activated_line(
             crate::effect::Restriction::activate_tap_abilities_of(ObjectFilter::source()),
             display.clone(),
         ))),
-        display,
+        display: display.into(),
         condition: None,
     }))
 }
@@ -2212,14 +2231,14 @@ pub fn parse_attached_gets_and_cant_block_line(
             attached_grammar::AttachedCombatRestrictionKind::CantBlock,
         ) => StaticAbilityAst::AttachedStaticAbilityGrant {
             ability: Box::new(StaticAbilityAst::Static(StaticAbility::cant_block())),
-            display: format!("{subject} can't block"),
+            display: format!("{subject} can't block").into(),
             condition: clause.condition.clone(),
         },
         attached_grammar::AttachedGetsTailKind::Restriction(
             attached_grammar::AttachedCombatRestrictionKind::CantAttack,
         ) => StaticAbilityAst::AttachedStaticAbilityGrant {
             ability: Box::new(StaticAbilityAst::Static(StaticAbility::cant_attack())),
-            display: format!("{subject} can't attack"),
+            display: format!("{subject} can't attack").into(),
             condition: clause.condition.clone(),
         },
         attached_grammar::AttachedGetsTailKind::Restriction(
@@ -2229,7 +2248,7 @@ pub fn parse_attached_gets_and_cant_block_line(
                 crate::effect::Restriction::attack_or_block(ObjectFilter::source()),
                 format!("{subject} can't attack or block"),
             ))),
-            display: format!("{subject} can't attack or block"),
+            display: format!("{subject} can't attack or block").into(),
             condition: clause.condition.clone(),
         },
         attached_grammar::AttachedGetsTailKind::Restriction(

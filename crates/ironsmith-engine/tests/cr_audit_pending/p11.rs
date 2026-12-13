@@ -383,7 +383,7 @@ fn flush_triggers(game: &mut GameState, queue: &mut TriggerQueue, dm: &mut Dm) {
 }
 
 fn resolve_top_with(game: &mut GameState, dm: &mut Dm) {
-    ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap().expect_complete();
     let mut queue = TriggerQueue::new();
     flush_triggers(game, &mut queue, dm);
 }
@@ -455,7 +455,7 @@ fn block_and_resolve(game: &mut GameState, blocks: Vec<(ObjectId, ObjectId)>, dm
 fn resolve_queue(game: &mut GameState, queue: &mut TriggerQueue, dm: &mut Dm) {
     ironsmith::game_loop::put_triggers_on_stack_with_dm(game, queue, dm).unwrap();
     while !game.stack.is_empty() {
-        ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap().expect_complete();
         flush_triggers(game, queue, dm);
     }
     game.refresh_continuous_state().unwrap();
@@ -2127,7 +2127,7 @@ fn cr_702_35a_b_c_madness_exiles_then_casts_for_madness_cost_or_goes_to_graveyar
         let source = vanilla(&mut game, "Discarder", 1, 1, ALICE);
         game.push_to_stack(StackEntry::ability(source, ALICE, vec![Effect::discard(1)]));
         let mut dm = if cast { Dm::new() } else { Dm::new().no() };
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(zone_of(&game, stable), Some(Zone::Exile), "CR 702.35a: discarded into exile instead of the graveyard");
         let mut queue = TriggerQueue::new();
         ironsmith::game_loop::drain_pending_trigger_events(&mut game, &mut queue);

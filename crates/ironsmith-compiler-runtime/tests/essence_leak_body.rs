@@ -73,7 +73,7 @@ fn cast(game: &mut GameState, definition: &CardDefinition, player: PlayerId, met
         progress = apply_decision_context_with_dm(game, &mut queue, &mut state, &ctx, dm).unwrap();
     }
     assert!(state.pending_cast.is_none() && state.pending_method_selection.is_none());
-    put_triggers_on_stack_with_dm(game, &mut queue, dm).unwrap(); resolve_stack_entry_with(game, dm).unwrap(); game.find_object_by_stable_id(stable).unwrap()
+    put_triggers_on_stack_with_dm(game, &mut queue, dm).unwrap(); resolve_stack_entry_with(game, dm).unwrap().expect_complete(); game.find_object_by_stable_id(stable).unwrap()
 }
 fn attach(game: &mut GameState, definition: &CardDefinition, recipient: ObjectId) -> ObjectId {
     cast(game, definition, A, CastingMethod::Normal, &mut Choices { target: Some(recipient), ..Default::default() })
@@ -110,7 +110,7 @@ fn host_pays_colored_hybrid_zero_and_off_stack_x_costs_on_its_own_upkeep() {
         let owner_mana = game.player(A).unwrap().mana_pool.total(); let mut dm = Choices::default();
         assert_eq!(upkeep(&mut game, A, &mut dm), 0); assert_eq!(upkeep(&mut game, B, &mut dm), 1);
         assert_eq!(game.stack[0].object_id, recipient); assert_ne!(recipient, aura);
-        let before = game.player(B).unwrap().mana_pool.total(); resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        let before = game.player(B).unwrap().mana_pool.total(); resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert!(game.battlefield.contains(&recipient)); assert_eq!(before - game.player(B).unwrap().mana_pool.total(), spent);
         assert_eq!(game.player(A).unwrap().mana_pool.total(), owner_mana);
         assert!(dm.offers.iter().any(|(p, s)| *p == B && *s == Some(recipient)));
@@ -126,7 +126,7 @@ fn decline_wrong_color_and_absent_mana_cost_sacrifice_without_payment() {
         let mut game = game(); let recipient = host(&mut game, cost); colors(&mut game, recipient, ColorSet::RED);
         attach(&mut game, &definition, recipient); fund(&mut game, B, &funding);
         let before = game.player(B).unwrap().mana_pool.total(); let mut dm = Choices { pay, ..Default::default() };
-        assert_eq!(upkeep(&mut game, B, &mut dm), 1); resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        assert_eq!(upkeep(&mut game, B, &mut dm), 1); resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert!(!game.battlefield.contains(&recipient)); assert_eq!(game.player(B).unwrap().mana_pool.total(), before);
     }}
 }
@@ -139,10 +139,10 @@ fn live_attachment_color_control_phasing_and_pending_source_are_distinct() {
         colors(&mut game, old, ColorSet::GREEN); game.phase_out(aura); assert_eq!(upkeep(&mut game, B, &mut dm), 0);
         game.phase_in(aura); assert_eq!(upkeep(&mut game, B, &mut dm), 1);
         assert!(game.attach_object_to_target(aura, ironsmith::object::AttachmentTarget::Object(next)));
-        fund(&mut game, B, &[(ManaSymbol::Red, 1)]); resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        fund(&mut game, B, &[(ManaSymbol::Red, 1)]); resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert!(game.battlefield.contains(&old)); assert_eq!(game.player(B).unwrap().mana_pool.total(), 0);
         game.set_current_controller(next, A).unwrap(); assert_eq!(upkeep(&mut game, B, &mut dm), 0);
-        assert_eq!(upkeep(&mut game, A, &mut dm), 1); dm.pay = false; resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        assert_eq!(upkeep(&mut game, A, &mut dm), 1); dm.pay = false; resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert!(!game.battlefield.contains(&next)); assert!(game.battlefield.contains(&old));
     }
 }
@@ -154,7 +154,7 @@ fn current_copy_and_exact_departure_or_phasing_lki_preserve_the_cost() {
         copy_cost(&mut game, recipient, donor);
         if departure == 1 { game.move_object_by_effect(recipient, Zone::Exile).unwrap(); }
         if departure == 2 { game.phase_out(recipient); }
-        fund(&mut game, B, &[(ManaSymbol::Green, 2)]); resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        fund(&mut game, B, &[(ManaSymbol::Green, 2)]); resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.player(B).unwrap().mana_pool.total(), 0, "case {departure}");
     }}
 }
@@ -164,7 +164,7 @@ fn current_face_down_cost_never_falls_back_to_printed_cost() {
         let mut game = game(); let recipient = host(&mut game, Some("{R}")); attach(&mut game, &definition, recipient);
         let mut dm = Choices::default(); assert_eq!(upkeep(&mut game, B, &mut dm), 1);
         assert!(game.set_face_down(recipient)); fund(&mut game, B, &[(ManaSymbol::Red, 1)]);
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap(); assert!(!game.battlefield.contains(&recipient)); assert_eq!(game.player(B).unwrap().mana_pool.total(), 1);
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete(); assert!(!game.battlefield.contains(&recipient)); assert_eq!(game.player(B).unwrap().mana_pool.total(), 1);
     }
 }
 #[test]
@@ -174,7 +174,7 @@ fn actual_prototype_cast_supplies_its_current_cost() {
         let index = prototype.alternative_casts.iter().position(|m| m.name().eq_ignore_ascii_case("prototype")).unwrap();
         let recipient = cast(&mut game, &prototype, B, CastingMethod::Alternative(index), &mut Choices::default());
         attach(&mut game, &definition, recipient); fund(&mut game, B, &[(ManaSymbol::Green, 2)]);
-        let mut dm = Choices::default(); assert_eq!(upkeep(&mut game, B, &mut dm), 1); resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        let mut dm = Choices::default(); assert_eq!(upkeep(&mut game, B, &mut dm), 1); resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert!(game.battlefield.contains(&recipient)); assert_eq!(game.player(B).unwrap().mana_pool.total(), 0);
     }
 }
@@ -190,7 +190,7 @@ fn typed_payment_failure_and_missing_or_mismatched_lki_never_become_decline() {
             // payment discovery: it is an ordinary, bounded successful payment
             // of exactly the {R} cost, never a decline.
             fund(&mut game, B, &[(ManaSymbol::Red, u32::MAX)]);
-            resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             assert_eq!(game.player(B).unwrap().mana_pool.amount_wide(ManaSymbol::Red), u64::from(u32::MAX) - 1);
             assert!(game.stack_is_empty()); assert!(game.battlefield.contains(&recipient));
             assert_eq!(dm.offers, vec![(B, Some(recipient))]);
@@ -233,7 +233,7 @@ fn copied_trigger_gets_the_fresh_exact_snapshot_when_changed_source_phases_out()
         execute_effect(&mut game, &Effect::copy_spell(ChooseSpec::SpecificObject(trigger)), &mut EffectContext::new(recipient, B, &mut dm)).unwrap();
         assert_eq!(game.stack.len(), 2); assert_ne!(game.stack[0].object_id, game.stack[1].object_id);
         copy_cost(&mut game, recipient, donor); game.phase_out(recipient); fund(&mut game, B, &[(ManaSymbol::Green, 4)]);
-        for expected in [2, 0] { resolve_stack_entry_with(&mut game, &mut dm).unwrap(); assert_eq!(game.player(B).unwrap().mana_pool.total(), expected); }
+        for expected in [2, 0] { resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete(); assert_eq!(game.player(B).unwrap().mana_pool.total(), expected); }
         assert!(game.is_phased_out(recipient));
     }
 }
@@ -263,7 +263,7 @@ fn phase_in_uses_live_cost_again_and_blink_never_substitutes_the_returned_card()
         // The live phased-in source and the departed blink incarnation both
         // require {G}{G}; the blinked return has its printed {R} cost instead.
         fund(&mut game, B, &[(ManaSymbol::Green, 2)]);
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.player(B).unwrap().mana_pool.total(), 0);
         assert!(game.battlefield.contains(&current));
     }}
@@ -281,7 +281,7 @@ fn departed_face_down_absence_is_authoritative_and_decline_cannot_sacrifice_a_re
         let returned = game.move_object_by_effect(exiled, Zone::Battlefield).unwrap();
         assert_ne!(returned, recipient);
         fund(&mut game, B, &[(ManaSymbol::Red, 1)]);
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert!(game.battlefield.contains(&returned), "the old exact self-sacrifice cannot follow a stable card identity");
         assert_eq!(game.player(B).unwrap().mana_pool.total(), 1,
             "a declined or absent old cost never pays the returned card's printed cost");

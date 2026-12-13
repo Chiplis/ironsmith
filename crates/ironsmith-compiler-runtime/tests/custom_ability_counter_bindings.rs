@@ -55,7 +55,7 @@ fn respawn_counter_returns_only_a_creature_that_really_attacked() {
   execute_effect(&mut game,&Effect::move_to_zone(ChooseSpec::Source,Zone::Graveyard,false),&mut EffectContext::new_default(source,A)).unwrap();
   let mut queue=TriggerQueue::new();ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();
   assert_eq!(queue.entries.len(),usize::from(attacked&&!removed));
-  ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();while !game.stack.is_empty(){ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();}
+  ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();while !game.stack.is_empty(){ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();}
   let current=game.find_object_by_stable_id(stable).unwrap();assert_eq!(game.object(current).unwrap().zone,if attacked&&!removed{Zone::Hand}else{Zone::Graveyard});
  }}}
 }
@@ -105,13 +105,13 @@ fn exact_upgrade_respawn_source_uses_supplied_program_and_real_counter_removal()
   let mut game=GameState::new(vec!["A".into(),"B".into()],20);let source=game.create_object_from_definition(&definition,A,Zone::Battlefield);let stable=game.object(source).unwrap().stable_id;
   game.remove_summoning_sickness(source);game.turn.active_player=A;game.turn.phase=ironsmith::game_state::Phase::Combat;game.turn.step=Some(ironsmith::game_state::Step::DeclareAttackers);game.mark_combat_phase_started();let mut combat=CombatState::default();let mut queue=TriggerQueue::new();
   ironsmith::game_loop::apply_attacker_declarations(&mut game,&mut combat,&mut queue,&[AttackerDeclaration{creature:source,target:AttackTarget::Player(B)}]).unwrap();
-  ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut LastLegalOption).unwrap();while !game.stack.is_empty(){ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut LastLegalOption).unwrap();}
+  ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut LastLegalOption).unwrap();while !game.stack.is_empty(){ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut LastLegalOption).unwrap().expect_complete();}
   let kind=CounterType::Named("respawn".into());assert_eq!(game.counter_count(source,kind),1);
   if remove {game.remove_counters(source,kind,1,None,None).unwrap();}
   execute_effect(&mut game,&Effect::move_to_zone(ChooseSpec::Source,Zone::Graveyard,false),&mut EffectContext::new_default(source,A)).unwrap();
   let mut queue=TriggerQueue::new();ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();
   assert_eq!(queue.entries.len(),usize::from(!remove));
-  ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();while !game.stack.is_empty(){ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();}
+  ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();while !game.stack.is_empty(){ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();}
   let current=game.find_object_by_stable_id(stable).unwrap();assert_eq!(game.object(current).unwrap().zone,if remove{Zone::Graveyard}else{Zone::Hand});
  }}
 }

@@ -5,6 +5,10 @@ use crate::game_state::GameState;
 pub type RegisterCounterPlacementReplacementEffect =
     ironsmith_core::RegisterCounterPlacementReplacementEffect;
 
+crate::effect_defaults!(RegisterCounterPlacementReplacementEffect => RegisterCounterPlacementReplacementEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for RegisterCounterPlacementReplacementEffect {
     fn execute(
         &self,

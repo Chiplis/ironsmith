@@ -2559,10 +2559,11 @@ fn parse_stack_object_targets_object_predicate(tokens: &[OwnedLexToken]) -> Opti
     {
         return None;
     }
-    // "if it targets one or more other permanents you control" (Orvar, the
-    // All-Form): an existential over the spell's targets.
+    // Both "targets a creature" and "targets one or more creatures" ask
+    // whether any target matches, including when the spell has other targets.
     let all_target_tokens = target.tokens();
     let target_tokens = match crate::lexer::token_word_refs(all_target_tokens).as_slice() {
+        ["a" | "an", ..] => &all_target_tokens[1..],
         ["one", "or", "more", ..] => {
             let view = crate::lexer::TokenWordView::new(all_target_tokens);
             let start = view.token_start_indices().get(3).copied()?;
@@ -2570,7 +2571,6 @@ fn parse_stack_object_targets_object_predicate(tokens: &[OwnedLexToken]) -> Opti
         }
         _ => all_target_tokens,
     };
-    // "one or more" read as the existential over the spell's targets.
     let quantifier = &all_target_tokens[..all_target_tokens.len() - target_tokens.len()];
     let target = crate::grammar::primitives::probe_shape(
         crate::grammar::shared_util::target_semantics::parse_target_phrase_inner(target_tokens),

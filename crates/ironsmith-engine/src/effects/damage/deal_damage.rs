@@ -1227,27 +1227,34 @@ impl DamageInstructionInputsExt for DealDamageEffect {
     }
 }
 
-impl EffectExecutor for DealDamageEffect {
+crate::effect_defaults!(DealDamageEffect => DealDamageEffect;
+    EffectStructure, CostCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for DealDamageEffect {
     fn supports_additional_target_role(&self,spec:&ChooseSpec)->bool {self.target==*spec}
-
-    fn supports_replacement_draw_continuation(&self) -> bool {
-        true
-    }
-
-    fn prepare_replacement_draw_continuation_with_outputs(
-        &self,
-        game: &mut GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<
-        crate::effects::SimultaneousEffectCommit<crate::effects::CompletedEffectOutputs>,
-        ExecutionError,
-    > {
-        crate::effects::replacement::prepare_native_draw_continuation_with_outputs(self, game, ctx)
-    }
 
     fn directly_mentions_player_filter(&self, needle: &crate::target::PlayerFilter) -> bool {
         self.target.mentions_player_filter(needle)
     }
+
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        // SourceController is deterministic at resolution time (no cast-time selection),
+        // but exposing it here keeps downstream wrappers/tests able to inspect
+        // what subject this damage effect is bound to.
+        if self.target.is_target() || matches!(self.target, ChooseSpec::SourceController) {
+            Some(&self.target)
+        } else {
+            None
+        }
+    }
+
+    fn target_description(&self) -> &'static str {
+        "target for damage"
+    }
+}
+
+impl crate::effects::PreparedActionCapability for DealDamageEffect {
     fn supports_damage_action_cohort(&self) -> bool {
         true
     }
@@ -1266,6 +1273,23 @@ impl EffectExecutor for DealDamageEffect {
     ) -> Result<Box<dyn crate::effects::SimultaneousEffectProposal>, ExecutionError> {
         Ok(prepare_damage_instruction(self.clone()))
     }
+}
+
+impl EffectExecutor for DealDamageEffect {
+    fn supports_replacement_draw_continuation(&self) -> bool {
+        true
+    }
+
+    fn prepare_replacement_draw_continuation_with_outputs(
+        &self,
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<
+        crate::effects::SimultaneousEffectCommit<crate::effects::CompletedEffectOutputs>,
+        ExecutionError,
+    > {
+        crate::effects::replacement::prepare_native_draw_continuation_with_outputs(self, game, ctx)
+    }
 
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
@@ -1275,21 +1299,6 @@ impl EffectExecutor for DealDamageEffect {
     ) -> Result<crate::effects::CompletedEffectOutputs, ExecutionError> {
         self.resolve_damage_inputs(game, ctx)?
             .execute_with_outputs(game, ctx)
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        // SourceController is deterministic at resolution time (no cast-time selection),
-        // but exposing it here keeps downstream wrappers/tests able to inspect
-        // what subject this damage effect is bound to.
-        if self.target.is_target() || matches!(self.target, ChooseSpec::SourceController) {
-            Some(&self.target)
-        } else {
-            None
-        }
-    }
-
-    fn target_description(&self) -> &'static str {
-        "target for damage"
     }
 }
 
@@ -3323,22 +3332,11 @@ impl DamageInstructionInputProvider for DealDamageToRecipientsEffect {
     }
 }
 
-impl EffectExecutor for DealDamageToRecipientsEffect {
-    fn supports_replacement_draw_continuation(&self) -> bool {
-        true
-    }
+crate::effect_defaults!(DealDamageToRecipientsEffect => DealDamageToRecipientsEffect;
+    EffectStructure, TargetingCapability, CostCapability, ManaProductionCapability, EffectForecast
+);
 
-    fn prepare_replacement_draw_continuation_with_outputs(
-        &self,
-        game: &mut GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<
-        crate::effects::SimultaneousEffectCommit<crate::effects::CompletedEffectOutputs>,
-        ExecutionError,
-    > {
-        crate::effects::replacement::prepare_native_draw_continuation_with_outputs(self, game, ctx)
-    }
-
+impl crate::effects::PreparedActionCapability for DealDamageToRecipientsEffect {
     fn supports_damage_action_cohort(&self) -> bool {
         true
     }
@@ -3354,6 +3352,23 @@ impl EffectExecutor for DealDamageToRecipientsEffect {
         _ctx: &mut ExecutionContext,
     ) -> Result<Box<dyn crate::effects::SimultaneousEffectProposal>, ExecutionError> {
         Ok(prepare_damage_instruction(self.clone()))
+    }
+}
+
+impl EffectExecutor for DealDamageToRecipientsEffect {
+    fn supports_replacement_draw_continuation(&self) -> bool {
+        true
+    }
+
+    fn prepare_replacement_draw_continuation_with_outputs(
+        &self,
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<
+        crate::effects::SimultaneousEffectCommit<crate::effects::CompletedEffectOutputs>,
+        ExecutionError,
+    > {
+        crate::effects::replacement::prepare_native_draw_continuation_with_outputs(self, game, ctx)
     }
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(

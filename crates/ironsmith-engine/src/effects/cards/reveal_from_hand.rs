@@ -137,14 +137,43 @@ fn required_reveal_count(
     Ok(resolve_value(game, &effect.count, ctx)?.max(0) as usize)
 }
 
-impl EffectExecutor for RevealFromHandEffect {
-    fn result_action(&self) -> Option<crate::effect::PriorEffectAction> {
-        Some(crate::effect::PriorEffectAction::Revealed)
-    }
+crate::effect_defaults!(RevealFromHandEffect => RevealFromHandEffect;
+    EffectStructure, TargetingCapability, PreparedActionCapability, ManaProductionCapability
+);
+
+impl crate::effects::CostCapability for RevealFromHandEffect {
     fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
         Some(self)
     }
 
+    fn cost_description(&self) -> Option<String> {
+        Some(self.cost_display())
+    }
+
+    fn references_cost_x(&self) -> bool {
+        self.count == Value::X
+    }
+
+    fn max_cost_x(
+        &self,
+        game: &GameState,
+        source: crate::ids::ObjectId,
+        controller: crate::ids::PlayerId,
+    ) -> Option<u32> {
+        if !self.references_cost_x() {
+            return None;
+        }
+        u32::try_from(valid_reveal_from_hand_cards(self, game, controller, source).len()).ok()
+    }
+}
+
+impl crate::effects::EffectForecast for RevealFromHandEffect {
+    fn result_action(&self) -> Option<crate::effect::PriorEffectAction> {
+        Some(crate::effect::PriorEffectAction::Revealed)
+    }
+}
+
+impl EffectExecutor for RevealFromHandEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -307,26 +336,6 @@ impl EffectExecutor for RevealFromHandEffect {
             None,
         )
     }
-
-    fn cost_description(&self) -> Option<String> {
-        Some(self.cost_display())
-    }
-
-    fn references_cost_x(&self) -> bool {
-        self.count == Value::X
-    }
-
-    fn max_cost_x(
-        &self,
-        game: &GameState,
-        source: crate::ids::ObjectId,
-        controller: crate::ids::PlayerId,
-    ) -> Option<u32> {
-        if !self.references_cost_x() {
-            return None;
-        }
-        u32::try_from(valid_reveal_from_hand_cards(self, game, controller, source).len()).ok()
-    }
 }
 
 impl CostExecutableEffect for RevealFromHandEffect {
@@ -348,14 +357,32 @@ impl CostExecutableEffect for RevealFromHandEffect {
     }
 }
 
-impl EffectExecutor for RevealSourceFromHandEffect {
-    fn result_action(&self) -> Option<crate::effect::PriorEffectAction> {
-        Some(crate::effect::PriorEffectAction::Revealed)
-    }
+crate::effect_defaults!(RevealSourceFromHandEffect => RevealSourceFromHandEffect;
+    EffectStructure, TargetingCapability, PreparedActionCapability, ManaProductionCapability
+);
+
+impl crate::effects::CostCapability for RevealSourceFromHandEffect {
     fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
         Some(self)
     }
 
+    fn cost_description(&self) -> Option<String> {
+        self.cost_description_parts().map(|parts| parts.text())
+    }
+
+    fn cost_description_parts(&self) -> Option<crate::effects::CostDescriptionParts> {
+        use crate::effects::{CostDescriptionParts, CostVerb};
+        Some(CostDescriptionParts::new(CostVerb::Reveal, "this card from your hand"))
+    }
+}
+
+impl crate::effects::EffectForecast for RevealSourceFromHandEffect {
+    fn result_action(&self) -> Option<crate::effect::PriorEffectAction> {
+        Some(crate::effect::PriorEffectAction::Revealed)
+    }
+}
+
+impl EffectExecutor for RevealSourceFromHandEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -396,10 +423,6 @@ impl EffectExecutor for RevealSourceFromHandEffect {
             "Reveal source card from hand",
             None,
         )
-    }
-
-    fn cost_description(&self) -> Option<String> {
-        Some("Reveal this card from your hand".to_string())
     }
 }
 

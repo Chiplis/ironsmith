@@ -886,7 +886,7 @@ fn reminder_identity_bound_upkeep_payment_tracks_control_and_is_optional() {
             if can_pay { game.player_mut(a).unwrap().mana_pool.add(ironsmith::mana::ManaSymbol::Colorless, 1); }
             game.push_to_stack(ironsmith::StackEntry::ability(source, a, trigger.effects.clone()));
             let mut dm = ironsmith::decision::SelectFirstDecisionMaker;
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             assert_eq!(game.object(source).is_some(), can_pay);
             assert_eq!(game.player(a).unwrap().mana_pool.total(), 0);
             if can_pay {
@@ -1167,7 +1167,7 @@ fn reminder_identity_graveyard_additional_payment_keeps_printed_mana() {
             assert!(game.player(a).unwrap().hand.is_empty());
             assert_eq!(game.stack.len(), 1);
             let mut dm = ironsmith::decision::SelectFirstDecisionMaker;
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             assert_eq!(game.player(a).unwrap().life, 21);
             assert_eq!(game.exile.iter().filter(|id| game.object(**id).unwrap().name == "Returning Spell").count(), usize::from(keyword == "Jump-start"));
         }
@@ -1195,7 +1195,7 @@ fn reminder_identity_exile_instruction_covers_every_stack_departure() {
             let spell = game.stack[0].object_id;
             if departure == "resolve" {
                 let mut dm = ironsmith::decision::SelectFirstDecisionMaker;
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             } else {
                 let effect = if departure == "counter" {
                     ironsmith::effect::Effect::counter(ironsmith::target::ChooseSpec::SpecificObject(spell))
@@ -1246,7 +1246,7 @@ fn reminder_identity_cast_linked_face_uses_back_face_characteristics() {
             finish_reminder_cast(&mut game, action);
             assert_eq!(game.object(game.stack[0].object_id).unwrap().name, "Awake");
             let mut dm = ironsmith::decision::SelectFirstDecisionMaker;
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             assert!(game.battlefield.iter().any(|id| game.object(*id).unwrap().name == "Awake"));
             assert_eq!(game.player(a).unwrap().mana_pool.total(), 0);
         }
@@ -1324,7 +1324,7 @@ fn reminder_identity_combat_mana_retains_only_its_own_production() {
         game.player_mut(a).unwrap().mana_pool.add(ManaSymbol::Red, 1);
         game.push_to_stack(ironsmith::StackEntry::ability(source, a, trigger.effects.clone()));
         let mut dm = ironsmith::decision::SelectFirstDecisionMaker;
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.player(a).unwrap().mana_pool.total(), 3);
         game.empty_mana_pools().unwrap();
         assert_eq!(game.player(a).unwrap().mana_pool.total(), 2);
@@ -1496,7 +1496,7 @@ fn reminder_identity_source_mana_value_survives_activation_cost() {
             assert!(game.player(a).unwrap().graveyard.iter().any(|id| game.object(*id).unwrap().name == "Changing Source"));
             assert_eq!(game.player(a).unwrap().mana_pool.total(), 0);
             let mut dm = ironsmith::decision::SelectFirstDecisionMaker;
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             let result = if destination == Zone::Hand { &game.player(a).unwrap().hand } else { &game.battlefield };
             assert!(result.iter().any(|id| game.object(*id).unwrap().name == "Matching value"));
             assert!(game.player(a).unwrap().library.iter().any(|id| game.object(*id).unwrap().name == "Wrong value"));
@@ -1522,7 +1522,7 @@ fn reminder_identity_level_counter_activation_pays_and_increments() {
             let action = compute_legal_actions(&game, a).unwrap().into_iter().find(|action| matches!(action, LegalAction::ActivateAbility { source: id, .. } if *id == source)).unwrap();
             finish_reminder_cast(&mut game, action);
             let mut dm = ironsmith::decision::SelectFirstDecisionMaker;
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             assert_eq!(game.counter_count(source, ironsmith::object::CounterType::Level), expected);
             assert_eq!(game.player(a).unwrap().mana_pool.total(), 0);
         }
@@ -1550,7 +1550,7 @@ fn reminder_identity_exiled_source_power_determines_counter_count() {
             finish_reminder_cast(&mut game, action);
             assert!(game.exile.iter().any(|id| game.object(*id).unwrap().name == "Source"));
             let mut dm = ironsmith::decision::SelectFirstDecisionMaker;
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             assert_eq!(game.counter_count(target, ironsmith::object::CounterType::PlusOnePlusOne), power as u32);
             assert_eq!(game.player(a).unwrap().mana_pool.total(), 0);
         }
@@ -1575,7 +1575,7 @@ fn reminder_identity_spelled_out_energy_price_is_a_real_payment() {
         finish_reminder_cast(&mut game, action);
         assert_eq!(game.player(a).unwrap().counter_count(ironsmith::object::CounterType::Energy), 0);
         let mut dm = ironsmith::decision::SelectFirstDecisionMaker;
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.player(a).unwrap().life, 21);
     }
 }
@@ -1609,7 +1609,7 @@ fn reminder_identity_greater_power_attack_checks_declaration_not_resolution() {
                     game.push_to_stack(ironsmith::StackEntry::ability(source, a, trigger.effects.clone()));
                     game.move_object(other, Zone::Graveyard, ironsmith::events::cause::EventCause::effect()).unwrap();
                     let mut dm = ironsmith::decision::SelectFirstDecisionMaker;
-                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                     assert_eq!(game.counter_count(source, ironsmith::object::CounterType::PlusOnePlusOne), 1);
                 }
             }
@@ -1641,7 +1641,7 @@ fn reminder_identity_aura_definition_targets_and_enters_attached() {
         let action = actions(&game).pop().unwrap();
         finish_reminder_cast(&mut game, action);
         let mut dm = ironsmith::decision::SelectFirstDecisionMaker;
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         let aura = *game.battlefield.iter().find(|id| game.object(**id).unwrap().name == "Bond").unwrap();
         assert_eq!(game.object(aura).unwrap().attached_to, Some(ironsmith::object::AttachmentTarget::Object(host)));
         game.move_object(host, Zone::Graveyard, ironsmith::events::cause::EventCause::effect()).unwrap();
@@ -1692,7 +1692,7 @@ fn reminder_identity_countdowns_keep_fading_and_vanishing_distinct() {
             if let Some(event) = last_removal { entry = entry.with_triggering_event(event); }
             game.push_to_stack(entry);
             let mut dm = ironsmith::decision::SelectFirstDecisionMaker;
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             assert!(!game.battlefield.contains(&source));
         }
     }
@@ -1785,7 +1785,7 @@ fn reminder_identity_bound_price_includes_explained_behold_payment() {
             assert_eq!(game.player(a).unwrap().mana_pool.total(), 0);
             assert_eq!(game.player(a).unwrap().hand.len(), hand_count);
             let mut dm = ironsmith::decision::SelectFirstDecisionMaker;
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             assert_eq!(game.player(a).unwrap().life, 21);
             assert!(game.exile.iter().any(|id| game.object(*id).unwrap().name == "Returning Spell"));
         }
@@ -1833,7 +1833,7 @@ fn reminder_identity_discarded_card_cast_permission_is_local_and_timed() {
                 finish_reminder_cast(&mut game, action);
                 assert_eq!(game.player(a).unwrap().mana_pool.total(), 0);
                 let mut dm = ironsmith::decision::SelectFirstDecisionMaker;
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 assert_eq!(game.player(a).unwrap().life, 21);
                 assert!(game.exile.is_empty(), "the permission has no exile rider");
             }
@@ -1930,7 +1930,7 @@ fn reminder_identity_optional_sacrifice_pays_before_resolution_without_bargain_i
                 assert_eq!(game.stack.last().unwrap().optional_costs_paid.was_paid_label("Bargain"), native && pay && eligible);
                 assert_eq!(game.player(a).unwrap().life, 20, "payment precedes spell resolution");
                 assert_eq!(game.player(a).unwrap().mana_pool.total(), 0);
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 assert_eq!(game.player(a).unwrap().life, 21);
             }
         }
@@ -2007,7 +2007,7 @@ fn reminder_identity_vehicle_payment_excludes_self_but_allows_summoning_sickness
             assert!(!game.is_tapped(source));
             assert_eq!(game.current_has_card_type(source, CardType::Creature), already_creature);
             let mut dm = ironsmith::decision::SelectFirstDecisionMaker;
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             assert!(game.current_has_card_type(source, CardType::Artifact));
             assert!(game.current_has_card_type(source, CardType::Creature));
             ironsmith::turn::execute_cleanup_step(&mut game);
@@ -2050,7 +2050,7 @@ fn reminder_identity_resource_payments_preserve_pips_and_separate_keyword_receip
                 assert_eq!(game.stack.last().unwrap().keyword_payment_contributions.len(), if native && keyword != "Delve" { used } else { 0 });
                 assert_eq!(game.player(a).unwrap().mana_pool.total(), 0);
                 let mut dm = ironsmith::decision::SelectFirstDecisionMaker;
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 assert_eq!(game.player(a).unwrap().life, 21);
             }
         }
@@ -2207,7 +2207,7 @@ fn reminder_identity_dynamic_combat_mana_reads_current_source_power() {
                 game.add_counters(source, CounterType::PlusOnePlusOne, extra);
                 game.player_mut(a).unwrap().mana_pool.add(ManaSymbol::Red, 1);
                 let mut dm = ironsmith::decision::SelectFirstDecisionMaker;
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 let expected = initial_power + extra;
                 assert_eq!(game.player(a).unwrap().mana_pool.total(), expected + 1);
                 game.empty_mana_pools().unwrap();
@@ -2467,7 +2467,7 @@ fn reminder_identity_exclusive_graveyard_permission_restricts_zone_and_all_depar
             let spell = game.stack[0].object_id;
             if departure == "resolve" {
                 let mut dm = ironsmith::decision::SelectFirstDecisionMaker;
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 assert_eq!(game.player(a).unwrap().life, 21);
             } else {
                 let effect = if departure == "counter" {
@@ -2609,7 +2609,7 @@ fn reminder_identity_cast_copy_counts_only_earlier_spells_and_creates_permanent_
                 let id = game.create_object_from_definition(&filler, player, Zone::Hand);
                 let action = compute_legal_actions(&game, player).unwrap().into_iter().find(|action| matches!(action, LegalAction::CastSpell { spell_id, .. } if *spell_id == id)).unwrap();
                 finish_reminder_cast(&mut game, action);
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
             }
             game.turn.priority_player = Some(a);
             let id = game.create_object_from_definition(&card, a, Zone::Hand);
@@ -2622,7 +2622,7 @@ fn reminder_identity_cast_copy_counts_only_earlier_spells_and_creates_permanent_
             let late = game.create_object_from_definition(&filler, b, Zone::Hand);
             let action = compute_legal_actions(&game, b).unwrap().into_iter().find(|action| matches!(action, LegalAction::CastSpell { spell_id, .. } if *spell_id == late)).unwrap();
             finish_reminder_cast(&mut game, action);
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
             // Exercise the compiled trigger once even if the casting harness
             // already put it on the stack while finishing the spell proposal.
             let event = cast_triggers.entries.first().map(|entry| entry.triggering_event.clone())
@@ -2632,7 +2632,7 @@ fn reminder_identity_cast_copy_counts_only_earlier_spells_and_creates_permanent_
             let mut ctx = ironsmith::effects::EffectContext::new_default(source, a).with_triggering_event(event);
             for effect in triggered.effects.all_effects() { ironsmith::effects::execute_effect(&mut game, effect, &mut ctx).unwrap(); }
             assert_eq!(game.stack.len(), before + prior);
-            while !game.stack.is_empty() { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap(); }
+            while !game.stack.is_empty() { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete(); }
             let creatures: Vec<_> = game.battlefield.iter().filter_map(|id| game.object(*id)).filter(|object| object.name == "Repeated Creature").collect();
             assert_eq!(creatures.len(), prior + 1);
             assert_eq!(creatures.iter().filter(|object| object.kind == ironsmith::object::ObjectKind::Token).count(), prior);
@@ -2691,7 +2691,7 @@ fn reminder_identity_optional_entry_copies_count_payments_not_exiled_cards() {
                 assert!(!state.has_pending_action());
                 assert_eq!(game.exile.len(), if offspring { 0 } else { payments * 4 });
                 assert_eq!(game.player(a).unwrap().mana_pool.total(), if offspring { 3 - payments as u32 * 3 } else { 3 });
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
                 let parent = *game.battlefield.iter().find(|id| game.object(**id).is_some_and(|object| object.name == "Parent")).unwrap();
                 let paid = game.object(parent).unwrap().optional_costs_paid.clone();
                 assert_eq!(paid.times_paid_label(reference.clone()), payments as u32);
@@ -2770,10 +2770,10 @@ fn reminder_identity_repeated_copy_payment_shares_behavior_without_replicate_rec
                 ironsmith::game_loop::try_drain_pending_trigger_events(&mut game, &mut queue).unwrap();
                 ironsmith::game_loop::put_triggers_on_stack(&mut game, &mut queue).unwrap();
                 if game.stack.last().is_some_and(|entry| entry.ability_effects.is_some()) {
-                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
                 }
                 assert_eq!(game.stack.len(), payments + 1);
-                while !game.stack.is_empty() { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap(); }
+                while !game.stack.is_empty() { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete(); }
                 assert_eq!(game.battlefield.len(), payments + 1);
             }
         }
@@ -2933,7 +2933,7 @@ fn reminder_identity_entry_choice_happens_before_entry_and_keeps_only_authored_i
             let source = game.create_object_from_definition(&card, a, Zone::Hand);
             let action = compute_legal_actions(&game, a).unwrap().into_iter().find(|action| matches!(action, LegalAction::CastSpell { spell_id, .. } if *spell_id == source)).unwrap();
             finish_reminder_cast(&mut game, action);
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut Mode(choice)).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut Mode(choice)).unwrap().expect_complete();
             let source = game.battlefield[0];
             game.refresh_continuous_state().unwrap();
             let counter = if form == 2 { ironsmith::object::CounterType::Charge } else { ironsmith::object::CounterType::PlusOnePlusOne };
@@ -3126,7 +3126,7 @@ fn reminder_identity_alternative_price_battlefield_riders_follow_copied_cast_cho
                     ironsmith::game_loop::put_triggers_on_stack(&mut game, &mut queue).unwrap();
                     for _ in 0..12 {
                         if game.stack.is_empty() { break; }
-                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+                        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
                         ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game, &mut queue, &mut SelectFirstDecisionMaker).unwrap();
                         ironsmith::game_loop::put_triggers_on_stack(&mut game, &mut queue).unwrap();
                     }
@@ -3224,7 +3224,7 @@ fn reminder_identity_entry_countdown_binds_price_counter_kind_and_continuous_typ
                 let mut queue = ironsmith::triggers::TriggerQueue::new();
                 for entry in entries { queue.add(entry); }
                 ironsmith::game_loop::put_triggers_on_stack(&mut game, &mut queue).unwrap();
-                while !game.stack.is_empty() { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap(); }
+                while !game.stack.is_empty() { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete(); }
                 game.refresh_continuous_state().unwrap();
                 assert_eq!(game.counter_count(source, counter), if alternative { remaining } else { 0 });
                 assert_eq!(is_creature(&game), !alternative || remaining == 0);
@@ -3406,7 +3406,7 @@ fn reminder_identity_paid_spell_condition_uses_actual_payment_and_rechecks_on_re
                 ironsmith::game_loop::put_triggers_on_stack(&mut game, &mut queue).unwrap();
                 assert_eq!(game.stack.iter().filter(|entry| entry.is_ability).count(), usize::from(!opponent && spent > 2));
                 if before_resolution > 0 { game.add_counters(source, CounterType::PlusOnePlusOne, before_resolution); }
-                while !game.stack.is_empty() { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap(); }
+                while !game.stack.is_empty() { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete(); }
                 assert_eq!(game.object(source).unwrap().counters.get(&CounterType::PlusOnePlusOne).copied().unwrap_or(0), before_resolution + if opponent { 0 } else { expected });
             }
         }
@@ -3444,7 +3444,7 @@ fn reminder_identity_activation_limits_keep_native_exceptions_separate() {
             finish_reminder_cast(&mut game, activation);
             assert_eq!(game.player(a).unwrap().life, 18);
             assert_eq!(game.player(a).unwrap().mana_pool.total(), 4);
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
             assert_eq!(game.object(source).unwrap().counters.get(&CounterType::PlusOnePlusOne), Some(&2));
             assert!(action(&game, source).is_none());
             game.turn_store.turn_history.clear_for_new_turn();
@@ -3506,7 +3506,7 @@ fn reminder_identity_upkeep_reveal_is_a_lasting_cost_with_hand_and_owner_timing(
         finish_reminder_cast(&mut game, activation);
         assert!(game.is_hand_card_revealed_until_upkeep_ends(source), "the reveal is paid before the effect resolves");
         assert!(action(&game).is_none());
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         assert_eq!(game.player(a).unwrap().life, 22);
         assert!(game.is_hand_card_revealed_until_upkeep_ends(source), "resolution does not end the reveal");
         let mut next_step = game.clone();
@@ -3568,7 +3568,7 @@ fn reminder_identity_paid_all_modes_uses_full_payment_without_entwine_receipt() 
                 assert_eq!(receipt.was_entwined(), paid && native);
                 assert_eq!(game.player(a).unwrap().mana_pool.total(), if paid { 0 } else { 2 });
                 assert_eq!(game.player(a).unwrap().life, if paid { 18 } else { 20 });
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
                 assert_eq!(game.player(a).unwrap().life, 21, "both modes grant three life after paying two; one mode grants one");
             }
         }
@@ -3601,7 +3601,7 @@ fn reminder_identity_each_extra_mode_repeats_mana_and_nonmana_payment() {
             let life = 20 - 2 * (modes as i32 - 1);
             assert_eq!(game.player(a).unwrap().life, life);
             assert_eq!(game.stack[0].chosen_modes.as_ref().unwrap().len(), modes);
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
             assert_eq!(game.player(a).unwrap().life, life + (1 << modes) - 1);
         }
     }
@@ -3660,7 +3660,7 @@ fn reminder_identity_reveal_to_add_text_keeps_source_in_hand_and_copies_added_pr
                 let mut ctx = ironsmith::effects::EffectContext::new_default(spell, a);
                 ironsmith::effects::execute_effect(&mut game, &copy, &mut ctx).unwrap();
                 assert_eq!(game.stack.len(), 2);
-                while !game.stack.is_empty() { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap(); }
+                while !game.stack.is_empty() { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete(); }
                 assert_eq!(game.player(a).unwrap().life, if paid { 28 } else { 22 });
                 assert_eq!(game.object(addon_id).unwrap().zone, Zone::Hand);
             }
@@ -3711,7 +3711,7 @@ fn reminder_identity_described_incubator_has_entry_counters_transform_and_no_nat
                 game.player_mut(a).unwrap().mana_pool.add(ironsmith::mana::ManaSymbol::Colorless, 1);
                 let action = can_transform(&game).unwrap();
                 finish_reminder_cast(&mut game, action);
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
                 assert_eq!(game.player(a).unwrap().mana_pool.total(), 0);
                 assert!(game.current_is_creature(token));
                 assert!(game.object(token).unwrap().subtypes.contains(&ironsmith::types::Subtype::Phyrexian));
@@ -3882,7 +3882,7 @@ fn reminder_identity_next_untap_commitment_is_a_cost_with_fixed_player_duration(
             finish_reminder_cast(&mut game, action);
             assert!(game.is_tapped(source));
             assert_eq!(game.player(a).unwrap().mana_pool.total(), 0);
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
             assert_eq!(game.player(a).unwrap().life, 21);
             if change_control { game.set_current_controller(source, b).unwrap(); }
             untap(&mut game, b);
@@ -4019,7 +4019,7 @@ fn reminder_identity_discard_replacement_casts_only_from_its_linked_trigger() {
                 assert_eq!(game.player(a).unwrap().graveyard.len(), usize::from(!cast));
                 assert_eq!(game.object(unrelated_exile).unwrap().zone, Zone::Exile);
                 if cast {
-                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                     assert_eq!(game.player(a).unwrap().life, 22);
                     assert_eq!(game.player(a).unwrap().graveyard.len(), 1);
                 }
@@ -4113,7 +4113,7 @@ fn reminder_identity_defined_face_down_cast_and_turn_up_keep_native_identity_sep
             assert!(game.is_face_down(spell));
             assert_eq!(game.calculated_power(spell), Some(2));
             assert_eq!(game.current_has_static_ability_id(spell, StaticAbilityId::Ward), ward);
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
             let permanent = game.battlefield[0];
             assert!(game.is_face_down(permanent));
             assert!(!game.current_has_static_ability_id(permanent, StaticAbilityId::Flying));
@@ -4184,7 +4184,7 @@ fn reminder_identity_phyrexian_life_payments_reduce_entry_loyalty_with_replaceme
                 finish_reminder_cast_with(&mut game, action, &mut HybridChoice { life_remaining: life_pips });
                 assert_eq!(game.player(a).unwrap().life, 20 - 2 * life_pips as i32, "native={native} life_pips={life_pips} doubled={doubled} mana={:?} stack={:?}", card.card.mana_cost, game.stack);
                 assert_eq!(game.player(a).unwrap().mana_pool.total(), 0);
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
                 let permanent = *game.battlefield.iter().find(|id| game.object(**id).unwrap().name == "Phyrexian walker").unwrap();
                 let loyalty = game.counter_count(permanent, CounterType::Loyalty);
                 if native { native_loyalty = Some(loyalty); } else { assert_eq!(Some(loyalty), native_loyalty); }
@@ -4247,7 +4247,7 @@ fn reminder_identity_graveyard_price_can_tap_for_power_without_native_harmonize(
                     ironsmith::effects::execute_effect(&mut bounced, &effect, &mut context).unwrap();
                     let arrival = bounced.find_object_by_stable_id(stable).unwrap();
                     assert_eq!(bounced.object(arrival).unwrap().zone, Zone::Exile);
-                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
                     assert_eq!(game.player(a).unwrap().life, 22);
                     assert!(game.player(a).unwrap().graveyard.is_empty());
                     assert_eq!(game.exile.len(), 1);
@@ -4320,7 +4320,7 @@ fn reminder_identity_filtered_material_payment_returns_linked_face_to_owner() {
             assert_eq!(game.exile.len(), if extra { 6 } else { 5 });
             for id in excluded { assert!(game.object(id).is_some()); }
             assert_eq!(game.player(a).unwrap().mana_pool.total(), 0);
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
             let returned = *game.battlefield.iter().find(|id| game.object(**id).unwrap().name == "Forge awake").unwrap();
             assert_eq!(game.controller_of_id(returned), Some(b));
             assert_eq!(game.calculated_power(returned), Some(5));
@@ -4447,7 +4447,7 @@ fn reminder_identity_day_cycle_transforms_and_restricts_manual_changes_without_k
         let mut game = GameState::new(vec!["A".into(), "B".into()], 20);
         game.create_object_from_definition(&back, PlayerId::from_index(0), Zone::Battlefield);
         game.try_apply_day_nightbound_transformations().unwrap();
-        assert!(game.has_day_night()); assert!(game.is_night);
+        assert!(game.has_day_night()); assert!(game.is_night());
     }
 }
 
@@ -4781,7 +4781,7 @@ fn reminder_identity_chapter_choice_skips_only_entry_turn_thresholds() {
                 let stable = game.object(hand).unwrap().stable_id;
                 let source = game.create_object_from_definition(&definition("Mover", "", None), a, Zone::Battlefield);
                 game.stack.push(StackEntry::ability(source, a, vec![Effect::new(MoveToZoneEffect::new(ChooseSpec::SpecificObject(hand), Zone::Battlefield, false))]));
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut Chapter(chapter)).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut Chapter(chapter)).unwrap().expect_complete();
                 let saga = game.find_object_by_stable_id(stable).unwrap();
                 assert_eq!(game.counter_count(saga, CounterType::Lore), chapter as u32);
                 assert_eq!(game.current_has_static_ability_id(saga, StaticAbilityId::ReadAhead), native);
@@ -4894,7 +4894,7 @@ fn reminder_identity_optional_source_copies_belong_to_the_chosen_players() {
             ironsmith::game_loop::try_drain_pending_trigger_events(&mut game, &mut queue).unwrap();
             ironsmith::game_loop::put_triggers_on_stack(&mut game, &mut queue).unwrap();
             assert_eq!(game.stack.len(), 2, "only the cast triggers the copy instruction");
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut Copies(accept)).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut Copies(accept)).unwrap().expect_complete();
             assert_eq!(game.stack.len(), if accept { 3 } else { 1 });
             if accept {
                 let mut controllers = game.stack.iter().map(|entry| game.controller_of_id(entry.object_id).unwrap()).collect::<Vec<_>>();
@@ -4954,7 +4954,7 @@ fn reminder_identity_source_copy_retargeting_precedes_the_other_players_copy() {
                 game.move_object(original, Zone::Graveyard, ironsmith::events::EventCause::effect());
             }
             let mut dm = Retarget { observations: vec![], choices: 0 };
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             // CR 608.2h: a source spell can be copied from its last-known
             // stack information even after it was countered.
             {
@@ -5079,7 +5079,7 @@ fn reminder_identity_room_progression_runs_rooms_and_completion_without_venture_
             ironsmith::game_loop::try_drain_pending_trigger_events(&mut game, &mut queue).unwrap();
             assert_eq!(queue.entries.len(), 1, "entering a room still triggers its ability");
             ironsmith::game_loop::put_triggers_on_stack(&mut game, &mut queue).unwrap();
-            while !game.stack_is_empty() { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut Route).unwrap(); }
+            while !game.stack_is_empty() { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut Route).unwrap().expect_complete(); }
             assert_eq!(game.player(a).unwrap().life, life);
             assert_eq!(game.player(b).unwrap().life, 20);
         }
@@ -5699,7 +5699,7 @@ fn reminder_identity_pairing_checks_both_entries_and_intervening_condition() {
                 ironsmith::game_loop::put_triggers_on_stack(&mut game, &mut queue).unwrap();
                 if scenario == 2 { game.move_object(partner, Zone::Graveyard, ironsmith::events::EventCause::effect()); }
                 let mut dm = PairChoice(scenario != 0);
-                while !game.stack_is_empty() { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap(); }
+                while !game.stack_is_empty() { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete(); }
                 assert_eq!(game.soulbond_partner(source), (scenario == 1).then_some(partner));
                 if scenario == 1 {
                     assert!(ironsmith::triggers::check_triggers(&game, &event).is_empty(), "already paired creatures cannot trigger another pairing");
@@ -5878,7 +5878,7 @@ fn reminder_identity_target_tax_allows_the_opponents_tap_payment_or_counters() {
             assert_eq!(triggers.len(), 1);
             for trigger in triggers { queue.add(trigger); }
             ironsmith::game_loop::put_triggers_on_stack(&mut game, &mut queue).unwrap();
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut Pay).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut Pay).unwrap().expect_complete();
             assert_eq!(game.stack.len(), usize::from(affordable), "native={native} affordable={affordable} abilities={:?}", card.abilities);
             assert!(resources.iter().all(|id| game.is_tapped(*id) == affordable), "the targeted creature's controller cannot pay using their own resources");
             if affordable {
@@ -5931,7 +5931,7 @@ fn reminder_identity_first_draw_price_requires_reveal_and_retains_complete_payme
         if leave_hand { game.move_object(drawn, Zone::Graveyard, ironsmith::events::EventCause::effect()); }
         if reveal {
             ironsmith::game_loop::put_triggers_on_stack(&mut game, &mut queue).unwrap();
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut answers).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut answers).unwrap().expect_complete();
         }
         let casts = reveal && !leave_hand;
         assert_eq!(game.stack.len(), usize::from(casts));
@@ -6005,7 +6005,7 @@ fn reminder_identity_exiled_spell_grants_combat_copies_only_while_link_survives(
         let bearer = game.create_object_from_definition(&definition("Bearer", "Shroud", None), a, Zone::Battlefield);
         let source = game.create_object_from_definition(&card, a, Zone::Stack);
         game.push_to_stack(ironsmith::StackEntry::new(source, a));
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut Accept).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut Accept).unwrap().expect_complete();
         assert_eq!(game.player(a).unwrap().life, 22);
         assert_eq!(game.exile.len(), 1, "encoding chooses without targeting, so Shroud is irrelevant");
         if leave_exile {
@@ -6021,9 +6021,9 @@ fn reminder_identity_exiled_spell_grants_combat_copies_only_while_link_survives(
             let mut queue = ironsmith::triggers::TriggerQueue::new();
             for trigger in triggers { queue.add(trigger); }
             ironsmith::game_loop::put_triggers_on_stack(&mut game, &mut queue).unwrap();
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut Accept).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut Accept).unwrap().expect_complete();
             assert_eq!(game.stack.len(), 1);
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
             assert_eq!(game.player(a).unwrap().life, 24);
             assert_eq!(game.exile.len(), 1, "a spell copy cannot encode itself");
         }
@@ -6176,7 +6176,7 @@ fn reminder_identity_recurring_copy_uses_first_resolution_by_name_and_survives_z
             assert_eq!(entries.len(), usize::from(!already_resolved));
             let mut queue = ironsmith::triggers::TriggerQueue::new(); for entry in entries { queue.add(entry); }
             ironsmith::game_loop::put_triggers_on_stack(&mut game, &mut queue).unwrap();
-            while !game.stack.is_empty() { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut Accept).unwrap(); }
+            while !game.stack.is_empty() { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut Accept).unwrap().expect_complete(); }
             assert_eq!(game.effect_store.delayed_triggers.len(), usize::from(!already_resolved));
         }
         assert_eq!(game.player(a).unwrap().life, if already_resolved { 23 } else { 26 });
@@ -6418,7 +6418,7 @@ fn reminder_identity_timed_exile_counts_down_casts_optionally_and_loses_haste_wi
         ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game, &mut queue, &mut SelectFirstDecisionMaker).unwrap();
         assert_eq!(queue.entries.len(), 1);
         ironsmith::game_loop::put_triggers_on_stack(&mut game, &mut queue).unwrap();
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut Answer(accept)).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut Answer(accept)).unwrap().expect_complete();
         assert_eq!(game.stack.len(), usize::from(accept));
         if accept {
             ironsmith::game_loop::resolve_stack_entry(&mut game).unwrap();
@@ -6492,7 +6492,7 @@ fn reminder_identity_shared_type_reveal_accepts_kindred_without_changing_keyword
         }
         let source = game.create_object_from_definition(&card, a, Zone::Stack);
         game.push_to_stack(ironsmith::StackEntry::new(source, a));
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut Reveal).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut Reveal).unwrap().expect_complete();
         assert_eq!(game.calculated_power(game.battlefield[0]), Some(4));
         assert_eq!(game.player(a).unwrap().hand.len(), 3, "revealed cards stay in hand");
         assert!(game.stack.is_empty(), "as-enters replacement does not trigger");
@@ -6571,7 +6571,7 @@ fn reminder_identity_cumulative_upkeep_either_payment_keeps_the_permanent() {
         let mut queue = ironsmith::triggers::TriggerQueue::new();
         for entry in ironsmith::triggers::check_triggers(&game, &event) { queue.add(entry); }
         ironsmith::game_loop::put_triggers_on_stack(&mut game, &mut queue).unwrap();
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         assert_eq!(game.battlefield.contains(&source), kept, "green={green} white={white}");
         if kept {
             assert_eq!(game.player(a).unwrap().mana_pool.total(), 0, "one age counter costs one payment");
@@ -6723,7 +6723,7 @@ fn reminder_identity_custom_timed_exile_uses_its_counter_events_and_no_haste() {
     ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game, &mut queue, &mut SelectFirstDecisionMaker).unwrap();
     assert_eq!(queue.entries.len(), 1);
     ironsmith::game_loop::put_triggers_on_stack(&mut game, &mut queue).unwrap();
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut Accept).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut Accept).unwrap().expect_complete();
     ironsmith::game_loop::resolve_stack_entry(&mut game).unwrap();
     let creature = *game.battlefield.iter().find(|id| game.object(**id).unwrap().name == "Foreseen").unwrap();
     assert!(!game.current_has_static_ability_id(creature, StaticAbilityId::Haste));

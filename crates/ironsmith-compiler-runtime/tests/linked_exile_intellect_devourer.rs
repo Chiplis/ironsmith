@@ -90,7 +90,7 @@ fn full_body_pairs_simultaneous_hand_choices_with_the_complete_live_mana_permiss
         assert_eq!(spec.cast_mana_spend_mode, ironsmith_core::value_model::ManaSpendMode::AnyColor);
         let mut game = game(); let protected = card(&mut game, A, Zone::Hand, false);
         for player in [B, C] { card(&mut game, player, Zone::Hand, player == B); card(&mut game, player, Zone::Hand, false); }
-        let (_, owner) = enter(&mut game, &definition); let mut dm = Choices::default(); resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        let (_, owner) = enter(&mut game, &definition); let mut dm = Choices::default(); resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(dm.calls, vec![B, C]); assert_eq!(game.player(A).unwrap().hand, vec![protected]);
         assert_eq!(game.player(B).unwrap().hand.len(), 1); assert_eq!(game.player(C).unwrap().hand.len(), 1);
         let members = game.linked_exile_pair_members(&owner).unwrap().to_vec(); assert_eq!(members.len(), 2);
@@ -105,7 +105,7 @@ fn empty_hands_and_a_source_that_left_before_resolution_create_no_invented_choic
         let mut game = game(); for _ in 0..2 { card(&mut game, C, Zone::Hand, false); }
         let (source, owner) = enter(&mut game, &definition);
         if absent { game.move_object_by_game_rule(source, Zone::Graveyard).unwrap(); }
-        let mut dm = Choices::default(); resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        let mut dm = Choices::default(); resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(dm.calls, if absent { vec![] } else { vec![C] });
         assert_eq!(game.exile.len(), usize::from(!absent));
         if !absent { assert_eq!(game.linked_exile_pair_members(&owner).unwrap().len(), 1); }
@@ -116,13 +116,13 @@ fn empty_hands_and_a_source_that_left_before_resolution_create_no_invented_choic
 fn playing_uses_exact_mana_and_the_remaining_card_returns_to_its_original_hand() {
     for definition in definitions() {
         let mut game = game(); card(&mut game, B, Zone::Hand, false); card(&mut game, C, Zone::Hand, true);
-        let (source, owner) = enter(&mut game, &definition); resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+        let (source, owner) = enter(&mut game, &definition); resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         let members = game.linked_exile_pair_members(&owner).unwrap().to_vec();
         let spell = members.iter().copied().find(|id| !game.object(*id).unwrap().is_land()).unwrap();
         let land = members.iter().copied().find(|id| game.object(*id).unwrap().is_land()).unwrap();
         assert!(actions(&game, spell, A).is_empty()); game.player_mut(A).unwrap().mana_pool.red = 1;
         assert!(actions(&game, spell, A).iter().any(|action| matches!(action, LegalAction::CastSpell { casting_method: CastingMethod::ExactPermission { .. }, .. })));
-        play(&mut game, spell); assert_eq!(game.player(A).unwrap().mana_pool.total(), 0); resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+        play(&mut game, spell); assert_eq!(game.player(A).unwrap().mana_pool.total(), 0); resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         let extra = card(&mut game, B, Zone::Exile, true); game.add_exiled_with_source_link(source, extra);
         assert!(!may_play(&game, extra, A)); let stable = game.object(land).unwrap().stable_id;
         game.move_object_by_game_rule(source, Zone::Graveyard).unwrap();
@@ -136,7 +136,7 @@ fn playing_uses_exact_mana_and_the_remaining_card_returns_to_its_original_hand()
 fn live_control_and_ability_scope_are_distinct_from_return_duration_and_card_incarnation() {
     for definition in definitions() {
         let mut game = game(); card(&mut game, B, Zone::Hand, true); let (source, owner) = enter(&mut game, &definition);
-        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap(); let member = game.linked_exile_pair_members(&owner).unwrap()[0];
+        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete(); let member = game.linked_exile_pair_members(&owner).unwrap()[0];
         game.effect_store.continuous_effects.add_effect(ContinuousEffect::gain_control(source, A, source, B)); game.refresh_continuous_state().unwrap();
         assert!(!may_play(&game, member, A)); assert!(may_play(&game, member, B));
         execute_effect(&mut game, &Effect::phase_out(ChooseSpec::SpecificObject(source)), &mut EffectContext::new(source, B, &mut SelectFirstDecisionMaker)).unwrap();
@@ -160,7 +160,7 @@ fn all_returns_are_registered_before_a_replacement_addition_removes_the_source()
         game.effect_store.replacement_effects.add_one_shot_effect(ReplacementEffect::with_matcher(source, A,
             ironsmith::events::zones::matchers::WouldChangeZoneMatcher::new(ObjectFilter::specific(first), Some(Zone::Hand), Some(Zone::Exile)),
             ReplacementAction::Additionally(vec![Effect::destroy(ChooseSpec::SpecificObject(source))])));
-        let mut dm = Choices::default(); resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        let mut dm = Choices::default(); resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         drain_pending_trigger_events_with_dm(&mut game, &mut TriggerQueue::new(), &mut Choices::default()).unwrap();
         assert_eq!(dm.calls, vec![B, C]); assert!(game.exile.is_empty()); assert!(game.object(source).is_none());
         assert_eq!(game.player(B).unwrap().hand.len(), 2); assert_eq!(game.player(C).unwrap().hand.len(), 2);
@@ -182,7 +182,7 @@ fn pending_choice_and_failed_replacement_restore_every_participant_before_native
         assert!(game.exile.is_empty()); assert_eq!(game.player(A).unwrap().life, 20); assert_eq!(game.next_object_id_counter(), next);
         assert!(game.linked_exile_pair_members(&owner).unwrap().is_empty()); assert_eq!(game.stack.len(), 1);
         game = game.clone(); if let Some(replacement) = replacement { game.effect_store.replacement_effects.remove_effect(replacement); }
-        resolve_stack_entry_with(&mut game, &mut Choices::default()).unwrap(); assert_eq!(game.linked_exile_pair_members(&owner).unwrap().len(), 2);
+        resolve_stack_entry_with(&mut game, &mut Choices::default()).unwrap().expect_complete(); assert_eq!(game.linked_exile_pair_members(&owner).unwrap().len(), 2);
     } }
 }
 
@@ -209,9 +209,9 @@ fn redirected_original_and_a_copied_entry_keep_membership_and_return_receipts_ex
             ReplacementAction::ChangeDestination(Zone::Graveyard)));
         let target = game.stack[0].target_id();
         execute_effect(&mut game, &Effect::copy_spell(ChooseSpec::SpecificObject(target)), &mut EffectContext::new(source, A, &mut SelectFirstDecisionMaker)).unwrap();
-        game = game.clone(); resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+        game = game.clone(); resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         assert_eq!(game.linked_exile_pair_members(&owner).unwrap().len(), 1);
-        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap(); assert_eq!(game.linked_exile_pair_members(&owner).unwrap().len(), 3);
+        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete(); assert_eq!(game.linked_exile_pair_members(&owner).unwrap().len(), 3);
         assert_eq!(game.player(B).unwrap().graveyard.len(), 1); assert!(game.player(B).unwrap().hand.is_empty()); assert!(game.player(C).unwrap().hand.is_empty());
         game.move_object_by_game_rule(source, Zone::Graveyard).unwrap();
         drain_pending_trigger_events_with_dm(&mut game, &mut TriggerQueue::new(), &mut Choices::default()).unwrap();
@@ -232,7 +232,7 @@ fn replacement_prefix_exiles_never_become_this_instructions_return_receipts() {
         game.effect_store.replacement_effects.add_one_shot_effect(ReplacementEffect::with_matcher(source, A,
             ironsmith::events::zones::matchers::WouldChangeZoneMatcher::new(ObjectFilter::specific(selected), Some(Zone::Hand), Some(Zone::Exile)),
             ReplacementAction::Instead(vec![Effect::exile(ChooseSpec::SpecificObject(replacement_card))])));
-        let mut dm = Choices::default(); resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        let mut dm = Choices::default(); resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(dm.calls, vec![B, C]);
         let prefix_arrival = game.find_object_by_stable_id(stable).unwrap(); assert_eq!(game.object(prefix_arrival).unwrap().zone, Zone::Exile);
         let members = game.linked_exile_pair_members(&owner).unwrap(); assert_eq!(members.len(), 1);

@@ -370,7 +370,7 @@ fn cast(game: &mut GameState, definition: &CardDefinition, caster: PlayerId, tar
         "printed cost was paid"
     );
     while !game.stack_is_empty() {
-        resolve_stack_entry_with(game, &mut dm).unwrap();
+        resolve_stack_entry_with(game, &mut dm).unwrap().expect_complete();
         put_triggers_on_stack_with_dm(game, &mut queue, &mut dm).unwrap();
     }
 }
@@ -556,7 +556,7 @@ fn activate_first_ability(game: &mut GameState, source: ObjectId, caster: Player
     assert!(state.pending_activation.is_none());
     assert!(!game.stack_is_empty());
     while !game.stack_is_empty() {
-        resolve_stack_entry_with(game, &mut dm).unwrap();
+        resolve_stack_entry_with(game, &mut dm).unwrap().expect_complete();
         put_triggers_on_stack_with_dm(game, &mut queue, &mut dm).unwrap();
     }
 }
@@ -698,7 +698,7 @@ fn guardian_triggers_once_and_counts_only_its_current_blocked_attackers_at_resol
             assert_eq!(game.stack.len(), 1);
             game.move_object_by_game_rule(attackers[0], Zone::Graveyard)
                 .unwrap();
-            resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             assert_eq!(
                 game.current_power(guardian),
                 Some(5),

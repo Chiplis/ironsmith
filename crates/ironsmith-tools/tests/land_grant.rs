@@ -109,7 +109,7 @@ fn with_no_land_cards_in_hand_it_is_cast_by_revealing_the_hand() {
         );
     }
     assert_eq!(game.stack.len(), 1, "{result:?}");
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     let alice = PlayerId::from_index(0);
     let mut hand: Vec<String> = game
         .player(alice)

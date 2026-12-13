@@ -3,13 +3,18 @@
 //! Adds a fixed mana pattern repeated by a resolved numeric value.
 //! Example: "Add {B} for each creature card in your graveyard."
 
+use crate::effects::ManaProductionCapability as _;
 use crate::effects::EffectExecutor;
 use crate::effects::{ExecutionContext, ExecutionError};
 use crate::game_state::GameState;
 use crate::mana::ManaSymbol;
 pub type AddScaledManaEffect = ironsmith_core::AddScaledManaEffect;
 
-impl EffectExecutor for AddScaledManaEffect {
+crate::effect_defaults!(AddScaledManaEffect => AddScaledManaEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, EffectForecast
+);
+
+impl crate::effects::ManaProductionCapability for AddScaledManaEffect {
     fn mana_production(&self) -> Option<crate::mana_payment::program::ManaProduction<'_>> {
         use crate::mana_payment::program::ManaProduction;
         Some(ManaProduction::Repeated {
@@ -23,6 +28,17 @@ impl EffectExecutor for AddScaledManaEffect {
         !self.mana.is_empty()
     }
 
+    fn producible_mana_symbols(
+        &self,
+        _game: &GameState,
+        _source: crate::ids::ObjectId,
+        _controller: crate::ids::PlayerId,
+    ) -> Option<Vec<ManaSymbol>> {
+        Some(self.mana.clone())
+    }
+}
+
+impl EffectExecutor for AddScaledManaEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -32,15 +48,6 @@ impl EffectExecutor for AddScaledManaEffect {
         use super::production_resolution::{execute_production, ManaOutputProjection, ManaChoiceMenu};
         execute_production(self.mana_production().expect("mana production descriptor"),
             game, ctx, ManaOutputProjection::Symbols, ManaChoiceMenu::AvailableColors)
-    }
-
-    fn producible_mana_symbols(
-        &self,
-        _game: &GameState,
-        _source: crate::ids::ObjectId,
-        _controller: crate::ids::PlayerId,
-    ) -> Option<Vec<ManaSymbol>> {
-        Some(self.mana.clone())
     }
 }
 

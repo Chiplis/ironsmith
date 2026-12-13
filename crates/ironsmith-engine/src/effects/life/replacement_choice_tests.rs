@@ -1,3 +1,4 @@
+use crate::effects::PreparedActionCapability as _;
 use super::{ExchangeLifeTotalsEffect, LoseLifeEffect, SetLifeTotalEffect};
 use crate::card::{CardBuilder, PowerToughness};
 use crate::decision::DecisionMaker;

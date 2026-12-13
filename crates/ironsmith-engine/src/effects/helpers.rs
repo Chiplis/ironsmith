@@ -2538,7 +2538,7 @@ pub fn resolve_player_filter(
                     "there is no in-game opponent to the effect controller's left".to_string(),
                 )
             }),
-        PlayerFilter::Monarch => game.monarch.ok_or_else(|| {
+        PlayerFilter::Monarch => game.monarch().ok_or_else(|| {
             ExecutionError::UnresolvableValue("there is no monarch".to_string())
         }),
         PlayerFilter::PlayerToYourRight => game
@@ -3917,7 +3917,7 @@ fn resolve_objects_for_effect_choice(
             }
             return Err(ExecutionError::InvalidTarget);
         }
-        return Ok(chosen);
+        return Ok(game.randomize_uninspected_exile_choices(choosing_player, chosen, &candidates));
     }
 
     // A bounded choice from an already tagged set is still a new choice; the
@@ -3975,7 +3975,7 @@ fn resolve_objects_for_effect_choice(
         if chosen.len() < min {
             return Err(ExecutionError::InvalidTarget);
         }
-        return Ok(chosen);
+        return Ok(game.randomize_uninspected_exile_choices(choosing_player, chosen, &candidates));
     }
 
     resolve_objects_from_spec(game, spec, ctx)
@@ -4824,6 +4824,14 @@ pub fn resolve_objects_from_spec(
 
         // Tagged objects
         ChooseSpec::Tagged(tag) => {
+            if matches!(tag.as_str(), ironsmith_core::tag::EXILED_PILE_TOP_TAG | ironsmith_core::tag::YOUR_EXILED_PILE_TOP_TAG) {
+                let members = match &ctx.linked_exile_owner {
+                    Some(owner) => game.linked_exile_pair_members(owner)?,
+                    None => game.get_exiled_with_source_links(ctx.source),
+                };
+                let exiler = (tag.as_str() == ironsmith_core::tag::YOUR_EXILED_PILE_TOP_TAG).then_some(ctx.controller);
+                return Ok(game.top_cards_of_exiled_piles(members, exiler));
+            }
             if tag.as_str() == crate::tag::SOURCE_EXILED_TAG
                 && let Some(owner) = &ctx.linked_exile_owner
             {
@@ -5100,7 +5108,7 @@ pub(crate) fn resolve_player_filter_to_list(
             Ok(vec![resolve_player_filter(game, filter, ctx)?])
         }
         // No monarch: the set of players is empty, not an error.
-        PlayerFilter::Monarch => Ok(game.monarch.into_iter().collect()),
+        PlayerFilter::Monarch => Ok(game.monarch().into_iter().collect()),
         PlayerFilter::MostLifeTied => {
             let max_life = game
                 .players

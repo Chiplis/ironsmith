@@ -51,6 +51,10 @@ impl TriggerMatcher for QualifiedDieRollTrigger {
                 .map(|roll| SimultaneousTriggerKey::PlayerDieRollBatch(roll.player))
         })
     }
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         let who = self.player.description();
         let verb = if self.player == PlayerFilter::You {

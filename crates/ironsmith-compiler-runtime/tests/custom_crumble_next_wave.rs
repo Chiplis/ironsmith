@@ -27,7 +27,7 @@ fn settle(game: &mut GameState) {
         if game.stack.is_empty() {
             return;
         }
-        ironsmith::game_loop::resolve_stack_entry_with(game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(game, &mut dm).unwrap().expect_complete();
     }
     panic!("trigger processing did not settle");
 }
@@ -93,7 +93,7 @@ fn crumble_selected_price_adds_entry_counters_then_upkeeps_copy_and_last_counter
                         .unwrap();
             }
             assert!(!state.has_pending_action());
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             settle(&mut game);
             let permanent = game.find_object_by_stable_id(stable).unwrap();
             assert_eq!(

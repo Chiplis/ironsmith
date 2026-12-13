@@ -524,7 +524,7 @@ fn p11_volcano_hellion_chosen_damage_to_you_and_target() {
     game.push_to_stack(ironsmith::game_state::StackEntry::ability(hellion, alice, etb.effects.clone())
         .with_targets(vec![ironsmith::game_state::Target::Object(victim)]));
     let mut dm = Three;
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     assert_eq!(game.player(alice).unwrap().life, 17);
     assert_eq!(game.damage_on(victim), 3);
 }
@@ -746,6 +746,12 @@ fn p11_ria_ivor_shields_player_combat_damage_and_creates_that_many_mites() {
         .find_map(|effect| effect.downcast_ref::<ironsmith::effects::PreventNextTimeDamageEffect>())
         .expect("a next-time prevention shield");
     assert!(shield.combat_only);
+    assert!(shield.this_combat);
+    assert!(definition.abilities.iter().any(|ability| matches!(
+        &ability.kind,
+        ironsmith::ability::AbilityKind::Triggered(trigger)
+            if trigger.choices.len() == 1 && trigger.choices[0].is_target()
+    )));
     assert!(matches!(shield.target, ironsmith::effects::PreventNextTimeDamageTarget::AnyPlayer), "{shield:?}");
     assert!(matches!(shield.source, ironsmith::effects::PreventNextTimeDamageSource::Target(_)), "{shield:?}");
     let follow_ups = format!("{:?}", shield.follow_up_effects);

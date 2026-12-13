@@ -73,7 +73,7 @@ fn drain(game: &mut GameState, dm: &mut Choices) {
     let mut queue = TriggerQueue::new(); drain_pending_trigger_events(game, &mut queue);
     put_triggers_on_stack_with_dm(game, &mut queue, dm).unwrap();
     while !game.stack.is_empty() {
-        resolve_stack_entry_with(game, dm).unwrap(); drain_pending_trigger_events(game, &mut queue);
+        resolve_stack_entry_with(game, dm).unwrap().expect_complete(); drain_pending_trigger_events(game, &mut queue);
         put_triggers_on_stack_with_dm(game, &mut queue, dm).unwrap();
     }
 }
@@ -125,7 +125,7 @@ fn ant_man_full_draw_trigger_and_paid_tokens_survive_native_recovery_and_source_
         assert!(game.is_tapped(source)); assert_eq!(game.counter_count(source, CounterType::PlusOnePlusOne), 3 - quantity);
         let mut recovered = game.clone(); game.add_counters(source, CounterType::PlusOnePlusOne, 9);
         execute_effect(&mut recovered, &Effect::move_to_zone(ChooseSpec::SpecificObject(source), Zone::Graveyard, false), &mut EffectContext::new(source, A, &mut dm)).unwrap();
-        for state in [&mut game, &mut recovered] { resolve_stack_entry_with(state, &mut dm).unwrap();
+        for state in [&mut game, &mut recovered] { resolve_stack_entry_with(state, &mut dm).unwrap().expect_complete();
             let insects = tokens(state, A, Subtype::Insect); assert_eq!(insects.len(), quantity as usize);
             for id in insects { let c = state.current_characteristics(id).unwrap(); assert_eq!((c.power, c.toughness), (Some(1), Some(1))); assert_eq!(c.colors, ironsmith::color::ColorSet::GREEN); }
         }
@@ -141,7 +141,7 @@ fn rasputin_full_entry_mana_and_knight_bodies_use_the_actual_dream_cost() {
         for player in [B, C] { assert_eq!(tokens(&game, player, Subtype::Goblin).len(), 1); }
         game.remove_summoning_sickness(source); activate(&mut game, source, 0, &mut dm);
         assert!(game.stack.is_empty()); assert_eq!(game.player(A).unwrap().mana_pool.total(), 1); assert!(dm.numbers.contains(&1));
-        game.untap(source); activate(&mut game, source, 1, &mut dm); receipt(&game, 1, None); resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        game.untap(source); activate(&mut game, source, 1, &mut dm); receipt(&game, 1, None); resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         let knight = tokens(&game, A, Subtype::Knight)[0]; let c = game.current_characteristics(knight).unwrap();
         assert_eq!((c.power,c.toughness),(Some(2),Some(2))); assert_eq!(c.colors, ironsmith::color::ColorSet::WHITE);
         let red = compile_to_runtime_definition("Red witness", "Type: Creature — Goblin\nColor indicator: Red\nPower/Toughness: 1/1", false).unwrap();
@@ -159,7 +159,7 @@ fn jar_full_death_trigger_paid_look_pool_and_bottom_order_keep_unlooked_cards() 
         assert_eq!(game.counter_count(source,CounterType::Eyeball),amount); let original=library(&mut game,6);let chosen_stable=game.object(original[4]).unwrap().stable_id;
         let before=game.player(A).unwrap().library.clone(); dm.pick=Some(original[4]); mana(&mut game,ManaSymbol::Colorless,3);
         activate(&mut game,source,0,&mut dm);receipt(&game,amount,None);assert_eq!(game.counter_count(source,CounterType::Eyeball),0);
-        game=game.clone();resolve_stack_entry_with(&mut game,&mut dm).unwrap();assert_eq!(game.player(A).unwrap().mana_pool.total(),0);
+        game=game.clone();resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();assert_eq!(game.player(A).unwrap().mana_pool.total(),0);
         if amount==0 { assert_eq!(game.player(A).unwrap().library,before);assert!(game.player(A).unwrap().hand.is_empty()); }
         else { assert_eq!(game.player(A).unwrap().hand.len(),1);assert_eq!(game.object(game.player(A).unwrap().hand[0]).unwrap().stable_id,chosen_stable); assert_eq!(dm.ordered.len(),3);
             let after=&game.player(A).unwrap().library; assert_eq!(&after[3..],&before[..2]);assert_eq!(&after[..3],dm.ordered.as_slice());
@@ -171,7 +171,7 @@ fn jar_full_death_trigger_paid_look_pool_and_bottom_order_keep_unlooked_cards() 
 fn independent_mana_x_does_not_replace_the_paid_counter_quantity() {
     let text="Type: Artifact\n{X}, {T}, Remove any number of charge counters from this artifact: Create that many 1/1 green Insect creature tokens. Draw X cards.";
     for definition in definitions_text("Independent quantities",text) { let mut game=game();let source=game.create_object_from_definition(&definition,A,Zone::Battlefield);game.add_counters(source,CounterType::Charge,5);library(&mut game,6);mana(&mut game,ManaSymbol::Colorless,3);
-        let mut dm=Choices {quantity:2,announced_x:3,..Default::default()};activate(&mut game,source,0,&mut dm);receipt(&game,2,Some(3));assert_eq!(game.counter_count(source,CounterType::Charge),3);resolve_stack_entry_with(&mut game,&mut dm).unwrap();assert_eq!(tokens(&game,A,Subtype::Insect).len(),2);assert_eq!(game.player(A).unwrap().hand.len(),3);
+        let mut dm=Choices {quantity:2,announced_x:3,..Default::default()};activate(&mut game,source,0,&mut dm);receipt(&game,2,Some(3));assert_eq!(game.counter_count(source,CounterType::Charge),3);resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();assert_eq!(tokens(&game,A,Subtype::Insect).len(),2);assert_eq!(game.player(A).unwrap().hand.len(),3);
     }
 }
 
@@ -187,10 +187,10 @@ fn hankyu_both_grants_keep_exact_equipment_counters_recipient_tap_and_lifelink_s
         let second = game.create_object_from_definition(&definition,A,Zone::Battlefield);
         let mut dm = Choices {target:Some(Target::Object(host)),..Default::default()};
         mana(&mut game,ManaSymbol::Colorless,8);
-        for equipment in [first,second] {activate(&mut game,equipment,0,&mut dm);resolve_stack_entry_with(&mut game,&mut dm).unwrap();assert_eq!(game.object(equipment).unwrap().attached_to,Some(ironsmith::object::AttachmentTarget::Object(host)));}
+        for equipment in [first,second] {activate(&mut game,equipment,0,&mut dm);resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();assert_eq!(game.object(equipment).unwrap().attached_to,Some(ironsmith::object::AttachmentTarget::Object(host)));}
         game.add_counters(host,CounterType::Aim,9);game.add_counters(first,CounterType::Arrow,5);game.add_counters(second,CounterType::Aim,7);
         dm.target=None;
-        for expected in [1,2] {activate(&mut game,host,0,&mut dm);assert!(game.is_tapped(host));resolve_stack_entry_with(&mut game,&mut dm).unwrap();assert_eq!(game.counter_count(first,CounterType::Aim),expected);assert_eq!(game.counter_count(second,CounterType::Aim),7);game.untap(host);}
+        for expected in [1,2] {activate(&mut game,host,0,&mut dm);assert!(game.is_tapped(host));resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();assert_eq!(game.counter_count(first,CounterType::Aim),expected);assert_eq!(game.counter_count(second,CounterType::Aim),7);game.untap(host);}
         apply(&mut game,foreign,Effect::gain_control_with_duration(ChooseSpec::SpecificObject(first),ironsmith::effect::Until::Forever),&mut dm);
         assert_eq!(game.current_controller(first),Some(B));
         let target=if lifetime=="target left" {Target::Object(foreign)} else {Target::Player(B)};
@@ -203,7 +203,7 @@ fn hankyu_both_grants_keep_exact_equipment_counters_recipient_tap_and_lifelink_s
             "target left" => {execute_effect(&mut game,&Effect::move_to_zone(ChooseSpec::SpecificObject(foreign),Zone::Graveyard,false),&mut EffectContext::new(host,A,&mut dm)).unwrap();}
             _ => {}
         }
-        game=game.clone();resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+        game=game.clone();resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
         assert_eq!(game.player(A).unwrap().life,if lifetime=="target left" {20} else {22});
         assert_eq!(game.player(B).unwrap().life,if lifetime=="target left" {20} else {18});
     }}
@@ -213,8 +213,8 @@ fn hankyu_zero_removal_is_a_completed_cost_receipt() {
     for definition in definitions("Hankyu") {
         let mut game=game();let host=creature(&mut game,A,Zone::Battlefield,"Empty bow host",2,3);game.remove_summoning_sickness(host);
         let equipment=game.create_object_from_definition(&definition,A,Zone::Battlefield);mana(&mut game,ManaSymbol::Colorless,4);
-        let mut dm=Choices {target:Some(Target::Object(host)),..Default::default()};activate(&mut game,equipment,0,&mut dm);resolve_stack_entry_with(&mut game,&mut dm).unwrap();
-        dm.target=Some(Target::Player(B));activate(&mut game,host,1,&mut dm);receipt(&game,0,None);assert!(game.is_tapped(host));resolve_stack_entry_with(&mut game,&mut dm).unwrap();assert_eq!(game.player(B).unwrap().life,20);
+        let mut dm=Choices {target:Some(Target::Object(host)),..Default::default()};activate(&mut game,equipment,0,&mut dm);resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
+        dm.target=Some(Target::Player(B));activate(&mut game,host,1,&mut dm);receipt(&game,0,None);assert!(game.is_tapped(host));resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();assert_eq!(game.player(B).unwrap().life,20);
     }
 }
 
@@ -231,7 +231,7 @@ fn simic_full_evolve_body_checks_either_characteristic_your_entries_and_resoluti
         let outcome=execute_effect(&mut game,&Effect::move_to_zone(ChooseSpec::SpecificObject(entrant),Zone::Battlefield,false),&mut EffectContext::new(source,A,&mut dm)).unwrap();
         let mut queue=TriggerQueue::new();for event in outcome.events {for entry in check_triggers(&game,&event) {queue.add(entry);}}
         put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut dm).unwrap();assert!(!game.stack.is_empty());
-        game.add_counters(source,CounterType::PlusOnePlusOne,5);resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+        game.add_counters(source,CounterType::PlusOnePlusOne,5);resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
         assert_eq!(game.counter_count(source,CounterType::PlusOnePlusOne),7,"the intervening comparison must be rechecked");
     }
 }
@@ -250,8 +250,8 @@ fn simic_declares_before_targets_locks_one_payment_and_keeps_actual_result_after
         let pending=state.pending_activation.as_ref().unwrap();assert_eq!(pending.counter_removal_declaration.unwrap().amount,2);assert!(pending.effect_outcomes.is_empty());assert_eq!(pending.x_value,None);
         game.add_counters(source,CounterType::PlusOnePlusOne,3);finish(&mut game,&mut queue,&mut state,progress,&mut dm);
         assert_eq!(dm.numbers,vec![1],"payment cannot ask a second quantity");receipt(&game,2,None);assert!(game.is_tapped(source));assert_eq!(game.counter_count(source,CounterType::PlusOnePlusOne),5);
-        let mut fizzled=game.clone();fizzled.add_counters(target,CounterType::PlusOnePlusOne,1);resolve_stack_entry_with(&mut fizzled,&mut dm).unwrap();assert_eq!(fizzled.current_controller(target),Some(B));
-        execute_effect(&mut game,&Effect::move_to_zone(ChooseSpec::SpecificObject(source),Zone::Graveyard,false),&mut EffectContext::new(source,A,&mut dm)).unwrap();game=game.clone();resolve_stack_entry_with(&mut game,&mut dm).unwrap();assert_eq!(game.current_controller(target),Some(A));
+        let mut fizzled=game.clone();fizzled.add_counters(target,CounterType::PlusOnePlusOne,1);resolve_stack_entry_with(&mut fizzled,&mut dm).unwrap().expect_complete();assert_eq!(fizzled.current_controller(target),Some(B));
+        execute_effect(&mut game,&Effect::move_to_zone(ChooseSpec::SpecificObject(source),Zone::Graveyard,false),&mut EffectContext::new(source,A,&mut dm)).unwrap();game=game.clone();resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();assert_eq!(game.current_controller(target),Some(A));
     }
 }
 #[test]
@@ -266,7 +266,7 @@ fn simic_replacement_modified_costs_stay_paid_and_actual_counts_control_resoluti
         let GameProgress::NeedsDecisionCtx(context)=first else {panic!("declaration prompt");};let progress=apply_decision_context_with_dm(&mut game,&mut queue,&mut state,&context,&mut dm).unwrap();
         assert_eq!(state.pending_activation.as_ref().unwrap().counter_removal_declaration.unwrap().amount,2);assert!(state.pending_activation.as_ref().unwrap().effect_outcomes.is_empty());
         finish(&mut game,&mut queue,&mut state,progress,&mut dm);assert!(!state.has_pending_action());assert_eq!(dm.numbers,vec![1]);assert!(game.is_tapped(source));assert_eq!(game.counter_count(source,CounterType::PlusOnePlusOne),4-actual);assert_eq!(game.player(A).unwrap().life,life);assert!(game.effect_store.replacement_effects.get_effect(shield).is_none());receipt(&game,actual,None);
-        game=game.clone();resolve_stack_entry_with(&mut game,&mut dm).unwrap();assert_eq!(game.current_controller(target),Some(if power as u32<=actual {A} else {B}),"CR 118.11 completes the modified payment; resolution reads its actual removal count");
+        game=game.clone();resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();assert_eq!(game.current_controller(target),Some(if power as u32<=actual {A} else {B}),"CR 118.11 completes the modified payment; resolution reads its actual removal count");
     }}
 }
 #[test]
@@ -311,7 +311,7 @@ fn prospective_counter_cost_preserves_independent_mana_x_and_target_repricing() 
         ("Target-priced prospective quantity","Type: Artifact\n{3}, {T}, Remove one or more charge counters from this artifact: Gain control of target creature with power less than or equal to the number of charge counters removed this way. This ability costs {2} less to activate if it targets a colorless creature.",None,1)] {
         for definition in definitions_text(name,text) {
             let mut game=game();let source=game.create_object_from_definition(&definition,A,Zone::Battlefield);game.add_counters(source,CounterType::Charge,5);let target=creature(&mut game,B,Zone::Battlefield,"Prospective target",2,3);library(&mut game,5);mana(&mut game,ManaSymbol::Colorless,available);
-            let mut dm=Choices {quantity:2,announced_x:x.unwrap_or(0),target:Some(Target::Object(target)),..Default::default()};activate(&mut game,source,0,&mut dm);receipt(&game,2,x);assert_eq!(dm.numbers,vec![1]);assert_eq!(game.counter_count(source,CounterType::Charge),3);assert_eq!(game.player(A).unwrap().mana_pool.total(),0);resolve_stack_entry_with(&mut game,&mut dm).unwrap();assert_eq!(game.current_controller(target),Some(A));assert_eq!(game.player(A).unwrap().hand.len(),x.unwrap_or(0) as usize);
+            let mut dm=Choices {quantity:2,announced_x:x.unwrap_or(0),target:Some(Target::Object(target)),..Default::default()};activate(&mut game,source,0,&mut dm);receipt(&game,2,x);assert_eq!(dm.numbers,vec![1]);assert_eq!(game.counter_count(source,CounterType::Charge),3);assert_eq!(game.player(A).unwrap().mana_pool.total(),0);resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();assert_eq!(game.current_controller(target),Some(A));assert_eq!(game.player(A).unwrap().hand.len(),x.unwrap_or(0) as usize);
         }
     }
 }

@@ -40,7 +40,7 @@ fn settle(game: &mut GameState) {
             return;
         }
         while !game.stack.is_empty() {
-            ironsmith::game_loop::resolve_stack_entry_with(game, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(game, &mut dm).unwrap().expect_complete();
         }
     }
     panic!("recursive collection did not settle");
@@ -210,7 +210,7 @@ fn actual_recursive_inherits_each_eligible_kind_but_excludes_designated_abilitie
                     .unwrap();
         }
         assert!(!state.has_pending_action());
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(
             game.player(A).unwrap().life,
             21,

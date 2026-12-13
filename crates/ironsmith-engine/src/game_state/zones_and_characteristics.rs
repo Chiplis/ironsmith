@@ -1609,7 +1609,7 @@ impl GameState {
         }
         self.object_store.changes.record(old_id);
         self.object_store.render_changes.record(old_id);
-        let old_object = ObjectStore::into_owned_object(self.objects.remove(&old_id)?);
+        let old_object = ObjectStore::into_owned_object(self.object_store.objects.remove(&old_id)?);
         self.object_membership_revision += 1;
         // The parts below are copied on write: touch them only to change them
         // (their accessors also mark the zone view changed; keep that).
@@ -1622,6 +1622,9 @@ impl GameState {
             self.auxiliary_tracking_mut().duration_windows.remove(&cast_window);
         }
         self.effect_store.continuous_effects.remove_source_bound_static_effects(old_id);
+        if self.auxiliary_tracking.revealed_opening_hand_cards.contains(&old_id) {
+            self.auxiliary_tracking_mut().revealed_opening_hand_cards.remove(&old_id);
+        }
         self.turn_store.forecast_revealed_hand_cards.remove(&old_id);
         self.turn_store
             .hand_cards_revealed_until_owners_next_turn
@@ -1645,7 +1648,7 @@ impl GameState {
         // A publicly revealed hidden card becomes a new object (CR 400.7).
         self.forget_public_hidden_card_reveal(old_id);
         self.clear_hidden_face_down_cast_claim(old_id);
-        self.stable_id_index.remove(&old_object.stable_id);
+        self.object_store.stable_id_index.remove(&old_object.stable_id);
         if self.commander_tracking.declined_command_zone_moves.contains(&old_id) {
             self.commander_tracking_mut()
                 .declined_command_zone_moves
@@ -5134,7 +5137,7 @@ retain_original_types: false, retain_original_name: false,
         self.bump_mutation_revision();
         self.object_store.changes.record(id);
         self.object_store.render_changes.record(id);
-        if let Some(obj) = self.objects.remove(&id).map(ObjectStore::into_owned_object) {
+        if let Some(obj) = self.object_store.objects.remove(&id).map(ObjectStore::into_owned_object) {
             self.object_membership_revision += 1;
             self.effect_store.continuous_effects.remove_source_bound_static_effects(id);
             if let Some(target) = obj.attached_to {
@@ -5151,7 +5154,7 @@ retain_original_types: false, retain_original_name: false,
                     }
                 }
             }
-            self.stable_id_index.remove(&obj.stable_id);
+            self.object_store.stable_id_index.remove(&obj.stable_id);
             self.auxiliary_tracking_mut()
                 .sector_designations
                 .remove(&id);
@@ -5211,22 +5214,22 @@ retain_original_types: false, retain_original_name: false,
         match zone {
             Zone::Battlefield => {
                 let before = self.battlefield.len();
-                self.battlefield.remove_id(id);
+                self.object_store.battlefield.remove_id(id);
                 removed = self.battlefield.len() != before;
             }
             Zone::Command => {
                 let before = self.command_zone.len();
-                self.command_zone.remove_id(id);
+                self.object_store.command_zone.remove_id(id);
                 removed = self.command_zone.len() != before;
             }
             Zone::Exile => {
                 let before = self.exile.len();
-                self.exile.remove_id(id);
+                self.object_store.exile.remove_id(id);
                 removed = self.exile.len() != before;
             }
             Zone::Ante => {
                 let before = self.ante.len();
-                self.ante.remove_id(id);
+                self.object_store.ante.remove_id(id);
                 removed = self.ante.len() != before;
             }
             Zone::Library => {

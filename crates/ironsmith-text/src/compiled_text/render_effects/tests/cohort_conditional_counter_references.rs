@@ -133,7 +133,7 @@ fn cohort_named_permanent_replacement_replaces_instead_of_stacking_stat_penaltie
         crate::game_loop::put_triggers_on_stack(&mut game, &mut queue).unwrap();
         assert_eq!(game.stack.len(), 1);
         let mut choices = crate::decision::SelectFirstDecisionMaker;
-        crate::game_loop::resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+        crate::game_loop::resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
         assert_eq!(
             game.calculated_characteristics(target).unwrap().power,
             Some(if witch_owner == Some(0) { 6 } else { 9 })

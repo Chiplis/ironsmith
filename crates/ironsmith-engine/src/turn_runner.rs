@@ -264,12 +264,6 @@ struct PendingTurnActionChoices {
 }
 
 #[derive(Debug, Clone)]
-struct PendingCleanupDiscard {
-    cards: Vec<ObjectId>,
-    choices: PendingTurnActionChoices,
-}
-
-#[derive(Debug, Clone)]
 struct PendingTurnDraw {
     player: PlayerId,
     count: usize,
@@ -424,7 +418,7 @@ fn next_blocker_mana_window_context(
 /// Untap-step choices (CR 502.3): "you may choose not to untap" prompts and
 /// the Winter Orb family's choice of which permanents untap. The step runs on
 /// a clone with the answers so far; a new prompt pauses the runner.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 struct PendingUntapChoices {
     answers: Vec<AttackCostAnswer>,
     prompt: Option<DecisionContext>,
@@ -835,6 +829,8 @@ pub struct TurnRunner {
     /// CR 614.10 draw-step skip offer (player, source, "if you do" program)
     /// awaiting its answer (Fasting).
     pending_draw_step_skip: Option<(PlayerId, ObjectId, Vec<crate::effect::Effect>)>,
+    pending_step_followup_choices: Option<PendingUntapChoices>,
+    choosing_mandatory_step_skip: bool,
     /// Pending CR 616 choice among draw replacement effects.
     pending_draw_replacement: Option<PendingDrawReplacementChoice>,
     /// Pending first-draw reveal decisions that pause the draw step.
@@ -849,7 +845,9 @@ pub struct TurnRunner {
     pending_saga_lore_choices: Option<PendingTurnActionChoices>,
     pending_mana_loss_choices: Option<PendingTurnActionChoices>,
     skipped_phase_boundary: Option<(Step, Phase, TurnScheduleDestination)>,
-    pending_cleanup_discard: Option<PendingCleanupDiscard>,
+    /// CR 805.6: all teammates choose before any selected card leaves a hand.
+    cleanup_discard_selections: Vec<crate::effects::cards::CleanupDiscardSelection>,
+    pending_cleanup_discard: Option<PendingTurnActionChoices>,
     /// Active teammates whose turn-based draw is still pending this draw step.
     remaining_draw_players: Vec<PlayerId>,
     /// Draw events accumulated while shared-team draw choices pause and resume.
@@ -909,6 +907,8 @@ impl TurnRunner {
             pending_boolean: None,
             pending_turn_begin_skip: None,
             pending_draw_step_skip: None,
+            pending_step_followup_choices: None,
+            choosing_mandatory_step_skip: false,
             pending_draw_replacement: None,
             pending_draw_reveal: None,
             pending_draw_replacement_effects: None,
@@ -919,6 +919,7 @@ impl TurnRunner {
             pending_saga_lore_choices: None,
             pending_mana_loss_choices: None,
             skipped_phase_boundary: None,
+            cleanup_discard_selections: Vec::new(),
             pending_cleanup_discard: None,
             remaining_draw_players: Vec::new(),
             shared_draw_events: Vec::new(),
@@ -969,13 +970,14 @@ impl TurnRunner {
         tq: &mut TriggerQueue,
     ) -> Result<TurnAction, GameLoopError> {
         let retrying_untap_choice = self.has_pending_untap_continuation();
+        let retrying_step_followup = self.pending_step_followup_choices.is_some() || self.choosing_mandatory_step_skip;
         let retrying_face_up_choice = self.pending_face_up_choices.is_some();
         let retrying_reveal_offer = self.pending_draw_reveal.as_ref().is_some_and(|pending|pending.offers.is_some());
         let runner_checkpoint = self.clone();
         let game_checkpoint = game.clone();
         let queue_checkpoint = tq.clone();
         let result = self.advance_inner(game, tq);
-        if ((retrying_untap_choice || retrying_face_up_choice || retrying_reveal_offer) && result.is_err())
+        if ((retrying_untap_choice || retrying_face_up_choice || retrying_reveal_offer || retrying_step_followup) && result.is_err())
             || matches!(&result, Err(GameLoopError::ExecutionFailed(error)) if error.is_incomplete_execution())
         {
             // Retain the accepted prefix and submitted response together with
@@ -994,7 +996,7 @@ impl TurnRunner {
         tq: &mut TriggerQueue,
     ) -> Result<TurnAction, GameLoopError> {
         if game.turn_store.end_combat_phase_procedure_pending {
-            // CR 724.2a: external entries triggered before the procedure cease
+            // CR 725.2a: external entries triggered before the procedure cease
             // to exist. Events produced during stack exile remain staged in
             // GameState until the following phase's priority window.
             *tq = TriggerQueue::new();
@@ -1002,7 +1004,7 @@ impl TurnRunner {
             self.state = TurnState::EndCombatPhaseSbas;
         }
         if game.turn_store.end_turn_procedure_pending {
-            // CR 724.1a: entries already in the external queue triggered
+            // CR 725.1a: entries already in the external queue triggered
             // before the procedure. Events created by stack exile remain in
             // GameState and are discovered during the cleanup trigger check.
             *tq = TriggerQueue::new();
@@ -1013,7 +1015,7 @@ impl TurnRunner {
         let skipped_state = match self.state {
             TurnState::Untap if self.pending_untap_boundary.is_none() => Some((Step::Untap, false)),
             TurnState::Upkeep => Some((Step::Upkeep, false)),
-            TurnState::Draw => Some((Step::Draw, true)),
+            // Draw-step skips compete with optional replacements before the step starts.
             TurnState::BeginCombat => Some((Step::BeginCombat, false)),
             TurnState::DeclareAttackersDecision => Some((Step::DeclareAttackers, false)),
             TurnState::DeclareBlockersCheck => Some((Step::DeclareBlockers, false)),
@@ -1025,14 +1027,23 @@ impl TurnRunner {
             TurnState::CleanupDiscard => Some((Step::Cleanup, true)),
             _ => None,
         };
-        if let Some((step, ends_phase)) = skipped_state
-            && game.consume_step_skip(active_player, step)
+        let skipped = if let Some((step, ends_phase)) = skipped_state
+            && self.pending_step_followup_choices.is_none()
         {
-            let ends_phase = ends_phase
-                || game
-                    .turn_store
-                    .active_added_step
-                    .is_some_and(|scheduled| scheduled.isolated_phase);
+            match self.mandatory_step_skip(game, step) {
+                StepSkipOffer::Prompt(prompt) => return Ok(TurnAction::Decision(prompt)),
+                StepSkipOffer::Skipped => Some((step, ends_phase)),
+                StepSkipOffer::None => None,
+            }
+        } else {
+            None
+        };
+        if let Some((step, ends_phase)) = skipped {
+            if step == Step::Untap {
+                game.turn_store.pending_day_night_check = None;
+            }
+            let ends_phase = game.turn_store.active_added_step
+                .map_or(ends_phase, |scheduled| scheduled.isolated_phase);
             if matches!(self.state, TurnState::DeclareBlockersCheck) {
                 self.first_step_strikers = first_step_strikers(game, &self.combat);
                 self.has_first_strike = !self.first_step_strikers.is_empty();
@@ -1057,7 +1068,8 @@ impl TurnRunner {
                 _ => TurnScheduleDestination::Complete,
             };
             self.state = if ends_phase {
-                let phase = game.turn.phase;
+                let phase = game.turn_store.active_added_step
+                    .map_or(step.containing_phase(), |scheduled| scheduled.phase);
                 self.skipped_phase_boundary = Some((step, phase, normal_next));
                 // The skipped step does not exist, but the containing phase
                 // still ends. Retain that exact continuation across choices.
@@ -1088,50 +1100,20 @@ impl TurnRunner {
 
                 game.establish_turn_start_continuous_control();
 
-                // Untap step — no priority
-                game.turn.phase = Phase::Beginning;
-                game.turn.step = Some(Step::Untap);
-
-                if game.consume_step_skip(game.turn.active_player, Step::Untap) {
-                    // CR 502.2: a skipped untap step has no day/night check.
-                    game.turn_store.pending_day_night_check = None;
-                    self.state = finish_step(
-                        game,
-                        Step::Untap,
-                        TurnScheduleDestination::Step(Step::Upkeep),
-                    );
-                    return Ok(TurnAction::Continue);
-                }
-                // CR 614.10: a static "skip your untap step" (Stasis) passes the
-                // whole step, including its untapping and phasing.
-                if game.player_skips_untap_step(game.turn.active_player) {
-                    game.turn_store.pending_day_night_check = None;
-                    self.state = finish_step(
-                        game,
-                        Step::Untap,
-                        TurnScheduleDestination::Step(Step::Upkeep),
-                    );
-                    return Ok(TurnAction::Continue);
-                }
-
                 self.pending_untap_choices = None;
                 self.pending_untap_boundary = None;
                 self.pending_boolean = None;
-                if let Some(prompt) = self.run_untap_step_with_choices(game, Vec::new())? {
-                    self.state = TurnState::Untap;
-                    return Ok(TurnAction::Decision(prompt));
-                }
-
-                self.state = TurnState::UntapEndMana;
-                Ok(TurnAction::Continue)
+                self.state = TurnState::Untap;
+                self.advance_inner(game, tq)
             }
 
             TurnState::Untap => {
                 // An additional beginning phase (Sphinx of the Second Sun)
                 // enters here directly rather than through BeginTurn; its
                 // steps belong to the beginning phase (CR 500.8, 501.1).
-                game.turn.phase = Phase::Beginning;
-                game.turn.step = Some(Step::Untap);
+                if let Some(action) = self.begin_timing(game, tq, Phase::Beginning, Some(Step::Untap))? {
+                    return Ok(action);
+                }
                 let mut pending =
                     self.pending_untap_choices
                         .take()
@@ -1157,12 +1139,12 @@ impl TurnRunner {
                 let (step, phase, next) = self.skipped_phase_boundary.clone().ok_or_else(|| {
                     GameLoopError::InvalidState("missing skipped-phase mana continuation".into())
                 })?;
-                game.turn.phase = phase;
-                game.turn.step = Some(if phase == Phase::Combat {
-                    Step::EndCombat
-                } else {
-                    step
-                });
+                // Combat-duration mana expires at the enclosing phase boundary.
+                // A skipped draw step must never become the current step.
+                if phase == Phase::Combat {
+                    game.turn.phase = phase;
+                    game.turn.step = Some(Step::EndCombat);
+                }
                 if let Some(prompt) = self.empty_mana_pools_with_choices(game)? {
                     return Ok(TurnAction::Decision(prompt));
                 }
@@ -1191,23 +1173,9 @@ impl TurnRunner {
             }
 
             TurnState::Upkeep => {
-                if game
-                    .turn_players()
-                    .into_iter()
-                    .any(|player| game.player_skips_upkeep_step(player))
-                {
-                    game.turn.phase = Phase::Beginning;
-                    game.turn.step = Some(Step::Upkeep);
-                    game.reset_priority_for_new_window();
-                    self.state = finish_step(
-                        game,
-                        Step::Upkeep,
-                        TurnScheduleDestination::Step(Step::Draw),
-                    );
-                    return Ok(TurnAction::Continue);
+                if let Some(action) = self.begin_timing(game, tq, Phase::Beginning, Some(Step::Upkeep))? {
+                    return Ok(action);
                 }
-                game.turn.phase = Phase::Beginning;
-                game.turn.step = Some(Step::Upkeep);
                 for player in game.turn_players() {
                     game.mark_upkeep_began(player);
                 }
@@ -1234,64 +1202,52 @@ impl TurnRunner {
             }
 
             TurnState::Draw => {
-                // CR 702.57b: a Forecast card stops being revealed as soon as
-                // a step other than upkeep begins.
-                game.clear_forecast_revealed_hand_cards();
-                game.turn.phase = Phase::Beginning;
-                game.turn.step = Some(Step::Draw);
-                game.refresh_continuous_state()
-                    .map_err(crate::effects::ExecutionError::ContinuousDiscovery)?;
                 let draw_not_started = self.remaining_draw_players.is_empty()
+                    && self.pending_turn_draw.is_none()
                     && self.pending_draw_replacement.is_none()
                     && self.pending_draw_replacement_effects.is_none()
                     && self.pending_draw_reveal.is_none()
-                    && self.pending_commander_choice.is_none();
-                // CR 614.10: "If you would begin your draw step, you may skip
-                // that step instead" (Fasting) is offered before the step
-                // begins; an accepted skip passes the step exactly like the
-                // mandatory skip below.
+                    && self.pending_commander_choice.is_none()
+                    && self.pending_step_followup_choices.is_none();
                 if draw_not_started {
-                    match self.offer_draw_step_skips(game, tq)? {
-                        DrawStepSkipOffer::Prompt(prompt) => {
-                            return Ok(TurnAction::Decision(prompt));
+                    game.refresh_continuous_state()
+                        .map_err(crate::effects::ExecutionError::ContinuousDiscovery)?;
+                    // CR 103.8 and 614.10: the starting player's skipped draw
+                    // step never begins. On an available step, apply the
+                    // affected player's chosen skip before consuming another.
+                    let skipped = if game.should_skip_first_turn_draw(active_player) {
+                        true
+                    } else {
+                        let offer = match self.offer_draw_step_skips(game) {
+                            StepSkipOffer::None => self.mandatory_step_skip(game, Step::Draw),
+                            offer => offer,
+                        };
+                        match offer {
+                            StepSkipOffer::Prompt(prompt) => return Ok(TurnAction::Decision(prompt)),
+                            StepSkipOffer::Skipped => true,
+                            StepSkipOffer::None => false,
                         }
-                        DrawStepSkipOffer::Skipped => {
-                            game.turn_store.draw_step_skip_declined.clear();
-                            game.reset_priority_for_new_window();
-                            self.state = finish_step_and_phase(
-                                game,
-                                Step::Draw,
-                                Phase::Beginning,
-                                TurnScheduleDestination::Phase(Phase::FirstMain),
-                            );
-                            return Ok(TurnAction::Continue);
-                        }
-                        DrawStepSkipOffer::None => {}
+                    };
+                    if skipped {
+                        game.turn_store.draw_step_skip_declined.clear();
+                        game.reset_priority_for_new_window();
+                        let next = TurnScheduleDestination::Phase(Phase::FirstMain);
+                        self.state = match game.turn_store.active_added_step {
+                            Some(scheduled) if !scheduled.isolated_phase => finish_step(game, Step::Draw, next),
+                            scheduled => {
+                                let phase = scheduled.map_or(Phase::Beginning, |s| s.phase);
+                                self.skipped_phase_boundary = Some((Step::Draw, phase, next));
+                                TurnState::SkippedPhaseEndMana
+                            }
+                        };
+                        return Ok(TurnAction::Continue);
                     }
                 }
-                // CR 614.10 / 500.11: "Skip your draw step" (Necropotence)
-                // proceeds past the whole step as though it didn't exist: no
-                // turn-based draw, no "beginning of draw step" triggers and no
-                // priority window. Anything waiting for the draw step waits
-                // for the next one that actually happens (CR 614.10a).
-                // CR 103.8a-b: the starting player of a two-player (or Two-Headed
-                // Giant) game skips the whole draw step of their first turn.
-                if draw_not_started
-                    && (game.should_skip_first_turn_draw(game.turn.active_player)
-                        || game
-                            .turn_players()
-                            .iter()
-                            .any(|player| game.player_skips_draw_step(*player)))
-                {
-                    game.reset_priority_for_new_window();
-                    self.state = finish_step_and_phase(
-                        game,
-                        Step::Draw,
-                        Phase::Beginning,
-                        TurnScheduleDestination::Phase(Phase::FirstMain),
-                    );
-                    return Ok(TurnAction::Continue);
+                if let Some(action) = self.begin_timing(game, tq, Phase::Beginning, Some(Step::Draw))? {
+                    return Ok(action);
                 }
+                game.refresh_continuous_state()
+                    .map_err(crate::effects::ExecutionError::ContinuousDiscovery)?;
                 let draw_events = match self.execute_draw_step_with_choices(game)? {
                     RunnerProgress::Complete(draw_events) => draw_events,
                     RunnerProgress::NeedsDecision(ctx) => return Ok(TurnAction::Decision(ctx)),
@@ -1342,8 +1298,9 @@ impl TurnRunner {
                     );
                     return Ok(TurnAction::Continue);
                 }
-                game.turn.phase = Phase::FirstMain;
-                game.turn.step = None;
+                if let Some(action) = self.begin_timing(game, tq, Phase::FirstMain, None)? {
+                    return Ok(action);
+                }
                 game.mark_main_phase_started();
                 game.reset_priority_for_new_window();
                 generate_and_queue_step_triggers(game, tq);
@@ -1418,9 +1375,10 @@ impl TurnRunner {
                     };
                     return Ok(TurnAction::Continue);
                 }
-                game.turn.phase = Phase::Combat;
+                if let Some(action) = self.begin_timing(game, tq, Phase::Combat, Some(Step::BeginCombat))? {
+                    return Ok(action);
+                }
                 game.mark_combat_phase_started();
-                game.turn.step = Some(Step::BeginCombat);
                 game.reset_priority_for_new_window();
                 // CR 703.4h / 507.1: immediately after the beginning of combat
                 // step begins, the active player chooses the defending player
@@ -1479,7 +1437,9 @@ impl TurnRunner {
                 self.sync_combat_from_game(game);
                 self.combat.last_attack_declaration_step_players = None;
                 game.combat = Some(self.combat.clone());
-                game.turn.step = Some(Step::DeclareAttackers);
+                if let Some(action) = self.begin_timing(game, tq, Phase::Combat, Some(Step::DeclareAttackers))? {
+                    return Ok(action);
+                }
                 game.reset_priority_for_new_window();
                 self.pending_attacker_optional_costs = None;
                 self.pending_attacker_mana_window = None;
@@ -1764,16 +1724,18 @@ impl TurnRunner {
                         TurnScheduleDestination::Step(Step::EndCombat),
                     );
                     Ok(TurnAction::Continue)
-                } else if self.combat.attackers.is_empty() {
-                    // The step happens, but no creature is attacking anyone,
-                    // so no player declares blockers.
-                    game.turn.step = Some(Step::DeclareBlockers);
-                    self.combat.block_declaration_complete = true;
-                    game.combat = Some(self.combat.clone());
-                    game.reset_priority_for_new_window();
-                    self.state = TurnState::DeclareBlockersPriority;
-                    Ok(TurnAction::RunPriority)
                 } else {
+                    if let Some(action) = self.begin_timing(game, tq, Phase::Combat, Some(Step::DeclareBlockers))? {
+                        return Ok(action);
+                    }
+                    if self.combat.attackers.is_empty() {
+                        // The step happens, but nobody needs to declare blockers.
+                        self.combat.block_declaration_complete = true;
+                        game.combat = Some(self.combat.clone());
+                        game.reset_priority_for_new_window();
+                        self.state = TurnState::DeclareBlockersPriority;
+                        return Ok(TurnAction::RunPriority);
+                    }
                     self.remaining_defending_players =
                         attacked_defending_players_in_apnap_order(game, &self.combat);
                     self.declared_block_pairs.clear();
@@ -2019,7 +1981,9 @@ impl TurnRunner {
             }
 
             TurnState::CombatDamageFirstStrike => {
-                game.turn.step = Some(Step::CombatDamage);
+                if let Some(action) = self.begin_timing(game, tq, Phase::Combat, Some(Step::CombatDamage))? {
+                    return Ok(action);
+                }
                 self.pending_distribution = None;
                 self.state = TurnState::CombatDamageFirstStrikeAssign;
                 Ok(TurnAction::Continue)
@@ -2063,7 +2027,9 @@ impl TurnRunner {
             }
 
             TurnState::CombatDamageRegular => {
-                game.turn.step = Some(Step::CombatDamage);
+                if let Some(action) = self.begin_timing(game, tq, Phase::Combat, Some(Step::CombatDamage))? {
+                    return Ok(action);
+                }
                 self.pending_distribution = None;
                 self.state = TurnState::CombatDamageRegularAssign;
                 Ok(TurnAction::Continue)
@@ -2107,7 +2073,9 @@ impl TurnRunner {
             }
 
             TurnState::EndCombat => {
-                game.turn.step = Some(Step::EndCombat);
+                if let Some(action) = self.begin_timing(game, tq, Phase::Combat, Some(Step::EndCombat))? {
+                    return Ok(action);
+                }
                 game.reset_priority_for_new_window();
                 generate_and_queue_step_triggers(game, tq);
                 game.combat = Some(self.combat.clone());
@@ -2183,8 +2151,9 @@ impl TurnRunner {
                     );
                     return Ok(TurnAction::Continue);
                 }
-                game.turn.phase = Phase::NextMain;
-                game.turn.step = None;
+                if let Some(action) = self.begin_timing(game, tq, Phase::NextMain, None)? {
+                    return Ok(action);
+                }
                 game.mark_main_phase_started();
                 game.reset_priority_for_new_window();
                 generate_and_queue_step_triggers(game, tq);
@@ -2205,8 +2174,9 @@ impl TurnRunner {
             // Ending Phase
             // ================================================================
             TurnState::EndStep => {
-                game.turn.phase = Phase::Ending;
-                game.turn.step = Some(Step::End);
+                if let Some(action) = self.begin_timing(game, tq, Phase::Ending, Some(Step::End))? {
+                    return Ok(action);
+                }
                 game.turn_store.end_steps_started_this_turn =
                     game.turn_store.end_steps_started_this_turn.saturating_add(1);
                 game.reset_priority_for_new_window();
@@ -2229,12 +2199,12 @@ impl TurnRunner {
             }
 
             TurnState::EndTurnSbas => {
-                // CR 724.1c: check SBAs to a fixed point without granting
+                // CR 725.1c: check SBAs to a fixed point without granting
                 // priority or putting the resulting triggers on the stack.
                 match self.apply_sbas_until_commander_choice(game, tq)? {
                     RunnerProgress::NeedsDecision(ctx) => Ok(TurnAction::Decision(ctx)),
                     RunnerProgress::Complete(()) => {
-                        // CR 724.1d-f: end combat, skip the end step, and enter
+                        // CR 725.1d-f: end combat, skip the end step, and enter
                         // the ordinary resumable cleanup procedure directly.
                         let ending_combat = matches!(game.turn.phase, Phase::Combat);
                         if ending_combat {
@@ -2256,7 +2226,7 @@ impl TurnRunner {
                         if ending_combat {
                             game.cleanup_effects_end_of_combat();
                         }
-                        // CR 724.1d: every phase and step between here and the
+                        // CR 725.1d: every phase and step between here and the
                         // cleanup step is skipped, including additional phases
                         // and steps created earlier this turn. Only steps added
                         // after the cleanup step itself survive.
@@ -2277,11 +2247,13 @@ impl TurnRunner {
                                     )
                             });
                         }
+                        if game.turn.step == Some(Step::Upkeep) {
+                            game.finish_upkeep_duration_tracking();
+                        }
                         game.finish_draw_step_tracking();
-                        game.turn.phase = Phase::Ending;
-                        game.turn.step = Some(Step::Cleanup);
+                        game.enter_turn_timing(Phase::Ending, Some(Step::Cleanup));
                         game.turn.priority_player = None;
-                        // CR 724.1f / 514.3a: the cleanup step still begins.
+                        // CR 725.1f / 514.3a: the cleanup step still begins.
                         generate_and_queue_step_triggers(game, tq);
                         self.state = TurnState::CleanupDiscard;
                         Ok(TurnAction::Continue)
@@ -2294,11 +2266,14 @@ impl TurnRunner {
                 // (next) cleanup step" trigger as the step begins and wait
                 // for the 514.3a check. Generate the step event once, on the
                 // first entry (discard prompts re-enter this state).
-                if game.turn.step != Some(Step::Cleanup) {
-                    game.turn.step = Some(Step::Cleanup);
+                let beginning_cleanup = game.turn.step != Some(Step::Cleanup)
+                    || self.pending_step_followup_choices.is_some();
+                if let Some(action) = self.begin_timing(game, tq, Phase::Ending, Some(Step::Cleanup))? {
+                    return Ok(action);
+                }
+                if beginning_cleanup {
                     generate_and_queue_step_triggers(game, tq);
                 }
-                game.turn.step = Some(Step::Cleanup);
                 self.advance_cleanup_discard(game)
             }
 
@@ -2353,7 +2328,7 @@ impl TurnRunner {
                 Ok(TurnAction::Continue)
             }
 
-            TurnState::CleanupRecursiveDiscard => self.advance_cleanup_discard_recursive(game),
+            TurnState::CleanupRecursiveDiscard => self.advance_cleanup_discard(game),
 
             TurnState::Complete => {
                 if let Some(prompt) = self.offer_turn_begin_skips(game, tq)? {
@@ -2411,63 +2386,116 @@ impl TurnRunner {
         }
     }
 
+    /// Enter a step or phase that actually happens. CR 614.10b puts
+    /// a skipped step's follow-up here, before ordinary turn-based actions.
+    fn begin_timing(
+        &mut self, game: &mut GameState, tq: &mut TriggerQueue, phase: Phase, step: Option<Step>,
+    ) -> Result<Option<TurnAction>, GameLoopError> {
+        let phase = game.turn_store.active_added_step.map_or(phase, |added| added.phase);
+        game.enter_turn_timing(phase, step);
+        if game.turn_store.draw_step_skip_followups.is_empty() {
+            return Ok(None);
+        }
+        let mut choices = self.pending_step_followup_choices.take().unwrap_or_default();
+        if let Some(response) = choices.response.take() {
+            choices.answers.push(response);
+        } else if let Some(prompt) = choices.prompt.clone() {
+            self.pending_step_followup_choices = Some(choices);
+            return Ok(Some(TurnAction::Decision(prompt)));
+        }
+        let mut next = game.clone();
+        let mut dm = QueuedAttackCostDecisionMaker::new(choices.answers.clone());
+        let followups = std::mem::take(&mut next.turn_store.draw_step_skip_followups);
+        let result = (|| -> Result<(), GameLoopError> {
+            for (player, source, effects) in followups {
+                let mut ctx = crate::effects::ExecutionContext::new(source, player, &mut dm);
+                for effect in effects {
+                    let outcome = crate::effects::execute_effect(&mut next, &effect, &mut ctx)
+                        .map_err(GameLoopError::ExecutionFailed)?;
+                    for event in outcome.events {
+                        next.queue_trigger_event(crate::provenance::ProvNodeId::default(), event);
+                    }
+                }
+            }
+            Ok(())
+        })();
+        if let Some(prompt) = dm.pending_prompt {
+            choices.prompt = Some(prompt.clone());
+            self.pending_step_followup_choices = Some(choices);
+            return Ok(Some(TurnAction::Decision(prompt)));
+        }
+        result?;
+        *game = next;
+        crate::game_loop::try_drain_pending_trigger_events(game, tq)?;
+        Ok(None)
+    }
+
+    /// When two mandatory replacements apply, CR 616.1 lets the affected
+    /// player choose whether to spend the one-shot skip or keep it for later.
+    fn mandatory_step_skip(&mut self, game: &mut GameState, step: Step) -> StepSkipOffer {
+        let player = game.turn.active_player;
+        let continuous = match step {
+            Step::Untap => game.turn_players().iter().any(|&p| game.player_skips_untap_step(p)),
+            Step::Upkeep => game.turn_players().iter().any(|&p| game.player_skips_upkeep_step(p)),
+            Step::Draw => game.turn_players().iter().any(|&p| game.player_skips_draw_step(p)),
+            _ => false,
+        };
+        if continuous {
+            if game.pending_step_skips(player, step) > 0 {
+                if !self.choosing_mandatory_step_skip {
+                    self.pending_boolean = None;
+                    self.choosing_mandatory_step_skip = true;
+                }
+                let Some(use_next_skip) = self.pending_boolean.take() else {
+                    return StepSkipOffer::Prompt(DecisionContext::Boolean(BooleanContext::new(
+                        player, None, format!("Use the effect that skips your next {step}? Decline to use the continuous effect."),
+                    )));
+                };
+                self.choosing_mandatory_step_skip = false;
+                if use_next_skip {
+                    game.consume_step_skip(player, step);
+                }
+            }
+            StepSkipOffer::Skipped
+        } else if game.consume_step_skip(player, step) {
+            StepSkipOffer::Skipped
+        } else {
+            StepSkipOffer::None
+        }
+    }
+
     /// CR 614.10 (Fasting): as the draw step would begin, offer each
     /// draw-step skip replacement to the players taking the turn. Accepting
-    /// runs that replacement's "if you do" program with its permanent as the
+    /// schedules its "if you do" program with its permanent as the
     /// source and skips the whole step; a declined source is not offered
     /// again at this draw step.
     fn offer_draw_step_skips(
         &mut self,
         game: &mut GameState,
-        tq: &mut TriggerQueue,
-    ) -> Result<DrawStepSkipOffer, GameLoopError> {
+    ) -> StepSkipOffer {
         loop {
             if let Some((player, source, effects)) = self.pending_draw_step_skip.clone() {
                 let Some(accepted) = self.pending_boolean.take() else {
-                    return Ok(DrawStepSkipOffer::Prompt(draw_step_skip_prompt(
-                        game, player, source,
-                    )));
+                    return StepSkipOffer::Prompt(draw_step_skip_prompt(game, player, source));
                 };
                 self.pending_draw_step_skip = None;
                 if !accepted {
                     game.turn_store.draw_step_skip_declined.push(source);
                     continue;
                 }
-                let mut hypothetical = game.clone();
-                let mut dm = QueuedAttackCostDecisionMaker::new(Vec::new());
-                let mut events = Vec::new();
-                {
-                    let mut ctx = crate::effects::ExecutionContext::new(source, player, &mut dm);
-                    for effect in &effects {
-                        let outcome =
-                            crate::effects::execute_effect(&mut hypothetical, effect, &mut ctx)
-                                .map_err(GameLoopError::ExecutionFailed)?;
-                        events.extend(outcome.events);
-                    }
-                }
-                if dm.pending_prompt.is_some() {
-                    return Err(GameLoopError::ResolutionFailed(
-                        "draw-step skip follow-up program cannot ask for a choice".into(),
-                    ));
-                }
-                *game = hypothetical;
-                let provenance = crate::provenance::ProvNodeId::default();
-                for event in events {
-                    game.queue_trigger_event(provenance, event);
-                }
-                crate::game_loop::try_drain_pending_trigger_events(game, tq)?;
-                return Ok(DrawStepSkipOffer::Skipped);
+                game.turn_store.draw_step_skip_followups.push((player, source, effects));
+                return StepSkipOffer::Skipped;
             }
             let players = game.turn_players();
             let Some((player, source, effects)) = players.iter().copied().find_map(|player| {
                 game.draw_step_skip_offer(player)
                     .map(|(source, effects)| (player, source, effects))
             }) else {
-                return Ok(DrawStepSkipOffer::None);
+                return StepSkipOffer::None;
             };
             self.pending_draw_step_skip = Some((player, source, effects));
             self.pending_boolean = None;
-            return Ok(DrawStepSkipOffer::Prompt(draw_step_skip_prompt(game, player, source)));
+            return StepSkipOffer::Prompt(draw_step_skip_prompt(game, player, source));
         }
     }
 
@@ -2545,6 +2573,7 @@ impl TurnRunner {
             || self.pending_untap_choices.is_some()
             || self.pending_attraction_choices.is_some()
             || self.pending_restart_entry_choices.is_some()
+            || self.pending_step_followup_choices.is_some()
             || self.pending_draw_replacement_effects.is_some()
             || self.pending_turn_draw.is_some()
             || self.pending_attacker_payment_choices.is_some()
@@ -2578,7 +2607,7 @@ impl TurnRunner {
             return Some(&mut pending.response);
         }
         if let Some(pending) = self.pending_cleanup_discard.as_mut() {
-            return Some(&mut pending.choices.response);
+            return Some(&mut pending.response);
         }
         if let Some(pending) = self.pending_sba_choices.as_mut() {
             return Some(&mut pending.response);
@@ -2590,6 +2619,9 @@ impl TurnRunner {
             return Some(&mut pending.response);
         }
         if let Some(pending) = self.pending_restart_entry_choices.as_mut() {
+            return Some(&mut pending.response);
+        }
+        if let Some(pending) = self.pending_step_followup_choices.as_mut() {
             return Some(&mut pending.response);
         }
         if let Some(pending) = self.pending_draw_replacement_effects.as_mut() {
@@ -3182,25 +3214,8 @@ impl TurnRunner {
         &mut self,
         game: &mut GameState,
     ) -> Result<TurnAction, GameLoopError> {
-        self.advance_cleanup_discard_with_choices(game, false)
-    }
-
-    fn advance_cleanup_discard_recursive(
-        &mut self,
-        game: &mut GameState,
-    ) -> Result<TurnAction, GameLoopError> {
-        self.advance_cleanup_discard_with_choices(game, true)
-    }
-
-    /// Keep the whole selected discard batch in hand while collecting every
-    /// replacement choice. Initial and recursive cleanup share this path.
-    fn advance_cleanup_discard_with_choices(
-        &mut self,
-        game: &mut GameState,
-        recursive: bool,
-    ) -> Result<TurnAction, GameLoopError> {
         let checkpoint = self.clone();
-        let result = self.advance_cleanup_discard_with_choices_inner(game, recursive);
+        let result = self.advance_cleanup_discard_with_choices_inner(game);
         if result.is_err() {
             *self = checkpoint;
         }
@@ -3210,57 +3225,78 @@ impl TurnRunner {
     fn advance_cleanup_discard_with_choices_inner(
         &mut self,
         game: &mut GameState,
-        recursive: bool,
     ) -> Result<TurnAction, GameLoopError> {
-        let (cards, answers) = if let Some(mut pending) = self.pending_cleanup_discard.take() {
-            let Some(answer) = pending.choices.response.take() else {
-                let prompt = pending.choices.prompt.clone();
+        use crate::decisions::DecisionSpec;
+        use crate::decisions::context::SelectionRevealPolicy;
+        use crate::turn::get_cleanup_discard_spec_after;
+
+        let answers = if let Some(mut pending) = self.pending_cleanup_discard.take() {
+            let Some(answer) = pending.response.take() else {
+                let prompt = pending.prompt.clone();
                 self.pending_cleanup_discard = Some(pending);
                 return Ok(TurnAction::Decision(prompt));
             };
-            pending.choices.answers.push(answer);
-            (pending.cards, pending.choices.answers)
-        } else if let Some(cards) = self.pending_discard.take() {
-            (cards, Vec::new())
+            pending.answers.push(answer);
+            pending.answers
         } else {
-            if let Some((player, spec)) = crate::turn::get_cleanup_discard_spec(game) {
-                use crate::decisions::DecisionSpec;
-                return Ok(TurnAction::Decision(spec.build_context(player, None, game)));
+            let last_player = self.cleanup_discard_selections.last().map(|selection| selection.player);
+            let mut next = get_cleanup_discard_spec_after(game, last_player);
+            if let Some(cards) = self.pending_discard.take() {
+                let Some((player, spec)) = next else {
+                    return Err(GameLoopError::InvalidState("unexpected cleanup discard".into()));
+                };
+                if cards.len() != spec.count
+                    || cards.iter().enumerate().any(|(index, id)| {
+                        !spec.hand.contains(id) || cards[..index].contains(id)
+                    })
+                {
+                    return Err(GameLoopError::InvalidState("invalid cleanup discard selection".into()));
+                }
+                self.cleanup_discard_selections.push(
+                    crate::effects::cards::CleanupDiscardSelection::new(game, player, cards),
+                );
+                next = get_cleanup_discard_spec_after(game, Some(player));
             }
-            self.state = TurnState::CleanupApply;
-            return Ok(TurnAction::Continue);
+            if let Some((player, spec)) = next {
+                let mut prompt = spec.build_context(player, None, game);
+                if (!self.cleanup_discard_selections.is_empty()
+                    || get_cleanup_discard_spec_after(game, Some(player)).is_some())
+                    && let DecisionContext::SelectObjects(objects) = &mut prompt
+                {
+                    // CR 101.4a: name only the chosen physical cards. Open their
+                    // identities together after every teammate has chosen.
+                    objects.reveal_policy = SelectionRevealPolicy::None;
+                }
+                return Ok(TurnAction::Decision(prompt));
+            }
+            Vec::new()
         };
 
-        let discarding_player = cleanup_discard_owner(game, &cards);
+        if self.cleanup_discard_selections.is_empty() {
+            self.state = TurnState::CleanupApply;
+            return Ok(TurnAction::Continue);
+        }
         let mut hypothetical = game.clone();
         let mut dm = QueuedAttackCostDecisionMaker::new(answers.clone());
-        crate::turn::apply_cleanup_discard(&mut hypothetical, &cards, &mut dm)
-            .map_err(GameLoopError::ExecutionFailed)?;
+        if let [selection] = self.cleanup_discard_selections.as_slice() {
+            crate::turn::apply_cleanup_discard(&mut hypothetical, &selection.cards, &mut dm)?;
+        } else {
+            crate::effects::cards::apply_shared_cleanup_discards(
+                &mut hypothetical,
+                &self.cleanup_discard_selections,
+                &mut dm,
+            )?;
+        }
         if let Some(prompt) = dm.pending_prompt {
-            self.pending_cleanup_discard = Some(PendingCleanupDiscard {
-                cards,
-                choices: PendingTurnActionChoices {
-                    answers,
-                    prompt: prompt.clone(),
-                    response: None,
-                },
+            self.pending_cleanup_discard = Some(PendingTurnActionChoices {
+                answers,
+                prompt: prompt.clone(),
+                response: None,
             });
             return Ok(TurnAction::Decision(prompt));
         }
         *game = hypothetical;
-        // Each teammate of a shared turn discards to their own hand size.
-        if let Some(player) = discarding_player
-            && let Some((next, spec)) =
-                crate::turn::get_cleanup_discard_spec_after(game, Some(player))
-        {
-            use crate::decisions::DecisionSpec;
-            self.state = if recursive {
-                TurnState::CleanupRecursiveDiscard
-            } else {
-                TurnState::CleanupDiscard
-            };
-            return Ok(TurnAction::Decision(spec.build_context(next, None, game)));
-        }
+        self.cleanup_discard_selections.clear();
         self.state = TurnState::CleanupApply;
         Ok(TurnAction::Continue)
     }
@@ -3300,15 +3336,7 @@ impl TurnRunner {
         game: &mut GameState,
     ) -> Result<RunnerProgress<Vec<crate::triggers::TriggerEvent>>, GameLoopError> {
         if self.remaining_draw_players.is_empty() {
-            let active_players = game.turn_players();
-            if active_players
-                .iter()
-                .any(|player| game.player_skips_draw_step(*player))
-            {
-                game.reset_priority_for_new_window();
-                return Ok(RunnerProgress::Complete(Vec::new()));
-            }
-            self.remaining_draw_players = active_players;
+            self.remaining_draw_players = game.turn_players();
             self.shared_draw_events.clear();
         }
 
@@ -3352,8 +3380,6 @@ impl TurnRunner {
         if !game
             .player(active_player)
             .is_some_and(|player| player.is_in_game())
-            || game.player_skips_draw_step(active_player)
-            || game.should_skip_first_turn_draw(active_player)
             || !game.can_draw(active_player)
         {
             return Ok(RunnerProgress::Complete(Vec::new()));
@@ -4037,13 +4063,13 @@ impl TurnRunner {
     }
 }
 
-/// Where the CR 614.10 draw-step skip offers left the draw step.
-enum DrawStepSkipOffer {
+/// Result of applying replacement effects before a step begins.
+enum StepSkipOffer {
     /// No (further) offer applies; the step begins normally.
     None,
     /// A player must answer an offer.
     Prompt(DecisionContext),
-    /// An offer was accepted and its program ran; the step is skipped.
+    /// One replacement skipped the step.
     Skipped,
 }
 
@@ -4203,7 +4229,7 @@ fn activate_next_scheduled_step(game: &mut GameState) -> TurnState {
         };
         game.turn_store.pending_added_steps.remove(0);
 
-        let before = game.take_added_steps(AddedStepPlacement::BeforeStep(next.step));
+        let before = game.take_added_steps_in_phase(AddedStepPlacement::BeforeStep(next.step), next.phase);
         if !before.is_empty() {
             let mut sequence = before;
             sequence.push(next);
@@ -4212,8 +4238,6 @@ fn activate_next_scheduled_step(game: &mut GameState) -> TurnState {
         }
 
         game.turn_store.active_added_step = Some(next);
-        game.turn.phase = next.phase;
-        game.turn.step = Some(next.step);
         return runner_state_for_destination(TurnScheduleDestination::Step(next.step));
     }
 }
@@ -4250,14 +4274,6 @@ fn resolve_schedule_destination(
         }
     }
     runner_state_for_destination(destination)
-}
-
-/// The player whose hand a chosen cleanup discard came from.
-fn cleanup_discard_owner(game: &GameState, discard: &[crate::ids::ObjectId]) -> Option<PlayerId> {
-    discard
-        .first()
-        .and_then(|card| game.object(*card))
-        .map(|card| card.owner)
 }
 
 fn prepare_phase_schedule(game: &mut GameState, normal_next: TurnScheduleDestination) {
@@ -5136,7 +5152,7 @@ mod tests {
                 TurnAction::RunPriority => {
                     // Auto-pass priority: run the priority loop with auto-pass DM
                     let mut dm = crate::decision::AutoPassDecisionMaker;
-                    crate::game_loop::run_priority_loop_with(&mut game, &mut tq, &mut dm).unwrap();
+                    crate::game_loop::run_priority_loop_with(&mut game, &mut tq, &mut dm).unwrap().expect_complete();
                     runner.priority_done();
                 }
                 TurnAction::Decision(ctx) => {
@@ -6243,14 +6259,14 @@ mod tests {
             TurnScheduleDestination::CombatDamageFirstStrike,
         );
         assert!(matches!(state, TurnState::Upkeep));
-        assert_eq!(game.turn.step, Some(Step::Upkeep));
-
-        let state = finish_step(
-            &mut game,
-            Step::Upkeep,
-            TurnScheduleDestination::Step(Step::Draw),
-        );
-        assert!(matches!(state, TurnState::CombatDamageFirstStrike));
+        let mut runner = TurnRunner::from_state_for_sync(state);
+        let mut tq = TriggerQueue::new();
+        assert!(matches!(runner.advance(&mut game, &mut tq).unwrap(), TurnAction::RunPriority));
+        assert_eq!((game.turn.phase, game.turn.step), (Phase::Combat, Some(Step::Upkeep)));
+        let event = crate::triggers::check::generate_step_trigger_events(&game).unwrap();
+        assert!(event.downcast::<crate::events::phase::BeginningOfUpkeepEvent>().is_some());
+        runner.advance(&mut game, &mut tq).unwrap();
+        assert!(matches!(runner.state(), TurnState::CombatDamageFirstStrike));
     }
 
     #[test]

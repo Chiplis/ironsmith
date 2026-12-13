@@ -1,4 +1,5 @@
 //! Regression contracts for the remaining executor decomposition.
+use crate::effects::EffectStructure as _;
 use super::{captured_selection::*, scoped_choice::*};
 use crate::decisions::context::{SelectObjectsContext, SelectOptionsContext, SelectableOption};
 use crate::{
@@ -491,6 +492,10 @@ fn retained_player_extrema_uses_snapshot_owner_and_maximum_per_player() {
 fn correlated_tag_aliases_preserve_export_and_lexical_restoration() {
     #[derive(Clone, Debug)]
     struct Produce;
+    crate::effect_defaults!(Produce => Native;
+        EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+    );
+
     impl EffectExecutor for Produce {
         fn execute(
             &self,

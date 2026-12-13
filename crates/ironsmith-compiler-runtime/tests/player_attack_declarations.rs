@@ -111,7 +111,7 @@ fn settle(game: &mut GameState, mut queue: TriggerQueue) -> usize {
         if game.stack_is_empty() {
             return count;
         }
-        resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         put_triggers_on_stack_with_dm(game, &mut queue, &mut SelectFirstDecisionMaker).unwrap();
     }
     panic!("attack declarations did not settle")

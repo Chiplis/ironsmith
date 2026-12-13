@@ -197,7 +197,7 @@ fn apply(game: &mut GameState, source: ObjectId, effect: Effect) -> EffectOutcom
     .unwrap()
 }
 fn resolve(game: &mut GameState, dm: &mut Choices) {
-    resolve_stack_entry_with(game, dm).unwrap();
+    resolve_stack_entry_with(game, dm).unwrap().expect_complete();
 }
 fn resolve_all(game: &mut GameState, dm: &mut Choices) {
     for _ in 0..30 {
@@ -553,7 +553,7 @@ fn mirko_may_return_can_be_declined_after_a_legal_target_was_announced() {
                 ..Default::default()
             },
         );
-        resolve_stack_entry_with(&mut game, &mut Decline).unwrap();
+        resolve_stack_entry_with(&mut game, &mut Decline).unwrap().expect_complete();
         assert_eq!(game.object(target).unwrap().zone, Zone::Graveyard);
         assert!(game.object(target).unwrap().counters.is_empty());
     }

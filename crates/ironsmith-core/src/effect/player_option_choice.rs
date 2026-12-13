@@ -19,7 +19,7 @@ use super::*;
 
 /// Who makes the choice for each participating player.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk, Hash)]
 pub enum PlayerOptionChooser {
     /// Each participant chooses for themselves ("Each opponent chooses …").
     Participant,
@@ -30,7 +30,7 @@ pub enum PlayerOptionChooser {
 
 /// One named choice per participating player; see the module documentation.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct ChoosePlayerOptionEffect {
     pub participants: PlayerFilter,
     pub options: Vec<String>,
@@ -101,7 +101,7 @@ pub struct ChoosePlayerOptionEffect {
 
 /// The legal range of a per-player number choice.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk, Hash)]
 pub struct PlayerNumberChoice {
     pub min: u32,
     /// `None` for an unbounded choice ("a number 0 or greater").
@@ -109,7 +109,7 @@ pub struct PlayerNumberChoice {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, Eq, TagKeyWalk, Hash)]
 pub struct HiddenItemsChoiceSurface {
     pub item_noun: String,
     pub reveal_simultaneously: bool,
@@ -228,7 +228,7 @@ pub fn player_option_choice_tag(option: &str) -> TagKey {
 /// player still casts their own votes (CR 701.38) and still decides whether
 /// to vote an additional time.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, Eq, Default, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, TagKeyWalk, Hash)]
 pub struct ControlVotesThisTurnEffect;
 
 impl ControlVotesThisTurnEffect {

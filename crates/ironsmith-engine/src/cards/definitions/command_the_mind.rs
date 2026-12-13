@@ -86,7 +86,7 @@ mod tests {
         let mut trigger_queue = TriggerQueue::new();
 
         run_priority_loop_with(&mut game, &mut trigger_queue, &mut dm)
-            .expect("priority loop should complete");
+            .expect("priority loop should complete").expect_complete();
 
         let clue_count = game
             .battlefield

@@ -7,6 +7,10 @@ use crate::effects::{ExecutionContext, ExecutionError};
 use crate::game_state::GameState;
 pub use ironsmith_core::WinTheGameEffect;
 
+crate::effect_defaults!(WinTheGameEffect => WinTheGameEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 /// Effect that causes a player to win the game.
 ///
 /// Checks for effects that prevent winning (e.g., opponent has Platinum Angel).

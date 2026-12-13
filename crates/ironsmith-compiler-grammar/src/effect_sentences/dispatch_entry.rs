@@ -11970,7 +11970,7 @@ fn parse_restart_game_sentence(
 
 fn is_play_magic_subgame_sentence(tokens: &[OwnedLexToken]) -> bool {
     crate::word_primitives::parse_sequence_complete(
-        &crate::lexer::token_word_refs(tokens),
+        &crate::lexer::parser_token_word_refs(tokens),
         &[
             "players",
             "play",
@@ -11989,9 +11989,9 @@ fn is_play_magic_subgame_sentence(tokens: &[OwnedLexToken]) -> bool {
 
 fn is_subgame_half_life_nonwinner_sentence(tokens: &[OwnedLexToken]) -> bool {
     crate::word_primitives::parse_sequence_complete(
-        &crate::lexer::token_word_refs(tokens),
+        &crate::lexer::parser_token_word_refs(tokens),
         &[
-            "each", "player", "who", "doesn't", "win", "the", "subgame", "loses", "half", "their",
+            "each", "player", "who", "doesnt", "win", "the", "subgame", "loses", "half", "their",
             "life", "rounded", "up",
         ],
     )

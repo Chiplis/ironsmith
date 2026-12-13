@@ -19,11 +19,17 @@ impl RadiationEffect {
     }
 }
 
-impl EffectExecutor for RadiationEffect {
+crate::effect_defaults!(RadiationEffect => RadiationEffect;
+    TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for RadiationEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&crate::effect::Effect)) {
         visitor(&Self::body(PlayerFilter::You, crate::effect::Value::PlayerCounters(PlayerFilter::You, CounterType::Rad)));
     }
+}
 
+impl EffectExecutor for RadiationEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,

@@ -61,7 +61,7 @@ pub fn parse_blocking_capacity_static_line(
         }
         result.push(StaticAbilityAst::AttachedStaticAbilityGrant {
             ability: Box::new(permission),
-            display: format!("{} {rule}", words.join(" ")),
+            display: format!("{} {rule}", words.join(" ")).into(),
             condition,
         });
         return Ok(Some(result));

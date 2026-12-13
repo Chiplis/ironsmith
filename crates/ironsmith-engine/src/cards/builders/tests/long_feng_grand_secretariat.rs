@@ -77,7 +77,7 @@ fn assert_single_trigger_resolves_onto_target(
     crate::game_loop::put_triggers_on_stack_with_dm(game, &mut queue, &mut decisions)
         .expect("Long Feng's target should be selected");
     crate::game_loop::resolve_stack_entry_with(game, &mut decisions)
-        .expect("Long Feng's trigger should resolve");
+        .expect("Long Feng's trigger should resolve").expect_complete();
 
     assert_eq!(
         game.counter_count(target, CounterType::PlusOnePlusOne),

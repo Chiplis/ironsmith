@@ -128,7 +128,7 @@ fn goblin_researcher_permission_is_live_only_on_turns_it_attacked() {
             })
             .expect("enters trigger");
         game.push_to_stack(StackEntry::ability(researcher, A, enters));
-        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         assert_eq!(game.player(A).unwrap().library.len(), 0, "the top card was exiled");
         let grant = game
             .effect_store

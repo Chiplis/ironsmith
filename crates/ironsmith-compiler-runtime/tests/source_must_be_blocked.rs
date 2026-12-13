@@ -206,7 +206,7 @@ fn settle(game: &mut GameState, dm: &mut Choices) {
     for _ in 0..24 {
         put_triggers_on_stack_with_dm(game, &mut TriggerQueue::new(), dm).unwrap();
         if game.stack_is_empty() { return; }
-        resolve_stack_entry_with(game, dm).unwrap();
+        resolve_stack_entry_with(game, dm).unwrap().expect_complete();
     }
     panic!("source-body stack did not settle");
 }
@@ -216,7 +216,7 @@ fn scry(game: &mut GameState, player: PlayerId, count: u32, dm: &mut Choices) ->
     let spell = object(game, player, Zone::Stack,
         &format!("Mana cost: {{0}}\nType: Instant\nScry {count}."));
     game.push_to_stack(ironsmith::game_state::StackEntry::new(spell, player));
-    resolve_stack_entry_with(game, dm).unwrap();
+    resolve_stack_entry_with(game, dm).unwrap().expect_complete();
     put_triggers_on_stack_with_dm(game, &mut TriggerQueue::new(), dm).unwrap();
     game.stack.len()
 }

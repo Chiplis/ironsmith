@@ -7,11 +7,17 @@ use crate::game_state::GameState;
 use crate::snapshot::ObjectSnapshot;
 pub use ironsmith_core::TagTriggeringSourceEffect;
 
-impl EffectExecutor for TagTriggeringSourceEffect {
+crate::effect_defaults!(TagTriggeringSourceEffect => TagTriggeringSourceEffect;
+    EffectStructure, TargetingCapability, CostCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::PreparedActionCapability for TagTriggeringSourceEffect {
     fn as_resolution_prelude(&self) -> Option<&dyn crate::effects::ResolutionPreludeBinding> {
         Some(self)
     }
+}
 
+impl EffectExecutor for TagTriggeringSourceEffect {
     fn execute(
         &self,
         game: &mut GameState,

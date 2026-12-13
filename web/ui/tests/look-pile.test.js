@@ -15,6 +15,7 @@ test("temporary hidden-zone visibility is not an ongoing permission", () => {
   assert.equal(mergeLookCards([card])[0].face_down, false);
 });
 test("Look merges identical objects and excludes hidden names", () => {
+  assert.deepEqual(mergeLookCards([{id: 3, name: "Face-down creature"}, {id: 4, name: "Face-down permanent"}]), []);
   assert.equal(mergeLookCards([{id: 1, name: "Island"}], [{id: 1, name: "Island"}, {id: 2, name: "Hidden card"}]).length, 1);
 });
 

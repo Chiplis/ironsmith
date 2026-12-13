@@ -96,7 +96,7 @@ fn settle(g: &mut GameState, q: &mut TriggerQueue, dm: &mut Choice) {
         if g.stack.is_empty() {
             return;
         }
-        resolve_stack_entry_with(g, dm).unwrap();
+        resolve_stack_entry_with(g, dm).unwrap().expect_complete();
         put_triggers_on_stack_with_dm(g, q, dm).unwrap();
     }
     panic!("unsettled stack")
@@ -195,7 +195,7 @@ fn captain_uses_one_recorded_opponent_declaration_and_current_hand_size_after_mo
         let mut g = game();
         let mut dm = Choice::default();
         let source = enter(&mut g, &d, &mut dm);
-        assert_eq!(g.monarch, Some(A));
+        assert_eq!(g.monarch(), Some(A));
         for _ in 0..3 {
             object(&mut g, B, Zone::Hand, "Type: Artifact");
         }
@@ -263,7 +263,7 @@ fn spear_paid_equip_and_attack_bind_original_defender_after_designation_and_atta
         let mut g = game();
         let mut dm = Choice::default();
         let source = enter(&mut g, &d, &mut dm);
-        assert_eq!(g.monarch, Some(A));
+        assert_eq!(g.monarch(), Some(A));
         let host = object(
             &mut g,
             A,
@@ -305,7 +305,7 @@ fn spear_does_not_replace_existing_monarch_or_trigger_for_their_planeswalker() {
         let anchor = object(&mut g, A, Zone::Battlefield, "Type: Artifact");
         make_monarch(&mut g, anchor, B);
         let source = enter(&mut g, &d, &mut dm);
-        assert_eq!(g.monarch, Some(B));
+        assert_eq!(g.monarch(), Some(B));
         let host = object(
             &mut g,
             A,

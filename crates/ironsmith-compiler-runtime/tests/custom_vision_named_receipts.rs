@@ -38,7 +38,7 @@ fn settle(game:&mut GameState,dm:&mut Choices)->usize {
     ironsmith::game_loop::drain_pending_trigger_events_with_dm(game,&mut queue,dm).unwrap();
     let matched=queue.entries.len();
     ironsmith::game_loop::put_triggers_on_stack_with_dm(game,&mut queue,dm).unwrap();
-    while !game.stack.is_empty() {ironsmith::game_loop::resolve_stack_entry_with(game,dm).unwrap();}
+    while !game.stack.is_empty() {ironsmith::game_loop::resolve_stack_entry_with(game,dm).unwrap().expect_complete();}
     matched
 }
 fn publish_reported_events(game:&mut GameState,outcome:ironsmith::effect::EffectOutcome) {

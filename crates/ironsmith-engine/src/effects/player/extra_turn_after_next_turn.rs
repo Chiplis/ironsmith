@@ -6,6 +6,10 @@ use crate::effects::{ExecutionContext, ExecutionError};
 use crate::game_state::GameState;
 pub use ironsmith_core::ExtraTurnAfterNextTurnEffect;
 
+crate::effect_defaults!(ExtraTurnAfterNextTurnEffect => ExtraTurnAfterNextTurnEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 /// Effect that schedules a player's extra turn after that player's next turn.
 impl EffectExecutor for ExtraTurnAfterNextTurnEffect {
     fn execute(

@@ -39,7 +39,7 @@ fn nonsacrifice_death_triggers_recruit_but_sacrifice_does_not() {
             ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game, &mut queue, &mut dm).unwrap();
             put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
             assert_eq!(game.stack.len(), usize::from(!sacrificed));
-            while !game.stack.is_empty() { resolve_stack_entry_with(&mut game, &mut dm).unwrap(); }
+            while !game.stack.is_empty() { resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete(); }
             let tokens: Vec<_> = game.battlefield.iter().filter_map(|id| game.object(*id)).filter(|o| o.id != watcher).collect();
             assert_eq!(tokens.len(), usize::from(!sacrificed));
             if !sacrificed {

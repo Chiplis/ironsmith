@@ -29,7 +29,11 @@ use crate::zone::Zone;
 /// ```
 pub type MillEffect = ironsmith_core::MillEffect;
 
-impl EffectExecutor for MillEffect {
+crate::effect_defaults!(MillEffect => MillEffect;
+    EffectStructure, ManaProductionCapability
+);
+
+impl crate::effects::TargetingCapability for MillEffect {
     fn scalar_target_resolution_specs(&self)->Vec<crate::target::ChooseSpec>{
         crate::effects::helpers::scalar_player_target_spec(&self.player).into_iter().collect()
     }
@@ -37,9 +41,33 @@ impl EffectExecutor for MillEffect {
     fn directly_mentions_player_filter(&self, needle: &crate::target::PlayerFilter) -> bool {
         self.player.mentions_player_filter(needle)
     }
-    fn result_action(&self) -> Option<crate::effect::PriorEffectAction> {
-        Some(crate::effect::PriorEffectAction::Milled)
+}
+
+impl crate::effects::CostCapability for MillEffect {
+    fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
+        Some(self)
     }
+
+    fn cost_description(&self) -> Option<String> {
+        self.cost_description_parts().map(|parts| parts.text())
+    }
+
+    fn cost_description_parts(&self) -> Option<crate::effects::CostDescriptionParts> {
+        use crate::effects::{CostDescriptionParts, CostVerb};
+        if self.player == PlayerFilter::You
+            && let Value::Fixed(count) = self.count
+        {
+            return Some(CostDescriptionParts::new(CostVerb::Mill, if count == 1 {
+                "a card".to_string()
+            } else {
+                format!("{} cards", count)
+            }));
+        }
+        None
+    }
+}
+
+impl crate::effects::PreparedActionCapability for MillEffect {
     fn supports_simultaneous_player_action(&self) -> bool {
         true
     }
@@ -51,24 +79,15 @@ impl EffectExecutor for MillEffect {
     ) -> Result<Box<dyn crate::effects::SimultaneousEffectProposal>, ExecutionError> {
         Ok(Box::new(prepare_mill(self, game, ctx)?))
     }
+}
 
-    fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
-        Some(self)
+impl crate::effects::EffectForecast for MillEffect {
+    fn result_action(&self) -> Option<crate::effect::PriorEffectAction> {
+        Some(crate::effect::PriorEffectAction::Milled)
     }
+}
 
-    fn cost_description(&self) -> Option<String> {
-        if self.player == PlayerFilter::You
-            && let Value::Fixed(count) = self.count
-        {
-            return Some(if count == 1 {
-                "Mill a card".to_string()
-            } else {
-                format!("Mill {} cards", count)
-            });
-        }
-        None
-    }
-
+impl EffectExecutor for MillEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,

@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use manabrew_protocol::game::{
-    CardDto, CardIdentity, CardView, CombatAssignmentDto, DayTime, GameViewDto, Mana, ManaColor,
+    CardChoiceDto, CardDto, CardIdentity, CardView, CombatAssignmentDto, DayTime, GameViewDto, Mana, ManaColor,
     PlayerCounterKind, PlayerDto, PlayerStatus, RoomDoor, StackObjectDto, StepKind, ZoneDto,
     ZoneKind,
 };
@@ -62,6 +62,10 @@ struct ManabrewMatchConfigInput {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct ManabrewViewResult {
+    /// The protocol has one card DTO per permanent. Keep the private faces
+    /// of its underlying cards separate so they never become extra permanents.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    inspectable_merged_faces: BTreeMap<String, Vec<ManabrewComponentFace>>,
     protocol_version: u32,
     state: StateUpdate,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -72,6 +76,13 @@ struct ManabrewViewResult {
     /// is not asked about. The host submits it through the signed transcript.
     #[serde(skip_serializing_if = "Option::is_none")]
     forced_command: Option<Value>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct ManabrewComponentFace {
+    id: String,
+    name: String,
+    text: String,
 }
 
 /// What a Manabrew response means for the engine, without applying it.
@@ -1321,6 +1332,20 @@ impl WasmGame {
         })
     }
 
+    fn manabrew_has_current_view(&self, id: ObjectId, zone: Zone, viewer: Option<PlayerId>) -> bool {
+        self
+            .active_viewed_cards
+            .iter()
+            .chain(self.active_audit_viewed_cards.iter())
+            .any(|view| {
+                view.zone == zone && view.contains_object(self.manabrew_game(), id)
+                    && (view.public
+                        || viewer == Some(view.viewer)
+                        || (view.zone != Zone::OutsideGame
+                            && viewer == Some(self.manabrew_game().controlling_player_for(view.viewer))))
+            })
+    }
+
     fn manabrew_card_is_visible(&self, id: ObjectId, viewer: Option<PlayerId>) -> bool {
         let Some(object) = self.manabrew_game().object(id) else {
             return false;
@@ -1330,34 +1355,23 @@ impl WasmGame {
         if self.manabrew_game().is_hidden_card_placeholder(id) {
             return false;
         }
-        let has_view_permission = self
-            .active_viewed_cards
-            .iter()
-            .chain(self.active_audit_viewed_cards.iter())
-            .any(|view| {
-                view.zone == object.zone
-                    && view.subject == object.owner
-                    && (view.cards.contains(&id)
-                        || view.card_stable_ids.contains(&object.stable_id))
-                    && (view.public
-                        || viewer == Some(view.viewer)
-                        || (view.zone != Zone::OutsideGame
-                            && viewer == Some(self.manabrew_game().controlling_player_for(view.viewer))))
-            });
-        if has_view_permission {
+        if self.manabrew_has_current_view(id, object.zone, viewer) {
             return true;
         }
         match object.zone {
             Zone::OutsideGame => viewer == Some(object.owner),
             Zone::Hand => {
-                viewer == Some(object.owner)
-                    || viewer == Some(self.manabrew_game().controlling_player_for(object.owner))
+                let game = self.manabrew_game();
+                match viewer {
+                    Some(seat) => game.physical_card_viewable_by(id, seat),
+                    None => game.hand_card_has_active_reveal(id) || game.hand_is_public(object.owner),
+                }
             }
             Zone::Library => self.manabrew_library_top_is_visible(id, object.owner, viewer),
             // CR 708.9: at the end of the game all face-down permanents are
             // revealed to all players. A concession ends the match in the host
             // result without marking an engine player as the winner.
-            Zone::Battlefield if self.manabrew_game().is_face_down(id) => self.game_over.is_some()
+            Zone::Battlefield | Zone::Stack if self.manabrew_game().is_face_down(id) => self.game_over.is_some()
                 || viewer.is_some_and(|viewer| {
                     self.manabrew_game().can_player_look_at_face_down_permanent(id, viewer)
                 }),
@@ -1394,6 +1408,41 @@ impl WasmGame {
         }
     }
 
+    fn manabrew_face_down_card(&self, id: ObjectId, viewer: Option<PlayerId>) -> Option<CardDto> {
+        let game = self.manabrew_game();
+        let object = game.object(id)?;
+        // A phased-out permanent has no live characteristics to query, but
+        // its controller can still inspect it (CR 702.26b, 708.5).
+        let mut card = if game.is_phased_out(id) {
+            CardDto {
+                id: object_id(game, id),
+                owner_id: player_id(object.owner),
+                controller_id: player_id(game.controller_of(object)),
+                identity: CardIdentity {
+                    name: "Face-down permanent".into(),
+                    is_token: object.kind == ironsmith::object::ObjectKind::Token,
+                    ..CardIdentity::default()
+                },
+                zone: Some(ZoneKind::Battlefield),
+                phased_out: true,
+                is_face_down: true,
+                tapped: game.is_tapped(id),
+                ..CardDto::default()
+            }
+        } else {
+            protocol_card(game, id)?
+        };
+        if self.manabrew_card_is_visible(id, viewer) {
+            card.identity.name = game.merged_permanent(object.stable_id)
+                .and_then(|group| group.components.first())
+                .map_or_else(|| object.revealed_identity_name(), |top| top.destination_object.revealed_identity_name())
+                .to_string();
+        } else {
+            card.is_double_faced = false;
+        }
+        Some(card)
+    }
+
     fn manabrew_zone_cards(
         &self,
         ids: impl IntoIterator<Item = ObjectId>,
@@ -1402,8 +1451,34 @@ impl WasmGame {
     ) -> Vec<CardView> {
         ids.into_iter()
             .filter_map(|id| {
-                if self.manabrew_card_is_visible(id, viewer) {
-                    let mut card = visible_card(self.manabrew_game(), id)?;
+                let game = self.manabrew_game();
+                if game.object(id).is_some_and(|o| o.zone == Zone::Command) && game.is_conspiracy_card(id) {
+                    let object = game.object(id)?;
+                    let mut card = protocol_card(game, id)?;
+                    card.is_face_down = game.is_face_down_conspiracy(id);
+                    // CR 315.7 and 702.106c. The card has no public characteristics
+                    // while face down. Its controller can inspect its physical face.
+                    if !card.is_face_down || viewer.is_some_and(|seat| game.physical_card_viewable_by(id, seat))
+                        || self.game_over.is_some()
+                    {
+                        card.identity.name = object.name.to_string();
+                    }
+                    if (!card.is_face_down || viewer.is_some())
+                        && let Some(names) = game.agenda_names_for(viewer.unwrap_or(object.owner), id)
+                        && !names.is_empty()
+                    {
+                        card.choices.push(CardChoiceDto::NamedCard { names: names.to_vec() });
+                    }
+                    return Some(CardView::Visible(card));
+                }
+                let face_down_permanent = game.is_face_down(id)
+                    && game.object(id).is_some_and(|object| object.zone == Zone::Battlefield);
+                if face_down_permanent || self.manabrew_card_is_visible(id, viewer) {
+                    let mut card = if face_down_permanent {
+                        CardView::Visible(self.manabrew_face_down_card(id, viewer)?)
+                    } else {
+                        visible_card(game, id)?
+                    };
                     if let CardView::Visible(dto) = &mut card {
                         dto.tapped |= self.manabrew_selected_tap(id);
                     }
@@ -1699,10 +1774,14 @@ impl WasmGame {
             .collect()
     }
 
-    fn manabrew_stack(&self) -> Vec<StackObjectDto> {
-        self.manabrew_game()
-            .stack
-            .iter()
+    fn manabrew_stack(&self, viewer: Option<PlayerId>) -> Vec<StackObjectDto> {
+        let game = self.manabrew_game();
+        let pending = self.priority_state.pending_cast.as_ref()
+            .filter(|cast| game.object(cast.stack_id).is_some_and(|o| o.zone == Zone::Stack)
+                && !game.stack.iter().any(|entry| entry.object_id == cast.stack_id))
+            .map(|cast| ironsmith::game_state::StackEntry::new(cast.stack_id, cast.caster)
+                .with_targets(cast.chosen_targets.clone()));
+        game.stack.iter().chain(pending.iter())
             .enumerate()
             .filter_map(|(index, entry)| {
                 let live = self
@@ -1767,10 +1846,13 @@ impl WasmGame {
                     source_ability_text: None,
                     // An ability's stack object is not a card; give the client
                     // the permanent or card it came from to render.
-                    source_card: entry
-                        .is_ability
-                        .then(|| protocol_card(self.manabrew_game(), entry.object_id))
-                        .flatten(),
+                    source_card: if game.is_face_down(entry.object_id) {
+                        self.manabrew_face_down_card(entry.object_id, viewer)
+                    } else if entry.is_ability {
+                        protocol_card(game, entry.object_id)
+                    } else {
+                        None
+                    },
                     is_permanent_spell: !entry.is_ability
                         && !chars.card_types.contains(&CardType::Instant)
                         && !chars.card_types.contains(&CardType::Sorcery),
@@ -1824,19 +1906,22 @@ impl WasmGame {
                 ),
                 players: self.manabrew_players(),
                 zones: self.manabrew_zones(viewer),
-                stack: self.manabrew_stack(),
+                stack: self.manabrew_stack(viewer),
                 game_over: self.game_over.is_some(),
                 winner_id,
-                monarch_id: self.manabrew_game().monarch.map(player_id),
-                initiative_holder_id: self.manabrew_game().initiative.map(player_id),
-                day_time: if !self.manabrew_game().has_day_night {
+                monarch_id: self.manabrew_game().monarch().map(player_id),
+                initiative_holder_id: self.manabrew_game().initiative().map(player_id),
+                day_time: if !self.manabrew_game().has_day_night() {
                     DayTime::Neither
-                } else if self.manabrew_game().is_night {
+                } else if self.manabrew_game().is_night() {
                     DayTime::Night
                 } else {
                     DayTime::Day
                 },
-                active_plane_names: None,
+                active_plane_names: self.manabrew_game().planechase.as_ref().map(|_| {
+                    self.manabrew_game().face_up_planar_objects().iter()
+                        .filter_map(|id| self.manabrew_game().current_name(*id)).collect()
+                }),
                 // Ironsmith keeps no Manabrew checkpoints or decision journal;
                 // the restore, recording and repeat directives are rejected.
                 checkpoints: Vec::new(),
@@ -1890,6 +1975,7 @@ impl WasmGame {
             | LegalAction::ShortcutLoop
             | LegalAction::KeepOpeningHand
             | LegalAction::TakeMulligan
+            | LegalAction::ChoosePregameTeammate { .. }
             | LegalAction::ContinuePregame
             | LegalAction::BeginGame => None,
         }
@@ -1910,6 +1996,7 @@ impl WasmGame {
             LegalAction::PassPriority
             | LegalAction::KeepOpeningHand
             | LegalAction::TakeMulligan
+            | LegalAction::ChoosePregameTeammate { .. }
             | LegalAction::ContinuePregame
             | LegalAction::BeginGame => None,
             LegalAction::CastExiledCardFaceDown { card_id, .. } => Some(AvailableAction {
@@ -2779,6 +2866,26 @@ impl WasmGame {
                     .actions
                     .iter()
                     .position(|action| matches!(action, LegalAction::TakeMulligan));
+                // The dedicated two-button prompt cannot represent Serum
+                // Powder, the last keep, or a team's choice of acting player.
+                if (keep_index.is_some() && (ctx.actions.len() != 2 || mulligan_index.is_none()))
+                    || ctx.actions.iter().any(|a| matches!(a, LegalAction::ChoosePregameTeammate { .. }))
+                {
+                    let options = ctx.actions.iter().map(|action| SelectionOption {
+                        label: describe_action_with_face_up_cost(self.manabrew_game(), action, None),
+                        weight: 1,
+                        can_repeat: false,
+                    }).collect();
+                    return Ok((
+                        PromptInput::ChooseFromSelection(ChooseFromSelectionInput {
+                            presentation: presentation("Opening hand", None, source),
+                            options, min_total: 1, max_total: 1,
+                        }),
+                        ManabrewPromptBinding::PregameChoices {
+                            actions: ctx.actions.iter().map(priority_action_ref).collect(),
+                        },
+                    ));
+                }
                 if let (Some(keep_index), Some(mulligan_index)) = (keep_index, mulligan_index) {
                     let hand_card_ids = self
                         .manabrew_game()
@@ -3423,6 +3530,22 @@ impl WasmGame {
         Ok(Some(prompt))
     }
 
+    fn manabrew_merged_faces(&self, viewer: Option<PlayerId>) -> BTreeMap<String, Vec<ManabrewComponentFace>> {
+        let mut faces = BTreeMap::<String, Vec<ManabrewComponentFace>>::new();
+        let game = self.manabrew_game();
+        let may_inspect = |id| self.game_over.is_some()
+            || viewer.is_some_and(|seat| game.physical_card_viewable_by(id, seat))
+            || self.manabrew_has_current_view(id, Zone::Battlefield, viewer);
+        for (host, component) in crate::hidden_card_memory::inspectable_merged_faces(game, may_inspect) {
+            faces.entry(format!("card-{}", host.0.0)).or_default().push(ManabrewComponentFace {
+                id: format!("card-{}", component.stable_id.0.0),
+                name: component.name.to_string(),
+                text: component.compiled_card_text.to_string(),
+            });
+        }
+        faces
+    }
+
     fn manabrew_result(
         &mut self,
         viewer: Option<PlayerId>,
@@ -3435,6 +3558,7 @@ impl WasmGame {
             Err(prompt_error) => {
                 return ManabrewViewResult {
                     protocol_version: manabrew_protocol_major(),
+                    inspectable_merged_faces: self.manabrew_merged_faces(viewer),
                     state: self.manabrew_state(viewer),
                     prompt: None,
                     error: error.or(Some(prompt_error)),
@@ -3451,6 +3575,7 @@ impl WasmGame {
             .and(self.manabrew_forced_command.as_ref())
             .and_then(|command| serde_json::to_value(command).ok());
         ManabrewViewResult {
+            inspectable_merged_faces: self.manabrew_merged_faces(viewer),
             protocol_version: manabrew_protocol_major(),
             state: self.manabrew_state(viewer),
             prompt,
@@ -3920,6 +4045,18 @@ impl WasmGame {
                         action_ref: None,
                     },
                 ))
+            }
+            (
+                ManabrewPromptBinding::PregameChoices { actions },
+                PromptOutput::ChooseFromSelection(ChooseFromSelectionOutput::SelectionDecision { chosen_indices }),
+            ) => {
+                let [index] = chosen_indices.as_slice() else {
+                    return Err(invalid("choose exactly one opening-hand action".into()));
+                };
+                let action_ref = actions.get(*index).ok_or_else(|| invalid("unknown opening-hand action".into()))?;
+                Ok(ManabrewResponseAction::Dispatch(UiCommand::PriorityAction {
+                    action_index: None, action_ref: Some(action_ref.clone()),
+                }))
             }
             (
                 ManabrewPromptBinding::Mulligan {
@@ -4465,6 +4602,7 @@ impl WasmGame {
                     return manabrew_to_js(
                         &ManabrewViewResult {
                             protocol_version: manabrew_protocol_major(),
+                            inspectable_merged_faces: BTreeMap::new(),
                             state: self.manabrew_state(None),
                             prompt: None,
                             error: Some(error),

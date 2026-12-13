@@ -31,6 +31,10 @@ impl TriggerMatcher for DungeonRoomTrigger {
         false
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::When)
+    }
+
     fn display(&self) -> String {
         "When you move your venture marker into this room".to_string()
     }

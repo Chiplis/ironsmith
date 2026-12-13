@@ -38,7 +38,7 @@ fn phase(game:&mut GameState,player:PlayerId,combat:bool)->TriggerQueue {
 }
 fn resolve(game:&mut GameState,queue:&mut TriggerQueue,dm:&mut dyn DecisionMaker) {
     ironsmith::game_loop::put_triggers_on_stack_with_dm(game,queue,dm).unwrap();
-    while !game.stack_is_empty() {ironsmith::game_loop::resolve_stack_entry_with(game,dm).unwrap();}
+    while !game.stack_is_empty() {ironsmith::game_loop::resolve_stack_entry_with(game,dm).unwrap().expect_complete();}
 }
 #[test]
 fn all_twenty_favored_and_twenty_two_indulgence_physical_sources_keep_complete_strict_programs() {

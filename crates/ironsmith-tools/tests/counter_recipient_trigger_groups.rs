@@ -142,7 +142,7 @@ fn proliferate_groups_kinds_by_exact_permanent_or_player_and_resolves_saved_sums
         game.object_mut(first).unwrap().counters.clear();
         game.object_mut(second).unwrap().counters.clear();
         game.set_current_controller(source, B).unwrap();
-        for _ in 0..3 { resolve_stack_entry_with(&mut game, &mut picks).unwrap(); }
+        for _ in 0..3 { resolve_stack_entry_with(&mut game, &mut picks).unwrap().expect_complete(); }
         assert_eq!(picks.target_prompts, 3);
         assert_eq!(game.player(B).unwrap().life, 13);
         assert_eq!(game.player(A).unwrap().life, 20);
@@ -168,7 +168,7 @@ fn repeated_proliferation_and_separate_instructions_keep_independent_recipient_s
             assert_eq!(queue.entries.iter().map(|entry| amount(&game, entry)).collect::<Vec<_>>(), vec![2, 2]);
             assert_ne!(queue.entries[0].triggering_event.simultaneous_batch(), queue.entries[1].triggering_event.simultaneous_batch());
             put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut picks).unwrap();
-            for _ in 0..2 { resolve_stack_entry_with(&mut game, &mut picks).unwrap(); }
+            for _ in 0..2 { resolve_stack_entry_with(&mut game, &mut picks).unwrap().expect_complete(); }
             assert_eq!(game.player(B).unwrap().life, 16);
             assert_eq!(picks.target_prompts, 2);
         }
@@ -248,7 +248,7 @@ fn recipient_amount_survives_target_suspension_and_native_stack_checkpoint() {
         put_triggers_on_stack_with_dm(&mut resumed_game, &mut resumed_queue, &mut picks).unwrap();
         assert_eq!(resumed_game.stack.len(), 1);
         let mut restored_stack = resumed_game.clone();
-        resolve_stack_entry_with(&mut restored_stack, &mut picks).unwrap();
+        resolve_stack_entry_with(&mut restored_stack, &mut picks).unwrap().expect_complete();
         assert_eq!(restored_stack.player(B).unwrap().life, 18);
         assert_eq!(picks.target_prompts, 1);
         assert_eq!(game.player(B).unwrap().life, 20, "the suspended checkpoint stays independent");
@@ -308,7 +308,7 @@ fn double_counters_keeps_wide_group_amount_and_saturates_the_damage_narrowing() 
                 // The wide group amount exceeds the damage carrier; damage is a
                 // game quantity and saturates at its storage bound (CR 107.1
                 // sets no cap) instead of failing resolution.
-                resolve_stack_entry_with(&mut game, &mut picks).unwrap();
+                resolve_stack_entry_with(&mut game, &mut picks).unwrap().expect_complete();
                 assert_eq!(game.player(B).unwrap().life, i32::MIN);
                 assert!(game.stack.is_empty());
                 assert_eq!(picks.target_prompts, 1);

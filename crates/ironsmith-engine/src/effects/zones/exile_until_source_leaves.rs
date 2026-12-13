@@ -44,35 +44,13 @@ pub(super) fn current_source_watcher(game: &GameState, ctx: &ExecutionContext) -
     (!object_not_on_battlefield(game, source)).then_some(source)
 }
 
-impl EffectExecutor for ExileUntilEffect {
-    fn as_cost_executable(&self) -> Option<&dyn crate::effects::CostExecutableEffect> { Some(self) }
+crate::effect_defaults!(ExileUntilEffect => ExileUntilEffect;
+    EffectStructure, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for ExileUntilEffect {
     fn own_preflight_object_specs(&self) -> Vec<ChooseSpec> {
         vec![self.spec.clone()]
-    }
-
-    fn supports_simultaneous_player_action(&self) -> bool {
-        if self.duration != ExileUntilDuration::SourceLeavesBattlefield || self.leave_watcher.is_some()
-            || self.face_down || self.explicit_return_surface || self.return_zone != Zone::Battlefield
-            || self.spec.is_target() || !self.spec.count().is_single() || self.spec.count().is_random()
-            || self.spec.count_value().is_some() { return false; }
-        let ChooseSpec::Object(filter) = self.spec.base() else { return false; };
-        let mut plain = filter.clone();
-        if plain.zone.take() != Some(Zone::Hand) || plain.owner.take() != Some(crate::target::PlayerFilter::IteratedPlayer) { return false; }
-        plain == crate::target::ObjectFilter::default()
-    }
-
-    fn prepare_simultaneous_player_action(&self, _game: &GameState, ctx: &mut ExecutionContext)
-        -> Result<Box<dyn crate::effects::SimultaneousEffectProposal>, ExecutionError> {
-        if !self.supports_simultaneous_player_action() {
-            return Err(ExecutionError::IncompleteEvidence("unproved simultaneous exile-until scope".into()));
-        }
-        Ok(super::movement_instruction::prepare_movement_instruction(self.clone(), ctx))
-    }
-
-    #[crate::effects::project_effect_outcome]
-    fn execute_with_outputs(&self, game: &mut GameState, ctx: &mut ExecutionContext)
-        -> Result<CompletedEffectOutputs, ExecutionError> {
-        super::movement_instruction::execute_movement_instruction(self.clone(), game, ctx)
     }
 
     fn get_target_spec(&self) -> Option<&ChooseSpec> {
@@ -93,6 +71,39 @@ impl EffectExecutor for ExileUntilEffect {
 
     fn target_description(&self) -> &'static str {
         "target to exile"
+    }
+}
+
+impl crate::effects::CostCapability for ExileUntilEffect {
+    fn as_cost_executable(&self) -> Option<&dyn crate::effects::CostExecutableEffect> { Some(self) }
+}
+
+impl crate::effects::PreparedActionCapability for ExileUntilEffect {
+    fn supports_simultaneous_player_action(&self) -> bool {
+        if self.duration != ExileUntilDuration::SourceLeavesBattlefield || self.leave_watcher.is_some()
+            || self.face_down || self.explicit_return_surface || self.return_zone != Zone::Battlefield
+            || self.spec.is_target() || !self.spec.count().is_single() || self.spec.count().is_random()
+            || self.spec.count_value().is_some() { return false; }
+        let ChooseSpec::Object(filter) = self.spec.base() else { return false; };
+        let mut plain = filter.clone();
+        if plain.zone.take() != Some(Zone::Hand) || plain.owner.take() != Some(crate::target::PlayerFilter::IteratedPlayer) { return false; }
+        plain == crate::target::ObjectFilter::default()
+    }
+
+    fn prepare_simultaneous_player_action(&self, _game: &GameState, ctx: &mut ExecutionContext)
+        -> Result<Box<dyn crate::effects::SimultaneousEffectProposal>, ExecutionError> {
+        if !self.supports_simultaneous_player_action() {
+            return Err(ExecutionError::IncompleteEvidence("unproved simultaneous exile-until scope".into()));
+        }
+        Ok(super::movement_instruction::prepare_movement_instruction(self.clone(), ctx))
+    }
+}
+
+impl EffectExecutor for ExileUntilEffect {
+    #[crate::effects::project_effect_outcome]
+    fn execute_with_outputs(&self, game: &mut GameState, ctx: &mut ExecutionContext)
+        -> Result<CompletedEffectOutputs, ExecutionError> {
+        super::movement_instruction::execute_movement_instruction(self.clone(), game, ctx)
     }
 }
 

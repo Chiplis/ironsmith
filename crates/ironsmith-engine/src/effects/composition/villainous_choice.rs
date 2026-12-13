@@ -7,11 +7,11 @@ use crate::game_state::GameState;
 
 pub type VillainousChoiceEffect = ironsmith_core::VillainousChoiceEffect<crate::effect::Effect>;
 
-impl EffectExecutor for VillainousChoiceEffect {
-    fn forecast_children(&self) -> crate::effects::ForecastChildren {
-        crate::effects::ForecastChildren::Chosen
-    }
+crate::effect_defaults!(VillainousChoiceEffect => VillainousChoiceEffect;
+    TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability
+);
 
+impl crate::effects::EffectStructure for VillainousChoiceEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&crate::effect::Effect)) {
         for mode in &self.modes {
             for effect in &mode.effects {
@@ -19,7 +19,15 @@ impl EffectExecutor for VillainousChoiceEffect {
             }
         }
     }
+}
 
+impl crate::effects::EffectForecast for VillainousChoiceEffect {
+    fn forecast_children(&self) -> crate::effects::ForecastChildren {
+        crate::effects::ForecastChildren::Chosen
+    }
+}
+
+impl EffectExecutor for VillainousChoiceEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,

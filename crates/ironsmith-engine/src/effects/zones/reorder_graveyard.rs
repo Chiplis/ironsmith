@@ -40,6 +40,10 @@ impl ReorderGraveyardEffect {
 
 use crate::effects::cards::normalize_order_response;
 
+crate::effect_defaults!(ReorderGraveyardEffect => ReorderGraveyardEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for ReorderGraveyardEffect {
     fn execute(
         &self,

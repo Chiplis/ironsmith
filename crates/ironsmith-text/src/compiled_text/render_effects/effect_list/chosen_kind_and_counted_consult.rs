@@ -84,8 +84,6 @@ pub(super) fn describe_land_or_nonland_chosen_kind_consult(effects: &[Effect]) -
 
     let (land_branch, nonland_branch) = if chosen_option.eq_ignore_ascii_case("land") {
         (&conditional.if_true, &conditional.if_false)
-    } else if chosen_option.eq_ignore_ascii_case("nonland") {
-        (&conditional.if_false, &conditional.if_true)
     } else {
         return None;
     };

@@ -84,7 +84,7 @@ fn pending(game: &mut GameState, definition: &CardDefinition, land: bool) -> (Ob
     let card = hand(game, B, land); combat(game, source); assert_eq!(game.stack.len(), 1);
     (source, card, Choices { pick: Some(card), chooser: Some(B), ..Default::default() })
 }
-fn resolve(game: &mut GameState, dm: &mut Choices) { resolve_stack_entry_with(game, dm).unwrap(); }
+fn resolve(game: &mut GameState, dm: &mut Choices) { resolve_stack_entry_with(game, dm).unwrap().expect_complete(); }
 fn exile(game: &mut GameState, definition: &CardDefinition) -> (ObjectId, ObjectId) {
     let (source, card, mut dm) = pending(game, definition, false); let stable = game.object(card).unwrap().stable_id;
     resolve(game, &mut dm); (source, game.find_object_by_stable_id(stable).unwrap())

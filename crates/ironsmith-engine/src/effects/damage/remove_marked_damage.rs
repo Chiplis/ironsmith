@@ -11,6 +11,10 @@ struct RemoveMarkedDamage {
     amount: Option<u32>,
 }
 
+crate::effect_defaults!(RemoveMarkedDamage => RemoveMarkedDamage;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for RemoveMarkedDamage {
     fn execute(
         &self,

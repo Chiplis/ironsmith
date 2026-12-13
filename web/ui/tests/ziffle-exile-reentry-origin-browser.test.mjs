@@ -265,9 +265,13 @@ for (const cardName of ['Ephemerate', 'Swords to Plowshares', 'Unearth']) {
     assert.equal(result.afterSpell.zone, 'graveyard');
     assert.equal(result.afterCreature.zone, cardName === 'Swords to Plowshares' ? 'exile' : 'battlefield');
     assert.notEqual(result.beforeCreature.id, result.afterCreature.id);
-    const provenance = ({ objectId, zone, ...identity }) => identity;
+    const provenance = ({ objectId, zone, incarnation, ...identity }) => identity;
     assert.deepEqual(provenance(result.afterSpell.hiddenCard), provenance(result.beforeSpell.hiddenCard));
     assert.deepEqual(provenance(result.afterCreature.hiddenCard), provenance(result.beforeCreature.hiddenCard));
+    assert.equal(result.afterSpell.hiddenCard.incarnation,
+      result.beforeSpell.hiddenCard.incarnation + (cardName === 'Ephemerate' ? 4 : 2));
+    assert.equal(result.afterCreature.hiddenCard.incarnation,
+      result.beforeCreature.hiddenCard.incarnation + (cardName === 'Ephemerate' ? 4 : 1));
     assert.deepEqual(result.peerSpell, result.afterSpell);
     assert.deepEqual(result.peerCreature, result.afterCreature);
     assert.equal(result.afterCreature.owner, cardName === 'Swords to Plowshares' ? 0 : 1);

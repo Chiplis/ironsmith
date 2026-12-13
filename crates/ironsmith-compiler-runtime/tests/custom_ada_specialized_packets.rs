@@ -31,7 +31,7 @@ fn settle(game:&mut GameState, dm:&mut play::Script) {
         ironsmith::game_loop::drain_pending_trigger_events_with_dm(game,&mut queue,dm).unwrap();
         ironsmith::game_loop::put_triggers_on_stack_with_dm(game,&mut queue,dm).unwrap();
         if game.stack.is_empty(){return;}
-        ironsmith::game_loop::resolve_stack_entry_with(game,dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(game,dm).unwrap().expect_complete();
     }
     panic!("unsettled target packet");
 }
@@ -76,7 +76,7 @@ fn counter_spell_group_counters_both_and_leaves_an_unselected_stack_object() {
         let mut game=play::game();game.create_object_from_definition(&provider,play::A,Zone::Battlefield);let card=definitions("Stack witness","Mana cost: {0}\nType: Sorcery\nYou gain 1 life.")[route].clone();
         let mut targets=Vec::new();let mut stables=Vec::new();
         for controller in [play::B,play::C,play::B] {let id=game.create_object_from_definition(&card,controller,Zone::Stack);stables.push(game.object(id).unwrap().stable_id);targets.push(id);game.stack.push(ironsmith::StackEntry::new(id,controller));}
-        let mut dm=play::Script{numbers:vec![2],targets:vec![Target::Object(targets[0]),Target::Object(targets[1])],..Default::default()};play::cast(&mut game,play::A,&spell(route,"Counter target spell. You gain 1 life."),&mut dm);ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+        let mut dm=play::Script{numbers:vec![2],targets:vec![Target::Object(targets[0]),Target::Object(targets[1])],..Default::default()};play::cast(&mut game,play::A,&spell(route,"Counter target spell. You gain 1 life."),&mut dm);ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
         for stable in &stables[..2] {let id=game.find_object_by_stable_id(*stable).unwrap();assert_eq!(game.object(id).unwrap().zone,Zone::Graveyard);}
         assert!(game.stack.iter().any(|entry|entry.object_id==targets[2]));assert_eq!(game.object(targets[2]).unwrap().zone,Zone::Stack);assert_eq!(play::life(&game,play::A),21);
     }
@@ -103,7 +103,7 @@ fn an_empty_retained_group_never_borrows_another_group_or_repeats_a_sibling() {
             let body=format!("{verb} target creature you control. Target creature an opponent controls gets +1/+1 until end of turn. You gain 1 life.");
             let mut dm=play::Script{numbers:vec![2],targets:vec![Target::Object(left),Target::Object(right),Target::Object(other)],..Default::default()};play::cast(&mut game,play::A,&spell(route,&body),&mut dm);
             game.move_object_by_effect(left,Zone::Exile).unwrap();game.move_object_by_effect(right,Zone::Exile).unwrap();
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
             assert_eq!(play::life(&game,play::A),21);assert_eq!(game.calculated_power(other),Some(3));assert!(!game.is_goaded(other)&&!game.is_goaded(ada));
             play::apply(&mut game,ada,ironsmith::Effect::destroy(ironsmith::ChooseSpec::SpecificObject(other)));
             let dead=game.find_object_by_stable_id(stable).unwrap();assert_eq!(game.object(dead).unwrap().zone,Zone::Graveyard,"the surviving second group must not acquire the empty group's regeneration shield");

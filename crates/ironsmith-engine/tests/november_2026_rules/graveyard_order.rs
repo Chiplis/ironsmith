@@ -185,7 +185,7 @@ fn shallow_grave_returns_the_creature_its_owner_placed_on_top_after_a_mill() {
     resolve_spell(&mut g, "tome-scour", vec![Target::Player(B)], &mut decider);
     let spell = put(&mut g, "shallow-grave", B, Zone::Stack);
     g.push_to_stack(StackEntry::new(spell, B));
-    ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut decider).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut decider).unwrap().expect_complete();
     let creatures: Vec<_> = g
         .battlefield
         .iter()
@@ -385,12 +385,12 @@ fn mass_reanimation_excludes_the_creatures_just_sacrificed_by_any_player() {
         8
     );
     let mut decider = Arrange::default();
-    ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut decider).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut decider).unwrap().expect_complete();
     let mut queue = ironsmith::TriggerQueue::new();
     ironsmith::game_loop::try_drain_pending_trigger_events(&mut g, &mut queue).unwrap();
     ironsmith::game_loop::put_triggers_on_stack(&mut g, &mut queue).unwrap();
     assert_eq!(g.stack.len(), 1);
-    ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut decider).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut decider).unwrap().expect_complete();
     assert_eq!(g.battlefield.len(), 3);
     for stable in old_creatures {
         let id = g.find_object_by_stable_id(stable).unwrap();

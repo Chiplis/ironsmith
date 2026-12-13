@@ -150,7 +150,7 @@ fn ninjutsu(definition: &CardDefinition) -> Result<Value, String> {
         return Err(format!("unexpected stack size: {}", game.stack.len()));
     }
     resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker)
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| e.to_string())?.expect_complete();
     let entered = game.battlefield.iter().copied().find(|id| {
         game.object(*id)
             .is_some_and(|o| o.name == definition.name())
@@ -203,7 +203,7 @@ fn grant_entry_counters(
         if game.stack.is_empty() {
             break;
         }
-        resolve_stack_entry_with(&mut game, &mut dm).map_err(|e| e.to_string())?;
+        resolve_stack_entry_with(&mut game, &mut dm).map_err(|e| e.to_string())?.expect_complete();
         resolved_entries += 1;
     }
     if !game.stack.is_empty() {
@@ -289,7 +289,7 @@ fn resolve_queue(
         if game.stack.is_empty() {
             return Ok(resolved);
         }
-        resolve_stack_entry_with(game, dm).map_err(|e| e.to_string())?;
+        resolve_stack_entry_with(game, dm).map_err(|e| e.to_string())?.expect_complete();
         resolved += 1;
     }
     Err("fixture exceeded 24 stack resolutions".into())
@@ -770,7 +770,7 @@ fn delayed_sacrifice_after_controller_change(
             game.stack.len()
         ));
     }
-    resolve_stack_entry_with(&mut game, &mut dm).map_err(|e| format!("spell: {e}"))?;
+    resolve_stack_entry_with(&mut game, &mut dm).map_err(|e| format!("spell: {e}"))?.expect_complete();
     put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm)
         .map_err(|e| format!("entry queue: {e}"))?;
     if game.stack.len() != 1 {
@@ -779,7 +779,7 @@ fn delayed_sacrifice_after_controller_change(
             game.stack.len()
         ));
     }
-    resolve_stack_entry_with(&mut game, &mut dm).map_err(|e| format!("entry trigger: {e}"))?;
+    resolve_stack_entry_with(&mut game, &mut dm).map_err(|e| format!("entry trigger: {e}"))?.expect_complete();
     let returned = game
         .find_object_by_stable_id(creature_stable)
         .ok_or("lost creature")?;
@@ -806,7 +806,7 @@ fn delayed_sacrifice_after_controller_change(
             game.stack.len()
         ));
     }
-    resolve_stack_entry_with(&mut game, &mut dm).map_err(|e| format!("delayed sacrifice: {e}"))?;
+    resolve_stack_entry_with(&mut game, &mut dm).map_err(|e| format!("delayed sacrifice: {e}"))?.expect_complete();
     let now = game
         .find_object_by_stable_id(creature_stable)
         .ok_or("lost creature after departure")?;
@@ -1920,7 +1920,7 @@ fn finish_with_priority(
         if game.stack.is_empty() {
             return Ok(resolved);
         }
-        resolve_stack_entry_with(game, dm).map_err(|e| e.to_string())?;
+        resolve_stack_entry_with(game, dm).map_err(|e| e.to_string())?.expect_complete();
         resolved += 1;
     }
     Err("fixture exceeded32 priority/stack steps".into())

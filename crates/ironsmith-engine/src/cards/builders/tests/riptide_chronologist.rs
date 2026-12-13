@@ -74,7 +74,7 @@ fn riptide_chronologist_selects_and_untaps_only_the_chosen_creature_type() {
 
     let mut decisions = ChooseGoblin;
     crate::game_loop::resolve_stack_entry_with(&mut game, &mut decisions)
-        .expect("chosen-type untap should resolve");
+        .expect("chosen-type untap should resolve").expect_complete();
 
     assert!(!game.is_tapped(goblin));
     assert!(game.is_tapped(elf));

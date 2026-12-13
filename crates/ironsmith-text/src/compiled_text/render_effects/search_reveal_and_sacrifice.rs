@@ -487,7 +487,7 @@ pub(super) fn describe_exiled_card_cast_condition(filter: &ObjectFilter) -> Opti
             }
         }
     }
-    let desc = strip_indefinite_article(&display_filter.description()).to_ascii_lowercase();
+    let desc = display_filter.describe().without_article().to_ascii_lowercase();
     Some(format!("it's {}", with_indefinite_article(&desc)))
 }
 
@@ -1154,9 +1154,7 @@ pub(super) fn describe_turn_order_opponent_unchosen_choice(
     plain.filter.tagged_constraints.clear();
     let rendered = describe_effect(&Effect::new(plain));
     let rendered = rendered.trim().trim_end_matches('.');
-    let selection = rendered
-        .strip_prefix("that player chooses ")
-        .or_else(|| rendered.strip_prefix("That player chooses "))?;
+    let selection = rendered.strip_prefix("That player chooses ")?;
     Some(format!(
         "Starting with the next opponent in turn order, each opponent chooses {selection} that hasn't been chosen"
     ))
@@ -1210,9 +1208,7 @@ pub(super) fn describe_for_each_exiled_controller_search_put_shuffle(
         return None;
     }
     let rendered = describe_effect_list(body);
-    let rest = rendered
-        .strip_prefix("Search its controller's library for ")
-        .or_else(|| rendered.strip_prefix("search its controller's library for "))?;
+    let rest = rendered.strip_prefix("Search its controller's library for ")?;
     let (selection, _) = rest.split_once(", put ")?;
     let tapped = if put.tapped { " tapped" } else { "" };
     Some(format!(
@@ -1886,12 +1882,9 @@ pub(super) fn describe_random_choose_then_destroy_rest(effects: &[Effect]) -> Op
     if remaining_filter != choose.filter {
         return None;
     }
-    let mut selection = strip_indefinite_article(&choose.filter.description())
+    let selection = choose.filter.describe().without_article()
         .trim()
         .to_string();
-    if let Some(rest) = selection.strip_suffix(" on the battlefield") {
-        selection = rest.trim().to_string();
-    }
     if selection.is_empty() {
         return None;
     }
@@ -2549,7 +2542,7 @@ pub(super) fn describe_sacrifice_choice_selection(
     }
     // "sacrifice any number of creatures with total power 12 or greater"
     // (Phyrexian Dreadnought): the aggregate bound is part of the choice.
-    if choose.aggregate_constraint.is_some() && !selection.contains(" with total ") {
+    if choose.aggregate_constraint.is_some() {
         selection.push_str(
             &super::player_and_zone_effects::describe_choice_aggregate_constraint_suffix(choose),
         );
@@ -2759,8 +2752,8 @@ pub(super) fn plural_tagged_target_reference(target: &ChooseSpec) -> Option<Stri
 
     let base = target.base();
     if let ChooseSpec::Object(filter) = base {
-        let description = filter.description();
-        let noun = strip_leading_article(&description);
+        let description = filter.describe();
+        let noun = description.without_article();
         return Some(format!("each of those {}", pluralize_noun_phrase(noun)));
     }
 
@@ -2774,8 +2767,8 @@ pub(super) fn plural_tagged_target_collection_reference(target: &ChooseSpec) -> 
 
     let base = target.base();
     if let ChooseSpec::Object(filter) = base {
-        let description = filter.description();
-        let noun = strip_leading_article(&description);
+        let description = filter.describe();
+        let noun = description.without_article();
         return Some(format!("those {}", pluralize_noun_phrase(noun)));
     }
 
@@ -2856,7 +2849,8 @@ pub(super) fn describe_tagged_for_each_put_counters(
             describe_put_counter_phrase(&put.amount, put.counter_type)
         )
     } else {
-        let description = for_each.filter.description();
+        let unzoned = unzoned_each_creature_filter(&for_each.filter);
+        let description = unzoned.as_ref().unwrap_or(&for_each.filter).description();
         let filter_text = strip_indefinite_article(&description);
         format!(
             "Put {} on each {filter_text}",
@@ -3160,11 +3154,7 @@ pub(super) fn describe_choose_same_controller_targets_then_sacrifice_one(
     }
 
     let target_text = describe_choose_spec(&target_only.target);
-    let target_text = if target_text.contains("controlled by the same player") {
-        target_text
-    } else {
-        format!("{target_text} controlled by the same player")
-    };
+    let target_text = format!("{target_text} controlled by the same player");
     Some(format!(
         "Choose {target_text}. That player sacrifices one of them of their choice"
     ))
@@ -4019,12 +4009,7 @@ pub(super) fn describe_tagged_condition_card_selection(
         Condition::Or(left, right) => {
             let left = describe_tagged_condition_card_selection(left, tag)?;
             let right = describe_tagged_condition_card_selection(right, tag)?;
-            if let (Some(left_type), true) = (left.strip_suffix(" card"), right.ends_with(" card"))
-            {
-                Some(format!("{left_type} or {right}"))
-            } else {
-                Some(format!("{left} or {right}"))
-            }
+            Some(format!("{left} or {right}"))
         }
         _ => None,
     }
@@ -4195,18 +4180,7 @@ pub(in crate::compiled_text) fn describe_nested_look_top_card_matching_hand_else
         return None;
     }
 
-    let (matching, antecedent) = if let Some((left, right)) = selection.split_once(" or ") {
-        (
-            format!(
-                "{} or {}",
-                with_indefinite_article(left),
-                with_indefinite_article(right)
-            ),
-            "the card",
-        )
-    } else {
-        (with_indefinite_article(&selection), "it")
-    };
+    let (matching, antecedent) = (with_indefinite_article(&selection), "it");
     Some(format!(
         "Look at the top card of your library. If it's {matching}, you may reveal it and put it into your hand. If you don't put {antecedent} into your hand, you may put it on the bottom of your library"
     ))
@@ -4260,11 +4234,7 @@ pub(super) fn describe_attack_block_if_able_grant(
         }
     }
 
-    let distributive = subject
-        .split_whitespace()
-        .next()
-        .is_some_and(|first| first.eq_ignore_ascii_case("each"));
-    let plural = !distributive
+    let plural = true
         && (crate::compiled_text::merge_passes::subject_is_plural(subject)
             || subject.split_whitespace().next().is_some_and(|first| {
                 let first = first.to_ascii_lowercase();
@@ -4452,7 +4422,7 @@ pub(super) fn describe_for_players_look_reveal_to_hand_rest_bottom(
         base.tagged_constraints.clear();
         let description = base.description();
         let mut branch = strip_leading_article(
-            description.split(" in ").next().unwrap_or(description.as_str()).trim(),
+            description.as_str().trim(),
         )
         .to_string();
         if !branch.ends_with("card") {
@@ -4643,11 +4613,8 @@ pub(super) fn describe_consult_reveal_move_matches_then_bottom(
         return None;
     }
 
-    let mut selection =
+    let selection =
         describe_search_selection_with_cards(&consult.filter.description()).to_string();
-    if let Some(shorter) = selection.strip_suffix(" than it") {
-        selection = shorter.to_string();
-    }
     let (stop_text, matched_reference, singular) = match &consult.stop_rule {
         crate::effects::ConsultTopOfLibraryStopRule::TotalManaValue(_) => return None,
         crate::effects::ConsultTopOfLibraryStopRule::FirstMatch
@@ -4790,10 +4757,6 @@ fn describe_single_consult_move_shuffle_with_bound_type(
         describe_effect(consult_effect)
     };
     let reveal = reveal.trim().trim_end_matches('.');
-    let reveal = reveal
-        .strip_prefix("You ")
-        .or_else(|| reveal.strip_prefix("you "))
-        .unwrap_or(reveal);
     let conjunction = if coordinated { " and" } else { ", then" };
     let explicit_revealed_others = unwrap_basic_tag_wrappers(shuffle_effect)
         .downcast_ref::<crate::effects::ShuffleObjectsIntoLibraryEffect>()
@@ -6062,9 +6025,7 @@ pub(super) fn describe_for_players_simple_iterated_action(
         )
     {
         let inner = describe_effect(effect);
-        let rest = inner
-            .strip_prefix("that player ")
-            .or_else(|| inner.strip_prefix("That player "))?;
+        let rest = inner.strip_prefix("that player ")?;
         return Some(format!("{subject} {rest}"));
     }
 
@@ -6267,7 +6228,7 @@ pub(super) fn describe_for_players_simple_iterated_action(
         let mut object_filter = filter.clone();
         object_filter.owner = None;
         object_filter.controller = None;
-        let object = strip_indefinite_article(&object_filter.description()).to_string();
+        let object = object_filter.describe().without_article().to_string();
         return Some(format!(
             "{subject} {} control of each {object} they own that you control",
             verb("gain", "gains")
@@ -6289,9 +6250,7 @@ pub(super) fn describe_for_players_simple_iterated_action(
         } else {
             with_iterated_player_clause_subject(|| describe_effect_list(&for_players.effects))
         };
-        let rest = inner
-            .strip_prefix("that player ")
-            .or_else(|| inner.strip_prefix("That player "))?;
+        let rest = inner.strip_prefix("That player ")?;
         let action = if subject == "You" {
             normalize_you_verb_phrase(rest)
         } else {
@@ -6426,7 +6385,6 @@ pub(super) fn describe_for_players_iterated_action_sequence(
             .trim()
             .trim_end_matches('.')
             .strip_prefix("Create two ")
-            && !tokens.contains(". ")
         {
             return Some(format!(
                 "Each player may pay any amount of mana. Then each player creates a number of {tokens} equal to the amount of mana they paid this way"
@@ -6509,16 +6467,6 @@ pub(super) fn describe_for_players_iterated_action_sequence(
         }
 
         let inner = describe_effect(&effects[effect_idx]);
-        if inner.contains(". ")
-            || inner.starts_with("For each ")
-            || inner.starts_with("Choose ")
-            || inner.starts_with("If ")
-            || inner.starts_with("When ")
-            || inner.starts_with("Whenever ")
-            || inner.starts_with("At ")
-        {
-            return None;
-        }
         phrases.push(iterated_player_action_phrase(
             &inner,
             subject,
@@ -6534,36 +6482,11 @@ pub(super) fn describe_for_players_iterated_action_sequence(
         with_iterated_player_clause_subject(build_phrases)?
     };
 
-    // "..., then ..., then .... Round up each time.": every step halves and
-    // rounds up, so oracle states the rounding once after the sequence.
-    let round_up_each_time = repeated_comma_then
-        && phrases.len() >= 2
-        && phrases
-            .iter()
-            .all(|phrase| phrase.ends_with(", rounded up") && phrase.matches(", rounded").count() == 1);
-    if round_up_each_time {
-        for phrase in &mut phrases {
-            phrase.truncate(phrase.len() - ", rounded up".len());
-        }
-    }
     let last = phrases.pop()?;
     let body = if phrases.is_empty() {
         last
-    } else if round_up_each_time {
-        format!("{}, then {last}. Round up each time", phrases.join(", then "))
     } else if repeated_comma_then {
         format!("{}, then {last}", phrases.join(", then "))
-    } else if phrases.len() == 1
-        && phrases[0].starts_with("exiles all cards from ")
-        && last.starts_with("draws ")
-    {
-        format!("{} and {last}", phrases[0])
-    } else if phrases.len() == 1
-        && phrases[0].starts_with("gains ")
-        && phrases[0].contains(" life")
-        && last.starts_with("draws ")
-    {
-        format!("{} and {last}", phrases[0])
     } else {
         format!("{}, then {last}", phrases.join(", "))
     };

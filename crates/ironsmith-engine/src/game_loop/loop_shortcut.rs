@@ -140,7 +140,7 @@ fn other_descriptor(game: &GameState, object: &Object) -> u64 {
     object.kind.name().hash(&mut hasher);
     status_hash(game, object, &mut hasher);
     counters_hash(object, &mut hasher);
-    format!("{:?}{:?}", object.base_power, object.base_toughness).hash(&mut hasher);
+    (object.base_power, object.base_toughness).hash(&mut hasher);
     hasher.finish()
 }
 
@@ -587,11 +587,11 @@ enum Quantity {
     Poison(PlayerId),
     Energy(PlayerId),
     Experience(PlayerId),
-    PlayerCounter(PlayerId, String),
+    PlayerCounter(PlayerId, crate::object::CounterType),
     /// Floating mana by colour index (W U B R G C).
     Mana(PlayerId, u8),
-    RestrictedMana(PlayerId, String),
-    Counter(StableId, String, String),
+    RestrictedMana(PlayerId, u64),
+    Counter(StableId, String, crate::object::CounterType),
     Power(StableId, String),
     Toughness(StableId, String),
     /// Tokens, spell copies and emblems, by description hash and label.
@@ -645,7 +645,7 @@ impl LoopStateSummary {
             }
         };
         game.turn.turn_number.hash(&mut turn);
-        format!("{:?}{:?}", game.turn.phase, game.turn.step).hash(&mut turn);
+        (game.turn.phase, game.turn.step).hash(&mut turn);
         game.turn.active_player.hash(&mut turn);
         game.turn.priority_player.hash(&mut turn);
         let random = game.irreversible_random_count();
@@ -670,7 +670,7 @@ impl LoopStateSummary {
             );
             for (kind, count) in &player.other_counters {
                 add(
-                    Quantity::PlayerCounter(player.id, format!("{kind:?}")),
+                    Quantity::PlayerCounter(player.id, *kind),
                     i64::from(*count),
                 );
             }
@@ -695,7 +695,12 @@ impl LoopStateSummary {
                 add(
                     Quantity::RestrictedMana(
                         player.id,
-                        format!("{:?} {:?}", unit.symbol, unit.restrictions),
+                        {
+                            let mut key = DefaultHasher::new();
+                            unit.symbol.hash(&mut key);
+                            crate::trigger_identity::restrictions_key(&unit.restrictions).hash(&mut key);
+                            key.finish()
+                        },
                     ),
                     1,
                 );
@@ -718,7 +723,7 @@ impl LoopStateSummary {
                 let name = object.name.to_string();
                 for (kind, count) in object.counters.counts() {
                     add(
-                        Quantity::Counter(object.stable_id, name.clone(), format!("{kind:?}")),
+                        Quantity::Counter(object.stable_id, name.clone(), *kind),
                         i64::from(*count),
                     );
                 }
@@ -729,7 +734,7 @@ impl LoopStateSummary {
             let name = object.name.to_string();
             for (kind, count) in object.counters.counts() {
                 add(
-                    Quantity::Counter(object.stable_id, name.clone(), format!("{kind:?}")),
+                    Quantity::Counter(object.stable_id, name.clone(), *kind),
                     i64::from(*count),
                 );
             }
@@ -737,7 +742,7 @@ impl LoopStateSummary {
                 && let Some(chars) = game.current_characteristics(object.id)
             {
                 object.stable_id.hash(&mut types);
-                format!("{:?}{:?}", chars.card_types, chars.subtypes).hash(&mut types);
+                (chars.card_types.as_slice(), chars.subtypes.as_slice()).hash(&mut types);
                 if let (Some(power), Some(toughness)) = (chars.power, chars.toughness) {
                     add(
                         Quantity::Power(object.stable_id, name.clone()),
@@ -930,13 +935,13 @@ fn delta_entries(delta: &Delta) -> Vec<LoopDeltaEntry> {
                 Quantity::Poison(player) => (Some(*player), "poison counters".to_string()),
                 Quantity::Energy(player) => (Some(*player), "energy counters".to_string()),
                 Quantity::Experience(player) => (Some(*player), "experience counters".to_string()),
-                Quantity::PlayerCounter(player, kind) => (Some(*player), format!("{kind} counters")),
+                Quantity::PlayerCounter(player, kind) => (Some(*player), format!("{kind:?} counters")),
                 Quantity::Mana(player, index) => (
                     Some(*player),
                     format!("{} mana", MANA_NAMES[usize::from(*index).min(5)]),
                 ),
                 Quantity::RestrictedMana(player, _) => (Some(*player), "restricted mana".to_string()),
-                Quantity::Counter(_, name, kind) => (None, format!("{kind} counters on {name}")),
+                Quantity::Counter(_, name, kind) => (None, format!("{kind:?} counters on {name}")),
                 Quantity::Power(_, name) => (None, format!("power of {name}")),
                 Quantity::Toughness(_, name) => (None, format!("toughness of {name}")),
                 Quantity::Other(_, label) => (None, label.clone()),
@@ -965,7 +970,7 @@ pub(crate) struct LoopShortcutTracker {
     as_action: bool,
     /// Bumped on every committed step; detects a restore during a call.
     serial: u64,
-    epoch: Option<(u32, String, PlayerId)>,
+    epoch: Option<(u32, (crate::game_state::Phase, Option<crate::game_state::Step>), PlayerId)>,
     steps: Vec<Step>,
     offer: Option<LoopShortcutOffer>,
     /// The serial at which detection last ran, so a driver that advances
@@ -1080,10 +1085,10 @@ impl GameState {
     }
 }
 
-fn epoch_of(game: &GameState) -> (u32, String, PlayerId) {
+fn epoch_of(game: &GameState) -> (u32, (crate::game_state::Phase, Option<crate::game_state::Step>), PlayerId) {
     (
         game.turn.turn_number,
-        format!("{:?}{:?}", game.turn.phase, game.turn.step),
+        (game.turn.phase, game.turn.step),
         game.turn.active_player,
     )
 }

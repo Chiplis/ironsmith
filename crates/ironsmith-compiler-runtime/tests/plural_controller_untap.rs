@@ -144,7 +144,7 @@ fn cast(g:&mut GameState,definition:&CardDefinition,dm:&mut Choices)->ObjectId {
     g.stack.iter().find(|entry|!entry.is_ability).unwrap().object_id
 }
 fn settle(g:&mut GameState,dm:&mut Choices){
-    for _ in 0..32 {if g.stack.is_empty(){return;}resolve_stack_entry_with(g,dm).unwrap();put_triggers_on_stack_with_dm(g,&mut TriggerQueue::new(),dm).unwrap();}
+    for _ in 0..32 {if g.stack.is_empty(){return;}resolve_stack_entry_with(g,dm).unwrap().expect_complete();put_triggers_on_stack_with_dm(g,&mut TriggerQueue::new(),dm).unwrap();}
     panic!("unsettled stack");
 }
 fn untap(g:&mut GameState,p:PlayerId){
@@ -189,7 +189,7 @@ fn dragon_flash_optional_target_and_all_illegal_trigger_are_distinct(){
         let mut g=game();g.turn.active_player=B;g.turn.phase=ironsmith::Phase::Ending;
         let target=creature(&mut g,B);let own=creature(&mut g,A);let land=object(&mut g,B,Zone::Battlefield,"Noncreature","Type: Land");
         let mut dm=Choices{targets:if mode==0{vec![]}else{vec![Target::Object(target)]},..Default::default()};
-        let spell=cast(&mut g,&definition,&mut dm);resolve_stack_entry_with(&mut g,&mut dm).unwrap();
+        let spell=cast(&mut g,&definition,&mut dm);resolve_stack_entry_with(&mut g,&mut dm).unwrap().expect_complete();
         let turtle=*g.battlefield.iter().find(|id|g.object(**id).unwrap().name=="Dragon Turtle").unwrap();assert_ne!(spell,turtle);
         put_triggers_on_stack_with_dm(&mut g,&mut TriggerQueue::new(),&mut dm).unwrap();
         let requirements=&dm.target_contexts.last().unwrap().requirements;

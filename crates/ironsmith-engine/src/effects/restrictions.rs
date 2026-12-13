@@ -809,7 +809,11 @@ fn restriction_with_object_subject(
     })
 }
 
-impl EffectExecutor for CantEffect {
+crate::effect_defaults!(CantEffect => CantEffect;
+    EffectStructure, TargetingCapability, CostCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::PreparedActionCapability for CantEffect {
     fn supports_simultaneous_player_action(&self) -> bool {
         true
     }
@@ -825,7 +829,9 @@ impl EffectExecutor for CantEffect {
             tagged_objects: ctx.tagged_objects.clone(),
         }))
     }
+}
 
+impl EffectExecutor for CantEffect {
     fn execute(
         &self,
         game: &mut GameState,
@@ -1041,6 +1047,7 @@ impl EffectExecutor for CantEffect {
 
 #[cfg(test)]
 mod tests {
+    use crate::effects::PreparedActionCapability as _;
     use super::*;
     use crate::PowerToughness;
     use crate::card::CardBuilder;

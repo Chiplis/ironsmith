@@ -7,6 +7,10 @@ pub use ironsmith_core::SetClassLevelEffect;
 pub use ironsmith_core::SolveCaseEffect;
 pub use ironsmith_core::{DayNightDesignation, SetDayNightEffect};
 
+crate::effect_defaults!(SetDayNightEffect => SetDayNightEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for SetDayNightEffect {
     fn execute(
         &self,
@@ -25,6 +29,10 @@ impl EffectExecutor for SetDayNightEffect {
         })
     }
 }
+
+crate::effect_defaults!(SetClassLevelEffect => SetClassLevelEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
 
 impl EffectExecutor for SetClassLevelEffect {
     fn execute(
@@ -60,6 +68,10 @@ impl EffectExecutor for SetClassLevelEffect {
         })
     }
 }
+
+crate::effect_defaults!(SolveCaseEffect => SolveCaseEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
 
 impl EffectExecutor for SolveCaseEffect {
     fn execute(

@@ -388,6 +388,9 @@ fn cost_candidate_count_with_context(
                 };
                 total += hidden_zone_owner_ids(&effect.filter)
                     .into_iter()
+                    .filter(|&owner| super::choose_objects_runtime::can_choose_sideboard_owner(
+                        effect, game, chooser_id, owner,
+                    ))
                     .filter_map(|owner_id| game.player(owner_id))
                     .flat_map(|player| player.sideboard.iter())
                     .filter_map(|&id| game.object(id))
@@ -459,25 +462,16 @@ pub(crate) fn check_relation_cost_with_context(
         .ok_or(CostValidationError::NotEnoughCards)
 }
 
-impl EffectExecutor for ChooseObjectsEffect {
+crate::effect_defaults!(ChooseObjectsEffect => ChooseObjectsEffect;
+    EffectStructure, TargetingCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::CostCapability for ChooseObjectsEffect {
     fn cost_choice_bindings(&self) -> crate::effects::CostChoiceBindings {
         crate::effects::CostChoiceBindings {
             required: Vec::new(),
             published: vec![self.tag.clone()],
         }
-    }
-
-    fn is_object_selection_prelude(&self) -> bool {
-        true
-    }
-
-    fn visit_prepared_selection_bindings(
-        &self,
-        visitor: &mut dyn FnMut(crate::effects::PreparedSelectionBinding),
-    ) {
-        visitor(crate::effects::PreparedSelectionBinding::ObjectTag(
-            self.tag.clone(),
-        ));
     }
 
     fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
@@ -548,54 +542,12 @@ impl EffectExecutor for ChooseObjectsEffect {
             .map(|count| count / multiplier)
     }
 
-    fn supports_simultaneous_player_action(&self) -> bool {
-        self.is_search && search_zones(self).is_ok_and(|zones| zones == [Zone::Library])
-    }
-
-    fn prepare_simultaneous_player_action(
-        &self,
-        game: &GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<Box<dyn crate::effects::SimultaneousEffectProposal>, ExecutionError> {
-        super::choose_objects_runtime::prepare_library_object_search(self, game, ctx)
-    }
-
-    fn supports_prepared_action_program(&self) -> bool {
-        !self.is_search && self.reveal && self.reveal_is_presentation_only == Some(false)
-    }
-
-    fn select_prepared_action_program(
-        &self,
-        game: &mut GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<Option<Box<dyn crate::effects::ActionProgramCursor>>, ExecutionError> {
-        super::choose_objects_runtime::prepare_choose_objects_program(self, game, ctx)
-    }
-
-    fn execute(
-        &self,
-        game: &mut GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<EffectOutcome, ExecutionError> {
-        super::choose_objects_runtime::run_choose_objects(self, game, ctx)
-    }
-
-    fn execute_with_outputs(
-        &self,
-        game: &mut GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<crate::effects::CompletedEffectOutputs, ExecutionError> {
-        super::choose_objects_runtime::run_choose_objects_with_outputs(self, game, ctx)
-    }
-
-    /// Pure selection may run choice-by-choice in APNAP order. An authored
-    /// reveal also commits public visibility and observations through its child
-    /// owner, so it must not advertise the selection-only scheduling shortcut.
-    fn is_read_only_simultaneous_player_action(&self) -> bool {
-        !self.is_search && (!self.reveal || self.reveal_is_presentation_only == Some(true))
-    }
-
     fn cost_description(&self) -> Option<String> {
+        self.cost_description_parts().map(|parts| parts.text())
+    }
+
+    fn cost_description_parts(&self) -> Option<crate::effects::CostDescriptionParts> {
+        use crate::effects::{CostDescriptionParts, CostVerb};
         use crate::color::Color;
 
         let count_str = match (self.count.min, self.count.max) {
@@ -694,8 +646,8 @@ impl EffectExecutor for ChooseObjectsEffect {
             None => String::new(),
         };
 
-        Some(format!(
-            "Exile {} {}{}{}{}",
+        Some(CostDescriptionParts::new(CostVerb::Exile, format!(
+            "{} {}{}{}{}",
             count_str,
             color_desc,
             type_desc,
@@ -705,7 +657,71 @@ impl EffectExecutor for ChooseObjectsEffect {
             } else {
                 format!(" {}", zone_desc)
             }
-        ))
+        )))
+    }
+}
+
+impl crate::effects::PreparedActionCapability for ChooseObjectsEffect {
+    fn is_object_selection_prelude(&self) -> bool {
+        true
+    }
+
+    fn visit_prepared_selection_bindings(
+        &self,
+        visitor: &mut dyn FnMut(crate::effects::PreparedSelectionBinding),
+    ) {
+        visitor(crate::effects::PreparedSelectionBinding::ObjectTag(
+            self.tag.clone(),
+        ));
+    }
+
+    fn supports_simultaneous_player_action(&self) -> bool {
+        self.is_search && search_zones(self).is_ok_and(|zones| zones == [Zone::Library])
+    }
+
+    fn prepare_simultaneous_player_action(
+        &self,
+        game: &GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<Box<dyn crate::effects::SimultaneousEffectProposal>, ExecutionError> {
+        super::choose_objects_runtime::prepare_library_object_search(self, game, ctx)
+    }
+
+    fn supports_prepared_action_program(&self) -> bool {
+        !self.is_search && self.reveal && self.reveal_is_presentation_only == Some(false)
+    }
+
+    fn select_prepared_action_program(
+        &self,
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<Option<Box<dyn crate::effects::ActionProgramCursor>>, ExecutionError> {
+        super::choose_objects_runtime::prepare_choose_objects_program(self, game, ctx)
+    }
+
+    /// Pure selection may run choice-by-choice in APNAP order. An authored
+    /// reveal also commits public visibility and observations through its child
+    /// owner, so it must not advertise the selection-only scheduling shortcut.
+    fn is_read_only_simultaneous_player_action(&self) -> bool {
+        !self.is_search && (!self.reveal || self.reveal_is_presentation_only == Some(true))
+    }
+}
+
+impl EffectExecutor for ChooseObjectsEffect {
+    fn execute(
+        &self,
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<EffectOutcome, ExecutionError> {
+        super::choose_objects_runtime::run_choose_objects(self, game, ctx)
+    }
+
+    fn execute_with_outputs(
+        &self,
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<crate::effects::CompletedEffectOutputs, ExecutionError> {
+        super::choose_objects_runtime::run_choose_objects_with_outputs(self, game, ctx)
     }
 }
 

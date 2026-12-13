@@ -351,6 +351,8 @@ pub enum CompilerReferenceTag {
     GrantingSource,
     WhereXCommanderManaValue,
     SourceExiled,
+    ExiledPileTop,
+    YourExiledPileTop,
     /// The permanents this source devoured as it entered ("the number of
     /// Goblins it devoured"); evaluated from the source's devour record.
     SourceDevoured,
@@ -541,6 +543,8 @@ impl CompilerReferenceTag {
             Self::ClashOpponent => ironsmith_core::CLASH_OPPONENT_TAG,
             Self::GrantingSource => ironsmith_core::GRANTING_SOURCE_TAG,
             Self::WhereXCommanderManaValue => "__where_x_commander_mana_value",
+            Self::ExiledPileTop => ironsmith_core::tag::EXILED_PILE_TOP_TAG,
+            Self::YourExiledPileTop => ironsmith_core::tag::YOUR_EXILED_PILE_TOP_TAG,
             Self::SourceExiled => "__source_exiled__",
             Self::SourceExiledSelf => ironsmith_core::tag::SOURCE_EXILED_SELF_TAG,
             Self::DurationReferencedCreature => "__duration_reference_creature__",
@@ -667,6 +671,8 @@ impl CompilerReferenceTag {
             | Self::SearchLibrarySlotsProgress => (R::Searched, D::Card),
             Self::PriorExiledCard
             | Self::ExiledThisWay
+            | Self::ExiledPileTop
+            | Self::YourExiledPileTop
             | Self::SourceExiled
             | Self::SourceExiledSelf
             | Self::ExiledByYou

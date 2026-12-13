@@ -23,6 +23,20 @@ fn describe_attack_target(game: &GameState, target: &AttackTarget) -> String {
     }
 }
 
+crate::effect_defaults!(ReselectAttackTargetEffect => ReselectAttackTargetEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for ReselectAttackTargetEffect {
+    fn get_target_spec(&self) -> Option<&crate::target::ChooseSpec> {
+        Some(&self.target)
+    }
+
+    fn target_description(&self) -> &'static str {
+        "attacking creature"
+    }
+}
+
 impl EffectExecutor for ReselectAttackTargetEffect {
     fn execute(
         &self,
@@ -240,14 +254,6 @@ impl EffectExecutor for ReselectAttackTargetEffect {
             }
             Ok(EffectOutcome::count(changed))
         })
-    }
-
-    fn get_target_spec(&self) -> Option<&crate::target::ChooseSpec> {
-        Some(&self.target)
-    }
-
-    fn target_description(&self) -> &'static str {
-        "attacking creature"
     }
 }
 

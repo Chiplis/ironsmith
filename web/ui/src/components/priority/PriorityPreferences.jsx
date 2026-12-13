@@ -84,7 +84,7 @@ export default function PriorityPreferences() {
         {(state.players || []).map(player => <div key={player.id} className="priority-stop-list"><strong>{ui('{0}’s turn', { 0: player.name })}</strong>
           {PRIORITY_STOP_KEYS.map(key => <div key={key}>
             <span>{ui(stopLabel(key))}</span>
-            <Button variant="ghost" onClick={() => cyclePriorityStop?.(key, player.id)}>{ui({always:'Always',can_act:'If I can act'}[priorityStopMode(priorityStops, key, player.id)] || 'Off')}</Button>
+            <Button variant="ghost" onClick={() => cyclePriorityStop?.(key, player.id)}>{ui({always:'Always',can_act:'If I can act'}[priorityStopMode(priorityStops, key, player.id, state.perspective)] || 'Off')}</Button>
             <Button variant="ghost" onClick={() => execute(() => startPriorityYield('until', { key, player: player.id }))}>{ui('Yield until here')}</Button>
           </div>)}</div>)}
       </details>

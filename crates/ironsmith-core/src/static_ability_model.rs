@@ -2224,6 +2224,8 @@ pub enum StaticAbilityPayload<T, E, C, Cond, ICond = Condition> {
         display: String,
     },
     ConditionalDrawReplacement {
+        #[cfg_attr(feature = "serde", serde(default, skip_serializing_if = "Option::is_none"))]
+        linked_exile_pair: Option<crate::LinkedExilePair>,
         condition: ICond,
         replacement_effects: Vec<E>,
         optional: bool,
@@ -3553,6 +3555,7 @@ where
                     protection_does_not_remove_controlled_attachments: grant
                         .protection_does_not_remove_controlled_attachments,
                     permanent_subject_surface: grant.permanent_subject_surface,
+                    authored_parts: grant.authored_parts,
                 }))
             }
             StaticAbilityPayload::AttachedChosenLandwalkGrant(grant) => {
@@ -4321,11 +4324,11 @@ where
             StaticAbilityPayload::MinimumSpellTotalMana(amount) => {
                 StaticAbilityPayload::MinimumSpellTotalMana(amount)
             }
-            StaticAbilityPayload::BuybackCostReduction(amount) => {
-                StaticAbilityPayload::BuybackCostReduction(amount)
-            }
             StaticAbilityPayload::ManaMayBePaidWithLife { symbol, life } => {
                 StaticAbilityPayload::ManaMayBePaidWithLife { symbol, life }
+            }
+            StaticAbilityPayload::BuybackCostReduction(amount) => {
+                StaticAbilityPayload::BuybackCostReduction(amount)
             }
             StaticAbilityPayload::ActivatedAbilityCostReduction {
                 optional,
@@ -4850,12 +4853,14 @@ where
                 display,
             },
             StaticAbilityPayload::ConditionalDrawReplacement {
+                linked_exile_pair,
                 condition,
                 replacement_effects,
                 optional,
                 display,
                 except_first_of_draw_step,
             } => StaticAbilityPayload::ConditionalDrawReplacement {
+                linked_exile_pair,
                 condition: map_intervening(condition)?,
                 replacement_effects: replacement_effects
                     .into_iter()
@@ -9789,6 +9794,7 @@ impl<
             id: Some(StaticAbilityId::ConditionalDrawReplacement),
             label: display.clone(),
             payload: StaticAbilityPayload::ConditionalDrawReplacement {
+                linked_exile_pair: None,
                 condition,
                 replacement_effects,
                 optional,

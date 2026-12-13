@@ -71,11 +71,26 @@ fn object_tags_from_config(
     Ok(tags)
 }
 
-impl EffectExecutor for EmitKeywordActionEffect {
+crate::effect_defaults!(EmitKeywordActionEffect => EmitKeywordActionEffect;
+    EffectStructure, TargetingCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::CostCapability for EmitKeywordActionEffect {
     fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
         Some(self)
     }
 
+    fn cost_description(&self) -> Option<String> {
+        if self.action == KeywordActionKind::Forage {
+            return Some("Forage".into());
+        }
+        // Internal scaffolding effect used to emit trigger-visible events from costs.
+        // This should not show up as part of the printed/visible cost.
+        Some(String::new())
+    }
+}
+
+impl EffectExecutor for EmitKeywordActionEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -121,21 +136,16 @@ impl EffectExecutor for EmitKeywordActionEffect {
             },
         )
     }
-
-    fn cost_description(&self) -> Option<String> {
-        if self.action == KeywordActionKind::Forage {
-            return Some("Forage".into());
-        }
-        // Internal scaffolding effect used to emit trigger-visible events from costs.
-        // This should not show up as part of the printed/visible cost.
-        Some(String::new())
-    }
 }
 
 /// Pure completion publication, separated from executable keyword programs.
 /// The compatibility façade retains the existing compiler vocabulary.
 #[derive(Debug, Clone)]
 struct KeywordActionCompletion(EmitKeywordActionEffect);
+crate::effect_defaults!(KeywordActionCompletion => KeywordActionCompletion;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for KeywordActionCompletion {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
@@ -200,6 +210,10 @@ impl EffectExecutor for KeywordActionCompletion {
 /// action-specific observations at the semantic completion boundary.
 #[derive(Debug, Clone)]
 pub(super) struct PublishKeywordActionCompletion(pub(super) TriggerEvent);
+
+crate::effect_defaults!(PublishKeywordActionCompletion => PublishKeywordActionCompletion;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
 
 impl EffectExecutor for PublishKeywordActionCompletion {
     #[crate::effects::project_effect_outcome]
@@ -469,12 +483,23 @@ fn retained_named_action_objects(spec:&crate::target::ChooseSpec,game:&GameState
     }
 }
 
-impl EffectExecutor for PerformNamedActionEffect {
+crate::effect_defaults!(PerformNamedActionEffect => PerformNamedActionEffect;
+    EffectStructure, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for PerformNamedActionEffect {
+    fn get_target_spec(&self)->Option<&crate::target::ChooseSpec> {self.performer.as_ref().or(self.objects.as_ref())}
+}
+
+impl crate::effects::CostCapability for PerformNamedActionEffect {
     fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
         // Only an exact predecessor receipt can publish completion in a
         // payment program. A bare label is not an independently payable cost.
         self.prior_objects.is_some().then_some(self)
     }
+}
+
+impl EffectExecutor for PerformNamedActionEffect {
     fn execute(&self, game: &mut GameState, ctx: &mut ExecutionContext) -> Result<EffectOutcome, ExecutionError> {
         super::execute_transaction(game, ctx, || EffectOutcome::count(0), |game, ctx| {
             let retained=self.objects.as_ref().map(|objects|retained_named_action_objects(objects,game,ctx)).transpose()?.flatten();
@@ -657,8 +682,6 @@ impl EffectExecutor for PerformNamedActionEffect {
             Ok(EffectOutcome::count(count).with_affected_objects(affected_ids).with_affected_object_memory(affected).with_events(events))
         })
     }
-    fn get_target_spec(&self)->Option<&crate::target::ChooseSpec> {self.performer.as_ref().or(self.objects.as_ref())}
-
 }
 
 impl CostExecutableEffect for PerformNamedActionEffect {

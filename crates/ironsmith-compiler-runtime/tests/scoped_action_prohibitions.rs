@@ -137,7 +137,7 @@ fn q_grants_exile_activation_and_copies_the_original_card_after_departure() {
             assert!(game.player(A).unwrap().hand.is_empty(), "exiling a hand card pays the activation cost even if the copy is declined");
             if departed { game.move_object_by_effect(card, Zone::Graveyard).unwrap(); }
             if accept {
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
                 assert_eq!(game.stack.len(), 1);
                 resolve_stack_entry(&mut game).unwrap();
             } else { resolve_stack_entry(&mut game).unwrap(); }
@@ -211,7 +211,7 @@ fn spock_checks_distinct_land_names_and_draws_only_the_unplayed_top_card() {
                 put_triggers_on_stack(&mut game, &mut TriggerQueue::new()).unwrap();
                 if game.stack_is_empty() { break; }
                 if accept {
-                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
                 } else {
                     resolve_stack_entry(&mut game).unwrap();
                 }
@@ -1172,7 +1172,7 @@ fn linked_exile_bans_follow_only_this_sources_current_exiled_card_and_current_co
             let mut dm = TargetChoice(Target::Object(victim));
             ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm)
                 .unwrap();
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             assert!(game.object(victim).is_none());
             let linked = game.get_exiled_with_source_links(host)[0];
             let own = resource(
@@ -1651,7 +1651,7 @@ fn sisko_casts_any_number_of_eligible_exiled_spells_and_can_decline_all() {
             let unrelated = resource(&mut game, A, "Previously exiled", "Mana cost: {0}\nType: Artifact", Zone::Exile);
             announce_activation(&mut game, source, &mut SelectFirstDecisionMaker);
             let mana_after_activation = game.player(A).unwrap().mana_pool.clone();
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut ChooseCards(accept)).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut ChooseCards(accept)).unwrap().expect_complete();
             assert_eq!(game.stack.len(), if accept { 2 } else { 0 });
             assert_eq!(game.player(A).unwrap().mana_pool, mana_after_activation);
             settle(&mut game);

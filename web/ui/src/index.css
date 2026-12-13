@@ -21,6 +21,7 @@
 @import "./styles/play-workspace.css";
 @import "./styles/zone-icons.css";
 @import "./styles/desktop-mana-strip.css";
+@import "./styles/action-lighting.css";
 
 .surrender-button,
 .table-shell button.surrender-button.table-zone-action-button,

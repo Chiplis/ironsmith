@@ -1,4 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
+import { copyPaintedFace, heldCardMotion } from "@/lib/motion/held-card";
+import "./held-card.css";
 import GameCard from "@/components/cards/GameCard";
 import useBattlefieldAppearance from "@/hooks/useBattlefieldAppearance";
 import { useDragState } from "@/context/DragContext";
@@ -83,19 +85,7 @@ function cloneHandCardFace(objectId) {
     `.game-card.hand-card[data-object-id="${id}"] .game-card-surface > .battlefield-prepared-frame`
   );
   if (!frame) return null;
-  const clone = frame.cloneNode(true);
-  const sources = frame.querySelectorAll("canvas");
-  clone.querySelectorAll("canvas").forEach((canvas, index) => {
-    const source = sources[index];
-    if (!source?.width || !source?.height) return;
-    canvas.width = source.width;
-    canvas.height = source.height;
-    try {
-      canvas.getContext("2d")?.drawImage(source, 0, 0);
-    } catch {
-      // A tainted canvas stays blank rather than breaking the drag.
-    }
-  });
+  const clone = copyPaintedFace(frame);
   clone.removeAttribute("inert");
   return clone;
 }
@@ -142,6 +132,21 @@ function placementArrowPath(source, target) {
 export default function DragOverlay() {
   const dragState = useDragState();
   const [appearance] = useBattlefieldAppearance();
+  const held = useRef(null);
+  const motion = useRef(null);
+  const placement = dragState && battlefieldPlacementForDrag(dragState);
+  const isBattlefieldMove = placement?.kind === "move_battlefield";
+  const heldId = !dragState?.castIntent && !dragState?.keyboard && !isBattlefieldMove
+    ? dragState?.objectId : null;
+  useLayoutEffect(() => {
+    if (heldId == null || !held.current) return;
+    const controller = heldCardMotion(held.current);
+    motion.current = controller;
+    return () => { controller.dispose(); motion.current = null; };
+  }, [heldId]);
+  useLayoutEffect(() => {
+    if (dragState) motion.current?.move(dragState.currentX, dragState.currentY);
+  }, [dragState]);
   const imageUrl = useScryfallImageUrl(dragState?.cardName || "", "normal");
   if (!dragState) return null;
 
@@ -158,8 +163,6 @@ export default function DragOverlay() {
     castIntent,
     keyboard,
   } = dragState;
-  const placement = battlefieldPlacementForDrag(dragState);
-  const isBattlefieldMove = placement?.kind === "move_battlefield";
   const placementTarget = placement ? placementTargetAtPoint(currentX, currentY) : null;
   const color = castIntent ? "#67c7ff" : (GLOW_COLORS[glowKind] || "#c8d2dc");
   const sourcePoint = castIntent?.sourcePoint || hiddenSourcePoint || rectBoundaryPointToward(
@@ -169,11 +172,8 @@ export default function DragOverlay() {
     currentX,
     currentY,
   );
-  // A pointer drag carries the card under the cursor until it reaches the
-  // battlefield, where it turns translucent over the highlighted slot that
-  // shows where it will land. A key press has no cursor to carry it, so the arrow stands in from
-  // the moment the card is held, aimed at dead space until the mouse moves and
-  // at the slot it would take once it is over the grid.
+  // Pointer drags carry the full card. Keyboard placement and targeted
+  // casts point an arrow at the destination.
   const placingPermanent = !isBattlefieldMove && Boolean(placement);
   const overPlacementGrid = placingPermanent && !keyboard && Boolean(placementTarget?.inside);
   const arrowTarget = castIntent
@@ -233,7 +233,9 @@ export default function DragOverlay() {
     );
   }
 
-  const width = Math.max(88, Math.min(148, Number(sourceRect?.width) || 112));
+  const width = isBattlefieldMove
+    ? Math.max(88, Math.min(148, Number(sourceRect?.width) || 112))
+    : Math.max(88, Math.min(216, window.innerHeight * .29, window.innerWidth * .26));
   const compactMove = isBattlefieldMove && appearance.compactCards;
   const height = compactMove ? width * ((sourceRect?.height || width) / (sourceRect?.width || width)) : width * (88 / 63);
   const rotation = Math.max(-7, Math.min(7, (currentX - startX) * 0.035));
@@ -245,15 +247,18 @@ export default function DragOverlay() {
       aria-hidden="true"
     >
       <div
+        ref={isBattlefieldMove ? null : held}
+        data-held-card={isBattlefieldMove ? undefined : heldId}
+        data-over-field={overPlacementGrid || undefined}
         data-compact-drag={compactMove || undefined}
         className={`dragged-full-card overflow-hidden rounded-[5%]${isBattlefieldMove ? " dragged-full-card--battlefield-move" : ""}`}
         style={{
           width,
           height,
-          transform: `translate(-50%, -58%) rotate(${rotation}deg)`,
-          border: `2px solid ${color}`,
-          boxShadow: `0 0 24px ${color}88, 0 18px 36px rgba(0,0,0,0.62)`,
-          opacity: isBattlefieldMove || overPlacementGrid ? 0.66 : 1,
+          transform: isBattlefieldMove ? `translate(-50%, -58%) rotate(${rotation}deg)` : undefined,
+          border: isBattlefieldMove ? `2px solid ${color}` : undefined,
+          boxShadow: isBattlefieldMove ? `0 0 24px ${color}88, 0 18px 36px rgba(0,0,0,0.62)` : undefined,
+          opacity: isBattlefieldMove ? 0.66 : 1,
         }}
       >
         {compactMove ? (

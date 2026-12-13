@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {landManaColors} from '../src/lib/land-mana-colors.js';
+import {landManaColors, permanentManaColors} from '../src/lib/land-mana-colors.js';
 const land = (overrides={})=>({type_line:'Land',...overrides});
 test('all production colors are unique and ordered, including colorless',()=>{
  assert.deepEqual(landManaColors(land({produced_mana:['G','W','C','U','B','R','G']})),['W','U','B','R','G','C']);
@@ -51,4 +51,19 @@ test('additive land types preserve mana from surviving live abilities', () => {
     abilities: ['{T}: Add {C}.', '{T}, Pay 1 life: Add {R}.'] }), ['R', 'G', 'C']);
   assert.deepEqual(landManaColors({ lane: 'lands', intrinsic_mana: [], produced_mana: ['R', 'C'],
     oracle_text: '{T}: Add {C}.', abilities: [] }), []);
+});
+
+test('compact battlefield snapshots keep mana strips even when no activation is legal', () => {
+  const card = {member_ids:[1], abilities:[], tapped:true};
+  assert.deepEqual(permanentManaColors({...card, oracle_text:'{T}, Pay 1 life: Add {U} or {R}.'}), ['U','R']);
+  assert.deepEqual(permanentManaColors({...card, oracle_text:'{T}, Sacrifice this artifact: Add one mana of any color.'}), ['W','U','B','R','G']);
+  assert.deepEqual(permanentManaColors({...card, oracle_text:'{T}: Add {C}{C}.'}), ['C']);
+  assert.deepEqual(permanentManaColors({...card, oracle_text:'{T}: Add {G}.', characteristic_signature:'types:Creature\nabilities:-\nstatic:-'}), []);
+});
+
+test('live choices supplement passive colors without giving strips to triggers or granted text', () => {
+  assert.deepEqual(permanentManaColors({abilities:[]}, [{symbols:['G','U']}]), ['U','G']);
+  assert.deepEqual(permanentManaColors({produced_mana:['G']}, [{color:'C'}]), ['G','C']);
+  assert.deepEqual(permanentManaColors({abilities:['Whenever you tap a land for mana, add {G}.']}), []);
+  assert.deepEqual(permanentManaColors({oracle_text:'Creatures you control have “{T}: Add {W}.”'}), []);
 });

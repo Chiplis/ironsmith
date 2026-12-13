@@ -527,7 +527,7 @@ fn impulsivity_free_casts_the_target_graveyard_spell_and_exiles_only_that_spell(
     crate::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut decisions)
         .expect("Impulsivity's ETB trigger should go on the stack");
     crate::game_loop::resolve_stack_entry_with(&mut game, &mut decisions)
-        .expect("Impulsivity should cast its selected graveyard card");
+        .expect("Impulsivity should cast its selected graveyard card").expect_complete();
 
     let cast = game
         .find_object_by_stable_id(captured_stable)
@@ -549,7 +549,7 @@ fn impulsivity_free_casts_the_target_graveyard_spell_and_exiles_only_that_spell(
     );
 
     crate::game_loop::resolve_stack_entry_with(&mut game, &mut decisions)
-        .expect("the captured spell should resolve");
+        .expect("the captured spell should resolve").expect_complete();
     assert_eq!(zone_by_stable_id(&game, captured_stable), Some(Zone::Exile));
 
     let unrelated_definition = CardDefinitionBuilder::new(CardId::new(), "Unrelated Later Spell")
@@ -588,7 +588,7 @@ fn impulsivity_decline_leaves_the_legal_target_in_its_graveyard() {
 
     let mut decisions = crate::decision::AutoPassDecisionMaker;
     crate::game_loop::resolve_stack_entry_with(&mut game, &mut decisions)
-        .expect("declining Impulsivity should resolve without casting");
+        .expect("declining Impulsivity should resolve without casting").expect_complete();
     assert_eq!(zone_by_stable_id(&game, stable), Some(Zone::Graveyard));
     assert!(game.stack.is_empty());
 }

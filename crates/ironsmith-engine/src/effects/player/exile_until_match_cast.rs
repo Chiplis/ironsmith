@@ -1,6 +1,7 @@
 //! Exile cards from the top of a library until one matches a filter, then offer
 //! that card to be cast and put the rest on the bottom in random order.
 
+use crate::effects::EffectStructure as _;
 use crate::effect::Effect;
 use crate::effects::CompletedEffectOutputs;
 use crate::effects::EffectExecutor;
@@ -34,7 +35,11 @@ impl ExileUntilMatchCastEffect {
     }
 }
 
-impl EffectExecutor for ExileUntilMatchCastEffect {
+crate::effect_defaults!(ExileUntilMatchCastEffect => ExileUntilMatchCastEffect;
+    TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for ExileUntilMatchCastEffect {
     fn canonical_program(&self) -> Option<Effect> {
         use crate::effects::composition::{
             ExactTaggedObjects, OutcomeBranchProgram, OutcomeBranchTest, ScopedProgram,
@@ -89,6 +94,9 @@ impl EffectExecutor for ExileUntilMatchCastEffect {
             retain_result_snapshots: false,
         }))
     }
+}
+
+impl EffectExecutor for ExileUntilMatchCastEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,

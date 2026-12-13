@@ -944,6 +944,66 @@ where
     }
 }
 
+/// The keyword a [`AlternativeCastingMethod::Composed`] cost (or a reference
+/// to one) implements. Composed costs are stored under their method name;
+/// this is the one place that name is read as a keyword identity, so
+/// renderers and rules code match on the keyword instead of the spelling.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ComposedCostKeyword {
+    Evoke,
+    Spectacle,
+    WebSlinging,
+    Emerge,
+    Surge,
+    Freerunning,
+    Sneak,
+    Prowl,
+    Prototype,
+    Impending,
+    /// A parsed "you may pay ... rather than pay this spell's mana cost"
+    /// price with no keyword of its own.
+    UnnamedAlternativeCost,
+    /// Parsed alternative casting characteristics (mana cost with base power
+    /// and toughness) written out instead of the Prototype keyword.
+    UnnamedCastingCharacteristics,
+}
+
+impl ComposedCostKeyword {
+    const NAMED: [(&'static str, Self); 12] = [
+        ("Evoke", Self::Evoke),
+        ("Spectacle", Self::Spectacle),
+        ("Web-slinging", Self::WebSlinging),
+        ("Emerge", Self::Emerge),
+        ("Surge", Self::Surge),
+        ("Freerunning", Self::Freerunning),
+        ("Sneak", Self::Sneak),
+        ("Prowl", Self::Prowl),
+        ("Prototype", Self::Prototype),
+        ("Impending", Self::Impending),
+        ("Parsed alternative cost", Self::UnnamedAlternativeCost),
+        ("Parsed casting characteristics", Self::UnnamedCastingCharacteristics),
+    ];
+
+    /// The keyword a composed method stored under `method_name` implements.
+    pub fn from_method_name(method_name: &str) -> Option<Self> {
+        Self::NAMED
+            .iter()
+            .find(|(name, _)| name.eq_ignore_ascii_case(method_name))
+            .map(|(_, keyword)| *keyword)
+    }
+}
+
+impl<E, C, Cond> AlternativeCastingMethod<E, C, Cond> {
+    /// The keyword this composed cost implements, if it is one of the
+    /// composed keywords (see [`ComposedCostKeyword`]).
+    pub fn composed_keyword(&self) -> Option<ComposedCostKeyword> {
+        match self {
+            Self::Composed { name, .. } => ComposedCostKeyword::from_method_name(name.as_str()),
+            _ => None,
+        }
+    }
+}
+
 impl<E, C, Cond> AlternativeCastingMethod<E, C, Cond> {
     pub fn try_map<E2, C2, Err>(
         self,

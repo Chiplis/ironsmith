@@ -1,9 +1,9 @@
-import { allocateBattlefieldScene } from '@/lib/battlefield-scene-layout';
+import { allocateBattlefieldScene, battlefieldObjectIds } from '@/lib/battlefield-scene-layout';
 import { setFieldHoverDwell } from "@/lib/field-hover-dwell";
 import useBattlefieldScene from '@/hooks/useBattlefieldScene';
 import BattlefieldSceneCard from './scene/BattlefieldSceneCard';
 import { arenaPermanentKind } from '@/lib/mobile-arena';
-import { isSimpleTapManaAction, landManaChoices } from "@/lib/land-mana-choices";
+import { isSimpleTapManaAction, manaStripChoices } from "@/lib/land-mana-choices";
 import { compactLandOffsets } from '@/lib/compact-land-layout';
 import useBattlefieldAppearance from '@/hooks/useBattlefieldAppearance';
 import { useManaPaymentEditor } from "@/context/ManaPaymentEditorContext.shared";
@@ -23,6 +23,7 @@ import {
   usePendingPlacement,
   usePlacementActions,
   usePlacementSlots,
+  useReservedPlacements,
 } from "@/context/DragContext";
 import { useGame } from "@/context/GameContext";
 import useNewCards from "@/hooks/useNewCards";
@@ -991,7 +992,19 @@ export default function BattlefieldRow({
   const dragState = useDragState({ trackPointer: !dragSession?.castIntent });
   const { startDrag, updateDrag, endDrag } = useDragActions();
   const pendingPlacement = usePendingPlacement();
-  const placementSlots = usePlacementSlots();
+  const rememberedSlots = usePlacementSlots();
+  const reservations = useReservedPlacements(state, enablePlacementPreview);
+  // Use the reserved cell on the very render that replaces the outline.
+  // The normal stable layout retains it afterwards, without a permanent
+  // override that could move an existing pile or survive a cancelled cast.
+  const placementSlots = useMemo(() => {
+    if (!enablePlacementPreview || !reservations.length) return rememberedSlots;
+    const slots = new Map(rememberedSlots);
+    for (const { id, slot } of reservations) {
+      slots.set(`stable:${id}`, slot);
+    }
+    return slots;
+  }, [enablePlacementPreview, rememberedSlots, reservations]);
   const { commitPlacementSlot } = usePlacementActions();
   const {
     hoverCard: setHoveredCard,
@@ -1294,7 +1307,7 @@ export default function BattlefieldRow({
   const isBattlefieldMoveDrag = livePermanentPlacement?.kind === "move_battlefield";
   const canPreviewHeldPlacement = isBattlefieldMoveDrag
     ? enableReposition && cards.some((card) => String(card.id) === String(dragState?.objectId))
-    : enablePlacementPreview;
+    : enablePlacementPreview && !dragState?.castIntent;
   const pointerInsideBattlefield = useMemo(() => {
     if (stagedPlacementSlot) return true;
     if (!canPreviewHeldPlacement || !heldPermanentPlacement || !rowRef.current) return false;
@@ -1386,27 +1399,45 @@ export default function BattlefieldRow({
   const displayCards = isPaperBattlefieldLayout ? paperLayout.orderedCards : layoutCards;
   const automaticCompactPlacement = battlefieldAppearance.compactCards
     && !useMobileBattlefieldToken && canPreviewHeldPlacement
-    && heldPermanentPlacement && !isBattlefieldMoveDrag
-    && (pointerInsideBattlefield || dragState?.keyboard);
+    && heldPermanentPlacement && !isBattlefieldMoveDrag;
   const placementCard = livePermanentPlacement ? dragState?.card : pendingPlacement?.card;
-  // Reserve the same characteristic-based destination the arriving permanent uses.
-  // Include it in scene fitting so a full row can grow before the card is released.
+  // Once the drag reaches the field, crossing a lane boundary or moving
+  // over the stack must not collapse and then rebuild the same layout.
+  const [previewSession, setPreviewSession] = useState(null);
+  useLayoutEffect(() => {
+    if (!dragSession) setPreviewSession(null);
+    else if (automaticCompactPlacement && pointerInsideBattlefield) setPreviewSession(dragSession);
+  }, [automaticCompactPlacement, dragSession, pointerInsideBattlefield]);
+  const showPreview = automaticCompactPlacement && placementCard
+    && (pointerInsideBattlefield || dragState?.keyboard || (dragSession && previewSession === dragSession));
+  const previewId = showPreview ? `placement:${placementCard.stable_id ?? placementCard.id}` : null;
+  const reservedCards = useMemo(() => {
+    if (!enablePlacementPreview || !reservations.length) return [];
+    const arrived = new Set(layoutCards.flatMap(stableIdsForCard));
+    return reservations.filter(item => !arrived.has(item.id)).map(({ id, card }) => ({
+      ...card, id: `placement:${id}`, stable_id: id, member_ids: [], member_stable_ids: [],
+    }));
+  }, [enablePlacementPreview, reservations, layoutCards]);
+  // Fit the real cards and the outlines together. Only real permanents go
+  // into the retained layout, so cancellation restores the previous fit.
   const previewLayout = useMemo(() => {
-    if (!automaticCompactPlacement || !placementCard) return null;
-    const preview = { ...placementCard, id: "placement-preview", stable_id: "placement-preview",
-      member_ids: [], member_stable_ids: [], lane: heldPermanentPlacement.lane };
-    return allocateBattlefieldScene([...layoutCards, preview], paperLayout, {
+    if (!previewId && !reservedCards.length) return null;
+    const previewCards = [...layoutCards, ...reservedCards];
+    if (previewId) previewCards.push({ ...placementCard, id: previewId, stable_id: previewId,
+      member_ids: [], member_stable_ids: [], lane: heldPermanentPlacement.lane });
+    const layout = allocateBattlefieldScene(previewCards, paperLayout, {
       columns: paperLayout.maxCols, singleRow: paperLayoutMode === "single-row",
       side: battlefieldSide, placementSlots,
     });
-  }, [automaticCompactPlacement, placementCard, heldPermanentPlacement, layoutCards,
+    return { ...layout, hasPlacement: true };
+  }, [previewId, reservedCards, placementCard, heldPermanentPlacement, layoutCards,
     paperLayout, paperLayoutMode, battlefieldSide, placementSlots]);
   const sceneBaseWidth = 124;
   const sceneBaseHeight = useDesktopPortraitBattlefield ? 124 * 88 / 63
     : normalizedLayoutOverride ? 124 / normalizedLayoutOverride.aspect : 124 / 1.15;
   const battlefieldScene = useBattlefieldScene(rowRef, {
     layout: previewLayout || paperLayout,
-    placementPreview: { card: placementCard, automatic: Boolean(previewLayout), compact: battlefieldAppearance.compactCards && !useMobileBattlefieldToken },
+    placementPreview: { card: placementCard, compact: battlefieldAppearance.compactCards && !useMobileBattlefieldToken },
     options: { baseWidth: sceneBaseWidth, baseHeight: sceneBaseHeight,
       // Reserve the maximum fan/tap/badge footprint up front, so tapping or
       // changing a counter never asks the layout to move adjacent objects.
@@ -1444,8 +1475,12 @@ export default function BattlefieldRow({
       const position = paperLayout.gridPositionById.get(String(card?.id));
       if (position) occupied.add(`${position.row}:${position.column}`);
     }
+    for (const card of reservedCards) {
+      const position = previewLayout.gridPositionById.get(card.id);
+      occupied.add(`${position.row}:${position.column}`);
+    }
     return occupied;
-  }, [displayCards, paperLayout.gridPositionById]);
+  }, [displayCards, paperLayout.gridPositionById, reservedCards, previewLayout]);
   const resolvePlacementGridSlot = useCallback((x, y, options = {}) => {
     if (!rowRef.current || !isPaperBattlefieldLayout) return null;
     const row = rowRef.current;
@@ -1493,7 +1528,7 @@ export default function BattlefieldRow({
     paperLayout.rowCount,
   ]);
   const placementGridSlot = useMemo(() => {
-    if (previewLayout) return previewLayout.gridPositionById.get("placement-preview");
+    if (previewId) return previewLayout.gridPositionById.get(previewId);
     if (stagedPlacementSlot) {
       const row = Number(stagedPlacementSlot.row);
       const column = Number(stagedPlacementSlot.column);
@@ -1524,14 +1559,15 @@ export default function BattlefieldRow({
     pointerInsideBattlefield,
     resolvePlacementGridSlot,
     stagedPlacementSlot,
+    previewId,
     previewLayout,
   ]);
   const placementPreviewCard = Boolean(placementGridSlot && heldPermanentPlacement);
   const placementGridCells = useMemo(() => {
     const keyboardPlacement = dragState?.keyboard && livePermanentPlacement && canPreviewHeldPlacement;
-    if ((!pointerInsideBattlefield && !keyboardPlacement) || !isPaperBattlefieldLayout) return [];
-    if (previewLayout && placementGridSlot) return [{
-      key: `${placementGridSlot.row}:${placementGridSlot.column}`,
+    if ((!pointerInsideBattlefield && !keyboardPlacement && !previewId) || !isPaperBattlefieldLayout) return [];
+    if (previewId && placementGridSlot) return [{
+      key: previewId, placementId: previewId,
       ...placementGridSlot, occupied: false, active: true,
     }];
     const cells = [];
@@ -1548,7 +1584,7 @@ export default function BattlefieldRow({
     }
     return cells;
   }, [
-    previewLayout,
+    previewId,
     dragState?.keyboard,
     livePermanentPlacement,
     canPreviewHeldPlacement,
@@ -1615,7 +1651,7 @@ export default function BattlefieldRow({
   const cardIds = useMemo(
     () => displayCards
       .filter((card) => card?.__battlefield_placement_preview !== true)
-      .map((card) => card.id),
+      .flatMap(battlefieldObjectIds),
     [displayCards]
   );
   const { newIds, bumpedIds } = useNewCards(cardIds);
@@ -2618,15 +2654,8 @@ export default function BattlefieldRow({
     }
   }, [loading, closeManaPopover, clearHover, clearAnchoredCardPreview, dispatch, paymentEditor]);
 
-  // Simple tap-for-mana abilities on any permanent share the mana strip.
+  // Only actions offered by the current decision can activate from the strip.
   const [openManaLandId, setOpenManaLandId] = useState(null);
-  const landManaChoicesFor = useCallback((card) => {
-    if (!card) return [];
-    const actions = state?.decision?.kind === "mana_payment"
-      ? (paymentActionMap.get(Number(card.id)) || [])
-      : state?.decision?.kind === "priority" ? collectActivatableActionsForCard(card, activatableMap) : [];
-    return landManaChoices(actions);
-  }, [state?.decision?.kind, paymentActionMap, activatableMap]);
   const chooseLandMana = useCallback((action, color) => {
     setOpenManaLandId(null);
     // The clicked pip answers an "any color" ability's color prompt.
@@ -2667,8 +2696,9 @@ export default function BattlefieldRow({
     if (manaActions.length) {
       event.preventDefault();
       event.stopPropagation();
-      const landChoices = manaActions.length > 1 && manaActions.every(isSimpleTapManaAction) ? landManaChoicesFor(card) : [];
-      if (manaActions.length === 1 && isSimpleTapManaAction(manaActions[0])) void activatePaymentMana(manaActions[0]);
+      const landChoices = manaActions.every(action => action.kind === "activate_mana_ability")
+        ? manaStripChoices(manaActions) : [];
+      if (manaActions.length === 1 && landChoices.length === 1 && isSimpleTapManaAction(manaActions[0])) void activatePaymentMana(manaActions[0]);
       else if (landChoices.length) setOpenManaLandId((open) => (open === String(card.id) ? null : String(card.id)));
       else showManaPopover(event, card);
       return;
@@ -2746,9 +2776,9 @@ export default function BattlefieldRow({
       return;
     }
 
-    // Simple mana sources toggle their mana strip. Targeting keeps the
+    // Mana sources toggle their mana strip. Targeting keeps the
     // click as a target choice; the card is still inspected as before.
-    if (!isLegalTargetCard && landManaChoicesFor(card).length) {
+    if (!isLegalTargetCard && state?.decision?.kind === "priority" && cardActions.some(action => action.kind === "activate_mana_ability")) {
       setOpenManaLandId((open) => (open === String(card.id) ? null : String(card.id)));
       if (mobileObjectGesturesEnabled) {
         event.preventDefault();
@@ -2784,7 +2814,7 @@ export default function BattlefieldRow({
     onInspect?.(card.id);
   }, [
     effectiveActivatableMap,
-    landManaChoicesFor,
+    state?.decision?.kind,
     showManaPopover,
     paymentActionMap,
     activatePaymentMana,
@@ -2968,8 +2998,8 @@ export default function BattlefieldRow({
       data-card-navigation-scope="field"
       data-bf-side={battlefieldSide}
       data-battlefield-style={battlefieldAppearance.compactCards ? "compact" : "full"}
-      data-placement-automatic={previewLayout ? "true" : undefined}
-      data-placement-active={pointerInsideBattlefield ? "true" : "false"}
+      data-placement-automatic={previewId ? "true" : undefined}
+      data-placement-active={pointerInsideBattlefield || previewId || reservedCards.length ? "true" : "false"}
       data-battlefield-drop-grid={canPreviewHeldPlacement ? "true" : undefined}
       data-battlefield-grid-columns={isPaperBattlefieldLayout ? paperLayout.maxCols : undefined}
       data-battlefield-grid-rows={isPaperBattlefieldLayout ? paperLayout.rowCount : undefined}
@@ -3003,11 +3033,15 @@ export default function BattlefieldRow({
           key={String(manaPopover.card?.id)} onClose={() => closeManaPopoverFor(manaPopover.card)} onEnter={keepManaPopover} onLeave={leaveManaPopover}
           onAction={activatePaymentMana} />
       )}
-      {placementGridCells.map((cell) => (
+      {[...reservedCards.map(card => ({
+        key: card.id, placementId: card.id, reserved: true, active: true,
+        ...previewLayout.gridPositionById.get(card.id),
+      })), ...placementGridCells].map((cell) => (
         <div
           key={`placement-slot-${cell.key}`}
           className={`battlefield-grid-drop-slot${cell.active ? " is-active" : ""}${cell.occupied ? " is-occupied" : ""}`}
-          data-battlefield-drop-slot="true"
+          data-battlefield-drop-slot={cell.reserved ? undefined : "true"}
+          data-placement-id={cell.placementId}
           data-row={cell.row}
           data-column={cell.column}
           data-active={cell.active ? "true" : "false"}
@@ -3051,12 +3085,12 @@ export default function BattlefieldRow({
           || (state?.cancelable && state?.undo_land_stable_id != null
             && stableIdsForCard(card).includes(String(state.undo_land_stable_id)))
         );
-        const isNew = !isLayoutHold && newIds.has(card.id);
-        const isBumped = !isLayoutHold && bumpedIds.has(card.id);
+        const isNew = !isLayoutHold && newIds.has(String(card.id));
+        const isBumped = !isLayoutHold && bumpedIds.has(String(card.id));
         let bumpDir = 0;
         if (isBumped) {
-          if (i > 0 && newIds.has(displayCards[i - 1].id)) bumpDir = 1;
-          else if (i < displayCards.length - 1 && newIds.has(displayCards[i + 1].id)) bumpDir = -1;
+          if (i > 0 && newIds.has(String(displayCards[i - 1].id))) bumpDir = 1;
+          else if (i < displayCards.length - 1 && newIds.has(String(displayCards[i + 1].id))) bumpDir = -1;
         }
 
         const isCombatCandidate = !isLayoutHold && combatMode?.candidates?.has(Number(card.id));
@@ -3137,7 +3171,7 @@ export default function BattlefieldRow({
 
         const cardElement = (
           <GameCard
-            key={card.__battlefield_layout_hold_key || card.id}
+            key={sceneEnabled ? paperLayout.visualKeyById.get(String(card.id)) : card.__battlefield_layout_hold_key || card.id}
             card={card}
             compact={compact}
             className={[
@@ -3162,7 +3196,7 @@ export default function BattlefieldRow({
             bumpDirection={bumpDir}
             battlefieldVisualMode={isMobileBattleSingleRowLayout ? "mobile-arena" : useMobileBattlefieldToken ? "mobile-token" : "portrait"}
             manaStripOpen={openManaLandId === String(card.id)}
-            manaChoices={openManaLandId === String(card.id) ? landManaChoicesFor(card) : null}
+            manaChoices={isActivatable ? manaStripChoices(cardActions) : []}
             onManaChoice={chooseLandMana}
             suppressTooltip={suppressTooltip}
             onClick={isLayoutHold ? undefined : ((event) => handleCardSelectionClick(event, card))}

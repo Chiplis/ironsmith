@@ -33,7 +33,9 @@ export function findOpeningHandMulliganAction(actions = [], passAction = null) {
 // Pregame abilities can be offered both during mulligans and after keeping.
 export function findPregameActions(actions = []) {
   return (actions || []).filter((action) =>
-    action.kind === "use_pregame_action"
+    action.kind === "choose_pregame_teammate"
+    || action?.action_ref?.kind === "choose_pregame_teammate"
+    || action.kind === "use_pregame_action"
     || action?.action_ref?.kind === "use_pregame_action"
   );
 }

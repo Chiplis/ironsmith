@@ -324,7 +324,7 @@ fn trigger_step(g: &mut GameState, dm: &mut ExplicitChoices) -> Vec<String> {
             break;
         };
         trace.push(format!("{:?}", g.stack.last().unwrap().targets));
-        resolve_stack_entry_with(g, dm).unwrap();
+        resolve_stack_entry_with(g, dm).unwrap().expect_complete();
     }
     trace
 }
@@ -549,7 +549,7 @@ fn targeted_valentin_followup() {
             if g.stack.is_empty() {
                 break;
             };
-            resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+            resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_complete();
         }
         let zone = g
             .find_object_by_stable_id(stable)

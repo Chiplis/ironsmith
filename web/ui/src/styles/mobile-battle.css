@@ -1003,28 +1003,15 @@
   .mobile-mtga-scene .game-card.battlefield-arena-card { padding: 2px !important; background: transparent !important; border: 0 !important; box-shadow: none !important; }
   .battlefield-arena-card .game-card-surface { width: 100%; height: 100%; overflow: visible; }
   .battlefield-arena-card .arena-permanent { position: absolute; inset: 2px; overflow: hidden; border: 2px solid var(--arena-frame); border-radius: 4px; background: #0d1116; box-shadow: 0 1px 2px #000, inset 0 0 0 1px #101215; transform-origin: center; }
-  .arena-permanent-art { position: absolute; inset: 2px; overflow: hidden; }
   .arena-permanent-art > img { width: 100%; height: 100%; object-fit: cover; }
-  .arena-permanent-stat { position: absolute; right: 0; bottom: 0; min-width: 20px; padding: 0 3px; border: 1px solid #c2c7c7; border-radius: 4px 0 0 0; background: #d9dfdf; color: #12171c; font: 700 clamp(10px, calc(var(--arena-card-height) * .19), 16px)/1.05 Georgia, serif; text-align: center; }
   .arena-permanent-counter { position: absolute; right: 0; top: 13px; min-width: 13px; height: 13px; border-radius: 50%; background: #3261a0; border: 1px solid #abc5eb; color: white; font: 700 10px/12px Georgia, serif; text-align: center; }
   .arena-permanent[data-kind="land"] { border-width: 1px; border-radius: 2px; }
   .arena-permanent[data-kind="planeswalker"] { left: 17%; right: 17%; border-radius: 13px 13px 3px 3px; }
-  .arena-permanent[data-kind="planeswalker"] .arena-permanent-stat,
-  .arena-permanent[data-kind="battle"] .arena-permanent-stat { left: 50%; right: auto; transform: translateX(-50%); background: #1c232b; color: white; border-radius: 0; clip-path: polygon(15% 0, 85% 0, 100% 55%, 50% 100%, 0 55%); padding: 1px 6px 5px; }
   .arena-permanent[data-kind="battle"] { top: 15%; bottom: 15%; }
   .arena-permanent[data-token][data-kind="creature"] { border-radius: 45% 45% 4px 4px; }
   .arena-permanent[data-kind="saga"] { border-color: #b3a88c; }
-  .arena-saga-chapters { position: absolute; left: 0; bottom: 1px; font: 8px/1.25 Georgia,serif; color: #eee1be; background: #211e19c9; }
   .arena-permanent[data-kind="enchantment"] { border-top-width: 4px; }
   .arena-permanent[data-kind="artifact"] { border-color: #a0a5a5; }
-  .battlefield-arena-card.tapped { transform: none !important; }
-  .battlefield-arena-card.tapped .arena-permanent { transform: none; }
-  .battlefield-arena-card.tapped > :is(.game-card-surface, .battlefield-group-stack, .card-inspector-source-glow) {
-    transform: rotate(8deg) scale(.90); transform-origin: center;
-  }
-  .battlefield-arena-card.tapped > .keyword-aura { transform: rotate(8deg) scale(.90); }
-  .battlefield-arena-card.tapped > :is(.game-card-surface, .battlefield-group-stack) { filter: brightness(.65); }
-  .arena-tapped-mark { position: absolute; inset: 18% 0 0; text-align: center; font: 700 27px/1 Georgia,serif; color: #e0e5e6a6; text-shadow: 0 1px 2px black; }
   .battlefield-arena-card:is(.playable,.glow-ability,.glow-mana) .arena-permanent { box-shadow: 0 0 0 1px #80d6ef, 0 0 5px #5cc9ff70; }
   .battlefield-arena-card:is(.target-legal,.attack-candidate,.blocker-candidate) .arena-permanent { outline: 2px solid #64c9ff; outline-offset: -1px; }
   .battlefield-arena-card:is(.attack-selected,.action-link,.inspected) .arena-permanent { outline: 2px solid #eccd77; outline-offset: -1px; }

@@ -265,6 +265,22 @@ impl TriggerMatcher for KeywordActionTrigger {
             .map(|event|crate::triggers::matcher_trait::SimultaneousTriggerKey::KeywordActionBatch(event.action))
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        // The source's own one-time actions read "When" ("When you cycle
+        // this card"); every other keyword-action watcher is "Whenever".
+        let one_time = self.source_must_match
+            && matches!(
+                self.action,
+                KeywordActionKind::EchoCostPaid
+                    | KeywordActionKind::CumulativeUpkeepNotPaid
+                    | KeywordActionKind::SetSchemeInMotion
+                    | KeywordActionKind::Cycle
+                    | KeywordActionKind::Plot
+                    | KeywordActionKind::UnlockDoor
+            );
+        Some(if one_time { crate::triggers::TriggerLead::When } else { crate::triggers::TriggerLead::Whenever })
+    }
+
     fn display(&self) -> String {
         if self.action == KeywordActionKind::CustomStatusGained
             && let Some(filter) = &self.source_filter

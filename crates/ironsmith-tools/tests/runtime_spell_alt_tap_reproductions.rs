@@ -378,12 +378,12 @@ fn dispatch(g:&mut GameState,a:LegalAction,dm:&mut Choices)->Result<Value,String
 const NAMES:[&str;7]=["Angelic Favor","Lashknife","Orim's Cure","Ramosian Rally","Zahid, Djinn of the Lamp","Sephara, Sky's Blade","The Lady of Otaria"];
 fn begin_combat(g:&mut GameState,dm:&mut Choices)->Result<ironsmith::turn_runner::TurnRunner,String>{
  use ironsmith::turn_runner::{TurnAction,TurnRunner,TurnState};let mut r=TurnRunner::from_state_for_sync(TurnState::FirstMainPriority);let mut q=TriggerQueue::new();
- for _ in 0..20{match r.advance(g,&mut q).map_err(|e|e.to_string())?{TurnAction::Continue=>{},TurnAction::RunPriority=>{if matches!(r.state(),TurnState::BeginCombatPriority){finish(g,&mut q,dm)?;return Ok(r);}ironsmith::game_loop::run_priority_loop_with(g,&mut q,&mut ironsmith::decision::AutoPassDecisionMaker).map_err(|e|e.to_string())?;r.priority_done();},a=>return Err(format!("unexpected begincombat:{a:?}"))}}
+ for _ in 0..20{match r.advance(g,&mut q).map_err(|e|e.to_string())?{TurnAction::Continue=>{},TurnAction::RunPriority=>{if matches!(r.state(),TurnState::BeginCombatPriority){finish(g,&mut q,dm)?;return Ok(r);}ironsmith::game_loop::run_priority_loop_with(g,&mut q,&mut ironsmith::decision::AutoPassDecisionMaker).map_err(|e|e.to_string())?.expect_complete();r.priority_done();},a=>return Err(format!("unexpected begincombat:{a:?}"))}}
  Err("combat entry budget".into())
 }
 fn end_step(g:&mut GameState,mut r:ironsmith::turn_runner::TurnRunner,dm:&mut Choices)->Result<(),String>{
  use ironsmith::turn_runner::{TurnAction,TurnState};let mut q=TriggerQueue::new();r.priority_done();
- for _ in 0..100{match r.advance(g,&mut q).map_err(|e|e.to_string())?{TurnAction::Continue=>{},TurnAction::RunPriority=>{finish(g,&mut q,dm)?;if matches!(r.state(),TurnState::EndStepPriority){return Ok(());}ironsmith::game_loop::run_priority_loop_with(g,&mut q,&mut ironsmith::decision::AutoPassDecisionMaker).map_err(|e|e.to_string())?;r.priority_done();},TurnAction::Decision(DecisionContext::Attackers(_))=>r.respond_attackers(vec![]),TurnAction::Decision(DecisionContext::Blockers(c))=>r.respond_blockers(vec![],c.player),a=>return Err(format!("unexpected endstep:{a:?}"))}}
+ for _ in 0..100{match r.advance(g,&mut q).map_err(|e|e.to_string())?{TurnAction::Continue=>{},TurnAction::RunPriority=>{finish(g,&mut q,dm)?;if matches!(r.state(),TurnState::EndStepPriority){return Ok(());}ironsmith::game_loop::run_priority_loop_with(g,&mut q,&mut ironsmith::decision::AutoPassDecisionMaker).map_err(|e|e.to_string())?.expect_complete();r.priority_done();},TurnAction::Decision(DecisionContext::Attackers(_))=>r.respond_attackers(vec![]),TurnAction::Decision(DecisionContext::Blockers(c))=>r.respond_blockers(vec![],c.player),a=>return Err(format!("unexpected endstep:{a:?}"))}}
  Err("endstep budget".into())
 }
 fn run(defs:&HashMap<String,CardDefinition>,name:&str,n:usize,state:&str)->Result<(Value,Value,Value),String>{

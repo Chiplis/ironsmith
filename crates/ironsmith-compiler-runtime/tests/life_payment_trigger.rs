@@ -138,7 +138,7 @@ fn settle(g: &mut GameState, dm: &mut Choices) {
         if g.stack.is_empty() {
             return;
         }
-        resolve_stack_entry_with(g, dm).unwrap();
+        resolve_stack_entry_with(g, dm).unwrap().expect_complete();
         put_triggers_on_stack_with_dm(g, &mut TriggerQueue::new(), dm).unwrap();
     }
     panic!("unsettled stack")

@@ -106,7 +106,7 @@ fn program(
             .with_targets(targets.into_iter().map(Target::Object).collect())
             .with_target_assignments(assignments),
     );
-    resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap();
+    resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
     game.refresh_continuous_state().unwrap();
 }
 fn activated(definition: &CardDefinition, index: usize) -> ResolutionProgram {
@@ -127,7 +127,7 @@ fn event(game: &mut GameState, event: TriggerEvent) {
     }
     put_triggers_on_stack_with_dm(game, &mut queue, &mut SelectFirstDecisionMaker).unwrap();
     while !game.stack_is_empty() {
-        resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
     }
     game.refresh_continuous_state().unwrap();
 }
@@ -385,7 +385,7 @@ fn cacophony_preserves_enchantment_and_figure_grants_opponent_protection_in_fina
         put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut SelectFirstDecisionMaker)
             .unwrap();
         while !game.stack_is_empty() {
-            resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+            resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         }
         game.refresh_continuous_state().unwrap();
         assert_eq!(game.current_power(s), Some(6));

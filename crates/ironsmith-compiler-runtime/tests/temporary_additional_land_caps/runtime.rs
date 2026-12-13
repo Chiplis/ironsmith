@@ -123,7 +123,7 @@ fn summer_bloom_allows_zero_through_three_optional_actual_plays_then_expires() {
         let mut choices = Choices::new(0, false, 0);
         for _ in 0..used_before { play(&mut game, &mut choices); }
         cast(&mut game, &definition, &mut choices);
-        resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+        resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
         assert_eq!(game.player(A).unwrap().land_plays_per_turn, 4);
         assert_eq!(game.player(B).unwrap().land_plays_per_turn, 1);
         assert_eq!(game.player(A).unwrap().lands_played_this_turn, used_before);
@@ -143,7 +143,7 @@ fn summer_bloom_cap_stacks_without_reset_and_never_grants_off_turn_plays() {
         play(&mut game, &mut choices);
         for _ in 0..2 {
             cast(&mut game, &definition, &mut choices);
-            resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+            resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
         }
         assert_eq!(game.player(A).unwrap().land_plays_per_turn, 7);
         assert_eq!(game.player(A).unwrap().lands_played_this_turn, 1);
@@ -181,7 +181,7 @@ fn journey_either_mode_or_paid_entwine_keeps_search_reveal_order_cost_and_cap() 
             let opponent_before = game.player(B).unwrap().library.to_vec();
             let random_before = game.irreversible_random_count();
             choices.resolution_checkpoint = game.crypto_audit_checkpoint();
-            resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+            resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
             let searches = entwine || mode == 0;
             let remaining: Vec<_> = library_before.iter().copied().filter(|id| !choices.selected.contains(id)).collect();
             let shuffles: Vec<_> = game.crypto_audit_operations_since(choices.resolution_checkpoint).into_iter().filter(|operation|

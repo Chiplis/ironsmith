@@ -448,7 +448,7 @@ fn f32_attach_targets_a_creature_and_unattach_has_no_targets_in_normal_activatio
     let mut dm = TargetRecorder::default();
     activate(&mut g, id, attach, &mut dm);
     assert_eq!(g.stack.last().unwrap().targets, vec![Target::Object(other)]);
-    ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_complete();
     assert_eq!(
         g.object(id).unwrap().attached_to,
         Some(AttachmentTarget::Object(other))
@@ -458,7 +458,7 @@ fn f32_attach_targets_a_creature_and_unattach_has_no_targets_in_normal_activatio
     activate(&mut g, id, unattach, &mut dm);
     assert!(g.stack.last().unwrap().targets.is_empty());
     assert!(dm.prompts.is_empty());
-    ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_complete();
     assert_eq!(g.object(id).unwrap().attached_to, None);
     assert!(g.object_has_card_type(id, CardType::Creature));
 }
@@ -643,7 +643,7 @@ fn f32_only_attach_activation_fires_becoming_target_triggers() {
         .count();
     assert_eq!(queued + stacked, 1);
     while !g.stack.is_empty() {
-        ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_complete();
     }
     let queue = activate(&mut g, id, unattach, &mut dm);
     assert!(queue.entries.is_empty());

@@ -55,7 +55,7 @@ fn resolve_damage_trigger(game: &mut GameState, source: ObjectId, choices: &mut 
     put_triggers_on_stack_with_dm(game, &mut queue, choices).unwrap();
     assert_eq!(game.stack.len(), 1);
     assert_eq!(game.stack[0].controller, ALICE);
-    resolve_stack_entry_with(game, choices).unwrap();
+    resolve_stack_entry_with(game, choices).unwrap().expect_complete();
 }
 
 #[test]
@@ -95,7 +95,7 @@ fn graveyard_cast_may_belongs_to_controller_on_accept_and_decline() {
             if accept {
                 assert_eq!(game.stack.len(), 1, "cast without any mana available");
                 assert_eq!(game.stack[0].controller, ALICE);
-                resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+                resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
                 assert_eq!(game.player(ALICE).unwrap().life, 22);
                 assert!(
                     game.exile

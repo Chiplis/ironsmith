@@ -69,7 +69,7 @@ fn complete_body_keeps_the_own_upkeep_surveil_and_enchantment_hand_grant() {
         put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut SelectFirstDecisionMaker).unwrap();
         assert_eq!(game.stack.len(), 1);
         let mut answers = Surveil { seen: vec![] };
-        resolve_stack_entry_with(&mut game, &mut answers).unwrap();
+        resolve_stack_entry_with(&mut game, &mut answers).unwrap().expect_complete();
         assert_eq!(answers.seen, vec![top, middle]);
         assert_eq!(game.player(A).unwrap().library, vec![bottom]);
         assert_eq!(game.player(A).unwrap().graveyard.len(), 3);
@@ -141,7 +141,7 @@ fn full_body_miracle_is_first_draw_only_and_reveal_and_cast_are_independently_op
         let triggered = matches!(mode, 0 | 2);
         assert_eq!(game.stack.len(), usize::from(triggered), "mode {mode}");
         assert_eq!(answers.reveal_questions, usize::from(mode <= 2));
-        if triggered { resolve_stack_entry_with(&mut game, &mut answers).unwrap(); }
+        if triggered { resolve_stack_entry_with(&mut game, &mut answers).unwrap().expect_complete(); }
         if mode == 0 {
             assert_eq!(game.stack.len(), 1, "the real spell was cast while its trigger resolved");
             let spell = game.object(game.stack.last().unwrap().object_id).unwrap();
@@ -149,7 +149,7 @@ fn full_body_miracle_is_first_draw_only_and_reveal_and_cast_are_independently_op
             assert!(spell.cast_alternative_method.as_ref().is_some_and(|method| method.is_miracle()));
             assert_eq!(spell.mana_spent_to_cast.total(), 3);
             assert_eq!(game.player(A).unwrap().mana_pool.total(), 0);
-            resolve_stack_entry_with(&mut game, &mut answers).unwrap();
+            resolve_stack_entry_with(&mut game, &mut answers).unwrap().expect_complete();
             assert_eq!(game.object(game.find_object_by_stable_id(stable).unwrap()).unwrap().zone, Zone::Battlefield);
         } else {
             assert!(game.stack.is_empty());
@@ -190,7 +190,7 @@ fn full_body_reveal_precedes_replacement_additions_and_keeps_the_departed_grante
         assert!(game.object(source).is_none(), "the addition now runs after the reveal");
         stack_draw(&mut game, outcome, &mut answers);
         assert_eq!(game.stack.len(), 1);
-        resolve_stack_entry_with(&mut game, &mut answers).unwrap();
+        resolve_stack_entry_with(&mut game, &mut answers).unwrap().expect_complete();
         assert_eq!(game.stack.len(), 1);
         assert_eq!(game.object(game.stack.last().unwrap().object_id).unwrap().stable_id, stable);
         assert_eq!(game.player(A).unwrap().mana_pool.total(), 0);
@@ -272,7 +272,7 @@ fn hidden_first_draw_opens_the_same_owner_window_before_another_draw_and_replays
         assert!(game.pending_hidden_draw_reveals().is_empty(), "this original window must not be re-opened after additions");
         stack_draw(&mut game, outcome, &mut answers);
         assert_eq!(game.stack.len(), usize::from(accept));
-        if accept { resolve_stack_entry_with(&mut game, &mut answers).unwrap(); }
+        if accept { resolve_stack_entry_with(&mut game, &mut answers).unwrap().expect_complete(); }
         assert!(game.stack.is_empty());
     } } }
 }
@@ -312,7 +312,7 @@ fn multiple_grants_and_an_intrinsic_miracle_keep_only_the_selected_linked_price(
         game.move_object_by_effect(other_source, Zone::Exile).unwrap();
         stack_draw(&mut game, outcome, &mut answers);
         assert_eq!(game.stack.len(), 1, "unselected instances cannot create additional cast offers");
-        resolve_stack_entry_with(&mut game, &mut answers).unwrap();
+        resolve_stack_entry_with(&mut game, &mut answers).unwrap().expect_complete();
         assert_eq!(game.stack.len(), 1);
         let spell = game.object(game.stack.last().unwrap().object_id).unwrap();
         assert_eq!(spell.stable_id, stable);
@@ -336,7 +336,7 @@ fn a_new_hand_incarnation_cannot_use_the_old_draws_reveal_permission() {
         miracle_mana(&mut game, 2);
         stack_draw(&mut game, outcome, &mut answers);
         assert_eq!(game.stack.len(), 1, "the reveal trigger already happened");
-        resolve_stack_entry_with(&mut game, &mut answers).unwrap();
+        resolve_stack_entry_with(&mut game, &mut answers).unwrap().expect_complete();
         assert!(game.stack.is_empty());
         assert_eq!(game.player(A).unwrap().hand, vec![returned]);
         assert_eq!(game.player(A).unwrap().mana_pool.total(), 3);
@@ -380,7 +380,7 @@ fn room_cast_selects_its_own_frozen_miracle_price_after_the_granter_leaves() {
             other_face_mana_cost: back.card.mana_cost.clone(),
             generic_reduction: 4,
         });
-        resolve_stack_entry_with(&mut game, &mut answers).unwrap();
+        resolve_stack_entry_with(&mut game, &mut answers).unwrap().expect_complete();
         assert_eq!(game.stack.len(), 1);
         let spell = game.object(game.stack.last().unwrap().object_id).unwrap();
         assert_eq!(spell.stable_id, stable);
@@ -388,7 +388,7 @@ fn room_cast_selects_its_own_frozen_miracle_price_after_the_granter_leaves() {
         assert_eq!(spell.mana_spent_to_cast.total(), if other_door { 1 } else { 3 });
         assert_eq!(spell.mana_cost_owned().unwrap().mana_value(), if other_door { 3 } else { 7 });
         assert_eq!(game.player(A).unwrap().mana_pool.total(), 0);
-        resolve_stack_entry_with(&mut game, &mut answers).unwrap();
+        resolve_stack_entry_with(&mut game, &mut answers).unwrap().expect_complete();
         let permanent = game.find_object_by_stable_id(stable).unwrap();
         assert_eq!(game.object(permanent).unwrap().zone, Zone::Battlefield);
         assert!(!game.room_has_no_unlocked_door(permanent));
@@ -420,7 +420,7 @@ fn miracle_payment_pause_restores_the_trigger_and_exact_hand_card_then_replays_t
             fn awaiting_choice(&self) -> bool { self.pending }
         }
         let mut answers = PaymentAnswers { pause: true, pending: false, payments: 0 };
-        resolve_stack_entry_with(&mut game, &mut answers).unwrap();
+        resolve_stack_entry_with(&mut game, &mut answers).unwrap().expect_pending();
         assert!(answers.pending && answers.payments > 0);
         assert_eq!(game.stack.len(), 1);
         assert!(game.stack.last().unwrap().is_ability);
@@ -428,7 +428,7 @@ fn miracle_payment_pause_restores_the_trigger_and_exact_hand_card_then_replays_t
         assert_eq!(game.player(A).unwrap().mana_pool.total(), 3);
         assert!(!game.miracle_cast_is_authorized(arrival));
         answers.pause = false; answers.pending = false;
-        resolve_stack_entry_with(&mut game, &mut answers).unwrap();
+        resolve_stack_entry_with(&mut game, &mut answers).unwrap().expect_complete();
         assert_eq!(game.stack.len(), 1);
         assert!(!game.stack.last().unwrap().is_ability);
         assert_eq!(game.object(game.stack.last().unwrap().object_id).unwrap().stable_id, stable);
@@ -469,7 +469,7 @@ fn adventure_and_modal_linked_faces_keep_their_own_recipe_after_reveal() {
         game.player_mut(A).unwrap().mana_pool.add(color, 1);
         if !adventure { game.player_mut(A).unwrap().mana_pool.add(ironsmith::mana::ManaSymbol::Colorless, 1); }
         stack_draw(&mut game, outcome, &mut answers);
-        resolve_stack_entry_with(&mut game, &mut answers).unwrap();
+        resolve_stack_entry_with(&mut game, &mut answers).unwrap().expect_complete();
         assert_eq!(game.stack.len(), 1);
         let spell = game.object(game.stack.last().unwrap().object_id).unwrap();
         assert_eq!(spell.name.as_str(), "Other castable face");
@@ -531,7 +531,7 @@ fn redirected_expanded_and_turn_draws_use_the_actual_recipients_first_draw_histo
         assert!(game.player(A).unwrap().library.contains(&authored_top));
         assert_eq!(game.object(game.find_object_by_stable_id(stable).unwrap()).unwrap().zone, Zone::Hand);
         assert_eq!(game.player(B).unwrap().life, 21);
-        if !actual_already_drew { resolve_stack_entry_with(&mut game, &mut answers).unwrap(); }
+        if !actual_already_drew { resolve_stack_entry_with(&mut game, &mut answers).unwrap().expect_complete(); }
         assert!(game.stack.is_empty());
     } } }
 }
@@ -601,17 +601,17 @@ fn native_own_and_foreign_miracle_trigger_copies_keep_the_revealed_card_but_use_
             }
         }
         let mut caster = CopyCaster { player: copier };
-        resolve_stack_entry_with(&mut game, &mut caster).unwrap();
+        resolve_stack_entry_with(&mut game, &mut caster).unwrap().expect_complete();
         assert_eq!(game.stack.len(), 2, "the copied ability cast the one revealed card above the original trigger");
         let spell = game.object(game.stack.last().unwrap().object_id).unwrap();
         assert_eq!(spell.stable_id, stable);
         assert_eq!(spell.owner, A);
         assert_eq!(game.stack.last().unwrap().controller, copier);
         assert_eq!(game.player(copier).unwrap().mana_pool.total(), 0);
-        resolve_stack_entry_with(&mut game, &mut caster).unwrap();
+        resolve_stack_entry_with(&mut game, &mut caster).unwrap().expect_complete();
         let permanent = game.find_object_by_stable_id(stable).unwrap();
         assert_eq!(game.current_controller(permanent), Some(copier));
-        resolve_stack_entry_with(&mut game, &mut caster).unwrap();
+        resolve_stack_entry_with(&mut game, &mut caster).unwrap().expect_complete();
         assert!(game.stack.is_empty(), "the original trigger cannot cast a new incarnation of that card");
     } }
 }
@@ -687,7 +687,7 @@ fn independent_miracle_reveals_keep_each_linked_price_after_another_trigger_is_c
                 &mut ironsmith::effects::EffectContext::new(counter_source, B, &mut answers)).unwrap();
             assert!(answers.cast_offers.is_empty());
         } else {
-            resolve_stack_entry_with(&mut game, &mut answers).unwrap();
+            resolve_stack_entry_with(&mut game, &mut answers).unwrap().expect_complete();
             assert_eq!(answers.cast_offers, vec![A]);
         }
         assert_eq!(game.player(A).unwrap().hand, vec![arrival]);
@@ -695,13 +695,13 @@ fn independent_miracle_reveals_keep_each_linked_price_after_another_trigger_is_c
         game = game.clone();
         let next = linked_miracle(game.stack.last().unwrap()).clone();
         let paid = pay_linked_miracle(&mut game, A, &next); answers.cast = true;
-        resolve_stack_entry_with(&mut game, &mut answers).unwrap();
+        resolve_stack_entry_with(&mut game, &mut answers).unwrap().expect_complete();
         let spell = game.object(game.stack.last().unwrap().object_id).unwrap();
         assert_eq!(spell.stable_id, stable); assert_eq!(spell.mana_spent_to_cast.total(), paid);
         assert_eq!(game.player(A).unwrap().mana_pool.total(), 0);
-        resolve_stack_entry_with(&mut game, &mut answers).unwrap();
+        resolve_stack_entry_with(&mut game, &mut answers).unwrap().expect_complete();
         let offers = answers.cast_offers.len();
-        while !game.stack.is_empty() { resolve_stack_entry_with(&mut game, &mut answers).unwrap(); }
+        while !game.stack.is_empty() { resolve_stack_entry_with(&mut game, &mut answers).unwrap().expect_complete(); }
         assert_eq!(answers.cast_offers.len(), offers, "remaining reveals cannot cast a later incarnation");
         assert_eq!(game.object(game.find_object_by_stable_id(stable).unwrap()).unwrap().zone, Zone::Battlefield);
         assert!(!game.miracle_cast_is_authorized(arrival));
@@ -723,7 +723,7 @@ fn multiple_miracle_selection_replays_one_original_draw_without_losing_instances
         stack_draw(&mut game, outcome, &mut answers); assert_eq!(game.stack.len(), 3);
         let identities = game.stack.iter().map(|entry| linked_miracle(entry).instance.identity.clone()).collect::<std::collections::HashSet<_>>();
         assert_eq!(identities.len(), 3);
-        for _ in 0..3 { resolve_stack_entry_with(&mut game, &mut answers).unwrap(); }
+        for _ in 0..3 { resolve_stack_entry_with(&mut game, &mut answers).unwrap().expect_complete(); }
         assert_eq!(answers.cast_offers, vec![A, A, A]); assert_eq!(answers.reveal_questions, 2);
         assert_eq!(game.player(A).unwrap().hand.len(), 1);
     }
@@ -750,13 +750,13 @@ fn a_foreign_copy_keeps_its_single_accepted_miracle_instance_after_the_original_
             .execute(&mut game, &mut ironsmith::effects::EffectContext::new(copier, B, &mut answers)).unwrap();
         assert_eq!(game.stack.len(), 3); assert_eq!(linked_miracle(game.stack.last().unwrap()), &proof);
         let paid = pay_linked_miracle(&mut game, B, &proof);
-        resolve_stack_entry_with(&mut game, &mut answers).unwrap();
+        resolve_stack_entry_with(&mut game, &mut answers).unwrap().expect_complete();
         assert_eq!(answers.cast_offers, vec![B]);
         let spell = game.object(game.stack.last().unwrap().object_id).unwrap();
         assert_eq!(spell.stable_id, stable); assert_eq!(spell.owner, A); assert_eq!(spell.mana_spent_to_cast.total(), paid);
         assert_eq!(game.stack.last().unwrap().controller, B); assert_eq!(game.player(B).unwrap().mana_pool.total(), 0);
-        resolve_stack_entry_with(&mut game, &mut answers).unwrap();
-        while !game.stack.is_empty() { resolve_stack_entry_with(&mut game, &mut answers).unwrap(); }
+        resolve_stack_entry_with(&mut game, &mut answers).unwrap().expect_complete();
+        while !game.stack.is_empty() { resolve_stack_entry_with(&mut game, &mut answers).unwrap().expect_complete(); }
         assert_eq!(answers.cast_offers, vec![B]);
         assert_eq!(game.current_controller(game.find_object_by_stable_id(stable).unwrap()), Some(B));
     }
@@ -821,7 +821,7 @@ fn hidden_multiple_miracles_share_one_authenticated_opening_and_retain_all_pre_a
         let arrival = game.find_object_by_stable_id(stable).unwrap(); assert!(game.is_publicly_revealed_hidden_card(arrival));
         stack_draw(&mut game, outcome, &mut answers); assert_eq!(game.stack.len(), 3);
         for remaining in (0..3).rev() {
-            resolve_stack_entry_with(&mut game, &mut answers).unwrap(); assert_eq!(game.stack.len(), remaining);
+            resolve_stack_entry_with(&mut game, &mut answers).unwrap().expect_complete(); assert_eq!(game.stack.len(), remaining);
             assert!(game.is_publicly_revealed_hidden_card(arrival), "ending semantic inspection does not erase authenticated knowledge");
         }
         assert_eq!(answers.inner.cast_offers, vec![A, A, A]); assert!(game.pending_hidden_draw_reveals().is_empty());
@@ -869,7 +869,7 @@ fn actual_aminatou_miracle_binds_normalized_hybrid_and_phyrexian_choices_without
         game.player_mut(A).unwrap().mana_pool.add(ironsmith::mana::ManaSymbol::Blue,1);
         if !generic{game.player_mut(A).unwrap().mana_pool.add(ironsmith::mana::ManaSymbol::White,1);}
         let mut answers=Answers{generic,pips:0};let outcome=perform_draw(&mut game,source,A,1,&mut answers);stack_draw(&mut game,outcome,&mut answers);
-        assert_eq!(game.stack.len(),1);resolve_stack_entry_with(&mut game,&mut answers).unwrap();assert_eq!(answers.pips,2);
+        assert_eq!(game.stack.len(),1);resolve_stack_entry_with(&mut game,&mut answers).unwrap().expect_complete();assert_eq!(answers.pips,2);
         let spell=game.object(game.stack.last().unwrap().object_id).unwrap();assert_eq!(spell.stable_id,stable);
         assert_eq!(spell.mana_spent_to_cast.white,u64::from(!generic),"the announced white half cannot be replaced by the generic half after indices move");
         assert_eq!(game.player(A).unwrap().life,18,"the announced Phyrexian life half is paid exactly once");

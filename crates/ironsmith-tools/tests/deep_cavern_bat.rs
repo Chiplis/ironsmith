@@ -162,7 +162,7 @@ fn exercise_bat(definition: &ironsmith::cards::CardDefinition) {
                 game.move_object_by_effect(source, Zone::Graveyard);
                 ironsmith::game_loop::run_priority_loop_with(
                     &mut game, &mut ironsmith::triggers::TriggerQueue::new(), &mut dm,
-                ).expect("source departure should complete the duration return");
+                ).expect("source departure should complete the duration return").expect_complete();
             }
             let returned = game.find_object_by_stable_id(chosen_stable).unwrap();
             assert_eq!(game.object(returned).unwrap().zone, Zone::Hand);

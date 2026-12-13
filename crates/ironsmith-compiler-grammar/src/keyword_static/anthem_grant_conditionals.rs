@@ -1486,7 +1486,7 @@ fn grant_object_ability_for_anthem_subject(
         let subject = filter.description();
         return StaticAbilityAst::AttachedObjectAbilityGrant {
             ability,
-            display: format!("{subject} has {display}"),
+            display: crate::model::ast::AttachedGrantDisplay::has(subject, display),
             condition: clause.condition.clone(),
         };
     }
@@ -2571,7 +2571,7 @@ pub fn parse_attached_restriction_and_granted_ability_line(
             restriction,
             display.clone(),
         ))),
-        display,
+        display: display.into(),
         condition: None,
     }];
     result.extend(lower_granted_tail_for_anthem_subject(
@@ -3448,7 +3448,7 @@ pub fn parse_conditional_all_creatures_able_to_block_line(
                     ),
                     display.clone(),
                 ))),
-                display,
+                display: display.into(),
                 condition: Some(condition),
             }))
         }
@@ -3524,7 +3524,7 @@ fn persistent_lure_cards_lower_to_specific_attacker_rule_restrictions() {
         other => panic!("expected a conditional attached restriction: {other:#?}"),
     };
     assert_eq!(
-        display,
+        display.text,
         "All creatures able to block enchanted creature do so"
     );
     assert_lure_rule_restriction(
@@ -3572,7 +3572,7 @@ pub fn parse_attached_can_attack_as_though_no_defender_line(
         ability: Box::new(StaticAbilityAst::Static(
             StaticAbility::can_attack_as_though_no_defender(),
         )),
-        display: format!("{subject} can attack as though it didn't have defender"),
+        display: format!("{subject} can attack as though it didn't have defender").into(),
         condition: None,
     }))
 }
@@ -3608,7 +3608,7 @@ pub fn parse_attached_can_attack_as_though_haste_line(
         ability: Box::new(StaticAbilityAst::Static(
             StaticAbility::can_attack_as_though_haste(),
         )),
-        display: format!("{subject} can attack as though it had haste"),
+        display: format!("{subject} can attack as though it had haste").into(),
         condition: None,
     }))
 }

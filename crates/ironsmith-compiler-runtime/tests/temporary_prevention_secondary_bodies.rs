@@ -148,7 +148,7 @@ fn activation(game: &GameState, source: ObjectId) -> LegalAction {
 
 fn resolve(game: &mut GameState, choices: &mut Choices) {
     *game = game.clone();
-    resolve_stack_entry_with(game, choices).unwrap();
+    resolve_stack_entry_with(game, choices).unwrap().expect_complete();
     assert!(game.stack.is_empty());
 }
 

@@ -48,7 +48,7 @@ fn shadrix_may_choose_two_is_two_or_none() {
     assert_eq!(modal.choose_count, ironsmith::effect::Value::Fixed(2));
     assert_eq!(modal.min_choose_count, ironsmith::effect::Value::Fixed(2));
     assert_eq!(modal.modes.len(), 3);
-    let spec = ironsmith::effects::EffectExecutor::get_modal_spec(&modal).expect("modal spec");
+    let spec = ironsmith::effects::TargetingCapability::get_modal_spec(&modal).expect("modal spec");
     assert!(spec.optional_choice);
 }
 

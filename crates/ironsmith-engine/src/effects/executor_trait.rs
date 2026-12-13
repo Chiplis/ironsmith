@@ -1123,284 +1123,91 @@ pub trait ResolutionPreludeBinding {
     ) -> Result<EffectOutcome, ExecutionError>;
 }
 
-/// Trait for executing effects.
-///
-/// All modular effects implement this trait. Each effect is responsible for:
-/// - Resolving any dynamic values (X, counts, etc.)
-/// - Validating targets (if applicable)
-/// - Mutating game state appropriately
-/// - Returning an appropriate `EffectOutcome` (result + events)
-///
-/// # Example
-///
-/// ```ignore
-/// use ironsmith::effects::EffectExecutor;
-///
-/// impl EffectExecutor for MyEffect {
-///     fn execute(
-///         &self,
-///         game: &mut GameState,
-///         ctx: &mut ExecutionContext,
-///     ) -> Result<EffectOutcome, ExecutionError> {
-///         // Implementation here
-///         Ok(EffectOutcome::resolved())
-///     }
-/// }
-/// ```
-pub trait EffectExecutor:
-    std::fmt::Debug + Any + Send + Sync + EffectExecutorClone + 'static
-{
-    /// The authored primitive action whose original result this executor produces.
-    /// Composition executors preserve their children's independently recorded actions.
-    fn result_action(&self) -> Option<crate::effect::PriorEffectAction> {
-        None
-    }
+/// Mandatory registration for every native executor. Unknown extension
+/// callbacks use Native and cannot accidentally qualify as mana abilities.
+pub trait EffectRegistration {
+    fn effect_kind(&self) -> ironsmith_core::effect_capabilities::EffectKind;
+}
 
-    /// The objects this instruction performs its [`Self::result_action`] on,
-    /// when it names them with a spec ("destroy target land", "exile all
-    /// creatures"). Resolution forecasts read it to tell which objects a
-    /// stack object would act on.
-    fn result_action_object_spec(&self) -> Option<&ChooseSpec> {
-        None
-    }
-
-    /// The permanents a player chooses to perform this instruction's
-    /// [`Self::result_action`] on, when the instruction names a choice rather
-    /// than a spec.
-    fn result_action_chosen_permanents(&self) -> Option<ChosenPermanents<'_>> {
-        None
-    }
-
-    /// How a resolution forecast treats this instruction's children.
-    /// Registrations of delayed triggers and replacement effects are
-    /// deferred; instructions that run their children only on a choice, or
-    /// that grant or schedule them for later, override this.
-    fn forecast_children(&self) -> ForecastChildren {
-        match self.primary_execution_category() {
-            EffectExecutionCategory::DelayedTriggerRegistration
-            | EffectExecutionCategory::ReplacementRegistration => ForecastChildren::Deferred,
-            EffectExecutionCategory::Standard | EffectExecutionCategory::CostExecutable => {
-                ForecastChildren::Immediate
+/// Declare exactly which interfaces use their neutral implementations.
+/// Omitting a capability is a compile error, as is overriding a default twice.
+#[macro_export]
+macro_rules! effect_defaults {
+    ($ty:ty => $kind:ident; $($capability:ident),* $(,)?) => {
+        impl $crate::effects::EffectRegistration for $ty {
+            fn effect_kind(&self) -> $crate::effects::EffectKind {
+                $crate::effects::EffectKind::$kind
             }
         }
-    }
+        $(impl $crate::effects::$capability for $ty {})*
+    };
+}
 
-    /// Distinguish event-local instruction alternatives supplied by one source.
-    /// This is presentation only; it grants no replacement applicability.
-    fn replacement_choice_description(&self) -> Option<String> {
+/// Immediate and deferred children, owned definitions and lexical wrappers.
+pub trait EffectStructure: EffectRegistration {
+    /// Return the semantically transparent child effect for wrappers whose
+    /// metadata should be inherited from a single inner effect.
+    fn transparent_child_effect(&self) -> Option<&Effect> {
         None
     }
 
-    /// Execute this effect, mutating the game state and returning the outcome.
-    ///
-    /// # Arguments
-    ///
-    /// * `game` - The mutable game state to modify
-    /// * `ctx` - The execution context containing source, controller, targets, etc.
-    ///
-    /// # Returns
-    ///
-    /// * `Ok(EffectOutcome)` - The outcome (result + events) of executing the effect
-    /// * `Err(ExecutionError)` - If the effect could not be executed
-    fn execute(
-        &self,
-        game: &mut GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<EffectOutcome, ExecutionError>;
-
-    /// Retain outputs supplied by the semantic owner during ordinary execution.
-    /// Aggregate-only owners explicitly expose partial projection coverage.
-    /// Annotate an engine-owned implementation with `#[crate::effects::project_effect_outcome]`
-    /// to also implement `execute` by projecting the same execution's outcome.
-    fn execute_with_outputs(
-        &self,
-        game: &mut GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<CompletedEffectOutputs, ExecutionError> {
-        self.execute(game, ctx)
-            .map(CompletedEffectOutputs::aggregate_only)
-    }
-
-    /// Native action owners retain dynamically introduced draws and their tails.
-    fn supports_replacement_draw_continuation(&self) -> bool {
-        false
-    }
-
-    fn prepare_replacement_draw_continuation_with_outputs(
-        &self,
-        game: &mut GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<SimultaneousEffectCommit<CompletedEffectOutputs>, ExecutionError> {
-        self.execute_with_outputs(game, ctx)
-            .map(SimultaneousEffectCommit::finished)
-    }
-
-    fn prepare_replacement_draw_continuation(
-        &self,
-        game: &mut GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<SimultaneousEffectCommit, ExecutionError> {
-        self.prepare_replacement_draw_continuation_with_outputs(game, ctx)
-            .map(SimultaneousEffectCommit::into_aggregate)
-    }
-
-    /// Whether this effect can prepare an immutable proposal for a generic
-    /// simultaneous each-player action (CR 101.4, 608.2f).
-    /// Selected authored programs have a separate cursor capability. The
-    /// coordinator invokes it only for Action execution; payment declaration
-    /// and acknowledgement remain with the existing TotalCost owner.
-    fn supports_prepared_action_program(&self) -> bool {
-        false
-    }
-
-    fn select_prepared_action_program(
-        &self,
-        _game: &mut GameState,
-        _ctx: &mut ExecutionContext,
-    ) -> Result<Option<Box<dyn crate::effects::ActionProgramCursor>>, ExecutionError> {
-        Err(ExecutionError::Impossible(
-            "effect has no selected action-program owner".into(),
-        ))
-    }
-
-    fn supports_simultaneous_player_action(&self) -> bool {
-        false
-    }
-
-    /// This action must complete each participant occurrence separately.
-    /// Wrappers inherit the contract from their children; the action owner
-    /// declares it, rather than callers recognizing particular keywords.
-    fn requires_sequential_player_actions(&self) -> bool {
-        let mut sequential = false;
-        self.visit_child_effects(&mut |child| {
-            sequential |= child.0.requires_sequential_player_actions();
-        });
-        sequential
-    }
-
-    /// Whether executing this effect once per player can only observe game
-    /// state and update execution-context metadata/outcomes. Such effects may
-    /// run in APNAP order without an immutable mutation proposal because no
-    /// player's execution can change the game state seen by another player.
-    fn is_read_only_simultaneous_player_action(&self) -> bool {
-        false
-    }
-
-    /// Prepare this player's part of a simultaneous action without mutating
-    /// game state. The composition layer collects every proposal in APNAP order
-    /// before committing the batch atomically.
-    fn prepare_simultaneous_player_action(
-        &self,
-        _game: &GameState,
-        _ctx: &mut ExecutionContext,
-    ) -> Result<Box<dyn SimultaneousEffectProposal>, ExecutionError> {
-        Err(ExecutionError::InternalError(
-            "effect advertised simultaneous preparation without implementing it".to_string(),
-        ))
-    }
-
-    /// Whether object iteration can retain this program inside one shared
-    /// damage occurrence boundary. This does not make arbitrary sequences
-    /// simultaneous: only damage owners and wrappers that preserve the same
-    /// action boundary opt in. Source and tag decorators forward the contract.
-    fn shares_iterated_damage_action(&self) -> bool {
+    /// Legacy shape prechecks may unwrap metadata decorators only while the
+    /// child's cost inputs keep the same meaning. Context scopes override this
+    /// boundary so their own contextual cost query runs before leaf inspection.
+    fn transparent_cost_precheck_child_effect(&self) -> Option<&Effect> {
         self.transparent_child_effect()
-            .is_some_and(|effect| effect.0.shares_iterated_damage_action())
     }
 
-    /// Explicit shared-assignment and scoped-result routing capability.
-    /// Transparent shape alone does not prove that a decorator forwards it.
-    fn supports_damage_action_cohort(&self) -> bool {
+    /// Stateless expansion of a compatibility or convenience payload into
+    /// the canonical effect vocabulary. The same body is available before
+    /// execution to structural visitors. Runtime-bound instructions retain
+    /// their prepared execution boundaries instead of constructing fake nodes.
+    fn canonical_program(&self) -> Option<Effect> { None }
+
+    /// Explicit semantic contract, independent of owned ability templates.
+    /// Native program owners can preserve branch-local bindings during inspection.
+    fn inspect_library_movement_override(&self, _context: &mut ironsmith_core::library_movement::LibraryMovementContext) -> Option<bool> {
+        None
+    }
+
+    fn library_movement_policy(&self) -> ironsmith_core::effect_capabilities::LibraryMovementPolicy {
+        self.effect_kind().library_movement()
+    }
+
+    /// Visit immediately nested runtime effects, if this effect is a wrapper or
+    /// composition effect.
+    ///
+    /// Implementations should expose only direct children. Recursive traversal is
+    /// provided by the default capability helpers below.
+    fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
+        if let Some(program) = self.canonical_program() { visitor(&program); }
+    }
+
+    /// Children executed by this instruction's resolution. Granted or deferred
+    /// ability bodies remain visible to structural visitors but do not create
+    /// draw boundaries while the grant itself resolves.
+    fn visit_resolution_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
+        if self.library_movement_policy() != ironsmith_core::effect_capabilities::LibraryMovementPolicy::Deferred {
+            self.visit_child_effects(visitor);
+        }
+    }
+
+
+    /// Typed Suspend casting identity for this program's current source.
+    /// Only executors which perform that cast, or wrappers which preserve its
+    /// execution source, opt in. The generic child visitor also visits granted,
+    /// copied, deferred and source-rebound programs and is not safe here.
+    fn contains_current_source_suspend_cast(&self) -> bool {
         false
     }
 
-    /// Resolve the nominal event for a single replacement-original action.
-    /// This query must not mutate the world, process replacements, or commit
-    /// the action. Event-family owners prepare the returned proposal before
-    /// any sibling original commits. None means no event-only contract.
-    /// Decorators do not inherit this automatically: returning just an event
-    /// must not discard their result/tag/source scope or completion metadata.
-    fn replacement_original_event(
-        &self,
-        _game: &GameState,
-        _ctx: &ExecutionContext,
-    ) -> Result<Option<crate::events::Event>, ExecutionError> {
-        Ok(None)
-    }
+    /// Visit complete definitions directly owned by this executor. Composition
+    /// traversal remains the caller's responsibility through child effects.
+    fn visit_card_definitions(&self, _visitor: &mut dyn FnMut(&crate::cards::CardDefinition)) {}
+}
 
-    /// The primary runtime category for this effect.
-    ///
-    /// Most effects are `Standard`. Effects whose main job is to register
-    /// delayed triggers or replacement effects should override this.
-    fn primary_execution_category(&self) -> EffectExecutionCategory {
-        EffectExecutionCategory::Standard
-    }
-
-    /// The runtime categories this effect participates in.
-    ///
-    /// By default this reports the primary category plus `CostExecutable` when
-    /// the effect opts into `CostExecutableEffect`. This is intended for
-    /// introspection, contributor guidance, and future tooling around effect
-    /// extension points.
-    fn execution_categories(&self) -> Vec<EffectExecutionCategory> {
-        let mut categories = vec![self.primary_execution_category()];
-        if self.as_cost_executable().is_some()
-            && !categories.contains(&EffectExecutionCategory::CostExecutable)
-        {
-            categories.push(EffectExecutionCategory::CostExecutable);
-        }
-        categories
-    }
-
-    /// Clone this effect into a boxed trait object.
-    fn clone_box(&self) -> Box<dyn EffectExecutor> {
-        EffectExecutorClone::clone_boxed(self)
-    }
-
-    /// Execute a composed child with the ordinary instruction recording
-    /// contract. Prepared commits and cost validation use their own APIs.
-    fn execute_child(
-        &self,
-        game: &mut GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<EffectOutcome, ExecutionError> {
-        let child = crate::effect::Effect::from_boxed_executor(self.clone_box());
-        crate::effects::execute_effect(game, &child, ctx)
-    }
-
-    /// The same ordinary instruction gateway, retaining child ownership.
-    fn execute_child_with_outputs(
-        &self,
-        game: &mut GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<CompletedEffectOutputs, ExecutionError> {
-        let child = crate::effect::Effect::from_boxed_executor(self.clone_box());
-        crate::effects::execute_effect_with_outputs(game, &child, ctx)
-    }
-
-    /// Get the target specification for this effect, if it has one.
-    ///
-    /// Used for target selection during spell/ability resolution.
-    /// Returns `None` for effects that don't require targeting.
-    /// Cost selection dependencies owned by this instruction. Decorators
-    /// forward declarations without stripping their execution/query scopes.
-    /// Compound owners must compose the authored child order themselves.
-    fn cost_choice_bindings(&self) -> CostChoiceBindings {
-        if let Some(child) = self.transparent_child_effect() {
-            return child.0.cost_choice_bindings();
-        }
-        let mut bindings = CostChoiceBindings::default();
-        for spec in self
-            .get_target_spec()
-            .cloned()
-            .into_iter()
-            .chain(self.decision_related_object_specs())
-        {
-            bindings.append(CostChoiceBindings::from_spec(&spec));
-        }
-        bindings
-    }
-
+/// Target slots, chooser, modal declarations and reference preflight.
+pub trait TargetingCapability: EffectStructure {
     /// Atomic scalar recipient roles. Composites deliberately do not inherit
     /// this contract: projecting a wrapper could repeat untargeted siblings.
     fn scalar_target_resolution_specs(&self) -> Vec<ChooseSpec> {
@@ -1570,6 +1377,60 @@ pub trait EffectExecutor:
         self.get_modal_spec()
     }
 
+    /// Object inputs acquired by this instruction itself, excluding possible
+    /// future/deferred children exposed only for previews or target planning.
+    /// Native composite action owners declare their own inputs explicitly.
+    fn own_preflight_object_specs(&self) -> Vec<ChooseSpec> {
+        let mut has_children = false;
+        self.visit_child_effects(&mut |_| has_children = true);
+        if has_children {
+            Vec::new()
+        } else {
+            self.get_target_spec().cloned().into_iter().collect()
+        }
+    }
+
+    /// Direct role use, excluding optional/conditional children until they run.
+    fn directly_mentions_player_filter(&self, needle: &crate::target::PlayerFilter) -> bool {
+        let mut has_children = false;
+        self.visit_child_effects(&mut |_| has_children = true);
+        !has_children
+            && self
+                .get_target_spec()
+                .is_some_and(|spec| spec.mentions_player_filter(needle))
+    }
+    fn mentions_player_filter(&self, needle: &crate::target::PlayerFilter) -> bool {
+        let mut found = self.directly_mentions_player_filter(needle);
+        self.visit_child_effects(&mut |effect| found |= effect.0.mentions_player_filter(needle));
+        found
+    }
+}
+
+/// Payment admission, bindings and description. Payment execution requires CostExecutableEffect.
+pub trait CostCapability: TargetingCapability {
+    /// Get the target specification for this effect, if it has one.
+    ///
+    /// Used for target selection during spell/ability resolution.
+    /// Returns `None` for effects that don't require targeting.
+    /// Cost selection dependencies owned by this instruction. Decorators
+    /// forward declarations without stripping their execution/query scopes.
+    /// Compound owners must compose the authored child order themselves.
+    fn cost_choice_bindings(&self) -> CostChoiceBindings {
+        if let Some(child) = self.transparent_child_effect() {
+            return child.0.cost_choice_bindings();
+        }
+        let mut bindings = CostChoiceBindings::default();
+        for spec in self
+            .get_target_spec()
+            .cloned()
+            .into_iter()
+            .chain(self.decision_related_object_specs())
+        {
+            bindings.append(CostChoiceBindings::from_spec(&spec));
+        }
+        bindings
+    }
+
     /// Returns this effect as a cost-capable trait object when it can legally
     /// participate in cost payment.
     fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
@@ -1651,93 +1512,98 @@ pub trait EffectExecutor:
             .and_then(|child| child.0.cost_description())
     }
 
-    /// Return the semantically transparent child effect for wrappers whose
-    /// metadata should be inherited from a single inner effect.
-    fn transparent_child_effect(&self) -> Option<&Effect> {
-        None
-    }
-
-    /// Legacy shape prechecks may unwrap metadata decorators only while the
-    /// child's cost inputs keep the same meaning. Context scopes override this
-    /// boundary so their own contextual cost query runs before leaf inspection.
-    fn transparent_cost_precheck_child_effect(&self) -> Option<&Effect> {
+    /// This effect's printed cost as an action and what it acts on, when
+    /// `cost_description()` is exactly "<verb> <object>". An effect that
+    /// offers parts builds its description from them.
+    fn cost_description_parts(&self) -> Option<super::CostDescriptionParts> {
         self.transparent_child_effect()
+            .and_then(|child| child.0.cost_description_parts())
     }
 
-    /// Stateless expansion of a compatibility or convenience payload into
-    /// the canonical effect vocabulary. The same body is available before
-    /// execution to structural visitors. Runtime-bound instructions retain
-    /// their prepared execution boundaries instead of constructing fake nodes.
-    fn canonical_program(&self) -> Option<Effect> { None }
-
-    /// Explicit semantic contract, independent of owned ability templates.
-    /// Native program owners can preserve branch-local bindings during inspection.
-    fn inspect_library_movement_override(&self, _context: &mut ironsmith_core::library_movement::LibraryMovementContext) -> Option<bool> {
-        None
+    /// Whether this effect can consume an X value when used as a cost.
+    fn references_cost_x(&self) -> bool {
+        self.transparent_child_effect()
+            .is_some_and(|effect| effect.references_cost_x())
     }
 
-    fn library_movement_policy(&self) -> ironsmith_core::effect_capabilities::LibraryMovementPolicy {
-        cached_library_movement_policy(std::any::type_name::<Self>())
+    /// Maximum legal X value for this effect when used as a cost.
+    fn max_cost_x(&self, game: &GameState, source: ObjectId, controller: PlayerId) -> Option<u32> {
+        self.transparent_child_effect()
+            .and_then(|effect| effect.max_cost_x(game, source, controller))
     }
+}
 
-    /// Visit immediately nested runtime effects, if this effect is a wrapper or
-    /// composition effect.
-    ///
-    /// Implementations should expose only direct children. Recursive traversal is
-    /// provided by the default capability helpers below.
-    fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
-        if let Some(program) = self.canonical_program() { visitor(&program); }
-    }
-
-    /// Children executed by this instruction's resolution. Granted or deferred
-    /// ability bodies remain visible to structural visitors but do not create
-    /// draw boundaries while the grant itself resolves.
-    fn visit_resolution_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
-        if self.library_movement_policy() != ironsmith_core::effect_capabilities::LibraryMovementPolicy::Deferred {
-            self.visit_child_effects(visitor);
-        }
-    }
-
-
-    /// Typed Suspend casting identity for this program's current source.
-    /// Only executors which perform that cast, or wrappers which preserve its
-    /// execution source, opt in. The generic child visitor also visits granted,
-    /// copied, deferred and source-rebound programs and is not safe here.
-    fn contains_current_source_suspend_cast(&self) -> bool {
+/// Prepared action cursors, simultaneous originals and preparation bindings.
+pub trait PreparedActionCapability: EffectStructure {
+    /// Whether this effect can prepare an immutable proposal for a generic
+    /// simultaneous each-player action (CR 101.4, 608.2f).
+    /// Selected authored programs have a separate cursor capability. The
+    /// coordinator invokes it only for Action execution; payment declaration
+    /// and acknowledgement remain with the existing TotalCost owner.
+    fn supports_prepared_action_program(&self) -> bool {
         false
     }
 
-    /// Object inputs acquired by this instruction itself, excluding possible
-    /// future/deferred children exposed only for previews or target planning.
-    /// Native composite action owners declare their own inputs explicitly.
-    fn own_preflight_object_specs(&self) -> Vec<ChooseSpec> {
-        let mut has_children = false;
-        self.visit_child_effects(&mut |_| has_children = true);
-        if has_children {
-            Vec::new()
-        } else {
-            self.get_target_spec().cloned().into_iter().collect()
-        }
+    fn select_prepared_action_program(
+        &self,
+        _game: &mut GameState,
+        _ctx: &mut ExecutionContext,
+    ) -> Result<Option<Box<dyn crate::effects::ActionProgramCursor>>, ExecutionError> {
+        Err(ExecutionError::Impossible(
+            "effect has no selected action-program owner".into(),
+        ))
     }
 
-    /// Direct role use, excluding optional/conditional children until they run.
-    fn directly_mentions_player_filter(&self, needle: &crate::target::PlayerFilter) -> bool {
-        let mut has_children = false;
-        self.visit_child_effects(&mut |_| has_children = true);
-        !has_children
-            && self
-                .get_target_spec()
-                .is_some_and(|spec| spec.mentions_player_filter(needle))
-    }
-    fn mentions_player_filter(&self, needle: &crate::target::PlayerFilter) -> bool {
-        let mut found = self.directly_mentions_player_filter(needle);
-        self.visit_child_effects(&mut |effect| found |= effect.0.mentions_player_filter(needle));
-        found
+    fn supports_simultaneous_player_action(&self) -> bool {
+        false
     }
 
-    /// Visit complete definitions directly owned by this executor. Composition
-    /// traversal remains the caller's responsibility through child effects.
-    fn visit_card_definitions(&self, _visitor: &mut dyn FnMut(&crate::cards::CardDefinition)) {}
+    /// This action must complete each participant occurrence separately.
+    /// Wrappers inherit the contract from their children; the action owner
+    /// declares it, rather than callers recognizing particular keywords.
+    fn requires_sequential_player_actions(&self) -> bool {
+        let mut sequential = false;
+        self.visit_child_effects(&mut |child| {
+            sequential |= child.0.requires_sequential_player_actions();
+        });
+        sequential
+    }
+
+    /// Whether executing this effect once per player can only observe game
+    /// state and update execution-context metadata/outcomes. Such effects may
+    /// run in APNAP order without an immutable mutation proposal because no
+    /// player's execution can change the game state seen by another player.
+    fn is_read_only_simultaneous_player_action(&self) -> bool {
+        false
+    }
+
+    /// Prepare this player's part of a simultaneous action without mutating
+    /// game state. The composition layer collects every proposal in APNAP order
+    /// before committing the batch atomically.
+    fn prepare_simultaneous_player_action(
+        &self,
+        _game: &GameState,
+        _ctx: &mut ExecutionContext,
+    ) -> Result<Box<dyn SimultaneousEffectProposal>, ExecutionError> {
+        Err(ExecutionError::InternalError(
+            "effect advertised simultaneous preparation without implementing it".to_string(),
+        ))
+    }
+
+    /// Whether object iteration can retain this program inside one shared
+    /// damage occurrence boundary. This does not make arbitrary sequences
+    /// simultaneous: only damage owners and wrappers that preserve the same
+    /// action boundary opt in. Source and tag decorators forward the contract.
+    fn shares_iterated_damage_action(&self) -> bool {
+        self.transparent_child_effect()
+            .is_some_and(|effect| effect.0.shares_iterated_damage_action())
+    }
+
+    /// Explicit shared-assignment and scoped-result routing capability.
+    /// Transparent shape alone does not prove that a decorator forwards it.
+    fn supports_damage_action_cohort(&self) -> bool {
+        false
+    }
 
     /// Whether this instruction selects object references for a following
     /// action. Its selection payload must not replace that action's numeric
@@ -1762,19 +1628,10 @@ pub trait EffectExecutor:
     fn as_resolution_prelude(&self) -> Option<&dyn ResolutionPreludeBinding> {
         None
     }
+}
 
-    /// Whether this effect can consume an X value when used as a cost.
-    fn references_cost_x(&self) -> bool {
-        self.transparent_child_effect()
-            .is_some_and(|effect| effect.references_cost_x())
-    }
-
-    /// Maximum legal X value for this effect when used as a cost.
-    fn max_cost_x(&self, game: &GameState, source: ObjectId, controller: PlayerId) -> Option<u32> {
-        self.transparent_child_effect()
-            .and_then(|effect| effect.max_cost_x(game, source, controller))
-    }
-
+/// Mana production and the resolution-time traversal used by the planner.
+pub trait ManaProductionCapability: EffectStructure {
     /// Complete, side-effect-free mana production semantics for the compact
     /// evaluator. This is deliberately opt-in: a capability hint is not proof
     /// that executing an effect only produces mana. Wrappers must preserve
@@ -1855,6 +1712,170 @@ pub trait EffectExecutor:
         self.visit_resolution_child_effects(&mut |effect| {
             effect.collect_producible_mana_symbols(game, source, controller, out);
         });
+    }
+}
+
+/// Action and replacement metadata for resolution previews.
+pub trait EffectForecast: CostCapability {
+    /// The authored primitive action whose original result this executor produces.
+    /// Composition executors preserve their children's independently recorded actions.
+    fn result_action(&self) -> Option<crate::effect::PriorEffectAction> {
+        None
+    }
+
+    /// The objects this instruction performs its [`Self::result_action`] on,
+    /// when it names them with a spec ("destroy target land", "exile all
+    /// creatures"). Resolution forecasts read it to tell which objects a
+    /// stack object would act on.
+    fn result_action_object_spec(&self) -> Option<&ChooseSpec> {
+        None
+    }
+
+    /// The permanents a player chooses to perform this instruction's
+    /// [`Self::result_action`] on, when the instruction names a choice rather
+    /// than a spec.
+    fn result_action_chosen_permanents(&self) -> Option<ChosenPermanents<'_>> {
+        None
+    }
+
+    /// How a resolution forecast treats this instruction's children.
+    /// Registrations of delayed triggers and replacement effects are
+    /// deferred; instructions that run their children only on a choice, or
+    /// that grant or schedule them for later, override this.
+    fn forecast_children(&self) -> ForecastChildren {
+        match self.primary_execution_category() {
+            EffectExecutionCategory::DelayedTriggerRegistration
+            | EffectExecutionCategory::ReplacementRegistration => ForecastChildren::Deferred,
+            EffectExecutionCategory::Standard | EffectExecutionCategory::CostExecutable => {
+                ForecastChildren::Immediate
+            }
+        }
+    }
+
+    /// Distinguish event-local instruction alternatives supplied by one source.
+    /// This is presentation only; it grants no replacement applicability.
+    fn replacement_choice_description(&self) -> Option<String> {
+        None
+    }
+
+    /// Resolve the nominal event for a single replacement-original action.
+    /// This query must not mutate the world, process replacements, or commit
+    /// the action. Event-family owners prepare the returned proposal before
+    /// any sibling original commits. None means no event-only contract.
+    /// Decorators do not inherit this automatically: returning just an event
+    /// must not discard their result/tag/source scope or completion metadata.
+    fn replacement_original_event(
+        &self,
+        _game: &GameState,
+        _ctx: &ExecutionContext,
+    ) -> Result<Option<crate::events::Event>, ExecutionError> {
+        Ok(None)
+    }
+
+    /// The primary runtime category for this effect.
+    ///
+    /// Most effects are `Standard`. Effects whose main job is to register
+    /// delayed triggers or replacement effects should override this.
+    fn primary_execution_category(&self) -> EffectExecutionCategory {
+        EffectExecutionCategory::Standard
+    }
+
+    /// The runtime categories this effect participates in.
+    ///
+    /// By default this reports the primary category plus `CostExecutable` when
+    /// the effect opts into `CostExecutableEffect`. This is intended for
+    /// introspection, contributor guidance, and future tooling around effect
+    /// extension points.
+    fn execution_categories(&self) -> Vec<EffectExecutionCategory> {
+        let mut categories = vec![self.primary_execution_category()];
+        if self.as_cost_executable().is_some()
+            && !categories.contains(&EffectExecutionCategory::CostExecutable)
+        {
+            categories.push(EffectExecutionCategory::CostExecutable);
+        }
+        categories
+    }
+}
+
+/// Execution and output ownership, including draw replacement continuations.
+pub trait EffectExecutor: std::fmt::Debug + Any + Send + Sync + EffectExecutorClone + EffectForecast + PreparedActionCapability + ManaProductionCapability + 'static {
+    /// Execute this effect, mutating the game state and returning the outcome.
+    ///
+    /// # Arguments
+    ///
+    /// * `game` - The mutable game state to modify
+    /// * `ctx` - The execution context containing source, controller, targets, etc.
+    ///
+    /// # Returns
+    ///
+    /// * `Ok(EffectOutcome)` - The outcome (result + events) of executing the effect
+    /// * `Err(ExecutionError)` - If the effect could not be executed
+    fn execute(
+        &self,
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<EffectOutcome, ExecutionError>;
+
+    /// Retain outputs supplied by the semantic owner during ordinary execution.
+    /// Aggregate-only owners explicitly expose partial projection coverage.
+    /// Annotate an engine-owned implementation with `#[crate::effects::project_effect_outcome]`
+    /// to also implement `execute` by projecting the same execution's outcome.
+    fn execute_with_outputs(
+        &self,
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<CompletedEffectOutputs, ExecutionError> {
+        self.execute(game, ctx)
+            .map(CompletedEffectOutputs::aggregate_only)
+    }
+
+    /// Native action owners retain dynamically introduced draws and their tails.
+    fn supports_replacement_draw_continuation(&self) -> bool {
+        false
+    }
+
+    fn prepare_replacement_draw_continuation_with_outputs(
+        &self,
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<SimultaneousEffectCommit<CompletedEffectOutputs>, ExecutionError> {
+        self.execute_with_outputs(game, ctx)
+            .map(SimultaneousEffectCommit::finished)
+    }
+
+    fn prepare_replacement_draw_continuation(
+        &self,
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<SimultaneousEffectCommit, ExecutionError> {
+        self.prepare_replacement_draw_continuation_with_outputs(game, ctx)
+            .map(SimultaneousEffectCommit::into_aggregate)
+    }
+
+    /// Clone this effect into a boxed trait object.
+    fn clone_box(&self) -> Box<dyn EffectExecutor> {
+        EffectExecutorClone::clone_boxed(self)
+    }
+
+    /// Execute a composed child with the ordinary instruction recording
+    /// contract. Prepared commits and cost validation use their own APIs.
+    fn execute_child(
+        &self,
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<EffectOutcome, ExecutionError> {
+        let child = crate::effect::Effect::from_boxed_executor(self.clone_box());
+        crate::effects::execute_effect(game, &child, ctx)
+    }
+
+    /// The same ordinary instruction gateway, retaining child ownership.
+    fn execute_child_with_outputs(
+        &self,
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<CompletedEffectOutputs, ExecutionError> {
+        let child = crate::effect::Effect::from_boxed_executor(self.clone_box());
+        crate::effects::execute_effect_with_outputs(game, &child, ctx)
     }
 
     /// Downcast support for effect introspection.
@@ -2139,6 +2160,10 @@ mod tests {
     #[derive(Debug, Clone)]
     struct TestEffect;
 
+    crate::effect_defaults!(TestEffect => Native;
+        EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+    );
+
     impl EffectExecutor for TestEffect {
         fn execute(
             &self,
@@ -2152,6 +2177,16 @@ mod tests {
     #[derive(Debug, Clone)]
     struct ReplacementTestEffect;
 
+    crate::effect_defaults!(ReplacementTestEffect => Native;
+        EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability
+    );
+
+    impl crate::effects::EffectForecast for ReplacementTestEffect {
+        fn primary_execution_category(&self) -> EffectExecutionCategory {
+            EffectExecutionCategory::ReplacementRegistration
+        }
+    }
+
     impl EffectExecutor for ReplacementTestEffect {
         fn execute(
             &self,
@@ -2160,14 +2195,20 @@ mod tests {
         ) -> Result<EffectOutcome, ExecutionError> {
             Ok(EffectOutcome::resolved())
         }
-
-        fn primary_execution_category(&self) -> EffectExecutionCategory {
-            EffectExecutionCategory::ReplacementRegistration
-        }
     }
 
     #[derive(Debug, Clone)]
     struct CostTestEffect;
+
+    crate::effect_defaults!(CostTestEffect => Native;
+        EffectStructure, TargetingCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+    );
+
+    impl crate::effects::CostCapability for CostTestEffect {
+        fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
+            Some(self)
+        }
+    }
 
     impl EffectExecutor for CostTestEffect {
         fn execute(
@@ -2176,10 +2217,6 @@ mod tests {
             _ctx: &mut ExecutionContext,
         ) -> Result<EffectOutcome, ExecutionError> {
             Ok(EffectOutcome::resolved())
-        }
-
-        fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
-            Some(self)
         }
     }
 
@@ -2308,24 +2345,4 @@ mod tests {
         );
         assert!(cost.references_cost_x());
     }
-}
-
-
-/// `library_movement_policy` by type name, memoized by the name's static
-/// address (one entry per executor type).
-fn cached_library_movement_policy(
-    type_name: &'static str,
-) -> ironsmith_core::effect_capabilities::LibraryMovementPolicy {
-    thread_local! {
-        static POLICIES: std::cell::RefCell<
-            std::collections::HashMap<(usize, usize), ironsmith_core::effect_capabilities::LibraryMovementPolicy>,
-        > = std::cell::RefCell::new(std::collections::HashMap::new());
-    }
-    let key = (type_name.as_ptr() as usize, type_name.len());
-    if let Some(policy) = POLICIES.with(|policies| policies.borrow().get(&key).copied()) {
-        return policy;
-    }
-    let policy = ironsmith_core::effect_capabilities::library_movement_policy(type_name);
-    POLICIES.with(|policies| policies.borrow_mut().insert(key, policy));
-    policy
 }

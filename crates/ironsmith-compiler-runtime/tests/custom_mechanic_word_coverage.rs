@@ -155,7 +155,7 @@ fn combat_price_counts_untapped_attackers_and_pays_its_own_discounted_cost() {
         );
         cast(&mut game, id, true);
         assert_eq!(game.player(A).unwrap().mana_pool.total(), 0);
-        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         let permanent = game
             .objects_in_deterministic_order()
             .into_iter()
@@ -194,7 +194,7 @@ fn combat_price_is_unavailable_outside_its_window_and_normal_cast_has_no_riders(
         0,
         "normal cast pays printed cost despite attackers"
     );
-    resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+    resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
     let permanent = game
         .objects_in_deterministic_order()
         .into_iter()
@@ -227,7 +227,7 @@ fn combat_price_does_not_discount_other_spells_or_colored_mana() {
     game.player_mut(A).unwrap().mana_pool = Default::default();
     fund(&mut game, 0);
     cast(&mut game, id, true);
-    resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+    resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
     let other = compile_to_runtime_definition(
         "Other spell",
         "Mana cost: {2}{R}\nType: Instant\nDraw a card.",
@@ -380,7 +380,7 @@ fn filtered_price_reduction_counts_only_matching_objects() {
         .add(ManaSymbol::Colorless, 1);
     cast(&mut game, spell, true);
     assert_eq!(game.player(A).unwrap().mana_pool.total(), 0);
-    resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+    resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
     let permanent = game
         .objects_in_deterministic_order()
         .into_iter()

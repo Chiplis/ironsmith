@@ -434,7 +434,7 @@ fn lapse_hinder_remand_and_crumple_destinations_require_a_successful_counter() {
         );
         let mut decisions = crate::decision::SelectFirstDecisionMaker;
         crate::game_loop::resolve_stack_entry_with(&mut game, &mut decisions)
-            .unwrap_or_else(|error| panic!("{card_name} should resolve: {error}"));
+            .unwrap_or_else(|error| panic!("{card_name} should resolve: {error}")).expect_complete();
         assert_eq!(
             zone_of_stable(&game, target_stable_id),
             Zone::Stack,
@@ -753,7 +753,7 @@ fn no_escape_targets_only_creatures_or_planeswalkers_exiles_then_scries() {
     );
     let mut decisions = BottomScryDecisionMaker;
     crate::game_loop::resolve_stack_entry_with(&mut game, &mut decisions)
-        .expect("No Escape should resolve and scry");
+        .expect("No Escape should resolve and scry").expect_complete();
     assert_eq!(zone_of_stable(&game, target_stable_id), Zone::Exile);
     assert_eq!(
         game.player(alice)
@@ -828,7 +828,7 @@ fn devious_cover_up_exiles_the_spell_and_shuffles_only_its_controllers_grave_car
     );
     let mut decisions = crate::decision::SelectFirstDecisionMaker;
     crate::game_loop::resolve_stack_entry_with(&mut game, &mut decisions)
-        .expect("Devious Cover-Up should resolve");
+        .expect("Devious Cover-Up should resolve").expect_complete();
     assert_eq!(zone_of_stable(&game, target_stable_id), Zone::Exile);
     for stable_id in grave_stable_ids {
         let moved = game
@@ -937,7 +937,7 @@ fn hinder_lets_the_counterspell_controller_choose_top_or_bottom() {
         );
         let mut decisions = HinderDecisionMaker { choose_bottom };
         crate::game_loop::resolve_stack_entry_with(&mut game, &mut decisions)
-            .expect("Hinder should resolve");
+            .expect("Hinder should resolve").expect_complete();
         let moved = game
             .find_object_by_stable_id(target_stable_id)
             .expect("target should move");
@@ -1068,7 +1068,7 @@ fn assert_unless_counter_paid_and_unpaid(
     );
     let mut accept = crate::decision::SelectFirstDecisionMaker;
     crate::game_loop::resolve_stack_entry_with(&mut unpaid_game, &mut accept)
-        .unwrap_or_else(|error| panic!("unpaid {card_name} should resolve: {error}"));
+        .unwrap_or_else(|error| panic!("unpaid {card_name} should resolve: {error}")).expect_complete();
     assert_eq!(zone_of_stable(&unpaid_game, unpaid_stable_id), Zone::Exile);
 
     let mut paid_game = crate::tests::test_helpers::setup_two_player_game();
@@ -1089,7 +1089,7 @@ fn assert_unless_counter_paid_and_unpaid(
     );
     let mut accept = crate::decision::SelectFirstDecisionMaker;
     crate::game_loop::resolve_stack_entry_with(&mut paid_game, &mut accept)
-        .unwrap_or_else(|error| panic!("paid {card_name} should resolve: {error}"));
+        .unwrap_or_else(|error| panic!("paid {card_name} should resolve: {error}")).expect_complete();
     assert_eq!(
         zone_of_stable(&paid_game, paid_stable_id),
         Zone::Stack,

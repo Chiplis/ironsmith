@@ -73,7 +73,7 @@ fn cohort_optional_return_then_attach_is_one_choice_and_keeps_entering_creature(
             accept,
             decisions: 0,
         };
-        crate::game_loop::resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+        crate::game_loop::resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
         assert_eq!(
             choices.decisions, 1,
             "return and attachment are one optional sequence"
@@ -362,7 +362,7 @@ fn cohort_name_sticker_reflexive_targets_use_the_chosen_stickers_unique_vowels()
             target_max: None,
             target,
         };
-        crate::game_loop::resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+        crate::game_loop::resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
         assert!(game.stack.is_empty(), "reflexive targets are chosen when pending triggers are placed");
         crate::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut choices).unwrap();
         assert_eq!(choices.target_max, (accept && available).then_some(3));
@@ -375,7 +375,7 @@ fn cohort_name_sticker_reflexive_targets_use_the_chosen_stickers_unique_vowels()
                 1,
                 "later sticker does not create another reflexive trigger"
             );
-            crate::game_loop::resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+            crate::game_loop::resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
             assert_eq!(
                 game.calculated_characteristics(target).unwrap().power,
                 Some(3)

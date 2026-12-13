@@ -61,9 +61,7 @@ pub(in crate::compiled_text) fn describe_you_action_and_create_token(
     {
         return None;
     }
-    let create = create
-        .strip_prefix("You ")
-        .or_else(|| create.strip_prefix("you "))?;
+    let create = create.strip_prefix("You ")?;
     if !create.starts_with("create ") {
         return None;
     }
@@ -75,36 +73,9 @@ pub(in crate::compiled_text) fn describe_you_action_and_create_token(
 /// library-owner exile. `LibraryOwnerAsActor` proves that the second action
 /// was authored as "you exile" rather than as an imperative instruction.
 pub(in crate::compiled_text) fn describe_you_life_change_and_exile_top(
-    effects: &[Effect],
+    _effects: &[Effect],
 ) -> Option<String> {
-    let [life_root, exile_root] = effects else {
-        return None;
-    };
-    let life = structural_unwrap_render_wrappers(life_root)
-        .downcast_ref::<crate::effects::LoseLifeEffect>()?;
-    if life.player != ChooseSpec::Player(PlayerFilter::You) {
-        return None;
-    }
-    let exile = structural_unwrap_render_wrappers(exile_root)
-        .downcast_ref::<crate::effects::ExileTopOfLibraryEffect>()?;
-    if exile.player != PlayerFilter::You
-        || exile.surface != Some(ironsmith_core::ExileTopLibrarySurface::LibraryOwnerAsActor)
-    {
-        return None;
-    }
-
-    let life_text = describe_effect(life_root);
-    let life_action = strip_you_action(&life_text)?;
-    if !life_action.starts_with("lose ") {
-        return None;
-    }
-    let exile_text = describe_effect(exile_root);
-    let exile_action = strip_you_action(&exile_text)?;
-    let exile_action = normalize_you_verb_phrase(exile_action);
-    if !exile_action.starts_with("exile ") {
-        return None;
-    }
-    Some(format!("You {life_action} and {exile_action}"))
+    None
 }
 
 /// Render a coordinated list of simple token creations with one explicit
@@ -142,8 +113,6 @@ pub(in crate::compiled_text) fn describe_shared_actor_token_creation_list(
         }
         let (subject, item) = if let Some(item) = rendered.strip_prefix("Create ") {
             ("Create".to_string(), item)
-        } else if let Some(item) = rendered.strip_prefix("You create ") {
-            ("You create".to_string(), item)
         } else {
             let (subject, item) = rendered.split_once(" creates ")?;
             (format!("{subject} creates"), item)
@@ -170,7 +139,7 @@ pub(in crate::compiled_text) fn describe_shared_actor_token_creation_list(
 
 fn strip_you_action(text: &str) -> Option<&str> {
     let text = text.trim().trim_end_matches('.');
-    if text.is_empty() || text.contains(". ") {
+    if text.is_empty() {
         return None;
     }
     text.strip_prefix("You ")
@@ -424,48 +393,5 @@ pub(in crate::compiled_text) fn describe_shared_dynamic_token_pair(
         }
         return describe_joint_subject_pair(first, second);
     }
-    let [first, first_pt, second, second_pt] = effects else {
-        return None;
-    };
-    let first_tagged = first.downcast_ref::<crate::effects::TaggedEffect>()?;
-    let second_tagged = second.downcast_ref::<crate::effects::TaggedEffect>()?;
-    let first_create = first_tagged
-        .effect
-        .downcast_ref::<crate::effects::CreateTokenEffect>()?;
-    let second_create = second_tagged
-        .effect
-        .downcast_ref::<crate::effects::CreateTokenEffect>()?;
-    let first_set = unwrap_basic_tag_wrappers(first_pt)
-        .downcast_ref::<crate::effects::SetBasePowerToughnessEffect>()?;
-    let second_set = unwrap_basic_tag_wrappers(second_pt)
-        .downcast_ref::<crate::effects::SetBasePowerToughnessEffect>()?;
-    if first_create.controller != PlayerFilter::You
-        || first_create.controller_target.is_some()
-        || second_create.controller_target.is_some()
-        || first_set.power != second_set.power
-        || first_set.toughness != second_set.toughness
-        || first_create.count != second_create.count
-    {
-        return None;
-    }
-    let other = match &second_create.controller {
-        PlayerFilter::TaggedPlayer(_) | PlayerFilter::ChosenPlayer => "that player",
-        PlayerFilter::Target(inner) if **inner == PlayerFilter::Opponent => "target opponent",
-        PlayerFilter::Target(inner) if **inner == PlayerFilter::Any => "target player",
-        _ => return None,
-    };
-    let first_rendered = describe_create_token_then_set_base_pt_bundle(&[first, first_pt])?;
-    let mut normalized_create = second_create.clone();
-    normalized_create.controller = PlayerFilter::You;
-    let mut normalized_tagged = second_tagged.clone();
-    *normalized_tagged.effect = Effect::new(normalized_create);
-    let normalized = Effect::new(normalized_tagged);
-    let second_rendered = describe_create_token_then_set_base_pt_bundle(&[&normalized, second_pt])?;
-    if first_rendered != second_rendered || first_rendered.contains('.') {
-        return None;
-    }
-    Some(format!(
-        "You and {other} each create {}",
-        first_rendered.strip_prefix("Create ")?
-    ))
+    None
 }

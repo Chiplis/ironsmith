@@ -14,6 +14,10 @@ use crate::object::CounterType;
 use crate::target::ChooseSpec;
 pub use ironsmith_core::RemoveUpToAnyCountersEffect;
 
+crate::effect_defaults!(RemoveUpToAnyCountersEffect => RemoveUpToAnyCountersEffect;
+    EffectStructure, CostCapability, ManaProductionCapability, EffectForecast
+);
+
 /// Effect that removes up to a number of counters of ANY type from a target.
 ///
 /// Used by cards like Hex Parasite. The player chooses which counters to remove.
@@ -29,11 +33,21 @@ pub use ironsmith_core::RemoveUpToAnyCountersEffect;
 /// // Remove up to X counters from target permanent
 /// let effect = RemoveUpToAnyCountersEffect::new(Value::X, ChooseSpec::permanent());
 /// ```
-impl EffectExecutor for RemoveUpToAnyCountersEffect {
+impl crate::effects::TargetingCapability for RemoveUpToAnyCountersEffect {
     fn scalar_target_resolution_specs(&self) -> Vec<ChooseSpec> {
         self.target.is_target().then(|| self.target.clone()).into_iter().collect()
     }
 
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        Some(&self.target)
+    }
+
+    fn target_description(&self) -> &'static str {
+        "target to remove counters from"
+    }
+}
+
+impl crate::effects::PreparedActionCapability for RemoveUpToAnyCountersEffect {
     fn supports_simultaneous_player_action(&self) -> bool {
         true
     }
@@ -47,7 +61,9 @@ impl EffectExecutor for RemoveUpToAnyCountersEffect {
             super::remove_counters::CounterRemovalSelector::UpTo(self.clone()),
         ))
     }
+}
 
+impl EffectExecutor for RemoveUpToAnyCountersEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -57,14 +73,6 @@ impl EffectExecutor for RemoveUpToAnyCountersEffect {
         super::remove_counters::execute_selected_removal_transaction(game, ctx, |game, ctx| {
             execute_up_to_any_counter_removal(self, game, ctx)
         })
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.target)
-    }
-
-    fn target_description(&self) -> &'static str {
-        "target to remove counters from"
     }
 }
 

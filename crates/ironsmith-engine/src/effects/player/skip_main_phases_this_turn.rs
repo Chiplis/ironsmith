@@ -18,6 +18,10 @@ impl SkipMainPhasesThisTurnEffect {
     }
 }
 
+crate::effect_defaults!(SkipMainPhasesThisTurnEffect => SkipMainPhasesThisTurnEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for SkipMainPhasesThisTurnEffect {
     fn execute(
         &self,

@@ -62,17 +62,25 @@ impl InvestigateEffect {
     }
 }
 
-impl EffectExecutor for InvestigateEffect {
+crate::effect_defaults!(InvestigateEffect => InvestigateEffect;
+    TargetingCapability, CostCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for InvestigateEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&crate::effect::Effect)) {
         visitor(&crate::effect::Effect::new(
             self.body_program(self.player.clone()),
         ));
     }
+}
 
+impl crate::effects::PreparedActionCapability for InvestigateEffect {
     fn requires_sequential_player_actions(&self) -> bool {
         true
     }
+}
 
+impl EffectExecutor for InvestigateEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,

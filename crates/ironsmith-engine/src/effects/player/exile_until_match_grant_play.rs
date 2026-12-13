@@ -1,6 +1,7 @@
 //! Exile cards from the top of a library until one matches a filter, then
 //! grant temporary play permission for that exiled card until end of turn.
 
+use crate::effects::EffectStructure as _;
 use crate::effects::CompletedEffectOutputs;
 use crate::effects::EffectExecutor;
 use crate::effects::consult_helpers::LibraryConsultMode;
@@ -27,7 +28,11 @@ impl ExileUntilMatchGrantPlayEffect {
     }
 }
 
-impl EffectExecutor for ExileUntilMatchGrantPlayEffect {
+crate::effect_defaults!(ExileUntilMatchGrantPlayEffect => ExileUntilMatchGrantPlayEffect;
+    TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for ExileUntilMatchGrantPlayEffect {
     fn canonical_program(&self) -> Option<crate::effect::Effect> {
         use crate::effect::Effect;
         use crate::effects::{
@@ -68,6 +73,9 @@ impl EffectExecutor for ExileUntilMatchGrantPlayEffect {
             retain_result_snapshots: false,
         }))
     }
+}
+
+impl EffectExecutor for ExileUntilMatchGrantPlayEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,

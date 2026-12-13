@@ -42,7 +42,7 @@ fn discard(game: &mut GameState, player: PlayerId, card: ObjectId) -> ObjectId {
         player,
         vec![ironsmith::Effect::discard(1)],
     ));
-    ironsmith::game_loop::resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
     let card = game.find_object_by_stable_id(stable).unwrap();
     assert_eq!(game.object(card).unwrap().zone, Zone::Graveyard);
     card
@@ -134,7 +134,7 @@ fn mayhem_pays_alternative_cost_and_resolves_as_a_creature() {
         3,
         "pays 4R instead of 7R"
     );
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     let permanent = game.find_object_by_stable_id(stable).unwrap();
     assert_eq!(game.object(permanent).unwrap().zone, Zone::Battlefield);
     assert_eq!(game.calculated_power(permanent), Some(10));

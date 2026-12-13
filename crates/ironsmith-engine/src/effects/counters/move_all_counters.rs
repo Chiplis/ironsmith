@@ -62,6 +62,10 @@ fn tagged_counter_snapshot(
     )
 }
 
+crate::effect_defaults!(MoveAllCountersEffect => MoveAllCountersEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 /// Effect that moves ALL counters of ALL types from one creature to another.
 ///
 /// Used by Fate Transfer: "Move all counters from target creature onto another target creature."
@@ -80,6 +84,16 @@ fn tagged_counter_snapshot(
 ///     ChooseSpec::creature(),
 /// );
 /// ```
+impl crate::effects::TargetingCapability for MoveAllCountersEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        Some(&self.from)
+    }
+
+    fn target_description(&self) -> &'static str {
+        "creature to move counters from"
+    }
+}
+
 impl EffectExecutor for MoveAllCountersEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
@@ -332,14 +346,6 @@ impl EffectExecutor for MoveAllCountersEffect {
             ));
         }
         result
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.from)
-    }
-
-    fn target_description(&self) -> &'static str {
-        "creature to move counters from"
     }
 }
 

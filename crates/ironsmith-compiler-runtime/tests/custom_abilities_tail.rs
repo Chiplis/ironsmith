@@ -28,7 +28,7 @@ fn experience_counter_gate_checks_attack_and_resolution_independently() {
    assert_eq!(queue.entries.len(),usize::from(initial<3));
    put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();
    if added>0 {game.add_counters(source,counter,added).unwrap();}
-   while !game.stack.is_empty() {resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();}
+   while !game.stack.is_empty() {resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();}
    assert_eq!(game.counter_count(source,counter),initial+added+u32::from(initial+added<3));
   }}
  }
@@ -88,7 +88,7 @@ fn husk_creates_decayed_zombie_and_attaches_equipment_only_to_that_token() {
   let outcome=ironsmith::effects::execute_effect(&mut game,&ironsmith::Effect::move_to_zone(ironsmith::target::ChooseSpec::Source,Zone::Battlefield,false),&mut ironsmith::effects::EffectContext::new_default(source,A)).unwrap();
   let mut queue=TriggerQueue::new();for event in outcome.events {for entry in ironsmith::triggers::check_triggers(&game,&event){queue.add(entry);}}
   // Zone movement queues entry events on the game, drained by the real stack owner.
-  put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();assert_eq!(game.stack.len(),1);while !game.stack.is_empty(){resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();}
+  put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut SelectFirstDecisionMaker).unwrap();assert_eq!(game.stack.len(),1);while !game.stack.is_empty(){resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();}
   let source=game.find_object_by_stable_id(stable).unwrap();
   let zombies:Vec<_>=game.battlefield.iter().copied().filter(|id|game.object(*id).unwrap().subtypes.contains(&ironsmith::types::Subtype::Zombie)).collect();
   assert_eq!(zombies.len(),1);let token=zombies[0];

@@ -7,6 +7,10 @@ use crate::replacement::{ReplacementAction, ReplacementEffect};
 pub type RegisterEnterTappedReplacementEffect =
     ironsmith_core::RegisterEnterTappedReplacementEffect;
 
+crate::effect_defaults!(RegisterEnterTappedReplacementEffect => RegisterEnterTappedReplacementEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for RegisterEnterTappedReplacementEffect {
     fn execute(
         &self,

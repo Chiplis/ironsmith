@@ -1,3 +1,4 @@
+use crate::effects::PreparedActionCapability as _;
 use super::*;
 use crate::effects::rebase_target_scope;
 use crate::game_loop::targeting::DeclaredTarget;
@@ -932,13 +933,14 @@ fn execute_resolution_program_inner(
     // ability's controller when its effect is applied. Bind the selection once
     // for this resolution so player filters, object filters, values, and nested
     // effects all observe the same active teammate.
-    let program_debug = format!("{program:?}");
+    let shared_turn = game.shared_team_turns_enabled();
+    let references = |player| shared_turn && program.all_effects().iter().any(|effect| effect.references_player(&player));
     let attacking_anchor = ctx.combat.attacking_player;
-    if !bind_singular_active_player_choice(game, ctx, program_debug.contains("Active"))
+    if !bind_singular_active_player_choice(game, ctx, references(crate::PlayerFilter::Active))
         || !bind_singular_combat_player_choice(
             game,
             ctx,
-            program_debug.contains("Attacking"),
+            references(crate::PlayerFilter::Attacking),
             attacking_anchor,
             true,
         )
@@ -1306,7 +1308,7 @@ fn inherit_resolving_spell_delayed_triggers(
 
 pub fn resolve_stack_entry(game: &mut GameState) -> Result<(), GameLoopError> {
     let mut auto_dm = crate::decision::AutoPassDecisionMaker;
-    resolve_stack_entry_full(game, &mut auto_dm, None)
+    resolve_stack_entry_full(game, &mut auto_dm, None).map(ExecutionProgress::expect_complete)
 }
 
 /// Resolve the top entry on the stack with both a decision maker and trigger queue.
@@ -1316,18 +1318,16 @@ pub(super) fn resolve_stack_entry_with_dm_and_triggers(
     game: &mut GameState,
     decision_maker: &mut impl DecisionMaker,
     trigger_queue: &mut TriggerQueue,
-) -> Result<(), GameLoopError> {
+) -> Result<ExecutionProgress<()>, GameLoopError> {
     resolve_stack_entry_full(game, decision_maker, Some(trigger_queue))
 }
 
-/// Resolve the top entry on the stack with an optional decision maker.
-///
-/// If a decision maker is provided, May effects will prompt the player.
-/// Otherwise, May effects are auto-declined.
+/// Resolve one stack entry. Pending leaves the original entry on the stack
+/// and restores the game, including earlier instructions in that entry.
 pub fn resolve_stack_entry_with(
     game: &mut GameState,
     decision_maker: &mut dyn DecisionMaker,
-) -> Result<(), GameLoopError> {
+) -> Result<ExecutionProgress<()>, GameLoopError> {
     resolve_stack_entry_full(game, decision_maker, None)
 }
 
@@ -1361,6 +1361,7 @@ pub(crate) fn stack_entry_execution_context<'a>(
         .with_cause(EventCause::from_effect(execution_source, entry.controller))
         .with_provenance(entry.provenance);
     ctx.duration_window_start = game.duration_window_for_stack_entry(entry);
+    ctx.resolution_window_start = Some(game.duration_window_now());
     ctx.mana.activation_mana_budget = entry.activation_mana_budget.clone();
     // CR 115.1: events this resolution causes remember what it targets
     // ("a spell or ability that targets that creature would cause ...").
@@ -1572,8 +1573,16 @@ pub(super) fn resolve_stack_entry_full(
     game: &mut GameState,
     decision_maker: &mut dyn DecisionMaker,
     trigger_queue: Option<&mut TriggerQueue>,
-) -> Result<(), GameLoopError> {
-    resolve_stack_entry_full_with_outputs(game, decision_maker, trigger_queue).map(|_| ())
+) -> Result<ExecutionProgress<()>, GameLoopError> {
+    let mut capture = DecisionCapture::new(decision_maker);
+    if let Some(prompt) = capture.suspension() {
+        return Ok(ExecutionProgress::Pending(prompt));
+    }
+    resolve_stack_entry_full_with_outputs(game, &mut capture, trigger_queue)?;
+    Ok(match capture.suspension() {
+        Some(prompt) => ExecutionProgress::Pending(prompt),
+        None => ExecutionProgress::Complete(()),
+    })
 }
 
 /// Retain actual instruction, entry and annotation packets through the native
@@ -1813,7 +1822,7 @@ fn resolve_stack_entry_full_inner(
         entry
             .intervening_if
             .as_ref()
-            .is_some_and(|condition| format!("{condition:?}").contains("Active")),
+            .is_some_and(|condition| ironsmith_core::tag::TagKeyWalk::contains_player_reference(condition, &crate::PlayerFilter::Active)),
     ) {
         crate::effects::stack::discard_departed_ability_copy_object(game, &entry);
         return Ok(root_outputs);
@@ -2871,8 +2880,22 @@ struct ResolvingDestinationProgram {
     /// its new zone (CR 400.7); other dispositions keep the resolving source.
     continuation_source_is_arrival: bool,
 }
-impl crate::effects::EffectExecutor for ResolvingDestinationProgram {
+crate::effect_defaults!(ResolvingDestinationProgram => Native;
+    TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability
+);
+
+impl crate::effects::EffectStructure for ResolvingDestinationProgram {
+    fn visit_child_effects(&self, visit: &mut dyn FnMut(&Effect)) {
+        for program in &self.programs { for effect in program.all_effects() { visit(effect); } }
+        for effect in &self.after_attempt { visit(effect); }
+    }
+}
+
+impl crate::effects::EffectForecast for ResolvingDestinationProgram {
     fn replacement_choice_description(&self) -> Option<String> { Some(self.choice_description.clone()) }
+}
+
+impl crate::effects::EffectExecutor for ResolvingDestinationProgram {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(&self, game: &mut GameState, ctx: &mut ExecutionContext)
         -> Result<crate::effects::CompletedEffectOutputs, crate::effects::ExecutionError>
@@ -2996,10 +3019,6 @@ impl crate::effects::EffectExecutor for ResolvingDestinationProgram {
         crate::effects::composition::complete_committed_original_with_outputs(game, ctx, committed)
             },
         )
-    }
-    fn visit_child_effects(&self, visit: &mut dyn FnMut(&Effect)) {
-        for program in &self.programs { for effect in program.all_effects() { visit(effect); } }
-        for effect in &self.after_attempt { visit(effect); }
     }
 }
 
@@ -3293,7 +3312,7 @@ mod tests {
             game.push_to_stack(entry);
             let mut queue = TriggerQueue::new();
             let mut dm = crate::decision::SelectFirstDecisionMaker;
-            resolve_stack_entry_with_dm_and_triggers(&mut game, &mut dm, &mut queue).unwrap();
+            resolve_stack_entry_with_dm_and_triggers(&mut game, &mut dm, &mut queue).unwrap().expect_complete();
             let entered = game
                 .battlefield
                 .iter()
@@ -3521,7 +3540,7 @@ mod tests {
         let mut trigger_queue = TriggerQueue::new();
         let mut dm = crate::decision::SelectFirstDecisionMaker;
         resolve_stack_entry_with_dm_and_triggers(&mut game, &mut dm, &mut trigger_queue)
-            .expect("Epic spell should resolve");
+            .expect("Epic spell should resolve").expect_complete();
 
         assert_eq!(game.player(alice).expect("alice exists").life, 21);
         assert!(!game.can_cast_spells(alice));
@@ -3537,7 +3556,7 @@ mod tests {
         super::super::sba_triggers::put_triggers_on_stack(&mut game, &mut trigger_queue)
             .expect("Epic delayed trigger should go on the stack");
         resolve_stack_entry_with_dm_and_triggers(&mut game, &mut dm, &mut trigger_queue)
-            .expect("Epic delayed trigger should resolve");
+            .expect("Epic delayed trigger should resolve").expect_complete();
 
         let copy_id = game
             .stack
@@ -3551,7 +3570,7 @@ mod tests {
         );
 
         resolve_stack_entry_with_dm_and_triggers(&mut game, &mut dm, &mut trigger_queue)
-            .expect("Epic copy should resolve");
+            .expect("Epic copy should resolve").expect_complete();
 
         assert_eq!(game.player(alice).expect("alice exists").life, 22);
         assert_eq!(
@@ -3620,7 +3639,7 @@ mod tests {
             selected: bob_selected_artifact,
             saw_object_choice: false,
         };
-        resolve_stack_entry_with(&mut game, &mut dm).expect("Tangle Wire trigger should resolve");
+        resolve_stack_entry_with(&mut game, &mut dm).expect("Tangle Wire trigger should resolve").expect_complete();
 
         assert!(
             dm.saw_object_choice,
@@ -3664,7 +3683,7 @@ mod tests {
         let mut trigger_queue = TriggerQueue::new();
         let mut auto_dm = crate::decision::SelectFirstDecisionMaker;
         resolve_stack_entry_with_dm_and_triggers(&mut game, &mut auto_dm, &mut trigger_queue)
-            .expect("Blasphemous Act should resolve");
+            .expect("Blasphemous Act should resolve").expect_complete();
 
         assert_eq!(
             game.turn_store
@@ -3681,7 +3700,7 @@ mod tests {
 
         let mut dm = MatchingOptionDecisionMaker::new("Bob");
         resolve_stack_entry_with_dm_and_triggers(&mut game, &mut dm, &mut trigger_queue)
-            .expect("Backdraft should resolve");
+            .expect("Backdraft should resolve").expect_complete();
 
         assert_eq!(
             game.player(bob).expect("bob exists").life,
@@ -3717,7 +3736,7 @@ mod tests {
         let mut trigger_queue = TriggerQueue::new();
         let mut auto_dm = crate::decision::SelectFirstDecisionMaker;
         resolve_stack_entry_with_dm_and_triggers(&mut game, &mut auto_dm, &mut trigger_queue)
-            .expect("Blasphemous Act should resolve");
+            .expect("Blasphemous Act should resolve").expect_complete();
 
         assert_eq!(
             game.turn_store
@@ -3745,7 +3764,7 @@ mod tests {
 
         let mut dm = AnswerThenCaptureDecisionMaker::new(1);
         resolve_stack_entry_with_dm_and_triggers(&mut game, &mut dm, &mut trigger_queue)
-            .expect("Backdraft should resolve far enough to ask for a spell-history choice");
+            .expect("Backdraft should resolve far enough to ask for a spell-history choice").expect_complete();
 
         let captured = dm.captured.expect(
             "Backdraft should prompt for one of Alice's sorcery spells after choosing Alice",
@@ -3794,7 +3813,7 @@ mod tests {
         let mut trigger_queue = TriggerQueue::new();
         let mut auto_dm = crate::decision::SelectFirstDecisionMaker;
         resolve_stack_entry_with_dm_and_triggers(&mut game, &mut auto_dm, &mut trigger_queue)
-            .expect("Blasphemous Act should resolve");
+            .expect("Blasphemous Act should resolve").expect_complete();
 
         assert_eq!(
             game.turn_store
@@ -4184,7 +4203,7 @@ mod tests {
         game.push_to_stack(entry);
 
         let mut dm = crate::decision::SelectFirstDecisionMaker;
-        resolve_stack_entry_with(&mut game, &mut dm).expect("stack entry should resolve");
+        resolve_stack_entry_with(&mut game, &mut dm).expect("stack entry should resolve").expect_complete();
 
         assert_eq!(game.damage_on(damaged), 2);
     }
@@ -4285,7 +4304,7 @@ mod tests {
         game.push_to_stack(entry);
 
         let mut dm = crate::decision::SelectFirstDecisionMaker;
-        resolve_stack_entry_with(&mut game, &mut dm).expect("stack entry should resolve");
+        resolve_stack_entry_with(&mut game, &mut dm).expect("stack entry should resolve").expect_complete();
 
         assert_eq!(game.damage_on(damaged), 2);
         crate::rules::state_based::apply_state_based_actions(&mut game)
@@ -4543,9 +4562,9 @@ mod replacement_spell_completion_owner_contract_tests {
             );
         } else if mode == 2 {
             assert!(dm.awaiting_choice());
-            assert!(result.is_ok());
+            assert!(matches!(result, Ok(ExecutionProgress::Pending(_))));
         } else {
-            assert!(result.is_ok());
+            assert!(matches!(result, Ok(ExecutionProgress::Complete(()))));
             assert!(game.object(source).is_none());
             assert!(game.stack.is_empty());
             let arrival = game
@@ -4610,7 +4629,7 @@ mod replacement_spell_completion_owner_contract_tests {
             } else {
                 resolve_stack_entry_full(&mut game, &mut dm, Some(&mut queue))
             };
-            assert!(result.is_ok());
+            assert!(matches!(result, Ok(ExecutionProgress::Complete(()))));
             assert!(game.object(source).is_none());
             assert!(game.stack.is_empty());
             assert_eq!(game.player(bob).unwrap().life, 27);
@@ -4982,7 +5001,7 @@ mod announced_target_slot_fizzle_tests {
         game.move_object(doomed, Zone::Graveyard, crate::events::cause::EventCause::effect())
             .expect("target leaves battlefield");
         let mut decisions = crate::decision::SelectFirstDecisionMaker;
-        resolve_stack_entry_with(&mut game, &mut decisions).expect("fizzled ability resolves cleanly");
+        resolve_stack_entry_with(&mut game, &mut decisions).expect("fizzled ability resolves cleanly").expect_complete();
         assert_eq!(game.player(alice).unwrap().life, 20);
         assert!(game.stack.is_empty());
     }

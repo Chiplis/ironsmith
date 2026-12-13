@@ -182,7 +182,7 @@ fn key_uses_live_controlled_legendary_names_and_pays_the_exact_hand_card() {
         );
         assert!(game.player(A).unwrap().hand.is_empty());
         assert_eq!(game.player(A).unwrap().mana_pool.total(), 8);
-        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         assert_eq!(game.player(A).unwrap().hand.len(), 2);
     }
 }
@@ -208,7 +208,7 @@ fn key_preserves_its_unblockable_ability_and_rejects_wrong_legendary_or_nameless
                 discard: None,
             },
         );
-        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         assert!(!game.can_be_blocked(target));
         game.next_turn();
         assert!(game.can_be_blocked(target));
@@ -347,7 +347,7 @@ fn hint_reveals_the_target_hand_and_discards_the_complete_frozen_nonland_duplica
             discard: None,
         };
         announce(&mut game, action, &mut dm);
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         for stable in discarded {
             assert_eq!(
                 game.object(game.find_object_by_stable_id(stable).unwrap())

@@ -119,7 +119,7 @@ fn settle(game: &mut GameState, dm: &mut Choices) {
         if game.stack.is_empty() {
             return;
         }
-        ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap().expect_complete();
     }
     panic!("stack did not settle");
 }
@@ -163,7 +163,7 @@ fn free_cast(game: &mut GameState, dm: &mut Choices, resolve: bool) {
         .unwrap();
     announce(game, action, dm);
     if resolve {
-        ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap().expect_complete();
     }
 }
 fn token_ids(game: &GameState) -> Vec<ObjectId> {

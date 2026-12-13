@@ -55,7 +55,7 @@ fn enter(
 }
 fn finish(game: &mut GameState, dm: &mut impl DecisionMaker) {
     while !game.stack.is_empty() {
-        ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap().expect_complete();
         drain(game, dm);
     }
 }
@@ -69,7 +69,7 @@ fn spirited_waives_mana_tap_sacrifice_and_uses_a_real_activation_stack_entry() {
             let mut game = GameState::new(vec!["A".into(), "B".into()], 20);
             let mut dm = Choices { yes };
             let source = enter(&mut game, &definition, &mut dm);
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             assert!(game.object(source).is_some());
             assert!(!game.is_tapped(source));
             assert_eq!(game.player(A).unwrap().mana_pool.total(), 0);

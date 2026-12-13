@@ -45,12 +45,29 @@ impl GoadEffect {
     }
 }
 
-impl EffectExecutor for GoadEffect {
+crate::effect_defaults!(GoadEffect => GoadEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability
+);
+
+impl crate::effects::TargetingCapability for GoadEffect {
     fn supports_additional_target_role(&self, spec: &ChooseSpec) -> bool { &self.target == spec }
 
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        Some(&self.target)
+    }
+
+    fn target_description(&self) -> &'static str {
+        "creature to goad"
+    }
+}
+
+impl crate::effects::EffectForecast for GoadEffect {
     fn result_action(&self) -> Option<crate::effect::PriorEffectAction> {
         Some(crate::effect::PriorEffectAction::Goaded)
     }
+}
+
+impl EffectExecutor for GoadEffect {
     fn execute(
         &self,
         game: &mut GameState,
@@ -99,14 +116,6 @@ impl EffectExecutor for GoadEffect {
                 snapshots.clone(),
             )
             .with_affected_object_memory(snapshots))
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.target)
-    }
-
-    fn target_description(&self) -> &'static str {
-        "creature to goad"
     }
 }
 
@@ -221,6 +230,7 @@ mod tests {
         entry_action_objects: Default::default(),
         cast_controlled_objects: None,
                 has_casting_ability: false,
+                queued_ability_slot: None,
                 ability_origins: None,
         source_definition_metadata: None,
                 stack_kind: None,
@@ -366,6 +376,16 @@ mod tests {
 
 pub use ironsmith_core::ClearGoadEffect;
 
+crate::effect_defaults!(ClearGoadEffect => ClearGoadEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for ClearGoadEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        self.target.as_ref()
+    }
+}
+
 impl EffectExecutor for ClearGoadEffect {
     fn execute(
         &self,
@@ -389,8 +409,5 @@ impl EffectExecutor for ClearGoadEffect {
             }
         }
         Ok(EffectOutcome::count(count))
-    }
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        self.target.as_ref()
     }
 }

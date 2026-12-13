@@ -223,7 +223,7 @@ fn aberrant_return_counted_targets_return_only_legal_identities_with_counters() 
                     }
                 }
             }
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             for i in 0..4 {
                 let current = game.find_object_by_stable_id(stable[i]).unwrap();
                 let object = game.object(current).unwrap();

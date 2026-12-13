@@ -105,11 +105,25 @@ impl ChoosePlayerEffect {
     }
 }
 
-impl EffectExecutor for ChoosePlayerEffect {
+crate::effect_defaults!(ChoosePlayerEffect => ChoosePlayerEffect;
+    EffectStructure, TargetingCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::CostCapability for ChoosePlayerEffect {
     fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
         Some(self)
     }
 
+    fn cost_description(&self) -> Option<String> {
+        match self.filter {
+            PlayerFilter::Opponent => Some("Choose an opponent".to_string()),
+            PlayerFilter::Any => Some("Choose a player".to_string()),
+            _ => None,
+        }
+    }
+}
+
+impl EffectExecutor for ChoosePlayerEffect {
     fn execute(
         &self,
         game: &mut GameState,
@@ -180,14 +194,6 @@ impl EffectExecutor for ChoosePlayerEffect {
             ctx.set_tagged_players(crate::tag::TagKey::from("__it__"), vec![chosen]);
         }
         Ok(EffectOutcome::count(1))
-    }
-
-    fn cost_description(&self) -> Option<String> {
-        match self.filter {
-            PlayerFilter::Opponent => Some("Choose an opponent".to_string()),
-            PlayerFilter::Any => Some("Choose a player".to_string()),
-            _ => None,
-        }
     }
 }
 

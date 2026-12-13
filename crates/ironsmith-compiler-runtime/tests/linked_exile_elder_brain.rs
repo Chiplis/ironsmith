@@ -44,7 +44,7 @@ fn attack(game: &mut GameState, source: ObjectId, target: AttackTarget) {
     apply_attacker_declarations(game, &mut combat, &mut queue, &[AttackerDeclaration { creature: source, target }]).unwrap();
     game.combat = Some(combat); put_triggers_on_stack_with_dm(game, &mut queue, &mut SelectFirstDecisionMaker).unwrap();
 }
-fn resolve(game: &mut GameState) { resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap(); }
+fn resolve(game: &mut GameState) { resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap().expect_complete(); }
 fn may_play(game: &GameState, card: ObjectId, player: PlayerId) -> bool { game.effect_store.grant_registry.card_can_play_from_zone(game, card, Zone::Exile, player) }
 fn actions(game: &GameState, card: ObjectId) -> Vec<LegalAction> {
     compute_legal_actions(game, A).unwrap().into_iter().filter(|action| match action {
@@ -173,7 +173,7 @@ fn added_exile_is_not_an_original_arrival_and_failed_addition_rolls_back_before_
             assert_eq!(game.player(B).unwrap().library.len(), 5); assert_eq!(game.player(A).unwrap().life, 20);
             assert!(game.exile.is_empty()); assert!(game.effect_store.grant_registry.grants.is_empty()); assert_eq!(game.next_object_id_counter(), next);
             game = game.clone(); game.effect_store.replacement_effects.remove_effect(replacement); resolve(&mut game);
-        } else { result.unwrap(); }
+        } else { result.unwrap().expect_complete(); }
         assert_eq!(game.player(B).unwrap().hand.len(), 1); assert_eq!(game.player(B).unwrap().library.len(), 4);
         assert!(may_play(&game, game.find_object_by_stable_id(stable).unwrap(), A));
         assert!(!may_play(&game, game.find_object_by_stable_id(extra_stable).unwrap(), A));

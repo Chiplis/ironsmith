@@ -1400,7 +1400,7 @@ pub(super) fn assert_pact_upkeep_trigger_survives_fail_to_find(
     game.stack.push(StackEntry::new(pact_id, alice));
 
     let mut dm = PactDecisionMaker;
-    resolve_stack_entry_with(&mut game, &mut dm).expect("pact spell should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("pact spell should resolve").expect_complete();
 
     assert_eq!(
         game.player(alice).expect("alice exists").hand.len(),
@@ -1440,7 +1440,7 @@ pub(super) fn assert_pact_upkeep_trigger_survives_fail_to_find(
 
     put_triggers_on_stack(&mut game, &mut trigger_queue)
         .expect("pact delayed trigger should be put on the stack");
-    resolve_stack_entry_with(&mut game, &mut dm).expect("pact delayed trigger should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("pact delayed trigger should resolve").expect_complete();
 
     assert!(
         game.player(alice).expect("alice exists").has_lost,
@@ -2755,7 +2755,7 @@ pub(super) fn run_tormented_thoughts_discards_by_sacrificed_power(
     let mut dm = TormentedThoughtsDiscardDecisionMaker {
         discard_order: bob_hand.clone(),
     };
-    resolve_stack_entry_with(&mut game, &mut dm).expect("Tormented Thoughts should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("Tormented Thoughts should resolve").expect_complete();
 
     let battlefield_power = sacrificed_power + plus_one_plus_one_counters as i32;
     let expected_discards = target_hand_size.min(battlefield_power.max(0) as usize);

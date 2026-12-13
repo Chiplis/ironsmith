@@ -87,9 +87,6 @@
             capitalize_first(suffix.trim_end_matches('.'))
         );
     }
-    if let Some(compact) = describe_exile_then_choose_delayed_leaves(effects) {
-        return compact;
-    }
     if let Some(compact) = describe_triggering_object_coordinated_damage(effects) {
         return compact;
     }
@@ -607,11 +604,6 @@
         );
     }
     if let Some(compact) = describe_return_then_conditional_animation(effects) {
-        return compact;
-    }
-    if let Some(compact) =
-        describe_immediate_life_gain_then_delayed_source_return(&raw_effects)
-    {
         return compact;
     }
 

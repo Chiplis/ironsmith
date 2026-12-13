@@ -880,6 +880,7 @@ fn test_numeric_input_may_choice() {
         source: Some(ObjectId::from_raw(1)),
         description: "Test?".to_string(),
         can_accept: true,
+        private_acceptance: false,
         source_name: None,
         ui_hints: crate::decisions::context::DecisionUiHints::default(),
     };

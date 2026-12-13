@@ -172,7 +172,7 @@ fn granted_ability_quote(
     let mut quotes: Vec<String> = lines
         .iter()
         .flat_map(|line| quoted_segments(line))
-        .filter(|quote| quote_fits_ability_kind(quote, ability))
+        .flat_map(|quote| matching_ability_quotes(quote, ability))
         .collect();
     // An activated ability's cost is printed verbatim before its colon, which
     // tells sibling quotations apart even when the effect has no plain words.
@@ -234,6 +234,40 @@ fn quoted_segments(line: &str) -> Vec<String> {
         }
     }
     quotes
+}
+
+/// A quoted ability can itself grant abilities in single quotes. Classify
+/// the outer ability by its own opening, so an inner cost's colon doesn't
+/// turn the entire static grant into an activation on the recipient.
+fn matching_ability_quotes(quote: String, ability: &Ability) -> Vec<String> {
+    let mut nested = Vec::new();
+    let mut start: Option<usize> = None;
+    let mut opening = quote.as_str();
+    for (index, _) in quote.match_indices('\'') {
+        let before = &quote[..index];
+        let after = &quote[index + 1..];
+        if let Some(from) = start {
+            // Apostrophes within words aren't closing quotation marks.
+            if !after.starts_with(char::is_alphanumeric) {
+                if nested.is_empty() {
+                    opening = quote[..from].trim_end();
+                }
+                nested.push(quote[from + 1..index].trim().trim_end_matches(','));
+                start = None;
+            }
+        } else if before.ends_with(char::is_whitespace) && !after.starts_with(char::is_whitespace) {
+            start = Some(index);
+        }
+    }
+    if quote_fits_ability_kind(opening, ability) {
+        vec![quote]
+    } else {
+        nested
+            .into_iter()
+            .filter(|inner| quote_fits_ability_kind(inner, ability))
+            .map(str::to_string)
+            .collect()
+    }
 }
 
 /// Whether a quotation reads as an ability of `ability`'s kind: a trigger

@@ -3,7 +3,7 @@ use crate::tag::TagKeyWalk;
 use crate::{ChoiceCount, ObjectFilter, ObjectId, PlayerFilter, PlayerId, TagKey, Zone};
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, Eq, TagKeyWalk, Hash)]
 pub enum SourceReferenceSurface {
     FullName(String),
     ShortName(String),
@@ -46,7 +46,7 @@ impl SourceReferenceSurface {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, Eq, TagKeyWalk, Hash)]
 pub enum ChooseSpecSurfaceHint {
     SourceReference(SourceReferenceSurface),
     SacrificedObject(SacrificedObjectKind),
@@ -54,7 +54,7 @@ pub enum ChooseSpecSurfaceHint {
 
 /// Specifies what can be chosen or targeted by an effect.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub enum ChooseSpec {
     SurfaceHinted {
         spec: Box<ChooseSpec>,

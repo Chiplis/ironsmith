@@ -279,8 +279,8 @@ fn object(game: &mut GameState, v: &J, physical: &J, zone: Zone) -> R<ObjectId> 
             .unwrap()
             .has_static_ability_id(ironsmith::static_abilities::StaticAbilityId::Daybound)
         {
-            game.has_day_night = true;
-            game.is_night = true;
+
+            game.set_daytime(false);
             game.apply_day_nightbound_transformations();
         } else if !game
             .transform_permanent(id)

@@ -112,7 +112,7 @@ fn split_reconverged_damage_keeps_one_threshold_trigger_and_one_history_count() 
                 "mode {mode}: threshold applies per recipient and one source, once per occurrence"
             );
             while !game.stack_is_empty() {
-                resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 put_triggers_on_stack_with_dm(&mut game, &mut TriggerQueue::new(), &mut dm)
                     .unwrap();
             }

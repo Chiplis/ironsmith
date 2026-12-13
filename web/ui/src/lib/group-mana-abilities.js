@@ -17,7 +17,7 @@ function localizedTemplate(line, output) {
   const start = colon + 1 + symbols[0].index;
   const end = colon + 1 + symbols.at(-1).index + symbols.at(-1)[0].length;
   if (!/^(?:\{[^}]+\}\s*)+$/.test(line.slice(start, end))) return null;
-  return { prefix: line.slice(0, start), suffix: line.slice(end) };
+  return { prefix: line.slice(0, start), suffix: line.slice(end), symbolCount: symbols.length };
 }
 
 // Lands produce mana through intrinsic abilities the engine words in English
@@ -50,8 +50,8 @@ export function groupManaAbilities(view, locale = 'en') {
     localized ||= local.localized;
     const template = ability && localizedTemplate(line, ability.output);
     const actions = view.actions.get(index) || [];
-    // Keep localized cost wording and sentence structure identical, too.
-    const key = template && JSON.stringify([ability.cost, template.prefix, template.suffix]);
+    // Group color choices only when they produce the same amount of mana.
+    const key = template && JSON.stringify([ability.cost, template.symbolCount, template.prefix, template.suffix]);
     let row = key && groups.get(key);
     if (!row) {
       row = { line, actions: [], sources: [], options: [], template };
@@ -76,7 +76,7 @@ export function groupManaAbilities(view, locale = 'en') {
     if (row.actions.length) actions.set(index, row.actions);
     if (row.template && row.options.length > 1) {
       const parts = formatter.formatToParts(row.options.map(option => option.output));
-      manaGroups.set(index, { ...row.template, options: row.options, parts });
+      manaGroups.set(index, { prefix: row.template.prefix, suffix: row.template.suffix, options: row.options, parts });
       return row.template.prefix + parts.map(part => part.value).join('') + row.template.suffix;
     }
     return row.line;

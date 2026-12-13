@@ -232,7 +232,7 @@ fn chapter_ii_applies_to_a_creature_cast_while_another_spell_resolves() {
         &mut game,
         &mut crate::decision::SelectFirstDecisionMaker,
     )
-    .unwrap();
+    .unwrap().expect_complete();
     let mut queue = crate::triggers::TriggerQueue::new();
     crate::game_loop::put_triggers_on_stack(&mut game, &mut queue).unwrap();
     assert_eq!(

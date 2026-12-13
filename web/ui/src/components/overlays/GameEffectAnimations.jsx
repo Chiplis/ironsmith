@@ -1,3 +1,7 @@
+import { launchComet, lightFlash } from "@/lib/motion/stack-fx";
+import { cardImpact, reserveImpact } from "@/lib/motion/card-impact";
+import { takeReleasedLand } from "@/lib/motion/held-card";
+import { getVisibleStackObjects } from "@/lib/stack-targets";
 import useGraphicsQuality from '@/hooks/useGraphicsQuality';
 import { battlefieldKeywords, keywordGainEvents } from "@/lib/effect-palette";
 import useUiText from "@/i18n/useUiText";
@@ -153,8 +157,17 @@ function CardFlight({ effect, onDone }) {
     let fadeMotion = null;
     let timer = null;
     let frame = null;
+    const release = effect.releasedLand;
 
     const begin = (toRect) => {
+      if (release) {
+        const duration = 320;
+        effect.impact?.(duration);
+        release.settle(toRect, duration, land);
+        timer = window.setTimeout(() => onDoneRef.current(), duration + CLEANUP_TAIL_MS);
+        return;
+      }
+      effect.impact?.(effect.delayMs + effect.durationMs);
       startedAtRef.current = performance.now();
       setStartedAt(startedAtRef.current);
       const fromCenter = rectCenter(effect.fromRect);
@@ -220,6 +233,8 @@ function CardFlight({ effect, onDone }) {
       window.clearTimeout(timer);
       cancelMotion(motionRef.current);
       cancelMotion(fadeMotion);
+      release?.node.remove();
+      effect.impact?.(null);
       land();
     };
   }, [effect, onDoneRef]);
@@ -968,6 +983,17 @@ function ManaMotes({ effect, onDone }) {
     const motes = Array.from(root.querySelectorAll(".game-fx-mana-mote"));
     const from = rectCenter(effect.fromRect);
     const to = rectCenter(effect.toRect);
+    // Keep the DOM motes as a fallback. Bound the GPU trails for large mana pools.
+    const trails = motes.slice(0, 5).map((_, index) => window.setTimeout(() => {
+      const hex = MANA_MOTE_COLORS[effect.colors[index]] || MANA_MOTE_COLORS.C;
+      const rgb = hex.slice(1).match(/../g).map(pair => parseInt(pair, 16)).join(",");
+      launchComet({
+        from: { x: from.x + index * 4, y: from.y }, to, rgb,
+        style: "wisp", size: 0.68, duration: MANA_MOTE_MS * 0.75,
+      }).then(point => {
+        if (point && root.isConnected) lightFlash({ at: point, rgb, radius: 46 });
+      });
+    }, 120 + index * 60));
     const motions = motes.map((mote, index) => {
       const jitterX = ((index * 37) % 24) - 12;
       const jitterY = ((index * 53) % 18) - 9;
@@ -997,6 +1023,7 @@ function ManaMotes({ effect, onDone }) {
     );
     return () => {
       window.clearTimeout(timer);
+      trails.forEach(id => window.clearTimeout(id));
       for (const motion of motions) cancelMotion(motion);
     };
   }, [effect, onDoneRef]);
@@ -1016,37 +1043,34 @@ function ManaMotes({ effect, onDone }) {
 
 /* --------------------------- orchestration ------------------------- */
 
-function playDamageLunge(event) {
-  const [sourceId, targetId] = event.stableIds;
-  const sourceEl = elementByStableId(sourceId);
-  if (!sourceEl) return;
-  const sourceRect = sourceEl.getBoundingClientRect();
-  const targetRect = targetId != null
-    ? elementRectByStableId(targetId)
-    : (event.playerKey !== "" ? getPlayerTargetRect(event.playerKey) : null);
+function playDamageLunge(event, targetRect) {
   if (!targetRect) return;
-  const from = rectCenter(sourceRect);
+  const source = elementByStableId(event.stableIds[0]);
   const to = rectCenter(targetRect);
-  const distance = Math.hypot(to.x - from.x, to.y - from.y) || 1;
-  const lungeX = ((to.x - from.x) / distance) * 11;
-  const lungeY = ((to.y - from.y) / distance) * 11;
-  animate(sourceEl, {
-    keyframes: [
-      { "--card-jolt-x": "0px", "--card-jolt-y": "0px", duration: 60 },
-      { "--card-jolt-x": `${-lungeX * 0.4}px`, "--card-jolt-y": `${-lungeY * 0.4}px`, duration: 90, ease: "out(2)" },
-      { "--card-jolt-x": `${lungeX}px`, "--card-jolt-y": `${lungeY}px`, duration: 110, ease: "in(2.4)" },
-      { "--card-jolt-x": "0px", "--card-jolt-y": "0px", duration: 280, ease: "out(3)" },
-    ],
-    onComplete: () => {
-      sourceEl.style.removeProperty("--card-jolt-x");
-      sourceEl.style.removeProperty("--card-jolt-y");
-    },
-  });
+  const canMove = source?.matches(".field-card") && typeof source.animate === "function";
+  lightFlash({ at: to, rgb: "255, 116, 48", radius: 94, duration: 380, delay: canMove ? 200 : 0 });
+  if (!canMove) return;
+  const rect = source.getBoundingClientRect();
+  const from = rectCenter(rect);
+  const distance = Math.hypot(to.x - from.x, to.y - from.y);
+  if (distance < 1) return;
+  const reach = Math.min(distance * 0.46, rect.width * 0.78, 94);
+  const offset = factor => `${(to.x - from.x) * reach * factor / distance}px ${(to.y - from.y) * reach * factor / distance}px`;
+  // Additive translation preserves tap, drag and layout transforms.
+  source.animate([
+    { translate: "0px 0px" },
+    { translate: offset(-0.15), offset: 0.22, easing: "ease-in" },
+    { translate: offset(1), offset: 0.42, easing: "ease-out" },
+    { translate: offset(-0.045), offset: 0.86 },
+    { translate: "0px 0px" },
+  ], { duration: 480, composite: "add" });
 }
 
 function battlefieldLandingCard(objectId) {
   if (typeof document === "undefined") return null;
-  const card = document.querySelector(`.game-card[data-battlefield-layout][data-object-id="${CSS.escape(String(objectId))}"]`);
+  const card = document.querySelector(`.game-card[data-battlefield-layout][data-object-id="${CSS.escape(String(objectId))}"]`)
+    || [...document.querySelectorAll('.game-card[data-battlefield-layout][data-member-object-ids]')]
+      .find(node => node.dataset.memberObjectIds.split(',').includes(String(objectId)));
   if (!card || card.closest(".game-fx-layer")) return null;
   const rect = card.getBoundingClientRect();
   return rect.width > 0 && rect.height > 0 ? card : null;
@@ -1093,7 +1117,14 @@ function releaseAllLandingCards() {
   writeLandingHolds();
 }
 
-function flightSpawn(event, spawned, { perspective, previousRectsByStableId }) {
+function flightSpawn(event, spawned, { perspective, previousRectsByStableId, state, stackPile }) {
+  // The desktop pile owns its comet and the reveal of its destination.
+  // Keep ordinary flights for the mobile rail and moves without a pile entry.
+  if (stackPile && event.stableId) {
+    if (event.toZone === "stack" && getVisibleStackObjects(state).some(entry =>
+      !entry.ability_kind && String(entry.stable_id) === event.stableId)) return;
+    if (event.fromZone === "stack" && cardImpact(state, event.id)) return;
+  }
   const sourcePlayer = ["battlefield", "stack"].includes(event.fromZone)
     ? (event.sourcePlayerKey ?? event.playerKey) : event.playerKey;
   const destinationPlayer = event.destinationPlayerKey ?? event.playerKey;
@@ -1119,6 +1150,10 @@ function flightSpawn(event, spawned, { perspective, previousRectsByStableId }) {
     return;
   }
   spawned.push({
+    impact: state && ["battlefield", "stack"].includes(event.toZone)
+      ? reserveImpact(state, event.toZone === "stack" ? `stack:${event.stableId}` : event.id)
+      : null,
+    releasedLand: event.fromZone === "hand" && landingObjectId != null ? takeReleasedLand(event.fromObjectId) : null,
     handObjectId: event.toZone === "hand" ? event.objectId : null,
     landingObjectId,
     component: "flight",
@@ -1146,9 +1181,9 @@ const HUD_FLOURISH_LABELS = {
 
 function engineEffectSpawn(event, spawned, previousRectsByStableId) {
   if (event.kind === "damage") {
-    playDamageLunge(event);
     const rect = event.stableIds.length > 1 ? elementRectByStableId(event.stableIds[1])
       : getPlayerTargetRect(event.otherPlayerKey || event.playerKey);
+    playDamageLunge(event, rect);
     if (rect) spawned.push({ component: "semantic-pulse", id: `${event.id}:${nextEffectInstanceId += 1}`,
       rect, color: "#ff5265", label: `−${event.value ?? ""}`, flavor: "impact" });
     return;
@@ -1289,7 +1324,7 @@ function engineEffectSpawn(event, spawned, previousRectsByStableId) {
   }
 }
 
-function buildSpawnedEffects(events, { perspective, previousRectsByStableId }) {
+function buildSpawnedEffects(events, { perspective, previousRectsByStableId, state, stackPile }) {
   const spawned = [];
   for (const event of events) {
     const isPerspective = String(perspective ?? "") === event.playerKey;
@@ -1298,7 +1333,7 @@ function buildSpawnedEffects(events, { perspective, previousRectsByStableId }) {
       if (rect) spawned.push({ ...event, component: "semantic-pulse", rect,
         id: `${event.id}:${nextEffectInstanceId += 1}` });
     } else if (event.type === "zone-flight") {
-      flightSpawn(event, spawned, { perspective, previousRectsByStableId });
+      flightSpawn(event, spawned, { perspective, previousRectsByStableId, state, stackPile });
     } else if (event.type === "engine-effect") {
       engineEffectSpawn(event, spawned, previousRectsByStableId);
     } else if (event.type === "draw-burst") {
@@ -1403,7 +1438,7 @@ const EFFECT_COMPONENTS = {
   "mana-motes": ManaMotes,
 };
 
-function GameEffectAnimationsContent({ suspended = false }) {
+function GameEffectAnimationsContent({ suspended = false, quality, stackPile }) {
   const { state } = useGame();
   const [effects, setEffects] = useState([]);
   const previousVitalsRef = useRef(null);
@@ -1469,11 +1504,13 @@ function GameEffectAnimationsContent({ suspended = false }) {
     }
 
     addSpawnedEffects(buildSpawnedEffects(events, {
+      state,
+      stackPile,
       perspective: state.perspective,
       previousRectsByStableId,
     }));
     return () => cancelAnimationFrame(rectFrame);
-  }, [addSpawnedEffects, reducedMotion, state, suspended]);
+  }, [addSpawnedEffects, reducedMotion, stackPile, state, suspended]);
 
   // Debug/E2E hook: inject raw events through the same spawn path, e.g.
   // window.dispatchEvent(new CustomEvent("ironsmith:game-effect-animations-debug",
@@ -1503,10 +1540,13 @@ function GameEffectAnimationsContent({ suspended = false }) {
     releaseAllLandingCards();
   }, []);
 
-  if (effects.length === 0) return null;
+  const atmosphere = state && !suspended && quality === "high";
+  if (!atmosphere && effects.length === 0) return null;
 
   return (
     <div className="game-fx-layer">
+      {atmosphere && <div aria-hidden="true" className="table-atmosphere"
+        data-local-turn={String(state.active_player) === String(state.perspective)} />}
       {effects.map((effect) => {
         const Component = EFFECT_COMPONENTS[effect.component];
         if (!Component) return null;

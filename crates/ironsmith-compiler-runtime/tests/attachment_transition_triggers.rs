@@ -61,7 +61,7 @@ fn settle(game: &mut GameState) -> usize {
         if game.stack_is_empty() {
             return count;
         }
-        resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         stack(game);
     }
     panic!("attachment triggers did not settle")

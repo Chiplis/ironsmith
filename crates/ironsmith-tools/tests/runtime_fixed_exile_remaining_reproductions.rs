@@ -536,7 +536,7 @@ fn run(
         expected["returned_tapped"] = json!(true);
         actual["returned_tapped"] = json!(g.is_tapped(current(&g, materials[1])));
         expected["monarch"] = json!(0);
-        actual["monarch"] = json!(g.monarch.map(|p| p.0));
+        actual["monarch"] = json!(g.monarch().map(|p| p.0));
     }
     Ok((expected, actual))
 }

@@ -15,7 +15,11 @@ pub(crate) struct ScopedProgram {
     /// Preserve an original action receipt even if a later instruction moves it.
     pub retain_result_snapshots: bool,
 }
-impl EffectExecutor for ScopedProgram {
+crate::effect_defaults!(ScopedProgram => Native;
+    TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for ScopedProgram {
     fn library_movement_policy(
         &self,
     ) -> ironsmith_core::effect_capabilities::LibraryMovementPolicy {
@@ -44,6 +48,9 @@ impl EffectExecutor for ScopedProgram {
         }
         Some(moves)
     }
+}
+
+impl EffectExecutor for ScopedProgram {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -139,12 +146,19 @@ pub(crate) struct ExactTaggedObjects {
     pub tag: TagKey,
     pub zone: Zone,
 }
-impl EffectExecutor for ExactTaggedObjects {
+crate::effect_defaults!(ExactTaggedObjects => Native;
+    TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for ExactTaggedObjects {
     fn library_movement_policy(
         &self,
     ) -> ironsmith_core::effect_capabilities::LibraryMovementPolicy {
         ironsmith_core::effect_capabilities::LibraryMovementPolicy::Leaf
     }
+}
+
+impl EffectExecutor for ExactTaggedObjects {
     fn execute(
         &self,
         game: &mut GameState,

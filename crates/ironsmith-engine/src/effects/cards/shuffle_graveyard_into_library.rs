@@ -43,7 +43,11 @@ impl ShuffleGraveyardIntoLibraryEffect {
     }
 }
 
-impl EffectExecutor for ShuffleGraveyardIntoLibraryEffect {
+crate::effect_defaults!(ShuffleGraveyardIntoLibraryEffect => ShuffleGraveyardIntoLibraryEffect;
+    EffectStructure, TargetingCapability, CostCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::PreparedActionCapability for ShuffleGraveyardIntoLibraryEffect {
     fn supports_simultaneous_player_action(&self) -> bool {
         true
     }
@@ -55,7 +59,9 @@ impl EffectExecutor for ShuffleGraveyardIntoLibraryEffect {
         self.instruction()
             .prepare_simultaneous_player_action(game, ctx)
     }
+}
 
+impl EffectExecutor for ShuffleGraveyardIntoLibraryEffect {
     fn execute(
         &self,
         game: &mut GameState,

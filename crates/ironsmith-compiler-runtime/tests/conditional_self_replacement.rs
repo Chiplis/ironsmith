@@ -114,7 +114,7 @@ fn epicenter_retains_its_target_and_rechecks_threshold_before_one_sacrifice_prog
         else { for id in game.player(A).unwrap().graveyard.clone() { game.move_object_by_effect(id, Zone::Exile).unwrap(); } }
         let lands = [a, b, b2, c, foreign_owned];
         let identities = lands.map(|id| game.object(id).unwrap().stable_id);
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.object(nonland).unwrap().zone, Zone::Battlefield);
         assert_eq!(game.object(outside).unwrap().zone, Zone::Hand);
         let moved = identities.iter().filter(|stable| game.object(game.find_object_by_stable_id(**stable).unwrap()).unwrap().zone == Zone::Graveyard).count();
@@ -134,14 +134,14 @@ fn epicenter_copy_rechecks_threshold_and_an_illegal_original_target_stops_everyo
         let spell = put_spell(&mut game, &definition, Target::Player(B), OptionalCostsPaid::default());
         if illegal {
             graveyard_count(&mut game, A, 7); game.player_mut(B).unwrap().has_lost = true;
-            resolve_stack_entry_with(&mut game, &mut Choices::default()).unwrap();
+            resolve_stack_entry_with(&mut game, &mut Choices::default()).unwrap().expect_complete();
             assert_eq!(game.battlefield.len(), 9, "the printed target remains required even in the all-player branch");
         } else {
             copy(&mut game, spell);
-            resolve_stack_entry_with(&mut game, &mut Choices::default()).unwrap();
+            resolve_stack_entry_with(&mut game, &mut Choices::default()).unwrap().expect_complete();
             assert_eq!(game.battlefield.len(), 8);
             graveyard_count(&mut game, A, 7);
-            resolve_stack_entry_with(&mut game, &mut Choices::default()).unwrap();
+            resolve_stack_entry_with(&mut game, &mut Choices::default()).unwrap().expect_complete();
             assert!(game.battlefield.is_empty());
         }
     }}
@@ -174,7 +174,7 @@ fn epicenter_late_replacement_suspension_or_resource_error_restores_the_whole_ba
         assert_eq!(game.stack.len(), 1); assert_eq!(game.player(A).unwrap().life, 20);
         assert_eq!(game.next_object_id_counter(), ids);
         game.set_token_creation_limits(Default::default()); dm.pause_payment = false; dm.pending = false;
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert!(game.object(lands[0]).is_none()); assert!(game.object(lands[1]).is_none());
         assert_eq!(game.object(lands[2]).unwrap().zone, Zone::Battlefield);
         assert_eq!(game.player(A).unwrap().life, 21);
@@ -206,7 +206,7 @@ fn epicenter_prepares_replacements_before_any_original_and_finishes_additions_af
         game.effect_store.replacement_effects.add_one_shot_effect(ReplacementEffect::with_matcher(spell, A,
             ironsmith::events::zones::matchers::WouldChangeZoneMatcher::new(b_filter, Some(Zone::Battlefield), Some(Zone::Graveyard)),
             ReplacementAction::ChangeDestination(Zone::Exile)));
-        resolve_stack_entry_with(&mut game, &mut Choices::default()).unwrap();
+        resolve_stack_entry_with(&mut game, &mut Choices::default()).unwrap().expect_complete();
         assert_eq!(game.object(game.find_object_by_stable_id(b_stable).unwrap()).unwrap().zone, Zone::Exile,
             "B's replacement matched while A's continuous effect still existed");
         assert_eq!(game.object(game.find_object_by_stable_id(c_stable).unwrap()).unwrap().zone, Zone::Graveyard);
@@ -239,7 +239,7 @@ fn bring_the_ending_rechecks_target_controller_poison_and_preserves_the_optional
         cast(&mut game, &definition, &mut dm);
         assert_eq!(game.player(A).unwrap().mana_pool.total(), 0);
         game.player_mut(B).unwrap().poison_counters = poison;
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         let paid = poison == 0 && available >= 2 && pay;
         let survives = uncounterable || paid;
         assert_eq!(game.stack.iter().any(|entry| entry.object_id == target), survives);
@@ -259,8 +259,8 @@ fn bring_the_ending_uses_new_target_controller_and_retained_original_target_on_c
         game.set_current_controller(target, C).unwrap(); assert_eq!(game.current_controller(target), Some(C));
         game.player_mut(C).unwrap().poison_counters = poison;
         let mut dm = Choices { pay: true, ..Default::default() };
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(dm.payers, if poison == 0 { vec![C, C] } else { vec![] });
         assert_eq!(game.stack.iter().any(|entry| entry.object_id == target), poison == 0);
         assert_eq!(game.player(C).unwrap().mana_pool.total(), if poison == 0 { 0 } else { 4 });
@@ -289,7 +289,7 @@ fn bring_the_ending_pending_payment_and_resource_error_restore_spell_target_and_
         assert_eq!(game.stack.len(), 2); assert_eq!(game.object(target).unwrap().zone, Zone::Stack);
         assert_eq!(game.player(B).unwrap().mana_pool.total(), 2); assert_eq!(game.player(A).unwrap().life, 20);
         game.set_token_creation_limits(Default::default()); dm.pause_payment = false; dm.pending = false;
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.stack.iter().any(|entry| entry.object_id == target), !resource_failure);
         assert_eq!(game.player(B).unwrap().mana_pool.total(), if resource_failure { 2 } else { 0 });
     }}
@@ -330,7 +330,7 @@ fn a_shared_controller_poison_condition_uses_its_non_target_antecedent() {
         assert_eq!(requirements.len(), 1);
         game.push_to_stack(StackEntry::new(source, A).with_targets(vec![Target::Object(target)])
             .with_target_assignments(vec![TargetAssignment { spec: requirements[0].spec.clone(), range: 0..1 }]));
-        resolve_stack_entry_with(&mut game, &mut Choices::default()).unwrap();
+        resolve_stack_entry_with(&mut game, &mut Choices::default()).unwrap().expect_complete();
         assert_eq!(game.player(A).unwrap().life, if chosen_controller_poisoned { 23 } else { 20 },
             "the unrelated explicit target does not replace the last chosen object");
     }}
@@ -408,7 +408,7 @@ fn kicked_discard_preserves_full_cost_choices_and_copies_without_paying_twice() 
         copy(&mut game, spell); assert_eq!(game.stack.len(), 2);
         assert_eq!(game.stack.last().unwrap().optional_costs_paid.was_kicked(), kicked);
         game = game.clone();
-        for _ in 0..2 { resolve_stack_entry_with(&mut game, &mut dm).unwrap(); }
+        for _ in 0..2 { resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete(); }
         let amount = if kicked { 3 } else if name == "Bog Down" { 2 } else { 1 };
         assert_eq!(game.player(B).unwrap().hand.len(), 8 - 2 * amount);
         assert_eq!(game.player(C).unwrap().hand.len(), 4);
@@ -429,7 +429,7 @@ fn bog_down_modified_sacrifice_payment_still_records_the_kicker_choice() {
         cast(&mut game, &definition, &mut dm);
         assert!(game.stack.last().unwrap().optional_costs_paid.was_kicked());
         assert_eq!(game.player(A).unwrap().graveyard.len(), 1, "one original sacrifice was prevented");
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.player(B).unwrap().hand.len(), 2, "the complete modified cost was paid; the kicker choice is preserved");
     }
 }
@@ -446,8 +446,8 @@ fn haunting_hymn_reads_the_cast_phase_and_does_not_copy_an_actual_cast_event() {
         game.turn.active_player = A; game.turn.phase = if main { Phase::Beginning } else { Phase::FirstMain };
         copy(&mut game, spell);
         assert!(!game.stack.last().unwrap().optional_costs_paid.was_paid_label("CastDuringYourMainPhase"));
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap(); assert_eq!(game.player(B).unwrap().hand.len(), 7);
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap(); assert_eq!(game.player(B).unwrap().hand.len(), if main { 3 } else { 5 });
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete(); assert_eq!(game.player(B).unwrap().hand.len(), 7);
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete(); assert_eq!(game.player(B).unwrap().hand.len(), if main { 3 } else { 5 });
     }}
 }
 
@@ -464,7 +464,7 @@ fn whispers_rechecks_distinct_card_types_in_its_controllers_current_graveyard() 
         game.move_object_by_effect(changing, if threshold { Zone::Graveyard } else { Zone::Exile }).unwrap();
         copy(&mut game, spell);
         let mut dm = Choices::default();
-        for _ in 0..2 { resolve_stack_entry_with(&mut game, &mut dm).unwrap(); }
+        for _ in 0..2 { resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete(); }
         assert_eq!(game.player(B).unwrap().hand.len(), if threshold { 1 } else { 3 });
         assert_eq!(game.player(C).unwrap().hand.len(), 5);
         assert!(dm.discard_actors.is_empty(), "random discard is not chosen by a player");
@@ -479,7 +479,7 @@ fn discard_replacement_empty_hand_and_illegal_original_player_do_not_execute_bot
         let mut paid = OptionalCostsPaid::default(); paid.mark_label_paid("Kicker"); paid.record_main_phase_cast(A);
         put_spell(&mut game, &definition, Target::Player(B), paid);
         if illegal { game.player_mut(B).unwrap().has_lost = true; }
-        resolve_stack_entry_with(&mut game, &mut Choices::default()).unwrap();
+        resolve_stack_entry_with(&mut game, &mut Choices::default()).unwrap().expect_complete();
         assert_eq!(game.player(B).unwrap().hand.len(), if illegal { 4 } else { 0 });
         assert_eq!(game.player(C).unwrap().hand.len(), 4);
     }}}
@@ -492,10 +492,10 @@ fn discard_choice_suspension_retries_the_selected_branch_once() {
         let mut paid = OptionalCostsPaid::default(); paid.mark_label_paid("Kicker");
         put_spell(&mut game, &definition, Target::Player(B), paid);
         let mut dm = Choices { pause_discard: true, ..Default::default() };
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_pending();
         assert!(dm.pending); assert_eq!(game.stack.len(), 1); assert_eq!(game.player(B).unwrap().hand.len(), 5);
         dm.pause_discard = false; dm.pending = false; game = game.clone();
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert!(game.stack.is_empty()); assert_eq!(game.player(B).unwrap().hand.len(), 2);
     }
 }
@@ -506,7 +506,7 @@ fn conditional_discard_and_sacrifice_do_as_much_as_possible_for_a_legal_target()
         let mut game = game(); hand(&mut game, B, 2);
         let mut paid = OptionalCostsPaid::default(); paid.mark_label_paid("Kicker");
         put_spell(&mut game, &definition, Target::Player(B), paid);
-        resolve_stack_entry_with(&mut game, &mut Choices::default()).unwrap();
+        resolve_stack_entry_with(&mut game, &mut Choices::default()).unwrap().expect_complete();
         assert!(game.player(B).unwrap().hand.is_empty());
         assert_eq!(game.player(B).unwrap().graveyard.len(), 2);
     }
@@ -514,7 +514,7 @@ fn conditional_discard_and_sacrifice_do_as_much_as_possible_for_a_legal_target()
         let mut game = game(); let land = card(&mut game, A, Zone::Battlefield, vec![CardType::Land]);
         if threshold { graveyard_count(&mut game, A, 7); }
         put_spell(&mut game, &definition, Target::Player(B), OptionalCostsPaid::default());
-        resolve_stack_entry_with(&mut game, &mut Choices::default()).unwrap();
+        resolve_stack_entry_with(&mut game, &mut Choices::default()).unwrap().expect_complete();
         assert_eq!(game.object(land).is_none(), threshold, "a legal target with no lands does not prevent the all-player replacement");
     }}
 }
@@ -533,7 +533,7 @@ fn main_phase_evidence_is_actor_specific_and_missing_evidence_rolls_back_resolut
         } else {
             game.set_current_controller(spell, B).unwrap();
             assert_eq!(game.current_controller(spell), Some(B));
-            resolve_stack_entry_with(&mut game, &mut Choices::default()).unwrap();
+            resolve_stack_entry_with(&mut game, &mut Choices::default()).unwrap().expect_complete();
             assert_eq!(game.player(C).unwrap().hand.len(), 5, "B did not cast this spell during B's main phase");
         }
     }}
@@ -556,7 +556,7 @@ fn whispers_paid_cast_rechecks_delirium_after_spell_control_changes() {
         assert_eq!(game.current_controller(spell), Some(C));
         assert_eq!(game.stack.last().unwrap().targets, vec![Target::Player(B)]);
         assert_eq!(game.stack.last().unwrap().target_assignments, declared);
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.player(B).unwrap().hand.len(), if new_controller_has_delirium { 3 } else { 4 });
         assert!(dm.discard_actors.is_empty());
     }}

@@ -235,7 +235,7 @@ fn settle(game: &mut GameState, dm: &mut Dm, queue: &mut TriggerQueue) {
         if game.stack.is_empty() {
             return;
         }
-        ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap().expect_complete();
     }
     panic!("fixture did not settle");
 }

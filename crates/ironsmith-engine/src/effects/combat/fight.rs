@@ -454,6 +454,20 @@ impl FightEffect {
     }
 }
 
+crate::effect_defaults!(FightEffect => FightEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for FightEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        Some(&self.creature1)
+    }
+
+    fn target_description(&self) -> &'static str {
+        "creature to fight"
+    }
+}
+
 impl EffectExecutor for FightEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
@@ -473,14 +487,6 @@ impl EffectExecutor for FightEffect {
             ));
         }
         result
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.creature1)
-    }
-
-    fn target_description(&self) -> &'static str {
-        "creature to fight"
     }
 }
 

@@ -88,7 +88,7 @@ pub(crate) fn generate_replacement_effect_groups(
         if memo.fingerprint != *fingerprint {
             return None;
         }
-        let mut changed: std::collections::HashSet<_> = game.object_store.changes.since(&memo.objects)?.into_iter().collect();
+        let mut changed: std::collections::HashSet<_> = game.changes.since(&memo.objects)?.into_iter().collect();
         changed.extend(game.effect_store.continuous_effects.timestamp_changes_since(&memo.timestamps)?);
         Some(changed)
     });
@@ -168,7 +168,7 @@ pub(crate) fn generate_replacement_effect_groups(
 
     if let Some(fingerprint) = fingerprint {
         game.source_indexes().borrow_mut().replacement_delta = Some(crate::game_state::ReplacementDeltaMemo {
-            objects: game.object_store.changes.cursor(),
+            objects: game.changes.cursor(),
             timestamps: game.effect_store.continuous_effects.timestamp_cursor(),
             fingerprint,
         });

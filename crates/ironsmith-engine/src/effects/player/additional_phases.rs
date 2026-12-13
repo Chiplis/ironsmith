@@ -6,6 +6,10 @@ use crate::game_state::{GameState, Phase};
 use crate::turn::next_phase;
 pub use ironsmith_core::{AdditionalPhase, AdditionalPhasesEffect, AdditionalStepAnchor, AdditionalStepKind, AdditionalStepsEffect};
 
+crate::effect_defaults!(AdditionalPhasesEffect => AdditionalPhasesEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for AdditionalPhasesEffect {
     fn execute(
         &self,
@@ -45,6 +49,10 @@ impl EffectExecutor for AdditionalPhasesEffect {
         Ok(EffectOutcome::resolved())
     }
 }
+
+crate::effect_defaults!(AdditionalStepsEffect => AdditionalStepsEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
 
 impl EffectExecutor for AdditionalStepsEffect {
     fn execute(

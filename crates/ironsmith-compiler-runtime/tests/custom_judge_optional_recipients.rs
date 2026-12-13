@@ -43,7 +43,7 @@ fn run(selected:bool){
  let mut dm=Choices{targets,mode:variant,resolution_prompts:0};cast(&mut game,&definition,&mut dm);
  let assignments=&game.stack.last().unwrap().target_assignments;assert_eq!(assignments.len(),2);assert_eq!(assignments[0].range.len(),1);assert_eq!(assignments[1].range.len(),usize::from(announce));
  if !selected&&announce{game.move_object_by_effect(friendly,Zone::Graveyard).unwrap();}
- dm.resolution_prompts=0;resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+ dm.resolution_prompts=0;resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
  // A -5/-5 recipient dies to state-based actions (CR 704.5f), checked after resolution.
  ironsmith::rules::state_based::apply_state_based_actions_with(&mut game,&mut dm).unwrap();
  let enemy_now=game.find_object_by_stable_id(enemy_stable).unwrap();assert_eq!(game.object(enemy_now).unwrap().zone,Zone::Graveyard,"the mandatory source instruction resolves despite an empty/invalid optional group");

@@ -184,6 +184,10 @@ impl TriggerMatcher for CardsLeaveYourGraveyardTrigger {
         Some(vec![EventKind::ZoneChange])
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         let subject = self.describe_subject(self.one_or_more);
         let mut text = if self.one_or_more {

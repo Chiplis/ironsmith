@@ -90,7 +90,7 @@ fn settle(game: &mut GameState, dm: &mut impl DecisionMaker) {
         if game.stack_is_empty() {
             return;
         }
-        resolve_stack_entry_with(game, dm).unwrap();
+        resolve_stack_entry_with(game, dm).unwrap().expect_complete();
         pending(game, dm);
     }
     panic!(
@@ -285,7 +285,7 @@ fn lichs_tomb_selects_one_simultaneous_sacrifice_batch_and_protects_zero_life() 
         };
         lose(&mut game, source, 3);
         assert_eq!(pending(&mut game, &mut dm), 1);
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert!(selected.iter().all(|id| !game.battlefield.contains(id)));
         assert!(game.battlefield.contains(&untouched));
         assert_eq!(
@@ -322,7 +322,7 @@ fn lichs_mastery_chooses_one_owned_or_controlled_cross_zone_batch() {
         };
         lose(&mut game, source, 4);
         assert_eq!(pending(&mut game, &mut dm), 1);
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.exile.len(), 4);
         assert!(game.battlefield.contains(&source));
         assert!(
@@ -357,7 +357,7 @@ fn mastery_self_exile_does_not_cancel_other_selected_cards_and_then_really_loses
         };
         lose(&mut game, source, 2);
         assert_eq!(pending(&mut game, &mut dm), 1);
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.exile.len(), 2);
         assert!(game.player(A).unwrap().hand.is_empty());
         settle(&mut game, &mut dm);

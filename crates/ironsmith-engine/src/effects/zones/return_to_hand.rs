@@ -17,46 +17,12 @@ use crate::zone::Zone;
 
 pub type ReturnToHandEffect = ironsmith_core::ReturnToHandEffect;
 
-impl EffectExecutor for ReturnToHandEffect {
+crate::effect_defaults!(ReturnToHandEffect => ReturnToHandEffect;
+    EffectStructure, ManaProductionCapability
+);
+
+impl crate::effects::TargetingCapability for ReturnToHandEffect {
     fn supports_additional_target_role(&self,spec:&ChooseSpec)->bool {self.spec==*spec}
-
-    fn cost_choice_bindings(&self) -> crate::effects::CostChoiceBindings {
-        crate::effects::CostChoiceBindings::from_spec(&self.spec)
-    }
-
-    fn result_action(&self) -> Option<crate::effect::PriorEffectAction> {
-        Some(crate::effect::PriorEffectAction::Returned)
-    }
-    fn result_action_object_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.spec)
-    }
-    fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
-        Some(self)
-    }
-
-    fn supports_simultaneous_player_action(&self) -> bool {
-        true
-    }
-
-    fn prepare_simultaneous_player_action(
-        &self,
-        _game: &GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<Box<dyn crate::effects::SimultaneousEffectProposal>, ExecutionError> {
-        Ok(super::movement_instruction::prepare_movement_instruction(
-            self.clone(),
-            ctx,
-        ))
-    }
-
-    #[crate::effects::project_effect_outcome]
-    fn execute_with_outputs(
-        &self,
-        game: &mut GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<CompletedEffectOutputs, ExecutionError> {
-        super::movement_instruction::execute_movement_instruction(self.clone(), game, ctx)
-    }
 
     fn get_target_spec(&self) -> Option<&ChooseSpec> {
         if self.spec.is_target() {
@@ -77,10 +43,24 @@ impl EffectExecutor for ReturnToHandEffect {
     fn target_description(&self) -> &'static str {
         "permanent to return"
     }
+}
+
+impl crate::effects::CostCapability for ReturnToHandEffect {
+    fn cost_choice_bindings(&self) -> crate::effects::CostChoiceBindings {
+        crate::effects::CostChoiceBindings::from_spec(&self.spec)
+    }
+    fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
+        Some(self)
+    }
 
     fn cost_description(&self) -> Option<String> {
+        self.cost_description_parts().map(|parts| parts.text())
+    }
+
+    fn cost_description_parts(&self) -> Option<crate::effects::CostDescriptionParts> {
+        use crate::effects::{CostDescriptionParts, CostVerb};
         match self.spec.base() {
-            ChooseSpec::Source => Some("Return this source to its owner's hand".to_string()),
+            ChooseSpec::Source => Some(CostDescriptionParts::new(CostVerb::Return, "this source to its owner's hand")),
             ChooseSpec::Object(filter) => {
                 let description = filter.description();
                 let (noun, controlled) = match description.strip_suffix(" you control") {
@@ -105,16 +85,53 @@ impl EffectExecutor for ReturnToHandEffect {
                 } else {
                     None
                 };
-                Some(match counted {
+                Some(CostDescriptionParts::new(CostVerb::Return, match counted {
                     Some(amount) => format!(
-                        "Return {amount} {}{controlled} to their owner's hand",
+                        "{amount} {}{controlled} to their owner's hand",
                         crate::runtime_display::pluralize_noun_phrase_for_trigger(&noun)
                     ),
-                    None => format!("Return a {noun}{controlled} to its owner's hand"),
-                })
+                    None => format!("a {noun}{controlled} to its owner's hand"),
+                }))
             }
             _ => None,
         }
+    }
+}
+
+impl crate::effects::PreparedActionCapability for ReturnToHandEffect {
+    fn supports_simultaneous_player_action(&self) -> bool {
+        true
+    }
+
+    fn prepare_simultaneous_player_action(
+        &self,
+        _game: &GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<Box<dyn crate::effects::SimultaneousEffectProposal>, ExecutionError> {
+        Ok(super::movement_instruction::prepare_movement_instruction(
+            self.clone(),
+            ctx,
+        ))
+    }
+}
+
+impl crate::effects::EffectForecast for ReturnToHandEffect {
+    fn result_action(&self) -> Option<crate::effect::PriorEffectAction> {
+        Some(crate::effect::PriorEffectAction::Returned)
+    }
+    fn result_action_object_spec(&self) -> Option<&ChooseSpec> {
+        Some(&self.spec)
+    }
+}
+
+impl EffectExecutor for ReturnToHandEffect {
+    #[crate::effects::project_effect_outcome]
+    fn execute_with_outputs(
+        &self,
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<CompletedEffectOutputs, ExecutionError> {
+        super::movement_instruction::execute_movement_instruction(self.clone(), game, ctx)
     }
 }
 

@@ -312,7 +312,7 @@ fn carrionette_offers_payment_to_the_targets_controller_before_exiling_either_ob
             accept,
             asked: false,
         };
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert!(dm.asked);
         let source_zone = game
             .object(game.find_object_by_stable_id(source_stable).unwrap())

@@ -75,12 +75,7 @@ pub(super) fn describe_consult_battlefield_attachment_remainder(
     };
 
     let rendered_consult = describe_effect(consult_effect);
-    let consult_text = rendered_consult
-        .trim()
-        .trim_end_matches('.')
-        .strip_prefix("You ")
-        .map(capitalize_first)
-        .unwrap_or_else(|| capitalize_first(rendered_consult.trim().trim_end_matches('.')));
+    let consult_text = capitalize_first(rendered_consult.trim().trim_end_matches('.'));
 
     Some(format!(
         "{consult_text}. Put that card onto the battlefield attached to {attachment_target}, then put the rest on the bottom of your library{order}"

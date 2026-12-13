@@ -41,6 +41,10 @@ struct SlotSearch<'a> {
     result: SlotResult<'a>,
 }
 
+crate::effect_defaults!(SearchLibrarySlotsEffect => SearchLibrarySlotsEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for SearchLibrarySlotsEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
@@ -62,6 +66,10 @@ impl EffectExecutor for SearchLibrarySlotsEffect {
         .resolve(game, ctx)
     }
 }
+
+crate::effect_defaults!(ChooseLibrarySlots => Native;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
 
 impl EffectExecutor for ChooseLibrarySlots {
     #[crate::effects::project_effect_outcome]

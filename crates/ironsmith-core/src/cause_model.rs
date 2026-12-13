@@ -243,7 +243,7 @@ impl EventCause {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct CauseFilter {
     pub cause_type: Option<CauseTypeFilter>,
     pub source_filter: Option<ObjectFilter>,
@@ -254,7 +254,7 @@ pub struct CauseFilter {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub enum CauseTypeFilter {
     Exact(CauseType),
     Not(CauseType),
@@ -276,7 +276,7 @@ impl CauseTypeFilter {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub enum ControllerFilter {
     Player(PlayerId),
     You,

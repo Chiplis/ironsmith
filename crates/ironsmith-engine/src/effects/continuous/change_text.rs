@@ -34,6 +34,16 @@ fn choose_index(game: &GameState, ctx: &mut ExecutionContext, prompt: &str, labe
     select_typed_option(game, ctx, ctx.controller, prompt, &options, SingleChoicePolicy::Strict)
 }
 
+crate::effect_defaults!(ChangeTextEffect => ChangeTextEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for ChangeTextEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> { self.target.is_target().then_some(&self.target) }
+    fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> { Some(self.target.count()) }
+    fn target_description(&self) -> &'static str { "object whose text changes" }
+}
+
 impl EffectExecutor for ChangeTextEffect {
     fn execute(&self, game: &mut GameState, ctx: &mut ExecutionContext)
         -> Result<EffectOutcome, ExecutionError>
@@ -77,10 +87,6 @@ impl EffectExecutor for ChangeTextEffect {
         ctx.created_continuous_effects.extend(ids);
         Ok(EffectOutcome::with_objects(objects))
     }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> { self.target.is_target().then_some(&self.target) }
-    fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> { Some(self.target.count()) }
-    fn target_description(&self) -> &'static str { "object whose text changes" }
 }
 
 #[cfg(test)]

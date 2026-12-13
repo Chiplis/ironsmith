@@ -145,7 +145,7 @@ fn cohort_fixed_counter_and_keyword_choice_share_optional_target() {
                 game.move_object_by_effect(target, Zone::Graveyard).unwrap();
             }
             let mut pick = Pick { index, called: 0 };
-            crate::game_loop::resolve_stack_entry_with(&mut game, &mut pick).unwrap();
+            crate::game_loop::resolve_stack_entry_with(&mut game, &mut pick).unwrap().expect_complete();
             assert_eq!(
                 game.counter_count(target, crate::CounterType::PlusOnePlusOne),
                 u32::from(state == 1)
@@ -215,7 +215,7 @@ fn cohort_cumulative_upkeep_repeats_opponent_token_payment_or_sacrifices() {
                 queue.add(trigger);
             }
             crate::game_loop::put_triggers_on_stack(&mut game, &mut queue).unwrap();
-            crate::game_loop::resolve_stack_entry_with(&mut game, &mut pay).unwrap();
+            crate::game_loop::resolve_stack_entry_with(&mut game, &mut pay).unwrap().expect_complete();
             assert_eq!(game.battlefield.contains(&source), accept);
             let tokens: Vec<_> = game
                 .battlefield
@@ -521,7 +521,7 @@ fn cohort_looked_permanent_choice_keeps_mana_limit_shield_and_bottom_partition()
             let mut pick = Pick { accept, selected };
             game.stack
                 .push(StackEntry::ability(source, alice, ability.effects.clone()));
-            crate::game_loop::resolve_stack_entry_with(&mut game, &mut pick).unwrap();
+            crate::game_loop::resolve_stack_entry_with(&mut game, &mut pick).unwrap().expect_complete();
             let entered = game
                 .battlefield
                 .iter()

@@ -92,7 +92,7 @@ fn graveyard_activation_creates_totem_before_transformed_aura_entry() {
         let stable = game.object(source).unwrap().stable_id;
         announce(&mut game, action);
         assert_eq!(game.player(A).unwrap().mana_pool.total(), 0);
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         let aura = game.find_object_by_stable_id(stable).unwrap();
         assert_eq!(game.object(aura).unwrap().zone, Zone::Battlefield);
         let Some(ironsmith::object::AttachmentTarget::Object(token)) = game.object(aura).unwrap().attached_to else { panic!("new Totem exists before Aura attachment choice"); };

@@ -8,6 +8,20 @@ use crate::zone::Zone;
 
 pub use ironsmith_core::MustAttackPlayerThisTurnEffect;
 
+crate::effect_defaults!(MustAttackPlayerThisTurnEffect => MustAttackPlayerThisTurnEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for MustAttackPlayerThisTurnEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        Some(&self.target)
+    }
+
+    fn target_description(&self) -> &'static str {
+        "creature that must attack"
+    }
+}
+
 impl EffectExecutor for MustAttackPlayerThisTurnEffect {
     fn execute(
         &self,
@@ -64,13 +78,5 @@ impl EffectExecutor for MustAttackPlayerThisTurnEffect {
             count += 1;
         }
         Ok(EffectOutcome::count(count))
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.target)
-    }
-
-    fn target_description(&self) -> &'static str {
-        "creature that must attack"
     }
 }

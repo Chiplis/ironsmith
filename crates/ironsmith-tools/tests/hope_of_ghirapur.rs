@@ -137,7 +137,7 @@ fn sacrifice(board: &mut Board) -> (Vec<Target>, bool) {
     }
     let on_stack = board.game.stack.len() == 1;
     if on_stack {
-        ironsmith::game_loop::resolve_stack_entry_with(&mut board.game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut board.game, &mut dm).unwrap().expect_complete();
     }
     (dm.legal, on_stack)
 }

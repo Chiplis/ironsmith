@@ -306,7 +306,7 @@ fn discard_events_exile_matching_cards_for_either_player() {
                 &mut game,
                 &mut ironsmith::decision::SelectFirstDecisionMaker,
             )
-            .unwrap();
+            .unwrap().expect_complete();
             let moved = game.find_object_by_stable_id(stable).unwrap();
             assert_eq!(
                 game.object(moved).unwrap().zone,

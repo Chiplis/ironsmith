@@ -280,7 +280,7 @@ fn folio_reveals_two_own_cards_with_a_common_color_and_does_not_discard_them() {
         assert_eq!(revealed.len(), 2);
         dm.objects.clear();
         dm.expected_relation = None;
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.player(A).unwrap().hand.len(), 5);
         assert_eq!(game.object(red).unwrap().zone, Zone::Hand);
         assert_eq!(game.object(both).unwrap().zone, Zone::Hand);
@@ -313,7 +313,7 @@ fn sphinx_requires_two_nonlands_sharing_a_name_in_the_payers_hand() {
         assert_eq!(game.player(A).unwrap().graveyard.len(), 2);
         dm.objects.clear();
         dm.expected_relation = None;
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.player(A).unwrap().hand.len(), 6);
     }
 }
@@ -354,7 +354,7 @@ fn ormos_discards_three_different_names_and_replaces_only_its_controllers_empty_
         assert_eq!(game.player(A).unwrap().mana_pool.total(), 0);
         dm.objects.clear();
         dm.expected_relation = None;
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(
             game.player(A).unwrap().hand.len(),
             4,
@@ -402,7 +402,7 @@ fn group_defaults_find_a_valid_pair_and_cancellation_restores_the_ability_cost()
 
 #[test]
 fn whole_group_is_an_intersection_and_stale_reveal_or_discard_tags_fail_closed() {
-    use ironsmith::effects::{EffectContext, EffectExecutor, execute_effect};
+    use ironsmith::effects::{EffectContext, CostCapability, execute_effect};
     let mut game = game();
     let source = permanent(
         &mut game,

@@ -2660,7 +2660,7 @@ pub(super) fn captain_howler_sea_scourge_discard_batch_pumps_once_for_each_disca
     crate::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut trigger_queue, &mut target_dm)
         .expect("Captain Howler trigger should go on the stack");
     crate::game_loop::resolve_stack_entry_with(&mut game, &mut target_dm)
-        .expect("Captain Howler trigger should resolve");
+        .expect("Captain Howler trigger should resolve").expect_complete();
 
     assert_eq!(
         game.calculated_power(captain),

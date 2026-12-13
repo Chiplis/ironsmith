@@ -5,6 +5,22 @@ use crate::effects::{EffectExecutor, ExecutionContext, ExecutionError};
 use crate::game_state::GameState;
 use crate::target::ChooseSpec;
 pub use ironsmith_core::BecomeBlockedEffect;
+crate::effect_defaults!(BecomeBlockedEffect => BecomeBlockedEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for BecomeBlockedEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        self.target.is_target().then_some(&self.target)
+    }
+    fn get_target_count(&self) -> Option<ChoiceCount> {
+        self.target.is_target().then(|| self.target.count())
+    }
+    fn target_description(&self) -> &'static str {
+        "attacking creature to become blocked"
+    }
+}
+
 impl EffectExecutor for BecomeBlockedEffect {
     fn execute(
         &self,
@@ -121,15 +137,6 @@ impl EffectExecutor for BecomeBlockedEffect {
                 Ok(EffectOutcome::with_objects(selected).with_events(events))
             },
         )
-    }
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        self.target.is_target().then_some(&self.target)
-    }
-    fn get_target_count(&self) -> Option<ChoiceCount> {
-        self.target.is_target().then(|| self.target.count())
-    }
-    fn target_description(&self) -> &'static str {
-        "attacking creature to become blocked"
     }
 }
 #[cfg(test)]

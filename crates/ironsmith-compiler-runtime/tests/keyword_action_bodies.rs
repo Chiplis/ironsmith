@@ -147,7 +147,7 @@ fn cast(game: &mut GameState, definition: &CardDefinition, zone: Zone, dm: &mut 
     put_triggers_on_stack_with_dm(game, &mut queue, dm).unwrap();
     source
 }
-fn resolve(game: &mut GameState, dm: &mut Choices) { resolve_stack_entry_with(game, dm).unwrap(); }
+fn resolve(game: &mut GameState, dm: &mut Choices) { resolve_stack_entry_with(game, dm).unwrap().expect_complete(); }
 fn apply(game: &mut GameState, source: ObjectId, effect: Effect, dm: &mut Choices) -> EffectOutcome {
     execute_effect(game, &effect, &mut EffectContext::new(source, A, dm)).unwrap()
 }

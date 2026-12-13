@@ -291,7 +291,7 @@ fn fire_lord_ozai_retains_sacrifice_mana_until_end_of_combat() {
     let mut dm = Accept;
     ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
     assert_eq!(game.stack.len(), 1);
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     assert!(game.player(alice).unwrap().graveyard.iter()
         .any(|id| game.object(*id).unwrap().name.as_ref() == "Sacrifice mana witness"));
     assert_eq!(game.player(alice).unwrap().mana_pool.red, 4, "one old plus three sacrifice mana");

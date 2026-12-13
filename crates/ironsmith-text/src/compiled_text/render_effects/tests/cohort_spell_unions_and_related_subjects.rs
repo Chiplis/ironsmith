@@ -290,7 +290,7 @@ fn cohort_hand_and_graveyard_choices_stay_with_target_opponent_and_accumulate() 
                     owner: bob,
                 },
             )
-            .unwrap();
+            .unwrap().expect_complete();
             assert!(game.object(own).is_some());
             assert!(game.object(excluded).is_some());
             let exiled = game

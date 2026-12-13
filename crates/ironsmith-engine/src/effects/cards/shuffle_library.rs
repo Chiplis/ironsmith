@@ -20,6 +20,10 @@ struct ShuffleLibraryAction {
     reason: String,
 }
 
+crate::effect_defaults!(ShuffleLibraryAction => ShuffleLibraryAction;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for ShuffleLibraryAction {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
@@ -157,6 +161,10 @@ pub(crate) fn shuffle_library_with_outputs(
     crate::effects::execute_effect_with_outputs(game, &action, ctx)
 }
 
+crate::effect_defaults!(ShuffleLibraryEffect => ShuffleLibraryEffect;
+    EffectStructure, CostCapability, ManaProductionCapability, EffectForecast
+);
+
 /// Effect that shuffles a player's library.
 ///
 /// # Fields
@@ -169,7 +177,17 @@ pub(crate) fn shuffle_library_with_outputs(
 /// // Shuffle your library
 /// let effect = ShuffleLibraryEffect::you();
 /// ```
-impl EffectExecutor for ShuffleLibraryEffect {
+impl crate::effects::TargetingCapability for ShuffleLibraryEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        self.target_spec.as_ref()
+    }
+
+    fn target_description(&self) -> &'static str {
+        "player to shuffle"
+    }
+}
+
+impl crate::effects::PreparedActionCapability for ShuffleLibraryEffect {
     fn supports_simultaneous_player_action(&self) -> bool {
         true
     }
@@ -183,7 +201,9 @@ impl EffectExecutor for ShuffleLibraryEffect {
             players: shuffle_players(self, game, ctx)?,
         }))
     }
+}
 
+impl EffectExecutor for ShuffleLibraryEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -191,14 +211,6 @@ impl EffectExecutor for ShuffleLibraryEffect {
         ctx: &mut ExecutionContext,
     ) -> Result<crate::effects::CompletedEffectOutputs, ExecutionError> {
         shuffle_players_with_outputs(game, ctx, shuffle_players(self, game, ctx)?)
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        self.target_spec.as_ref()
-    }
-
-    fn target_description(&self) -> &'static str {
-        "player to shuffle"
     }
 }
 

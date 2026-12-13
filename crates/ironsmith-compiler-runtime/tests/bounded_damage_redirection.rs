@@ -105,7 +105,7 @@ fn activate(game: &mut GameState, source: ObjectId, definition: &CardDefinition,
     }
     assert!(state.pending_activation.is_none());
     assert_eq!(game.stack.last().unwrap().targets, decisions.targets);
-    resolve_stack_entry_with(game, &mut decisions).unwrap();
+    resolve_stack_entry_with(game, &mut decisions).unwrap().expect_complete();
 }
 fn event(source: ObjectId, target: DamageTarget, amount: u32, combat: bool) -> SimultaneousDamageEvent {
     SimultaneousDamageEvent { source, target, amount, is_combat: combat, unpreventable: true,
@@ -277,7 +277,7 @@ fn goblin_psychopath_keeps_both_combat_triggers_and_only_losing_flip_redirects()
                 } else { attack(&mut game, &[source], B, &mut decisions); }
                 assert_eq!(game.stack.len(), 1);
                 game.force_next_coin_flip(if lost { CoinFace::Tails } else { CoinFace::Heads });
-                resolve_stack_entry_with(&mut game, &mut decisions).unwrap();
+                resolve_stack_entry_with(&mut game, &mut decisions).unwrap().expect_complete();
                 assert_eq!(replacements(&mut game, &[event(source, DamageTarget::Player(B), 1, false)])[0], vec![(DamageTarget::Player(B), 1)]);
                 let batch = [event(source, DamageTarget::Object(other), 2, true), event(source, DamageTarget::Player(B), 3, true)];
                 let actual = replacements(&mut game, &batch);

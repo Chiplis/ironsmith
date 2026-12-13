@@ -152,7 +152,7 @@ fn one_attack_group_draws_the_retained_dragon_count_then_may_put_a_permanent() {
         for id in [first, second, bear] { game.remove_summoning_sickness(id); }
         let mut dm = Choices { accept, permanent: Some(hand) }; declare(&mut game, &[(first, B), (second, C), (bear, B)], &mut dm);
         assert_eq!(game.stack.len(), 1); game.move_object_by_effect(first, Zone::Graveyard).unwrap();
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap(); assert_eq!(game.player(A).unwrap().library.len(), 2);
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete(); assert_eq!(game.player(A).unwrap().library.len(), 2);
         assert_eq!(game.player(A).unwrap().hand.len(), if accept { 2 } else { 3 });
         assert_eq!(game.object(game.find_object_by_stable_id(stable).unwrap()).unwrap().zone, if accept { Zone::Battlefield } else { Zone::Hand });
     }}
@@ -166,7 +166,7 @@ fn command_has_no_attack_trigger_and_attacking_source_counts_itself() {
         game.remove_summoning_sickness(dragon); let mut dm = Choices { accept: false, permanent: None };
         let attacks = if zone == Zone::Battlefield { game.remove_summoning_sickness(source); vec![(source, B), (dragon, B)] } else { vec![(dragon, B)] };
         declare(&mut game, &attacks, &mut dm); assert_eq!(game.stack.len(), usize::from(zone == Zone::Battlefield));
-        if zone == Zone::Battlefield { resolve_stack_entry_with(&mut game, &mut dm).unwrap(); }
+        if zone == Zone::Battlefield { resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete(); }
         assert_eq!(game.player(A).unwrap().hand.len(), if zone == Zone::Battlefield { 2 } else { 0 });
     }}
 }

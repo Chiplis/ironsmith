@@ -11,6 +11,20 @@ pub use ironsmith_core::{ClearSuspectedEffect, SuspectEffect};
 
 include!("suspect_targets.rs");
 
+crate::effect_defaults!(SuspectEffect => SuspectEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for SuspectEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        Some(&self.target)
+    }
+
+    fn target_description(&self) -> &'static str {
+        "creature to suspect"
+    }
+}
+
 impl EffectExecutor for SuspectEffect {
     fn execute(
         &self,
@@ -42,13 +56,19 @@ impl EffectExecutor for SuspectEffect {
 
         Ok(EffectOutcome::count(count))
     }
+}
 
+crate::effect_defaults!(ClearSuspectedEffect => ClearSuspectedEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for ClearSuspectedEffect {
     fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.target)
+        self.target.as_ref()
     }
 
     fn target_description(&self) -> &'static str {
-        "creature to suspect"
+        "suspected creature"
     }
 }
 
@@ -79,14 +99,6 @@ impl EffectExecutor for ClearSuspectedEffect {
         }
 
         Ok(EffectOutcome::count(count))
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        self.target.as_ref()
-    }
-
-    fn target_description(&self) -> &'static str {
-        "suspected creature"
     }
 }
 

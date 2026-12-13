@@ -799,7 +799,7 @@ fn prepare_battlefield_entry_batch_inner(
         let enters_transformed_at_night = !options.face_down
             && options.entry_definition.is_none()
             && working.has_day_night()
-            && working.is_night
+            && working.is_night()
             && working.has_day_night_transform_behavior(
                 *object,
                 crate::static_abilities::StaticAbilityId::Daybound,

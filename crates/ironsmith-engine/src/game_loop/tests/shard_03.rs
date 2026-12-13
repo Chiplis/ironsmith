@@ -433,7 +433,7 @@ pub(super) fn ignite_memories_reveals_a_random_card_from_target_players_hand_and
     let bob_life_before = game.player(bob).expect("bob exists").life;
     let mut dm = CaptureRevealDecisionMaker::default();
 
-    resolve_stack_entry_with(&mut game, &mut dm).expect("Ignite Memories should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("Ignite Memories should resolve").expect_complete();
 
     assert!(
         dm.view_calls.len() >= 2,
@@ -540,7 +540,7 @@ pub(super) fn singe_mind_ogre_reveals_a_random_card_from_target_players_hand_and
     let bob_life_before = game.player(bob).expect("bob exists").life;
     let mut dm = CaptureRevealDecisionMaker::default();
 
-    resolve_stack_entry_with(&mut game, &mut dm).expect("Singe-Mind Ogre trigger should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("Singe-Mind Ogre trigger should resolve").expect_complete();
 
     assert!(
         dm.view_calls.len() >= 2,
@@ -674,7 +674,7 @@ pub(super) fn ruin_raider_reveals_top_card_puts_it_into_hand_and_loses_life_afte
 
     let life_before = game.player(alice).expect("alice exists").life;
     let mut dm = CaptureRevealDecisionMaker::default();
-    resolve_stack_entry_with(&mut game, &mut dm).expect("Ruin Raider trigger should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("Ruin Raider trigger should resolve").expect_complete();
 
     assert!(
         dm.view_calls
@@ -829,7 +829,7 @@ pub(super) fn test_monarch_changes_when_creature_deals_combat_damage_to_monarch(
     let bob = PlayerId::from_index(1);
 
     let attacker_id = create_creature(&mut game, "Monarch Raider", alice, 3, 3);
-    game.monarch = Some(bob);
+    game.set_monarch(Some(bob)).unwrap();
 
     let events = vec![CombatDamageEvent {
         defending_player_reference: None,
@@ -876,7 +876,7 @@ pub(super) fn test_monarch_changes_when_creature_deals_combat_damage_to_monarch(
     resolve_stack_entry(&mut game).expect("monarch transfer trigger should resolve");
 
     assert_eq!(
-        game.monarch,
+        game.monarch(),
         Some(alice),
         "the attacking creature's controller should become the monarch"
     );
@@ -916,7 +916,7 @@ pub(super) fn archon_of_coronation_enters_trigger_makes_controller_the_monarch()
     resolve_stack_entry(&mut game).expect("Archon of Coronation enters trigger should resolve");
 
     assert_eq!(
-        game.monarch,
+        game.monarch(),
         Some(alice),
         "Archon of Coronation's controller should become the monarch"
     );
@@ -933,7 +933,7 @@ pub(super) fn archon_of_coronation_monarch_takes_damage_without_losing_life_and_
     let archon = archon_of_coronation_definition();
     game.create_object_from_definition(&archon, alice, Zone::Battlefield);
     let attacker = create_creature(&mut game, "Archon Challenger", bob, 3, 3);
-    game.monarch = Some(alice);
+    game.set_monarch(Some(alice)).unwrap();
     game.update_cant_effects();
 
     assert!(
@@ -969,7 +969,7 @@ pub(super) fn archon_of_coronation_monarch_takes_damage_without_losing_life_and_
     resolve_stack_entry(&mut game).expect("monarch transfer trigger should resolve");
 
     assert_eq!(
-        game.monarch,
+        game.monarch(),
         Some(bob),
         "combat damage to the monarch should still make the attacker's controller the monarch"
     );
@@ -984,7 +984,7 @@ pub(super) fn archon_of_coronation_nonmonarch_controller_still_loses_life_to_dam
     let archon = archon_of_coronation_definition();
     game.create_object_from_definition(&archon, alice, Zone::Battlefield);
     let attacker = create_creature(&mut game, "Archon Challenger", bob, 3, 3);
-    game.monarch = Some(bob);
+    game.set_monarch(Some(bob)).unwrap();
     game.update_cant_effects();
     let life_before_damage = game.player(alice).expect("alice exists").life;
 
@@ -1366,7 +1366,7 @@ pub(super) fn jhoira_exiles_nonland_card_and_granted_suspend_triggers_from_exile
         put_triggers_on_stack(&mut game, &mut trigger_queue)
             .expect("granted suspend upkeep trigger should go on the stack");
         resolve_stack_entry_with_dm_and_triggers(&mut game, &mut dm, &mut trigger_queue)
-            .expect("granted suspend upkeep trigger should resolve");
+            .expect("granted suspend upkeep trigger should resolve").expect_complete();
         assert_eq!(
             game.counter_count(exiled_id, crate::object::CounterType::Time),
             expected_counters,
@@ -1377,7 +1377,7 @@ pub(super) fn jhoira_exiles_nonland_card_and_granted_suspend_triggers_from_exile
     put_triggers_on_stack(&mut game, &mut trigger_queue)
         .expect("Jhoira-granted suspend last-counter trigger should go on the stack");
     resolve_stack_entry_with_dm_and_triggers(&mut game, &mut dm, &mut trigger_queue)
-        .expect("Jhoira-granted suspend cast trigger should resolve");
+        .expect("Jhoira-granted suspend cast trigger should resolve").expect_complete();
     assert_eq!(
         game.stack.len(),
         1,
@@ -2159,7 +2159,7 @@ pub(super) fn oath_of_druids_upkeep_trigger_puts_revealed_creature_onto_battlefi
     );
 
     resolve_stack_entry_with(&mut game, &mut dm)
-        .expect("Oath of Druids trigger should resolve when accepted");
+        .expect("Oath of Druids trigger should resolve when accepted").expect_complete();
 
     assert!(
         game.battlefield.iter().any(|&id| {
@@ -2381,7 +2381,7 @@ pub(super) fn dream_tides_upkeep_payment_untaps_only_chosen_tapped_nongreen_crea
         selected: vec![first_chosen, second_chosen],
         rejected: vec![green, untapped, alice_creature],
     };
-    resolve_stack_entry_with(&mut game, &mut dm).expect("Dream Tides trigger should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("Dream Tides trigger should resolve").expect_complete();
 
     assert!(
         !game.is_tapped(first_chosen) && !game.is_tapped(second_chosen),
@@ -2428,7 +2428,7 @@ pub(super) fn dream_tides_upkeep_without_payment_leaves_chosen_creature_tapped()
         rejected: Vec::new(),
     };
     resolve_stack_entry_with(&mut game, &mut dm)
-        .expect("Dream Tides trigger should resolve even when payment is impossible");
+        .expect("Dream Tides trigger should resolve even when payment is impossible").expect_complete();
 
     assert!(
         game.is_tapped(chosen),
@@ -2481,7 +2481,7 @@ pub(super) fn aether_rift_returns_randomly_discarded_creature_when_no_player_pay
 
     put_triggers_on_stack(&mut game, &mut trigger_queue).expect("Aether Rift trigger stacks");
     let mut dm = DeclineUnlessPayment;
-    resolve_stack_entry_with(&mut game, &mut dm).expect("Aether Rift trigger resolves");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("Aether Rift trigger resolves").expect_complete();
 
     assert!(
         game.battlefield.iter().any(|&id| {
@@ -2536,7 +2536,7 @@ pub(super) fn aether_rift_leaves_randomly_discarded_noncreature_in_graveyard() {
 
     put_triggers_on_stack(&mut game, &mut trigger_queue).expect("Aether Rift trigger stacks");
     let mut dm = DeclineUnlessPayment;
-    resolve_stack_entry_with(&mut game, &mut dm).expect("Aether Rift trigger resolves");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("Aether Rift trigger resolves").expect_complete();
 
     assert!(
         game.player(alice)
@@ -2630,7 +2630,7 @@ pub(super) fn mind_funeral_mills_until_four_lands_and_moves_every_revealed_card_
     game.turn.step = None;
 
     let mut dm = AutoPassDecisionMaker;
-    resolve_stack_entry_with(&mut game, &mut dm).expect("Mind Funeral should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("Mind Funeral should resolve").expect_complete();
 
     let mut graveyard_names = game
         .player(bob)
@@ -3058,6 +3058,7 @@ pub(super) fn crystalline_resonance_copies_target_permanent_when_you_cycle() {
                             panic!("{label} decision should resolve: {err}");
                         })
                 }
+                crate::decision::GameProgress::Suspended(prompt) => panic!("unexpected suspension: {prompt:?}"),
                 crate::decision::GameProgress::Continue
                 | crate::decision::GameProgress::StackResolved
                 | crate::decision::GameProgress::GameOver(_) => return,
@@ -3108,7 +3109,7 @@ pub(super) fn crystalline_resonance_copies_target_permanent_when_you_cycle() {
             break;
         }
         resolve_stack_entry_with_dm_and_triggers(&mut game, &mut dm, &mut trigger_queue)
-            .expect("cycling stack work should resolve");
+            .expect("cycling stack work should resolve").expect_complete();
     }
 
     game.refresh_continuous_state();
@@ -3188,7 +3189,7 @@ pub(super) fn crystalline_resonance_copies_target_permanent_when_you_cycle() {
             break;
         }
         resolve_stack_entry_with_dm_and_triggers(&mut game, &mut dm, &mut trigger_queue)
-            .expect("second cycling stack work should resolve");
+            .expect("second cycling stack work should resolve").expect_complete();
     }
 
     game.turn.active_player = bob;

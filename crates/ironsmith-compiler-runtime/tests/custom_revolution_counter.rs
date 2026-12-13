@@ -50,7 +50,7 @@ fn enter_and_resolve(game: &mut GameState, definition: &ironsmith::cards::CardDe
     assert_eq!(queue.entries.len(), 1, "entry must trigger even when the keyword predicate is false");
     ironsmith::game_loop::put_triggers_on_stack(game, &mut queue).unwrap();
     assert_eq!(game.stack.len(), 1);
-    ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap().expect_complete();
     source
 }
 
@@ -136,7 +136,7 @@ fn revolution_crystallize_full_cast_has_no_targets_and_resolves_with_shroud() {
     assert!(state.pending_cast.is_none());
     assert_eq!(game.stack.len(), 1);
     assert!(game.stack[0].targets.is_empty(), "resolution-time choice cannot be turned into a target");
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     assert_eq!(game.counter_count(own, CounterType::PlusOnePlusOne), 1);
     assert!(!game.battlefield.iter().any(|id| game.object(*id).unwrap().subtypes.contains(&ironsmith::types::Subtype::Treasure)));
 }
@@ -180,7 +180,7 @@ fn revolution_teach_target_prelude_binds_both_branches_to_one_legal_creature() {
         }
         assert_eq!(game.stack.len(), 1);
         assert_eq!(game.stack[0].targets.len(), 1);
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.counter_count(target, CounterType::PlusOnePlusOne), u32::from(already && !blocked_plus));
         assert_eq!(game.counter_count(target, CounterType::Flying), u32::from(!already), "a failed true-arm counter placement must not run the false arm");
         assert!(game.current_has_static_ability_id(target, ironsmith::static_abilities::StaticAbilityId::Flying));

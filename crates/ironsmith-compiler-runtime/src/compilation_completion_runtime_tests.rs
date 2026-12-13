@@ -417,7 +417,7 @@ fn oaths_give_the_upkeep_player_one_optional_reward_and_keep_other_players_uncha
             let mut dm = Decide { accept, upkeep: bob, target: carol, decisions: 0 };
             ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
             assert_eq!(game.stack.len(), 1);
-            while !game.stack.is_empty() { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap(); }
+            while !game.stack.is_empty() { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete(); }
             assert_eq!(dm.decisions, 1, "{name}: one choice covers the whole reward");
             assert_eq!(game.player(alice).unwrap().life, 10);
             assert_eq!(game.player(bob).unwrap().life, 20);
@@ -1282,7 +1282,7 @@ fn crafted_return_chooses_only_shared_exiled_material_types_before_entry() {
     assert!(state.pending_activation.is_none());
     assert_eq!(game.stack.len(), 1);
     assert_eq!(game.player(alice).unwrap().mana_pool.colorless, 0);
-    resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     let arrived = *game.battlefield.iter().find(|id| game.object(**id).unwrap().name == "Apex Observatory").unwrap();
     assert_eq!(dm.types, vec!["creature"]);
     assert_eq!(game.chosen_card_type(arrived), Some(CardType::Creature));
@@ -2052,7 +2052,7 @@ fn sacrifice_combat_history_union_uses_current_opponent_and_conditional_count() 
         }
         let mut dm = Picks{offered:vec![],players:vec![]};
         game.push_to_stack(ironsmith::game_state::StackEntry::new(source,alice).with_targets(vec![ironsmith::game_state::Target::Player(bob)]));
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
         let count = if matches!(case,"no eligible"|"previous turn") {0} else if case == "own Gideon" {2} else {1};
         assert_eq!(game.player(bob).unwrap().graveyard.iter().filter(|id|game.object(**id).is_some_and(|o|matches!(o.name.as_ref(),"Attacked"|"Blocked"|"Idle"))).count(),count,"{case}");
         assert!(game.object(idle).is_some(),"idle creature never eligible");
@@ -2110,7 +2110,7 @@ fn wrecking_crew_x_entry_and_optional_modal_trigger_cover_every_mode_subset() {
             game.push_to_stack(ironsmith::game_state::StackEntry::new(spell,alice).with_x(x));
             let modes = (0..4usize).filter(|mode| mask & (1 << mode) != 0).collect::<Vec<_>>();
             let mut dm = Answers{modes:modes.clone(),bounds:vec![],bob,token};
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
             let source = *game.battlefield.iter().find(|id|game.object(**id).unwrap().name == "The Ruinous Wrecking Crew").unwrap();
             assert_eq!(game.counter_count(source,ironsmith::object::CounterType::PlusOnePlusOne),x,"X={x}, modes={mask:04b}: entry counters");
             assert_eq!(game.calculated_power(source),Some(2+x as i32));
@@ -2124,7 +2124,7 @@ fn wrecking_crew_x_entry_and_optional_modal_trigger_cover_every_mode_subset() {
             } else {
                 assert_eq!(game.stack.len(),1,"X={x}, modes={mask:04b}");
                 assert_eq!(game.stack[0].chosen_modes,Some(modes));
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
             }
             assert!(dm.bounds.iter().all(|(min,max)|*min==0 && *max<=x as usize && *max>=mask.count_ones() as usize),"X={x}, bounds={:?}",dm.bounds);
             if x > 0 {assert_eq!(dm.bounds.len(),1,"modes are selected as the trigger goes onto the stack");}
@@ -2303,7 +2303,7 @@ fn quoted_recipients_sparkshaper_animation_grants_owned_combat_scry_and_expires(
         ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut dm).unwrap();
         assert_eq!(dm.targets,1,"targets are announced with the trigger");
         assert_eq!(game.stack[0].targets,selected.iter().map(|id|ironsmith::game_state::Target::Object(*id)).collect::<Vec<_>>());
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
         assert_eq!(game.current_card_types(foreign),Some(vec![CardType::Planeswalker]));
         assert_eq!(game.calculated_power(source),Some(0),"grant does not animate its source");
         for id in selected {
@@ -2325,13 +2325,13 @@ fn quoted_recipients_sparkshaper_animation_grants_owned_combat_scry_and_expires(
         let controller = if case == "recipient control" {bob} else {alice};
         let damage = Effect::new(ironsmith::effects::DealDamageEffect::new(3,ChooseSpec::SpecificPlayer(carol)).with_combat(case != "noncombat"));
         game.push_to_stack(ironsmith::game_state::StackEntry::ability(damager,controller,vec![damage]));
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
         ironsmith::game_loop::drain_pending_trigger_events(&mut game,&mut queue);
         let triggers = !matches!(case,"parent damage"|"noncombat"|"end turn");
         assert_eq!(queue.entries.len(),usize::from(triggers),"{case}: only the recipient's combat damage");
         if triggers {assert_eq!(queue.entries[0].controller,controller);}
         ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut dm).unwrap();
-        while !game.stack.is_empty() {ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();}
+        while !game.stack.is_empty() {ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();}
         assert_eq!(dm.viewers,if triggers {vec![controller]} else {vec![]},"{case}: recipient controller scries");
     }
 }
@@ -2415,7 +2415,7 @@ fn attack_damage_ian_announces_one_target_and_checks_modified_at_both_times() {
         if case == "removed counters" { game.remove_counters(source, ironsmith::object::CounterType::PlusOnePlusOne, 1, Some(source), Some(alice)).unwrap(); }
         if case == "power changes" { game.add_counters(source, ironsmith::object::CounterType::PlusOnePlusOne, 2); }
         if case == "target gone" { game.move_object_by_effect(recipient, Zone::Exile).unwrap(); }
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         let amount = if matches!(case, "removed counters" | "decline" | "target gone") { 0 } else if case == "power changes" { 5 } else { 3 };
         assert_eq!(game.player(alice).unwrap().life, 20 - amount * if case == "self player" { 2 } else { 1 }, "{case}: fixed recipient and explicit recipient share the amount");
         assert_eq!(game.player(bob).unwrap().life, 20 - if matches!(case, "normal" | "power changes") { amount } else { 0 }, "{case}");
@@ -2516,7 +2516,7 @@ fn multikicker_damage_batroc_announces_up_to_kick_count_and_deals_current_power_
                 if case == "power changes" { game.add_counters(source, ironsmith::object::CounterType::PlusOnePlusOne, 2); }
                 if case == "source leaves" { game.move_object_by_effect(source, Zone::Graveyard).unwrap(); }
                 if case == "target gone" { game.move_object_by_effect(recipient, Zone::Exile).unwrap(); }
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 let amount = 2 + kicks as i32 + if case == "power changes" { 2 } else { 0 };
                 assert_eq!(game.player(alice).unwrap().life, 20);
                 assert_eq!(game.player(bob).unwrap().life, 20 - if chosen >= 2 { amount } else { 0 }, "kicks={kicks}, chosen={chosen}, {case}");
@@ -2531,7 +2531,7 @@ fn multikicker_damage_batroc_announces_up_to_kick_count_and_deals_current_power_
                     dm.budget = 0;
                     ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
                     assert!(game.stack[0].targets.is_empty(), "a fresh noncast entry cannot reuse kicker payments");
-                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 }
             }
         }
@@ -2619,7 +2619,7 @@ fn dynamic_support_crowd_uses_cast_x_assist_payments_and_snapshot_trample_recipi
                     assert_eq!(game.player(alice).unwrap().mana_pool.total(), 0);
                     assert_eq!(game.player(bob).unwrap().mana_pool.total(), 0);
                     assert_eq!(game.stack[0].targets, dm.selected);
-                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                     for (index, (id, before)) in creatures.iter().enumerate() {
                         let count = before + u32::from(index < chosen);
                         assert_eq!(game.counter_count(*id, ironsmith::object::CounterType::PlusOnePlusOne), count);
@@ -2644,7 +2644,7 @@ fn dynamic_support_legacy_payload_preserves_fixed_target_metadata() {
     assert!(legacy.amount_value.is_none());
     assert_eq!(serde_json::to_value(&legacy).unwrap(), serde_json::json!({"amount":2}));
     let native = ironsmith::effects::SupportEffect::with_value(legacy.value());
-    assert_eq!(ironsmith::effects::EffectExecutor::get_target_count(&native), Some(ironsmith::effect::ChoiceCount::up_to(2)));
+    assert_eq!(ironsmith::effects::TargetingCapability::get_target_count(&native), Some(ironsmith::effect::ChoiceCount::up_to(2)));
     let ironsmith::target::ChooseSpec::Target(inner) = &native.target else { panic!("fixed target declaration"); };
     let ironsmith::target::ChooseSpec::Object(filter) = inner.as_ref() else { panic!("creature filter"); };
     assert!(filter.other);
@@ -2721,7 +2721,7 @@ fn counter_kinds_animation_module_selects_one_existing_kind_on_objects_or_player
         assert_eq!(game.player(alice).unwrap().mana_pool.total(), 1);
         if case == "source leaves" { game.move_object_by_effect(source, Zone::Graveyard).unwrap(); }
         if case == "target gone" { game.move_object_by_effect(object, Zone::Exile).unwrap(); }
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(dm.choices, usize::from(!absent && case != "target gone"), "{case}: choose one kind at resolution, never every kind");
         if is_player {
             for (counter, before) in [(CounterType::Energy, 2), (CounterType::Poison, 3)] {
@@ -2736,7 +2736,7 @@ fn counter_kinds_animation_module_selects_one_existing_kind_on_objects_or_player
         let trigger = matches!(case, "own permanent" | "decline token");
         assert_eq!(queue.entries.len(), usize::from(trigger), "{case}: only your permanent receiving a +1/+1 counter triggers");
         put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
-        while !game.stack.is_empty() { resolve_stack_entry_with(&mut game, &mut dm).unwrap(); }
+        while !game.stack.is_empty() { resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete(); }
         let tokens = game.battlefield.iter().copied().filter(|id| game.object(*id).unwrap().kind == ironsmith::object::ObjectKind::Token).collect::<Vec<_>>();
         assert_eq!(tokens.len(), usize::from(case == "own permanent"));
         if let Some(token) = tokens.first() {
@@ -2818,7 +2818,7 @@ fn counter_kinds_bribe_taker_captures_each_distinct_kind_and_chooses_independent
                     _ => vec![CounterType::Age, CounterType::Charge, CounterType::PlusOnePlusOne],
                 };
                 let mut dm = Answers { mask, kinds: kinds.clone(), seen: 0 };
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 assert_eq!(dm.seen, kinds.len(), "{case}, mask={mask}: quantities, duplicates, zero counts, foreign permanents and player counters do not add iterations");
                 let mut expected = std::collections::BTreeMap::new();
                 for (index, kind) in kinds.iter().enumerate() {
@@ -2958,7 +2958,7 @@ fn entry_counter_kinds_blue_uses_live_source_and_preserves_entry_replacements() 
             ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
             assert_eq!(game.stack[0].targets, vec![ironsmith::game_state::Target::Player(bob)]);
             if case == "source leaves" { game.move_object_by_effect(source, Zone::Graveyard).unwrap(); }
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             assert_eq!(dm.booleans, 1);
             assert_eq!(game.player(bob).unwrap().hand.len(), usize::from(case != "decline"));
             if case != "decline" { assert_eq!(game.object(game.player(bob).unwrap().hand[0]).unwrap().name, "Owen Grady, Raptor Trainer"); }
@@ -3143,13 +3143,13 @@ fn divided_damage_avacyn_reuses_mixed_targets_and_announced_madness_division() {
                     let host = CardBuilder::new(CardId::new(), "Discard source").card_types(vec![CardType::Artifact]).build();
                     let host = game.create_object_from_card(&host, alice, Zone::Battlefield);
                     game.push_to_stack(ironsmith::game_state::StackEntry::ability(host, alice, vec![Effect::discard(1)]));
-                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                     let mut queue = ironsmith::triggers::TriggerQueue::new();
                     ironsmith::game_loop::drain_pending_trigger_events(&mut game, &mut queue);
                     ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
                     assert_eq!(game.stack.len(), 1, "discard must queue the linked madness trigger");
                     assert!(game.stack[0].is_ability);
-                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 } else {
                     let action = LegalAction::CastSpell { spell_id: card, from_zone: Zone::Hand, casting_method: ironsmith::alternative_cast::CastingMethod::Normal };
                     assert!(ironsmith::decision::compute_legal_actions(&game, alice).unwrap().contains(&action));
@@ -3169,7 +3169,7 @@ fn divided_damage_avacyn_reuses_mixed_targets_and_announced_madness_division() {
                 let divisions = dm.divisions;
                 assert_eq!(divisions, usize::from(chosen > 0));
                 if target_leaves { game.move_object_by_effect(creature, Zone::Exile).unwrap(); }
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 assert_eq!(dm.divisions, divisions, "the division is announced on casting and never redone or redistributed");
                 let first_damage = if chosen > 0 { total-chosen+1 } else { 0 };
                 if !target_leaves { assert_eq!(game.damage_on(creature), first_damage, "madness={madness}, X={x}, chosen={chosen}"); }
@@ -3266,7 +3266,7 @@ fn player_identity_ghoul_checks_the_announced_player_and_retains_trigger_control
                     if after == "source leaves" { game.move_object_by_effect(source, Zone::Graveyard).unwrap(); }
                     if after == "control changes" { game.set_current_controller(source, carol).unwrap(); }
                 }
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 for player in [alice, bob, carol] {
                     assert_eq!(game.player(player).unwrap().counter_count(ironsmith::object::CounterType::Rad), if player == target { 2 } else { 0 }, "{death}, {after}");
                     let treasures = game.battlefield.iter().filter(|id| game.object(**id).unwrap().kind == ironsmith::object::ObjectKind::Token && game.current_subtypes(**id).is_some_and(|types| types.contains(&Subtype::Treasure)) && game.current_controller(**id) == Some(player)).count();
@@ -3340,20 +3340,20 @@ fn library_replacement_aladdin_keeps_one_and_draws_without_replacing_itself() {
                 assert!(state.pending_activation.is_none());
                 assert!(game.is_tapped(source));
                 assert_eq!(game.player(alice).unwrap().mana_pool.total(), 10-x);
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 assert_eq!(dm.choices, 0, "the library choice belongs to the future draw");
                 if case == "source leaves" { game.move_object_by_effect(source, Zone::Graveyard).unwrap(); }
                 if case == "control changes" { game.set_current_controller(source, bob).unwrap(); }
                 if case == "expired" { ironsmith::turn::execute_cleanup_step(&mut game); }
                 if case == "opponent draw first" && size > 0 {
                     game.push_to_stack(ironsmith::game_state::StackEntry::ability(source, alice, vec![Effect::new(ironsmith::effects::DrawCardsEffect::new(1, ironsmith::target::PlayerFilter::Specific(bob)))]));
-                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                     assert_eq!(game.player(bob).unwrap().hand.len(), 1);
                     assert_eq!(dm.choices, 0);
                 }
                 let draws = if case == "draw two" { 2 } else { 1 };
                 game.push_to_stack(ironsmith::game_state::StackEntry::ability(source, alice, vec![Effect::draw(draws as u32)]));
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
                 let hand = &game.player(alice).unwrap().hand;
                 assert_eq!(hand.len(), (draws as usize).min(size), "X={x}, size={size}, {case}");
                 if size > 0 {

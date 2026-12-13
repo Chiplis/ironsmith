@@ -64,6 +64,10 @@ pub(crate) fn roll_to_visit_attractions_for_player(
     }))
 }
 
+crate::effect_defaults!(RollToVisitAttractionsEffect => RollToVisitAttractionsEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for RollToVisitAttractionsEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(

@@ -54,7 +54,7 @@ fn death_consumer_looks_back_at_exact_departed_membership(){
         move_to(&mut game,host,Zone::Graveyard);assert!(game.source_collection_objects(source,"scripted host").is_empty());
         let mut queue=ironsmith::triggers::TriggerQueue::new();let mut dm=ironsmith::decision::SelectFirstDecisionMaker;
         ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game,&mut queue,&mut dm).unwrap();ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut dm).unwrap();assert_eq!(game.stack.len(),1,"departing exact host was linked immediately before it died");
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();assert_eq!(game.player(A).unwrap().life,22);
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();assert_eq!(game.player(A).unwrap().life,22);
     }
 }
 #[test]
@@ -63,7 +63,7 @@ fn local_exile_receipt_owns_record_after_member_target_rebinding(){
     for index in 0..2{
         let mut game=GameState::new(vec!["A".into(),"B".into()],20);let source=game.create_object_from_definition(&sources[index],A,Zone::Hand);let stable=game.object(source).unwrap().stable_id;let host=game.create_object_from_definition(&hosts[index],A,Zone::Battlefield);
         let activated=sources[index].abilities.iter().find_map(|ability|match &ability.kind{ironsmith::ability::AbilityKind::Activated(ability)=>Some(ability),_=>None}).unwrap();
-        game.push_to_stack(ironsmith::StackEntry::ability(source,A,activated.effects.clone()));let mut dm=ironsmith::decision::SelectFirstDecisionMaker;ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+        game.push_to_stack(ironsmith::StackEntry::ability(source,A,activated.effects.clone()));let mut dm=ironsmith::decision::SelectFirstDecisionMaker;ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
         let exile=game.find_object_by_stable_id(stable).unwrap();assert_eq!(game.object(exile).unwrap().zone,Zone::Exile);assert_eq!(game.source_collection_objects(exile,"scripted host"),vec![host]);assert!(game.source_collection_objects(host,"scripted host").is_empty(),"member target must never replace exact source receipt");
     }
 }
@@ -73,7 +73,7 @@ fn nested_local_loop_restores_outer_iterated_owner_and_two_sources_stay_independ
     let sources=definitions("Type: Artifact");let hosts=definitions("Type: Creature\nPower/Toughness: 2/2");
     for index in 0..2{
         let mut game=GameState::new(vec!["A".into(),"B".into()],20);let first=game.create_object_from_definition(&sources[index],A,Zone::Exile);let second=game.create_object_from_definition(&sources[index],A,Zone::Exile);let host=game.create_object_from_definition(&hosts[index],A,Zone::Battlefield);let spell=game.create_object_from_definition(&actions[index],A,Zone::Stack);
-        game.push_to_stack(ironsmith::StackEntry::new(spell,A));let mut dm=ironsmith::decision::SelectFirstDecisionMaker;ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+        game.push_to_stack(ironsmith::StackEntry::new(spell,A));let mut dm=ironsmith::decision::SelectFirstDecisionMaker;ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
         assert_eq!(game.source_collection_objects(first,"outer host"),vec![host]);assert_eq!(game.source_collection_objects(second,"outer host"),vec![host]);assert_eq!(game.source_collection_objects(host,"inner host"),vec![host]);assert!(game.source_collection_objects(host,"outer host").is_empty());
         let hand=move_to(&mut game,first,Zone::Hand);let reexiled=move_to(&mut game,hand,Zone::Exile);assert!(game.source_collection_objects(first,"outer host").is_empty());assert!(game.source_collection_objects(reexiled,"outer host").is_empty());assert_eq!(game.source_collection_objects(second,"outer host"),vec![host]);
     }

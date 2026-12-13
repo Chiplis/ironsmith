@@ -175,3 +175,7 @@ path = "tests/cr_audit_pending/main.rs"
 [[test]]
 name = "deferred_mana_priority"
 path = "tests/deferred_mana_priority.rs"
+
+[[test]]
+name = "engine_contracts"
+path = "tests/engine_contracts.rs"

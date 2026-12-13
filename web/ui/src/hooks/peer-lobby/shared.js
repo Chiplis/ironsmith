@@ -21,7 +21,7 @@ export { actionRefObjectId, actionRefWithObjectId, hiddenObjectIdForHiddenRefFro
 import { PUBLIC_FORMATS, isLegalityFormat, isRelayId, relayBaseUrl } from '../../lib/relay/formats.js';
 import { readRelayOnlyPreference } from '../../lib/relay/session.js';
 import { WITNESS_FORFEIT_REASON } from '../../lib/tournament/witness-protocol.js';
-import { validateFormatDeck } from '../../lib/relay/format-legality.js';
+import { assertFormatMatch, validateFormatDeck } from '../../lib/relay/format-legality.js';
 import { useCallback, useEffect, useRef, useState } from "../../lib/verified-session/hook-runtime.js";
 import { createPeer } from "../../lib/verified-session/peer-factory.js";
 export { createPeer };
@@ -1183,6 +1183,7 @@ export function isPregameNonShuffleCommand(command, uiState = null) {
     command?.type === "priority_action"
     && (
       kind === "keep_opening_hand"
+      || kind === "choose_pregame_teammate"
       || kind === "continue_pregame"
       || kind === "begin_game"
       || (openingHandDecision && kind !== "take_mulligan")
@@ -1204,8 +1205,12 @@ export function isPregameNonShuffleCommand(command, uiState = null) {
 export function filterCryptoRequirementsForCommand(command, uiState, requirements = []) {
   const list = Array.isArray(requirements) ? requirements : [];
   if (!isPregameNonShuffleCommand(command, uiState)) return list;
+  // A final keep can finish the declaration round and shuffle another
+  // player's hand into their library. Journaled shuffles carry their input
+  // commitments, including an empty list in a game without hidden manifests.
   return list.filter((requirement) =>
     String(requirement?.type || requirement?.requirement_type || "") !== "verifiable_shuffle"
+    || Array.isArray(requirement.input_commitments ?? requirement.inputCommitments)
   );
 }
 
@@ -2198,6 +2203,23 @@ export function lobbyDeckLegality(format, deck, commanders = [], sideboard = [],
     sanitizeCardList(sideboard), undefined, { allowUnreleased: allowUnreleased === true });
 }
 
+// An opaque manifest can establish a deck's size. Check the card names with
+// the engine while the submitting seat still has the complete list.
+export async function privateLobbyDeckError(game, format, mode, submission) {
+  if (!submission.ready || !isVerifiedMultiplayerSecurityMode(mode)) return "";
+  const engineFormat = PUBLIC_FORMATS[format]?.engineFormat || format;
+  try {
+    const result = await game.validateMatchConfig({
+      playerNames: ["Deck owner"], startingLife: PUBLIC_FORMATS[format]?.startingLife || 20, seed: 1,
+      format: engineFormat, decks: [submission.deck], sideboards: [submission.sideboard],
+      commanders: [submission.commanders], stickerSheets: [submission.stickers || []],
+    });
+    return result?.valid === false ? summarizeMatchValidationIssues(result.issues).status : "";
+  } catch (error) {
+    return toErrorMessage(error);
+  }
+}
+
 // What every seat sees about a deck that breaks the lobby format.
 export function formatErrorsForLobby(legality) {
   return legality && !legality.ready ? legality.errors.slice(0, 8) : [];
@@ -2221,7 +2243,7 @@ export function withDeckState(player, format, deck, commanders = [], sideboard =
     deckCount: status.deckCount,
     sideboardCount: normalizedSideboard.length,
     commanderCount: status.commanderCount,
-    ready: status.ready && (!legality || legality.ready),
+    ready: status.ready && !legalityOptions.privateDeckError && (!legality || legality.ready),
     formatErrors: formatErrorsForLobby(legality),
   };
 }
@@ -3152,6 +3174,28 @@ export function validationCommandersForMatchPayload(payload) {
   return payload?.commanders;
 }
 
+// Closed Verified matches publish the exact deck sizes and the commanders.
+// The owner checks the list before signing, and disclosure checks the opened cards.
+export function assertRelayMatchFormat(payload) {
+  const commanders = validationCommandersForMatchPayload(payload);
+  const committed = !payload.openDecklists && isVerifiedMultiplayerSecurityMode(matchPayloadSecurityMode(payload));
+  const manifests = committed ? payload.players.map((player, index) => {
+    const manifest = player.deckAuditManifest;
+    const commanderCount = (commanders?.[index] ?? []).length;
+    if (!manifest || manifest.owner !== index || manifest.matchId !== (payload.auditMatchId || payload.lobbyId)
+      || !Number.isSafeInteger(manifest.deckCount) || manifest.deckCount < 0
+      || !Number.isSafeInteger(manifest.sideboardCount) || manifest.sideboardCount < 0
+      || manifest.deckCount !== player.deckCount || manifest.sideboardCount !== (player.sideboardCount ?? 0)
+      || manifest.commanderCount !== commanderCount
+      || manifest.slotCommitments?.length !== manifest.deckCount + manifest.sideboardCount) {
+      throw new Error(`Player ${index + 1} has inconsistent committed deck counts`);
+    }
+    return manifest;
+  }) : undefined;
+  assertFormatMatch({ ...payload, decks: validationDecksForMatchPayload(payload),
+    sideboards: validationSideboardsForMatchPayload(payload), commanders }, undefined, manifests);
+}
+
 export function validationPlanarDecksForMatchPayload(payload) {
   if (normalizeMatchFormat(payload?.format) !== MATCH_FORMAT_PLANECHASE) {
     return undefined;
@@ -3162,6 +3206,21 @@ export function validationPlanarDecksForMatchPayload(payload) {
     );
   }
   return payload?.planarDecks;
+}
+
+function hasPrivateGuestDeck(session, player) {
+  return isVerifiedMultiplayerSecurityMode(sessionSecurityMode(session))
+    && player.peerId !== session.localPeerId
+    && hasCommittedDeck(player);
+}
+
+export function deckStateForLobbyBroadcast(session, player) {
+  // Only the guest can recheck its committed list. Its latest submission
+  // already supplies the readiness, count, and any format errors to broadcast.
+  if (hasPrivateGuestDeck(session, player)) return player;
+  return withDeckState(player, session.format, player.deck, player.commanders, player.sideboard, {
+    allowUnreleased: session.allowUnreleased, communityFormat: session.communityFormat,
+  });
 }
 
 export function canHostedMatchStart(session) {
@@ -3179,8 +3238,17 @@ export function canHostedMatchStart(session) {
     const rules = PUBLIC_FORMATS[session.format];
     if (!rules || playerCount > rules.maxPlayers || session.startingLife !== rules.startingLife) return false;
   }
-  if ((isLegalityFormat(session.format) || session.communityFormat) && !session.players.every(p =>
-    lobbyDeckLegality(session.format, p.deck, p.commanders, p.sideboard, { allowUnreleased: session.allowUnreleased, communityFormat: session.communityFormat }).ready)) return false;
+  if (isLegalityFormat(session.format) || session.communityFormat) {
+    const allDecksLegal = session.players.every(player => {
+      if (hasPrivateGuestDeck(session, player)) {
+        return !player.formatErrors?.length;
+      }
+      return lobbyDeckLegality(session.format, player.deck, player.commanders, player.sideboard, {
+        allowUnreleased: session.allowUnreleased, communityFormat: session.communityFormat,
+      }).ready;
+    });
+    if (!allDecksLegal) return false;
+  }
   if (
     normalizeMatchFormat(session.format) === MATCH_FORMAT_PLANECHASE
     && !isTrustedMultiplayerSecurityMode(sessionSecurityMode(session))
@@ -3193,7 +3261,7 @@ export function canHostedMatchStart(session) {
   );
 }
 
-export function playerCryptoSeatBindingReady(player) {
+export function playerCryptoSeatBindingReady(player, localPeerId) {
   if (!player) return false;
   const index = normalizePlayerIndex(player.index);
   if (index == null) return false;
@@ -3204,18 +3272,29 @@ export function playerCryptoSeatBindingReady(player) {
   const sideboard = sanitizeCardList(player.sideboard);
   const commanders = sanitizeCardList(player.commanders);
   const deckSlotOpenings = sanitizeDeckSlotOpenings(player.deckSlotOpenings);
-  return (
-    manifest?.owner === index
-    && String(manifest.matchId || "")
-    && deck.length === Number(manifest.deckCount || 0)
-    && sideboard.length === Number(manifest.sideboardCount || 0)
-    && commanders.length === Number(manifest.commanderCount || 0)
-    && deckSlotOpenings.length === deck.length + sideboard.length
-    && zifflePlayer === index
-    && signer === index
-    && Boolean(player.auditPublicKey)
-    && Boolean(player.auditEncryptionPublicKey)
-  );
+  if (!manifest || manifest.owner !== index || !manifest.matchId
+    || !manifest.commitmentRoot || !manifest.decklistCommitment
+    || manifest.deckCount !== Number(player.deckCount)
+    || manifest.sideboardCount !== Number(player.sideboardCount || 0)
+    || manifest.commanderCount !== commanders.length
+    || zifflePlayer !== index || signer !== index
+    || !player.auditPublicKey || !player.auditEncryptionPublicKey) return false;
+
+  const slotCount = manifest.deckCount + manifest.sideboardCount;
+  const slots = new Set();
+  for (const { slot, commitment } of manifest.slotCommitments) {
+    if (!commitment || !Number.isSafeInteger(slot) || slot < 0 || slot >= slotCount || slots.has(slot)) {
+      return false;
+    }
+    slots.add(slot);
+  }
+  if (slots.size !== slotCount) return false;
+  // Only the owner has the card names and private openings for a closed deck.
+  // Other seats bind the same public commitments into the signed match genesis.
+  if (localPeerId && player.peerId !== localPeerId
+    && !deck.length && !sideboard.length && !deckSlotOpenings.length) return true;
+  return deck.length === manifest.deckCount && sideboard.length === manifest.sideboardCount
+    && deckSlotOpenings.length === slotCount;
 }
 
 export function playerMatchesPresentedAuditIdentity(player, auditPublicKey, auditEncryptionPublicKey) {
@@ -3237,7 +3316,7 @@ export async function waitForCryptoSeatBindingsFromSession(sessionRef, timeoutMs
   const started = Date.now();
   while (Date.now() - started < timeoutMs) {
     const players = reindexPlayers(sessionRef.current?.players || []);
-    if (players.length > 0 && players.every(playerCryptoSeatBindingReady)) {
+    if (players.length > 0 && players.every(player => playerCryptoSeatBindingReady(player, sessionRef.current.localPeerId))) {
       return players;
     }
     await sleep(100);

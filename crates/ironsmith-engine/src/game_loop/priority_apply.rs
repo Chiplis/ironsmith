@@ -142,19 +142,21 @@ pub fn apply_priority_response_with_dm(
     response: &PriorityResponse,
     decision_maker: &mut impl DecisionMaker,
 ) -> Result<GameProgress, GameLoopError> {
-    use super::loop_shortcut::{CallSpec, RecordingDm, begin, finish};
-    let scope = begin(game, state.has_pending_action(), CallSpec::Response(response));
-    let mut recorder = RecordingDm::new(decision_maker, &scope);
-    let result = if matches!(
-        response,
-        PriorityResponse::PriorityAction(LegalAction::ShortcutLoop)
-    ) {
-        super::loop_shortcut::execute(game, trigger_queue, state, &mut recorder)
-    } else {
-        apply_priority_response_unrecorded(game, trigger_queue, state, response, &mut recorder)
-    };
-    let awaiting = recorder.awaiting_choice();
-    finish(game, trigger_queue, Some(state), scope, result, awaiting)
+    DecisionCapture::new(decision_maker).step(|decision_maker| {
+        use super::loop_shortcut::{CallSpec, RecordingDm, begin, finish};
+        let scope = begin(game, state.has_pending_action(), CallSpec::Response(response));
+        let mut recorder = RecordingDm::new(decision_maker, &scope);
+        let result = if matches!(
+            response,
+            PriorityResponse::PriorityAction(LegalAction::ShortcutLoop)
+        ) {
+            super::loop_shortcut::execute(game, trigger_queue, state, &mut recorder)
+        } else {
+            apply_priority_response_unrecorded(game, trigger_queue, state, response, &mut recorder)
+        };
+        let awaiting = recorder.awaiting_choice();
+        finish(game, trigger_queue, Some(state), scope, result, awaiting)
+    })
 }
 
 fn apply_priority_response_unrecorded(
@@ -172,7 +174,8 @@ fn apply_priority_response_unrecorded(
     let restore_on_pending = matches!(
         response,
         PriorityResponse::PriorityAction(
-            LegalAction::PlayLand { .. }
+            LegalAction::PassPriority
+                | LegalAction::PlayLand { .. }
                 | LegalAction::PlayLandBackFace { .. }
                 | LegalAction::ActivateManaAbility { .. }
                 | LegalAction::ActivateAbility { .. }
@@ -932,6 +935,7 @@ pub(super) fn apply_admitted_priority_action(
         ),
         LegalAction::KeepOpeningHand
         | LegalAction::TakeMulligan
+        | LegalAction::ChoosePregameTeammate { .. }
         | LegalAction::ContinuePregame
         | LegalAction::BeginGame
         | LegalAction::UsePregameAction { .. } => Err(GameLoopError::InvalidState(

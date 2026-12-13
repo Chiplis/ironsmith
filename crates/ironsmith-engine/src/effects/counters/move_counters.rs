@@ -8,6 +8,20 @@ use crate::game_state::GameState;
 use crate::target::ChooseSpec;
 pub use ironsmith_core::MoveCountersEffect;
 
+crate::effect_defaults!(MoveCountersEffect => MoveCountersEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for MoveCountersEffect {
+    fn get_target_spec(&self) -> Option<&crate::target::ChooseSpec> {
+        Some(&self.from)
+    }
+
+    fn target_description(&self) -> &'static str {
+        "creature to move counters from"
+    }
+}
+
 impl EffectExecutor for MoveCountersEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
@@ -222,14 +236,6 @@ impl EffectExecutor for MoveCountersEffect {
                 Ok(outputs)
             },
         )
-    }
-
-    fn get_target_spec(&self) -> Option<&crate::target::ChooseSpec> {
-        Some(&self.from)
-    }
-
-    fn target_description(&self) -> &'static str {
-        "creature to move counters from"
     }
 }
 
@@ -662,6 +668,10 @@ mod move_component_application_tests {
         assert!(game.effect_store.replacement_effects.get_effect(shield).is_none());
     }
     #[derive(Debug, Clone)] struct Fail;
+    crate::effect_defaults!(Fail => Native;
+        EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+    );
+
     impl crate::effects::EffectExecutor for Fail {
         fn execute(&self, _game: &mut GameState, _ctx: &mut ExecutionContext) -> Result<EffectOutcome, ExecutionError> {
             Err(ExecutionError::InternalError("injected move removal failure".into()))
@@ -700,6 +710,10 @@ mod move_component_application_tests {
     }
     #[derive(Debug, Clone)]
     struct PauseThenFail;
+    crate::effect_defaults!(PauseThenFail => Native;
+        EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+    );
+
     impl crate::effects::EffectExecutor for PauseThenFail {
         fn execute(&self, game: &mut GameState, ctx: &mut ExecutionContext) -> Result<EffectOutcome, ExecutionError> {
             crate::decisions::ask_may_choice(game, &mut ctx.decision_maker, ctx.controller, ctx.source,

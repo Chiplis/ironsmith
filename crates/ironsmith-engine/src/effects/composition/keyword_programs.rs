@@ -26,6 +26,10 @@ struct KeywordActionProgram {
     action: KeywordActionKind,
     amount: u32,
 }
+crate::effect_defaults!(KeywordActionProgram => KeywordActionProgram;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for KeywordActionProgram {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(

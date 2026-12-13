@@ -438,7 +438,7 @@ fn p7_piles_raging_river_labels_defender_piles_and_restricts_blockers_per_attack
 }
 
 #[test]
-fn p7_piles_parallel_thoughts_draw_replacement_takes_a_random_card_of_the_exiled_pile() {
+fn p7_piles_parallel_thoughts_draw_replacement_takes_the_top_of_its_controllers_pile() {
     let definition = compile_to_runtime_definition("Parallel Thoughts",
         "Mana cost: {3}{U}{U}\nType: Enchantment\nWhen this enchantment enters, search your library for seven cards, exile them in a face-down pile, and shuffle that pile. Then shuffle your library.\nIf you would draw a card, you may instead put the top card of the pile you exiled into your hand.", false)
         .expect("Parallel Thoughts should compile");
@@ -446,8 +446,8 @@ fn p7_piles_parallel_thoughts_draw_replacement_takes_a_random_card_of_the_exiled
     assert!(debug.contains("face_down: true"), "the seven cards are exiled face down: {debug}");
     assert!(debug.contains("ConditionalDrawReplacement") && debug.contains("optional: true"),
         "an optional draw replacement: {debug}");
-    assert!(debug.contains("__source_exiled__") && debug.contains("random: true"),
-        "the shuffled face-down pile's top card is a random card exiled with this: {debug}");
+    assert!(debug.contains("__your_exiled_pile_top__") && debug.contains("shuffle_face_down_pile: true"),
+        "the replacement takes the top of the shuffled pile its controller exiled: {debug}");
 }
 
 #[test]

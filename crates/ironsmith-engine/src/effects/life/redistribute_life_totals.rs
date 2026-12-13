@@ -30,6 +30,10 @@ fn redistribution_feasible(game: &GameState, players: &[PlayerId], pool: &[i32])
     })
 }
 
+crate::effect_defaults!(RedistributeLifeTotalsEffect => RedistributeLifeTotalsEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for RedistributeLifeTotalsEffect {
     fn execute(
         &self,

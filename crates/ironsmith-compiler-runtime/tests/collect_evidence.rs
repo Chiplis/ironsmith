@@ -279,7 +279,7 @@ fn zero_collection_is_performed_for_if_you_do_and_triggers_real_observers() {
         let mut queue = TriggerQueue::new();
         put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
         assert_eq!(game.stack.len(), 1);
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert!(game.battlefield.iter().any(|id| {
             game.object(*id)
                 .is_some_and(|o| o.subtypes.contains(&ironsmith::Subtype::Thopter))
@@ -472,7 +472,7 @@ fn incinerator_chooses_x_for_collection_and_reflexive_damage_keeps_it_despite_ov
             ..Default::default()
         };
         put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
         assert_eq!(
             game.stack.len(),
@@ -480,7 +480,7 @@ fn incinerator_chooses_x_for_collection_and_reflexive_damage_keeps_it_despite_ov
             "collecting evidence creates its own reflexive trigger"
         );
         assert_eq!(game.stack.last().unwrap().x_value, Some(3));
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(
             game.damage_on(enemy),
             3,
@@ -507,7 +507,7 @@ fn public_optional_zero_collection_preserves_if_you_do_after_decline_or_success(
                 accept,
                 ..Default::default()
             };
-            resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             assert_eq!(
                 game.player(A).unwrap().hand.len(),
                 before + usize::from(accept)

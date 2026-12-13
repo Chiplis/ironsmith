@@ -6,11 +6,17 @@ use crate::filter::ObjectFilterExt as _;
 use crate::game_state::GameState;
 pub use ironsmith_core::TagTriggeringBlockersEffect;
 
-impl EffectExecutor for TagTriggeringBlockersEffect {
+crate::effect_defaults!(TagTriggeringBlockersEffect => TagTriggeringBlockersEffect;
+    EffectStructure, TargetingCapability, CostCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::PreparedActionCapability for TagTriggeringBlockersEffect {
     fn as_resolution_prelude(&self) -> Option<&dyn crate::effects::ResolutionPreludeBinding> {
         Some(self)
     }
+}
 
+impl EffectExecutor for TagTriggeringBlockersEffect {
     fn execute(
         &self,
         game: &mut GameState,

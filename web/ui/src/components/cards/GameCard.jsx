@@ -2,12 +2,14 @@ import { handManaCostPresentation } from "@/lib/hand-mana-cost";
 import { customCardAssets, customCardImageUrl } from "@/lib/custom-card-assets";
 import { withOfficialOracleText } from "@/lib/hand-oracle-text";
 import useBattlefieldAppearance from '@/hooks/useBattlefieldAppearance';
-import { arenaPermanentKind } from '@/lib/mobile-arena';
+import { cardArtCropUrl } from '@/lib/card-image-variants';
+import { arenaFrameColor, arenaPermanentKind } from '@/lib/mobile-arena';
 import './battlefield-appearance.css';
 import { cardArtColors } from "@/lib/card-art-colors";
 import LoadingCardArt from "./LoadingCardArt";
 import MobileArenaCardFace from "./MobileArenaCardFace";
 import LandManaStrip from "./LandManaStrip";
+import { permanentManaColors } from "@/lib/land-mana-colors";
 import BattlefieldGroupBadge from "./BattlefieldGroupBadge";
 import useUiText from "@/i18n/useUiText";
 import { translateUiText as ui } from "@/i18n/catalog";
@@ -838,6 +840,10 @@ export default function GameCard({
   const groupSize = Number.isFinite(count) && count > 1 ? count : 1;
   const summoningSick = variant === "battlefield" && card?.summoning_sick === true;
   const combatSnapshot = state?.combat;
+  const attacking = variant === "battlefield" && (glowKind === "attack-selected"
+    || combatSnapshot?.attackers?.some(({ creature }) =>
+      String(creature) === String(card.id)
+      || card.member_ids?.some(id => String(id) === String(creature))));
   const keywordAura = useMemo(
     () => (variant === "battlefield" ? keywordAuraSpec(card, combatSnapshot) : null),
     [variant, card, combatSnapshot],
@@ -1072,6 +1078,7 @@ export default function GameCard({
     for (const layer of layers) {
       layer.style.removeProperty("transform");
       layer.style.removeProperty("opacity");
+      layer.removeAttribute("data-arriving");
       layer.style.removeProperty("visibility");
     }
     const enteringLayers = node.querySelectorAll(".battlefield-group-stack-layer-entering");
@@ -1093,7 +1100,7 @@ export default function GameCard({
   useLayoutEffect(() => {
     const node = rootRef.current;
     if (!node || !isNew) return undefined;
-    if (variant === "hand" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
 
     cancelMotion(entryMotionRef.current);
     node.style.removeProperty("transform");
@@ -1267,6 +1274,7 @@ export default function GameCard({
     stackMotionRef.current = null;
     clearStackAnimation();
 
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
     const badge = node.querySelector(".battlefield-group-badge");
     const layers = Array.from(node.querySelectorAll(".battlefield-group-stack-layer"));
     const width = node.getBoundingClientRect().width || 124;
@@ -1312,6 +1320,11 @@ export default function GameCard({
       for (let depth = previousVisibleDepth + 1; depth <= currentVisibleDepth; depth += 1) {
         const layer = layers[depth - 1];
         if (!layer) continue;
+        // Animate in place so the backing card inherits the pile's tap angle.
+        if (useArenaBattlefield) {
+          layer.setAttribute("data-arriving", "");
+          continue;
+        }
         const targetX = depth * clamp(width * 0.03, 3, 5);
         const targetY = depth * clamp(height * -0.032, -3, -2);
         const startX = targetX - clamp(width * 0.96, 184, 244);
@@ -1362,7 +1375,7 @@ export default function GameCard({
       stackMotionRef.current = null;
       clearStackAnimation();
     };
-  }, [groupSize, variant]);
+  }, [groupSize, variant, useArenaBattlefield]);
 
   useEffect(() => () => {
     cancelMotion(entryMotionRef.current);
@@ -1407,6 +1420,47 @@ export default function GameCard({
   const memberStableIds = Array.isArray(card?.member_stable_ids) && card.member_stable_ids.length > 0
     ? card.member_stable_ids
     : [stableId].filter(Boolean);
+
+  const chosenValues = variant === "battlefield" && card?.chosen_values?.length > 0 && (
+    <div className="battlefield-chosen-values" aria-label={ui("Chosen values")}>
+      {card.chosen_values.map(value => <span key={value} title={value}>{value}</span>)}
+    </div>
+  );
+  const portraitMana = usePortraitBattlefield ? permanentManaColors(card, manaChoices) : [];
+  const portraitStats = usePortraitBattlefield && battlefieldPowerToughness(card);
+  const battlefieldIndicators = variant === "battlefield" && (
+    <>
+      {powerToughnessCounterBadges.length > 0 && (
+        <div
+          className="battlefield-counter-rail battlefield-counter-rail--power-toughness"
+          aria-label={ui("Power and toughness counters")}
+        >
+          {powerToughnessCounterBadges.map((badge, index) => (
+            <BattlefieldCounterBadge
+              key={`${badge.fullLabel}-${index}`}
+              badge={badge}
+            />
+          ))}
+        </div>
+      )}
+      {standardCounterBadges.length > 0 && (
+        <div className="battlefield-counter-rail">
+          {standardCounterBadges.map((badge, index) => (
+            <BattlefieldCounterBadge
+              key={`${badge.fullLabel}-${index}`}
+              badge={badge}
+            />
+          ))}
+        </div>
+      )}
+      {arenaPermanentKind(card) === "creature" && Number(card.damage) > 0 && (
+        <span className="battlefield-pt-badge battlefield-damage-badge"
+          title={`${card.damage} damage marked`} aria-label={`${card.damage} damage marked`}>
+          {card.damage}
+        </span>
+      )}
+    </>
+  );
 
   return (
     <div
@@ -1578,7 +1632,8 @@ export default function GameCard({
         </span>
       )}
       {variant === "battlefield" && battlefieldStackDepth > 0 && (
-        <div className="battlefield-group-stack" aria-hidden="true">
+        <div className="battlefield-group-stack" aria-hidden="true"
+          style={useArenaBattlefield ? { "--arena-frame": arenaFrameColor(card) } : undefined}>
           {Array.from({ length: battlefieldStackDepth }, (_, index) => (
             <div
               key={`stack-layer-${index + 1}`}
@@ -1591,7 +1646,7 @@ export default function GameCard({
               {artUrl && (
                 <img
                   className="battlefield-group-stack-art"
-                  src={artUrl}
+                  src={useArenaBattlefield ? cardArtCropUrl(artUrl) : artUrl}
                   alt=""
                   loading="lazy"
                   referrerPolicy="no-referrer"
@@ -1601,6 +1656,10 @@ export default function GameCard({
             </div>
           ))}
         </div>
+      )}
+      {attacking && <span className="combat-crest" aria-hidden="true" />}
+      {variant === "hand" && showActionBorder && isPlayable && paymentProven && !pseudoHandZoneStyle && (
+        <span className="hand-rim-light" aria-hidden="true" />
       )}
       {keywordAura && (
         <KeywordAura flags={keywordAura.flags} seed={keywordAura.seed} protection={keywordAura.protection} />
@@ -1621,17 +1680,14 @@ export default function GameCard({
           </span>
         )}
         {(usePortraitBattlefield || useHandFrame) && (
-          <MiniatureCardFrame card={frameCard} imageUrl={frameArtUrl} deferUpgrade={isHovered || isCastTargetHovered || isDragging}
+          <MiniatureCardFrame card={frameCard} imageUrl={frameArtUrl} pending={!frameArtUrl && !artResolved}
+            deferUpgrade={isHovered || isCastTargetHovered || isDragging}
             keywordHelpers={variant === "hand" && isHovered && !isDragging} />
         )}
         {(showActionBorder || isLegalTarget) && !useTokenBattlefield && (
           <span className="card-action-border" aria-hidden="true" />
         )}
-        {variant === "battlefield" && card?.chosen_values?.length > 0 && (
-          <div className="battlefield-chosen-values" aria-label={ui("Chosen values")}>
-            {card.chosen_values.map(value => <span key={value} title={value}>{value}</span>)}
-          </div>
-        )}
+        {!useArenaBattlefield && chosenValues}
         {chosenObjectId != null && (
           <SelectionCheckBadge objectId={chosenObjectId} />
         )}
@@ -1682,7 +1738,10 @@ export default function GameCard({
         {useArenaBattlefield ? (
           <MobileArenaCardFace card={resolvedBattlefieldCard} name={displayName} artUrl={artUrl}
             pending={!artResolved} primary={numericPrimaryBattlefieldInfo}
-            manaChoices={manaChoices} manaStripOpen={manaStripOpen} onManaChoice={onManaChoice} />
+            manaChoices={manaChoices} manaStripOpen={manaStripOpen} onManaChoice={onManaChoice}>
+            {chosenValues}
+            {battlefieldIndicators}
+          </MobileArenaCardFace>
         ) : useTokenBattlefield ? (
           <div className="battlefield-token-shell">
             <svg
@@ -1852,11 +1911,6 @@ export default function GameCard({
           </div>
         ) : null}
 
-        {/* Without an art tile's strip, the open mana strip sits along the card's bottom edge. */}
-        {variant === "battlefield" && !useArenaBattlefield && manaStripOpen && manaChoices?.length > 0 && (
-          <LandManaStrip choices={manaChoices} open overlay cardName={displayName} onChoose={onManaChoice} />
-        )}
-
         {variant === "battlefield" && centerOverlay && (
           <div className="pointer-events-none absolute inset-0 z-[4] flex items-center justify-center">
             <div className="pointer-events-auto">
@@ -1865,9 +1919,11 @@ export default function GameCard({
           </div>
         )}
 
-        {variant === "battlefield" && !useTokenBattlefield && battlefieldPowerToughness(card) && (
+        {(portraitMana.length > 0 || portraitStats) && (
           <div className="battlefield-footer">
-            <span
+            {portraitMana.length > 0 && <LandManaStrip colors={portraitMana} choices={manaChoices}
+              open={manaStripOpen} cardName={displayName} onChoose={onManaChoice} />}
+            {portraitStats && <span
               className={cn(
                 "battlefield-pt-badge",
                 ptModifiedByEffect && "battlefield-pt-badge--modified",
@@ -1877,8 +1933,8 @@ export default function GameCard({
                 ? ui("Summoning sickness")
                 : ptModifiedByEffect ? ui("Power/Toughness modified by an effect") : undefined}
             >
-              {battlefieldPowerToughness(card)}
-            </span>
+              {portraitStats}
+            </span>}
           </div>
         )}
 
@@ -1889,35 +1945,7 @@ export default function GameCard({
         )}
 
       </div>
-      {variant === "battlefield" && arenaPermanentKind(card) === "creature" && Number(card.damage) > 0 && (
-        <span className="battlefield-pt-badge battlefield-damage-badge"
-          title={`${card.damage} damage marked`} aria-label={`${card.damage} damage marked`}>
-          {card.damage}
-        </span>
-      )}
-      {variant === "battlefield" && (!useTokenBattlefield || useArenaBattlefield) && powerToughnessCounterBadges.length > 0 && (
-        <div
-          className="battlefield-counter-rail battlefield-counter-rail--power-toughness"
-          aria-label={ui("Power and toughness counters")}
-        >
-          {powerToughnessCounterBadges.map((badge, index) => (
-            <BattlefieldCounterBadge
-              key={`${badge.fullLabel}-${index}`}
-              badge={badge}
-            />
-          ))}
-        </div>
-      )}
-      {variant === "battlefield" && (!useTokenBattlefield || useArenaBattlefield) && standardCounterBadges.length > 0 && (
-        <div className="battlefield-counter-rail">
-          {standardCounterBadges.map((badge, index) => (
-            <BattlefieldCounterBadge
-              key={`${badge.fullLabel}-${index}`}
-              badge={badge}
-            />
-          ))}
-        </div>
-      )}
+      {!useArenaBattlefield && battlefieldIndicators}
     </div>
   );
 }

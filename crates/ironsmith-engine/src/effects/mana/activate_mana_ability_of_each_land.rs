@@ -43,11 +43,17 @@ fn activatable_mana_abilities(game: &GameState, player: PlayerId, land: ObjectId
         .collect()
 }
 
-impl EffectExecutor for ActivateManaAbilityOfEachLandEffect {
+crate::effect_defaults!(ActivateManaAbilityOfEachLandEffect => ActivateManaAbilityOfEachLandEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for ActivateManaAbilityOfEachLandEffect {
     fn directly_mentions_player_filter(&self, needle: &crate::target::PlayerFilter) -> bool {
         self.player.mentions_player_filter(needle)
     }
+}
 
+impl EffectExecutor for ActivateManaAbilityOfEachLandEffect {
     fn execute(
         &self,
         game: &mut GameState,

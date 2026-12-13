@@ -99,10 +99,34 @@ impl TriggerMatcher for ConditionQualifiedTrigger {
     }
 
     fn display(&self) -> String {
+        match self.display_parts() {
+            Ok(reading) => reading.text(),
+            Err((_, sentence)) => sentence,
+        }
+    }
+
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        match self.display_parts() {
+            Ok(reading) => Some(reading.lead),
+            Err((lead, _)) => lead,
+        }
+    }
+
+    fn clause_reading(&self) -> Option<crate::triggers::TriggerClauseReading> {
+        self.display_parts().ok()
+    }
+}
+
+impl ConditionQualifiedTrigger {
+    /// [`TriggerMatcher::display`], in typed parts (`Ok`) when the
+    /// qualification is an adverbial tail of an event that has a reading.
+    fn display_parts(&self) -> Result<crate::triggers::TriggerClauseReading, (Option<crate::triggers::TriggerLead>, String)> {
+        use crate::triggers::TriggerLead;
+        let inner_lead = || self.trigger.display_lead();
         // A level-range gate (CR 711.2a) is presentation structure: the
         // ability is printed under its LEVEL header, not with a qualifier.
         if self.surface.starts_with(LEVEL_RANGE_SURFACE_PREFIX) {
-            return self.trigger.display();
+            return self.trigger.clause_reading().ok_or_else(|| (inner_lead(), self.trigger.display()));
         }
         let condition = if self.surface.trim().is_empty() {
             crate::runtime_display::describe_condition(&self.condition)
@@ -126,13 +150,13 @@ impl TriggerMatcher for ConditionQualifiedTrigger {
                 _ => None,
             };
             if let Some(agent) = agent {
-                return format!("Whenever a spell or ability {agent} counters a spell");
+                return Err((Some(TriggerLead::Whenever), format!("Whenever a spell or ability {agent} counters a spell")));
             }
         }
         // "At the beginning of your first upkeep": the qualification is part
         // of the step's own name, so the surface is the whole event clause.
         if let Some(rest) = condition.strip_prefix("at the beginning of ") {
-            return format!("At the beginning of {rest}");
+            return Err((Some(TriggerLead::At), format!("At the beginning of {rest}")));
         }
         // Mana-production qualifications can retain the complete authored
         // event clause, rather than joining two descriptions with "while".
@@ -140,7 +164,7 @@ impl TriggerMatcher for ConditionQualifiedTrigger {
             && matches!(self.condition, Condition::TurnHistory(ironsmith_core::TurnHistoryCondition::TriggeringManaIncludesSourceChosenColor))
             && !self.surface.trim().is_empty()
         {
-            return format!("Whenever {}", self.surface.trim());
+            return Err((Some(TriggerLead::Whenever), format!("Whenever {}", self.surface.trim())));
         }
         // "Whenever you tap a land for {C}" / "Whenever a basic land is
         // tapped for mana of the chosen color": the produced-mana
@@ -157,7 +181,7 @@ impl TriggerMatcher for ConditionQualifiedTrigger {
         {
             let event = self.trigger.display();
             if let Some(head) = event.strip_suffix(" for mana") {
-                return format!("{head} {}", self.surface.trim());
+                return Err((inner_lead(), format!("{head} {}", self.surface.trim())));
             }
         }
         // An adverbial qualification ("from anywhere other than exile",
@@ -173,7 +197,7 @@ impl TriggerMatcher for ConditionQualifiedTrigger {
             && condition.contains(" causes ")
             && self.trigger.downcast_ref::<crate::triggers::PlayerLosesLifeTrigger>().is_some()
         {
-            return format!("Whenever {condition}");
+            return Err((Some(TriggerLead::Whenever), format!("Whenever {condition}")));
         }
         // "Whenever a source you control deals damage, if at least one
         // permanent or player was dealt exactly 2 of that damage": an
@@ -184,17 +208,17 @@ impl TriggerMatcher for ConditionQualifiedTrigger {
         if let Some(amount) = condition.strip_prefix("the damage is exactly ") {
             let event = self.trigger.display();
             if let Some((head, tail)) = event.split_once(" deals damage") {
-                return format!("{head} deals exactly {amount} damage{tail}");
+                return Err((inner_lead(), format!("{head} deals exactly {amount} damage{tail}")));
             }
         }
         // "Whenever Miss Highwater deals combat damage to a player who
         // doesn't have a contract counter": a relative clause on the damaged
         // player reads directly after the event.
         if condition.starts_with("who ") {
-            return format!("{} {}", self.trigger.display(), condition);
+            return Err((inner_lead(), format!("{} {}", self.trigger.display(), condition)));
         }
         if condition.starts_with("if ") {
-            return format!("{}, {}", self.trigger.display(), condition);
+            return Err((inner_lead(), format!("{}, {}", self.trigger.display(), condition)));
         }
         let event = self.trigger.display();
         if let Some(agent) = condition.strip_prefix("by ")
@@ -202,7 +226,7 @@ impl TriggerMatcher for ConditionQualifiedTrigger {
                 .strip_prefix("Whenever ")
                 .and_then(|rest| rest.strip_suffix(" is destroyed"))
         {
-            return format!("Whenever {agent} destroys {object}");
+            return Err((Some(TriggerLead::Whenever), format!("Whenever {agent} destroys {object}")));
         }
         if condition.starts_with("from ")
             || condition.starts_with("during ")
@@ -211,8 +235,12 @@ impl TriggerMatcher for ConditionQualifiedTrigger {
             // "At end of combat on your turn" (Raid).
             || condition == "on your turn"
         {
-            return format!("{} {}", self.trigger.display(), condition);
+            return match self.trigger.clause_reading() {
+                Some(reading) => Ok(reading.with_qualifier(crate::triggers::TriggerQualifierKind::Other, condition)),
+                None => Err((inner_lead(), format!("{} {}", self.trigger.display(), condition))),
+            };
         }
-        format!("{} while {}", self.trigger.display(), condition)
+        Err((inner_lead(), format!("{} while {}", self.trigger.display(), condition)))
     }
 }
+

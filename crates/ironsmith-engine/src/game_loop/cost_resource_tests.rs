@@ -1,3 +1,4 @@
+use crate::effects::CostCapability as _;
 use super::*;
 use crate::alternative_cast::AlternativeCastingMethod;
 use crate::card::{CardBuilder, PowerToughness};

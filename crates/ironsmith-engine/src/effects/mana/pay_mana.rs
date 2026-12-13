@@ -303,11 +303,31 @@ fn with_referenced_mana_cost(
     Ok(Some(resolved))
 }
 
-impl EffectExecutor for PayManaEffect {
+crate::effect_defaults!(PayManaEffect => PayManaEffect;
+    EffectStructure, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for PayManaEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        if self.player.is_target() {
+            Some(&self.player)
+        } else {
+            None
+        }
+    }
+
+    fn target_description(&self) -> &'static str {
+        "player to pay mana"
+    }
+}
+
+impl crate::effects::CostCapability for PayManaEffect {
     fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
         Some(self)
     }
+}
 
+impl EffectExecutor for PayManaEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -420,18 +440,6 @@ impl EffectExecutor for PayManaEffect {
                 ))
             },
         )
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        if self.player.is_target() {
-            Some(&self.player)
-        } else {
-            None
-        }
-    }
-
-    fn target_description(&self) -> &'static str {
-        "player to pay mana"
     }
 }
 

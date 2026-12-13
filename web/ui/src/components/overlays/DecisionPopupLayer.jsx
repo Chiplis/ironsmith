@@ -1435,6 +1435,7 @@ function MobileDecisionDock({
               onPrimary?.(event);
             }}
           >
+            <span className="action-current" aria-hidden="true" />
             {peerWaiting ? (
               <PeerWaitButtonContent />
             ) : (
@@ -2834,6 +2835,7 @@ function PriorityBar({
                 )
           )}
           style={decisionButtonStyle}
+          data-mana-payment={manaPayment ? "true" : undefined}
           data-local-action={localDecisionButton ? "true" : "false"}
           aria-disabled={peerWaitLocked || !canSubmitFocused}
           disabled={peerWaiting ? false : !canSubmitFocused}
@@ -3051,6 +3053,7 @@ function PriorityBar({
                           onPointerDown={peerWaiting ? undefined : triggerPassActionFromPointer}
                           onClick={peerWaiting ? undefined : triggerPassActionFromClick}
                         >
+                          <span className="action-current" aria-hidden="true" />
                           {peerWaiting ? (
                             <PeerWaitButtonContent />
                           ) : (
@@ -3399,6 +3402,7 @@ function PriorityBar({
                         onPointerDown={peerWaiting ? undefined : triggerPassActionFromPointer}
                         onClick={peerWaiting ? undefined : triggerPassActionFromClick}
                       >
+                        <span className="action-current" aria-hidden="true" />
                         {peerWaiting ? (
                           <PeerWaitButtonContent />
                         ) : (

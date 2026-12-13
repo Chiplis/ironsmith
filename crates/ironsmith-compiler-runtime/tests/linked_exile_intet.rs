@@ -68,7 +68,7 @@ fn pending(game: &mut GameState, definition: &CardDefinition, land: bool) -> (Ob
     let source = game.create_object_from_definition(definition, A, Zone::Battlefield); let victim = card(game, A, Zone::Library, land);
     combat(game, source); assert_eq!(game.stack.len(), 1); (source, victim)
 }
-fn resolve(game: &mut GameState, dm: &mut Choices) { resolve_stack_entry_with(game, dm).unwrap(); }
+fn resolve(game: &mut GameState, dm: &mut Choices) { resolve_stack_entry_with(game, dm).unwrap().expect_complete(); }
 fn prepared(game: &mut GameState, definition: &CardDefinition, land: bool) -> (ObjectId, ObjectId) {
     let (source, victim) = pending(game, definition, land); let stable = game.object(victim).unwrap().stable_id;
     mana(game); let mut dm = Choices::default(); resolve(game, &mut dm);

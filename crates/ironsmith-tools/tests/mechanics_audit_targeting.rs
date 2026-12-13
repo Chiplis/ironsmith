@@ -229,12 +229,12 @@ fn settle(game: &mut GameState, queue: &mut TriggerQueue, dm: &mut Script) {
 
 /// Everyone passes until the stack is empty.
 fn resolve_all(game: &mut GameState, queue: &mut TriggerQueue, dm: &mut Script) {
-    ironsmith::game_loop::run_priority_loop_with(game, queue, dm).unwrap();
+    ironsmith::game_loop::run_priority_loop_with(game, queue, dm).unwrap().expect_complete();
 }
 
 /// Resolve only the top object, then stack whatever triggered.
 fn resolve_top(game: &mut GameState, queue: &mut TriggerQueue, dm: &mut Script) {
-    ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap().expect_complete();
     settle(game, queue, dm);
 }
 

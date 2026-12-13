@@ -5,6 +5,16 @@ use crate::effect::EffectOutcome;
 use crate::effects::{EffectExecutor,ExecutionContext,ExecutionError};
 use crate::game_state::GameState;
 pub use ironsmith_core::RemoveOptionalTextFragmentEffect;
+crate::effect_defaults!(RemoveOptionalTextFragmentEffect => RemoveOptionalTextFragmentEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for RemoveOptionalTextFragmentEffect {
+ fn get_target_spec(&self)->Option<&crate::target::ChooseSpec>{self.target.is_target().then_some(&self.target)}
+ fn get_target_count(&self)->Option<crate::effect::ChoiceCount>{Some(self.target.count())}
+ fn decision_related_object_specs(&self)->Vec<crate::target::ChooseSpec>{vec![self.target.clone()]}
+}
+
 impl EffectExecutor for RemoveOptionalTextFragmentEffect {
  fn execute(&self,game:&mut GameState,ctx:&mut ExecutionContext)->Result<EffectOutcome,ExecutionError>{
   let objects=crate::effects::helpers::resolve_objects_for_effect(game,ctx,&self.target)?;
@@ -18,7 +28,4 @@ impl EffectExecutor for RemoveOptionalTextFragmentEffect {
   ctx.created_continuous_effects.extend(ids);
   Ok(EffectOutcome::with_objects(vec![target]))
  }
- fn get_target_spec(&self)->Option<&crate::target::ChooseSpec>{self.target.is_target().then_some(&self.target)}
- fn get_target_count(&self)->Option<crate::effect::ChoiceCount>{Some(self.target.count())}
- fn decision_related_object_specs(&self)->Vec<crate::target::ChooseSpec>{vec![self.target.clone()]}
 }

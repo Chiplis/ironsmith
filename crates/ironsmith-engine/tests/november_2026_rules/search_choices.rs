@@ -242,6 +242,63 @@ fn a_collection_remainder_is_fixed_on_resolution_unless_explicitly_targeted() {
 }
 
 #[test]
+fn player_control_prevents_wishing_for_a_sideboard_card_only_while_control_applies() {
+    use ironsmith::effects::ChooseObjectsEffect;
+
+    let (mut game, owner, source) = game();
+    let wish_card = card(
+        &mut game,
+        owner,
+        "Wish card",
+        CardType::Sorcery,
+        Zone::OutsideGame,
+    );
+    let library_card = card(
+        &mut game,
+        owner,
+        "Library card",
+        CardType::Sorcery,
+        Zone::Library,
+    );
+    let effect = ChooseObjectsEffect::new(
+        ObjectFilter::default().with_type(CardType::Sorcery),
+        1,
+        PlayerFilter::You,
+        "found",
+    )
+    .in_zones(vec![Zone::Library, Zone::OutsideGame])
+    .as_optional_search();
+    let control = game.add_scoped_player_control(PlayerId(1), owner, None);
+    let mut dm = Searcher {
+        select: Some(library_card),
+        ..Default::default()
+    };
+    let found = effect
+        .execute(&mut game, &mut EffectContext::new(source, owner, &mut dm))
+        .unwrap();
+    assert_eq!(found.objects(), Some([library_card].as_slice()));
+    assert!(
+        !dm.prompts
+            .last()
+            .unwrap()
+            .candidates
+            .iter()
+            .any(|c| c.id == wish_card)
+    );
+
+    dm.select = Some(wish_card);
+    if let Ok(found) = effect.execute(&mut game, &mut EffectContext::new(source, owner, &mut dm)) {
+        assert!(!found.objects().unwrap_or_default().contains(&wish_card));
+    }
+
+    game.remove_scoped_player_control(control);
+    let found = effect
+        .execute(&mut game, &mut EffectContext::new(source, owner, &mut dm))
+        .unwrap();
+    assert_eq!(found.objects(), Some([wish_card].as_slice()));
+}
+
+#[test]
 fn the_rest_excludes_cards_just_moved_but_a_linked_chosen_permanent_is_one_incarnation() {
     use ironsmith::ChooseSpec;
     use ironsmith::effects::helpers::resolve_objects_from_spec;
@@ -282,4 +339,107 @@ fn the_rest_excludes_cards_just_moved_but_a_linked_chosen_permanent_is_one_incar
         assert!(result.contains(&other));
         assert_eq!(result.contains(&moved), !local_choice);
     }
+}
+
+#[test]
+fn a_private_optional_group_requires_two_different_names_and_keeps_the_offer_on_peers() {
+    use ironsmith::Effect;
+    use ironsmith::decisions::context::BooleanContext;
+    use ironsmith::effects::{ChooseObjectsEffect, MayEffect};
+
+    #[derive(Default)]
+    struct Offers(Vec<bool>);
+    impl DecisionMaker for Offers {
+        fn decide_boolean(&mut self, _: &GameState, choice: &BooleanContext) -> bool {
+            self.0.push(choice.can_accept);
+            false
+        }
+    }
+
+    for (second, expected) in [(Some("Opt"), false), (Some("Memnite"), true), (None, true)] {
+        let (mut game, owner, source) = game();
+        card(
+            &mut game,
+            owner,
+            "Opt",
+            CardType::Instant,
+            Zone::OutsideGame,
+        );
+        match second {
+            Some(name) => {
+                card(&mut game, owner, name, CardType::Instant, Zone::OutsideGame);
+            }
+            None => {
+                game.create_hidden_card_placeholder(owner, Zone::OutsideGame, 2, "unopened".into());
+            }
+        }
+        let mut filter = ObjectFilter::default().in_zone(Zone::OutsideGame);
+        filter.distinct_names = true;
+        let choose = ChooseObjectsEffect::new(filter, 2, PlayerFilter::You, "revealed");
+        let effect = MayEffect::new(vec![Effect::new(choose)]);
+        let mut dm = Offers::default();
+        effect
+            .execute(&mut game, &mut EffectContext::new(source, owner, &mut dm))
+            .unwrap();
+        assert_eq!(dm.0, [expected], "second card {second:?}");
+    }
+}
+
+#[test]
+fn a_controlled_opponent_can_choose_from_another_players_revealed_sideboard_cards() {
+    use ironsmith::effects::ChooseObjectsEffect;
+    use ironsmith::snapshot::ObjectSnapshot;
+
+    let (mut game, owner, source) = game();
+    let opponent = PlayerId(1);
+    game.add_scoped_player_control(owner, opponent, None);
+    let first = card(
+        &mut game,
+        owner,
+        "Opt",
+        CardType::Instant,
+        Zone::OutsideGame,
+    );
+    let second = card(
+        &mut game,
+        owner,
+        "Memnite",
+        CardType::Creature,
+        Zone::OutsideGame,
+    );
+    card(
+        &mut game,
+        opponent,
+        "Private card",
+        CardType::Instant,
+        Zone::OutsideGame,
+    );
+    let revealed = [first, second]
+        .into_iter()
+        .map(|id| ObjectSnapshot::from_object_id(&game, id).unwrap())
+        .collect();
+    let mut dm = Searcher {
+        select: Some(second),
+        ..Default::default()
+    };
+    let mut ctx = EffectContext::new(source, owner, &mut dm);
+    ctx.set_tagged_objects("revealed", revealed);
+    let choice = ChooseObjectsEffect::new(
+        ObjectFilter::tagged("revealed").in_zone(Zone::OutsideGame),
+        1,
+        PlayerFilter::Specific(opponent),
+        "chosen",
+    );
+    let result = choice.execute(&mut game, &mut ctx).unwrap();
+    assert_eq!(result.objects(), Some([second].as_slice()));
+    let options: Vec<_> = dm
+        .prompts
+        .last()
+        .unwrap()
+        .candidates
+        .iter()
+        .filter(|c| c.legal)
+        .map(|c| c.id)
+        .collect();
+    assert_eq!(options, [first, second]);
 }

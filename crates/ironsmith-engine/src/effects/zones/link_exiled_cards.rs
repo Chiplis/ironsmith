@@ -4,6 +4,10 @@ use crate::effects::{CompletedEffectOutputs,EffectExecutor,ExecutionContext,Exec
 use crate::effect::EffectOutcome;
 use crate::{GameState,Zone};
 pub use ironsmith_core::LinkExiledCardsEffect;
+crate::effect_defaults!(LinkExiledCardsEffect => LinkExiledCardsEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for LinkExiledCardsEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(&self,game:&mut GameState,ctx:&mut ExecutionContext)->Result<CompletedEffectOutputs,ExecutionError>{

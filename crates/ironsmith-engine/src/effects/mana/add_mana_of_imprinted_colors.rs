@@ -3,6 +3,7 @@
 //! Used by Chrome Mox and Pit of Offerings-style permanents to produce mana
 //! based on the colors of the cards they exiled.
 
+use crate::effects::ManaProductionCapability as _;
 use crate::color::{Color, ColorSet};
 use crate::effects::EffectExecutor;
 use crate::effects::{ExecutionContext, ExecutionError};
@@ -10,7 +11,11 @@ use crate::game_state::GameState;
 use crate::mana::ManaSymbol;
 pub type AddManaOfImprintedColorsEffect = ironsmith_core::AddManaOfImprintedColorsEffect;
 
-impl EffectExecutor for AddManaOfImprintedColorsEffect {
+crate::effect_defaults!(AddManaOfImprintedColorsEffect => AddManaOfImprintedColorsEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, EffectForecast
+);
+
+impl crate::effects::ManaProductionCapability for AddManaOfImprintedColorsEffect {
     fn mana_production(&self) -> Option<crate::mana_payment::program::ManaProduction<'_>> {
         use crate::mana_payment::program::ManaProduction;
         Some(ManaProduction::ImprintedColors)
@@ -18,17 +23,6 @@ impl EffectExecutor for AddManaOfImprintedColorsEffect {
 
     fn directly_produces_mana(&self) -> bool {
         true
-    }
-
-    #[crate::effects::project_effect_outcome]
-    fn execute_with_outputs(
-        &self,
-        game: &mut GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<crate::effects::CompletedEffectOutputs, ExecutionError> {
-        use super::production_resolution::{execute_production, ManaOutputProjection, ManaChoiceMenu};
-        execute_production(self.mana_production().expect("mana production descriptor"),
-            game, ctx, ManaOutputProjection::AuthoredCount, ManaChoiceMenu::AvailableColors)
     }
 
     fn producible_mana_symbols(
@@ -45,6 +39,19 @@ impl EffectExecutor for AddManaOfImprintedColorsEffect {
             return None;
         }
         Some(symbols)
+    }
+}
+
+impl EffectExecutor for AddManaOfImprintedColorsEffect {
+    #[crate::effects::project_effect_outcome]
+    fn execute_with_outputs(
+        &self,
+        game: &mut GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<crate::effects::CompletedEffectOutputs, ExecutionError> {
+        use super::production_resolution::{execute_production, ManaOutputProjection, ManaChoiceMenu};
+        execute_production(self.mana_production().expect("mana production descriptor"),
+            game, ctx, ManaOutputProjection::AuthoredCount, ManaChoiceMenu::AvailableColors)
     }
 }
 

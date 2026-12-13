@@ -241,7 +241,7 @@ fn u037_scheduler_skips_end_combat_triggers_and_defers_procedure_triggers() {
     assert_eq!(game.turn.phase, Phase::NextMain);
     let mut decision_maker = ironsmith::AutoPassDecisionMaker;
     run_priority_loop_with(&mut game, &mut trigger_queue, &mut decision_maker)
-        .expect("following phase priority resolves deferred trigger");
+        .expect("following phase priority resolves deferred trigger").expect_complete();
     assert_eq!(
         game.player(alice).expect("Alice").life,
         21,

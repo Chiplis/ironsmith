@@ -8,14 +8,15 @@ import { createServer } from "vite";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const scenarioApi = `const e2eApi = {
   scenarioState: () => state,
-  setupUnfundedPayment: () => runWasmInteraction(async () => {
+  setupPayment: ({ card, lands, failAnalysis }) => runWasmInteraction(async () => {
     setAutoPassEnabled(false);
     setHoldRule("always");
     await game.resetEmpty(["Alice", "Bob"], 20);
-    for (const name of ["Plains", "Island", "Swamp"]) {
+    for (const name of lands) {
       await game.addCardToZone(0, name, "battlefield", true);
     }
-    await game.addCardToZone(0, "Tenured Inkcaster", "hand", true);
+    await game.addCardToZone(0, card, "hand", true);
+    for (const seat of [0, 1]) await game.addCardToZone(seat, "Island", "library", true);
     await game.finishPuzzleSetup();
     let next = await game.uiState();
     for (let i = 0; i < 30; i++) {
@@ -25,12 +26,14 @@ const scenarioApi = `const e2eApi = {
       if (!action) throw new Error("Cannot advance scenario: " + JSON.stringify(next.decision));
       next = await game.dispatch({ type: "priority_action", action_ref: action.action_ref });
     }
-    game.getPaymentActivationOptions = async () => { throw new Error("Payment options unavailable in regression"); };
-    game.analyzePayment = async () => { throw new Error("Payment ranking unavailable in regression"); };
+    if (failAnalysis) {
+      game.getPaymentActivationOptions = async () => { throw new Error("Payment options unavailable in regression"); };
+      game.analyzePayment = async () => { throw new Error("Payment ranking unavailable in regression"); };
+    }
     await finalizeState(game, next);
   }),`;
 
-test("real payment editor activates clicked lands when background options and ranking fail, and cancel restores them", { timeout: 90000 }, async () => {
+async function withPayment(scenario, run) {
   process.env.VITE_E2E_TEST = "true";
   const server = await createServer({
     root,
@@ -51,11 +54,29 @@ test("real payment editor activates clicked lands when background options and ra
     const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
-    await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/`);
+    // Start with an empty table so random board initialization cannot replace the fixture.
+    const deck = Buffer.from("60 Island").toString("base64url");
+    await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/?deck=${deck}`);
     await page.waitForFunction(() => window.__ironsmithE2E?.snapshot()?.loading === false);
-    await page.waitForTimeout(1500);
-    await page.evaluate(() => window.__ironsmithE2E.setupUnfundedPayment());
-    await page.waitForTimeout(150);
+    await page.waitForFunction(() => window.__ironsmithE2E.snapshot().status?.msg.includes("WASM loaded"));
+    const close = page.getByRole("button", { name: "Close keyboard shortcuts" });
+    if (await close.isVisible()) await close.click();
+    await page.evaluate(input => window.__ironsmithE2E.setupPayment(input), scenario);
+    await page.waitForFunction(() => {
+      const state = window.__ironsmithE2E.scenarioState();
+      return state?.phase === "first main phase" && state.decision?.analysis_complete !== false;
+    });
+    await page.waitForTimeout(300);
+    await run(page);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+}
+
+test("real payment editor activates clicked lands when background options and ranking fail, and cancel restores them", { timeout: 90000 }, async () => {
+  await withPayment({ card: "Tenured Inkcaster", lands: ["Plains", "Island", "Swamp"], failAnalysis: true }, async page => {
     const before = await page.evaluate(() => window.__ironsmithE2E.scenarioState());
     await page.evaluate(() => {
       const state = window.__ironsmithE2E.scenarioState();
@@ -99,9 +120,49 @@ test("real payment editor activates clicked lands when background options and ra
     assert.ok(after.players[0].hand_cards.some(card => card.name === "Tenured Inkcaster"));
     assert.ok(after.players[0].battlefield.every(card => !card.tapped));
     for (const color of ["white", "blue", "black"]) assert.equal(after.players[0].mana_pool[color], 0);
-    assert.deepEqual(errors, []);
-  } finally {
-    await browser.close();
-    await server.close();
-  }
+  });
+});
+
+test("Islandcycling stays private through edits and Cancel, then Pay commits the chosen land", { timeout: 90000 }, async () => {
+  await withPayment({ card: "Lórien Revealed", lands: ["Island", "Mountain"] }, async page => {
+    const live = () => page.evaluate(() => window.__ironsmithE2E.runtimeState());
+    const view = () => page.evaluate(() => window.__ironsmithE2E.scenarioState());
+    const start = async () => {
+      await page.waitForFunction(() => window.__ironsmithE2E.scenarioState()?.decision?.actions?.some(a => a.kind === "activate_ability"));
+      await page.waitForFunction(() => window.__ironsmithE2E.scenarioState().decision.analysis_complete !== false);
+      await page.waitForTimeout(300);
+      await page.evaluate(() => {
+        const api = window.__ironsmithE2E;
+        const action = api.scenarioState().decision.actions.find(a => a.kind === "activate_ability");
+        return api.dispatch({ type: "priority_action", action_ref: action.action_ref });
+      });
+      await page.waitForFunction(() => window.__ironsmithE2E.scenarioState()?.mana_payment?.can_confirm, null, {timeout: 5000});
+      assert.equal((await view()).cancelable, true);
+      assert.equal((await live()).decision.kind, "priority");
+    };
+    await start();
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    await page.waitForFunction(() => window.__ironsmithE2E.scenarioState().decision.kind === "priority");
+    const restored = await live();
+    assert.equal(restored.players[0].hand_cards[0].name, "Lórien Revealed");
+    assert.equal(restored.players[0].graveyard_size, 0);
+    assert.ok(restored.players[0].battlefield.every(card => !card.tapped));
+    await start();
+    const selected = (await view()).mana_payment.planned_sources[0].source_id;
+    const other = restored.players[0].battlefield.find(card => String(card.id) !== selected);
+    await page.waitForTimeout(400);
+    await page.locator(`.battlefield-row-card[data-object-id="${other.id}"]`).first().click();
+    const menu = page.getByRole("dialog", { name: "Activate mana ability" });
+    await menu.locator("[data-action-row]").first().click();
+    await page.waitForFunction(id => window.__ironsmithE2E.scenarioState().mana_payment?.planned_sources[0]?.source_id === String(id),
+      other.id, { timeout: 5000 });
+    assert.equal((await live()).decision.kind, "priority");
+    await page.locator(".mana-payment-pay-hold").filter({visible:true}).first().click();
+    await page.waitForFunction(() => window.__ironsmithE2E.scenarioState().players[0].graveyard_size === 1, null, { timeout: 5000 });
+    const paid = await live();
+    assert.equal(paid.players[0].graveyard_cards[0].name, "Lórien Revealed");
+    assert.deepEqual(paid.players[0].battlefield.filter(card => card.tapped).map(card => card.id), [other.id]);
+    assert.equal(paid.stack_size, 1);
+    assert.equal(paid.cancelable, false);
+  });
 });

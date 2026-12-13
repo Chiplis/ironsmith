@@ -31,7 +31,7 @@ fn actual_masked_benefactor_keeps_complete_old_protections_after_donor_reentry()
         assert_eq!(queue.entries.len(),1);ironsmith::game_loop::put_triggers_on_stack(&mut game,&mut queue).unwrap();
         let new_donor=if donor_returns{let hand=game.move_object(donor,Zone::Hand,ironsmith::events::cause::EventCause::effect()).unwrap();game.move_object(hand,Zone::Battlefield,ironsmith::events::cause::EventCause::effect()).unwrap()}else{donor};
         *game.object_mut(new_donor).unwrap().abilities_mut()=vec![ironsmith::ability::Ability::static_ability(ironsmith::static_abilities::StaticAbility::trample())];game.invalidate_continuous_state_public();
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut ironsmith::decision::SelectFirstDecisionMaker).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut ironsmith::decision::SelectFirstDecisionMaker).unwrap().expect_complete();
         assert_eq!(static_payloads(&mut game,source,StaticAbilityId::Protection),expected);
         assert_eq!(static_payloads(&mut game,source,StaticAbilityId::FirstStrike).len(),1);
         assert!(static_payloads(&mut game,source,StaticAbilityId::Trample).is_empty(),"new donor characteristics cannot replace the completion snapshot");

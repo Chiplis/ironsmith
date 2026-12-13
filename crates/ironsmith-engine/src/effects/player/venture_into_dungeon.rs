@@ -70,6 +70,10 @@ pub(crate) fn dungeon_room_source_id(player: PlayerId) -> ObjectId {
 #[derive(Debug, Clone)]
 struct CompletePlayerDungeon(PlayerId);
 
+crate::effect_defaults!(CompletePlayerDungeon => CompletePlayerDungeon;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for CompletePlayerDungeon {
     fn execute(
         &self,
@@ -320,6 +324,10 @@ pub(crate) fn advance_player_dungeon(
         ))
     })
 }
+
+crate::effect_defaults!(VentureIntoDungeonEffect => VentureIntoDungeonEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
 
 impl EffectExecutor for VentureIntoDungeonEffect {
     fn execute(

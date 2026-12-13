@@ -4,6 +4,10 @@ use crate::game_state::GameState;
 
 pub use ironsmith_core::ReverseTurnOrderEffect;
 
+crate::effect_defaults!(ReverseTurnOrderEffect => ReverseTurnOrderEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for ReverseTurnOrderEffect {
     fn execute(
         &self,

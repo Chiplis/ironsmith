@@ -139,7 +139,7 @@ fn cast(game: &mut GameState, dm: &mut Choices) {
         );
     }
     assert_eq!(game.stack.len(), 1, "{result:?} prompts={:?}", dm.prompts);
-    ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap().expect_complete();
 }
 
 fn new_game() -> GameState {

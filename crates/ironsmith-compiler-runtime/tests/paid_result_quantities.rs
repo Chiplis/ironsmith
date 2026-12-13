@@ -140,7 +140,7 @@ fn essence_bottle_both_activations_read_only_actual_elixir_payment_and_accept_kn
         let kind = CounterType::Named("elixir".into()); let mut dm = Choices::default();
         mana(&mut game, ManaSymbol::Colorless, 3); activate(&mut game, source, 0, &mut dm);
         assert!(game.is_tapped(source)); assert_eq!(game.player(A).unwrap().mana_pool.total(), 0);
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap(); assert_eq!(game.counter_count(source, kind), 1);
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete(); assert_eq!(game.counter_count(source, kind), 1);
         game.remove_counters(source, kind, 1, None, None); game.add_counters(source, kind, count);
         game.add_counters(source, CounterType::Charge, 9); game.untap(source);
         activate(&mut game, source, 1, &mut dm); paid(&game, count); assert_eq!(game.counter_count(source, kind), 0);
@@ -153,7 +153,7 @@ fn essence_bottle_both_activations_read_only_actual_elixir_payment_and_accept_kn
             &mut game, &mut TriggerQueue::new(), &mut SelectFirstDecisionMaker,
         ).unwrap();
         game = game.clone();
-        for _ in 0..2 { resolve_stack_entry_with(&mut game, &mut dm).unwrap(); }
+        for _ in 0..2 { resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete(); }
         assert_eq!(game.player(A).unwrap().life, 20 + 4 * count as i32, "the copy retains the same actual payment without paying again");
     }}
 }
@@ -181,7 +181,7 @@ fn ooze_flux_distributed_payment_restricts_kind_control_and_zone_and_keeps_actua
         ironsmith::game_loop::drain_pending_trigger_events_with_dm(
             &mut game, &mut TriggerQueue::new(), &mut SelectFirstDecisionMaker,
         ).unwrap();
-        game = game.clone(); resolve_stack_entry_with(&mut game, &mut dm).unwrap(); let token = ooze(&game);
+        game = game.clone(); resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete(); let token = ooze(&game);
         assert_eq!((game.current_power(token), game.current_toughness(token)), (Some(actual as i32), Some(actual as i32)));
     }}
 }
@@ -211,7 +211,7 @@ fn vish_kal_uses_sacrifice_lki_then_paid_counter_receipt_even_when_source_or_tar
         let grave = game.find_object_by_stable_id(stable).unwrap(); assert_eq!(game.object(grave).unwrap().zone, Zone::Graveyard);
         let returned = game.move_object_by_game_rule(grave, Zone::Battlefield).unwrap();
         game.add_counters(returned, CounterType::PlusOnePlusOne, 20);
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap(); assert_eq!(game.counter_count(source, CounterType::PlusOnePlusOne), 5);
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete(); assert_eq!(game.counter_count(source, CounterType::PlusOnePlusOne), 5);
         let target = creature(&mut game, B, Zone::Battlefield, "Debuffed", 8, 9, "Soldier");
         dm.target = Some(Target::Object(target)); activate(&mut game, source, 1, &mut dm); paid(&game, 5);
         assert_eq!(game.counter_count(source, CounterType::PlusOnePlusOne), 0);
@@ -220,7 +220,7 @@ fn vish_kal_uses_sacrifice_lki_then_paid_counter_receipt_even_when_source_or_tar
         ironsmith::game_loop::drain_pending_trigger_events_with_dm(
             &mut game, &mut TriggerQueue::new(), &mut SelectFirstDecisionMaker,
         ).unwrap();
-        game = game.clone(); resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        game = game.clone(); resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         if !target_leaves { assert_eq!((game.current_power(target), game.current_toughness(target)), (Some(3), Some(4))); }
         assert!(game.stack.is_empty());
     }}
@@ -237,17 +237,17 @@ fn bishop_entry_links_exact_opponent_and_attack_reads_exile_characteristic_until
         mana(&mut game, ManaSymbol::White, 1); mana(&mut game, ManaSymbol::Colorless, 3);
         let action = compute_legal_actions(&game, A).unwrap().into_iter().find(|action| matches!(action, LegalAction::CastSpell { spell_id, .. } if *spell_id == source)).unwrap();
         let mut dm = Choices { target: Some(Target::Object(victim)), ..Default::default() }; announce(&mut game, action, &mut dm);
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap(); let source = game.find_object_by_stable_id(stable).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete(); let source = game.find_object_by_stable_id(stable).unwrap();
         let mut queue = TriggerQueue::new(); drain_pending_trigger_events(&mut game, &mut queue);
         put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap(); assert_eq!(game.stack.len(), 1);
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap(); let linked = game.find_object_by_stable_id(victim_stable).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete(); let linked = game.find_object_by_stable_id(victim_stable).unwrap();
         assert_eq!(game.object(linked).unwrap().zone, Zone::Exile); assert_eq!(game.get_exiled_with_source_links(source), &[linked]);
         dm.target = Some(Target::Object(recipient));
         let event = TriggerEvent::new_with_provenance(ironsmith::events::combat::CreatureAttackedEvent::new(source, AttackEventTarget::Player(B)), Default::default());
         assert_eq!(queue_event(&mut game, event, &mut dm), 1);
         if link_leaves { game.move_object_by_game_rule(linked, Zone::Hand).unwrap(); }
         if scenario == 2 { assert!(game.set_face_down(linked)); }
-        game = game.clone(); resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        game = game.clone(); resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         let power = if scenario == 0 { 5 } else { 2 }; assert_eq!(game.current_power(recipient), Some(power));
         apply(&mut game, source, Effect::move_to_zone(ChooseSpec::Source, Zone::Graveyard, false));
         ironsmith::game_loop::drain_pending_trigger_events_with_dm(
@@ -271,7 +271,7 @@ fn linked_power_reference_never_consumes_an_unrelated_prior_draw() {
     // CR 607.2a: an unpaired "the exiled card" reader reads only the cards
     // exiled with this source (none here), which is a known zero. The seven
     // drawn 1/1 creature cards are never consumed as "the exiled card".
-    resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     assert_eq!(game.player(A).unwrap().hand.len(), 7, "the draw resolves independently");
     assert_eq!(game.current_power(recipient), Some(2), "X reads no drawn card");
 }
@@ -324,7 +324,7 @@ fn vish_kal_actual_sacrifice_is_distinct_from_paid_selection_and_replacement_add
         assert_eq!(entry.tagged_objects[&actual].len(), usize::from(scenario == 1 || scenario == 3));
         let current = game.find_object_by_stable_id(stable).unwrap();
         assert_eq!(game.object(current).unwrap().zone, match scenario { 1 => Zone::Exile, 3 => Zone::Graveyard, _ => Zone::Battlefield });
-        game = game.clone(); resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        game = game.clone(); resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.counter_count(source, CounterType::PlusOnePlusOne), if scenario == 1 || scenario == 3 { 5 } else { 0 });
     }}
 }
@@ -354,7 +354,7 @@ fn tom_full_body_draws_only_the_original_sacrificed_creature_power_then_always_d
         mana(&mut game, ManaSymbol::Colorless, 1);
         let mut dm = Choices { pick: Some(original), ..Default::default() }; activate(&mut game, source, 0, &mut dm);
         assert_eq!(game.player(A).unwrap().mana_pool.total(), 0, "modified sacrifice remains a completed payment");
-        game = game.clone(); resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        game = game.clone(); resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         let drawn = if scenario == 2 || scenario == 3 { 0 } else { 5 };
         assert_eq!(game.player(A).unwrap().library.len(), 8 - drawn);
         assert_eq!(game.player(A).unwrap().hand.len(), drawn, "even a zero-card draw is followed by discard");
@@ -392,14 +392,14 @@ fn witchkite_full_entry_counts_only_actual_selected_sacrifices_across_the_printe
         }
         mana(&mut game, ManaSymbol::Black, 2); mana(&mut game, ManaSymbol::Colorless, 4);
         let action = compute_legal_actions(&game, A).unwrap().into_iter().find(|action| matches!(action, LegalAction::CastSpell { spell_id, .. } if *spell_id == source)).unwrap();
-        let mut dm = Choices::default(); announce(&mut game, action, &mut dm); resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        let mut dm = Choices::default(); announce(&mut game, action, &mut dm); resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         let source = game.find_object_by_stable_id(stable).unwrap();
         assert!(game.object_has_static_ability_id(source, ironsmith::static_abilities::StaticAbilityId::Flying));
         let mut queue = TriggerQueue::new(); drain_pending_trigger_events(&mut game, &mut queue);
         put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap(); assert_eq!(game.stack.len(), 1);
         dm.objects = Some(if scenario == 0 { Vec::new() } else { vec![own_artifact, own_enchantment, token] });
         dm.forbidden = vec![foreign, hand, plain, source, added];
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         let actual = match scenario { 0 => 0, 2 | 3 => 2, _ => 3 };
         assert_eq!(game.player(A).unwrap().library.len(), 8 - actual);
         assert_eq!(game.player(A).unwrap().hand.len(), 1 + actual, "selected count and added sacrifice are not the draw count");
@@ -433,7 +433,7 @@ fn sawblade_full_body_uses_current_turn_actual_sacrifice_history_not_the_thresho
             ironsmith::events::zones::matchers::WouldChangeZoneMatcher::new(ironsmith::target::ObjectFilter::specific(original), Some(Zone::Battlefield), Some(Zone::Graveyard)),
             ReplacementAction::Additionally(vec![Effect::new(ironsmith::effects::SacrificeTargetEffect::new(ChooseSpec::SpecificObject(added)))])));
         let mut dm = Choices { pick: Some(original), target: Some(Target::Player(B)), ..Default::default() };
-        activate(&mut game, source, 0, &mut dm); resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        activate(&mut game, source, 0, &mut dm); resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.counter_count(source, CounterType::PlusOnePlusOne), 1);
         assert_eq!(game.player(A).unwrap().mana_pool.total(), 0);
         let foreign = creature(&mut game, B, Zone::Battlefield, "Opponent sacrifice", 1, 2, "Elf");
@@ -443,7 +443,7 @@ fn sawblade_full_body_uses_current_turn_actual_sacrifice_history_not_the_thresho
         let land = compile_to_runtime_definition("Later land", "Type: Land", false).unwrap();
         let later = game.create_object_from_definition(&land, A, Zone::Battlefield);
         sacrifice_with_observations(&mut game, source, A, later);
-        game = game.clone(); resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        game = game.clone(); resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.player(B).unwrap().life, 17, "two payment-time sacrifices plus the later one; foreign sacrifice and threshold do not contribute");
         game.next_turn();
         assert_eq!(end_step(&mut game, A, &mut dm), 0, "previous-turn sacrifice history is gone");
@@ -462,7 +462,7 @@ fn sawblade_prevented_or_wholly_replaced_payment_does_not_satisfy_the_end_step_h
             ironsmith::events::zones::matchers::WouldChangeZoneMatcher::new(ironsmith::target::ObjectFilter::specific(selected), Some(Zone::Battlefield), Some(Zone::Graveyard)), replacement));
         mana(&mut game, ManaSymbol::Colorless, 2);
         let mut dm = Choices { pick: Some(selected), ..Default::default() }; activate(&mut game, source, 0, &mut dm);
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.counter_count(source, CounterType::PlusOnePlusOne), 1, "the modified cost is paid");
         assert!(game.object(selected).is_some()); assert_eq!(end_step(&mut game, A, &mut dm), 0);
     }}
@@ -486,7 +486,7 @@ fn voracious_brood_full_body_counts_only_owned_creature_cards_and_captures_each_
         let source = game.create_object_from_definition(&definition, A, Zone::Hand); let stable = game.object(source).unwrap().stable_id;
         mana(&mut game, ManaSymbol::Green, 1); mana(&mut game, ManaSymbol::Colorless, 2);
         let action = compute_legal_actions(&game, A).unwrap().into_iter().find(|action| matches!(action, LegalAction::CastSpell { spell_id, .. } if *spell_id == source)).unwrap();
-        let mut dm = Choices::default(); announce(&mut game, action, &mut dm); resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        let mut dm = Choices::default(); announce(&mut game, action, &mut dm); resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         let source = game.find_object_by_stable_id(stable).unwrap();
         assert_eq!(game.counter_count(source, CounterType::PlusOnePlusOne), 2);
         let first = creature(&mut game, A, Zone::Library, "Milled creature one", 1, 2, "Elf");
@@ -500,7 +500,7 @@ fn voracious_brood_full_body_counts_only_owned_creature_cards_and_captures_each_
         apply(&mut game, source, Effect::new(ironsmith::effects::CopySpellEffect::single(ChooseSpec::SpecificObject(trigger))));
         assert_eq!(game.stack.len(), 2); assert_eq!(game.stack[1].event_value_amount, Some(2));
         let first_grave = game.find_object_by_stable_id(first_stable).unwrap(); game.move_object_by_game_rule(first_grave, Zone::Exile).unwrap();
-        for _ in 0..2 { resolve_stack_entry_with(&mut game, &mut dm).unwrap(); }
+        for _ in 0..2 { resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete(); }
         assert_eq!(game.counter_count(source, CounterType::PlusOnePlusOne), 6, "copies retain the captured two-card event count after a card leaves");
 
         creature(&mut game, A, Zone::Battlefield, "Owned one", 1, 2, "Elf");
@@ -514,11 +514,11 @@ fn voracious_brood_full_body_counts_only_owned_creature_cards_and_captures_each_
         let mut filter = ironsmith::target::ObjectFilter::creature().you_control(); filter.other = true;
         recorded_effect(&mut game, source, Effect::destroy_all(filter), &mut dm);
         assert_eq!(game.stack.len(), 1); assert_eq!(game.stack[0].event_value_amount, Some(2), "tokens and opponent-owned cards do not enter your creature-card batch");
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap(); assert_eq!(game.counter_count(source, CounterType::PlusOnePlusOne), 8);
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete(); assert_eq!(game.counter_count(source, CounterType::PlusOnePlusOne), 8);
         let hand = creature(&mut game, A, Zone::Hand, "Hand-origin creature", 1, 2, "Elf");
         recorded_effect(&mut game, source, Effect::move_to_zone(ChooseSpec::SpecificObject(hand), Zone::Graveyard, false), &mut dm);
         assert_eq!(game.stack.len(), 1); assert_eq!(game.stack[0].event_value_amount, Some(1));
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap(); assert_eq!(game.counter_count(source, CounterType::PlusOnePlusOne), 9);
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete(); assert_eq!(game.counter_count(source, CounterType::PlusOnePlusOne), 9);
         let noncreature = game.create_object_from_definition(&artifact, A, Zone::Hand);
         recorded_effect(&mut game, source, Effect::move_to_zone(ChooseSpec::SpecificObject(noncreature), Zone::Graveyard, false), &mut dm);
         assert!(game.stack.is_empty());
@@ -534,7 +534,7 @@ fn bishop_waiting_for_entry(game: &mut GameState, definition: &CardDefinition, v
     let action = compute_legal_actions(game, A).unwrap().into_iter().find(|action|
         matches!(action, LegalAction::CastSpell { spell_id, .. } if *spell_id == source)).unwrap();
     dm.target = Some(Target::Object(victim)); announce(game, action, dm);
-    resolve_stack_entry_with(game, dm).unwrap();
+    resolve_stack_entry_with(game, dm).unwrap().expect_complete();
     let source = game.find_object_by_stable_id(stable).unwrap();
     let mut queue = TriggerQueue::new(); drain_pending_trigger_events(game, &mut queue);
     put_triggers_on_stack_with_dm(game, &mut queue, dm).unwrap();
@@ -571,7 +571,7 @@ fn bishop_borrowed_plain_exile_neither_boosts_the_linked_reader_nor_returns_on_d
         let recipient = creature(&mut game, A, Zone::Battlefield, "Recipient", 2, 4, "Vampire");
         let mut dm = Choices::default();
         let source = bishop_waiting_for_entry(&mut game, &definition, victim, &mut dm);
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         let donor = compile_to_runtime_definition("Borrowed plain exile donor",
             "Type: Creature\nPower/Toughness: 1/1\n{0}: Exile target creature.", false).unwrap();
         let donor = game.create_object_from_definition(&donor, A, Zone::Exile);
@@ -586,10 +586,10 @@ fn bishop_borrowed_plain_exile_neither_boosts_the_linked_reader_nor_returns_on_d
         game.refresh_continuous_state().unwrap();
         dm.target = Some(Target::Object(unrelated)); activate(&mut game, source, 0, &mut dm);
         assert!(game.stack.last().unwrap().linked_exile_owner.is_none());
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.get_exiled_with_source_links(source).len(), 2);
         assert_eq!(bishop_attack(&mut game, source, recipient, &mut dm), 1);
-        game = game.clone(); resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        game = game.clone(); resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.current_power(recipient), Some(6), "the borrowed ability's 9 power is unrelated");
         apply(&mut game, source, Effect::move_to_zone(ChooseSpec::Source, Zone::Hand, false));
                 ironsmith::game_loop::drain_pending_trigger_events_with_dm(
@@ -621,8 +621,8 @@ fn bishop_copied_entry_uses_the_original_pair_and_sums_only_live_victim_incarnat
         apply(&mut game, source, Effect::new(ironsmith::effects::RetargetStackObjectEffect::new(
             ChooseSpec::SpecificObject(copy_id)).with_mode(ironsmith::effects::RetargetMode::OneToFixed(
                 ChooseSpec::SpecificObject(second)))));
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.linked_exile_pair_members(&owner).unwrap().len(), 2);
         assert_eq!(bishop_attack(&mut game, source, recipient, &mut dm), 1);
         let first = game.find_object_by_stable_id(first_stable).unwrap();
@@ -643,7 +643,7 @@ fn bishop_copied_entry_uses_the_original_pair_and_sums_only_live_victim_incarnat
             }
             _ => {}
         }
-        game = game.clone(); resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        game = game.clone(); resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.current_power(recipient), Some(match mode { 0 => 10, 1 => 7, 2 => 5, _ => 2 }));
     }}
 }
@@ -672,7 +672,7 @@ fn borrowed_pairs_keep_independent_donor_and_grant_acquisitions_on_one_host() {
             let mut queue = TriggerQueue::new(); queue.add(entry);
             dm.target = Some(Target::Object(victim));
             put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
-            resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         }
         assert_eq!(bishop_attack(&mut game, host, recipient, &mut dm), 2);
         let top = game.stack.last().unwrap().linked_exile_owner.clone().unwrap();
@@ -681,9 +681,9 @@ fn borrowed_pairs_keep_independent_donor_and_grant_acquisitions_on_one_host() {
         // Donor departure after admission cannot redirect a pending reader.
         let donor1 = game.move_object_by_game_rule(donor1, Zone::Hand).unwrap();
         let donor1 = game.move_object_by_game_rule(donor1, Zone::Exile).unwrap();
-        game = game.clone(); resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        game = game.clone(); resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.current_power(recipient), Some(2 + amount));
-        resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.current_power(recipient), Some(12));
         borrow_bishop_triggers(&mut game, host, donor1);
         assert_eq!(bishop_attack(&mut game, host, recipient, &mut dm), 2);
@@ -706,7 +706,7 @@ fn paired_producer_missing_admission_evidence_rolls_back_before_exile_and_recove
             Err(ironsmith::game_loop::GameLoopError::ExecutionFailed(ironsmith::effects::ExecutionError::IncompleteEvidence(_)))));
         assert_eq!(game.object(victim).unwrap().zone, Zone::Battlefield);
         assert!(game.get_exiled_with_source_links(source).is_empty());
-        game = exact; resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        game = exact; resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.get_exiled_with_source_links(source).len(), 1);
     }
 }

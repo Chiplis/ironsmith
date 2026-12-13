@@ -79,10 +79,10 @@ export const TUTORIAL_STEPS = [
   { title: 'Stops',
     body: 'The dots under each phase are stops, where the game pauses for you, one per player\'s turn. Click a dot to cycle it: hollow is off, white stops if you can act, filled stops every time.' },
   { title: 'Set a stop',
-    body: 'Find End on the strip and click the dot in {0}\'s colour until it turns white. You will then also get priority at the end of {0}\'s turn whenever you could act.',
-    done: (state, seats, stops) => Boolean(priorityStopMode(stops || {}, 'phase:End', seats.opponent.id)) },
+    body: 'Find End on the strip. Click the dot in {0}\'s colour until it is filled. This makes the game pause at the end of {0}\'s turn even if you have no play.',
+    done: (state, seats, stops) => priorityStopMode(stops || {}, 'phase:End', seats.opponent.id, seats.me.id) === 'always' },
   { title: 'End your turn',
-    body: 'Press End Turn. {0} takes over, and the game pauses for you at each stop on {0}\'s turn: both main phases, then the end step you just added.',
+    body: 'Press End Turn. By default, the game pauses during {0}\'s first main phase if you can act. The stop you set also pauses the game at the end of the turn.',
     done: (state, seats) => secondTurn(state, seats) || (sameSeat(state.active_player, seats.opponent.id)
       && state.decision?.kind === 'priority' && sameSeat(state.decision.player, seats.me.id)) },
   { title: 'Respond',

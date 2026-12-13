@@ -135,7 +135,7 @@ fn cast(game: &mut GameState, spell: ObjectId, dm: &mut Choices) {
         );
     }
     assert_eq!(game.stack.len(), 1, "{result:?}");
-    ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap().expect_complete();
 }
 
 fn hit(game: &mut GameState, source: ObjectId, target: ChooseSpec) {

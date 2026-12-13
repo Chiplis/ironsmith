@@ -358,7 +358,7 @@ fn reach_upkeep(
                     q,
                     &mut ironsmith::decision::AutoPassDecisionMaker,
                 )
-                .map_err(|e| e.to_string())?;
+                .map_err(|e| e.to_string())?.expect_complete();
                 r.priority_done();
             }
             TurnAction::Decision(ctx) => match ctx {

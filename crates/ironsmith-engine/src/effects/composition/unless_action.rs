@@ -227,11 +227,46 @@ impl crate::effects::SimultaneousEffectProposal for DeferredUnlessAction {
     }
 }
 
-impl EffectExecutor for UnlessActionEffect {
-    fn forecast_children(&self) -> crate::effects::ForecastChildren {
-        crate::effects::ForecastChildren::Chosen
+crate::effect_defaults!(UnlessActionEffect => UnlessActionEffect;
+    ManaProductionCapability
+);
+
+impl crate::effects::EffectStructure for UnlessActionEffect {
+    fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
+        for effect in &self.effects {
+            visitor(effect);
+        }
+        for effect in &self.alternative {
+            visitor(effect);
+        }
+    }
+}
+
+impl crate::effects::TargetingCapability for UnlessActionEffect {
+    fn get_target_spec(&self) -> Option<&crate::target::ChooseSpec> {
+        super::target_metadata::first_target_spec(&[&self.effects])
     }
 
+    fn decision_related_object_specs(&self) -> Vec<crate::target::ChooseSpec> {
+        super::target_metadata::related_object_specs(&[&self.effects])
+    }
+
+    fn target_description(&self) -> &'static str {
+        super::target_metadata::first_target_description(&[&self.effects], "target")
+    }
+
+    fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
+        super::target_metadata::first_target_count(&[&self.effects])
+    }
+}
+
+impl crate::effects::CostCapability for UnlessActionEffect {
+    fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
+        Some(self)
+    }
+}
+
+impl crate::effects::PreparedActionCapability for UnlessActionEffect {
     fn supports_prepared_action_program(&self) -> bool {
         self.player != PlayerFilter::Any
             && self
@@ -335,20 +370,15 @@ impl EffectExecutor for UnlessActionEffect {
         );
         Ok(Box::new(DeferredUnlessAction(cursor)))
     }
+}
 
-    fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
-        for effect in &self.effects {
-            visitor(effect);
-        }
-        for effect in &self.alternative {
-            visitor(effect);
-        }
+impl crate::effects::EffectForecast for UnlessActionEffect {
+    fn forecast_children(&self) -> crate::effects::ForecastChildren {
+        crate::effects::ForecastChildren::Chosen
     }
+}
 
-    fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
-        Some(self)
-    }
-
+impl EffectExecutor for UnlessActionEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -361,22 +391,6 @@ impl EffectExecutor for UnlessActionEffect {
             ctx,
             crate::effects::EffectExecutionPurpose::Action,
         )
-    }
-
-    fn get_target_spec(&self) -> Option<&crate::target::ChooseSpec> {
-        super::target_metadata::first_target_spec(&[&self.effects])
-    }
-
-    fn decision_related_object_specs(&self) -> Vec<crate::target::ChooseSpec> {
-        super::target_metadata::related_object_specs(&[&self.effects])
-    }
-
-    fn target_description(&self) -> &'static str {
-        super::target_metadata::first_target_description(&[&self.effects], "target")
-    }
-
-    fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
-        super::target_metadata::first_target_count(&[&self.effects])
     }
 }
 
@@ -585,6 +599,8 @@ impl CostExecutableEffect for UnlessActionEffect {
 
 #[cfg(test)]
 mod tests {
+    use crate::effects::PreparedActionCapability as _;
+    use crate::effects::TargetingCapability as _;
     use super::*;
     use crate::card::CardBuilder;
     use crate::decision::DecisionMaker;

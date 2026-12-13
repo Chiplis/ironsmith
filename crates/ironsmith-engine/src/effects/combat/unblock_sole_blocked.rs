@@ -39,6 +39,20 @@ fn attackers_blocked_only_by(game: &GameState, blocker: ObjectId) -> Vec<ObjectI
         .collect()
 }
 
+crate::effect_defaults!(UnblockSoleBlockedAttackersEffect => UnblockSoleBlockedAttackersEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for UnblockSoleBlockedAttackersEffect {
+    fn get_target_spec(&self) -> Option<&crate::target::ChooseSpec> {
+        self.blocker.is_target().then_some(&self.blocker)
+    }
+
+    fn target_description(&self) -> &'static str {
+        "blocking creature"
+    }
+}
+
 impl EffectExecutor for UnblockSoleBlockedAttackersEffect {
     fn execute(
         &self,
@@ -70,13 +84,5 @@ impl EffectExecutor for UnblockSoleBlockedAttackersEffect {
             game.mark_continuous_state_dirty();
             Ok(EffectOutcome::count(unblocked.len() as i32))
         })
-    }
-
-    fn get_target_spec(&self) -> Option<&crate::target::ChooseSpec> {
-        self.blocker.is_target().then_some(&self.blocker)
-    }
-
-    fn target_description(&self) -> &'static str {
-        "blocking creature"
     }
 }

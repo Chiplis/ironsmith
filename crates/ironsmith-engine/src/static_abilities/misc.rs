@@ -2,6 +2,7 @@
 //!
 //! This module contains static abilities that don't fit neatly into other categories.
 
+use crate::effects::CostCapability as _;
 use super::{
     ChooseBasicLandTypeAsEntersSpec, ChooseCardNameAsEntersSpec, ChooseColorAsBecomesAttachedSpec,
     ChooseColorAsEntersSpec, ChooseCreatureTypeAsEntersSpec, ChooseLandTypeAsEntersSpec,
@@ -848,7 +849,6 @@ impl StaticAbilityKind for DayNightStartsDayAsEnters {
 /// returns ("Morph—Return a Bird you control to its owner's hand"): the
 /// choice and the return read as the one return cost.
 fn morph_cost_display(cost: &crate::cost::TotalCost) -> String {
-    use crate::effects::EffectExecutor as _;
     let Some(costs) = cost.as_all() else {
         return cost.display();
     };
@@ -1048,7 +1048,14 @@ impl StaticAbilityKind for DoesntUntap {
     }
 
     fn display(&self) -> String {
-        "Doesn't untap during your untap step".to_string()
+        self.recipient_rule().map(|rule| rule.display()).unwrap_or_default()
+    }
+
+    fn recipient_rule(&self) -> Option<super::RecipientRule> {
+        Some(super::RecipientRule::numbered(
+            "doesn't untap during your untap step",
+            "don't untap during your untap step",
+        ))
     }
 
     fn affects_untap(&self) -> bool {
@@ -1766,7 +1773,14 @@ impl StaticAbilityKind for CantBeBlockedUnlessAllDefendingCreaturesBlock {
     }
 
     fn display(&self) -> String {
-        "Can't be blocked unless all creatures defending player controls block it".to_string()
+        self.recipient_rule().map(|rule| rule.display()).unwrap_or_default()
+    }
+
+    fn recipient_rule(&self) -> Option<super::RecipientRule> {
+        Some(super::RecipientRule::numbered(
+            "can't be blocked unless all creatures defending player controls block it",
+            "can't be blocked unless all creatures defending player controls block them",
+        ))
     }
 
     fn grants_evasion(&self) -> bool {
@@ -2779,6 +2793,13 @@ impl EntersWithCounters {
 }
 
 impl StaticAbilityKind for EntersWithCounters {
+    fn canonical_model(&self) -> Option<super::CompiledStaticAbility> {
+        Some(super::CompiledStaticAbility::enters_with_counters_value(
+            self.counter_type,
+            self.count.clone(),
+        ))
+    }
+
     fn id(&self) -> StaticAbilityId {
         StaticAbilityId::EnterWithCounters
     }
@@ -3936,6 +3957,16 @@ impl StaticAbilityKind for PreventAllDamageDealtToAndByThisPermanent {
         format!("Prevent all damage that would be dealt to and dealt by {this_perm}.", this_perm = ironsmith_core::filter_model::this_perm()).to_string()
     }
 
+    fn recipient_reading(&self, recipient: &str, _singular: bool) -> Option<super::RecipientReading> {
+        Some(super::RecipientReading {
+            sentence: format!(
+                "Prevent all damage that would be dealt to and dealt by {}",
+                super::RecipientReading::mid_sentence(recipient)
+            ),
+            subject_led: false,
+        })
+    }
+
     fn generate_replacement_effect(
         &self,
         source: ObjectId,
@@ -4297,6 +4328,16 @@ impl StaticAbilityKind for PreventAllDamageToSelf {
 
     fn display(&self) -> String {
         "Prevent all damage that would be dealt to this creature.".to_string()
+    }
+
+    fn recipient_reading(&self, recipient: &str, _singular: bool) -> Option<super::RecipientReading> {
+        Some(super::RecipientReading {
+            sentence: format!(
+                "Prevent all damage that would be dealt to {}",
+                super::RecipientReading::mid_sentence(recipient)
+            ),
+            subject_led: false,
+        })
     }
 
     fn generate_replacement_effect(

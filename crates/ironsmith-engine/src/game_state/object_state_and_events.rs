@@ -52,7 +52,9 @@ impl GameState {
 
     /// Set summoning sickness on a creature.
     pub fn set_summoning_sick(&mut self, id: ObjectId) {
-        self.turn_store
+        // This receipt is consumed at upkeep. Only the sickness change
+        // below can invalidate characteristics during controller reconciliation.
+        self.turn_store.get_mut_for_derived_update()
             .came_under_control_since_last_upkeep
             .insert(id);
         if self.battlefield_flags_mut().summoning_sick.insert(id) {
@@ -1875,7 +1877,7 @@ impl GameState {
         use crate::static_abilities::StaticAbilityId::{Daybound, Nightbound};
         let ids = self.battlefield.clone();
         let mut designation_changed = false;
-        if !self.has_day_night {
+        if !self.has_day_night() {
             // CR 702.145d/g apply immediately, including when an ability is
             // gained or a permanent phases in, not only upon entry.
             let daybound = ids
@@ -1897,10 +1899,10 @@ impl GameState {
                     // CR 702.145c/f: a daybound permanent transforms at night
                     // only while front face up; a nightbound one by day only
                     // while back face up.
-                    && ((self.is_night
+                    && ((self.is_night()
                         && self.permanent_has_day_night_keyword(id, Daybound)
                         && !self.is_transformed_permanent(id))
-                        || (!self.is_night
+                        || (!self.is_night()
                             && self.permanent_has_day_night_keyword(id, Nightbound)
                             && self.is_transformed_permanent(id)))
             });
@@ -2016,7 +2018,7 @@ impl GameState {
         };
         let daybound_or_nightbound = !self.is_face_down(id) && (daybound || nightbound);
 
-        if !self.has_day_night {
+        if !self.has_day_night() {
             if sets_day_if_unset || daybound {
                 // CR 702.145d: a daybound permanent makes it day.
                 self.set_daytime(true);
@@ -2036,7 +2038,7 @@ impl GameState {
         // permanent enters transformed. Entering transformed isn't
         // transforming, so no transform event, "As this transforms" program or
         // transform count is produced for it.
-        if daybound_or_nightbound && self.has_day_night && self.is_night {
+        if daybound_or_nightbound && self.has_day_night() && self.is_night() {
             self.enter_daybound_permanent_transformed(id);
         }
         if daybound_or_nightbound {
@@ -2051,7 +2053,7 @@ impl GameState {
         let Some(spell) = self.object(id) else {
             return false;
         };
-        if !(self.has_day_night && self.is_night)
+        if !(self.has_day_night() && self.is_night())
             || spell.zone != Zone::Stack
             || spell.linked_face_layout != LinkedFaceLayout::TransformLike
             || !self.current_has_static_ability_id(
@@ -2114,16 +2116,12 @@ impl GameState {
     /// Change the designation without recursively refreshing characteristics.
     fn set_day_night_designation(&mut self, daytime: bool) -> bool {
         let night = !daytime;
-        let had_day_night = self.has_day_night;
-        let changed = self.is_night != night;
+        let had_day_night = self.has_day_night();
+        let changed = self.is_night() != night;
         if had_day_night && !changed {
             return false;
         }
-        self.has_day_night = true;
-        self.is_night = night;
-        // Day/night can affect continuous characteristics even when no
-        // daybound permanent needs to transform.
-        self.mark_continuous_state_dirty();
+        self.update_designations(|d| d.night = Some(night));
         // CR 731.1a: starting a designation is not "day becomes night" or
         // "night becomes day", the transition represented by this event.
         if had_day_night {
@@ -2155,11 +2153,11 @@ impl GameState {
     }
 
     pub fn has_day_night(&self) -> bool {
-        self.has_day_night
+        self.designations.night.is_some()
     }
 
     pub fn is_daytime(&self) -> bool {
-        self.has_day_night && !self.is_night
+        self.has_day_night() && !self.is_night()
     }
 
     /// Check if a permanent is phased out.
@@ -2399,9 +2397,12 @@ impl GameState {
     }
 
     fn commit_phase_duration_returns(&mut self, returns: std::collections::BTreeMap<ObjectId, bool>) {
+        if returns.is_empty() { return; }
+        // Evaluate prohibitions after all simultaneous source departures.
+        self.update_cant_effects();
         let mut incoming = Vec::new();
         for (object, tapped) in returns {
-            if !self.is_phased_out(object) || !self.object(object).is_some_and(|object| object.zone == Zone::Battlefield) { continue; }
+            if !self.can_phase_in_directly(object) { continue; }
             if tapped { self.tap(object); }
             incoming.push(object);
         }
@@ -4418,6 +4419,39 @@ impl GameState {
         }
     }
 
+    pub(crate) fn shuffle_face_down_exile_pile(&mut self, mut cards: Vec<ObjectId>) {
+        let Some(&pile) = cards.first() else { return };
+        self.shuffle_slice(&mut cards);
+        let tracking = self.exile_tracking_mut();
+        for (position, card) in cards.into_iter().enumerate() {
+            // CR 406.3 ends prior look permissions when the pile is shuffled.
+            tracking.face_down_exile_viewers.remove(&card);
+            tracking.shuffled_exile_positions.insert(card, (pile, position));
+        }
+    }
+
+    /// Shuffling ends an earlier view's ability to identify the card (CR 406.3).
+    pub fn is_in_shuffled_exile_pile(&self, card: ObjectId) -> bool {
+        self.exile_tracking.shuffled_exile_positions.contains_key(&card)
+    }
+
+    pub(crate) fn top_cards_of_exiled_piles(&self, members: &[ObjectId], exiler: Option<PlayerId>) -> Vec<ObjectId> {
+        let mut tops = std::collections::BTreeMap::new();
+        for &card in members {
+            if exiler.is_some_and(|player| self.source_exiler(card) != Some(player)) {
+                continue;
+            }
+            let Some(&(pile, position)) = self.exile_tracking.shuffled_exile_positions.get(&card) else {
+                continue;
+            };
+            let top = tops.entry(pile).or_insert((position, card));
+            if position < top.0 {
+                *top = (position, card);
+            }
+        }
+        tops.into_values().map(|(_, card)| card).collect()
+    }
+
     pub fn get_exiled_with_source_links(&self, source_id: ObjectId) -> &[ObjectId] {
         let source_id = self
             .exile_tracking
@@ -4750,6 +4784,7 @@ impl GameState {
     /// Remove an exiled card from all source-link lists.
     pub fn remove_exiled_with_source_link(&mut self, exiled_card_id: ObjectId) {
         let tracking = self.exile_tracking_mut();
+        tracking.shuffled_exile_positions.remove(&exiled_card_id);
         tracking.linked_exile_pairs.retain(|_, members| {
             members.retain(|member| *member != exiled_card_id);
             !members.is_empty()
@@ -5123,14 +5158,14 @@ impl GameState {
         }
         // CR 123.5b: the incoming component's stickers join the merged permanent.
         for component in incoming_ids {self.absorb_component_stickers(component,target_id);}
-        if from_battlefield{self.battlefield.remove_id(spell_id);}else{self.remove_object(spell_id);}
+        if from_battlefield{self.object_store.battlefield.remove_id(spell_id);}else{self.remove_object(spell_id);}
         self.mark_continuous_state_dirty();
         Some(target_id)
     }
 
     /// Record the destination objects created by a zone change.
     pub fn record_zone_change_results(&mut self, source_id: ObjectId, result_ids: Vec<ObjectId>) {
-        self.zone_change_result_objects
+        self.object_store.zone_change_result_objects
             .insert(source_id, result_ids);
     }
 
@@ -5163,7 +5198,7 @@ impl GameState {
 
     /// Take the destination objects created by a zone change.
     pub fn take_zone_change_results(&mut self, source_id: ObjectId) -> Vec<ObjectId> {
-        self.zone_change_result_objects
+        self.object_store.zone_change_result_objects
             .remove(&source_id)
             .unwrap_or_default()
     }
@@ -5309,6 +5344,14 @@ impl GameState {
         }
     }
 
+    // History publication below owns its own invalidation through
+    // invalidate_continuous_history_modifiers. Recording the same receipt in
+    // both histories must not invalidate a board that cannot read history.
+    // Any unrelated pending turn-store write keeps its own cursor.
+    pub(crate) fn history_for_publication(&mut self) -> &mut crate::turn_history::TurnHistory {
+        &mut self.turn_store.get_mut_for_derived_update().turn_history
+    }
+
     pub(crate) fn stage_turn_history_event(&mut self, incoming: &crate::triggers::TriggerEvent) {
         let incoming = self.event_with_retained_trigger_capture(incoming);
         let incoming = &incoming;
@@ -5334,22 +5377,21 @@ impl GameState {
         if event.completed_action_provenance().is_some() {
             let (object_snapshot, source_snapshot) = self.projected_turn_event_snapshots(&event);
             let record = self
-                .turn_store
-                .turn_history
+                .history_for_publication()
                 .refresh_completed_action_record(
                     &event,
                     object_snapshot.clone(),
                     source_snapshot.clone(),
                 )
                 .or_else(|| {
-                    self.turn_store
+                    self.turn_store.get_mut_for_derived_update()
                         .action_history
                         .refresh_completed_action_record(&event, object_snapshot, source_snapshot)
                 });
             if let Some(record) = record {
                 // Both views share one immutable receipt; replacing it retains
                 // chronology and never appends a past action into the new turn.
-                self.turn_store.action_history.replace_shared(record);
+                self.turn_store.get_mut_for_derived_update().action_history.replace_shared(record);
                 if event.kind() != crate::events::EventKind::CharacteristicGained {
                     self.invalidate_continuous_history_modifiers();
                 }
@@ -5372,8 +5414,7 @@ impl GameState {
             return;
         }
         let (object_snapshot, source_snapshot) = self.projected_turn_event_snapshots(&event);
-        self.turn_store
-            .turn_history
+        self.history_for_publication()
             .stage_event(&event, object_snapshot, source_snapshot);
         // See `record_turn_history_event`: a gained characteristic reports the
         // continuous state, it does not change it.
@@ -5439,7 +5480,7 @@ impl GameState {
                 .object(attacked.attacker)
                 .map(|object| object.stable_id)
         {
-            self.turn_store
+            self.turn_store.get_mut_for_derived_update()
                 .creature_last_attacked_turn
                 .insert(stable_id, self.turn.turn_number);
         }
@@ -5448,14 +5489,14 @@ impl GameState {
             && damage.amount > 0
             && let crate::events::DamageTarget::Player(player) = damage.target
         {
-            self.turn_store
+            self.turn_store.get_mut_for_derived_update()
                 .player_last_dealt_combat_damage_turn
                 .insert(player, self.turn.turn_number);
         }
         if let Some(blocked) = event.downcast::<crate::events::combat::CreatureBlockedEvent>()
             && let Some(stable_id) = self.object(blocked.blocker).map(|object| object.stable_id)
         {
-            self.turn_store
+            self.turn_store.get_mut_for_derived_update()
                 .creature_last_blocked_turn
                 .insert(stable_id, self.turn.turn_number);
         }
@@ -5470,7 +5511,7 @@ impl GameState {
         if let Some(attacker) = became_blocked
             && let Some(stable_id) = self.object(attacker).map(|object| object.stable_id)
         {
-            self.turn_store
+            self.turn_store.get_mut_for_derived_update()
                 .creature_last_became_blocked_turn
                 .insert(stable_id, self.turn.turn_number);
         }
@@ -5482,8 +5523,7 @@ impl GameState {
             // Record the occurrence there without queuing its triggers twice.
             store.turn_history.record_event(event, object_snapshot.clone(), source_snapshot.clone());
         }
-        self.turn_store
-            .turn_history
+        self.history_for_publication()
             .record_event(event, object_snapshot, source_snapshot);
         // A gained characteristic is published from a completed refresh: it
         // reports what the continuous state already is. Invalidating that
@@ -5496,7 +5536,7 @@ impl GameState {
         let Some(record) = self.turn_store.turn_history.event_records.last_shared() else {
             return;
         };
-        self.turn_store.action_history.push_shared(record);
+        self.turn_store.get_mut_for_derived_update().action_history.push_shared(record);
     }
 
     /// Read only proof for this exact occurrence from the current branch's
@@ -5558,18 +5598,16 @@ impl GameState {
         }
         let event = self.event_with_retained_trigger_capture(incoming);
         let turn_retained = self
-            .turn_store
-            .turn_history
+            .history_for_publication()
             .retain_trigger_capture_receipt(&event);
         let archived = self
-            .turn_store
+            .turn_store.get_mut_for_derived_update()
             .action_history
             .retain_trigger_capture_receipt(&event)
             .is_some();
         if !turn_retained && !archived {
             let (object_snapshot, source_snapshot) = self.projected_turn_event_snapshots(&event);
-            self.turn_store
-                .turn_history
+            self.history_for_publication()
                 .stage_event(&event, object_snapshot, source_snapshot);
         }
         for observations in &mut self.effect_store.action_observation_records {
@@ -5705,31 +5743,57 @@ impl GameState {
     pub(crate) fn randomize_uninspected_exile_choices(
         &self, chooser: PlayerId, selected: Vec<ObjectId>, eligible: &[ObjectId],
     ) -> Vec<ObjectId> {
+        let blind = |id| {
+            self.object(id).is_some_and(|object| object.zone == Zone::Exile)
+                && self.is_face_down(id)
+                && !self.can_player_look_at_face_down_exiled_card(id, chooser)
+        };
+        if !selected.iter().any(|&id| blind(id)) {
+            return selected;
+        }
+        #[derive(PartialEq)]
+        enum Pile {
+            Shuffled(ObjectId),
+            Arrival(crate::provenance::ProvNodeId, crate::events::EventCause),
+            Single(ObjectId),
+        }
         let pile = |id| {
+            if let Some(&(group, _)) = self.exile_tracking.shuffled_exile_positions.get(&id) {
+                return Pile::Shuffled(group);
+            }
             self.retained_action_observations()
                 .chain(self.effect_store.pending_trigger_events.iter())
                 .find_map(|event| {
                     let movement = event.downcast::<crate::events::zones::ZoneChangeEvent>()?;
-                    (movement.to == Zone::Exile && movement.result_objects.contains(&id))
-                        .then(|| (event.simultaneous_batch().unwrap_or(event.provenance()), movement.cause.clone()))
+                    (movement.to == Zone::Exile && movement.result_objects.contains(&id)).then(|| {
+                        Pile::Arrival(event.simultaneous_batch().unwrap_or(event.provenance()), movement.cause.clone())
+                    })
                 })
+                .unwrap_or(Pile::Single(id))
         };
+        // Fix specific choices before sampling any blind choices from the same pile.
+        let exact: Vec<_> = selected.iter().copied().filter(|&id| !blind(id)).collect();
         let mut result = Vec::with_capacity(selected.len());
         for id in selected {
-            if !self.object(id).is_some_and(|object| object.zone == Zone::Exile)
-                || !self.is_face_down(id) || self.can_player_look_at_face_down_exiled_card(id, chooser)
-            {
-                if !result.contains(&id) { result.push(id); }
+            if exact.contains(&id) {
+                if !result.contains(&id) {
+                    result.push(id);
+                }
                 continue;
             }
-            let occurrence = pile(id);
-            let mut members: Vec<_> = eligible.iter().copied().filter(|candidate|
-                !result.contains(candidate) && self.is_face_down(*candidate)
-                && self.object(*candidate).is_some_and(|object| object.zone == Zone::Exile)
-                && (if occurrence.is_some() { pile(*candidate) == occurrence } else { *candidate == id })
-            ).collect();
-            if members.len() > 1 { self.shuffle_slice(&mut members); }
-            if let Some(member) = members.first() { result.push(*member); }
+            let group = pile(id);
+            let mut members: Vec<_> = eligible.iter().copied().filter(|candidate| {
+                !result.contains(candidate) && !exact.contains(candidate)
+                    && self.is_face_down(*candidate)
+                    && self.object(*candidate).is_some_and(|object| object.zone == Zone::Exile)
+                    && pile(*candidate) == group
+            }).collect();
+            if members.len() > 1 {
+                self.shuffle_slice(&mut members);
+            }
+            if let Some(&member) = members.first() {
+                result.push(member);
+            }
         }
         result
     }
@@ -6053,7 +6117,7 @@ impl GameState {
         // Removing their staged row here would leave only the archive copy;
         // refreshing that archive cannot restore the current turn's history.
         if event.completed_action_provenance().is_none() {
-            self.turn_store.turn_history.remove_staged_event(initial_provenance);
+            self.history_for_publication().remove_staged_event(initial_provenance);
         }
         self.stage_turn_history_event(&event);
         if !self.effect_store.instruction_result_records.is_empty() {

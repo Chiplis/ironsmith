@@ -261,7 +261,7 @@ fn job_select_materialization_doubled_tokens_offer_one_attachment_to_current_equ
                 pause: true,
                 pending: false,
             };
-            resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_pending();
             assert!(dm.awaiting_choice());
             assert_eq!(
                 game.stack.len(),
@@ -278,7 +278,7 @@ fn job_select_materialization_doubled_tokens_offer_one_attachment_to_current_equ
             assert_eq!(game.object(equipment).unwrap().attached_to, None);
             dm.pause = false;
             dm.pending = false;
-            resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             let chosen = dm.chosen.expect("doubled tokens must offer a choice");
             assert_attached(&game, equipment, chosen);
             let tokens = game

@@ -4,7 +4,7 @@ use crate::{ChooseSpec, ObjectFilter, PlayerFilter};
 
 /// Sources are identities or characteristics at the time damage was dealt.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub enum DamageHistorySources {
     Any,
     Reference(Box<ChooseSpec>),
@@ -16,7 +16,7 @@ pub enum DamageHistorySources {
 /// Object references name an exact incarnation, including a departed object
 /// retained by the resolving ability. Matching filters inspect event receipts.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub enum DamageHistoryRecipients {
     Any,
     Reference(Box<ChooseSpec>),
@@ -25,7 +25,7 @@ pub enum DamageHistoryRecipients {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk, Hash)]
 pub enum DamageHistoryReduction {
     Total,
     LargestSourceTotal,
@@ -36,7 +36,7 @@ pub enum DamageHistoryReduction {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct DamageHistoryQuery {
     pub sources: DamageHistorySources,
     pub recipients: DamageHistoryRecipients,

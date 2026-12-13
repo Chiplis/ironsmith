@@ -34,16 +34,24 @@ fn exile_body(subject: ChooseSpec) -> Effect {
     Effect::move_to_zone(subject, Zone::Exile, true)
 }
 
-impl EffectExecutor for ExileTaggedWhenSourceLeavesEffect {
-    fn forecast_children(&self) -> crate::effects::ForecastChildren {
-        crate::effects::ForecastChildren::Deferred
-    }
+crate::effect_defaults!(ExileTaggedWhenSourceLeavesEffect => ExileTaggedWhenSourceLeavesEffect;
+    TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability
+);
 
+impl crate::effects::EffectStructure for ExileTaggedWhenSourceLeavesEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
         visitor(&exile_body(ChooseSpec::Tagged(self.tag.clone())));
     }
     fn visit_resolution_child_effects(&self, _visitor: &mut dyn FnMut(&Effect)) {}
+}
 
+impl crate::effects::EffectForecast for ExileTaggedWhenSourceLeavesEffect {
+    fn forecast_children(&self) -> crate::effects::ForecastChildren {
+        crate::effects::ForecastChildren::Deferred
+    }
+}
+
+impl EffectExecutor for ExileTaggedWhenSourceLeavesEffect {
     fn execute(
         &self,
         game: &mut GameState,

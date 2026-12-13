@@ -74,7 +74,7 @@ fn destroy(victim_type: CardType, destroyer: PlayerId) -> Zone {
     let mut queue = TriggerQueue::new();
     ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
     while !game.stack.is_empty() {
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     }
     let id = game.find_object_by_stable_id(victim_stable).unwrap();
     let object = game.object(id).unwrap();

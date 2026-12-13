@@ -151,14 +151,20 @@ fn maybe_put_cascade_land_onto_battlefield(
     .map(Some)
 }
 
-impl EffectExecutor for CascadeEffect {
+crate::effect_defaults!(CascadeEffect => CascadeEffect;
+    TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for CascadeEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
         super::runtime_helpers::visit_library_cast_program(visitor, PlayerFilter::You, LibraryConsultMode::Exile,
             crate::target::ObjectFilter::nonland().with_mana_value(crate::filter::Comparison::LessThanExpr(Box::new(
                 crate::effect::Value::ManaValueOf(Box::new(crate::target::ChooseSpec::Source))))),
             crate::effects::ConsultTopOfLibraryStopRule::FirstMatch, "__cascade_all", "__cascade_match", false, LibraryBottomOrder::Random);
     }
+}
 
+impl EffectExecutor for CascadeEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,

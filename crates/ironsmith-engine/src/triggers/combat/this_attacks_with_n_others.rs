@@ -198,6 +198,10 @@ impl TriggerMatcher for ThisAttacksWithNOthersTrigger {
         self.subject_filter.is_none() && event_kind == EventKind::CreatureAttacked
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         let subject = self.displayed_other_subject();
         if self.exact {

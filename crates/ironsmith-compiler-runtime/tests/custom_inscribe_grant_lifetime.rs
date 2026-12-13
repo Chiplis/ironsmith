@@ -21,7 +21,7 @@ fn activate(game:&mut GameState,source:ObjectId,dm:&mut Choices){
     let action=compute_legal_actions(game,A).unwrap().into_iter().find(|action|matches!(action,LegalAction::ActivateAbility{source:id,..}if *id==source)).expect("actual granted hand activation");
     let mut queue=ironsmith::triggers::TriggerQueue::new();let mut state=PriorityLoopState::new(2);let mut progress=apply_priority_response_with_dm(game,&mut queue,&mut state,&PriorityResponse::PriorityAction(action),dm).unwrap();
     for _ in 0..64{if !state.has_pending_action(){break;}let ironsmith::GameProgress::NeedsDecisionCtx(ctx)=progress else{panic!("{progress:?}")};progress=apply_decision_context_with_dm(game,&mut queue,&mut state,&ctx,dm).unwrap();}
-    assert!(!state.has_pending_action());ironsmith::game_loop::resolve_stack_entry_with(game,dm).unwrap();
+    assert!(!state.has_pending_action());ironsmith::game_loop::resolve_stack_entry_with(game,dm).unwrap().expect_complete();
 }
 fn attack(game:&mut GameState,host:ObjectId,dm:&mut Choices)->usize{
     game.queue_trigger_event(Default::default(),ironsmith::triggers::TriggerEvent::new(ironsmith::events::CreatureAttackedEvent::new(host,ironsmith::events::AttackEventTarget::Player(B)),Default::default()));
@@ -41,7 +41,7 @@ fn palace_static_exile_grant_tracks_keyword_presence_without_destroying_retained
     for definition in definitions("msem-422"){
         let (mut game,grantor,source,host,mut dm)=setup(&definition);let stable=game.object(source).unwrap().stable_id;
         game.player_mut(A).unwrap().mana_pool.add(ironsmith::mana::ManaSymbol::Blue,1);activate(&mut game,source,&mut dm);let exiled=game.find_object_by_stable_id(stable).unwrap();assert_eq!(game.object(exiled).unwrap().zone,Zone::Exile);
-        assert_eq!(attack(&mut game,host,&mut dm),1);ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+        assert_eq!(attack(&mut game,host,&mut dm),1);ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
         let hand=move_to(&mut game,grantor,Zone::Hand);assert_eq!(attack(&mut game,host,&mut dm),0,"represented exile static ability is absent when no grantor gives the card its keyword");
         move_to(&mut game,hand,Zone::Battlefield);assert_eq!(attack(&mut game,host,&mut dm),1,"restoring keyword while exact exiled card/host remain restores static grant");
         assert_eq!(game.find_object_by_stable_id(stable),Some(exiled));

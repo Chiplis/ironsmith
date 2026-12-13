@@ -118,6 +118,10 @@ fn pending_completion_restores_all_originals_and_one_shots_before_native_retry()
 }
 
 #[derive(Debug, Clone)] struct Fail;
+crate::effect_defaults!(Fail => Native;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for Fail {
     fn execute(&self, _: &mut GameState, _: &mut ExecutionContext) -> Result<EffectOutcome, ExecutionError> {
         Err(ExecutionError::InternalError("counter completion failed".into()))

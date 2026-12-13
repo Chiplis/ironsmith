@@ -85,8 +85,8 @@ fn prepared_creature_has_copiable_selected_values_and_restores_normal_values_aft
   let copied_spell=game.stack.last().unwrap().object_id;assert_ne!(copied_spell,spell);
   assert_eq!(game.object(copied_spell).unwrap().mana_cost_owned().unwrap().to_oracle(),"{2}{B}");
   assert_eq!((game.current_characteristics(copied_spell).unwrap().power,game.current_characteristics(copied_spell).unwrap().toughness),(Some(3),Some(2)));
-  resolve_stack_entry_with(&mut game,&mut play::Script::default()).unwrap();
-  resolve_stack_entry_with(&mut game,&mut play::Script::default()).unwrap();
+  resolve_stack_entry_with(&mut game,&mut play::Script::default()).unwrap().expect_complete();
+  resolve_stack_entry_with(&mut game,&mut play::Script::default()).unwrap().expect_complete();
   let permanent=game.find_object_by_stable_id(stable).unwrap();assert_eq!(game.object(permanent).unwrap().zone,Zone::Battlefield);
   let original=game.object(permanent).unwrap().clone();let copy=game.create_object_from_definition(&d,play::A,Zone::Battlefield);
   game.object_mut(copy).unwrap().copy_copiable_values_from(&original);
@@ -104,7 +104,7 @@ fn cost_only_source_retains_absent_power_toughness_and_resolves_normally() {
   play::give_mana(&mut game,play::A,ManaSymbol::Red,2);play::give_mana(&mut game,play::A,ManaSymbol::Colorless,1);
   let spell=cast_existing(&mut game,id);let object=game.object(spell).unwrap();
   assert_eq!(object.mana_cost_owned().unwrap().to_oracle(),"{1}{R}{R}");assert_eq!((object.base_power,object.base_toughness),(None,None));
-  resolve_stack_entry_with(&mut game,&mut play::Script{modes:vec![0,1],..Default::default()}).unwrap();
+  resolve_stack_entry_with(&mut game,&mut play::Script{modes:vec![0,1],..Default::default()}).unwrap().expect_complete();
   assert_eq!(game.object(game.find_object_by_stable_id(stable).unwrap()).unwrap().zone,Zone::Graveyard);
  }
 }
@@ -114,7 +114,7 @@ fn selected_instant_resolves_its_program_before_entering_as_the_printed_creature
   let mut game=play::game();let id=prepare(&mut game,&d);let stable=game.object(id).unwrap().stable_id;later(&mut game);
   play::give_mana(&mut game,play::A,ManaSymbol::Black,2);play::give_mana(&mut game,play::A,ManaSymbol::Colorless,4);
   let spell=cast_existing(&mut game,id);assert!(game.object(spell).unwrap().has_card_type(ironsmith::CardType::Instant));
-  resolve_stack_entry_with(&mut game,&mut play::Script::default()).unwrap();
+  resolve_stack_entry_with(&mut game,&mut play::Script::default()).unwrap().expect_complete();
   let permanent=game.find_object_by_stable_id(stable).unwrap();let object=game.object(permanent).unwrap();
   assert_eq!(object.zone,Zone::Battlefield);assert!(object.has_card_type(ironsmith::CardType::Creature));
   assert!(!object.has_card_type(ironsmith::CardType::Instant));assert!(object.subtypes.contains(&ironsmith::Subtype::Nightmare));
@@ -143,7 +143,7 @@ fn the_source_instant_cast_normally_does_not_enter_as_a_creature() {
   for symbol in [ManaSymbol::Green,ManaSymbol::White,ManaSymbol::Blue,ManaSymbol::Colorless] {play::give_mana(&mut game,play::A,symbol,1);}
   let spell=play::cast(&mut game,play::A,&d,&mut play::Script::default());let stable=game.object(spell).unwrap().stable_id;
   assert!(game.object(spell).unwrap().prototype_cast_state.is_none());
-  resolve_stack_entry_with(&mut game,&mut play::Script::default()).unwrap();
+  resolve_stack_entry_with(&mut game,&mut play::Script::default()).unwrap().expect_complete();
   let object=game.object(game.find_object_by_stable_id(stable).unwrap()).unwrap();
   assert_eq!(object.zone,Zone::Graveyard);assert!(object.has_card_type(ironsmith::CardType::Instant));
   assert!(!object.has_card_type(ironsmith::CardType::Creature));

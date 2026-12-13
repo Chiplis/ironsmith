@@ -54,6 +54,7 @@ pub struct ReplacementEffect {
     /// Stable originating occurrence plus generated branch, when produced
     /// from an object's abilities. Controller and mutable payload are not identity.
     pub ability_origin: Option<ReplacementAbilityOrigin>,
+    pub linked_exile_pair: Option<ironsmith_core::LinkedExilePair>,
 
     /// Whether the affected player may decline this replacement effect.
     /// Optional effects are expanded into an explicit no-op CR 616 choice
@@ -790,6 +791,9 @@ pub struct ReplacementEffectManager {
     /// but not to a new damage instruction executed by a replacement payload.
     damage_occurrence_frames: Vec<std::collections::HashSet<ReplacementEffectId>>,
 
+    /// Unused replacements limited to the current combat phase.
+    until_end_of_combat_effects: std::collections::HashSet<ReplacementEffectId>,
+
     /// Temporary replacement effects that expire during cleanup.
     until_end_of_turn_effects: std::collections::HashSet<ReplacementEffectId>,
 
@@ -908,6 +912,7 @@ impl ReplacementEffectManager {
         self.batch_one_shot_effects.remove(&id);
         self.pending_batch_one_shot_effects.remove(&id);
         self.next_damage_occurrence_effects.remove(&id);
+        self.until_end_of_combat_effects.remove(&id);
         for frame in &mut self.damage_occurrence_frames {
             frame.remove(&id);
         }
@@ -1267,6 +1272,7 @@ impl ReplacementEffectManager {
             if !self.pending_batch_one_shot_effects.is_empty() {
                 self.pending_batch_one_shot_effects.remove(&id);
             }
+            self.until_end_of_combat_effects.remove(&id);
             if !self.next_damage_occurrence_effects.is_empty() {
                 self.next_damage_occurrence_effects.remove(&id);
             }
@@ -1470,6 +1476,16 @@ impl ReplacementEffectManager {
         }
     }
 
+    pub(crate) fn expire_at_end_of_combat(&mut self, id: ReplacementEffectId) {
+        self.until_end_of_combat_effects.insert(id);
+    }
+
+    pub(crate) fn clear_end_of_combat_effects(&mut self) {
+        for id in std::mem::take(&mut self.until_end_of_combat_effects) {
+            self.remove_effect(id);
+        }
+    }
+
     /// Clear all one-shot effects (e.g., at end of turn).
     pub fn clear_one_shot_effects(&mut self) {
         // A followed replacement whose card is already a spell on the stack
@@ -1538,6 +1554,7 @@ impl ReplacementEffect {
             matcher: Some(Box::new(matcher)),
             static_ability_instance: None,
             ability_origin: None,
+            linked_exile_pair: None,
             optional: false,
             optional_by_controller: false,
         }
@@ -1560,6 +1577,7 @@ impl ReplacementEffect {
             matcher: Some(matcher),
             static_ability_instance: None,
             ability_origin: None,
+            linked_exile_pair: None,
             optional: false,
             optional_by_controller: false,
         }
@@ -1685,6 +1703,7 @@ impl ReplacementEffect {
             matcher: self.matcher.as_ref().map(|matcher| matcher.clone_box()),
             static_ability_instance: self.static_ability_instance,
             ability_origin: self.ability_origin.clone(),
+            linked_exile_pair: self.linked_exile_pair,
             optional: false,
             optional_by_controller: false,
         })

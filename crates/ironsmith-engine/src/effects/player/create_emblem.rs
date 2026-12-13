@@ -9,6 +9,10 @@ use crate::object::Object;
 use crate::zone::Zone;
 pub type CreateEmblemEffect = ironsmith_core::CreateEmblemEffect<EmblemDescription>;
 
+crate::effect_defaults!(CreateEmblemEffect => CreateEmblemEffect;
+    TargetingCapability, CostCapability, ManaProductionCapability
+);
+
 /// Effect that creates an emblem for the controller.
 ///
 /// Emblems are permanent game objects created by planeswalker ultimates.
@@ -27,17 +31,15 @@ pub type CreateEmblemEffect = ironsmith_core::CreateEmblemEffect<EmblemDescripti
 ///     .with_ability(ability);
 /// let effect = CreateEmblemEffect::new(emblem);
 /// ```
-impl EffectExecutor for CreateEmblemEffect {
-    fn forecast_children(&self) -> crate::effects::ForecastChildren {
-        crate::effects::ForecastChildren::Deferred
-    }
-
+impl crate::effects::EffectStructure for CreateEmblemEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&crate::effect::Effect)) {
         for ability in &self.emblem.abilities {
             crate::ability::visit_owned_effects(ability, visitor);
         }
     }
+}
 
+impl crate::effects::PreparedActionCapability for CreateEmblemEffect {
     fn supports_simultaneous_player_action(&self) -> bool {
         true
     }
@@ -52,7 +54,15 @@ impl EffectExecutor for CreateEmblemEffect {
             iterated_player: ctx.iteration.iterated_player,
         }))
     }
+}
 
+impl crate::effects::EffectForecast for CreateEmblemEffect {
+    fn forecast_children(&self) -> crate::effects::ForecastChildren {
+        crate::effects::ForecastChildren::Deferred
+    }
+}
+
+impl EffectExecutor for CreateEmblemEffect {
     fn execute(
         &self,
         game: &mut GameState,

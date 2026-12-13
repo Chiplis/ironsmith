@@ -67,6 +67,10 @@ fn noted_snapshots(
         .collect()
 }
 
+crate::effect_defaults!(NoteCountersEffect => NoteCountersEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for NoteCountersEffect {
     fn execute(
         &self,

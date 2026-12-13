@@ -103,14 +103,6 @@
             idx += 3;
             continue;
         }
-        if idx + 1 < filtered.len()
-            && let Some(compact) =
-                describe_exile_source_and_unless_pays_target(&[filtered[idx], filtered[idx + 1]])
-        {
-            parts.push(compact);
-            idx += 2;
-            continue;
-        }
         if idx + 2 < filtered.len()
             && let Some(compact) = describe_target_groups_then_random_destroy(&[
                 filtered[idx],
@@ -394,32 +386,6 @@
             continue;
         }
 
-        // "Shuffle up to four cards you own from outside the game into your
-        // library." (Research): an outside-the-game choice whose only consumer
-        // is the following shuffle of exactly the chosen cards.
-        if let [choose_effect, shuffle_effect, ..] = &filtered[idx..]
-            && let Some(choose) = structural_unwrap_render_wrappers(choose_effect)
-                .downcast_ref::<crate::effects::ChooseObjectsEffect>()
-            && let Some(shuffle) = structural_unwrap_render_wrappers(shuffle_effect)
-                .downcast_ref::<crate::effects::ShuffleObjectsIntoLibraryEffect>()
-            && choose.chooser == PlayerFilter::You
-            && (choose.zone == Some(Zone::OutsideGame)
-                || choose.filter.zone == Some(Zone::OutsideGame))
-            && matches!(shuffle.target.base(), ChooseSpec::Tagged(_))
-            && shuffle.player == PlayerFilter::You
-            && let Some(selection) = describe_effect(choose_effect)
-                .trim_end_matches('.')
-                .strip_prefix("Choose ")
-                .and_then(|rest| rest.strip_suffix(" outside the game"))
-                .map(str::to_string)
-        {
-            parts.push(format!(
-                "Shuffle {selection} from outside the game into your library"
-            ));
-            idx += 2;
-            continue;
-        }
-
         // "You may put a Human creature card from among them onto the
         // battlefield tapped and attacking." (Winota): an optional single (or
         // any-number) pick from the looked-at cards, each moved to the
@@ -470,11 +436,9 @@
             } else {
                 with_indefinite_article(strip_indefinite_article(&card_text))
             };
-            if !selection.contains("this way") {
-                parts.push(format!("You may put {selection} from among them {placement}"));
-                idx += 2;
-                continue;
-            }
+            parts.push(format!("You may put {selection} from among them {placement}"));
+            idx += 2;
+            continue;
         }
 
         // "Put all Goblin creature cards with mana value 5 or less from among
@@ -584,7 +548,6 @@
             };
             if let Some(pool) = pool
                 && !plural.is_empty()
-                && !plural.contains("this way")
             {
                 parts.push(format!("Put all {plural} {pool} {destination} and {rest_text}"));
                 idx += 3;

@@ -36,24 +36,16 @@ pub(crate) fn strip_parenthetical_segments(text: &str) -> String {
     out.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-pub(crate) fn additionalize_card_count_phrase(phrase: &str) -> String {
-    if let Some(rest) = phrase.strip_prefix("a card") {
-        return format!("an additional card{rest}");
-    }
-    if let Some(rest) = phrase.strip_prefix("cards") {
-        return format!("additional cards{rest}");
-    }
-    if let Some(card_index) = phrase.find(" cards") {
-        return format!(
-            "{} additional{}",
-            &phrase[..card_index],
-            &phrase[card_index..]
-        );
-    }
-    format!("additional {phrase}")
+pub(crate) fn describe_card_count(value: &Value) -> String {
+    describe_card_count_with_unit(value, false)
 }
 
-pub(crate) fn describe_card_count(value: &Value) -> String {
+/// `additional` names the counted unit "additional card(s)": the count's
+/// `AdditionalCards` surface ("draw an additional card", "draws two
+/// additional cards").
+fn describe_card_count_with_unit(value: &Value, additional: bool) -> String {
+    let cards = if additional { "additional cards" } else { "cards" };
+    let a_card = if additional { "an additional card" } else { "a card" };
     if value.has_surface_hint(ironsmith_core::ValueSurfaceHint::OpponentsDealtDamageThisWay) {
         return "cards equal to the number of opponents dealt damage this way".to_string();
     }
@@ -67,26 +59,26 @@ pub(crate) fn describe_card_count(value: &Value) -> String {
         let count = value
             .clone()
             .without_surface_hint(ironsmith_core::ValueSurfaceHint::AdditionalCards);
-        return additionalize_card_count_phrase(&describe_card_count(&count));
+        return describe_card_count_with_unit(&count, true);
     }
     match value {
-        Value::Fixed(1) => "a card".to_string(),
+        Value::Fixed(1) => a_card.to_string(),
         Value::Fixed(n) => {
             if *n >= 0 {
                 let n_u32 = *n as u32;
                 if let Some(word) = small_number_word(n_u32) {
-                    return format!("{word} cards");
+                    return format!("{word} {cards}");
                 }
             }
-            format!("{n} cards")
+            format!("{n} {cards}")
         }
         Value::CardTypesAmong(_)
         | Value::PermanentTypesAmong(_)
         | Value::CardTypesInGraveyard(_) => {
-            format!("X cards, where X is {}", describe_value(value))
+            format!("X {cards}, where X is {}", describe_value(value))
         }
         value if value.has_surface_hint(ironsmith_core::ValueSurfaceHint::Difference) => {
-            "cards equal to the difference".to_string()
+            format!("{cards} equal to the difference")
         }
         value
             if value.has_surface_hint(ironsmith_core::ValueSurfaceHint::EqualTo)
@@ -95,7 +87,7 @@ pub(crate) fn describe_card_count(value: &Value) -> String {
             let amount = value
                 .clone()
                 .without_surface_hint(ironsmith_core::ValueSurfaceHint::EqualTo);
-            format!("cards equal to {}", describe_value(&amount))
+            format!("{cards} equal to {}", describe_value(&amount))
         }
         // "discards half the cards in their hand, rounded up": the counted
         // cards are the hand itself, so oracle drops "the number of".
@@ -108,23 +100,49 @@ pub(crate) fn describe_card_count(value: &Value) -> String {
         }
         _ => {
             if let Some(backref) = describe_effect_count_backref(value) {
-                format!("{backref} cards")
+                format!("{backref} {cards}")
             } else {
-                let value_text = describe_value(value);
+                let (value_text, counted) = describe_value_counted_objects(value);
                 if value_text_describes_card_count(&value_text) {
-                    value_text
+                    if additional { a_card.to_string() } else { value_text }
                 } else if let Some((base, rounding)) = [", rounded down", ", rounded up"]
                     .into_iter()
                     .find_map(|rounding| Some((value_text.strip_suffix(rounding)?, rounding)))
                 {
                     // "draw half X cards, rounded down".
-                    format!("{base} cards{rounding}")
+                    format!("{base} {cards}{rounding}")
                 } else {
-                    format!("{value_text} cards")
+                    let text = format!("{value_text} {cards}");
+                    // "the number of <objects> cards": a composer may word
+                    // the count per object ("a card for each <object>").
+                    if let Some(objects) = counted {
+                        CARD_COUNT_OBJECTS
+                            .with(|cell| *cell.borrow_mut() = Some((text.clone(), objects)));
+                    }
+                    text
                 }
             }
         }
     }
+}
+
+thread_local! {
+    /// The last card count a renderer assembled as "the number of <objects>
+    /// cards": its text and the objects it counts.
+    static CARD_COUNT_OBJECTS: std::cell::RefCell<Option<(String, String)>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// A card count's text, rendered by `render`, and the objects it counts when
+/// its renderer assembled it as "the number of <objects> cards".
+pub(crate) fn card_count_counted_objects(render: impl FnOnce() -> String) -> (String, Option<String>) {
+    CARD_COUNT_OBJECTS.with(|cell| cell.borrow_mut().take());
+    let text = render();
+    // Parts reported for a nested count are not this count's parts.
+    let objects = CARD_COUNT_OBJECTS
+        .with(|cell| cell.borrow_mut().take())
+        .and_then(|(counted_text, objects)| (counted_text == text).then_some(objects));
+    (text, objects)
 }
 
 fn half_of_hand_rounding(inner: &Value) -> Option<(&PlayerFilter, &'static str)> {
@@ -167,11 +185,6 @@ pub(crate) fn counters_removed_this_way_multiplier(value: &Value) -> Option<i32>
 pub(crate) fn value_text_describes_card_count(text: &str) -> bool {
     let lower = text.to_ascii_lowercase();
     lower == "a card"
-        || lower.ends_with(" card")
-        || lower.ends_with(" cards")
-        || lower.contains("number of cards")
-        || lower.contains("cards a player")
-        || lower.contains("cards that player")
 }
 
 /// Return the authored additional-cost object surface when a discard count
@@ -270,12 +283,6 @@ pub(crate) fn describe_discard_count(value: &Value, filter: Option<&ObjectFilter
         );
     }
 
-    if filter.is_none()
-        && let Some(fraction) = describe_player_quantity_unit_fraction(value)
-        && fraction.contains(" hand,")
-    {
-        return fraction;
-    }
     let Some(filter) = filter else {
         return match value.unhinted() {
             Value::BasicLandTypesAmong(filter) => {
@@ -442,15 +449,16 @@ pub(crate) fn describe_discard_card_phrase(filter: &ObjectFilter) -> String {
     bare.targets_object = None;
     bare.tagged_constraints.clear();
 
-    let mut phrase = strip_indefinite_article(&bare.description()).to_string();
-    if let Some(stripped) = phrase.strip_suffix(" in hand") {
-        phrase = stripped.to_string();
+    // A discard always takes cards from a hand: the zone goes unstated and
+    // the object is named as a card.
+    if bare.zone == Some(Zone::Hand) {
+        bare.zone = None;
     }
+    bare.set_explicit_card_noun(true);
+
+    let phrase = strip_indefinite_article(&bare.description()).to_string();
     if phrase.is_empty() || phrase == "object" || phrase == "objects" {
         return "card".to_string();
-    }
-    if !phrase.contains("card") {
-        phrase.push_str(" card");
     }
     phrase
 }
@@ -597,7 +605,7 @@ fn describe_all_with_relation_exception_and_additional_sets(
         return None;
     }
 
-    let base = pluralize_relative_object_phrase(strip_indefinite_article(&base.description()));
+    let base = pluralize_relative_object_phrase(base.describe().without_article());
     let characteristics = relation
         .characteristics
         .iter()
@@ -613,7 +621,7 @@ fn describe_all_with_relation_exception_and_additional_sets(
         .iter()
         .map(|branch| {
             let branch =
-                pluralize_relative_object_phrase(strip_indefinite_article(&branch.description()));
+                pluralize_relative_object_phrase(branch.describe().without_article());
             format!("all {branch}")
         })
         .collect::<Vec<_>>();
@@ -1014,16 +1022,10 @@ pub(crate) fn describe_count_filter_value_subject(filter: &ObjectFilter) -> Stri
         // result: "the number of cards exiled this way" (Painbringer).
         if filter.tagged_constraints.iter().all(|constraint| {
             constraint.relation == TaggedOpbjectRelation::IsTaggedObject
-                && constraint.tag.as_str().starts_with("exile_cost_")
+                && constraint.tag.kind().is_result_of(crate::tag::TagRole::ExileCost)
         }) {
             return "cards exiled this way".to_string();
         }
-        return "those cards".to_string();
-    }
-    if filter.tagged_constraints.iter().any(|constraint| {
-        constraint.relation == TaggedOpbjectRelation::IsTaggedObject
-            && constraint.tag.as_str().starts_with("milled_")
-    }) {
         return "those cards".to_string();
     }
     if filter.zone == Some(Zone::Hand) && filter.owner.is_none() {
@@ -1032,7 +1034,7 @@ pub(crate) fn describe_count_filter_value_subject(filter: &ObjectFilter) -> Stri
         unscoped.single_graveyard = false;
         unscoped.set_explicit_card_noun(true);
         let subject =
-            pluralize_noun_phrase(strip_indefinite_article(&unscoped.description()).trim());
+            pluralize_noun_phrase(unscoped.describe().without_article().trim());
         return format!("{subject} in all players' hands");
     }
     if filter.zone == Some(Zone::Graveyard)
@@ -1060,7 +1062,7 @@ pub(crate) fn describe_count_filter_value_subject(filter: &ObjectFilter) -> Stri
             ""
         };
         let subject =
-            pluralize_noun_phrase(strip_indefinite_article(&unscoped.description()).trim());
+            pluralize_noun_phrase(unscoped.describe().without_article().trim());
         // A count of a card-type union reads conjunctively: "the number of
         // instant and sorcery cards in your graveyard".
         let type_union = filter
@@ -1095,7 +1097,7 @@ pub(crate) fn describe_count_filter_value_subject(filter: &ObjectFilter) -> Stri
         if unscoped != ObjectFilter::default() {
             unscoped.set_explicit_card_noun(true);
             let subject =
-                pluralize_noun_phrase(strip_indefinite_article(&unscoped.description()).trim());
+                pluralize_noun_phrase(unscoped.describe().without_article().trim());
             return format!("{subject} in {} hand", describe_possessive_player_filter(owner));
         }
         return format!("cards in {} hand", describe_possessive_player_filter(owner));
@@ -1150,25 +1152,12 @@ pub(crate) fn describe_count_filter_value_subject(filter: &ObjectFilter) -> Stri
         let mut bare = filter.clone();
         bare.controller = None;
         let subject = pluralize_noun_phrase(
-            strip_indefinite_article(&bare.description())
-                .trim()
-                .trim_end_matches(" on the battlefield")
-                .trim(),
+            bare.describe().without_article().trim(),
         );
         return format!("{subject} your opponents control");
     }
 
-    let has_sacrificed_tag = filter.tagged_constraints.iter().any(|constraint| {
-        constraint.relation == TaggedOpbjectRelation::IsTaggedObject
-            && matches!(
-                tag_action_from_name(constraint.tag.as_str()),
-                Some("sacrificed")
-            )
-    });
-    let has_sacrifice_cost_tag = filter.tagged_constraints.iter().any(|constraint| {
-        constraint.relation == TaggedOpbjectRelation::IsTaggedObject
-            && constraint.tag.as_str().starts_with("sacrifice_cost_")
-    });
+    let has_sacrificed_tag = count_filter_names_sacrificed_objects(filter);
     // Count surfaces use the same authored controller/qualifier ordering as
     // explicit for-each loops. Calling the raw filter description here
     // canonicalized "creature with power 4 or greater you control" back to
@@ -1210,21 +1199,6 @@ pub(crate) fn describe_count_filter_value_subject(filter: &ObjectFilter) -> Stri
     if !plural_type_union {
         subject = pluralize_noun_phrase(&subject);
     }
-    if let Some(rest) = subject.strip_prefix("another ") {
-        subject = format!("other {rest}");
-    }
-    let attachment_already_implies_battlefield = filter.attached_to_object.is_some()
-        || filter.attached_to_player.is_some()
-        || filter
-            .tagged_constraints
-            .iter()
-            .any(|constraint| constraint.relation == TaggedOpbjectRelation::AttachedToTaggedObject);
-    if attachment_already_implies_battlefield {
-        subject = subject.trim_end_matches(" on the battlefield").to_string();
-    }
-    if let Some(rest) = subject.strip_prefix("the active player's ") {
-        subject = format!("{rest} they control");
-    }
 
     // Zone-restricted counts with no owner specified are typically phrased
     // as "in all <zone>s" in oracle text ("all players' hands", "all graveyards").
@@ -1249,13 +1223,11 @@ pub(crate) fn describe_count_filter_value_subject(filter: &ObjectFilter) -> Stri
         subject.push_str(&scope);
     }
 
-    let mentions_location = subject.contains(" in ") || subject.contains(" on ");
+    let mentions_location = subject.contains(" on ");
     // Prefer filter metadata over brittle string matching. Oracle typically omits
     // "on the battlefield" when "you control"/"an opponent controls"/ownership is stated.
     let mentions_controller_or_owner = filter.controller.is_some()
-        || filter.owner.is_some()
-        || subject.contains(" controls")
-        || subject.contains(" owns");
+        || filter.owner.is_some();
     let is_combat_restricted = filter.attacking
         || filter.nonattacking
         || filter.blocking
@@ -1280,7 +1252,7 @@ pub(crate) fn describe_count_filter_value_subject(filter: &ObjectFilter) -> Stri
     {
         subject.push_str(" on the battlefield");
     }
-    if has_sacrificed_tag && !has_sacrifice_cost_tag {
+    if has_sacrificed_tag {
         // The generic tagged-action surface appends "sacrificed this way".
         // Aggregate values use the compact noun phrase "the sacrificed
         // creatures", so remove that suffix even when the lower-level
@@ -1290,10 +1262,7 @@ pub(crate) fn describe_count_filter_value_subject(filter: &ObjectFilter) -> Stri
             .unwrap_or(&subject)
             .to_string();
         if !subject.to_ascii_lowercase().starts_with("the sacrificed ") {
-            subject = format!(
-                "the sacrificed {}",
-                subject.trim_start_matches("the ").trim()
-            );
+            subject = format!("the sacrificed {}", subject.trim());
         }
     }
 
@@ -1350,9 +1319,6 @@ pub(crate) fn describe_shared_tagged_attachment_union_count_subject(
         return Some("Auras and Equipment attached to it".to_string());
     }
     let subject = describe_count_filter_value_subject(&unlinked);
-    let subject = subject
-        .strip_suffix(" on the battlefield")
-        .unwrap_or(&subject);
     Some(format!("{subject} attached to it"))
 }
 
@@ -1722,7 +1688,7 @@ pub(crate) fn describe_for_each_count_filter(filter: &ObjectFilter) -> String {
         unscoped.single_graveyard = false;
         unscoped.set_explicit_card_noun(true);
 
-        let subject = strip_indefinite_article(&unscoped.description())
+        let subject = unscoped.describe().without_article()
             .trim()
             .to_string();
 
@@ -1785,12 +1751,6 @@ pub(crate) fn describe_for_each_count_filter(filter: &ObjectFilter) -> String {
         }
     });
     let mut subject = strip_indefinite_article(&bare_description).to_string();
-    let lower_subject = subject.to_ascii_lowercase();
-    if lower_subject.starts_with("a ") {
-        subject = subject[2..].to_string();
-    } else if lower_subject.starts_with("an ") {
-        subject = subject[3..].to_string();
-    }
     if let Some(action) = tagged_this_way_action {
         if action == "discarded" && filter.zone == Some(Zone::Graveyard) {
             // An explicit graveyard destination distinguishes oracle's movement wording
@@ -1806,7 +1766,7 @@ pub(crate) fn describe_for_each_count_filter(filter: &ObjectFilter) -> String {
             // permanent description (for example, "land card put into a
             // graveyard this way").
             moved.set_explicit_card_noun(true);
-            let moved = strip_indefinite_article(&moved.description())
+            let moved = moved.describe().without_article()
                 .trim()
                 .to_string();
             let destination = match &owner {
@@ -1821,13 +1781,9 @@ pub(crate) fn describe_for_each_count_filter(filter: &ObjectFilter) -> String {
         } else if action == "exiled" {
             if let Some(head) = subject.strip_suffix(" in exile") {
                 subject = head.trim().to_string();
-            } else if let Some((head, tail)) = subject.split_once(" in exile ") {
-                subject = format!("{} {}", head.trim(), tail.trim());
             }
             if should_drop_card_noun_for_tagged_exiled_objects(filter) {
                 if let Some(head) = subject.strip_suffix(" cards") {
-                    subject = head.trim().to_string();
-                } else if let Some(head) = subject.strip_suffix(" card") {
                     subject = head.trim().to_string();
                 }
             }
@@ -1836,10 +1792,6 @@ pub(crate) fn describe_for_each_count_filter(filter: &ObjectFilter) -> String {
                 subject = "card".to_string();
             } else if subject == "permanents" {
                 subject = "cards".to_string();
-            } else if let Some(head) = subject.strip_suffix(" permanent") {
-                subject = format!("{} card", head.trim());
-            } else if let Some(head) = subject.strip_suffix(" permanents") {
-                subject = format!("{} cards", head.trim());
             }
         }
         if !(action == "discarded" && filter.zone == Some(Zone::Graveyard)) {
@@ -2057,10 +2009,7 @@ pub(crate) fn describe_tagged_hand_origin_count_filter(filter: &ObjectFilter) ->
         return None;
     }
     let tag = constraint.tag.as_str();
-    if !(tag.starts_with("searched")
-        || tag.starts_with("exiled")
-        || crate::cards::is_sentence_helper_tag(tag, "exiled"))
-    {
+    if !crate::cards::is_sentence_helper_tag(tag, "exiled") {
         return None;
     }
 
@@ -2156,7 +2105,7 @@ pub(crate) fn describe_demonstrative_tagged_object_filter(
 
     if implicit_tag == "blocking" && base.blocking {
         base.blocking = false;
-        let noun = strip_leading_article(&base.description())
+        let noun = base.describe().without_article()
             .trim()
             .to_string();
         return Some(format!(
@@ -2166,7 +2115,7 @@ pub(crate) fn describe_demonstrative_tagged_object_filter(
     }
     if implicit_tag == "blocked" && base.attacking {
         base.attacking = false;
-        let noun = strip_leading_article(&base.description())
+        let noun = base.describe().without_article()
             .trim()
             .to_string();
         return Some(format!(
@@ -2190,7 +2139,7 @@ pub(crate) fn describe_demonstrative_tagged_object_filter(
         let mut selected = filter.clone();
         selected.zone = None;
         return Some(with_indefinite_article(
-            strip_leading_article(&selected.description()).trim(),
+            selected.describe().without_article().trim(),
         ));
     }
 
@@ -2274,7 +2223,7 @@ fn describe_chosen_object_set_filter(filter: &ObjectFilter) -> Option<String> {
         {
             singular.card_types = vec![card_type];
         }
-        let noun = strip_leading_article(&singular.description())
+        let noun = singular.describe().without_article()
             .trim()
             .to_string();
         if !noun.is_empty() && !noun.contains(' ') {
@@ -2286,7 +2235,7 @@ fn describe_chosen_object_set_filter(filter: &ObjectFilter) -> Option<String> {
             return Some(format!("each chosen {noun}"));
         }
     }
-    let noun = strip_leading_article(&base.description())
+    let noun = base.describe().without_article()
         .trim()
         .to_string();
     let noun = if noun.is_empty() {
@@ -2322,7 +2271,7 @@ fn describe_attributed_target_choice_filter(
         constraint.relation != crate::filter::TaggedOpbjectRelation::IsTaggedObject
             || effect_text_shared::target_choice_attribution(constraint.tag.as_str()).is_none()
     });
-    let noun = strip_leading_article(&base.description())
+    let noun = base.describe().without_article()
         .trim()
         .to_string();
     let noun = if noun.is_empty() {
@@ -2503,7 +2452,7 @@ pub(crate) fn describe_attached_tagged_object_filter(
     {
         return Some(format!(
             "{attached_tag} {}",
-            strip_leading_article(&surface_base.description())
+            surface_base.describe().without_article()
         ));
     }
     None
@@ -2821,6 +2770,141 @@ pub(crate) fn count_value_reads_that_many(value: &Value) -> bool {
     )
 }
 
+/// How a whole-set (`ChooseSpec::All`) reference reads.
+pub(crate) enum AllSetPhrase {
+    /// The universal form "all <members>"; the payload is the plural member
+    /// phrase without its quantifier.
+    Universal(String),
+    /// Any other surface (a pronoun, a demonstrative, "each ...", a chosen
+    /// set, a sentence with a trailing exception).
+    Other(String),
+}
+
+impl AllSetPhrase {
+    pub(crate) fn into_text(self) -> String {
+        match self {
+            AllSetPhrase::Universal(members) => format!("all {members}"),
+            AllSetPhrase::Other(text) => text,
+        }
+    }
+}
+
+/// The reading of the set of every object matching `filter`.
+pub(crate) fn describe_all_set_phrase(filter: &ObjectFilter) -> AllSetPhrase {
+    // "destroy all untapped non-Wall creatures that player controls
+    // that didn't attack, except for creatures the player hasn't
+    // controlled continuously since the beginning of the turn" (Total
+    // War): the continuous-control history was authored as a
+    // trailing exception of the affected set.
+    if (filter.has_continuous_control_exception_surface()
+        || filter.has_continuous_control_ignore_effect_surface())
+        && filter.controlled_continuously_since_turn_began == Some(true)
+    {
+        let mut base = filter.clone();
+        base.controlled_continuously_since_turn_began = None;
+        base.set_continuous_control_exception_surface(false);
+        base.set_continuous_control_ignore_effect_surface(false);
+        let base_text = describe_choose_spec(&ChooseSpec::All(base));
+        let singular = match filter.card_types.as_slice() {
+            [card_type] => card_type.name().to_ascii_lowercase(),
+            _ => "permanent".to_string(),
+        };
+        let you = filter.controller == Some(PlayerFilter::You);
+        // "Ignore this effect for each creature the player didn't
+        // control continuously since the beginning of the turn."
+        // (Siren's Call): the exclusion closes its own sentence.
+        if filter.has_continuous_control_ignore_effect_surface() {
+            let player = if you { "you didn't" } else { "the player didn't" };
+            return AllSetPhrase::Other(format!(
+                "{base_text}. Ignore this effect for each {singular} {player} control continuously since the beginning of the turn"
+            ));
+        }
+        let player = if you { "you haven't" } else { "the player hasn't" };
+        return AllSetPhrase::Other(format!(
+            "{base_text}, except for {singular}s {player} controlled continuously since the beginning of the turn"
+        ));
+    }
+    if let Some(description) = describe_all_conjunctive_branch_union(filter) {
+        return AllSetPhrase::Other(description);
+    }
+    if let Some(description) =
+        describe_all_with_relation_exception_and_additional_sets(filter)
+    {
+        return AllSetPhrase::Other(description);
+    }
+    if let Some(chosen_set) = describe_chosen_object_set_filter(filter) {
+        return AllSetPhrase::Other(chosen_set);
+    }
+    // An exact-identity reference to a tagged result (tap/sacrifice
+    // "it", never a later incarnation) reads like the tag itself.
+    if let [constraint] = filter.tagged_constraints.as_slice()
+        && *filter == ObjectFilter::exact_tagged(constraint.tag.clone())
+    {
+        if constraint.tag.as_str() == CHOSEN_OBJECTS_SURFACE_TAG {
+            return AllSetPhrase::Other("it".to_string());
+        }
+        let tagged = describe_choose_spec(&ChooseSpec::Tagged(constraint.tag.clone()));
+        return AllSetPhrase::Other(tagged);
+    }
+    if let Some(tagged_text) = describe_demonstrative_tagged_object_filter(filter) {
+        // An object-identity constraint names exactly one object.
+        let single_identity = filter.tagged_constraints.len() == 1
+            && filter.tagged_constraints[0].relation
+                == crate::filter::TaggedOpbjectRelation::SameObjectId;
+        if single_identity {
+            return AllSetPhrase::Other(tagged_text);
+        }
+        if matches!(tagged_text.as_str(), "it" | "that object") {
+            return AllSetPhrase::Other("them".to_string());
+        }
+        // "put the exiled cards into their owners' graveyards"
+        // (Valakut Exploration): untyped cards known to be in exile.
+        if filter.zone == Some(Zone::Exile)
+            && filter.tagged_constraints.len() == 1
+            && !filter.other
+            && filter.excluded_specific.is_none()
+            && filter.card_types.is_empty()
+            && filter.subtypes.is_empty()
+            && filter.excluded_card_types.is_empty()
+        {
+            return AllSetPhrase::Other("the exiled cards".to_string());
+        }
+        if let Some(rest) = tagged_text.strip_prefix("that ") {
+            return AllSetPhrase::Other(format!("those {}", pluralize_noun_phrase(rest)));
+        }
+    }
+    let desc = describe_object_filter_with_fixed_pt_shorthand(filter);
+    let stripped = strip_leading_article(&desc);
+    // "deals 2 damage to each creature": keep the authored
+    // distributive quantifier.
+    if filter.set_quantifier_surface() == Some(ironsmith_core::SetQuantifierSurface::Each)
+        && filter.any_of.is_empty()
+        && !filter.other
+    {
+        return AllSetPhrase::Other(format!("each {stripped}"));
+    }
+    if let Some(plural) = describe_plural_number_noun_phrase(filter) {
+        return AllSetPhrase::Universal(plural);
+    }
+    AllSetPhrase::Universal(pluralize_relative_object_phrase(stripped))
+}
+
+/// The member phrase of a universally quantified whole-set reference ("all
+/// <members>"), or `None` when `spec` is not a whole set or reads some other
+/// way (a pronoun, a demonstrative, "each ...").
+pub(crate) fn universal_set_members(spec: &ChooseSpec) -> Option<String> {
+    let ChooseSpec::All(filter) = spec else {
+        return None;
+    };
+    if crate::compiled_text::named_reference_phrase(spec).is_some() {
+        return None;
+    }
+    match describe_all_set_phrase(filter) {
+        AllSetPhrase::Universal(members) => Some(members),
+        AllSetPhrase::Other(_) => None,
+    }
+}
+
 pub(crate) fn describe_choose_spec(spec: &ChooseSpec) -> String {
     if let Some(phrase) = crate::compiled_text::named_reference_phrase(spec) {
         return phrase;
@@ -3040,19 +3124,21 @@ pub(crate) fn describe_choose_spec(spec: &ChooseSpec) -> String {
                 && filter.controller.is_some()
                 && !filter.source
             {
-                let target_text = if filter.owner.is_some() {
-                    strip_indefinite_article(&describe_object_filter_with_fixed_pt_shorthand(
-                        filter,
-                    ))
-                    .to_string()
-                } else {
-                    describe_for_each_count_filter(filter)
-                };
-                if let Some(rest) = target_text.strip_prefix("other ") {
-                    return format!("another target {rest}");
-                }
-                if let Some(rest) = target_text.strip_prefix("another ") {
-                    return format!("another target {rest}");
+                // The exclusion of the source or of a tagged object is this
+                // wrapper's determiner: "another target creature you control".
+                let (excluded, target_text) =
+                    ironsmith_core::filter_model::with_exclusion_split_description(|| {
+                        if filter.owner.is_some() {
+                            strip_indefinite_article(
+                                &describe_object_filter_with_fixed_pt_shorthand(filter),
+                            )
+                            .to_string()
+                        } else {
+                            describe_for_each_count_filter(filter)
+                        }
+                    });
+                if excluded {
+                    return format!("another target {target_text}");
                 }
                 return format!("target {target_text}");
             }
@@ -3060,25 +3146,28 @@ pub(crate) fn describe_choose_spec(spec: &ChooseSpec) -> String {
             // object-filter renderer also serves plural set selections, so it
             // keeps plural agreement; the typed target wrapper is where the
             // singular oracle wording is known.
-            let inner_text = if matches!(inner.as_ref(), ChooseSpec::Object(_)) {
-                ironsmith_core::filter_model::with_singular_object_noun_agreement(|| {
+            // The exclusion of the source or of a tagged object is this
+            // wrapper's determiner ("another target creature").
+            let (excluded, inner_text) = if matches!(inner.as_ref(), ChooseSpec::Object(_)) {
+                ironsmith_core::filter_model::with_exclusion_split_description(|| {
+                    ironsmith_core::filter_model::with_singular_object_noun_agreement(|| {
+                        describe_choose_spec(inner)
+                    })
+                })
+            } else if matches!(inner.as_ref(), ChooseSpec::ObjectOrPlayer(..)) {
+                // "another target creature, planeswalker, or player".
+                ironsmith_core::filter_model::with_exclusion_split_description(|| {
                     describe_choose_spec(inner)
                 })
             } else {
-                describe_choose_spec(inner)
+                (false, describe_choose_spec(inner))
             };
             if inner_text == "it" {
                 inner_text
             } else if inner_text.starts_with("this ") {
                 inner_text
-            } else if inner_text.starts_with("that ") || inner_text.starts_with("those ") {
-                inner_text
-            } else if inner_text.starts_with("target ") {
-                inner_text
-            } else if let Some(rest) = inner_text.strip_prefix("another ") {
-                format!("another target {rest}")
-            } else if let Some(rest) = inner_text.strip_prefix("other ") {
-                format!("other target {rest}")
+            } else if excluded {
+                format!("another target {}", strip_leading_article(&inner_text))
             } else {
                 let stripped = strip_leading_article(&inner_text);
                 if stripped == inner_text {
@@ -3161,7 +3250,7 @@ pub(crate) fn describe_choose_spec(spec: &ChooseSpec) -> String {
                 // (`debug_compiled_surface_lines`).
                 return super::super::GRANTING_SOURCE_RENDER_SURFACE.to_string();
             }
-            if tag.as_str().contains("copied") {
+            if tag.kind().has_role(crate::tag::TagRole::Copied) {
                 return "the copy".to_string();
             }
             if tag.as_str() == ironsmith_core::TAXED_ATTACKER_TAG {
@@ -3213,124 +3302,7 @@ pub(crate) fn describe_choose_spec(spec: &ChooseSpec) -> String {
                 format!("the tagged object '{}'", tag.as_str())
             }
         }
-        ChooseSpec::All(filter) => {
-            // "destroy all untapped non-Wall creatures that player controls
-            // that didn't attack, except for creatures the player hasn't
-            // controlled continuously since the beginning of the turn" (Total
-            // War): the continuous-control history was authored as a
-            // trailing exception of the affected set.
-            if (filter.has_continuous_control_exception_surface()
-                || filter.has_continuous_control_ignore_effect_surface())
-                && filter.controlled_continuously_since_turn_began == Some(true)
-            {
-                let mut base = filter.clone();
-                base.controlled_continuously_since_turn_began = None;
-                base.set_continuous_control_exception_surface(false);
-                base.set_continuous_control_ignore_effect_surface(false);
-                let base_text = describe_choose_spec(&ChooseSpec::All(base));
-                let singular = match filter.card_types.as_slice() {
-                    [card_type] => card_type.name().to_ascii_lowercase(),
-                    _ => "permanent".to_string(),
-                };
-                let you = filter.controller == Some(PlayerFilter::You);
-                // "Ignore this effect for each creature the player didn't
-                // control continuously since the beginning of the turn."
-                // (Siren's Call): the exclusion closes its own sentence.
-                if filter.has_continuous_control_ignore_effect_surface() {
-                    let player = if you { "you didn't" } else { "the player didn't" };
-                    return format!(
-                        "{base_text}. Ignore this effect for each {singular} {player} control continuously since the beginning of the turn"
-                    );
-                }
-                let player = if you { "you haven't" } else { "the player hasn't" };
-                return format!(
-                    "{base_text}, except for {singular}s {player} controlled continuously since the beginning of the turn"
-                );
-            }
-            if let Some(description) = describe_all_conjunctive_branch_union(filter) {
-                return description;
-            }
-            if let Some(description) =
-                describe_all_with_relation_exception_and_additional_sets(filter)
-            {
-                return description;
-            }
-            if let Some(chosen_set) = describe_chosen_object_set_filter(filter) {
-                return chosen_set;
-            }
-            // An exact-identity reference to a tagged result (tap/sacrifice
-            // "it", never a later incarnation) reads like the tag itself.
-            if let [constraint] = filter.tagged_constraints.as_slice()
-                && *filter == ObjectFilter::exact_tagged(constraint.tag.clone())
-            {
-                if constraint.tag.as_str() == CHOSEN_OBJECTS_SURFACE_TAG {
-                    return "it".to_string();
-                }
-                let tagged = describe_choose_spec(&ChooseSpec::Tagged(constraint.tag.clone()));
-                if !tagged.starts_with("the tagged object") {
-                    return tagged;
-                }
-            }
-            if let Some(tagged_text) = describe_demonstrative_tagged_object_filter(filter) {
-                // An object-identity constraint names exactly one object.
-                let single_identity = filter.tagged_constraints.len() == 1
-                    && filter.tagged_constraints[0].relation
-                        == crate::filter::TaggedOpbjectRelation::SameObjectId;
-                if single_identity {
-                    return tagged_text;
-                }
-                if matches!(tagged_text.as_str(), "it" | "that object") {
-                    return "them".to_string();
-                }
-                // "put the exiled cards into their owners' graveyards"
-                // (Valakut Exploration): untyped cards known to be in exile.
-                if filter.zone == Some(Zone::Exile)
-                    && filter.tagged_constraints.len() == 1
-                    && !filter.other
-                    && filter.excluded_specific.is_none()
-                    && filter.card_types.is_empty()
-                    && filter.subtypes.is_empty()
-                    && filter.excluded_card_types.is_empty()
-                {
-                    return "the exiled cards".to_string();
-                }
-                if let Some(rest) = tagged_text.strip_prefix("that ") {
-                    return format!("those {}", pluralize_noun_phrase(rest));
-                }
-            }
-            let desc = describe_object_filter_with_fixed_pt_shorthand(filter);
-            let stripped = strip_leading_article(&desc);
-            // "suspect enchanted creature": the attached-object reference
-            // names the one object this source is attached to.
-            if let [constraint] = filter.tagged_constraints.as_slice()
-                && matches!(constraint.tag.as_str(), "enchanted" | "equipped")
-                && matches!(
-                    constraint.relation,
-                    crate::filter::TaggedOpbjectRelation::IsTaggedObject
-                        | crate::filter::TaggedOpbjectRelation::SameObjectId
-                )
-                && filter.any_of.is_empty()
-                // "each enchanted permanent you control" (Estrid) is a set of
-                // enchanted objects, not this Aura's attached object.
-                && filter.controller.is_none()
-                && (stripped.starts_with("enchanted ") || stripped.starts_with("equipped "))
-            {
-                return stripped.to_string();
-            }
-            // "deals 2 damage to each creature": keep the authored
-            // distributive quantifier.
-            if filter.set_quantifier_surface() == Some(ironsmith_core::SetQuantifierSurface::Each)
-                && filter.any_of.is_empty()
-                && !stripped.starts_with("other ")
-                && !stripped.starts_with("another ")
-            {
-                return format!("each {stripped}");
-            }
-            if let Some(plural) = describe_plural_number_noun_phrase(filter) {
-                return format!("all {plural}");
-            }
-            format!("all {}", pluralize_relative_object_phrase(stripped))
-        }
+        ChooseSpec::All(filter) => describe_all_set_phrase(filter).into_text(),
         ChooseSpec::EachPlayer(filter) => format!("each {}", describe_player_filter(filter)),
         ChooseSpec::SpecificObject(_) => "that object".to_string(),
         ChooseSpec::SpecificPlayer(_) => "that player".to_string(),
@@ -3353,12 +3325,6 @@ pub(crate) fn describe_choose_spec(spec: &ChooseSpec) -> String {
                 }
                 ChooseSpec::Object(filter) if filter.target_set_different_controllers => {
                     " controlled by different players"
-                }
-                ChooseSpec::Object(filter)
-                    if filter.target_set_shared_creature_type
-                        && !inner_text.contains("that share a creature type") =>
-                {
-                    " that share a creature type"
                 }
                 ChooseSpec::Object(filter) => match filter.target_set_equal_metric {
                     Some(ironsmith_core::ChoiceAggregateMetric::Toughness) => {
@@ -3569,11 +3535,7 @@ pub(crate) fn describe_choose_spec(spec: &ChooseSpec) -> String {
                     && let ChooseSpec::WithCountValue(_, _, value) = spec
                     && is_one_plus_kick_count(value)
                 {
-                    let another = if base.starts_with("any target") {
-                        "another target".to_string()
-                    } else {
-                        format!("another {base}")
-                    };
+                    let another = format!("another {base}");
                     return format!(
                         "{inner_text} and {another} for each time this spell was kicked"
                     );
@@ -3836,9 +3798,6 @@ pub(crate) fn describe_goad_target(spec: &ChooseSpec) -> String {
             describe_choose_spec(spec)
         }
         ChooseSpec::Tagged(tag) => {
-            if tag.as_str().starts_with("counters_") {
-                return "each creature that had counters put on it this way".to_string();
-            }
             if is_implicit_reference_tag(tag.as_str()) {
                 return "that creature".to_string();
             }
@@ -3878,7 +3837,7 @@ pub(crate) fn describe_goad_target(spec: &ChooseSpec) -> String {
             }
             if filter.tagged_constraints.iter().any(|constraint| {
                 constraint.relation == TaggedOpbjectRelation::IsTaggedObject
-                    && constraint.tag.as_str().starts_with("counters_")
+                    && constraint.tag.kind().is_result_of(crate::tag::TagRole::Counters)
             }) {
                 return "each creature that had counters put on it this way".to_string();
             }
@@ -4095,17 +4054,6 @@ pub(crate) fn describe_choose_spec_without_graveyard_zone(spec: &ChooseSpec) -> 
             let inner_text = describe_choose_spec_without_graveyard_zone(inner);
             if inner_text == "it" {
                 inner_text
-            } else if inner_text.starts_with("this ")
-                || inner_text.starts_with("that ")
-                || inner_text.starts_with("those ")
-            {
-                inner_text
-            } else if inner_text.starts_with("target ") {
-                inner_text
-            } else if let Some(rest) = inner_text.strip_prefix("another ") {
-                format!("another target {rest}")
-            } else if let Some(rest) = inner_text.strip_prefix("other ") {
-                format!("other target {rest}")
             } else {
                 let stripped = strip_leading_article(&inner_text);
                 if stripped == inner_text {
@@ -4153,14 +4101,9 @@ pub(crate) fn describe_choose_spec_without_graveyard_zone(spec: &ChooseSpec) -> 
                 object.set_graveyard_entry_history_surface(None);
                 let text =
                     describe_nonbattlefield_card_filter_without_zone(&object, Zone::Graveyard);
-                return ensure_indefinite_article(&render_artifact_non_aura_enchantment_text(
-                    &object, &text,
-                ));
+                return ensure_indefinite_article(&text);
             }
-            ensure_indefinite_article(&render_artifact_non_aura_enchantment_text(
-                filter,
-                &describe_object_filter_with_fixed_pt_shorthand(filter),
-            ))
+            ensure_indefinite_article(&describe_object_filter_with_fixed_pt_shorthand(filter))
         }
         ChooseSpec::PlayerOrPlaneswalker(filter) => match filter {
             PlayerFilter::Opponent => "target opponent or planeswalker".to_string(),
@@ -4378,31 +4321,6 @@ pub(crate) fn is_artifact_non_aura_enchantment_mana_value_filter(filter: &Object
     remaining == ObjectFilter::default()
 }
 
-pub(crate) fn render_artifact_non_aura_enchantment_text(
-    filter: &ObjectFilter,
-    text: &str,
-) -> String {
-    if !is_artifact_non_aura_enchantment_mana_value_filter(filter) {
-        return text.to_string();
-    }
-
-    let Some((_, mana_value_text)) = text.split_once(" with mana value ") else {
-        return text.to_string();
-    };
-    let mana_value_text = mana_value_text.trim();
-    if text.contains("artifacts or enchantment cards with mana value")
-        || text.contains("artifact and/or non-aura enchantment cards with mana value")
-    {
-        format!("artifact and/or non-Aura enchantment cards each with mana value {mana_value_text}")
-    } else if text.contains("artifact or enchantment card with mana value")
-        || text.contains("artifact and/or non-aura enchantment card with mana value")
-    {
-        format!("artifact and/or non-Aura enchantment card with mana value {mana_value_text}")
-    } else {
-        text.to_string()
-    }
-}
-
 pub(crate) fn render_counted_artifact_non_aura_enchantment_text(
     spec: &ChooseSpec,
     text: &str,
@@ -4546,7 +4464,7 @@ pub(crate) fn filter_explicitly_selects_permanent_cards(filter: &ObjectFilter) -
 pub(crate) fn describe_single_search_filter_in_zone(filter: &ObjectFilter, zone: Zone) -> String {
     let mut selection = describe_nonbattlefield_card_filter_without_zone(filter, zone);
     if filter_explicitly_selects_permanent_cards(filter) {
-        if selection == "card" || selection.starts_with("card ") {
+        if selection == "card" {
             selection = format!("permanent {selection}");
         }
         if let [subtype] = filter.subtypes.as_slice()
@@ -4576,9 +4494,6 @@ pub(crate) fn describe_search_selection_with_cards(selection: &str) -> String {
         if phrase == "card" {
             return "cards".to_string();
         }
-        if let Some(tail) = phrase.strip_prefix("card ") {
-            return format!("cards {tail}");
-        }
         if let Some((head, tail)) = phrase.split_once(" card") {
             return format!("{head} cards{tail}");
         }
@@ -4589,42 +4504,8 @@ pub(crate) fn describe_search_selection_with_cards(selection: &str) -> String {
     if selection.is_empty() {
         return "a card".to_string();
     }
-    if let Some(rest) = selection.strip_prefix("all ") {
-        let rest = rest.trim();
-        if let Some(name) = rest.strip_prefix("permanent named ") {
-            return format!("all cards named {name}");
-        }
-        if let Some(name) = rest.strip_prefix("card named ") {
-            return format!("all cards named {name}");
-        }
-        if rest == "nonland permanent" || rest == "nonland permanent card" {
-            return "all nonland cards".to_string();
-        }
-        if matches!(rest, "permanent" | "permanent card" | "card") {
-            return "all cards".to_string();
-        }
-        if let Some(tail) = rest.strip_prefix("permanent ") {
-            return format!("all cards {tail}");
-        }
-        if let Some(tail) = rest.strip_prefix("card ") {
-            return format!("all cards {tail}");
-        }
-        if rest.contains(" cards") {
-            return selection.to_string();
-        }
-    }
     if let Some(name) = selection.strip_prefix("a permanent named ") {
         return format!("a card named {name}");
-    }
-    if let Some(name) = selection.strip_prefix("permanent named ") {
-        return format!("a card named {name}");
-    }
-    let unarticled = strip_leading_article(selection);
-    if unarticled.starts_with("basic land card with ") || unarticled.starts_with("land card with ")
-    {
-        // `with ...` is a qualifier on the land card, not a subtype that
-        // should be moved in front of the shared `card` noun.
-        return with_indefinite_article(unarticled);
     }
     if let Some(subtype) = selection.strip_prefix("a basic land card ") {
         if subtype.starts_with("that ") {
@@ -4633,34 +4514,10 @@ pub(crate) fn describe_search_selection_with_cards(selection: &str) -> String {
         return format!("a basic {} card", subtype.trim());
     }
     if let Some(subtype) = selection.strip_prefix("basic land card ") {
-        if subtype.starts_with("that ") {
-            return format!("a {selection}");
-        }
         return format!("a basic {} card", subtype.trim());
-    }
-    if let Some(subtype) = selection.strip_prefix("a land card ") {
-        if subtype.starts_with("that ") {
-            return selection.to_string();
-        }
-        return format!("{} card", with_indefinite_article(subtype.trim()));
-    }
-    if let Some(subtype) = selection.strip_prefix("land card ") {
-        if subtype.starts_with("that ") {
-            return format!("a {selection}");
-        }
-        return format!("{} card", with_indefinite_article(subtype.trim()));
     }
     if selection == "permanent" || selection == "permanent card" {
         return "a card".to_string();
-    }
-    if let Some(tail) = selection.strip_prefix("permanent ") {
-        return format!("a card {tail}");
-    }
-    if let Some(head) = selection.strip_suffix(" permanent card") {
-        return format!("{} card", with_indefinite_article(head.trim()));
-    }
-    if let Some(head) = selection.strip_suffix(" permanent") {
-        return format!("{} card", with_indefinite_article(head.trim()));
     }
     if let Some(tail) = selection.strip_prefix("card ") {
         return format!("a card {tail}");
@@ -4692,12 +4549,7 @@ pub(crate) fn describe_search_selection_with_cards(selection: &str) -> String {
         let modifiers = card_union_parts
             .iter()
             .filter_map(|part| part.strip_suffix(" card"))
-            .map(|part| {
-                part.trim()
-                    .strip_prefix("an ")
-                    .or_else(|| part.trim().strip_prefix("a "))
-                    .unwrap_or(part.trim())
-            })
+            .map(|part| part.trim())
             .collect::<Vec<_>>();
         if modifiers.iter().all(|modifier| !modifier.is_empty()) {
             return with_indefinite_article(&format!("{} card", modifiers.join(" or ")));
@@ -4708,26 +4560,8 @@ pub(crate) fn describe_search_selection_with_cards(selection: &str) -> String {
         let amount = parts.next().unwrap_or_default().trim();
         let tail = parts.next().unwrap_or_default().trim();
         if !tail.is_empty() {
-            if let Some((noun, qualifier)) = tail.split_once(" with ") {
-                let noun = noun.trim();
-                let qualifier = qualifier.trim();
-                if !noun.is_empty() && !qualifier.is_empty() {
-                    if amount == "1" || amount.eq_ignore_ascii_case("one") {
-                        let singular = if noun == "card" || noun.contains(" card") {
-                            with_indefinite_article(noun)
-                        } else {
-                            format!("{} card", with_indefinite_article(noun))
-                        };
-                        return format!("{singular} with {qualifier}");
-                    }
-                    return format!(
-                        "up to {amount} {} with {qualifier}",
-                        pluralize_counted_card_phrase(noun)
-                    );
-                }
-            }
-            if amount == "1" || amount.eq_ignore_ascii_case("one") {
-                return if tail == "card" || tail.contains(" card") {
+            if amount == "1" {
+                return if tail == "card" {
                     with_indefinite_article(tail)
                 } else {
                     format!("a {tail} card")
@@ -4758,13 +4592,6 @@ pub(crate) fn describe_search_selection_with_cards(selection: &str) -> String {
     if selection.contains(" card") {
         return selection.to_string();
     }
-    if let Some((noun, qualifier)) = selection.split_once(" with ") {
-        let noun = noun.trim();
-        let qualifier = qualifier.trim();
-        if !noun.is_empty() && !qualifier.is_empty() {
-            return format!("{} card with {qualifier}", with_indefinite_article(noun));
-        }
-    }
     format!("{} card", with_indefinite_article(selection))
 }
 
@@ -4773,51 +4600,17 @@ pub(crate) fn describe_revealed_selection_with_cards(selection: &str) -> String 
     if selection.is_empty() {
         return "card".to_string();
     }
-    if let Some(rest) = selection.strip_prefix("all ") {
-        let rest = rest.trim();
-        if rest == "nonland permanent" || rest == "nonland permanent card" {
-            return "all nonland permanent cards".to_string();
-        }
-        if rest == "permanent" || rest == "permanent card" {
-            return "all permanent cards".to_string();
-        }
-        if let Some(tail) = rest.strip_prefix("nonland permanent ") {
-            return format!("all nonland permanent cards {tail}");
-        }
-        if let Some(tail) = rest.strip_prefix("permanent ") {
-            return format!("all permanent cards {tail}");
-        }
-    }
     if selection == "nonland permanent" || selection == "nonland permanent card" {
         return "nonland permanent card".to_string();
     }
     if selection == "permanent" || selection == "permanent card" {
         return "permanent card".to_string();
     }
-    if let Some(name) = selection.strip_prefix("a permanent named ") {
-        return format!("a permanent card named {name}");
-    }
-    if let Some(name) = selection.strip_prefix("permanent named ") {
-        return format!("a permanent card named {name}");
-    }
-    if let Some(tail) = selection.strip_prefix("nonland permanent ") {
-        return format!("nonland permanent card {tail}");
-    }
-    if let Some(tail) = selection.strip_prefix("permanent ") {
-        return format!("permanent card {tail}");
-    }
     describe_search_selection_with_cards(selection)
 }
 
-pub(crate) fn normalize_search_you_own_clause(text: &str) -> Option<String> {
-    let rest = text.strip_prefix("Search your library for ")?;
-    let (selection, tail) = rest.split_once(" you own")?;
-    let selection = describe_search_selection_with_cards(selection);
-    Some(format!("Search your library for {selection}{tail}"))
-}
-
-/// "Choose two or four —": an exact non-contiguous set of mode counts.
-pub(crate) fn describe_allowed_mode_counts_header(counts: &[u32]) -> Option<String> {
+/// "two or four": an exact non-contiguous set of mode counts.
+pub(crate) fn describe_allowed_mode_counts_selection(counts: &[u32]) -> Option<String> {
     if counts.is_empty() {
         return None;
     }
@@ -4825,10 +4618,12 @@ pub(crate) fn describe_allowed_mode_counts_header(counts: &[u32]) -> Option<Stri
         .iter()
         .map(|count| number_word(*count as i32).unwrap_or_else(|| count.to_string()))
         .collect::<Vec<_>>();
-    Some(format!("Choose {} —", words.join(" or ")))
+    Some(format!("{}", words.join(" or ")))
 }
 
-pub(crate) fn describe_mode_choice_header(
+/// How many modes a modal choice takes, as the object of "choose" ("one",
+/// "one or both", "up to X, where X is ...").
+pub(crate) fn describe_mode_choice_selection(
     max: &Value,
     min: Option<&Value>,
     mode_count: Option<usize>,
@@ -4836,66 +4631,79 @@ pub(crate) fn describe_mode_choice_header(
     if max.has_surface_hint(ValueSurfaceHint::WhereXIs) {
         let max_basis = describe_value(max);
         return match min {
-            Some(Value::Fixed(0)) => format!("Choose up to X, where X is {max_basis} —"),
+            Some(Value::Fixed(0)) => format!("up to X, where X is {max_basis}"),
             Some(Value::Fixed(min_value)) => {
                 let min_text = number_word(*min_value).unwrap_or_else(|| min_value.to_string());
-                format!("Choose between {min_text} and X mode(s), where X is {max_basis} —")
+                format!("between {min_text} and X mode(s), where X is {max_basis}")
             }
             Some(min) => format!(
-                "Choose between {} and X mode(s), where X is {max_basis} —",
+                "between {} and X mode(s), where X is {max_basis}",
                 describe_value(min)
             ),
-            None => format!("Choose X mode(s), where X is {max_basis} —"),
+            None => format!("X mode(s), where X is {max_basis}"),
         };
     }
 
     match (min, max) {
         (Some(Value::Fixed(min_value)), Value::Fixed(max_value)) => {
             match (*min_value, *max_value) {
-                (0, 1) => "Choose up to one —".to_string(),
-                (1, 1) => "Choose one —".to_string(),
-                (1, 2) => "Choose one or both —".to_string(),
-                (1, n) if n > 2 => "Choose one or more —".to_string(),
+                (0, 1) => "up to one".to_string(),
+                (1, 1) => "one".to_string(),
+                (1, 2) => "one or both".to_string(),
+                (1, n) if n > 2 => "one or more".to_string(),
                 (0, n) => {
                     if mode_count == Some(n as usize) && n > 1 {
-                        return "Choose any number —".to_string();
+                        return "any number".to_string();
                     }
                     if let Some(word) = number_word(n) {
-                        format!("Choose up to {word} —")
+                        format!("up to {word}")
                     } else {
-                        format!("Choose up to {n} —")
+                        format!("up to {n}")
                     }
                 }
                 (n, m) if n == m => {
                     if let Some(word) = number_word(n) {
-                        format!("Choose {word} —")
+                        format!("{word}")
                     } else {
-                        format!("Choose {n} —")
+                        format!("{n}")
                     }
                 }
-                _ => format!("Choose between {min_value} and {max_value} mode(s) —"),
+                _ => format!("between {min_value} and {max_value} mode(s)"),
             }
         }
         (None, Value::Fixed(value)) if *value > 0 => {
             if let Some(word) = number_word(*value) {
-                format!("Choose {word} —")
+                format!("{word}")
             } else {
-                format!("Choose {value} mode(s) —")
+                format!("{value} mode(s)")
             }
         }
-        // "choose up to that many —" (Tranquil Frillback): the count of an
+        // "choose up to that many" (Tranquil Frillback): the count of an
         // earlier repeated payment.
-        (Some(Value::Fixed(0)), Value::EffectValue(_)) => "Choose up to that many —".to_string(),
+        (Some(Value::Fixed(0)), Value::EffectValue(_)) => "up to that many".to_string(),
         (Some(Value::Fixed(0)), max) => {
-            format!("Choose up to {} —", describe_value(max))
+            format!("up to {}", describe_value(max))
         }
         (Some(min), max) => format!(
-            "Choose between {} and {} mode(s) —",
+            "between {} and {} mode(s)",
             describe_value(min),
             describe_value(max)
         ),
-        (None, max) => format!("Choose {} mode(s) —", describe_value(max)),
+        (None, max) => format!("{} mode(s)", describe_value(max)),
     }
+}
+
+/// "Choose two or four —": an exact non-contiguous set of mode counts.
+pub(crate) fn describe_allowed_mode_counts_header(counts: &[u32]) -> Option<String> {
+    describe_allowed_mode_counts_selection(counts).map(|selection| format!("Choose {selection} —"))
+}
+
+pub(crate) fn describe_mode_choice_header(
+    max: &Value,
+    min: Option<&Value>,
+    mode_count: Option<usize>,
+) -> String {
+    format!("Choose {} —", describe_mode_choice_selection(max, min, mode_count))
 }
 
 /// "Target creature loses first strike or swampwalk until end of turn"
@@ -5449,14 +5257,13 @@ fn describe_coordinated_keyword_choice_mode(effects: &[Effect]) -> Option<(Strin
 
 pub(crate) fn describe_permanent_keyword_choice_alternative(
     alternative_effects: &[Effect],
-    primary_effects: &[Effect],
 ) -> Option<String> {
-    let (effect, declared_target) = match alternative_effects {
-        [effect] => (effect, None),
+    let effect = match alternative_effects {
+        [effect] => effect,
         [target_only, effect] => {
-            let target_only = super::super::render_effects::unwrap_basic_tag_wrappers(target_only)
+            super::super::render_effects::unwrap_basic_tag_wrappers(target_only)
                 .downcast_ref::<crate::effects::TargetOnlyEffect>()?;
-            (effect, Some(&target_only.target))
+            effect
         }
         _ => return None,
     };
@@ -5508,35 +5315,7 @@ pub(crate) fn describe_permanent_keyword_choice_alternative(
         abilities.push(ability);
     }
 
-    let mut subject = subject?;
-    if subject.starts_with("target ") {
-        let alternative_first = choose_mode.modes.first()?.effects.first()?;
-        let alternative_target =
-            super::super::render_effects::unwrap_basic_tag_wrappers(alternative_first)
-                .downcast_ref::<crate::effects::ApplyContinuousEffect>()?
-                .target_spec
-                .as_ref();
-        if declared_target.is_some_and(|declared_target| {
-            alternative_target.is_none_or(|alternative_target| {
-                declared_target.unhinted() != alternative_target.unhinted()
-            })
-        }) {
-            return None;
-        }
-        let shares_primary_target = alternative_target.is_some_and(|alternative_target| {
-            primary_effects.iter().any(|primary| {
-                super::super::render_effects::unwrap_basic_tag_wrappers(primary)
-                    .0
-                    .get_target_spec()
-                    .is_some_and(|primary_target| {
-                        primary_target.unhinted() == alternative_target.unhinted()
-                    })
-            })
-        });
-        if shares_primary_target {
-            subject.replace_range(.."target".len(), "that");
-        }
-    }
+    let subject = subject?;
 
     let verb = if plural_subject { "gain" } else { "gains" };
     Some(format!("{subject} {verb} {}", join_with_or(&abilities)))
@@ -6410,10 +6189,10 @@ pub(crate) fn describe_effect_metric_value(
             "the greatest mana value among those cards".to_string()
         }
         crate::effect::EffectMetric::ColorsAmong => {
-            "the number of colors among those cards".to_string()
+            number_of_objects("colors among those cards")
         }
         crate::effect::EffectMetric::CardTypesAmong => {
-            "the number of card types among those cards".to_string()
+            number_of_objects("card types among those cards")
         }
         crate::effect::EffectMetric::GreatestPlayerCount => {
             "the greatest number of cards a player discarded this way".to_string()
@@ -6421,21 +6200,21 @@ pub(crate) fn describe_effect_metric_value(
         crate::effect::EffectMetric::IteratedPlayerCount => "that many".to_string(),
         crate::effect::EffectMetric::PlayersWithPositiveCount => "that many players".to_string(),
         crate::effect::EffectMetric::NameStickerUniqueVowels => {
-            "the number of unique vowels on that sticker".to_string()
+            number_of_objects("unique vowels on that sticker")
         }
-        crate::effect::EffectMetric::CoinFlipsTotal => "the number of flips".into(),
-        crate::effect::EffectMetric::CoinFlipsWon => "the number of flips you won".into(),
-        crate::effect::EffectMetric::CoinFlipsLost => "the number of flips you lost".into(),
-        crate::effect::EffectMetric::CoinHeads => "the number of coins that came up heads".into(),
-        crate::effect::EffectMetric::CoinTails => "the number of coins that came up tails".into(),
+        crate::effect::EffectMetric::CoinFlipsTotal => number_of_objects("flips"),
+        crate::effect::EffectMetric::CoinFlipsWon => number_of_objects("flips you won"),
+        crate::effect::EffectMetric::CoinFlipsLost => number_of_objects("flips you lost"),
+        crate::effect::EffectMetric::CoinHeads => number_of_objects("coins that came up heads"),
+        crate::effect::EffectMetric::CoinTails => number_of_objects("coins that came up tails"),
         crate::effect::EffectMetric::OtherNumber => "the other result".to_string(),
-        crate::effect::EffectMetric::CountersPut => "the number of counters put this way".to_string(),
+        crate::effect::EffectMetric::CountersPut => number_of_objects("counters put this way"),
         crate::effect::EffectMetric::DistinctDieResults => {
-            "the number of different results".to_string()
+            number_of_objects("different results")
         }
-        crate::effect::EffectMetric::OddDieResults => "the number of odd results".to_string(),
-        crate::effect::EffectMetric::EvenDieResults => "the number of even results".to_string(),
-        crate::effect::EffectMetric::DieResultsEqual(face) => format!("the number of results equal to {face}"),
+        crate::effect::EffectMetric::OddDieResults => number_of_objects("odd results"),
+        crate::effect::EffectMetric::EvenDieResults => number_of_objects("even results"),
+        crate::effect::EffectMetric::DieResultsEqual(face) => number_of_objects(&format!("results equal to {face}")),
     };
     match offset {
         Some(0) | None => base,
@@ -6547,6 +6326,26 @@ fn prior_effect_filter_is_source_placeholder(filter: &crate::filter::ObjectFilte
 }
 
 pub(crate) fn prior_effect_query_noun(query: &crate::effect::PriorEffectMetricQuery, plural: bool) -> String {
+    prior_effect_query_noun_parts(query, plural).0
+}
+
+/// [`prior_effect_query_noun`], and whether the noun is a bare class noun
+/// ("card" for a revealed, milled, discarded or exiled card) rather than a
+/// description of the query's filter.
+fn prior_effect_query_noun_parts(
+    query: &crate::effect::PriorEffectMetricQuery,
+    plural: bool,
+) -> (String, bool) {
+    let mut default_noun = false;
+    let noun = prior_effect_query_noun_text(query, plural, &mut default_noun);
+    (noun, default_noun)
+}
+
+fn prior_effect_query_noun_text(
+    query: &crate::effect::PriorEffectMetricQuery,
+    plural: bool,
+    default_noun: &mut bool,
+) -> String {
     if query.action == Some(crate::effect::PriorEffectAction::Removed)
         && let Some(counter_type) = query.counter_type
     {
@@ -6558,6 +6357,7 @@ pub(crate) fn prior_effect_query_noun(query: &crate::effect::PriorEffectMetricQu
         };
     }
     let Some(filter) = query.filter.as_ref() else {
+        *default_noun = true;
         return prior_effect_default_noun(query, plural).to_string();
     };
     let mut unqualified_filter = filter.clone();
@@ -6574,6 +6374,7 @@ pub(crate) fn prior_effect_query_noun(query: &crate::effect::PriorEffectMetricQu
             };
         }
         // "the number of cards shuffled into your library this way" (Elixir).
+        *default_noun = true;
         if filter.has_explicit_card_noun() {
             return if plural { "cards" } else { "card" }.to_string();
         }
@@ -6619,6 +6420,7 @@ pub(crate) fn prior_effect_query_noun(query: &crate::effect::PriorEffectMetricQu
     // counted. For actions such as removing counters, the typed action owns
     // that noun ("counter"), while the source identifies the producer target.
     if prior_effect_filter_is_source_placeholder(filter) {
+        *default_noun = true;
         return prior_effect_default_noun(query, plural).to_string();
     }
     let mut filter = filter.clone();
@@ -6690,7 +6492,61 @@ pub(crate) fn describe_prior_effect_metric_basis(
     {
         return "{E} paid this way".to_string();
     }
-    let noun = prior_effect_query_noun(query, plural);
+    match prior_effect_acted_basis(query, plural) {
+        Ok(basis) => basis.text(),
+        Err(other) => other,
+    }
+}
+
+/// The basis of a prior-effect metric that reads "<noun> <action> this way"
+/// ("cards revealed this way", "nontoken permanents you control returned
+/// this way"), in parts.
+pub(crate) struct PriorEffectActedBasis {
+    /// What was acted on.
+    pub(crate) noun: String,
+    /// Whether the noun is a bare class noun ("card"), not a description of
+    /// the query's filter.
+    pub(crate) default_noun: bool,
+    pub(crate) action: crate::effect::PriorEffectAction,
+}
+
+impl PriorEffectActedBasis {
+    pub(crate) fn text(&self) -> String {
+        format!(
+            "{} {} this way",
+            self.noun,
+            describe_prior_effect_action_clause(self.action)
+        )
+    }
+}
+
+/// The basis of `query` as "<noun> <action> this way" parts, or its text
+/// when it reads any other way.
+pub(crate) fn prior_effect_acted_basis(
+    query: &crate::effect::PriorEffectMetricQuery,
+    plural: bool,
+) -> Result<PriorEffectActedBasis, String> {
+    if (query.action == Some(crate::effect::PriorEffectAction::Returned)
+        && query
+            .filter
+            .as_ref()
+            .is_some_and(|filter| filter.owner == Some(PlayerFilter::You)))
+        || (matches!(
+            query.action,
+            Some(
+                crate::effect::PriorEffectAction::PutIntoGraveyard
+                    | crate::effect::PriorEffectAction::Destroyed
+            )
+        ) && query
+            .filter
+            .as_ref()
+            .is_some_and(|filter| filter.controller.is_some()))
+        || (query.action == Some(crate::effect::PriorEffectAction::Removed)
+            && query.counter_type == Some(ironsmith_core::CounterType::Energy))
+    {
+        return Err(describe_prior_effect_metric_basis(query, plural));
+    }
+    let (noun, default_noun) = prior_effect_query_noun_parts(query, plural);
     match query.action {
         // "creates a token for each card they revealed this way" (Kamahl's
         // Summons): the clause's own player revealed the cards.
@@ -6698,13 +6554,10 @@ pub(crate) fn describe_prior_effect_metric_basis(
             if query.player == Some(PlayerFilter::IteratedPlayer)
                 && super::is_subject_player(&PlayerFilter::IteratedPlayer) =>
         {
-            format!("{noun} they revealed this way")
+            Err(format!("{noun} they revealed this way"))
         }
-        Some(action) => format!(
-            "{noun} {} this way",
-            describe_prior_effect_action_clause(action)
-        ),
-        None => noun,
+        Some(action) => Ok(PriorEffectActedBasis { noun, default_noun, action }),
+        None => Err(noun),
     }
 }
 
@@ -6755,13 +6608,13 @@ pub(crate) fn describe_prior_effect_metric_value(
         let kind = query.counter_type.map(|kind| format!("{} ", describe_counter_type(kind))).unwrap_or_default();
         let recipients = query.filter.as_ref().map(|_|
             format!(" on {}", prior_effect_query_noun(query, true))).unwrap_or_default();
-        return format!("the number of {kind}counters put{recipients} this way");
+        return number_of_objects(&format!("{kind}counters put{recipients} this way"));
     }
     if query.action == Some(crate::effect::PriorEffectAction::Investigated)
         && query.metric == crate::effect::EffectMetric::PlayersWithPositiveCount
     {
         let players = if query.player == Some(PlayerFilter::Opponent) { "opponents" } else { "players" };
-        return format!("the number of {players} who investigated this way");
+        return number_of_objects(&format!("{players} who investigated this way"));
     }
     if query.action == Some(crate::effect::PriorEffectAction::Rolled)
         && query.metric == crate::effect::EffectMetric::Count
@@ -6786,9 +6639,7 @@ pub(crate) fn describe_prior_effect_metric_value(
     match query.metric {
         crate::effect::EffectMetric::Count
         | crate::effect::EffectMetric::ChosenCount
-        | crate::effect::EffectMetric::AffectedCount => {
-            format!("the number of {plural_basis}")
-        }
+        | crate::effect::EffectMetric::AffectedCount => number_of_objects(&plural_basis),
         crate::effect::EffectMetric::FirstPower => {
             format!("the power of the {singular_basis}")
         }
@@ -6798,14 +6649,20 @@ pub(crate) fn describe_prior_effect_metric_value(
         crate::effect::EffectMetric::FirstManaValue => {
             // Oracle names a single acted-on card by its participle: "the
             // milled card's mana value" (Heed the Mists).
-            if let Some(action) = singular_basis
-                .strip_prefix("card ")
-                .and_then(|rest| rest.strip_suffix(" this way"))
-                .filter(|action| {
-                    matches!(*action, "milled" | "discarded" | "revealed" | "exiled")
-                })
+            if let Ok(basis) = prior_effect_acted_basis(query, false)
+                && basis.default_noun
+                && matches!(
+                    basis.action,
+                    crate::effect::PriorEffectAction::Milled
+                        | crate::effect::PriorEffectAction::Discarded
+                        | crate::effect::PriorEffectAction::Revealed
+                        | crate::effect::PriorEffectAction::Exiled
+                )
             {
-                return format!("the {action} card's mana value");
+                return format!(
+                    "the {} card's mana value",
+                    describe_prior_effect_action_clause(basis.action)
+                );
             }
             format!("the mana value of the {singular_basis}")
         }
@@ -6828,16 +6685,16 @@ pub(crate) fn describe_prior_effect_metric_value(
             format!("the greatest mana value among {plural_basis}")
         }
         crate::effect::EffectMetric::ColorsAmong => {
-            format!("the number of colors among {plural_basis}")
+            number_of_objects(&format!("colors among {plural_basis}"))
         }
         crate::effect::EffectMetric::CardTypesAmong => {
             if query.action == Some(crate::effect::PriorEffectAction::Discarded)
                 && query.filter.is_none()
                 && query.player.is_none()
             {
-                "the number of card types the discarded card has".to_string()
+                number_of_objects("card types the discarded card has")
             } else {
-                format!("the number of card types among {plural_basis}")
+                number_of_objects(&format!("card types among {plural_basis}"))
             }
         }
         metric => describe_effect_metric_value(metric, None),
@@ -6936,7 +6793,7 @@ pub(crate) fn describe_explicit_where_x_surface(value: &Value) -> Option<&'stati
 fn describe_history_event_object(filter: &ObjectFilter) -> String {
     let mut surface = filter.clone();
     surface.zone = None;
-    strip_leading_article(&surface.description())
+    surface.describe().without_article()
         .trim()
         .to_string()
 }
@@ -6977,10 +6834,10 @@ fn describe_history_spell(filter: &ObjectFilter) -> String {
     surface.zone = Some(Zone::Stack);
     surface.stack_kind = Some(StackObjectKind::Spell);
     surface.has_mana_cost = false;
-    let described = strip_leading_article(&surface.description())
-        .trim()
-        .to_string();
-    if described == "spell" || described.ends_with(" spell") {
+    let phrase = surface.describe();
+    let described = phrase.without_article().trim().to_string();
+    // A phrase its spell head closes already names the spell.
+    if phrase.head_noun() == Some(ironsmith_core::filter_model::FilterHeadNoun::Spell) && phrase.after_head().is_some_and(str::is_empty) {
         described
     } else {
         format!("{described} spell")
@@ -7152,7 +7009,7 @@ pub(crate) fn describe_turn_history_for_each_basis(value: &Value) -> Option<Stri
             before_triggering_spell,
         }) => {
             let mut subject = describe_history_spell(filter);
-            if *exclude_source && !subject.starts_with("other ") {
+            if *exclude_source {
                 subject = format!("other {subject}");
             }
             if *before_triggering_spell {
@@ -7297,75 +7154,75 @@ fn describe_turn_history_count(query: &TurnHistoryCount) -> String {
             let controller = subject_filter.controller.take();
             subject_filter.zone = None;
             let subject = pluralize_noun_phrase(&describe_for_each_filter(&subject_filter));
-            format!(
-                "the number of {}",
+            number_of_objects(&format!(
+                "{}",
                 describe_death_history_subject(&subject, controller.as_ref(), *controller_surface,)
-            )
+            ))
         }
         TurnHistoryCount::LibrarySearches {
             player,
             own_library_only,
-        } => format!(
-            "the number of times {} searched {} this turn",
+        } => number_of_objects(&format!(
+            "times {} searched {} this turn",
             describe_player_filter(player),
             if *own_library_only {
                 "their own library"
             } else {
                 "a library"
             }
-        ),
+        )),
         TurnHistoryCount::MaxEnteredBattlefieldByController { player, filter } => format!(
             "the greatest number of {} that entered the battlefield under {} control this turn",
             pluralize_noun_phrase(&describe_for_each_filter(filter)),
             describe_possessive_player_filter(player)
         ),
-        TurnHistoryCount::DestroyedBy { filter, cause } => format!(
-            "the number of {} destroyed this turn by {}",
+        TurnHistoryCount::DestroyedBy { filter, cause } => number_of_objects(&format!(
+            "{} destroyed this turn by {}",
             describe_for_each_filter(filter),
             describe_history_cause(cause)
-        ),
+        )),
         TurnHistoryCount::CastSpellsCounteredBy {
             caster,
             filter,
             cause,
-        } => format!(
-            "the number of {} cast by {} this turn that were countered by {}",
+        } => number_of_objects(&format!(
+            "{} cast by {} this turn that were countered by {}",
             describe_for_each_filter(filter),
             describe_player_filter(caster),
             describe_history_cause(cause)
-        ),
+        )),
         TurnHistoryCount::EnteredBattlefield(filter) => {
             let mut subject_filter = filter.clone();
             let controller = subject_filter.controller.take();
             subject_filter.zone = None;
             let subject = pluralize_noun_phrase(&describe_for_each_filter(&subject_filter));
             match controller {
-                Some(controller) => format!(
-                    "the number of {subject} that entered the battlefield under {} control this turn",
+                Some(controller) => number_of_objects(&format!(
+                    "{subject} that entered the battlefield under {} control this turn",
                     describe_possessive_player_filter(&controller)
-                ),
-                None => format!("the number of {subject} that entered the battlefield this turn"),
+                )),
+                None => number_of_objects(&format!("{subject} that entered the battlefield this turn")),
             }
         }
-        TurnHistoryCount::TurnedFaceUp(player) => format!(
-            "the number of permanents {} turned face up this turn",
+        TurnHistoryCount::TurnedFaceUp(player) => number_of_objects(&format!(
+            "permanents {} turned face up this turn",
             describe_player_filter(player)
-        ),
+        )),
         TurnHistoryCount::TokensCreated(player) => match player {
-            PlayerFilter::You => "the number of tokens you created this turn".to_string(),
-            _ => format!(
-                "the number of tokens {} created this turn",
+            PlayerFilter::You => number_of_objects("tokens you created this turn"),
+            _ => number_of_objects(&format!(
+                "tokens {} created this turn",
                 describe_player_filter(player)
-            ),
+            )),
         },
         TurnHistoryCount::TokensCreatedMatching { player, filter } => {
             let mut subject_filter = filter.clone();
             subject_filter.zone = None;
             let subject = pluralize_noun_phrase(&describe_for_each_filter(&subject_filter));
-            format!(
-                "the number of {subject} {} created this turn",
+            number_of_objects(&format!(
+                "{subject} {} created this turn",
                 describe_player_filter(player)
-            )
+            ))
         }
         TurnHistoryCount::PutIntoGraveyard { owner, from } => {
             let origin = match from.as_slice() {
@@ -7398,10 +7255,10 @@ fn describe_turn_history_count(query: &TurnHistoryCount) -> String {
                     )
                 ),
             };
-            format!(
-                "the number of cards put into {} graveyard {origin} this turn",
+            number_of_objects(&format!(
+                "cards put into {} graveyard {origin} this turn",
                 describe_possessive_player_filter(owner)
-            )
+            ))
         }
         // "the number of creatures that were exiled under your opponents'
         // control this turn" (Vren, the Relentless).
@@ -7419,15 +7276,15 @@ fn describe_turn_history_count(query: &TurnHistoryCount) -> String {
                 PlayerFilter::Opponent => "your opponents'".to_string(),
                 other => describe_possessive_player_filter(&other),
             };
-            format!("the number of {subject} that were exiled under {controller} control this turn")
+            number_of_objects(&format!("{subject} that were exiled under {controller} control this turn"))
         }
         TurnHistoryCount::MovedZonesEver { filter, from, to } => {
             let subject = pluralize_noun_phrase(&describe_for_each_filter(filter));
             match (from,to) {
-                (Some(from),Some(to))=>format!("the number of {subject} put into {to} from {from} during this game"),
-                (Some(from),None)=>format!("the number of {subject} that left {from} during this game"),
-                (None,Some(to))=>format!("the number of {subject} put into {to} during this game"),
-                (None,None)=>format!("the number of {subject} that changed zones during this game"),
+                (Some(from),Some(to))=>number_of_objects(&format!("{subject} put into {to} from {from} during this game")),
+                (Some(from),None)=>number_of_objects(&format!("{subject} that left {from} during this game")),
+                (None,Some(to))=>number_of_objects(&format!("{subject} put into {to} during this game")),
+                (None,None)=>number_of_objects(&format!("{subject} that changed zones during this game")),
             }
         }
         TurnHistoryCount::MovedZones { filter, from, to } => {
@@ -7436,47 +7293,47 @@ fn describe_turn_history_count(query: &TurnHistoryCount) -> String {
                 // "the number of artifacts that were put into graveyards from
                 // the battlefield this turn" (Anzrag's Rampage).
                 (Some(Zone::Battlefield), Some(Zone::Graveyard)) if filter.owner.is_none() => {
-                    format!("the number of {subject} that were put into graveyards from the battlefield this turn")
+                    number_of_objects(&format!("{subject} that were put into graveyards from the battlefield this turn"))
                 }
                 (Some(from), Some(to)) => {
-                    format!("the number of {subject} put into {to} from {from} this turn")
+                    number_of_objects(&format!("{subject} put into {to} from {from} this turn"))
                 }
                 (Some(from), None) => {
-                    format!("the number of {subject} that left {from} this turn")
+                    number_of_objects(&format!("{subject} that left {from} this turn"))
                 }
                 (None, Some(to)) => {
-                    format!("the number of {subject} put into {to} this turn")
+                    number_of_objects(&format!("{subject} put into {to} this turn"))
                 }
-                (None, None) => format!("the number of {subject} that changed zones this turn"),
+                (None, None) => number_of_objects(&format!("{subject} that changed zones this turn")),
             }
         }
         // Oracle uses the perfect for your own history ("you've sacrificed").
-        TurnHistoryCount::Sacrificed { player, filter } => format!(
-            "the number of {} {} sacrificed this turn",
+        TurnHistoryCount::Sacrificed { player, filter } => number_of_objects(&format!(
+            "{} {} sacrificed this turn",
             pluralize_noun_phrase(&describe_for_each_filter(filter)),
             if *player == PlayerFilter::You { "you've".to_string() } else { describe_player_filter(player) }
-        ),
-        TurnHistoryCount::SacrificedCardTypes { player, filter } => format!(
-            "the number of card types among {} {} sacrificed this turn",
+        )),
+        TurnHistoryCount::SacrificedCardTypes { player, filter } => number_of_objects(&format!(
+            "card types among {} {} sacrificed this turn",
             pluralize_noun_phrase(&describe_for_each_filter(filter)),
             if *player == PlayerFilter::You { "you've".to_string() } else { describe_player_filter(player) }
-        ),
+        )),
         TurnHistoryCount::SacrificedDistinct {
             characteristic,
             player,
             filter,
-        } => format!(
-            "the number of {} among {} {} sacrificed this turn",
+        } => number_of_objects(&format!(
+            "{} among {} {} sacrificed this turn",
             characteristic.plural_phrase(),
             pluralize_noun_phrase(&describe_for_each_filter(filter)),
             if *player == PlayerFilter::You { "you've".to_string() } else { describe_player_filter(player) }
-        ),
+        )),
         TurnHistoryCount::CountersPutOn {
             source_controller,
             counter_type,
             filter,
-        } => format!(
-            "the number of {} counters {} on {} this turn",
+        } => number_of_objects(&format!(
+            "{} counters {} on {} this turn",
             counter_type.map_or("".to_string(), |counter_type| counter_type
                 .description()
                 .to_string()),
@@ -7485,9 +7342,9 @@ fn describe_turn_history_count(query: &TurnHistoryCount) -> String {
                 |player| format!("{} put", describe_player_filter(player))
             ),
             pluralize_noun_phrase(&describe_for_each_filter(filter))
-        ),
-        TurnHistoryCount::CombatDamageSourcesToPlayers { player, recipients, filter } => format!(
-            "the number of {} {} controlled that dealt combat damage to {} this turn",
+        )),
+        TurnHistoryCount::CombatDamageSourcesToPlayers { player, recipients, filter } => number_of_objects(&format!(
+            "{} {} controlled that dealt combat damage to {} this turn",
             pluralize_noun_phrase(&describe_for_each_filter(filter)),
             describe_player_filter(player),
             if *recipients == PlayerFilter::Any {
@@ -7495,69 +7352,69 @@ fn describe_turn_history_count(query: &TurnHistoryCount) -> String {
             } else {
                 describe_player_filter(recipients)
             }
-        ),
-        TurnHistoryCount::CreaturesAttackedWith { player, filter, .. } => format!(
-            "the number of {} {} attacked with this turn",
+        )),
+        TurnHistoryCount::CreaturesAttackedWith { player, filter, .. } => number_of_objects(&format!(
+            "{} {} attacked with this turn",
             pluralize_noun_phrase(&describe_for_each_filter(filter)),
             describe_player_filter(player)
-        ),
-        TurnHistoryCount::PlayersAttackedThisCombat(player) => format!(
-            "the number of players {} attacked this combat",
+        )),
+        TurnHistoryCount::PlayersAttackedThisCombat(player) => number_of_objects(&format!(
+            "players {} attacked this combat",
             describe_player_filter(player)
-        ),
+        )),
         TurnHistoryCount::OpponentsAttacked(player) => match player {
-            PlayerFilter::You => "the number of opponents you attacked this turn".to_string(),
-            _ => format!(
-                "the number of opponents {} attacked this turn",
+            PlayerFilter::You => number_of_objects("opponents you attacked this turn"),
+            _ => number_of_objects(&format!(
+                "opponents {} attacked this turn",
                 describe_player_filter(player)
-            ),
+            )),
         },
         TurnHistoryCount::PlayersDiscarded(player) => match player {
-            PlayerFilter::Any => "the number of players who discarded a card this turn".to_string(),
-            _ => format!(
-                "the number of {} who discarded a card this turn",
+            PlayerFilter::Any => number_of_objects("players who discarded a card this turn"),
+            _ => number_of_objects(&format!(
+                "{} who discarded a card this turn",
                 pluralize_noun_phrase(&describe_player_filter(player))
-            ),
+            )),
         },
-        TurnHistoryCount::PlayersDealtDamage(player) => format!(
-            "the number of {} who were dealt damage this turn",
+        TurnHistoryCount::PlayersDealtDamage(player) => number_of_objects(&format!(
+            "{} who were dealt damage this turn",
             pluralize_noun_phrase(&describe_player_filter(player))
-        ),
+        )),
         TurnHistoryCount::PlayersDealtCombatDamageBy { players, sources } => {
             let players = pluralize_noun_phrase(&describe_player_filter(players));
             if sources == &ObjectFilter::default() {
-                format!("the number of {players} who were dealt combat damage this turn")
+                number_of_objects(&format!("{players} who were dealt combat damage this turn"))
             } else {
-                format!(
-                    "the number of {players} who were dealt combat damage by {} this turn",
+                number_of_objects(&format!(
+                    "{players} who were dealt combat damage by {} this turn",
                     describe_for_each_filter(sources)
-                )
+                ))
             }
         }
         TurnHistoryCount::DiscardedOrCycled(player) => match player {
             PlayerFilter::You => {
-                "the number of cards you've cycled or discarded this turn".to_string()
+                number_of_objects("cards you've cycled or discarded this turn")
             }
-            _ => format!(
-                "the number of cards {} cycled or discarded this turn",
+            _ => number_of_objects(&format!(
+                "cards {} cycled or discarded this turn",
                 describe_player_filter(player)
-            ),
+            )),
         },
         TurnHistoryCount::CardsDrawn(player) => match player {
-            PlayerFilter::You => "the number of cards you've drawn this turn".to_string(),
+            PlayerFilter::You => number_of_objects("cards you've drawn this turn"),
             PlayerFilter::Opponent => {
-                "the number of cards your opponents have drawn this turn".to_string()
+                number_of_objects("cards your opponents have drawn this turn")
             }
-            _ => format!(
-                "the number of cards {} has drawn this turn",
+            _ => number_of_objects(&format!(
+                "cards {} has drawn this turn",
                 describe_player_filter(player)
-            ),
+            )),
         },
         TurnHistoryCount::KeywordActionsPerformed { player, actions } => {
             if actions.as_slice() == [ironsmith_core::KeywordActionKind::FaceDilemma] {
                 return match player {
-                    PlayerFilter::You => "the number of dilemmas you've faced this turn".to_string(),
-                    _ => format!("the number of dilemmas {} faced this turn", describe_player_filter(player)),
+                    PlayerFilter::You => number_of_objects("dilemmas you've faced this turn"),
+                    _ => number_of_objects(&format!("dilemmas {} faced this turn", describe_player_filter(player))),
                 };
             }
             let actions = actions
@@ -7565,10 +7422,10 @@ fn describe_turn_history_count(query: &TurnHistoryCount) -> String {
                 .map(|action| action.infinitive())
                 .collect::<Vec<_>>()
                 .join(" or ");
-            format!(
-                "the number of times {} chose to {actions} this turn",
+            number_of_objects(&format!(
+                "times {} chose to {actions} this turn",
                 describe_player_filter(player)
-            )
+            ))
         }
         TurnHistoryCount::CountersRemovedFrom {
             counter_type,
@@ -7577,17 +7434,17 @@ fn describe_turn_history_count(query: &TurnHistoryCount) -> String {
             let counter = counter_type
                 .map(|kind| format!("{} counters", kind.description()))
                 .unwrap_or_else(|| "counters".to_string());
-            format!(
-                "the number of {counter} removed from {} this turn",
+            number_of_objects(&format!(
+                "{counter} removed from {} this turn",
                 describe_for_each_filter(filter)
-            )
+            ))
         }
         TurnHistoryCount::Cycled(player) => match player {
-            PlayerFilter::You => "the number of cards you've cycled this turn".to_string(),
-            _ => format!(
-                "the number of cards {} cycled this turn",
+            PlayerFilter::You => number_of_objects("cards you've cycled this turn"),
+            _ => number_of_objects(&format!(
+                "cards {} cycled this turn",
                 describe_player_filter(player)
-            ),
+            )),
         },
         TurnHistoryCount::DiedTotalPower(filter) => {
             let mut subject_filter = filter.clone();
@@ -7595,10 +7452,10 @@ fn describe_turn_history_count(query: &TurnHistoryCount) -> String {
             let subject = pluralize_noun_phrase(&describe_for_each_filter(&subject_filter));
             format!("the total power of {subject} that died this turn")
         }
-        TurnHistoryCount::DealtExcessDamage(filter) => format!(
-            "the number of times {} was dealt excess damage this turn",
+        TurnHistoryCount::DealtExcessDamage(filter) => number_of_objects(&format!(
+            "times {} was dealt excess damage this turn",
             filter.description()
-        ),
+        )),
         TurnHistoryCount::PlayerCountersRemoved {
             player,
             counter_type,
@@ -7617,36 +7474,34 @@ fn describe_turn_history_count(query: &TurnHistoryCount) -> String {
             }
         }
         TurnHistoryCount::LandsPlayed(player) => match player {
-            PlayerFilter::You => "the number of lands you've played this turn".to_string(),
-            _ => format!(
-                "the number of lands {} played this turn",
+            PlayerFilter::You => number_of_objects("lands you've played this turn"),
+            _ => number_of_objects(&format!(
+                "lands {} played this turn",
                 describe_player_filter(player)
-            ),
+            )),
         },
-        TurnHistoryCount::PlayersLostLife(player) => format!(
-            "the number of {} who lost life this turn",
+        TurnHistoryCount::PlayersLostLife(player) => number_of_objects(&format!(
+            "{} who lost life this turn",
             pluralize_noun_phrase(&describe_player_filter(player))
-        ),
+        )),
         TurnHistoryCount::UntappedLandsAtTurnStart(player) => match player {
             PlayerFilter::You => {
-                "the number of untapped lands you controlled at the beginning of this turn"
-                    .to_string()
+                number_of_objects("untapped lands you controlled at the beginning of this turn")
             }
             PlayerFilter::IteratedPlayer => {
-                "the number of untapped lands they controlled at the beginning of this turn"
-                    .to_string()
+                number_of_objects("untapped lands they controlled at the beginning of this turn")
             }
-            other => format!(
-                "the number of untapped lands {} controlled at the beginning of this turn",
+            other => number_of_objects(&format!(
+                "untapped lands {} controlled at the beginning of this turn",
                 describe_player_filter(other)
-            ),
+            )),
         },
         TurnHistoryCount::Descended(player) => match player {
-            PlayerFilter::You => "the number of times you descended this turn".to_string(),
-            _ => format!(
-                "the number of times {} descended this turn",
+            PlayerFilter::You => number_of_objects("times you descended this turn"),
+            _ => number_of_objects(&format!(
+                "times {} descended this turn",
                 describe_player_filter(player)
-            ),
+            )),
         },
         TurnHistoryCount::DamageDealtBySource => {
             "the amount of damage dealt by it this turn".to_string()
@@ -7669,57 +7524,56 @@ fn describe_turn_history_count(query: &TurnHistoryCount) -> String {
             let out = if *before_triggering_spell {
                 match player {
                     PlayerFilter::You => {
-                        format!("the number of {base} you've cast before it this turn")
+                        number_of_objects(&format!("{base} you've cast before it this turn"))
                     }
                     PlayerFilter::Any => {
-                        format!("the number of {base} cast before that spell this turn")
+                        number_of_objects(&format!("{base} cast before that spell this turn"))
                     }
-                    other => format!(
-                        "the number of {base} {} cast before that spell this turn",
+                    other => number_of_objects(&format!(
+                        "{base} {} cast before that spell this turn",
                         describe_player_filter(other)
-                    ),
+                    )),
                 }
             } else {
                 match (player, from_zone, from_outside_hand) {
                     (PlayerFilter::You, Some(zone), _) => {
-                        format!("the number of {base} you've cast from {zone} this turn")
+                        number_of_objects(&format!("{base} you've cast from {zone} this turn"))
                     }
-                    (_, Some(zone), _) => format!(
-                        "the number of {base} {} cast from {zone} this turn",
+                    (_, Some(zone), _) => number_of_objects(&format!(
+                        "{base} {} cast from {zone} this turn",
                         describe_player_filter(player)
-                    ),
-                    (PlayerFilter::You, None, true) => format!(
-                        "the number of {base} you've cast from anywhere other than your hand this turn"
-                    ),
+                    )),
+                    (PlayerFilter::You, None, true) => number_of_objects(&format!(
+                        "{base} you've cast from anywhere other than your hand this turn"
+                    )),
                     (PlayerFilter::You, None, false) => {
-                        format!("the number of {base} you've cast this turn")
+                        number_of_objects(&format!("{base} you've cast this turn"))
                     }
-                    (_, None, true) => format!(
-                        "the number of {base} {} cast from anywhere other than their hand this turn",
+                    (_, None, true) => number_of_objects(&format!(
+                        "{base} {} cast from anywhere other than their hand this turn",
                         describe_player_filter(player)
-                    ),
+                    )),
                     // "the number of spells cast this turn" (Magus of the
                     // Mind): every player's spells, with no caster named.
                     (PlayerFilter::Any, None, false) => {
-                        format!("the number of {base} cast this turn")
+                        number_of_objects(&format!("{base} cast this turn"))
                     }
-                    (_, None, false) => format!(
-                        "the number of {base} {} cast this turn",
+                    (_, None, false) => number_of_objects(&format!(
+                        "{base} {} cast this turn",
                         describe_player_filter(player)
-                    ),
+                    )),
                 }
             };
             out
         }
         TurnHistoryCount::ColorsAmongPermanentsAndSpellsCast(player) => match player {
             PlayerFilter::You => {
-                "the number of colors among permanents you control and spells you've cast this turn"
-                    .to_string()
+                number_of_objects("colors among permanents you control and spells you've cast this turn")
             }
-            _ => format!(
-                "the number of colors among permanents {} controls and spells they cast this turn",
+            _ => number_of_objects(&format!(
+                "colors among permanents {} controls and spells they cast this turn",
                 describe_player_filter(player)
-            ),
+            )),
         },
     }
 }
@@ -7755,20 +7609,89 @@ fn describe_absolute_difference(value: &Value) -> Option<String> {
     }
     let (left_text, right_text) = (describe_value(left), describe_value(right));
     // "its power and toughness": one owner's two characteristics.
-    if let (Value::PowerOf(power_spec), Value::ToughnessOf(toughness_spec))
-    | (Value::ToughnessOf(toughness_spec), Value::PowerOf(power_spec)) =
-        (left.unhinted(), right.unhinted())
-        && power_spec == toughness_spec
-        && let Some(owner) = left_text
-            .strip_suffix(" power")
-            .or_else(|| left_text.strip_suffix(" toughness"))
-        && let Some(second) = right_text.strip_prefix(owner)
-    {
-        return Some(format!("the difference between {left_text} and{second}"));
+    if let Some(owner) = shared_power_toughness_owner(left.unhinted(), right.unhinted()) {
+        return Some(format!("the difference between {owner} power and toughness"));
     }
     Some(format!(
         "the difference between {left_text} and {right_text}"
     ))
+}
+
+/// Whether a counted filter is the set of objects an earlier step
+/// sacrificed ("the sacrificed permanents").
+pub(crate) fn count_filter_names_sacrificed_objects(filter: &ObjectFilter) -> bool {
+    filter.tagged_constraints.iter().any(|constraint| {
+        constraint.relation == TaggedOpbjectRelation::IsTaggedObject
+            && matches!(tag_action_from_name(&constraint.tag), Some("sacrificed"))
+    })
+}
+
+/// The possessive that names whose power or toughness a value reads ("its",
+/// "that creature's", "the sacrificed creature's", "the exiled card's").
+pub(crate) fn describe_characteristic_owner_possessive(spec: &ChooseSpec) -> String {
+    if let Some(kind) = spec.sacrificed_object_kind() {
+        format!("the sacrificed {}'s", kind.noun())
+    } else if spec.source_reference_surface().is_some() {
+        describe_possessive_choose_spec(spec)
+    } else if let ChooseSpec::Tagged(tag) = spec.base()
+        && tag.as_str() == crate::tag::SOURCE_EXILED_TAG
+    {
+        "the exiled card's".to_string()
+    } else {
+        describe_possessive_choose_spec(spec)
+    }
+}
+
+/// The possessive of the one object whose power and toughness the two
+/// values read, when both read the same object's and word it the same way
+/// ("that creature's power and toughness").
+pub(crate) fn shared_power_toughness_owner(power: &Value, toughness: &Value) -> Option<String> {
+    let (Value::PowerOf(power_spec), Value::ToughnessOf(toughness_spec)) = (power, toughness)
+    else {
+        return None;
+    };
+    if power_spec != toughness_spec {
+        return None;
+    }
+    // The power of these two references has a wording of its own that the
+    // toughness does not share.
+    if power_spec.sacrificed_object_kind().is_none()
+        && let ChooseSpec::Tagged(tag) = power_spec.base()
+        && (tag.as_str() == "additional_cost_chosen_object"
+            || tag.kind().is_helper_for(crate::tag::TagRole::Revealed))
+    {
+        return None;
+    }
+    Some(describe_characteristic_owner_possessive(power_spec))
+}
+
+thread_local! {
+    /// The last "the number of <objects>" value a renderer assembled: its
+    /// whole text and the counted objects.
+    static COUNTED_OBJECTS: std::cell::RefCell<Option<(String, String)>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// "the number of <objects>", reported in parts to a composer that asked
+/// for this value's counted objects (see [`describe_value_counted_objects`]).
+pub(crate) fn number_of_objects(objects: &str) -> String {
+    let text = format!("the number of {objects}");
+    COUNTED_OBJECTS.with(|cell| *cell.borrow_mut() = Some((text.clone(), objects.to_string())));
+    text
+}
+
+/// A value's text and, when its renderer assembled it as "the number of
+/// <objects>", the objects it counts. A composer that words the count its
+/// own way ("there are no <objects>", "you have seven or more <objects>")
+/// reads the objects here instead of taking the finished value text apart.
+pub(crate) fn describe_value_counted_objects(value: &Value) -> (String, Option<String>) {
+    COUNTED_OBJECTS.with(|cell| cell.borrow_mut().take());
+    let text = describe_value(value);
+    // Parts reported for a nested value are not this value's parts.
+    let objects = COUNTED_OBJECTS
+        .with(|cell| cell.borrow_mut().take())
+        .and_then(|(counted_text, objects)| (counted_text == text).then_some(objects));
+    (text, objects)
 }
 
 pub(crate) fn describe_value(value: &Value) -> String {
@@ -7795,6 +7718,11 @@ pub(crate) fn describe_value(value: &Value) -> String {
         }
     }
 
+    if let Some(basis) =
+        crate::compiled_text::render_effects::event_amount_where_x_basis(value)
+    {
+        return basis;
+    }
     match value {
         // "the life you lost when it entered" (Soulgorger Orgg): the noted
         // entry life total less the 1 life kept.
@@ -7923,24 +7851,23 @@ pub(crate) fn describe_value(value: &Value) -> String {
                 &ironsmith_core::ValueSurfaceHint::IndefiniteCommanderReference,
             ) && matches!(value.unhinted(), Value::CommanderCastCount(PlayerFilter::You))
             {
-                return "the number of times you've cast a commander from the command zone this game"
-                    .to_string();
+                return number_of_objects("times you've cast a commander from the command zone this game");
             }
             if hints.contains(&ironsmith_core::ValueSurfaceHint::DiedThisWay)
                 && let Value::PriorEffectMetric { query, .. }
                     | Value::PendingPriorEffectMetric(query) = value.unhinted()
                 && query.metric == crate::effect::EffectMetric::Count
             {
-                return format!(
-                    "the number of {} that died this way",
+                return number_of_objects(&format!(
+                    "{} that died this way",
                     prior_effect_query_noun(query, true)
-                );
+                ));
             }
             if hints.contains(
                 &ironsmith_core::ValueSurfaceHint::CardsLookedAtWhileScryingThisWay,
             ) && matches!(value.unhinted(), Value::EventValue(EventValueSpec::Amount))
             {
-                return "the number of cards looked at while scrying this way".to_string();
+                return number_of_objects("cards looked at while scrying this way");
             }
             if hints.contains(&ironsmith_core::ValueSurfaceHint::DamageDealt)
                 && matches!(value.unhinted(), Value::EventValue(EventValueSpec::Amount))
@@ -7951,7 +7878,7 @@ pub(crate) fn describe_value(value: &Value) -> String {
                 &ironsmith_core::ValueSurfaceHint::OpponentsDealtDamageThisWay,
             ) && matches!(value.unhinted(), Value::EventValue(EventValueSpec::Amount))
             {
-                return "the number of opponents dealt damage this way".to_string();
+                return number_of_objects("opponents dealt damage this way");
             }
             if hints.contains(&ironsmith_core::ValueSurfaceHint::RevealedCardReference)
                 && matches!(value.unhinted(), Value::ManaValueOf(_))
@@ -7965,7 +7892,7 @@ pub(crate) fn describe_value(value: &Value) -> String {
                 Value::CountersOn(spec, None)
                     if matches!(spec.base(), ChooseSpec::Tagged(tag) if tag.as_str() == "triggering")
             ) {
-                return "the number of counters it had on it".to_string();
+                return number_of_objects("counters it had on it");
             }
             if let Some((card_type, action)) = hints.iter().find_map(|hint| match hint {
                 ironsmith_core::ValueSurfaceHint::CharacteristicOfObjectThisWay {
@@ -7994,11 +7921,11 @@ pub(crate) fn describe_value(value: &Value) -> String {
             {
                 let subject = render_effects::pluralize_noun_phrase(&filter.description());
                 return match counter_type {
-                    Some(counter_type) => format!(
-                        "the number of {} counters among {subject}",
+                    Some(counter_type) => number_of_objects(&format!(
+                        "{} counters among {subject}",
                         counter_type.description()
-                    ),
-                    None => format!("the number of counters among {subject}"),
+                    )),
+                    None => number_of_objects(&format!("counters among {subject}")),
                 };
             }
             if let Some(kind) = hints.iter().find_map(|hint| match hint {
@@ -8018,11 +7945,11 @@ pub(crate) fn describe_value(value: &Value) -> String {
                     );
                 }
                 if let Value::ManaSymbolsInManaCostOf { color, .. } = value.unhinted() {
-                    return format!(
-                        "the number of {} mana symbols in the sacrificed {}'s mana cost",
+                    return number_of_objects(&format!(
+                        "{} mana symbols in the sacrificed {}'s mana cost",
                         color.name(),
                         kind.noun()
-                    );
+                    ));
                 }
             }
             describe_value(value)
@@ -8146,7 +8073,7 @@ pub(crate) fn describe_value(value: &Value) -> String {
                 format!("{factor}*X")
             }
         }
-        Value::VoteCount(option) => format!("the number of {} votes", option.to_ascii_lowercase()),
+        Value::VoteCount(option) => number_of_objects(&format!("{} votes", option.to_ascii_lowercase())),
         Value::GreatestEqualStoredDieResultsOnSource => {
             "the greatest number of stored results on it of the same value".to_string()
         }
@@ -8154,20 +8081,20 @@ pub(crate) fn describe_value(value: &Value) -> String {
         Value::GreatestManaValueExiledThisTurnSinceSourceEntered => {
             "the greatest number noted for it this turn".to_string()
         }
-        Value::SpellsOrAbilitiesThatMadePilesOrGuessesThisTurn => "the number of spells and abilities that caused one or more players to guess or to group cards or permanents into a pile this turn".to_string(),
+        Value::SpellsOrAbilitiesThatMadePilesOrGuessesThisTurn => number_of_objects("spells and abilities that caused one or more players to guess or to group cards or permanents into a pile this turn"),
         Value::PlayersChosenNumberExtreme { highest, guess } => match (*guess, *highest) {
             (true, _) => "the number they guessed".to_string(),
             (false, true) => "the highest number".to_string(),
             (false, false) => "the lowest number".to_string(),
         },
         Value::PlayerVoteCount(filter) => {
-            format!("the number of votes {} received", filter.description())
+            number_of_objects(&format!("votes {} received", filter.description()))
         }
         Value::ObjectVoteCount(spec) => {
             if matches!(spec.base(), ChooseSpec::Iterated) {
                 "that many".to_string()
             } else {
-                format!("the number of votes for {}", describe_choose_spec(spec))
+                number_of_objects(&format!("votes for {}", describe_choose_spec(spec)))
             }
         }
         Value::Count(filter) => {
@@ -8181,10 +8108,10 @@ pub(crate) fn describe_value(value: &Value) -> String {
                     constraint.relation
                         != crate::filter::TaggedOpbjectRelation::IsTaggedObjectSacrificedAsSourceEntered
                 });
-                return format!(
-                    "the number of {} sacrificed as it entered",
+                return number_of_objects(&format!(
+                    "{} sacrificed as it entered",
                     describe_count_filter_value_subject(&sacrificed)
-                );
+                ));
             }
             // "the number of cards in your graveyard that are instant cards,
             // sorcery cards, and/or have an Adventure" (Frantic Firebolt):
@@ -8199,7 +8126,7 @@ pub(crate) fn describe_value(value: &Value) -> String {
                 && adventure_branch.card_types.is_empty()
                 && adventure_branch.subtypes.as_slice() == [crate::types::Subtype::Adventure]
             {
-                return "the number of cards in your graveyard that are instant cards, sorcery cards, and/or have an Adventure".to_string();
+                return number_of_objects("cards in your graveyard that are instant cards, sorcery cards, and/or have an Adventure");
             }
             // "the total number of cards you own in exile and in your
             // graveyard that are Oozes or are named ..." (Slime Against
@@ -8237,16 +8164,13 @@ pub(crate) fn describe_value(value: &Value) -> String {
                     population.zone = None;
                     population.owner = None;
                     let subject = describe_count_filter_value_subject(&population);
-                    return format!(
-                        "the number of cards you own in {} that are {subject}",
+                    return number_of_objects(&format!(
+                        "cards you own in {} that are {subject}",
                         zones.join(" and in ")
-                    );
+                    ));
                 }
             }
-            format!(
-                "the number of {}",
-                describe_count_filter_value_subject(filter)
-            )
+            number_of_objects(&describe_count_filter_value_subject(filter))
         }
         Value::CountScaled(filter, multiplier) => {
             let subject = describe_count_filter_value_subject(filter);
@@ -8263,10 +8187,10 @@ pub(crate) fn describe_value(value: &Value) -> String {
             )
         }
         Value::LeastCount(filter) => {
-            format!(
-                "the number of {} of the player with the fewest",
+            number_of_objects(&format!(
+                "{} of the player with the fewest",
                 describe_count_filter_value_subject(filter)
-            )
+            ))
         }
         Value::GreatestSharedNameCount(filter) => {
             format!(
@@ -8281,10 +8205,10 @@ pub(crate) fn describe_value(value: &Value) -> String {
             )
         }
         Value::CardTypesSharedByAll(filter) => {
-            format!(
-                "the number of card types shared by all {}",
+            number_of_objects(&format!(
+                "card types shared by all {}",
                 describe_count_filter_value_subject(filter)
-            )
+            ))
         }
         Value::TotalPower(filter) if describe_object_you_sacrificed_this_way(filter).is_some() => {
             let object = describe_object_you_sacrificed_this_way(filter).unwrap_or("permanent");
@@ -8343,7 +8267,7 @@ pub(crate) fn describe_value(value: &Value) -> String {
                 filter.tagged_constraints.as_slice(),
                 [constraint] if constraint.relation
                     == crate::filter::TaggedOpbjectRelation::IsTaggedObject
-                    && constraint.tag.as_str().starts_with("targeted_")
+                    && constraint.tag.kind().is_result_of(crate::tag::TagRole::Targeted)
             ) && {
                 let mut rest = filter.clone();
                 rest.tagged_constraints.clear();
@@ -8415,124 +8339,124 @@ pub(crate) fn describe_value(value: &Value) -> String {
             )
         }
         Value::BasicLandTypesAmong(filter) => {
-            format!("the number of {}", describe_basic_land_types_among(filter))
+            number_of_objects(&format!("{}", describe_basic_land_types_among(filter)))
         }
-        Value::CreatureTypesAmong(filter) => format!(
-            "the number of creature types among {}",
+        Value::CreatureTypesAmong(filter) => number_of_objects(&format!(
+            "creature types among {}",
             describe_count_filter_value_subject(filter)
-        ),
-        Value::PlaneswalkerTypesAmong(filter) => format!(
-            "the number of planeswalker types among {}",
+        )),
+        Value::PlaneswalkerTypesAmong(filter) => number_of_objects(&format!(
+            "planeswalker types among {}",
             describe_count_filter_value_subject(filter)
-        ),
-        Value::SubtypesAmong { family, filter } => format!(
-            "the number of {} among {}",
+        )),
+        Value::SubtypesAmong { family, filter } => number_of_objects(&format!(
+            "{} among {}",
             ironsmith_core::DistinctCharacteristic::Subtypes(*family).plural_phrase(),
             describe_count_filter_value_subject(filter)
-        ),
-        Value::CardTypesAmong(filter) => format!(
-            "the number of card types among {}",
+        )),
+        Value::CardTypesAmong(filter) => number_of_objects(&format!(
+            "card types among {}",
             describe_count_filter_value_subject(filter)
-        ),
-        Value::PermanentTypesAmong(filter) => format!(
-            "the number of permanent types among {}",
+        )),
+        Value::PermanentTypesAmong(filter) => number_of_objects(&format!(
+            "permanent types among {}",
             describe_count_filter_value_subject(filter)
-        ),
+        )),
         Value::StaticAbilitiesAmong { filter, abilities } => {
             let ability_list = abilities
                 .iter()
                 .map(|ability_id| describe_static_ability_id(*ability_id))
                 .collect::<Vec<_>>()
                 .join(", ");
-            format!(
-                "the number of abilities from among {ability_list} found among {}",
+            number_of_objects(&format!(
+                "abilities from among {ability_list} found among {}",
                 describe_count_filter_value_subject(filter)
-            )
+            ))
         }
         Value::ColorsAmong(filter) => {
-            format!("the number of {}", describe_colors_among(filter))
+            number_of_objects(&format!("{}", describe_colors_among(filter)))
         }
-        Value::ColorPairsAmong(filter) => format!(
-            "the number of different color pairs among {}",
+        Value::ColorPairsAmong(filter) => number_of_objects(&format!(
+            "different color pairs among {}",
             describe_count_filter_value_subject(filter)
-        ),
-        Value::DistinctCounterTypesAmong(filter) => format!(
-            "the number of kinds of counters among {}",
+        )),
+        Value::DistinctCounterTypesAmong(filter) => number_of_objects(&format!(
+            "kinds of counters among {}",
             describe_count_filter_value_subject(filter)
-        ),
+        )),
         Value::DistinctNames(filter) => {
             let subject = describe_count_filter_value_subject(&filter.without_distinct_names());
             let phrase = if filter.distinct_names {
-                format!("the number of differently named {subject}")
+                number_of_objects(&format!("differently named {subject}"))
             } else {
-                format!("the number of different names among {subject}")
+                number_of_objects(&format!("different names among {subject}"))
             };
             phrase
         }
-        Value::UnlockedDoorsAmong(filter) if filter.distinct_names => format!(
-            "the number of different names among unlocked doors of {}",
+        Value::UnlockedDoorsAmong(filter) if filter.distinct_names => number_of_objects(&format!(
+            "different names among unlocked doors of {}",
             describe_count_filter_value_subject(&filter.without_distinct_names())
-        ),
-        Value::UnlockedDoorsAmong(filter) => format!(
-            "the number of unlocked doors among {}",
+        )),
+        Value::UnlockedDoorsAmong(filter) => number_of_objects(&format!(
+            "unlocked doors among {}",
             describe_count_filter_value_subject(filter)
-        ),
-        Value::DistinctManaValues(filter) => format!(
-            "the number of different mana values among {}",
+        )),
+        Value::DistinctManaValues(filter) => number_of_objects(&format!(
+            "different mana values among {}",
             describe_count_filter_value_subject(filter)
-        ),
-        Value::DistinctManaCosts(filter) => format!(
-            "the number of different mana costs among {}",
+        )),
+        Value::DistinctManaCosts(filter) => number_of_objects(&format!(
+            "different mana costs among {}",
             describe_count_filter_value_subject(filter)
-        ),
-        Value::DistinctPowers(filter) => format!(
-            "the number of different powers among {}",
+        )),
+        Value::DistinctPowers(filter) => number_of_objects(&format!(
+            "different powers among {}",
             describe_count_filter_value_subject(filter)
-        ),
+        )),
         Value::TurnHistoryCount(query) => describe_turn_history_count(query),
-        Value::CreaturesDiedThisTurn => "the number of creatures that died this turn".to_string(),
-        Value::CreaturesDiedThisTurnControlledBy(filter) => format!(
-            "the number of creatures that died under {} control this turn",
+        Value::CreaturesDiedThisTurn => number_of_objects("creatures that died this turn"),
+        Value::CreaturesDiedThisTurnControlledBy(filter) => number_of_objects(&format!(
+            "creatures that died under {} control this turn",
             describe_possessive_player_filter(filter)
-        ),
-        Value::PlayersBeingAttacked => "the number of players being attacked".to_string(),
+        )),
+        Value::PlayersBeingAttacked => number_of_objects("players being attacked"),
         Value::CountPlayers(filter) => match filter {
-            PlayerFilter::Any => "the number of players".to_string(),
+            PlayerFilter::Any => number_of_objects("players"),
             // Oracle names the controller's opponent count "opponents you have".
             PlayerFilter::Opponent if ironsmith_core::semantic_audit::semantic_audit_active() => {
-                "the number of opponents you have".to_string()
+                number_of_objects("opponents you have")
             }
-            PlayerFilter::Opponent => "the number of opponents".to_string(),
-            PlayerFilter::NotYou => "the number of players other than you".to_string(),
-            PlayerFilter::You => "the number of you".to_string(),
+            PlayerFilter::Opponent => number_of_objects("opponents"),
+            PlayerFilter::NotYou => number_of_objects("players other than you"),
+            PlayerFilter::You => number_of_objects("you"),
             // Per-vote player relations set when players finish voting.
             PlayerFilter::TaggedPlayer(tag) if tag.as_str() == "voted_against_you" => {
-                "the number of opponents who voted for a choice you didn't vote for".to_string()
+                number_of_objects("opponents who voted for a choice you didn't vote for")
             }
             PlayerFilter::TaggedPlayer(tag)
                 if tag.as_str() == ironsmith_core::tag::DAMAGE_BATCH_PLAYERS_TAG =>
             {
-                format!(
-                    "the number of {}s dealt damage",
+                number_of_objects(&format!(
+                    "{}s dealt damage",
                     crate::compiled_text::render_effects::damage_batch_player_noun()
-                )
+                ))
             }
             PlayerFilter::TaggedPlayer(tag) if tag.as_str() == "voted_with_you" => {
-                "the number of opponents who voted for a choice you voted for".to_string()
+                number_of_objects("opponents who voted for a choice you voted for")
             }
-            _ => format!("the number of {}", describe_player_filter(filter)),
+            _ => number_of_objects(&format!("{}", describe_player_filter(filter))),
         },
         Value::CountPlayersWithCardsInGraveyardAtLeast(filter, minimum) => {
             let minimum = ironsmith_core::cardinal_word(*minimum)
                 .unwrap_or_else(|| minimum.to_string());
             match filter {
                 PlayerFilter::Any => {
-                    format!("the number of graveyards with {minimum} or more cards in them")
+                    number_of_objects(&format!("graveyards with {minimum} or more cards in them"))
                 }
-                other => format!(
-                    "the number of graveyards of {} with {minimum} or more cards in them",
+                other => number_of_objects(&format!(
+                    "graveyards of {} with {minimum} or more cards in them",
                     describe_player_set_filter(other)
-                ),
+                )),
             }
         }
         Value::CountPlayersWithPoisonCountersAtLeast(filter, minimum) => {
@@ -8544,7 +8468,7 @@ pub(crate) fn describe_value(value: &Value) -> String {
             };
             let minimum = ironsmith_core::cardinal_word(*minimum)
                 .unwrap_or_else(|| minimum.to_string());
-            format!("the number of {players} who have {minimum} or more poison counters")
+            number_of_objects(&format!("{players} who have {minimum} or more poison counters"))
         }
         Value::CountPlayersWithCardsInHandAtLeast(filter, minimum) => {
             let players = match filter {
@@ -8556,9 +8480,9 @@ pub(crate) fn describe_value(value: &Value) -> String {
             };
             let minimum = ironsmith_core::cardinal_word(*minimum)
                 .unwrap_or_else(|| minimum.to_string());
-            format!(
-                "the number of {players} with {minimum} or more cards in hand"
-            )
+            number_of_objects(&format!(
+                "{players} with {minimum} or more cards in hand"
+            ))
         }
         Value::CountPlayersWithCardsInLibraryAtMost(filter, maximum) => {
             let players = match filter {
@@ -8570,9 +8494,9 @@ pub(crate) fn describe_value(value: &Value) -> String {
             };
             let maximum = ironsmith_core::cardinal_word(*maximum)
                 .unwrap_or_else(|| maximum.to_string());
-            format!(
-                "the number of {players} with {maximum} or fewer cards in their library"
-            )
+            number_of_objects(&format!(
+                "{players} with {maximum} or fewer cards in their library"
+            ))
         }
         Value::PlayersWhoControl { players, filter } => {
             let mut controlled_filter = filter.clone();
@@ -8584,19 +8508,17 @@ pub(crate) fn describe_value(value: &Value) -> String {
                 PlayerFilter::Opponent => "opponents".to_string(),
                 other => describe_player_set_filter(other),
             };
-            format!(
-                "the number of {players} who control {}",
+            number_of_objects(&format!(
+                "{players} who control {}",
                 {
                     let noun = controlled_filter.description();
-                    if noun.starts_with("a ") || noun.starts_with("an ") {
-                        noun
-                    } else if noun.starts_with(['a', 'e', 'i', 'o', 'u']) {
+                    if noun.starts_with(['a', 'e', 'i', 'o', 'u']) {
                         format!("an {noun}")
                     } else {
                         format!("a {noun}")
                     }
                 }
-            )
+            ))
         }
         Value::PlayersWhoControlMoreThanYou { players, filter } => {
             let mut controlled_filter = filter.clone();
@@ -8608,10 +8530,10 @@ pub(crate) fn describe_value(value: &Value) -> String {
                 PlayerFilter::Opponent => "opponents".to_string(),
                 other => describe_player_set_filter(other),
             };
-            format!(
-                "the number of {players} who control more {} than you",
+            number_of_objects(&format!(
+                "{players} who control more {} than you",
                 describe_count_filter_value_subject(&controlled_filter)
-            )
+            ))
         }
         Value::PlayersWhoControlAtLeastMoreThanYou {
             players,
@@ -8627,24 +8549,24 @@ pub(crate) fn describe_value(value: &Value) -> String {
                 PlayerFilter::Opponent => "opponents".to_string(),
                 other => describe_player_set_filter(other),
             };
-            format!(
-                "the number of {players} who control at least {} more {} than you",
+            number_of_objects(&format!(
+                "{players} who control at least {} more {} than you",
                 number_word(*minimum_difference as i32)
                     .unwrap_or_else(|| minimum_difference.to_string()),
                 describe_count_filter_value_subject(&controlled_filter)
-            )
+            ))
         }
         Value::PartySize(filter) => {
-            format!(
-                "the number of creatures in {} party",
+            number_of_objects(&format!(
+                "creatures in {} party",
                 describe_possessive_player_filter(filter)
-            )
+            ))
         }
         Value::SourcePower => format!("{}'s power", ironsmith_core::filter_model::this_src()),
         Value::SourceToughness => format!("{}'s toughness", ironsmith_core::filter_model::this_src()),
         Value::PowerOf(spec) => {
-            if let Some(kind) = spec.sacrificed_object_kind() {
-                format!("the sacrificed {}'s power", kind.noun())
+            if spec.sacrificed_object_kind().is_some() {
+                format!("{} power", describe_characteristic_owner_possessive(spec))
             } else if let ChooseSpec::Tagged(tag) = spec.base()
                 && tag.as_str() == "additional_cost_chosen_object"
             {
@@ -8652,53 +8574,30 @@ pub(crate) fn describe_value(value: &Value) -> String {
                 // additional cost's object, whichever option was paid.
                 "the power of the creature you chose or the card you revealed".to_string()
             } else if let ChooseSpec::Tagged(tag) = spec.base()
-                && (tag.as_str().starts_with("__sentence_helper_revealed")
-                    || tag.as_str().starts_with("revealed_"))
+                && tag.kind().is_helper_for(crate::tag::TagRole::Revealed)
             {
                 "the revealed card's power".to_string()
-            } else if spec.source_reference_surface().is_some() {
-                format!("{} power", describe_possessive_choose_spec(spec))
-            } else if let ChooseSpec::Tagged(tag) = spec.base()
-                && tag.as_str() == crate::tag::SOURCE_EXILED_TAG
-            {
-                "the exiled card's power".to_string()
-            } else if let ChooseSpec::Tagged(tag) = spec.base()
-                && tag.as_str().starts_with("amassed_")
-            {
-                // The amass result is the Army it put counters on
-                // (Grishnákh, Brash Instigator).
-                "the amassed Army's power".to_string()
             } else {
-                format!("{} power", describe_possessive_choose_spec(spec))
+                format!("{} power", describe_characteristic_owner_possessive(spec))
             }
         }
         Value::ToughnessOf(spec) => {
-            if let Some(kind) = spec.sacrificed_object_kind() {
-                format!("the sacrificed {}'s toughness", kind.noun())
-            } else if spec.source_reference_surface().is_some() {
-                format!("{} toughness", describe_possessive_choose_spec(spec))
-            } else if let ChooseSpec::Tagged(tag) = spec.base()
-                && tag.as_str() == crate::tag::SOURCE_EXILED_TAG
-            {
-                "the exiled card's toughness".to_string()
-            } else {
-                format!("{} toughness", describe_possessive_choose_spec(spec))
-            }
+            format!("{} toughness", describe_characteristic_owner_possessive(spec))
         }
         Value::ColorsOf(spec) => {
             if let ChooseSpec::Tagged(tag) = spec.base()
                 && tag.as_str() == "triggering"
             {
-                "the number of colors that spell is".to_string()
+                number_of_objects("colors that spell is")
             } else if spec.source_reference_surface().is_some() {
-                format!("the number of colors {} is", describe_choose_spec(spec))
+                number_of_objects(&format!("colors {} is", describe_choose_spec(spec)))
             } else {
-                "the number of colors it is".to_string()
+                number_of_objects("colors it is")
             }
         }
-        Value::ChosenColorsOf(_) => "the number of the chosen colors it is".to_string(),
+        Value::ChosenColorsOf(_) => number_of_objects("the chosen colors it is"),
         Value::NotedCreatureTypeCount(spec) => {
-            format!("the number of creature types noted for {}", describe_choose_spec(spec))
+            number_of_objects(&format!("creature types noted for {}", describe_choose_spec(spec)))
         }
         Value::TotalToxicValueOf(spec) => {
             if matches!(spec.base(), ChooseSpec::Tagged(_)) {
@@ -8709,12 +8608,12 @@ pub(crate) fn describe_value(value: &Value) -> String {
         }
         Value::TypeCountOf(spec) => {
             if matches!(spec.base(), ChooseSpec::Tagged(_)) {
-                "the number of supertypes, card types, and subtypes it has".to_string()
+                number_of_objects("supertypes, card types, and subtypes it has")
             } else {
-                format!(
-                    "the number of supertypes, card types, and subtypes {} has",
+                number_of_objects(&format!(
+                    "supertypes, card types, and subtypes {} has",
                     describe_choose_spec(spec)
-                )
+                ))
             }
         }
         Value::GenericManaInManaCostOf(spec) => {
@@ -8733,17 +8632,17 @@ pub(crate) fn describe_value(value: &Value) -> String {
         }
         Value::BasePowerOf(spec) => format!("{} base power", describe_possessive_choose_spec(spec)),
         Value::StationContributionOf(spec) => format!("{} power", describe_possessive_choose_spec(spec)),
-        Value::PlayerNamedActionCount { player, label, window } => format!(
-            "the number of times {} performed the {label} action {}",
+        Value::PlayerNamedActionCount { player, label, window } => number_of_objects(&format!(
+            "times {} performed the {label} action {}",
             if matches!(player, PlayerFilter::You) { "you".to_string() } else { format!("{player:?}") },
             window.surface()
-        ),
-        Value::TimesPaidLabelOf {object,reference} => format!("the number of times {}'s additional {} cost was paid", describe_choose_spec(object),reference.custom_keyword.as_deref().unwrap_or("named")),
-        Value::KicksPaidOf(spec) => format!("the number of times {} was kicked", describe_choose_spec(spec)),
-        Value::ModeSelectionsOf(spec) => format!(
-            "the number of times you chose a mode for {}",
+        )),
+        Value::TimesPaidLabelOf {object,reference} => number_of_objects(&format!("times {}'s additional {} cost was paid", describe_choose_spec(object),reference.custom_keyword.as_deref().unwrap_or("named"))),
+        Value::KicksPaidOf(spec) => number_of_objects(&format!("times {} was kicked", describe_choose_spec(spec))),
+        Value::ModeSelectionsOf(spec) => number_of_objects(&format!(
+            "times you chose a mode for {}",
             describe_choose_spec(spec)
-        ),
+        )),
         Value::ManaSpentToCast(spec) => format!("the amount of mana spent to cast {}", describe_choose_spec(spec)),
         Value::ManaValueOf(spec) => {
             // For implicit off-battlefield references, oracle text usually prefers
@@ -8764,23 +8663,19 @@ pub(crate) fn describe_value(value: &Value) -> String {
                 "that spell's mana value".to_string()
             } else if let ChooseSpec::Tagged(tag) = spec.base()
                 && (tag.as_str() == "discarded_cost"
-                    || tag.as_str().starts_with("discard_cost_"))
+                    || tag.kind().is_result_of(crate::tag::TagRole::DiscardCost))
             {
                 "the discarded card's mana value".to_string()
             } else if let ChooseSpec::Tagged(tag) = spec.base()
-                && (tag.as_str().starts_with("revealed_")
-                    || tag.as_str() == crate::effects::PUBLIC_REVEALED_TAG
-                    || tag.as_str().starts_with("searched_")
-                    || tag.as_str().starts_with("milled_")
-                    || tag.as_str().starts_with("discarded_")
-                    || tag.as_str().starts_with("exiled_")
-                    || tag.as_str().starts_with("__sentence_helper_exiled")
-                    || tag.as_str().starts_with("__sentence_helper_revealed")
-                    || tag.as_str().starts_with("__sentence_helper_consult_match"))
+                && (tag.as_str() == crate::effects::PUBLIC_REVEALED_TAG
+                    || tag.kind().is_result_of(crate::tag::TagRole::Discarded)
+                    || tag.kind().is_helper_for(crate::tag::TagRole::Exiled)
+                    || tag.kind().is_helper_for(crate::tag::TagRole::Revealed)
+                    || tag.kind().is_helper_for(crate::tag::TagRole::ConsultMatch))
             {
                 "that card's mana value".to_string()
             } else if let ChooseSpec::Tagged(tag) = spec.base()
-                && tag.as_str().starts_with("exile_cost_")
+                && tag.kind().is_result_of(crate::tag::TagRole::ExileCost)
             {
                 "the exiled card's mana value".to_string()
             } else if let ChooseSpec::Tagged(tag) = spec.base()
@@ -8801,16 +8696,16 @@ pub(crate) fn describe_value(value: &Value) -> String {
             }
         }
         Value::ManaSymbolsInManaCostOf { spec, color } => match spec.unhinted() {
-            ChooseSpec::All(filter) => format!(
-                "the number of {} mana symbols in the mana costs of {}",
+            ChooseSpec::All(filter) => number_of_objects(&format!(
+                "{} mana symbols in the mana costs of {}",
                 color.name(),
                 describe_count_filter_value_subject(filter)
-            ),
-            _ => format!(
-                "the number of {} mana symbols in {} mana cost",
+            )),
+            _ => number_of_objects(&format!(
+                "{} mana symbols in {} mana cost",
                 color.name(),
                 describe_possessive_choose_spec(spec)
-            ),
+            )),
         },
         Value::StickerCharacteristicTotal { filter, toughness } => format!(
             "the total {} of all stickers on {}", if *toughness { "toughness" } else { "power" },
@@ -8829,21 +8724,21 @@ pub(crate) fn describe_value(value: &Value) -> String {
                 }
                 _ => "stickers",
             };
-            format!("the number of {kind} on {source}")
+            number_of_objects(&format!("{kind} on {source}"))
         }
         Value::NameStickersOnSourceStartingWithChosenLetter { surface } => {
             let source = surface
                 .as_ref()
                 .map(ironsmith_core::SourceReferenceSurface::display_text)
                 .unwrap_or_else(|| "it".to_string());
-            format!("the number of name stickers on {source} that begin with the chosen letter")
+            number_of_objects(&format!("name stickers on {source} that begin with the chosen letter"))
         }
         Value::NameStickerCharacterCountOnSource { character, surface } => {
             let source = surface
                 .as_ref()
                 .map(ironsmith_core::SourceReferenceSurface::display_text)
                 .unwrap_or_else(|| "this permanent".to_string());
-            format!("the number of {character}'s in name stickers on {source}")
+            number_of_objects(&format!("{character}'s in name stickers on {source}"))
         }
         // The history of the effect's own target object ("equal to the
         // damage already dealt to it this turn"): the target is declared by
@@ -8874,7 +8769,7 @@ pub(crate) fn describe_value(value: &Value) -> String {
                 PlayerFilter::Any => "players".to_string(),
                 _ => describe_player_filter(players),
             };
-            format!("the number of {scope} whose life total is less than half their starting life total")
+            number_of_objects(&format!("{scope} whose life total is less than half their starting life total"))
         },
         Value::LifeTotal(PlayerFilter::MostLifeTied) => "the highest life total among all players".to_string(),
         Value::LifeTotal(PlayerFilter::LowestLifeTied) => "the lowest life total among all players".to_string(),
@@ -8904,10 +8799,10 @@ pub(crate) fn describe_value(value: &Value) -> String {
             )
         }
         Value::StartingDeckSize(filter) => {
-            format!(
-                "the number of cards in {} starting deck",
+            number_of_objects(&format!(
+                "cards in {} starting deck",
                 describe_possessive_player_filter(filter)
-            )
+            ))
         }
         Value::StartingLifeTotal(filter) => {
             format!(
@@ -8931,10 +8826,10 @@ pub(crate) fn describe_value(value: &Value) -> String {
             "half {} starting life total, rounded down",
             describe_possessive_player_filter(filter)
         ),
-        Value::CardsInHand(filter) => format!(
-            "the number of cards in {} hand",
+        Value::CardsInHand(filter) => number_of_objects(&format!(
+            "cards in {} hand",
             describe_possessive_player_filter(filter)
-        ),
+        )),
         Value::DevotionToChosenColor(filter) => format!(
             "{} devotion to the chosen color",
             describe_possessive_player_filter(filter)
@@ -8963,30 +8858,30 @@ pub(crate) fn describe_value(value: &Value) -> String {
             ),
         },
         Value::CardsDiscardedThisTurn(filter) => match filter {
-            PlayerFilter::You => "the number of cards you've discarded this turn".to_string(),
+            PlayerFilter::You => number_of_objects("cards you've discarded this turn"),
             PlayerFilter::Opponent => {
-                "the number of cards your opponents have discarded this turn".to_string()
+                number_of_objects("cards your opponents have discarded this turn")
             }
-            PlayerFilter::Any => "the number of cards discarded this turn".to_string(),
-            _ => format!(
-                "the number of cards {} discarded this turn",
+            PlayerFilter::Any => number_of_objects("cards discarded this turn"),
+            _ => number_of_objects(&format!(
+                "cards {} discarded this turn",
                 describe_player_filter(filter)
-            ),
+            )),
         },
         Value::AttractionsVisitedThisTurn(filter) => match filter {
             PlayerFilter::You => {
-                "the number of Attractions you've visited this turn".to_string()
+                number_of_objects("Attractions you've visited this turn")
             }
             PlayerFilter::Opponent => {
-                "the number of Attractions your opponents have visited this turn".to_string()
+                number_of_objects("Attractions your opponents have visited this turn")
             }
             PlayerFilter::Any => {
-                "the number of Attractions players have visited this turn".to_string()
+                number_of_objects("Attractions players have visited this turn")
             }
-            _ => format!(
-                "the number of Attractions {} visited this turn",
+            _ => number_of_objects(&format!(
+                "Attractions {} visited this turn",
                 describe_player_filter(filter)
-            ),
+            )),
         },
         Value::DamageDealtToPlayersThisTurn(filter) => match filter {
             PlayerFilter::You => "the damage dealt to you this turn".to_string(),
@@ -9025,9 +8920,9 @@ pub(crate) fn describe_value(value: &Value) -> String {
             format!("the total amount of noncombat damage {source} dealt this turn")
         }
         Value::MaxCardsDrawnThisTurn(filter) => match filter {
-            PlayerFilter::You => "the number of cards you've drawn this turn".to_string(),
+            PlayerFilter::You => number_of_objects("cards you've drawn this turn"),
             PlayerFilter::IteratedPlayer => {
-                "the number of cards that player has drawn this turn".to_string()
+                number_of_objects("cards that player has drawn this turn")
             }
             PlayerFilter::Opponent => {
                 "the greatest number of cards an opponent has drawn this turn".to_string()
@@ -9039,7 +8934,7 @@ pub(crate) fn describe_value(value: &Value) -> String {
             ),
         },
         Value::MaxDiceRolledThisTurn(filter) => match filter {
-            PlayerFilter::You => "the number of dice you've rolled this turn".to_string(),
+            PlayerFilter::You => number_of_objects("dice you've rolled this turn"),
             PlayerFilter::Opponent => {
                 "the greatest number of dice an opponent has rolled this turn".to_string()
             }
@@ -9051,142 +8946,134 @@ pub(crate) fn describe_value(value: &Value) -> String {
         },
         Value::LandsEnteredBattlefieldThisTurn(filter) => match filter {
             PlayerFilter::You => {
-                "the number of lands that entered the battlefield under your control this turn"
-                    .to_string()
+                number_of_objects("lands that entered the battlefield under your control this turn")
             }
             PlayerFilter::Opponent => {
-                "the number of lands that entered the battlefield under opponents' control this turn"
-                    .to_string()
+                number_of_objects("lands that entered the battlefield under opponents' control this turn")
             }
             PlayerFilter::Any => {
-                "the number of lands that entered the battlefield under players' control this turn"
-                    .to_string()
+                number_of_objects("lands that entered the battlefield under players' control this turn")
             }
-            _ => format!(
-                "the number of lands that entered the battlefield under {}'s control this turn",
+            _ => number_of_objects(&format!(
+                "lands that entered the battlefield under {}'s control this turn",
                 describe_player_filter(filter)
-            ),
+            )),
         },
         Value::MaxCardsInHand(filter) => {
             // Prefer the oracle-style phrasing used on Adamaro, First to Desire.
             // (We keep this structured so that other filters still render coherently.)
             match filter {
-                PlayerFilter::You => "the number of cards in your hand".to_string(),
-                PlayerFilter::Opponent => "the number of cards in the hand of the opponent with the most cards in hand".to_string(),
-                PlayerFilter::Any => "the number of cards in the hand of the player with the most cards in hand".to_string(),
-                PlayerFilter::NotYou => "the number of cards in the hand of the player other than you with the most cards in hand".to_string(),
-                _ => format!(
-                    "the number of cards in the hand of the {} with the most cards in hand",
+                PlayerFilter::You => number_of_objects("cards in your hand"),
+                PlayerFilter::Opponent => number_of_objects("cards in the hand of the opponent with the most cards in hand"),
+                PlayerFilter::Any => number_of_objects("cards in the hand of the player with the most cards in hand"),
+                PlayerFilter::NotYou => number_of_objects("cards in the hand of the player other than you with the most cards in hand"),
+                _ => number_of_objects(&format!(
+                    "cards in the hand of the {} with the most cards in hand",
                     strip_leading_article(&describe_player_filter(filter))
-                ),
+                )),
             }
         }
-        Value::CardsInGraveyard(filter) => format!(
-            "the number of cards in {} graveyard",
+        Value::CardsInGraveyard(filter) => number_of_objects(&format!(
+            "cards in {} graveyard",
             describe_possessive_player_filter(filter)
-        ),
-        Value::CardsInLibrary(filter) => format!(
-            "the number of cards in {} library",
+        )),
+        Value::CardsInLibrary(filter) => number_of_objects(&format!(
+            "cards in {} library",
             describe_possessive_player_filter(filter)
-        ),
+        )),
         Value::SpellsCastThisTurn(filter) => {
-            format!(
-                "the number of spells cast this turn by {}",
+            number_of_objects(&format!(
+                "spells cast this turn by {}",
                 describe_player_filter(filter)
-            )
+            ))
         }
-        Value::SpellsCastBeforeThisTurn(filter) => format!(
-            "the number of spells cast before this spell this turn by {}",
+        Value::SpellsCastBeforeThisTurn(filter) => number_of_objects(&format!(
+            "spells cast before this spell this turn by {}",
             describe_player_filter(filter)
-        ),
+        )),
         Value::CommanderColorIdentityColors(filter) => match filter {
             PlayerFilter::You => {
-                "the number of colors in your commanders' color identity".to_string()
+                number_of_objects("colors in your commanders' color identity")
             }
-            other => format!(
-                "the number of colors in the color identity of the commanders of {}",
+            other => number_of_objects(&format!(
+                "colors in the color identity of the commanders of {}",
                 describe_player_filter(other)
-            ),
+            )),
         },
         Value::CommanderCastCount(filter) => match filter {
             PlayerFilter::You => {
-                "the number of times you've cast your commander from the command zone this game"
-                    .to_string()
+                number_of_objects("times you've cast your commander from the command zone this game")
             }
             PlayerFilter::Opponent => {
-                "the number of times an opponent has cast their commander from the command zone this game"
-                    .to_string()
+                number_of_objects("times an opponent has cast their commander from the command zone this game")
             }
             PlayerFilter::Any => {
-                "the number of times a player has cast their commander from the command zone this game"
-                    .to_string()
+                number_of_objects("times a player has cast their commander from the command zone this game")
             }
-            _ => format!(
-                "the number of times {} has cast their commander from the command zone this game",
+            _ => number_of_objects(&format!(
+                "times {} has cast their commander from the command zone this game",
                 describe_player_filter(filter)
-            ),
+            )),
         },
         Value::CommandersCastFromCommandZoneBy(filter) => match filter {
             PlayerFilter::You => {
-                "the number of times you've cast a commander from the command zone this game"
-                    .to_string()
+                number_of_objects("times you've cast a commander from the command zone this game")
             }
             PlayerFilter::IteratedPlayer => {
-                "the number of times they've cast a commander from the command zone this game"
-                    .to_string()
+                number_of_objects("times they've cast a commander from the command zone this game")
             }
-            _ => format!(
-                "the number of times {} has cast a commander from the command zone this game",
+            _ => number_of_objects(&format!(
+                "times {} has cast a commander from the command zone this game",
                 describe_player_filter(filter)
-            ),
+            )),
         },
         Value::CommanderCastCountOf(spec) => match spec.base() {
             crate::target::ChooseSpec::Source
             | crate::target::ChooseSpec::Iterated
             | crate::target::ChooseSpec::Tagged(_) => {
-                "the number of times it's been cast from the command zone this game".to_string()
+                number_of_objects("times it's been cast from the command zone this game")
             }
-            _ => format!(
-                "the number of times {} has been cast from the command zone this game",
+            _ => number_of_objects(&format!(
+                "times {} has been cast from the command zone this game",
                 describe_choose_spec(spec)
-            ),
+            )),
         },
-        Value::ThisAbilityManaProductionCountThisTurn => "the number of times you have added mana with this ability this turn".to_string(),
+        Value::ThisAbilityManaProductionCountThisTurn => number_of_objects("times you have added mana with this ability this turn"),
         Value::ThisAbilityResolvedThisTurnCount => {
-            "the number of times this ability has resolved this turn".to_string()
+            number_of_objects("times this ability has resolved this turn")
         }
         Value::SourceRegeneratedThisTurnCount => {
-            "the number of times this permanent regenerated this turn".to_string()
+            number_of_objects("times this permanent regenerated this turn")
         }
         Value::SourceMutationCount => {
-            "the number of times this creature has mutated".to_string()
+            number_of_objects("times this creature has mutated")
         }
         Value::SourceDevouredCreatureCount => {
-            "the number of creatures this creature devoured".to_string()
+            number_of_objects("creatures this creature devoured")
         }
-        Value::CardTypesAmongSpellsCastThisTurn { player, filter } => format!(
-            "the number of card types among {}",
+        Value::CardTypesAmongSpellsCastThisTurn { player, filter } => number_of_objects(&format!(
+            "card types among {}",
             describe_spells_cast_this_turn_phrase(player, filter)
-        ),
+        )),
         Value::DistinctAmongSpellsCastThisTurn {
             characteristic,
             player,
             filter,
-        } => format!(
-            "the number of {} among {}",
+        } => number_of_objects(&format!(
+            "{} among {}",
             characteristic.plural_phrase(),
             describe_spells_cast_this_turn_phrase(player, filter)
-        ),
+        )),
         Value::SpellsCastThisTurnMatching {
             player,
             filter,
             exclude_source,
         } => {
             let base = pluralize_noun_phrase(&describe_for_each_filter(filter));
-            let mut out = format!(
-                "the number of {base} cast this turn by {}",
+            let mut out = number_of_objects(&format!(
+                "{base} cast this turn by {}",
                 describe_player_filter(player)
-            );
+            ));
             if *exclude_source {
                 out.push_str(" other than this spell");
             }
@@ -9218,10 +9105,10 @@ pub(crate) fn describe_value(value: &Value) -> String {
         Value::DamageDealtThisTurnByTaggedSpellCast(_) => {
             "the damage dealt this turn by the chosen spell".to_string()
         }
-        Value::CardTypesInGraveyard(filter) => format!(
-            "the number of card types among cards in {}",
+        Value::CardTypesInGraveyard(filter) => number_of_objects(&format!(
+            "card types among cards in {}",
             describe_card_type_graveyard_scope(filter)
-        ),
+        )),
         Value::DevotionToColors { player, colors } => format!(
             "{} devotion to {}", describe_possessive_player_filter(player),
             ironsmith_core::Color::ALL.into_iter().filter(|color| colors.contains(*color)).map(|color| color.name()).collect::<Vec<_>>().join(" and ")
@@ -9232,7 +9119,7 @@ pub(crate) fn describe_value(value: &Value) -> String {
             color.name()
         ),
         Value::ColorsOfManaSpentToCastThisSpell => {
-            "the number of colors of mana spent to cast this spell".to_string()
+            number_of_objects("colors of mana spent to cast this spell")
         }
         Value::ManaSpentToCastThisSpell => "the amount of mana spent to cast this spell".to_string(),
         Value::ManaSymbolSpentToCastThisSpell { symbol, reference } => format!(
@@ -9265,7 +9152,7 @@ pub(crate) fn describe_value(value: &Value) -> String {
             "the amount of mana spent to cast that spell".to_string()
         }
         Value::ColorsOfManaSpentToCastTriggeringObject => {
-            "the number of colors of mana spent to cast that spell".to_string()
+            number_of_objects("colors of mana spent to cast that spell")
         }
         Value::UnspentMana(player) => {
             let subject = describe_player_filter(player);
@@ -9273,16 +9160,16 @@ pub(crate) fn describe_value(value: &Value) -> String {
             format!("the amount of unspent mana {subject} {verb}")
         }
         Value::MagicGamesLostToOpponentsSinceLastWin => {
-            "the number of Magic games you've lost to one of your opponents since you last won a game against them".to_string()
+            number_of_objects("Magic games you've lost to one of your opponents since you last won a game against them")
         }
-        Value::DraftRemovedCardCount { card_name } => format!(
-            "the number of cards you removed from the draft with cards named {}",
+        Value::DraftRemovedCardCount { card_name } => number_of_objects(&format!(
+            "cards you removed from the draft with cards named {}",
             title_case_card_name_fragment(card_name)
-        ),
-        Value::DraftCorrectGuessCount { card_name } => format!(
-            "the number of times you guessed correctly for cards named {}",
+        )),
+        Value::DraftCorrectGuessCount { card_name } => number_of_objects(&format!(
+            "times you guessed correctly for cards named {}",
             title_case_card_name_fragment(card_name)
-        ),
+        )),
         Value::DraftNotedHighestNumber { card_name } => format!(
             "the highest number you noted for cards named {}",
             title_case_card_name_fragment(card_name)
@@ -9303,11 +9190,11 @@ pub(crate) fn describe_value(value: &Value) -> String {
         Value::PlayerCounters(PlayerFilter::You, crate::object::CounterType::Energy) => {
             "the amount of {E} you have".to_string()
         }
-        Value::PlayerCounters(player, counter_type) => format!(
-            "the number of {} counters {}",
+        Value::PlayerCounters(player, counter_type) => number_of_objects(&format!(
+            "{} counters {}",
             counter_type.description(),
             describe_player_counter_holder(player)
-        ),
+        )),
         Value::EffectValue(_) => "X".to_string(),
         Value::EffectValueOffset(_, offset) => {
             if *offset == 0 {
@@ -9350,17 +9237,17 @@ pub(crate) fn describe_value(value: &Value) -> String {
             format!("{} {offset:+}", describe_value(&Value::EventValue(
                 EventValueSpec::ManaSpentOnKeyword { colors: *colors }))),
         Value::EventValue(EventValueSpec::LoyaltyCountersRemovedToActivate) => {
-            "the number of loyalty counters removed to activate it".to_string()
+            number_of_objects("loyalty counters removed to activate it")
         }
         Value::EventValue(EventValueSpec::LifePaidToActivate) => "that much".to_string(),
         Value::EventValue(EventValueSpec::PermanentsSacrificedToActivate) => {
-            "the number of permanents sacrificed to activate it".to_string()
+            number_of_objects("permanents sacrificed to activate it")
         }
         Value::EventValue(EventValueSpec::ExcessDamage) => "that excess damage".to_string(),
         Value::EventValue(EventValueSpec::DieBatchTotal) => "the total result of those dice".to_string(),
-        Value::EventValue(EventValueSpec::DieResultsAtLeast(minimum)) => format!("the number of those die results of {minimum} or higher"),
+        Value::EventValue(EventValueSpec::DieResultsAtLeast(minimum)) => number_of_objects(&format!("those die results of {minimum} or higher")),
         Value::EventValueOffset(EventValueSpec::DieBatchTotal, offset) => format!("the total result of those dice plus {offset}"),
-        Value::EventValueOffset(EventValueSpec::DieResultsAtLeast(minimum), offset) => format!("the number of those die results of {minimum} or higher plus {offset}"),
+        Value::EventValueOffset(EventValueSpec::DieResultsAtLeast(minimum), offset) => number_of_objects(&format!("those die results of {minimum} or higher plus {offset}")),
         Value::EventValue(EventValueSpec::CastSpell(_)) => "that much".to_string(),
         Value::EventValueOffset(EventValueSpec::CastSpell(_), offset) => format!("that much plus {offset}"),
         Value::EventValue(EventValueSpec::DieResult) => "the result of that roll".to_string(),
@@ -9385,14 +9272,14 @@ pub(crate) fn describe_value(value: &Value) -> String {
         }
         Value::EventValue(EventValueSpec::BlockersBeyondFirst { multiplier }) => {
             if *multiplier == 1 {
-                "the number of blockers beyond the first".to_string()
+                number_of_objects("blockers beyond the first")
             } else {
                 format!("{multiplier} times the number of blockers beyond the first")
             }
         }
         Value::EventValueOffset(EventValueSpec::BlockersBeyondFirst { multiplier }, offset) => {
             let base = if *multiplier == 1 {
-                "the number of blockers beyond the first".to_string()
+                number_of_objects("blockers beyond the first")
             } else {
                 format!("{multiplier} times the number of blockers beyond the first")
             };
@@ -9415,12 +9302,12 @@ pub(crate) fn describe_value(value: &Value) -> String {
         Value::TimesPaidLabel(label) => {
             format!("how many times optional cost '{label}' was paid")
         }
-        Value::KickCount => "the number of times this spell was kicked".to_string(),
-        Value::NamedActionCount {object,label,this_turn} => format!("the number of times {} has performed the {label} action{}",describe_choose_spec(object),if *this_turn {" this turn"}else{""}),
-        Value::CountersOnSource(counter_type) => format!(
-            "the number of {} counters on {}",
+        Value::KickCount => number_of_objects("times this spell was kicked"),
+        Value::NamedActionCount {object,label,this_turn} => number_of_objects(&format!("times {} has performed the {label} action{}",describe_choose_spec(object),if *this_turn {" this turn"}else{""})),
+        Value::CountersOnSource(counter_type) => number_of_objects(&format!(
+            "{} counters on {}",
             counter_type.description(), ironsmith_core::filter_model::this_src()
-        ),
+        )),
         // CR 306.5b: a planeswalker's loyalty is its number of loyalty
         // counters ("where X is this planeswalker's loyalty").
         Value::CountersOn(spec, Some(crate::object::CounterType::Loyalty))
@@ -9428,21 +9315,21 @@ pub(crate) fn describe_value(value: &Value) -> String {
         {
             format!("{} loyalty", describe_possessive_choose_spec(spec))
         }
-        Value::CountersOn(spec, Some(counter_type)) => format!(
-            "the number of {} counters on {}",
+        Value::CountersOn(spec, Some(counter_type)) => number_of_objects(&format!(
+            "{} counters on {}",
             counter_type.description(),
             describe_counter_holder(spec)
-        ),
+        )),
         Value::CountersOn(spec, None) => {
-            format!("the number of counters on {}", describe_counter_holder(spec))
+            number_of_objects(&format!("counters on {}", describe_counter_holder(spec)))
         }
         Value::CountersOnFilterCandidate(Some(counter_type)) => {
-            format!("the number of {} counters on it", counter_type.description())
+            number_of_objects(&format!("{} counters on it", counter_type.description()))
         }
-        Value::CountersOnFilterCandidate(None) => "the number of counters on it".to_string(),
+        Value::CountersOnFilterCandidate(None) => number_of_objects("counters on it"),
         Value::PendingComparisonLeft | Value::PendingComparisonRight | Value::PendingComparisonDifference =>
             "<unresolved comparison reference>".to_string(),
-        Value::TaggedSnapshotCount { filter, .. } => format!("the number of {}", describe_for_each_count_filter(filter)),
+        Value::TaggedSnapshotCount { filter, .. } => number_of_objects(&format!("{}", describe_for_each_count_filter(filter))),
         Value::TaggedCount => "the tagged object count".to_string(),
         Value::EventValueOffset(spec, offset) => {
             let base = describe_value(&Value::EventValue(spec.clone()));

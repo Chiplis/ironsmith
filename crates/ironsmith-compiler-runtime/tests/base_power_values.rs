@@ -103,7 +103,7 @@ fn source_base_power_value_keeps_setting_ignores_modifiers_and_uses_departure_lk
                     Some(7)
                 );
             }
-            resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+            resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
             assert_eq!(game.player(A).unwrap().life, 27);
         }
     }
@@ -155,7 +155,7 @@ fn tagged_base_power_uses_live_setting_then_exact_departure_not_the_card_that_re
                 Until::EndOfTurn,
             ),
         );
-        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         assert_eq!(game.player(A).unwrap().life, 28);
     }
 }

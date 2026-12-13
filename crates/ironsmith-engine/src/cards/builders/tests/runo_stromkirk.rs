@@ -70,7 +70,7 @@ fn runo_upkeep_reveal_of_six_mana_creature_transforms_to_krothuss() {
         .expect("Runo's upkeep trigger should go on the stack");
     let mut decisions = crate::decision::SelectFirstDecisionMaker;
     crate::game_loop::resolve_stack_entry_with(&mut game, &mut decisions)
-        .expect("Runo's upkeep trigger should resolve");
+        .expect("Runo's upkeep trigger should resolve").expect_complete();
 
     assert_eq!(game.transform_count(runo), 1);
     assert_eq!(
@@ -136,7 +136,7 @@ fn resolve_krothuss_copy_trigger(target_subtype: Subtype) -> (crate::GameState, 
         .expect("Krothuss's attack trigger should go on the stack");
     let mut decisions = crate::decision::SelectFirstDecisionMaker;
     crate::game_loop::resolve_stack_entry_with(&mut game, &mut decisions)
-        .expect("Krothuss's attack trigger should resolve");
+        .expect("Krothuss's attack trigger should resolve").expect_complete();
 
     let tokens = game
         .battlefield

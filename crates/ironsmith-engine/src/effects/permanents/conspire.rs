@@ -39,11 +39,24 @@ fn conspire_candidates(game: &GameState, controller: PlayerId, source: ObjectId)
     })
 }
 
-impl EffectExecutor for ConspireCostEffect {
+crate::effect_defaults!(ConspireCostEffect => ConspireCostEffect;
+    EffectStructure, TargetingCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::CostCapability for ConspireCostEffect {
     fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
         Some(self)
     }
 
+    fn cost_description(&self) -> Option<String> {
+        Some(
+            "Tap two untapped creatures you control that each share a color with this spell"
+                .to_string(),
+        )
+    }
+}
+
+impl EffectExecutor for ConspireCostEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -84,13 +97,6 @@ impl EffectExecutor for ConspireCostEffect {
         let mut outputs = CompletedEffectOutputs::aggregate_only(aggregate);
         outputs.retain_batch_children([taps]);
         Ok(outputs)
-    }
-
-    fn cost_description(&self) -> Option<String> {
-        Some(
-            "Tap two untapped creatures you control that each share a color with this spell"
-                .to_string(),
-        )
     }
 }
 

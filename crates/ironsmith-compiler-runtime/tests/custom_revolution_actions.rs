@@ -104,7 +104,7 @@ fn actual_meowsician_gain_notifies_itself_and_mob_instigator_then_repeated_dare_
         ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game, &mut queue, &mut dm).unwrap();
         assert_eq!(queue.entries.len(), 2, "self token observer and independent anthem observer each see the actual Rebel gain");
         ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
-        while !game.stack.is_empty() { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap(); }
+        while !game.stack.is_empty() { ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete(); }
         assert_eq!(game.calculated_power(source), Some(5));
         assert_eq!(game.calculated_power(other), Some(3));
         let warriors = game.battlefield.iter().filter(|id| game.object(**id).is_some_and(|object|

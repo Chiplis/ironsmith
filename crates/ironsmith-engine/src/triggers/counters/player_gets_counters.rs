@@ -74,6 +74,10 @@ impl TriggerMatcher for PlayerGetsCountersTrigger {
         Some(vec![EventKind::MarkersChanged])
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         let player = self.player.description();
         let verb = if player.eq_ignore_ascii_case("you") {

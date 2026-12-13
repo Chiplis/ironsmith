@@ -12,13 +12,19 @@ use crate::triggers::Trigger;
 use crate::zone::Zone;
 pub type HauntExileEffect = ironsmith_core::HauntExileEffect<Effect>;
 
-impl EffectExecutor for HauntExileEffect {
+crate::effect_defaults!(HauntExileEffect => HauntExileEffect;
+    TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for HauntExileEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
         for effect in &self.haunt_effects {
             visitor(effect);
         }
     }
+}
 
+impl EffectExecutor for HauntExileEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,

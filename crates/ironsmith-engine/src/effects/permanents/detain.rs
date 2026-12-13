@@ -22,6 +22,20 @@ impl DetainEffect {
     }
 }
 
+crate::effect_defaults!(DetainEffect => DetainEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for DetainEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        Some(&self.target)
+    }
+
+    fn target_description(&self) -> &'static str {
+        "permanent to detain"
+    }
+}
+
 impl EffectExecutor for DetainEffect {
     fn execute(
         &self,
@@ -56,14 +70,6 @@ impl EffectExecutor for DetainEffect {
         crate::effects::restrictions::ResolvedRestrictions::new(restrictions, Until::YourNextTurn)
             .apply(game, ctx);
         Ok(EffectOutcome::count(count))
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.target)
-    }
-
-    fn target_description(&self) -> &'static str {
-        "permanent to detain"
     }
 }
 

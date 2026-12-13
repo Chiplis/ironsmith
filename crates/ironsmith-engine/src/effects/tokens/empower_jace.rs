@@ -64,14 +64,20 @@ fn jace_token_blueprint(card_id: CardId) -> CardDefinition {
         .build()
 }
 
-impl EffectExecutor for EmpowerJaceEffect {
+crate::effect_defaults!(EmpowerJaceEffect => EmpowerJaceEffect;
+    TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for EmpowerJaceEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
         visitor(&Effect::new(CreateTokenEffect::you(jace_token_blueprint(CardId::from_raw(0)), 1)));
         visitor(&Effect::new(PutCountersEffect::new(CounterType::Loyalty, self.amount.clone(),
             ChooseSpec::Object(crate::target::ObjectFilter::default().with_type(CardType::Planeswalker)
                 .with_subtype(Subtype::Jace).token().you_control()))));
     }
+}
 
+impl EffectExecutor for EmpowerJaceEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,

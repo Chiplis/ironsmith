@@ -127,7 +127,7 @@ fn exact_ring_pays_only_latest_actual_draw_and_a_replaced_draw_does_not_invent_a
         assert_eq!(game.object(discarded).unwrap().zone, Zone::Graveyard);
         assert_eq!(game.player(A).unwrap().hand, vec![older]);
         assert_eq!(game.player(A).unwrap().mana_pool.total(), 6);
-        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         assert_eq!(
             game.turn_store.turn_history.last_card_drawn_by_player(A),
             Some(latest)

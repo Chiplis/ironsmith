@@ -100,9 +100,8 @@ impl Clone for Cost {
 
 impl PartialEq for Cost {
     fn eq(&self, other: &Self) -> bool {
-        // Compare costs by their display string representation.
-        // This is an approximation but sufficient for most use cases.
-        self.0.display() == other.0.display()
+        Arc::ptr_eq(&self.0, &other.0)
+            || crate::ability_program_identity::costs_match(self, other)
     }
 }
 
@@ -199,32 +198,6 @@ impl Cost {
             .map(Self::try_from_runtime_effect)
             .collect::<Result<Vec<_>, _>>()
             .map(crate::cost::TotalCost::from_costs)
-    }
-
-    pub(crate) fn is_tagged_type_marker_effect(effect: &crate::effect::Effect) -> bool {
-        let debug = format!("{effect:?}");
-        if debug.contains("TaggedEffect")
-            && debug.contains("TagKey(\"typed_")
-            && debug.contains("ApplyContinuousEffect")
-            && debug.contains("AddCardTypes")
-        {
-            return true;
-        }
-        let Some(tagged) = effect.downcast_ref::<crate::effects::TaggedEffect>() else {
-            return false;
-        };
-        if !tagged.tag.as_str().starts_with("typed_") {
-            return false;
-        }
-        tagged
-            .effect
-            .downcast_ref::<crate::effects::ApplyContinuousEffect>()
-            .is_some_and(|continuous| {
-                matches!(
-                    continuous.modification.as_ref(),
-                    Some(crate::continuous::Modification::AddCardTypes(_))
-                )
-            })
     }
 
     /// Create a cost from an effect value after validating that the runtime effect
@@ -331,9 +304,6 @@ impl Cost {
                 Self::exile_from_graveyard_types(count, card_types)
             }
             ironsmith_core::Cost::ReturnSelfToHand => Self::return_self_to_hand(),
-            ironsmith_core::Cost::Effect(effect) if Self::is_tagged_type_marker_effect(&effect) => {
-                Self::mana(ManaCost::new())
-            }
             ironsmith_core::Cost::Effect(effect) => Self::try_from_runtime_effect(effect)
                 .map_err(|detail| format!("effect-backed cost is not cost-executable: {detail}"))?,
         })

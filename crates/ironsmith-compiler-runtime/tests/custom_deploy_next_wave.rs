@@ -104,7 +104,7 @@ fn deploy_pays_aggregate_cost_before_entry_and_the_marker_enables_only_its_entry
             ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm)
                 .unwrap();
             while !game.stack.is_empty() {
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             }
             assert_eq!(
                 game.player(A).unwrap().life,
@@ -143,7 +143,7 @@ fn scoped_starting_life_arithmetic_is_claimed_and_evaluated_at_resolution() {
             let mut queue=ironsmith::triggers::TriggerQueue::new();let mut dm=ironsmith::decision::SelectFirstDecisionMaker;
             ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game,&mut queue,&mut dm).unwrap();
             ironsmith::game_loop::put_triggers_on_stack(&mut game,&mut queue).unwrap();assert_eq!(game.stack.len(),1);
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();assert_eq!(game.player(A).unwrap().life,expected);
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();assert_eq!(game.player(A).unwrap().life,expected);
         }
     }
 }

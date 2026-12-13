@@ -6,7 +6,7 @@ use super::*;
 fn serialized_bool_is_false(value: &bool) -> bool { !*value }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct AddManaOfChosenColorEffect {
     pub amount: Value,
     pub player: PlayerFilter,
@@ -36,7 +36,7 @@ impl AddManaOfChosenColorEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct AddManaOfImprintedColorsEffect;
 
 impl AddManaOfImprintedColorsEffect {
@@ -52,7 +52,7 @@ impl Default for AddManaOfImprintedColorsEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct AddManaOfColorsAmongEffect {
     pub filter: ObjectFilter,
     pub player: PlayerFilter,
@@ -74,7 +74,7 @@ impl AddManaOfColorsAmongEffect {
 /// Phyrexian symbol adds its color, X adds nothing, and a hybrid symbol adds
 /// one of its halves chosen by the player (CR 107.4, 107.4e-f).
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct AddManaEqualToManaCostEffect {
     pub filter: ObjectFilter,
     pub player: PlayerFilter,
@@ -95,7 +95,7 @@ pub struct AddManaEqualToManaCostEffect {
 /// (`Value::PriorEffectMetric` with `PriorEffectAction::ManaLost`); it names
 /// the producer, and its events supply the types.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct AddManaLostThisWayEffect {
     pub amount: Value,
     pub player: PlayerFilter,
@@ -128,7 +128,7 @@ impl AddManaEqualToManaCostEffect {
 /// This is distinct from [`AddManaOfColorsAmongEffect`], which adds one mana
 /// of *each* represented color.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct AddOneManaOfAnyColorAmongEffect {
     pub filter: ObjectFilter,
     pub player: PlayerFilter,
@@ -157,7 +157,7 @@ impl AddOneManaOfAnyColorAmongEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct AddScaledManaEffect {
     pub mana: Vec<crate::mana::ManaSymbol>,
     pub amount: Value,
@@ -175,7 +175,7 @@ impl AddScaledManaEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct PayEnergyEffect {
     pub amount: Value,
     pub player: ChooseSpec,
@@ -212,7 +212,7 @@ impl PayEnergyEffect {
 /// legal when the player has enough life and no rule or effect forbids the
 /// payment, while ordinary life loss can reduce a player below zero.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct PayLifeEffect {
     pub amount: Value,
     pub player: ChooseSpec,
@@ -236,7 +236,7 @@ impl PayLifeEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct PayAnyEnergyEffect {
     pub player: ChooseSpec,
     pub min_amount: u32,
@@ -249,7 +249,7 @@ impl PayAnyEnergyEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct PayAnyLifeEffect {
     pub player: ChooseSpec,
     pub min_amount: u32,
@@ -279,7 +279,7 @@ impl PayAnyLifeEffect {
     clippy::large_enum_variant,
     reason = "consult stop rules retain typed values without an extra allocation"
 )]
-#[derive(TagKeyWalk)]
+#[derive(TagKeyWalk, Hash)]
 pub enum ConsultTopOfLibraryStopRule {
     FirstMatch,
     MatchCount(Value),
@@ -417,7 +417,7 @@ impl DiscardEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 /// Remove counters from the source permanent, including variable counter costs.
 pub struct RemoveAnyCountersFromSourceEffect {
     /// Optional counter type restriction.
@@ -621,7 +621,8 @@ pub enum PhaseOutDuration {
     /// "It can't phase in for as long as this artifact remains tapped. When
     /// this artifact becomes untapped or leaves the battlefield, that
     /// permanent phases in." (The Pandorica)
-    UntilSourceUntapsOrLeaves,
+    #[cfg_attr(feature = "serde", serde(rename = "UntilSourceUntapsOrLeaves"))]
+    WhileSourceTappedWithReturnTrigger,
     /// "phases out until you roll a 3 or less while rolling to visit your
     /// Attractions" (Ferris Wheel): held phased out until the effect's
     /// controller's visit roll (CR 701.52a) is at most this result.
@@ -631,6 +632,10 @@ pub enum PhaseOutDuration {
     /// Phase in as the current turn's until-end-of-turn durations expire.
     /// Appended; every existing serialized discriminant remains unchanged.
     UntilEndOfTurn,
+    /// A single CR 610.4 instruction with untapping or departure as its deadline.
+    /// The older wire value above describes an explicit delayed triggered ability.
+    #[cfg_attr(feature = "serde", serde(rename = "UntilSourceUntapsOrLeavesEvent"))]
+    UntilSourceUntapsOrLeaves,
 }
 
 impl PhaseOutDuration {
@@ -953,6 +958,9 @@ pub struct PreventNextTimeDamageEffect<E = ()> {
     /// "would deal combat damage": only a combat damage event uses the shield.
     #[cfg_attr(feature = "serde", serde(default))]
     pub combat_only: bool,
+    /// An unused shield expires when the current combat phase ends (CR 615.3).
+    #[cfg_attr(feature = "serde", serde(default, skip_serializing_if = "serialized_bool_is_false"))]
+    pub this_combat: bool,
 }
 
 impl<E> PreventNextTimeDamageEffect<E> {
@@ -965,6 +973,7 @@ impl<E> PreventNextTimeDamageEffect<E> {
             follow_up_effects: Vec::new(),
             portion: NextTimeDamagePreventionPortion::All,
             combat_only: false,
+            this_combat: false,
         }
     }
 
@@ -1511,7 +1520,7 @@ impl RegisterZoneReplacementEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct RegisterFutureZoneReplacementEffect {
     pub filter: crate::filter_model::ObjectFilter,
     pub from_zone: Option<crate::zone::Zone>,
@@ -1568,7 +1577,7 @@ pub struct RegisterDrawReplacementEffect<E = ()> {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct RegisterManaReplacementEffect {
     pub source_filter: crate::filter_model::ObjectFilter,
     pub replacement_mana: Vec<ManaSymbol>,
@@ -1578,7 +1587,7 @@ pub struct RegisterManaReplacementEffect {
 /// Register one typed mana-production rewrite. A target is announced with the
 /// activating/casting instruction and is locked to that exact incarnation.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct RegisterManaRewriteEffect {
     pub rule: crate::mana::ManaOutputRewrite,
     #[cfg_attr(feature = "serde", serde(deserialize_with = "crate::mana::deserialize_required_mana_option"))]
@@ -1593,7 +1602,7 @@ pub struct RegisterManaRewriteEffect {
 /// `additional` counters to each matching placement for its duration,
 /// independent of the source remaining on the battlefield.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct RegisterCounterPlacementReplacementEffect {
     pub filter: crate::filter_model::ObjectFilter,
     /// None covers placements by any player; legacy effects apply only to you.
@@ -1631,7 +1640,7 @@ fn counter_placement_default_actor() -> Option<crate::filter_model::PlayerFilter
 /// multiplies each matching token creation by `factor` for its duration,
 /// independent of the source remaining on the battlefield.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct RegisterTokenCreationMultiplierEffect {
     /// Whose token creations are multiplied, relative to the effect's
     /// controller ("under your control").
@@ -1673,7 +1682,7 @@ pub struct RegisterEnterUnderControlReplacementEffect {
 
 /// Registers a temporary replacement that makes matching permanents enter tapped.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct RegisterEnterTappedReplacementEffect {
     pub filter: crate::filter_model::ObjectFilter,
     pub mode: ReplacementApplyMode,
@@ -1722,7 +1731,7 @@ impl RegisterEnterWithCountersReplacementEffect {
 /// of that batch enters with the additional counters, then the replacement is
 /// consumed. If no matching batch occurs, it expires during cleanup.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct RegisterNextBatchEnterWithCountersEffect {
     pub filter: crate::filter_model::ObjectFilter,
     pub counter_type: CounterType,
@@ -1759,7 +1768,7 @@ impl RegisterNextBatchEnterWithCountersEffect {
 /// of that batch enters as a copy of the object `copy_source` names at
 /// registration (CR 614.1c, 707.2), then the replacement is consumed.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct RegisterNextBatchEnterAsCopyEffect {
     pub filter: crate::filter_model::ObjectFilter,
     pub copy_source: ChooseSpec,
@@ -1891,7 +1900,7 @@ impl RegisterDamagedBySourceZoneReplacementEffect {
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(from = "LearnWire"))]
-#[derive(Debug, Clone, PartialEq, Default, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, Default, TagKeyWalk, Hash)]
 pub struct LearnEffect {
     #[cfg_attr(feature = "serde", serde(default))]
     pub outside_card_filter: Option<ObjectFilter>,
@@ -1933,7 +1942,7 @@ impl InvestigateEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct GainLifeEffect {
     pub amount: Value,
     pub player: ChooseSpec,
@@ -1961,7 +1970,7 @@ impl GainLifeEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct IncreaseSpeedEffect {
     pub amount: Value,
     pub player: PlayerFilter,
@@ -1981,7 +1990,7 @@ impl IncreaseSpeedEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct ReduceSpeedEffect {
     pub amount: Value,
     pub player: PlayerFilter,
@@ -1999,7 +2008,7 @@ impl ReduceSpeedEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, TagKeyWalk, Hash)]
 #[cfg_attr(feature = "serde", serde(from = "UnitOrDescriptiveEffectWire"))]
 pub struct CipherEffect { pub descriptive: bool }
 
@@ -2014,7 +2023,7 @@ impl From<UnitOrDescriptiveEffectWire> for CipherEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, TagKeyWalk, Hash)]
 #[cfg_attr(feature = "serde", serde(from = "UnitOrDescriptiveEffectWire"))]
 pub struct UnearthEffect { pub descriptive: bool }
 
@@ -2034,7 +2043,7 @@ impl From<UnitOrDescriptiveEffectWire> for UnearthEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, TagKeyWalk, Hash)]
 pub struct NinjutsuCostEffect;
 
 impl NinjutsuCostEffect {
@@ -2044,7 +2053,7 @@ impl NinjutsuCostEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, TagKeyWalk, Hash)]
 pub struct SneakCostEffect;
 
 impl SneakCostEffect {
@@ -2054,7 +2063,7 @@ impl SneakCostEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, TagKeyWalk, Hash)]
 pub struct ConspireCostEffect;
 
 impl ConspireCostEffect {
@@ -2064,7 +2073,7 @@ impl ConspireCostEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, TagKeyWalk, Hash)]
 pub struct NinjutsuEffect;
 
 impl NinjutsuEffect {
@@ -2164,7 +2173,7 @@ impl<E> RegenerateEffect<E> {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct AddManaFromCommanderColorIdentityEffect {
     pub amount: Value,
     pub player: PlayerFilter,
@@ -2184,7 +2193,7 @@ impl AddManaFromCommanderColorIdentityEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Clone, PartialEq, TagKeyWalk)]
+#[derive(Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct AddManaOfAnyColorEffect {
     pub amount: Value,
     pub player: PlayerFilter,
@@ -2330,7 +2339,7 @@ impl AddManaOfAnyColorEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct AddManaOfAnyOneColorEffect {
     pub amount: Value,
     pub player: PlayerFilter,
@@ -2350,7 +2359,7 @@ impl AddManaOfAnyOneColorEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct AddManaEffect {
     pub mana: Vec<ManaSymbol>,
     pub player: PlayerFilter,
@@ -2367,7 +2376,7 @@ impl AddManaEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, Eq, TagKeyWalk, Hash)]
 pub struct RenownEffect {
     pub amount: u32,
 }
@@ -2379,7 +2388,7 @@ impl RenownEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, Eq, Default, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, TagKeyWalk, Hash)]
 pub struct SolveCaseEffect;
 
 impl SolveCaseEffect {
@@ -2391,7 +2400,7 @@ impl SolveCaseEffect {
 /// "[Cost]: Level N" — the source Class gains level N (CR 716.2a). Class
 /// levels are a designation, not counters (CR 716.2b, 716.4).
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, Eq, TagKeyWalk, Hash)]
 pub struct SetClassLevelEffect {
     pub level: u32,
 }
@@ -2404,7 +2413,7 @@ impl SetClassLevelEffect {
 
 /// The game's day/night designation an effect sets (CR 731).
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk, Hash)]
 pub enum DayNightDesignation {
     Day,
     Night,
@@ -2414,7 +2423,7 @@ pub enum DayNightDesignation {
 /// while it's already day (or night while night) changes nothing and is not
 /// "day becomes night" / "night becomes day".
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, Eq, TagKeyWalk, Hash)]
 pub struct SetDayNightEffect {
     pub designation: DayNightDesignation,
 }
@@ -2426,7 +2435,7 @@ impl SetDayNightEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct BolsterEffect {
     pub amount: u32,
     /// A resolving quantity; fixed legacy payloads omit this field.
@@ -2445,7 +2454,7 @@ impl BolsterEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct FlipEffect {
     pub target: ChooseSpec,
 }
@@ -2461,7 +2470,7 @@ impl FlipEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct LoseTheGameEffect {
     pub player: PlayerFilter,
 }
@@ -2810,7 +2819,7 @@ impl EndCombatPhaseEffect {
 /// effect reports the exempt cards as its affected objects so a following
 /// tagged instruction can continue to act on them after the restart.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, Default, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, Default, TagKeyWalk, Hash)]
 pub struct RestartGameEffect {
     pub cards_left_in_exile: Option<ChooseSpec>,
     /// Oracle-facing source wording for an "exiled with ..." exemption.
@@ -2839,7 +2848,7 @@ impl RestartGameEffect {
 /// sequence, so this single state transition applies to multiplayer games and
 /// remains a no-op in practice for one- and two-player games.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, TagKeyWalk, Hash)]
 pub struct ReverseTurnOrderEffect;
 
 impl ReverseTurnOrderEffect {
@@ -2910,7 +2919,7 @@ impl SkipNextCombatPhaseThisTurnEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct AdditionalLandPlaysEffect {
     pub count: Value,
     pub player: PlayerFilter,
@@ -3131,7 +3140,7 @@ impl RollDieEffect {
 /// roll (CR 901.9, 901.10). It does not increase the cost of voluntary rolls,
 /// and outside a Planechase game there is no planar die, so nothing happens.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct RollPlanarDieEffect {
     pub player: PlayerFilter,
 }
@@ -3310,7 +3319,7 @@ impl ExchangeZonesEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, Default, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, Default, TagKeyWalk, Hash)]
 #[cfg_attr(feature = "serde", serde(from = "UnitOrDescriptiveEffectWire"))]
 pub struct AuraSwapEffect { pub descriptive: bool }
 
@@ -3539,7 +3548,7 @@ impl ReorderGraveyardEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct ExtraTurnEffect {
     pub player: PlayerFilter,
 }
@@ -3555,7 +3564,7 @@ impl ExtraTurnEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct ExtraTurnAfterNextTurnEffect {
     pub player: PlayerFilter,
 }
@@ -3567,7 +3576,7 @@ impl ExtraTurnAfterNextTurnEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk, Hash)]
 pub enum AdditionalPhase {
     Combat,
     Main,
@@ -3578,7 +3587,7 @@ pub enum AdditionalPhase {
 
 /// A step that an effect adds to the current turn (CR 500.10).
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk, Hash)]
 pub enum AdditionalStepKind {
     Untap,
     Upkeep,
@@ -3589,7 +3598,7 @@ pub enum AdditionalStepKind {
 /// Where an added step goes relative to the step or phase in which the
 /// effect resolves.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk, Hash)]
 pub enum AdditionalStepAnchor {
     /// "after this step": directly after the current step.
     AfterThisStep,
@@ -3601,7 +3610,7 @@ pub enum AdditionalStepAnchor {
 /// "You get an additional upkeep step after this step" / "there is an
 /// additional end step after this step" (CR 500.10).
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct AdditionalStepsEffect {
     pub step: AdditionalStepKind,
     pub count: Value,
@@ -3612,7 +3621,7 @@ pub struct AdditionalStepsEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, Eq, TagKeyWalk, Hash)]
 pub struct AdditionalPhasesEffect {
     pub phases: Vec<AdditionalPhase>,
     #[cfg_attr(feature = "serde", serde(default))]
@@ -3637,7 +3646,7 @@ impl AdditionalPhasesEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct TagTriggeringObjectEffect {
     pub tag: TagKey,
 }
@@ -3653,7 +3662,7 @@ impl TagTriggeringObjectEffect {
 /// read from the spell's stack entry, so lowering places it before any
 /// instruction that removes that spell from the stack.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct TagSplicedCardsEffect {
     pub spell: ChooseSpec,
     pub tag: TagKey,
@@ -3664,7 +3673,7 @@ pub struct TagSplicedCardsEffect {
 /// this turn"), as its characteristics were when it dealt that damage. The
 /// tag is empty when no damage this turn matches.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct TagLastDamageSourceEffect {
     pub query: crate::DamageHistoryQuery,
     pub tag: TagKey,
@@ -3689,7 +3698,7 @@ impl TagSplicedCardsEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct TagTriggeringSourceEffect {
     pub tag: TagKey,
 }
@@ -3701,7 +3710,7 @@ impl TagTriggeringSourceEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct TagTriggeringBlockersEffect {
     pub tag: TagKey,
     pub filter: Option<ObjectFilter>,
@@ -3722,7 +3731,7 @@ impl TagTriggeringBlockersEffect {
 /// [`TagTriggeringBlockersEffect`]. It preserves the exact event identity even
 /// when combat state changes before the triggered ability resolves.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct TagTriggeringAttackerEffect {
     pub tag: TagKey,
     pub filter: Option<ObjectFilter>,
@@ -3744,7 +3753,7 @@ impl TagTriggeringAttackerEffect {
 /// trigger such as "this creature blocks or becomes blocked" one stable
 /// referent for its shared "that creature" body.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct TagOtherBlockParticipantEffect {
     pub tag: TagKey,
     pub filter: Option<ObjectFilter>,
@@ -3778,7 +3787,7 @@ impl TagOtherBlockParticipantEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct TagAttachedToSourceEffect {
     pub tag: TagKey,
     /// "When this Aura enters attached to a creature, ... that creature"
@@ -3799,7 +3808,7 @@ impl TagAttachedToSourceEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct MoveAllCountersEffect {
     pub from: ChooseSpec,
     pub to: ChooseSpec,
@@ -3824,7 +3833,7 @@ impl MoveAllCountersEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct MoveOneCounterEffect {
     pub from: ChooseSpec,
     pub to: ChooseSpec,
@@ -3837,7 +3846,7 @@ impl MoveOneCounterEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub enum CounterMoveAmount {
     Exact(Value),
     AnyNumber,
@@ -3859,7 +3868,7 @@ pub enum CounterMoveAmount {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct MoveCountersEffect {
     pub counter_type: crate::counter::CounterType,
     pub count: CounterMoveAmount,
@@ -3902,7 +3911,7 @@ impl MoveCountersEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct ProliferateEffect {
     pub count: Value,
     /// Execute the shared counter-placement procedure without a named action,
@@ -3927,7 +3936,7 @@ impl Default for ProliferateEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct WinTheGameEffect {
     pub player: PlayerFilter,
 }
@@ -3944,11 +3953,11 @@ impl WinTheGameEffect {
 
 /// An effect that states that the game is a draw.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, Eq, Default, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, TagKeyWalk, Hash)]
 pub struct DrawTheGameEffect;
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct CastSourceEffect {
     pub without_paying_mana_cost: bool,
     pub require_exile: bool,
@@ -4006,7 +4015,7 @@ impl Default for CastSourceEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct EmitKeywordActionObjectTag {
     pub effect_id: EffectId,
     pub tag: TagKey,
@@ -4032,7 +4041,7 @@ impl EmitKeywordActionObjectTag {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct EmitKeywordActionEffect {
     pub action: crate::event_model::KeywordActionKind,
     pub amount: u32,
@@ -4070,7 +4079,7 @@ impl EmitKeywordActionEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct DiscardHandEffect {
     pub player: PlayerFilter,
 }
@@ -4090,7 +4099,7 @@ impl DiscardHandEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct ChooseCardTypeEffect {
     pub chooser: PlayerFilter,
     pub options: Vec<CardType>,
@@ -4124,7 +4133,7 @@ impl ChooseCardTypeEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct ChooseCardNameEffect {
     pub chooser: PlayerFilter,
     pub filter: Option<ObjectFilter>,
@@ -4153,7 +4162,7 @@ impl ChooseCardNameEffect {
 
 /// When a player-control effect starts.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk, Hash)]
 pub enum PlayerControlStart {
     /// Starts immediately when the effect resolves.
     Immediate,
@@ -4171,7 +4180,7 @@ pub enum PlayerControlStart {
 
 /// How long a player-control effect lasts.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk, Hash)]
 pub enum PlayerControlDuration {
     /// Until end of the current turn.
     UntilEndOfTurn,
@@ -4193,7 +4202,7 @@ pub enum PlayerControlDuration {
 
 /// Effect that lets a player control another player's decisions.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Clone, PartialEq, TagKeyWalk)]
+#[derive(Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct ControlPlayerEffect {
     /// Which player is controlled.
     pub player: PlayerFilter,
@@ -4307,7 +4316,7 @@ impl ControlPlayerEffect {
     clippy::large_enum_variant,
     reason = "combat prevention targets preserve typed choice specifications inline"
 )]
-#[derive(TagKeyWalk)]
+#[derive(TagKeyWalk, Hash)]
 pub enum CombatDamagePreventionTarget {
     All,
     Players,
@@ -4324,7 +4333,7 @@ pub enum CombatDamagePreventionTarget {
 /// This is an assignment rule, not prevention: no damage event is created, so
 /// effects that make damage unpreventable do not override it.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct AssignNoCombatDamageEffect {
     pub source: ChooseSpec,
     pub until: Until,
@@ -4337,7 +4346,7 @@ impl AssignNoCombatDamageEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct PreventAllCombatDamageEffect {
     pub target: CombatDamagePreventionTarget,
     pub until: Until,
@@ -4703,7 +4712,7 @@ impl<S, D> GrantBySpecEffect<S, D> {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct ShuffleObjectsIntoLibraryEffect {
     pub target: ChooseSpec,
     pub player: PlayerFilter,
@@ -4745,7 +4754,7 @@ impl ShuffleObjectsIntoLibraryEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct ExchangeTextBoxesEffect {
     pub target: ChooseSpec,
     /// Exchange the source with the single selected object. Otherwise select two objects.
@@ -4778,7 +4787,7 @@ impl ExchangeTextBoxesEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct EnergyCountersEffect {
     pub count: Value,
     pub player: PlayerFilter,
@@ -4838,7 +4847,7 @@ impl GivePlayerCountersEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct TicketCountersEffect {
     pub count: Value,
     pub player: PlayerFilter,
@@ -4858,7 +4867,7 @@ impl TicketCountersEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct DiscoverEffect {
     pub count: Value,
     pub player: PlayerFilter,
@@ -4878,7 +4887,7 @@ impl DiscoverEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct SetBasePowerToughnessEffect {
     pub target: ChooseSpec,
     pub power: Value,
@@ -4903,7 +4912,7 @@ impl SetBasePowerToughnessEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, Default, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, Default, TagKeyWalk, Hash)]
 pub enum RestrictionStart {
     #[default]
     Immediate,
@@ -4919,7 +4928,7 @@ pub enum RestrictionStart {
 /// This affects compiled text only; runtime expiration is still governed by
 /// `CantEffect::duration`.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, TagKeyWalk, Hash)]
 pub enum RestrictionDurationSurface {
     #[default]
     Default,
@@ -4948,7 +4957,7 @@ impl RestrictionDurationSurface {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct CantEffect {
     pub restriction: Restriction,
     pub duration: Until,
@@ -4994,7 +5003,7 @@ impl CantEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct ModifyPowerToughnessForEachEffect {
     pub target: ChooseSpec,
     pub power_per: i32,
@@ -5026,7 +5035,7 @@ impl ModifyPowerToughnessForEachEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct RemoveUpToAnyCountersEffect {
     pub max_count: Value,
     pub target: ChooseSpec,
@@ -5075,7 +5084,7 @@ impl RemoveUpToCountersEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct AttachToEffect {
     pub target: ChooseSpec,
 }
@@ -5087,7 +5096,7 @@ impl AttachToEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct ReconfigureEffect {
     pub target: ChooseSpec,
 }
@@ -5099,7 +5108,7 @@ impl ReconfigureEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct AttachObjectsEffect {
     pub objects: ChooseSpec,
     pub target: ChooseSpec,
@@ -5127,7 +5136,7 @@ impl AttachObjectsEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct UnattachObjectsEffect {
     pub objects: ChooseSpec,
 }
@@ -5139,7 +5148,7 @@ impl UnattachObjectsEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct RevealTopEffect {
     pub player: PlayerFilter,
     pub tag: Option<TagKey>,
@@ -5199,7 +5208,7 @@ impl ReturnFromGraveyardOrExileToBattlefieldEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct ReturnFromGraveyardToHandEffect {
     pub target: ChooseSpec,
     pub random: bool,
@@ -5250,7 +5259,7 @@ impl ReturnFromGraveyardToHandEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct PutOntoBattlefieldEffect {
     pub target: ChooseSpec,
     pub tapped: bool,
@@ -5284,7 +5293,7 @@ impl PutOntoBattlefieldEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct ShuffleLibraryEffect {
     pub player: PlayerFilter,
     pub target_spec: Option<ChooseSpec>,
@@ -5310,7 +5319,7 @@ impl ShuffleLibraryEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct MayMoveToZoneEffect {
     pub target: ChooseSpec,
     pub zone: crate::zone::Zone,
@@ -5328,7 +5337,7 @@ impl MayMoveToZoneEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct LookAtTopCardsEffect {
     /// The player whose library supplies the cards.
     pub player: PlayerFilter,
@@ -5375,7 +5384,7 @@ impl LookAtTopCardsEffect {
 /// them to move to that planar deck's bottom. The other cards keep their
 /// relative order on top.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct ReorderTopPlanarDeckEffect {
     pub player: PlayerFilter,
     pub chooser: PlayerFilter,
@@ -5397,7 +5406,7 @@ impl ReorderTopPlanarDeckEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct MonstrosityEffect {
     pub n: Value,
     #[cfg_attr(feature = "serde", serde(default))]
@@ -5414,7 +5423,7 @@ impl MonstrosityEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, Eq, Default, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, TagKeyWalk, Hash)]
 pub struct EvolveEffect;
 
 impl EvolveEffect {
@@ -5424,7 +5433,7 @@ impl EvolveEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, Eq, Default, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, TagKeyWalk, Hash)]
 pub struct SoulbondPairEffect {
     #[cfg_attr(feature = "serde", serde(default))]
     pub descriptive: bool,
@@ -5438,13 +5447,13 @@ impl SoulbondPairEffect {
 
 /// Remove one still-present group from a compiler-owned typed text plan.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct RemoveOptionalTextFragmentEffect { pub target: ChooseSpec, pub until: Until }
 /// Establish one directed named relationship from a source to a permanent.
 /// New relationships of the same name replace that source's prior target;
 /// different sources may share a target. Both ends retain their controller.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct LinkPermanentsEffect {
     pub source: ChooseSpec,
     pub target: ChooseSpec,
@@ -5453,7 +5462,7 @@ pub struct LinkPermanentsEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct TransformEffect {
     pub target: ChooseSpec,
 }
@@ -5697,7 +5706,7 @@ impl<C> CastTaggedEffect<C> {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk, Hash)]
 pub enum LibraryBottomOrder {
     Random,
     ChooserChooses,
@@ -5708,7 +5717,7 @@ pub enum LibraryBottomOrder {
 /// retaining the surface lets compiled text distinguish a terse "the rest"
 /// instruction from an explicit revealed-card complement.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk, Hash)]
 pub enum LibraryRemainderSurface {
     Rest,
     /// Authored bare "the rest" ("then put the rest on the bottom of your
@@ -5724,7 +5733,7 @@ pub enum LibraryRemainderSurface {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, TagKeyWalk, Hash)]
 pub enum LibraryConsultMode {
     Reveal,
     Exile,
@@ -5735,7 +5744,7 @@ pub enum LibraryConsultMode {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct PutTaggedRemainderOnLibraryBottomEffect {
     pub tag: TagKey,
     pub keep_tagged: Option<TagKey>,
@@ -5767,7 +5776,7 @@ impl PutTaggedRemainderOnLibraryBottomEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct RemoveAnyCountersAmongEffect {
     pub count: u32,
     pub min_count: u32,
@@ -5819,7 +5828,7 @@ impl RemoveAnyCountersAmongEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct SacrificePlayerEffect {
     pub filter: ObjectFilter,
     pub count: Value,
@@ -5837,7 +5846,7 @@ impl SacrificePlayerEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct RearrangeLookedCardsInLibraryEffect {
     pub tag: TagKey,
     pub chooser: PlayerFilter,
@@ -5855,7 +5864,7 @@ impl RearrangeLookedCardsInLibraryEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct ChooseNewTargetsEffect {
     pub from_effect: EffectId,
     pub may: bool,
@@ -5904,7 +5913,7 @@ impl ChooseNewTargetsEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct ExileInsteadOfGraveyardEffect {
     pub player: PlayerFilter,
 }
@@ -5920,7 +5929,7 @@ impl ExileInsteadOfGraveyardEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct ConsultTopOfLibraryEffect {
     #[cfg_attr(feature = "serde", serde(default))]
     pub accumulated_match_tag: Option<TagKey>,
@@ -6008,7 +6017,7 @@ impl RepeatProcessChoiceHistory {
 /// one-shot special action (CR 116.2c) that ends the continuous
 /// effects this resolution created so far.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct GrantEndThisEffectPaymentEffect {
     pub player: PlayerFilter,
     pub cost: ManaCost,
@@ -6252,7 +6261,7 @@ impl ChoosePlayerEffect {
 /// result body; it lets that wrapper restore the source conjunction without
 /// overriding older coordinated specialist surfaces.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, TagKeyWalk, Hash)]
 pub enum SequenceSurface {
     #[default]
     Sequential,
@@ -6625,7 +6634,7 @@ pub struct SkipScheduledEffect {
 /// duration. Its controller is captured on resolution, independently of the
 /// source's later controller, zone, or continued existence.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct RegisterDamageMultiplierEffect {
     pub source_filter: crate::filter_model::ObjectFilter,
     pub target_player_filter: Option<crate::filter_model::PlayerFilter>,
@@ -6647,7 +6656,7 @@ pub struct RegisterDamageMultiplierEffect {
 /// One source deals one amount to the complete union of recipients at once.
 /// Specs are resolution references or quantified groups, not fresh choices.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct DealDamageToRecipientsEffect {
     pub amount: Value,
     pub recipients: Vec<ChooseSpec>,
@@ -6655,7 +6664,7 @@ pub struct DealDamageToRecipientsEffect {
 
 /// How an explicitly identified damage-source set survives state changes.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, TagKeyWalk, Hash)]
 pub enum DamageSourceSetBinding {
     #[default]
     LiveMembers,
@@ -6666,7 +6675,7 @@ pub enum DamageSourceSetBinding {
 
 /// Whether independently bound damage sources share recipients or each hit itself.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, TagKeyWalk)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, TagKeyWalk, Hash)]
 pub enum DamageRecipientSetBinding {
     #[default]
     SharedSet,
@@ -6677,7 +6686,7 @@ pub enum DamageRecipientSetBinding {
 /// All sources deal their own evaluated amount in one simultaneous occurrence.
 /// The complete source set and each source's amount are captured before damage.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct DealDamageBySourcesEffect {
     pub sources: Vec<ChooseSpec>,
     /// Original authored groups for declaration-aware presentation. Execution
@@ -6727,14 +6736,14 @@ impl DealDamageBySourcesEffect {
 /// Each amount can refer to that recipient or its controller. Every amount is
 /// evaluated before any original damage result or added instruction executes.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct DealDamageEachEffect {
     pub amount: Value,
     pub filter: ObjectFilter,
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct RegisterManaSpendPermissionEffect {
     pub permission: crate::ManaSpendPermission,
     pub until: Until,
@@ -6744,7 +6753,7 @@ pub struct RegisterManaSpendPermissionEffect {
 /// A resolving instruction captures its additive replacement amount once.
 /// The registered modifier keeps this controller and duration after source exit.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct RegisterDamageAdditionEffect {
     pub source_filter: crate::filter_model::ObjectFilter,
     pub target_player_filter: Option<crate::filter_model::PlayerFilter>,
@@ -6905,7 +6914,7 @@ mod program_compatibility_tests {
 /// `objects` is an untargeted or explicitly targeted ordinary object operand;
 /// absence records one action with no affected object packet.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct PerformNamedActionEffect {
     pub label: String,
     #[cfg_attr(feature="serde",serde(default,skip_serializing_if="Option::is_none"))]
@@ -6954,7 +6963,7 @@ pub struct NamedActionProgramEffect<E> {
 /// Instruction to activate one current ability of an object while waiving
 /// every component of its activation cost. Optionality is ordinary May.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct ActivateAbilityWithoutCostsEffect {
     pub source: ChooseSpec,
     #[cfg_attr(feature = "serde", serde(default, skip_serializing_if = "Option::is_none"))]

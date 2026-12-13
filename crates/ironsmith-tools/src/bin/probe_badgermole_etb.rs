@@ -479,7 +479,8 @@ fn report_reported_board() -> Result<(), ironsmith::effects::ExecutionError> {
             let mut resolved = 0;
             while !game.stack.is_empty() && resolved < 6 {
                 match ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm) {
-                    Ok(()) => {}
+                    Ok(ironsmith::ExecutionProgress::Complete(())) => {}
+                    Ok(_) => break,
                     Err(err) => {
                         if std::env::var("PROBE_VERBOSE").is_ok() {
                             println!("      resolve error: {err:?} (stack={})", game.stack.len());

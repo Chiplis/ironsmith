@@ -11,7 +11,7 @@ use crate::target_model::ChooseSpec;
 use crate::PlayerFilter;
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct ReselectAttackTargetEffect {
     /// The attacking creature or creatures whose attack is redirected.
     pub target: ChooseSpec,
@@ -88,7 +88,7 @@ impl ReselectAttackTargetEffect {
 /// blocking it and blocks the other. Appended with a serde default; omitted
 /// from Debug when false.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Clone, PartialEq, TagKeyWalk)]
+#[derive(Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct ExchangeBlocksEffect {
     /// The two blocking creatures (or blocked attackers).
     pub target: ChooseSpec,
@@ -125,7 +125,7 @@ impl ExchangeBlocksEffect {
 /// stops being blocked (it is neither blocked nor declared unblocked again,
 /// so no block triggers fire).
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct UnblockSoleBlockedAttackersEffect {
     /// The creature that was the attackers' only blocker.
     pub blocker: ChooseSpec,
@@ -145,7 +145,7 @@ impl UnblockSoleBlockedAttackersEffect {
 /// becomes blocked (CR 509.1h). With `optional`, the controller may choose
 /// none.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct BlockAttackerOfChoiceEffect {
     /// The creature that starts blocking.
     pub blocker: ChooseSpec,

@@ -12,7 +12,17 @@ use crate::game_state::GameState;
 use crate::snapshot::ObjectSnapshot;
 pub use ironsmith_core::LookAtTopCardsEffect;
 
+crate::effect_defaults!(LookAtTopCardsEffect => LookAtTopCardsEffect;
+    EffectStructure, TargetingCapability, CostCapability, ManaProductionCapability, EffectForecast
+);
+
 /// Effect that looks at the top N cards of a player's library and tags them.
+impl crate::effects::PreparedActionCapability for LookAtTopCardsEffect {
+    fn is_read_only_simultaneous_player_action(&self) -> bool {
+        true
+    }
+}
+
 impl EffectExecutor for LookAtTopCardsEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
@@ -104,10 +114,6 @@ impl EffectExecutor for LookAtTopCardsEffect {
                 }
             },
         )
-    }
-
-    fn is_read_only_simultaneous_player_action(&self) -> bool {
-        true
     }
 }
 

@@ -1,3 +1,4 @@
+import { permanentManaColors } from './land-mana-colors.js';
 import { compactLandOffsets } from './compact-land-layout.js';
 import { arenaPermanentKind } from './mobile-arena.js';
 
@@ -6,11 +7,11 @@ export const BATTLEFIELD_GROW_MARGIN = 1.1;
 export const BATTLEFIELD_MIN_WIDTH = 44;
 
 const members = card => (card.member_stable_ids?.length ? card.member_stable_ids : [card.stable_id ?? card.id]).map(String);
-const incarnations = card => (card.member_ids?.length ? card.member_ids : [card.id]).map(String);
+export const battlefieldObjectIds = card => (card.member_ids?.length ? card.member_ids : [card.id]).map(String);
 const cellKey = p => `${p.row}:${p.column}`;
 
 function attachmentHosts(cards) {
-  const byMember = new Map(cards.flatMap(card => incarnations(card).map(id => [id, String(card.id)])));
+  const byMember = new Map(cards.flatMap(card => battlefieldObjectIds(card).map(id => [id, String(card.id)])));
   const direct = new Map();
   for (const card of cards) {
     const targets = [...new Set((card.attached_to_ids || []).map(id => byMember.get(String(id))))];
@@ -76,17 +77,48 @@ export function allocateBattlefieldScene(cards, previous, {
       .map(id => placementSlots?.get?.(id)).find(Boolean);
     if (remembered && remembered.row >= 1 && remembered.column >= 1 && remembered.column <= maxCols) claim(card, remembered);
   }
+  // A tap can change both piles' representatives at once. Give a pile
+  // that kept its tap state first claim on its old cell and React key,
+  // regardless of which member now sorts first in the engine snapshot.
+  const oldByObject = new Map();
+  for (const old of previous?.orderedCards || []) {
+    for (const id of battlefieldObjectIds(old)) oldByObject.set(id, old);
+  }
+  const candidates = [];
   for (const card of cards) {
+    const overlap = new Map();
+    for (const id of battlefieldObjectIds(card)) {
+      const old = oldByObject.get(id);
+      if (old) overlap.set(old, (overlap.get(old) || 0) + 1);
+    }
+    for (const [old, count] of overlap) {
+      candidates.push({ card, old, count, unchanged: !!card.tapped === !!old.tapped });
+    }
+  }
+  candidates.sort((a, b) => Number(b.unchanged) - Number(a.unchanged) || b.count - a.count);
+  function retainCell(card, old) {
+    const id = String(card.id);
+    const position = previous.gridPositionById.get(String(old.id));
+    if (!hosts.has(id) && !gridPositionById.has(id) && (position?.region ?? position?.groupId) === region(card)) {
+      claim(card, position);
+    }
+  }
+  for (const { card, old } of candidates) {
+    const key = previous.visualKeyById.get(String(old.id));
+    if (visualKeys.has(key) || visualKeyById.has(String(card.id))) continue;
+    retainCell(card, old);
+    visualKeyById.set(String(card.id), key);
+    visualKeys.add(key);
+  }
+  for (const card of cards) {
+    if (visualKeyById.has(String(card.id))) continue;
+    // A blink remembers its position but must get a new visual identity.
     const old = members(card).map(id => oldByMember.get(id)).find(Boolean);
-    const oldPosition = old && previous.gridPositionById.get(String(old.id));
-    if (!hosts.has(String(card.id)) && !gridPositionById.has(String(card.id)) && (oldPosition?.region ?? oldPosition?.groupId) === region(card)) claim(card, oldPosition);
-    // Stable identity remembers a slot; runtime membership distinguishes a blink
-    // from a surviving group whose representative was replaced.
-    const survives = old && incarnations(old).some(id => incarnations(card).includes(id));
-    let visualKey = survives ? previous.visualKeyById.get(String(old.id)) : card.__battlefield_layout_hold_key || `object:${card.id}`;
-    if (visualKeys.has(visualKey)) visualKey = `object:${card.id}:split:${incarnations(card).join(',')}`;
-    visualKeys.add(visualKey);
-    visualKeyById.set(String(card.id), visualKey);
+    if (old) retainCell(card, old);
+    let key = card.__battlefield_layout_hold_key || `object:${card.id}`;
+    while (visualKeys.has(key)) key += ':split';
+    visualKeys.add(key);
+    visualKeyById.set(String(card.id), key);
   }
   const leftToRight = Array.from({ length: maxCols }, (_, i) => i + 1);
   const columnOrder = {
@@ -151,7 +183,10 @@ export function geometryForScale(layout, viewport, options, scale) {
   const originTop = options.anchorBottom ? Math.max(top, viewport.height - bottom - gridHeight) : top;
   const cells = new Map(), poses = new Map();
   const landOffsets = options.compactLands ? compactLandOffsets(layout.orderedCards, layout.gridPositionById) : new Map();
-  const landWidth = Math.max(28, Math.min(baseWidth * .8, baseHeight * .76)) * 1.2;
+  // Match the unscaled compact tile and optional closed mana strip.
+  const landHeight = Math.max(28, Math.min(baseWidth * .8, baseHeight * .76));
+  const landWidth = landHeight * 1.2;
+  const stripHeight = Math.max(4, Math.min(baseHeight * .0425, 6));
   for (let row = 1; row <= layout.rowCount; row++) for (let column = 1; column <= layout.maxCols; column++) {
     cells.set(`${row}:${column}`, { x: left + paddingX + (column - 1) * (trackWidth + gap), y: originTop + paddingY + (row - 1) * (trackHeight + gap), scale, width: cardWidth, height: cardHeight });
   }
@@ -159,13 +194,18 @@ export function geometryForScale(layout, viewport, options, scale) {
     const position = layout.gridPositionById.get(String(card.id));
     const cell = cells.get(cellKey(position)), depth = layout.attachmentDepthById?.get(String(card.id)) || 0;
     const land = options.compactLands && arenaPermanentKind(card) === 'land';
+    // Hand snapshots omit intrinsic mana and subtypes. Textless basics
+    // still acquire the strip on entry, unlike lands with only a fetch ability.
+    const hasStrip = land && (permanentManaColors(card).length > 0
+      || (card.intrinsic_mana == null && !card.abilities
+        && /^(?:Snow-Covered )?(?:Plains|Island|Swamp|Mountain|Forest|Wastes)$/i.test(card.name)));
     const offset = landOffsets.get(String(card.id));
     const landX = (offset?.widthUnits || 0) * (baseWidth + (options.paddingX || 0) * 2 - landWidth) * scale
       + (offset?.gapUnits || 0) * (gap - 6) + (land ? (baseWidth - landWidth) * scale / 2 : 0);
     poses.set(layout.visualKeyById.get(String(card.id)), { ...cell,
       x: cell.x + depth * 22 * scale + landX, y: cell.y + depth * 16 * scale, depth,
       faceWidth: land ? landWidth : baseWidth,
-      faceHeight: land ? landWidth / 1.2 + 9 : baseHeight,
+      faceHeight: land ? landHeight + (hasStrip ? stripHeight : 0) : baseHeight,
       row: position.row, column: position.column, id: String(card.id) });
   }
   return { poses, cells, scale, cardWidth, cardHeight, gap,

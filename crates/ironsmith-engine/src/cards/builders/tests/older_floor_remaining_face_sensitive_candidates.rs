@@ -133,7 +133,7 @@ fn resolve_trigger_entries(
         .expect("exact parser-backed triggers should go on the stack");
     while !game.stack_is_empty() {
         crate::game_loop::resolve_stack_entry_with(game, &mut decisions)
-            .expect("exact parser-backed trigger should resolve");
+            .expect("exact parser-backed trigger should resolve").expect_complete();
     }
 }
 

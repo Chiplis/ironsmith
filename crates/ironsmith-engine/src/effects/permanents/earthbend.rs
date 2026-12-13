@@ -21,7 +21,11 @@ use crate::types::CardType;
 /// and return it tapped if it dies or is exiled.
 pub type EarthbendEffect = ironsmith_core::EarthbendEffect;
 
-impl EffectExecutor for EarthbendEffect {
+crate::effect_defaults!(EarthbendEffect => EarthbendEffect;
+    CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for EarthbendEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
         let counters = Effect::new(crate::effects::PutCountersEffect::new(
             CounterType::PlusOnePlusOne, self.counters.clone(), self.target.clone()));
@@ -36,7 +40,25 @@ impl EffectExecutor for EarthbendEffect {
                 true, vec![], crate::target::PlayerFilter::You)));
         }
     }
+}
 
+impl crate::effects::TargetingCapability for EarthbendEffect {
+    fn supports_additional_target_role(&self, spec: &ChooseSpec) -> bool { self.target == *spec }
+
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        Some(&self.target)
+    }
+
+    fn target_reuse_policy(&self) -> TargetReusePolicy {
+        TargetReusePolicy::AlwaysDeclareNew
+    }
+
+    fn target_description(&self) -> &'static str {
+        "target land you control"
+    }
+}
+
+impl EffectExecutor for EarthbendEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -105,20 +127,6 @@ impl EffectExecutor for EarthbendEffect {
                 )
             },
         )
-    }
-
-    fn supports_additional_target_role(&self, spec: &ChooseSpec) -> bool { self.target == *spec }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.target)
-    }
-
-    fn target_reuse_policy(&self) -> TargetReusePolicy {
-        TargetReusePolicy::AlwaysDeclareNew
-    }
-
-    fn target_description(&self) -> &'static str {
-        "target land you control"
     }
 }
 

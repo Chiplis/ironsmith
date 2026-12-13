@@ -78,7 +78,7 @@ fn spell(name:&str,life:i32)->CardDefinition{
 fn settle(g:&mut GameState,dm:&mut dyn DecisionMaker){
  for _ in 0..32{
   let mut queue=ironsmith::triggers::TriggerQueue::new();ironsmith::game_loop::drain_pending_trigger_events_with_dm(g,&mut queue,dm).unwrap();ironsmith::game_loop::put_triggers_on_stack_with_dm(g,&mut queue,dm).unwrap();
-  if g.stack.is_empty(){return;}ironsmith::game_loop::resolve_stack_entry_with(g,dm).unwrap();
+  if g.stack.is_empty(){return;}ironsmith::game_loop::resolve_stack_entry_with(g,dm).unwrap().expect_complete();
  }
  panic!("actual exile/cast trigger did not settle")
 }

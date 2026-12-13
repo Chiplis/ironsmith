@@ -5,6 +5,7 @@
 //! - "Destroy all creatures. Their controllers each create a token for each creature
 //!   they controlled that was destroyed this way."
 
+use crate::effects::PreparedActionCapability as _;
 use crate::effect::{Effect, EffectOutcome};
 use crate::effects::{EffectExecutor, SimultaneousEffectProposal};
 use crate::effects::{ExecutionContext, ExecutionError};
@@ -167,7 +168,19 @@ fn prepare_tagged_iteration_proposal(
     )
 }
 
-impl EffectExecutor for ForEachTaggedEffect {
+crate::effect_defaults!(ForEachTaggedEffect => ForEachTaggedEffect;
+    TargetingCapability, CostCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for ForEachTaggedEffect {
+    fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
+        for effect in &self.effects {
+            visitor(effect);
+        }
+    }
+}
+
+impl crate::effects::PreparedActionCapability for ForEachTaggedEffect {
     fn supports_prepared_action_program(&self) -> bool {
         self.effects
             .iter()
@@ -182,12 +195,6 @@ impl EffectExecutor for ForEachTaggedEffect {
             return Ok(None);
         }
         Ok(Some(tagged_object_cursor(self, game, ctx)?))
-    }
-
-    fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
-        for effect in &self.effects {
-            visitor(effect);
-        }
     }
 
     fn supports_damage_action_cohort(&self) -> bool {
@@ -213,7 +220,9 @@ impl EffectExecutor for ForEachTaggedEffect {
         let snapshots = tagged_iteration_snapshots(self, ctx);
         prepare_tagged_iteration_proposal(self, game, ctx, snapshots)
     }
+}
 
+impl EffectExecutor for ForEachTaggedEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -239,7 +248,6 @@ impl EffectExecutor for ForEachTaggedEffect {
         let cursor = self.select_prepared_action_program(game, ctx)?;
         super::object_iteration::prepare_iteration_continuation(cursor, game, ctx, parent)
     }
-
 }
 
 /// Effect that groups tagged objects by controller and executes effects for each controller.
@@ -288,7 +296,19 @@ impl ForEachControllerOfTaggedEffect {
     }
 }
 
-impl EffectExecutor for ForEachControllerOfTaggedEffect {
+crate::effect_defaults!(ForEachControllerOfTaggedEffect => ForEachControllerOfTaggedEffect;
+    TargetingCapability, CostCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for ForEachControllerOfTaggedEffect {
+    fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
+        for effect in &self.effects {
+            visitor(effect);
+        }
+    }
+}
+
+impl crate::effects::PreparedActionCapability for ForEachControllerOfTaggedEffect {
     fn supports_prepared_action_program(&self) -> bool {
         self.effects
             .iter()
@@ -304,13 +324,9 @@ impl EffectExecutor for ForEachControllerOfTaggedEffect {
         }
         Ok(Some(tagged_controller_cursor(self, game, ctx)))
     }
+}
 
-    fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
-        for effect in &self.effects {
-            visitor(effect);
-        }
-    }
-
+impl EffectExecutor for ForEachControllerOfTaggedEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -365,7 +381,19 @@ impl ForEachTaggedPlayerEffect {
     }
 }
 
-impl EffectExecutor for ForEachTaggedPlayerEffect {
+crate::effect_defaults!(ForEachTaggedPlayerEffect => ForEachTaggedPlayerEffect;
+    TargetingCapability, CostCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for ForEachTaggedPlayerEffect {
+    fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
+        for effect in &self.effects {
+            visitor(effect);
+        }
+    }
+}
+
+impl crate::effects::PreparedActionCapability for ForEachTaggedPlayerEffect {
     fn supports_prepared_action_program(&self) -> bool {
         self.effects
             .iter()
@@ -381,13 +409,9 @@ impl EffectExecutor for ForEachTaggedPlayerEffect {
         }
         Ok(Some(tagged_player_cursor(self, ctx)?))
     }
+}
 
-    fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
-        for effect in &self.effects {
-            visitor(effect);
-        }
-    }
-
+impl EffectExecutor for ForEachTaggedPlayerEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,

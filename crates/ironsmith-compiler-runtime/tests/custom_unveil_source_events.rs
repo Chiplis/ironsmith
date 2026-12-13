@@ -122,7 +122,7 @@ fn complete_source_unveil_watchers_observe_named_transform_and_ignore_ordinary_t
                     .unwrap();
                 }
                 assert!(!state.has_pending_action());
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             } else {
                 ironsmith::effects::execute_effect(
                     &mut game,
@@ -145,7 +145,7 @@ fn complete_source_unveil_watchers_observe_named_transform_and_ignore_ordinary_t
                 .unwrap();
             assert_eq!(game.stack.len(), usize::from(named));
             if named {
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             }
             let current = game.find_object_by_stable_id(stable).unwrap();
             assert_eq!(

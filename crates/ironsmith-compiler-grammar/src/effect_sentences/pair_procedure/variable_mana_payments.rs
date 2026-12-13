@@ -184,6 +184,7 @@ pub(super) fn read_single_payer_damage_portion(
         PreventNextTimeDamageTargetAst::Target(recipient),
         ironsmith_core::NextTimeDamagePreventionPortion::Exactly(amount),
         false,
+        false,
     );
     let mut effects = payment;
     effects.push(shield);

@@ -30,7 +30,7 @@ fn draw_mill_and_discard_retain_each_announced_player_and_execute_sibling_once()
   let card=game.create_object_from_definition(&spell,A,Zone::Hand);let mut dm=Choices{extra};cast(&mut game,card,&mut dm);assert_eq!(game.stack.last().unwrap().target_assignments[0].range.len(),if extra{2}else{1});
   game.move_object_by_effect(source,Zone::Graveyard).unwrap();
   if copy{let original=game.stack.last().unwrap().object_id;ironsmith::effects::execute_effect(&mut game,&ironsmith::Effect::new(ironsmith::effects::CopySpellEffect::single(ironsmith::target::ChooseSpec::SpecificObject(original))),&mut ironsmith::effects::EffectContext::new_default(original,A)).unwrap();assert_eq!(game.stack.last().unwrap().target_assignments[0].range.len(),if extra{2}else{1});}
-  while !game.stack.is_empty(){resolve_stack_entry_with(&mut game,&mut dm).unwrap();}
+  while !game.stack.is_empty(){resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();}
   let n=if copy{2}else{1};assert_eq!(game.player(A).unwrap().life,20+n,"untargeted sibling is outside the projected scalar leaf");assert_eq!(game.player(B).unwrap().life,20);
   for player in [A,B]{let selected=player==B||extra;let repetitions=if selected{n as usize}else{0};let hand=game.player(player).unwrap().hand.len();let library=game.player(player).unwrap().library.len();
    match kind{"draw"=>{assert_eq!(hand,3+repetitions);assert_eq!(library,6-repetitions)},"mill"=>{assert_eq!(hand,3);assert_eq!(library,6-2*repetitions)},"loot"=>{assert_eq!(hand,3);assert_eq!(library,6-repetitions)},_=>{assert_eq!(hand,3-repetitions);assert_eq!(library,6)}}

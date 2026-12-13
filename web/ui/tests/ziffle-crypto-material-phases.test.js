@@ -1,4 +1,5 @@
 import { assertMatchNotDisputed } from "../src/hooks/peer-lobby/match-lifecycle.js";
+import { localOpaqueExilePlayCommand } from "../src/lib/sync-object-identity.js";
 import { isPrivateZiffleEpoch } from "../src/lib/ziffle-private-epochs.js";
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -180,6 +181,7 @@ test('an unsigned crypto-material request cannot reserve a private shuffle autho
   const phases = [];
   const context = {
     assertMatchNotDisputed,
+    localOpaqueExilePlayCommand,
     summarizePeerCommand: command => ({ type: command.type }),
     timePeerSyncPhase: async (label, metadata, task) => {
       phases.push({ label, metadata });

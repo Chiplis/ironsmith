@@ -20,7 +20,10 @@ pub fn parse_attached_has_keywords_and_triggered_ability_line(
         if let KeywordAction::Annihilator(amount) = action {
             extra_grants.push(StaticAbilityAst::AttachedObjectAbilityGrant {
                 ability: parsed_ability_from_ability(annihilator_granted_ability(amount)),
-                display: format!("{} has annihilator {amount}", parsed.subject.display()),
+                display: crate::model::ast::AttachedGrantDisplay::has(
+                    parsed.subject.display(),
+                    format!("annihilator {amount}"),
+                ),
                 condition: None,
             });
         } else if action.lowers_to_static_ability() {
@@ -79,10 +82,9 @@ pub fn parse_attached_has_keywords_and_triggered_ability_line(
         });
     }
     static_abilities.extend(extra_grants);
-    let display = format!(
-        "{} has {}",
+    let display = crate::model::ast::AttachedGrantDisplay::has(
         parsed.subject.display(),
-        crate::lexer::token_word_refs(&trigger_tokens).join(" ")
+        crate::lexer::token_word_refs(&trigger_tokens).join(" "),
     );
     static_abilities.push(StaticAbilityAst::AttachedObjectAbilityGrant {
         ability: triggered,

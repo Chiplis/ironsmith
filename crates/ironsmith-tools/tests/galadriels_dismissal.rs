@@ -144,7 +144,7 @@ fn cast(kick: bool) -> ([bool; 3], Vec<&'static str>) {
     }
     assert_eq!(game.stack.len(), 1, "kick={kick} result={result:?}");
     assert_eq!(game.stack[0].optional_costs_paid.was_kicked(), kick);
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     (
         [
             game.is_phased_out(first),

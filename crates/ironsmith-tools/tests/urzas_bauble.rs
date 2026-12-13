@@ -95,7 +95,7 @@ fn random_hand_look_is_private_and_schedules_draw_even_for_empty_hand() {
             );
             game.move_object_by_effect(source, Zone::Graveyard).unwrap();
             let mut dm = Observe { viewed: Vec::new() };
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             // The view and hidden-information bookkeeping notify the same viewer.
             dm.viewed.sort();
             dm.viewed.dedup();
@@ -275,7 +275,7 @@ fn activation_taps_and_sacrifices_before_private_look() {
         "look happens on resolution, after sacrifice"
     );
     assert!(game.effect_store.delayed_triggers.is_empty());
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     assert!(!dm.viewed.is_empty());
     assert!(dm.viewed.iter().all(|viewer| *viewer == alice));
     assert_eq!(game.player(bob).unwrap().hand.len(), 1);

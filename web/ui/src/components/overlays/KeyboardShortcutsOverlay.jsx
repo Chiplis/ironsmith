@@ -1,37 +1,121 @@
-import { useCallback, useEffect, useState } from "react";
-import { X } from "lucide-react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { BookOpen, Keyboard, Layers, MousePointer2, Timer, X } from "lucide-react";
 import { useGame } from "@/context/GameContext";
 import useUiText from "@/i18n/useUiText";
 import useModalFocus from "@/hooks/useModalFocus";
 import { Checkbox } from "@/components/ui/checkbox";
 import { OPEN_SHORTCUTS_EVENT, useShowShortcutsOnStart } from "@/lib/shortcuts-overlay";
+import { readShortcutPreset, subscribeShortcutPreset } from "@/lib/keyboard-preferences";
+import { getTutorial, startTutorial, subscribeTutorial } from "@/lib/tutorial";
 import "./keyboard-shortcuts.css";
 
-const SHORTCUTS = [
-  { keys: ["Space", "Enter"], action: "Pass priority, or confirm the highlighted main action" },
-  { keys: ["←", "→", "↑", "↓"], action: "While your hand is open, move only between its cards. Right/down moves forward; left/up moves backward" },
-  { keys: ["Enter"], scope: "on a hand card", action: "Play or cast that card. If there are several ways to play it, a numbered menu opens" },
-  { keys: ["1–9"], scope: "in the play menu", action: "Choose that way to play the card" },
-  { keys: [".", "H"], action: "Open or close your numbered hand" },
-  { keys: ["Ctrl"], action: "Hold while starting a spell or ability to retain priority after it reaches the stack" },
-  { keys: ["1"], action: "Pass priority or confirm the main action" },
-  { keys: ["2"], action: "Pass until a response is needed this turn" },
-  { keys: ["3", "4"], action: "Yes / No at a Boolean choice" },
-  { keys: ["5"], action: "Clear yields and automated choices; keep phase stops" },
-  { keys: ["6"], action: "Yield through this turn; required choices remain manual" },
-  { keys: ["7"], action: "Resolve a group of matching stacked triggers; otherwise enable automatic ordering of identical target-free triggers" },
-  { keys: ["8"], action: "Yield whenever no play is possible, for this game" },
-  { keys: ["1–9"], scope: "Hand open, or Classic keyboard preset", action: "Show a card in your hand by position. For card 10 or higher, type its digits within 700 ms (1 then 1 shows card 11)" },
-  { keys: ["Esc"], action: "Cancel casting or placing a card, or close a menu" },
-  { keys: ["Tab"], action: "Move focus between controls" },
-  { keys: ["Double-click"], scope: "on a hand card", action: "Play or cast that card, keeping any required choices manual" },
-  { keys: ["?"], action: "Show this list" },
+const GROUPS = [
+  {
+    title: "Essentials", icon: <MousePointer2 size={18} aria-hidden="true" />,
+    rows: [
+      [["Space", "Enter"], "Pass priority or confirm the main action"],
+      [["Esc"], "Cancel a play or close a menu"],
+      [["0"], "Mulligan your opening hand"],
+      [["1"], "Keep your hand or confirm the main action"],
+      [["3", "4"], "Answer yes (3) or no (4)"],
+      [["Tab"], "Move focus between controls"],
+      [["?"], "Open or close this guide"],
+    ],
+    tip: "In local games the table follows the active player, so you can play both sides. Turn this off in Settings.",
+  },
+  {
+    title: "Hand and casting", icon: <Layers size={18} aria-hidden="true" />,
+    rows: [
+      [["H", "."], "Open or close your numbered hand"],
+      [["←", "↑"], "Previous card in your open hand"],
+      [["→", "↓"], "Next card in your open hand"],
+      [["1–9"], "Select a card by position"],
+      [["Enter"], "Play the selected card or open its play menu"],
+      [["1–9"], "Choose an option in the play menu"],
+      [["Double-click"], "Play a hand card and make any required choices"],
+    ],
+    tip: "Both presets use numbers with your hand open. For card 10 and up, type the digits within 700 ms.",
+  },
+  {
+    title: "Priority and yields", icon: <Timer size={18} aria-hidden="true" />,
+    rows: [
+      [["Ctrl"], "Hold to keep priority as you cast or activate"],
+      [["2"], "Pass until a response is needed this turn"],
+      [["5"], "Clear yields and automatic choices. Keep stops."],
+      [["6"], "Yield this turn except for required choices"],
+      [["7"], "Resolve matching triggers or automatically order identical triggers without targets"],
+      [["8"], "Yield when you have no play this game"],
+      [["Click"], "Toggle a phase stop. Right-click for conditions and yields."],
+    ],
+    tip: "With your hand closed, use numbers for priority in MTGO or Alt + number in Classic.",
+  },
 ];
 
-const TIPS = [
-  "Click a phase to toggle its stop; right-click for future yields and conditional stops. Stops wait for input without a countdown. With your hand open, numbers select cards in either preset. Close it with . to use MTGO priority numbers. Priority settings also offer Classic hand numbers with Alt+number yields.",
-  "In local games the table follows the active player, so you can play both sides. Turn this off in Settings.",
-];
+function TutorialAction({ close }) {
+  const ui = useUiText();
+  const { state, multiplayer } = useGame();
+  const tutorial = useSyncExternalStore(subscribeTutorial, getTutorial);
+  const active = tutorial.mode === "active";
+  const loading = tutorial.mode === "loading";
+  const inLobby = multiplayer?.mode && multiplayer.mode !== "idle";
+  const begin = async () => {
+    if (!active) await startTutorial(state?.players?.[0]?.name, state?.players?.[1]?.name);
+    if (getTutorial().mode === "active") close();
+  };
+  return (
+    <div className="keyboard-shortcuts-tutorial">
+      {!active && <span id="shortcuts-tutorial-note" role={tutorial.error ? "alert" : undefined}>
+        {inLobby ? ui("Leave the lobby to start the tutorial.")
+          : ui(tutorial.error || "Practice replaces the current table.")}
+      </span>}
+      <button type="button" onClick={begin} disabled={loading || inLobby}
+        aria-describedby={active ? undefined : "shortcuts-tutorial-note"}>
+        <BookOpen size={18} aria-hidden="true" />
+        {ui(active ? "Resume tutorial" : loading ? "Loading" : "Start tutorial")}
+      </button>
+    </div>
+  );
+}
+
+function ShortcutGroups() {
+  const ui = useUiText();
+  const [selected, setSelected] = useState(0);
+  const classic = useSyncExternalStore(subscribeShortcutPreset, readShortcutPreset) === "classic";
+  const keyLabel = key => {
+    if (classic && /^\d$/.test(key)) return "Alt+" + key;
+    return key.length === 1 ? key : ui(key);
+  };
+  return (
+    <div className="keyboard-shortcuts-content">
+      <div className="keyboard-shortcuts-picker">
+        {GROUPS.map(({ title }, index) => (
+          <button type="button" key={title} aria-pressed={index === selected}
+            onClick={() => setSelected(index)}>{ui(title)}</button>
+        ))}
+      </div>
+      <div className="keyboard-shortcuts-groups">
+        {GROUPS.map(({ title, icon, rows, tip }, index) => (
+          <section key={title} aria-label={ui(title)} data-selected={index === selected}>
+            <h3>{icon}{ui(title)}</h3>
+            <dl>
+              {rows.map(([keys, action]) => (
+                <div key={action} className="keyboard-shortcuts-row">
+                  <dt aria-label={keys.map(keyLabel).join(` ${ui("or")} `)}>
+                    {keys.map(key => (
+                      <kbd key={key}>{keyLabel(key)}</kbd>
+                    ))}
+                  </dt>
+                  <dd>{ui(action)}</dd>
+                </div>
+              ))}
+            </dl>
+            <p>{ui(tip)}</p>
+          </section>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 function isTypingTarget(target) {
   return Boolean(target?.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"], [role="combobox"]'));
@@ -81,45 +165,24 @@ export default function KeyboardShortcutsOverlay() {
 
   if (!open) return null;
   return (
-    <div className="keyboard-shortcuts-backdrop" onPointerDown={(event) => {
-      if (event.target === event.currentTarget) close();
-    }}>
-      <div ref={rootRef} className="keyboard-shortcuts-panel" role="dialog" aria-modal="true"
-        aria-labelledby="keyboard-shortcuts-title" tabIndex={-1}>
-        <header className="keyboard-shortcuts-header">
-          <h2 id="keyboard-shortcuts-title">{ui("Keyboard shortcuts")}</h2>
-          <button type="button" className="keyboard-shortcuts-close" aria-label={ui("Close keyboard shortcuts")}
-            onClick={close}>
-            <X size={16} aria-hidden="true" />
-          </button>
-        </header>
-        <dl className="keyboard-shortcuts-list">
-          {SHORTCUTS.map(({ keys, scope, action }) => (
-            <div key={`${keys.join("+")}-${action}`} className="keyboard-shortcuts-row">
-              <dt>
-                {keys.map((key, index) => (
-                  <span key={key}>
-                    {index > 0 && <span className="keyboard-shortcuts-or">{ui("or")}</span>}
-                    <kbd>{ui(key)}</kbd>
-                  </span>
-                ))}
-                {scope && <span className="keyboard-shortcuts-scope">{ui(scope)}</span>}
-              </dt>
-              <dd>{ui(action)}</dd>
-            </div>
-          ))}
-        </dl>
-        <ul className="keyboard-shortcuts-tips">
-          {TIPS.map(tip => <li key={tip}>{ui(tip)}</li>)}
-        </ul>
-        <footer className="keyboard-shortcuts-footer">
-          <label>
-            <Checkbox checked={!showOnStart} onCheckedChange={(value) => setShowOnStart(!value)} />
-            {ui("Don't show this when a game starts")}
-          </label>
-          <span className="keyboard-shortcuts-hint">{ui("You can change this in Settings, or press ? any time.")}</span>
-        </footer>
-      </div>
+    <div ref={rootRef} className="keyboard-shortcuts-panel" role="dialog" aria-modal="true"
+      aria-labelledby="keyboard-shortcuts-title" tabIndex={-1}>
+      <header className="keyboard-shortcuts-header">
+        <h2 id="keyboard-shortcuts-title"><Keyboard size={26} aria-hidden="true" />{ui("Keyboard shortcuts")}</h2>
+        <button type="button" className="keyboard-shortcuts-close" aria-label={ui("Close keyboard shortcuts")}
+          onClick={close}>
+          <X size={20} aria-hidden="true" />
+        </button>
+        <TutorialAction close={close} />
+      </header>
+      <ShortcutGroups />
+      <footer className="keyboard-shortcuts-footer">
+        <label>
+          <Checkbox checked={!showOnStart} onCheckedChange={(value) => setShowOnStart(!value)} />
+          {ui("Don't show this when a game starts")}
+        </label>
+        <span>{ui("You can change this in Settings, or press ? any time.")}</span>
+      </footer>
     </div>
   );
 }

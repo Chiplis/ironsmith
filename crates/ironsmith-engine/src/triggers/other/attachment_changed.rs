@@ -66,6 +66,10 @@ impl TriggerMatcher for AttachmentChangedTrigger {
     fn looks_back_for_source(&self, event: &TriggerEvent) -> bool {
         !self.attached && event.kind() == EventKind::ObjectBecameUnattached
     }
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         format!(
             "Whenever {} becomes {} {}",
@@ -131,6 +135,10 @@ impl TriggerMatcher for AttachmentChangedToPlayerTrigger {
     fn looks_back_for_source(&self, event: &TriggerEvent) -> bool {
         !self.attached && event.kind() == EventKind::ObjectBecameUnattached
     }
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         format!("Whenever {} becomes {} {}", self.attachment.description(),
             if self.attached { "attached to" } else { "unattached from" },

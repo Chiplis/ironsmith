@@ -1,4 +1,4 @@
-import { stackSpellFrameColors } from '@/lib/stack-frame-preview.js';
+import { frameCardForEntry } from '@/lib/stack-entry-frame.js';
 import useUiText from "@/i18n/useUiText";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -15,7 +15,6 @@ import { requestInspectorDetails } from "@/lib/inspector-details-cache";
 import { findObjectCardInState, resolveStackInspectObjectId } from "@/lib/inspector-selection";
 import { getVisibleStackObjects, stackEntryAimedObjectIds, stackEntryTargetObjectIds } from "@/lib/stack-targets";
 import { visibleFrameCards } from "@/lib/stack-frame-preview";
-import { selectMseStyle } from "@/lib/mse/style-selection.mjs";
 import { cn } from "@/lib/utils";
 import { DEFAULT_PLAYER_ACCENT, getPlayerAccent } from "@/lib/player-colors";
 import { launchComet } from "@/lib/motion/stack-fx";
@@ -31,7 +30,6 @@ import {
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 const CARD_ASPECT = CARD_FRAME_RENDER_WIDTH / CARD_FRAME_RENDER_HEIGHT;
-const STANDARD_MSE_STYLE = "magic-m15-altered.mse-style";
 // Without the board's stack dock the front card takes this share of the
 // table, within these bounds.
 const CARD_MIN_HEIGHT = 150;
@@ -163,13 +161,6 @@ function pulledEntryKeys(entries, viewedKey) {
     .map((entry) => entry.__timeline_key);
 }
 
-function abilityKindLabel(entry) {
-  const kind = String(entry?.ability_kind || "");
-  return `${kind.charAt(0).toUpperCase()}${kind.slice(1).toLowerCase()} ability`;
-}
-
-// The object the renderer reads: the spell itself, or for an ability its
-// source, with the ability's own text in the text box.
 // Card frames remembered by stable id from every visible zone, so a spell on
 // the stack (or an ability whose source has left) keeps its layout, faces
 // and printing -- objectDetails carries none of those.
@@ -188,58 +179,10 @@ function rememberVisibleCards(state) {
   }
 }
 
-const SPECIAL_LAYOUTS = new Set([
-  "saga", "class", "case", "flip", "leveler", "prototype", "planar", "scheme",
-  "battle", "split", "adventure", "meld", "mutate",
-]);
-
-// Sagas, planeswalkers, battles, adventures and their kin have frames of
-// their own: an ability of one is shown on that frame, never re-dressed.
-function usesSpecialFrame(card) {
-  if (!card) return false;
-  if (SPECIAL_LAYOUTS.has(String(card.layout || "").toLowerCase())) return true;
-  return selectMseStyle(card) !== STANDARD_MSE_STYLE;
-}
-
 function isLandscapeCard(card) {
   const faces = card?.card_faces;
   const front = Array.isArray(faces) && faces.length ? faces[0] : card;
   return /\b(Battle|Plane|Phenomenon)\b/.test(String(front?.type_line ?? card?.type_line ?? ""));
-}
-
-function frameCardForEntry(entry, source) {
-  const base = {
-    ...(stackSpellFrameColors(entry, source) || {}),
-    source_kind: entry.source_kind,
-    name: entry.name || source?.name || "",
-  };
-  if (!entry.ability_kind) {
-    return {
-      ...base,
-      mana_cost: entry.mana_cost ?? source?.mana_cost ?? null,
-      oracle_text: source?.oracle_text ?? entry.effect_text ?? "",
-    };
-  }
-  if (usesSpecialFrame(source)) return base;
-  const typeLine = abilityKindLabel(entry);
-  return {
-    ...base,
-    mana_cost: null,
-    type_line: typeLine,
-    type_line_display: typeLine,
-    oracle_text: entry.source_ability_text || entry.ability_text || entry.effect_text || "",
-    flavor_text: null,
-    power: null,
-    toughness: null,
-    power_toughness: null,
-    loyalty: null,
-    defense: null,
-    card_faces: undefined,
-    abilities: undefined,
-    compiled_text: undefined,
-    ability_text: undefined,
-    effect_text: undefined,
-  };
 }
 
 function useStackEntrySource(entry) {
@@ -451,6 +394,7 @@ function CardStackPileEntry({
             <span ref={faceRef} className="card-stack-face">
               <MiniatureCardFrame
                 card={frameCard}
+                stackKey={occurrenceKey}
                 imageUrl={artUrl}
                 renderWidth={landscape ? CARD_FRAME_RENDER_HEIGHT : CARD_FRAME_RENDER_WIDTH}
                 renderHeight={landscape ? CARD_FRAME_RENDER_WIDTH : CARD_FRAME_RENDER_HEIGHT}

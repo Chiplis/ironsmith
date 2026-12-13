@@ -198,7 +198,7 @@ fn crewing_the_copy_makes_it_an_artifact_creature() {
     }
     assert_eq!(game.stack.len(), 1, "{result:?}");
     assert!(game.is_tapped(ogre), "crewed by tapping the Ogre");
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     let chars = game.current_characteristics(mech).unwrap();
     assert!(chars.card_types.contains(&CardType::Creature));
     assert!(chars.card_types.contains(&CardType::Artifact));

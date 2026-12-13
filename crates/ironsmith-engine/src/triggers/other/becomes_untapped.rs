@@ -19,6 +19,10 @@ impl TriggerMatcher for BecomesUntappedTrigger {
         e.permanent == ctx.source_id
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         format!("Whenever {} becomes untapped", ironsmith_core::filter_model::this_perm())
     }

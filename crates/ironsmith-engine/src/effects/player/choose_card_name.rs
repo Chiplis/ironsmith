@@ -23,6 +23,7 @@ pub(crate) fn synthetic_chosen_name_snapshot(
         cast_controlled_objects: None,
         stack_kind: None,
         has_casting_ability: false,
+        queued_ability_slot: None,
         ability_origins: None,
         source_definition_metadata: None,
         chosen_subtype: None,
@@ -172,6 +173,10 @@ impl TextInputContext {
                 oracle_name_matches_filter(game, source, self.player, filter, ctx, name)))
     }
 }
+
+crate::effect_defaults!(ChooseCardNameEffect => ChooseCardNameEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
 
 impl EffectExecutor for ChooseCardNameEffect {
     fn execute(

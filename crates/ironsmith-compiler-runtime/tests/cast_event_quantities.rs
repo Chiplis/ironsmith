@@ -168,7 +168,7 @@ fn cast(
 }
 
 fn resolve(game: &mut GameState, dm: &mut Choices) {
-    resolve_stack_entry_with(game, dm).unwrap();
+    resolve_stack_entry_with(game, dm).unwrap().expect_complete();
 }
 
 fn settle(game: &mut GameState, dm: &mut Choices) {

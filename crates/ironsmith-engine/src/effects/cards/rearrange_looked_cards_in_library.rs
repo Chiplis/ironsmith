@@ -70,6 +70,10 @@ fn describe_count(min: usize, max: usize) -> String {
     }
 }
 
+crate::effect_defaults!(RearrangeLookedCardsInLibraryEffect => RearrangeLookedCardsInLibraryEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for RearrangeLookedCardsInLibraryEffect {
     fn execute(
         &self,

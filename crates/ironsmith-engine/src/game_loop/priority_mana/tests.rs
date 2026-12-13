@@ -793,7 +793,7 @@ fn stacked_activated_ability_preserves_mana_usage_restrictions() {
 
     let mut dm = crate::decision::AutoPassDecisionMaker;
     resolve_stack_entry_with(&mut game, &mut dm)
-        .expect("stacked loyalty-style mana ability should resolve");
+        .expect("stacked loyalty-style mana ability should resolve").expect_complete();
 
     let restricted_units = game
         .player(alice)
@@ -1125,6 +1125,7 @@ fn mandatory_trigger_action_loop_104_4b_ends_the_game_in_a_draw() {
                 &mut dm,
             )
             .unwrap_or_else(|error| panic!("passing through mandatory loop failed: {error}")),
+            GameProgress::Suspended(prompt) => panic!("unexpected suspension: {prompt:?}"),
             GameProgress::StackResolved => {
                 advance_priority_with_dm(&mut game, &mut trigger_queue, &mut dm)
                     .expect("mandatory loop should continue after resolution")
@@ -1197,6 +1198,7 @@ fn unrelated_optional_priority_action_does_not_prevent_104_4b_mandatory_draw() {
                 )
                 .unwrap_or_else(|error| panic!("passing through optional loop failed: {error}"))
             }
+            GameProgress::Suspended(prompt) => panic!("unexpected suspension: {prompt:?}"),
             GameProgress::StackResolved => {
                 resolutions += 1;
                 advance_priority_with_dm(&mut game, &mut trigger_queue, &mut dm)
@@ -1225,6 +1227,10 @@ fn unrelated_optional_priority_action_does_not_prevent_104_4b_mandatory_draw() {
 
 #[derive(Debug, Clone)]
 struct GainLifeWhileChargeCounterRemains;
+
+crate::effect_defaults!(GainLifeWhileChargeCounterRemains => Native;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
 
 impl crate::effects::EffectExecutor for GainLifeWhileChargeCounterRemains {
     fn execute(
@@ -1305,6 +1311,7 @@ fn finite_state_changing_trigger_chain_does_not_draw_under_104_4b() {
                 &mut dm,
             )
             .unwrap_or_else(|error| panic!("passing through finite chain failed: {error}")),
+            GameProgress::Suspended(prompt) => panic!("unexpected suspension: {prompt:?}"),
             GameProgress::StackResolved => {
                 resolutions += 1;
                 if resolutions == 3 {
@@ -1395,6 +1402,7 @@ fn nested_may_choice_prevents_104_4b_automatic_draw() {
                 &mut dm,
             )
             .unwrap_or_else(|error| panic!("passing through nested may loop failed: {error}")),
+            GameProgress::Suspended(prompt) => panic!("unexpected suspension: {prompt:?}"),
             GameProgress::StackResolved => {
                 resolutions += 1;
                 if resolutions == 4 {
@@ -2138,7 +2146,7 @@ fn native_linked_mana_keeps_pair_ownership_in_immediate_pending_and_special_acti
         assert_eq!(queue.entries.len(), 1);
         let mut dm = SelectFirstDecisionMaker;
         crate::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
-        crate::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        crate::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         let owner = crate::linked_exile::LinkedExileOwner::capture(source, Some(pair),
             Some(&crate::continuous::AbilityOrigin::Printed(1))).unwrap();
         assert_eq!(game.linked_exile_pair_members(&owner).unwrap().len(), 1);
@@ -2172,7 +2180,7 @@ fn native_linked_mana_keeps_pair_ownership_in_immediate_pending_and_special_acti
                     }), &mut dm).unwrap();
                 assert_eq!(game.stack.last().unwrap().linked_exile_owner.as_ref(), Some(&owner));
                 assert_eq!(game.stack.last().unwrap().ability_effects.as_ref().unwrap().linked_exile_pair, Some(pair));
-                crate::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                crate::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             }
         }
         if route == 3 { assert_eq!(game.player(alice).unwrap().life, 27); }

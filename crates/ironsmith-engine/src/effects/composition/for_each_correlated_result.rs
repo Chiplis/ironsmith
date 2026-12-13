@@ -24,7 +24,11 @@ fn restore_tag(ctx: &mut ExecutionContext, tag: TagKey, original: Option<Vec<Obj
     }
 }
 
-impl EffectExecutor for ForEachObjectCorrelatedResultEffect {
+crate::effect_defaults!(ForEachObjectCorrelatedResultEffect => ForEachObjectCorrelatedResultEffect;
+    CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for ForEachObjectCorrelatedResultEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
         for effect in &self.producer_effects {
             visitor(effect);
@@ -33,11 +37,15 @@ impl EffectExecutor for ForEachObjectCorrelatedResultEffect {
             visitor(effect);
         }
     }
+}
 
+impl crate::effects::TargetingCapability for ForEachObjectCorrelatedResultEffect {
     fn decision_related_object_specs(&self) -> Vec<ChooseSpec> {
         vec![ChooseSpec::All(self.filter.clone())]
     }
+}
 
+impl EffectExecutor for ForEachObjectCorrelatedResultEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,

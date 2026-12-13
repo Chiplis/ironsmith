@@ -93,7 +93,7 @@ fn perform(game: &mut GameState, action: LegalAction, target: Target) {
     assert!(!game.stack.is_empty(), "{result:?}");
     ironsmith::game_loop::put_triggers_on_stack_with_dm(game, &mut queue, &mut dm).unwrap();
     while !game.stack.is_empty() {
-        ironsmith::game_loop::resolve_stack_entry_with(game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(game, &mut dm).unwrap().expect_complete();
     }
 }
 

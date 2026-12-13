@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {CardGlintRenderQueue} from '../src/lib/card-glint/render-queue.mjs';
 import {CardGlintImageCache} from '../src/lib/card-glint/image-cache.mjs';
-import {CardGlintPreparer,cardGlintZoneCards,prepareCardGlintFace} from '../src/lib/card-glint/preparation.mjs';
+import {CardGlintPreparer,cardGlintZoneCards,cardGlintPreparationCards,prepareCardGlintFace} from '../src/lib/card-glint/preparation.mjs';
 import {cardGlintFace} from '../src/lib/card-glint/card.mjs';
 import {cardFrameSnapshot} from '../src/lib/card-frame-snapshot.mjs';
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
@@ -144,4 +144,43 @@ test('superseded frames skip composition after the renderer library loads',async
   const rejected=assert.rejects(pending,{name:'AbortError'});
   await flush();controller.abort();loaded();await rejected;
   assert.equal(composed,0);
+});
+
+
+test('cache shares a printed color match but keeps live changes, indicators and rules distinct', async()=>{
+  const queue=new CardGlintRenderQueue(async()=>raster());
+  const printed=cardGlintFace({...card('Lórien Revealed'),type_line:'Sorcery',mana_cost:'{3}{U}{U}'});
+  const live={...printed,currentColors:['U']};
+  const warming=queue.render(printed,{background:true});
+  assert.equal(queue.render(live),warming);
+  const completed=await warming;
+  assert.equal(queue.peek(live),completed);
+  assert.deepEqual(live.currentColors,['U']);
+  for(const changes of [{currentColors:[]},{currentColors:['R']},{frameColors:['R']},
+    {colorIndicator:['U']},{rulesText:'Draw two cards.'},{illustration:'different'}]){
+    assert.equal(queue.peek({...live,...changes}),undefined);
+  }
+  const pair={...printed,colors:['W','U']};
+  assert.equal(queue.key(pair),queue.key({...pair,currentColors:['U','W']}));
+  const colorless={...printed,colors:[]};
+  assert.equal(queue.key(colorless),queue.key({...colorless,currentColors:[]}));
+});
+
+test('activation warming uses the offered ability index and only visible, payable sources',async()=>{
+  const source={...card('Test Wizard'),id:10};
+  const activate={kind:'activate_ability',object_id:10,ability_index:1,label:'Activate Test Wizard: Draw'};
+  const state={perspective:0,players:[{id:0,hand_cards:[source]},{id:1,hand_cards:[{...source,id:11}]}],
+    decision:{kind:'priority',actions:[activate,{...activate,object_id:11},{...activate,kind:'activate_mana_ability'},
+      {...activate,ability_index:0,payment_proven:false}]}};
+  const pending=cardGlintPreparationCards(state);
+  assert.equal(pending.length,2);
+  assert.equal(pending[0],source);
+  const face=await prepareCardGlintFace(pending[1],{resolveImage:async()=>null,
+    resolveDetails:async()=>({ability_lines:[
+      {kind:'activated',ability_index:0,text:'{T}: Mill a card.'},
+      {kind:'activated',ability_index:1,text:'{T}: Draw a card.'},
+    ]})});
+  assert.equal(face.typeLine,'Activated ability');
+  assert.equal(face.rulesText,'{T}: Draw a card.');
+  assert.deepEqual(face.manaSymbols,[]);
 });

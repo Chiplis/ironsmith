@@ -115,7 +115,7 @@ fn settle(g: &mut GameState, dm: &mut Dm) {
         if g.stack.is_empty() {
             return;
         }
-        ironsmith::game_loop::resolve_stack_entry_with(g, dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(g, dm).unwrap().expect_complete();
     }
     panic!("did not settle")
 }
@@ -212,7 +212,7 @@ fn f17_ward_uses_current_then_departure_power_on_actual_stack() {
         if leave {
             g.move_object_by_effect(target, Zone::Graveyard);
         }
-        ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_complete();
         assert_eq!(
             g.player(A).unwrap().life,
             if mode == 1 { 20 } else { 15 },

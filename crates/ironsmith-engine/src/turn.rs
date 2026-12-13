@@ -196,7 +196,7 @@ fn legacy_activate_next_scheduled_step(game: &mut GameState) -> Result<(), TurnE
         };
         game.turn_store.pending_added_steps.remove(0);
 
-        let before = game.take_added_steps(AddedStepPlacement::BeforeStep(next.step));
+        let before = game.take_added_steps_in_phase(AddedStepPlacement::BeforeStep(next.step), next.phase);
         if !before.is_empty() {
             let mut sequence = before;
             sequence.push(next);
@@ -257,13 +257,9 @@ fn legacy_resolve_schedule_destination(
 }
 
 fn legacy_enter_step(game: &mut GameState, step: Step) -> Result<(), TurnError> {
-    if step != Step::Upkeep {
-        game.clear_forecast_revealed_hand_cards();
-    }
-    game.turn.phase = step.containing_phase();
-    game.turn.step = Some(step);
+    let phase = game.turn_store.active_added_step
+        .map_or(step.containing_phase(), |scheduled| scheduled.phase);
     if game.consume_step_skip(game.turn.active_player, step) {
-        let phase = game.turn.phase;
         let ends_phase = game
             .turn_store
             .active_added_step
@@ -276,6 +272,7 @@ fn legacy_enter_step(game: &mut GameState, step: Step) -> Result<(), TurnError> 
             legacy_finish_step(game, step, TurnScheduleDestination::Step(next))
         }
     } else {
+        game.enter_turn_timing(phase, Some(step));
         if step == Step::Upkeep {
             for player in game.turn_players() {
                 game.mark_upkeep_began(player);
@@ -305,9 +302,6 @@ fn legacy_enter_phase(game: &mut GameState, phase: Phase) -> Result<(), TurnErro
             .contains(&active)
             || game.turn_store.skip_next_combat_phases.remove(&active).is_some()
             || game.turn_store.pending_combat_phase_skips.remove(&active));
-    game.clear_forecast_revealed_hand_cards();
-    game.turn.phase = phase;
-    game.turn.step = first_step_of_phase(phase);
     if skip_main || skip_combat {
         return legacy_finish_phase(game, phase, destination_after_phase(phase), skip_combat);
     }
@@ -317,7 +311,8 @@ fn legacy_enter_phase(game: &mut GameState, phase: Phase) -> Result<(), TurnErro
     if matches!(phase, Phase::FirstMain | Phase::NextMain) {
         game.mark_main_phase_started();
     }
-    if let Some(step) = game.turn.step
+    let step = first_step_of_phase(phase);
+    if let Some(step) = step
         && game.consume_step_skip(active, step)
     {
         let ends_phase = next_step(phase, Some(step)).is_none();
@@ -327,6 +322,7 @@ fn legacy_enter_phase(game: &mut GameState, phase: Phase) -> Result<(), TurnErro
         let next = next_step(phase, Some(step)).expect("nonfinal step has a successor");
         return legacy_finish_step(game, step, TurnScheduleDestination::Step(next));
     }
+    game.enter_turn_timing(phase, step);
     game.reset_priority_for_new_window();
     Ok(())
 }
@@ -1715,6 +1711,21 @@ mod tests {
     }
 
     #[test]
+    fn additional_step_keeps_its_anchor_phase_through_nested_additions() {
+        let mut game = setup_game();
+        game.turn.turn_number = 2;
+        game.turn.phase = Phase::Combat;
+        game.turn.step = Some(Step::DeclareBlockers);
+        game.add_step_before(Step::Upkeep, Step::CombatDamage);
+        game.add_step_before(Step::Draw, Step::Upkeep);
+
+        for step in [Step::Draw, Step::Upkeep, Step::CombatDamage] {
+            advance_step(&mut game).unwrap();
+            assert_eq!((game.turn.phase, game.turn.step), (Phase::Combat, Some(step)));
+        }
+    }
+
+    #[test]
     fn legacy_phase_schedule_orders_full_and_synthetic_phases_by_creation() {
         let mut newer_full_phase = setup_game();
         newer_full_phase.turn.turn_number = 2;
@@ -2131,6 +2142,7 @@ mod tests {
         let bob = PlayerId::from_index(1);
         let attacker = create_creature(&mut game, "Blinking Attacker", alice);
         let attachment = create_artifact(&mut game, "Attached Relic", alice, vec![]);
+        game.object_mut(attachment).unwrap().subtypes.push(crate::types::Subtype::Equipment);
         assert!(game.attach_object_to_target(
             attachment,
             crate::object::AttachmentTarget::Object(attacker)

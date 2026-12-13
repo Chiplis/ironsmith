@@ -1070,7 +1070,7 @@ pub(super) fn test_evolving_door_finds_two_color_creature_and_respects_may_cast_
     );
 
     resolve_stack_entry_with_dm_and_triggers(&mut game, &mut dm, &mut trigger_queue)
-        .expect("Evolving Door should resolve");
+        .expect("Evolving Door should resolve").expect_complete();
 
     assert!(
         game.exile.iter().any(|&id| game
@@ -1490,7 +1490,7 @@ pub(super) fn test_doubling_chant_resolves_search_for_each_creature_you_control(
     let mut dm = DoublingChantDecisionMaker {
         may_choices: VecDeque::from(vec![true, true]),
     };
-    resolve_stack_entry_with(&mut game, &mut dm).expect("Doubling Chant should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("Doubling Chant should resolve").expect_complete();
 
     assert_eq!(
         count_battlefield_permanents_named(&game, alice, "Grizzly Bears"),
@@ -1583,7 +1583,7 @@ pub(super) fn test_doubling_chant_declined_iteration_leaves_matching_card_in_lib
     let mut dm = DoublingChantDecisionMaker {
         may_choices: VecDeque::from(vec![true, false]),
     };
-    resolve_stack_entry_with(&mut game, &mut dm).expect("Doubling Chant should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("Doubling Chant should resolve").expect_complete();
 
     assert_eq!(
         count_battlefield_permanents_named(&game, alice, "Grizzly Bears"),
@@ -1687,7 +1687,7 @@ pub(super) fn test_doubling_chant_same_name_search_prompts_are_user_facing() {
         object_candidate_names: Vec::new(),
         object_candidate_ids: Vec::new(),
     };
-    resolve_stack_entry_with(&mut game, &mut dm).expect("Doubling Chant should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("Doubling Chant should resolve").expect_complete();
 
     let may_prompt = dm
         .boolean_prompts
@@ -2089,7 +2089,7 @@ pub(super) fn test_boseiju_channel_activation_flow_preserves_land_search_after_d
     );
 
     resolve_stack_entry_with_dm_and_triggers(&mut game, &mut dm, &mut trigger_queue)
-        .expect("Boseiju channel ability should resolve");
+        .expect("Boseiju channel ability should resolve").expect_complete();
 
     let bob_battlefield_has_forest = game.battlefield.iter().any(|&id| {
         game.object(id)
@@ -2293,7 +2293,7 @@ pub(super) fn test_boseiju_channel_assigns_multiplayer_search_prompt_to_destroye
     }
 
     resolve_stack_entry_with_dm_and_triggers(&mut game, &mut dm, &mut trigger_queue)
-        .expect("Boseiju channel ability should resolve in multiplayer");
+        .expect("Boseiju channel ability should resolve in multiplayer").expect_complete();
 
     assert_eq!(
         dm.search_prompt_player,
@@ -2340,7 +2340,7 @@ pub(super) fn test_the_one_ring_prevents_combat_damage_until_your_next_turn() {
     game.push_to_stack(StackEntry::new(ring_id, alice).with_source_info(ring_stable_id, ring_name));
 
     resolve_stack_entry_with_dm_and_triggers(&mut game, &mut dm, &mut trigger_queue)
-        .expect("The One Ring should resolve");
+        .expect("The One Ring should resolve").expect_complete();
     assert_eq!(
         trigger_queue.entries.len(),
         1,
@@ -2349,7 +2349,7 @@ pub(super) fn test_the_one_ring_prevents_combat_damage_until_your_next_turn() {
 
     put_triggers_on_stack_with_dm(&mut game, &mut trigger_queue, &mut dm)
         .expect("The One Ring trigger should be put on the stack");
-    resolve_stack_entry_with(&mut game, &mut dm).expect("The One Ring trigger should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("The One Ring trigger should resolve").expect_complete();
 
     assert!(
         game.effect_store.prevention_effects.shields().iter().any(|shield| {
@@ -2492,7 +2492,7 @@ pub(super) fn test_the_stasis_coffin_activation_grants_protection_and_exiles_its
     );
 
     resolve_stack_entry_with_dm_and_triggers(&mut game, &mut dm, &mut trigger_queue)
-        .expect("The Stasis Coffin ability should resolve");
+        .expect("The Stasis Coffin ability should resolve").expect_complete();
 
     assert!(
         !game.can_target_player(alice),
@@ -2725,7 +2725,7 @@ pub(super) fn test_heroism_prevents_unpaid_attacking_red_creature_damage_only() 
 
     let mut dm = AutoPassDecisionMaker;
     activate_heroism(&mut game, alice, heroism_id, sacrifice_id, &mut dm);
-    resolve_stack_entry_with(&mut game, &mut dm).expect("Heroism ability should resolve");
+    resolve_stack_entry_with(&mut game, &mut dm).expect("Heroism ability should resolve").expect_complete();
 
     game.turn.step = Some(crate::game_state::Step::CombatDamage);
     let events = execute_combat_damage_step(&mut game, &combat, false);
@@ -2791,7 +2791,7 @@ pub(super) fn test_heroism_controller_payment_allows_red_attacker_damage() {
     let mut dm = PayUnlessDecisionMaker;
     activate_heroism(&mut game, alice, heroism_id, sacrifice_id, &mut dm);
     resolve_stack_entry_with(&mut game, &mut dm)
-        .expect("Heroism ability should resolve after attacker controller pays");
+        .expect("Heroism ability should resolve after attacker controller pays").expect_complete();
 
     game.turn.step = Some(crate::game_state::Step::CombatDamage);
     let events = execute_combat_damage_step(&mut game, &combat, false);
@@ -2897,7 +2897,7 @@ pub(super) fn test_elsewhere_flask_activation_changes_land_type_until_cleanup() 
     );
 
     resolve_stack_entry_with_dm_and_triggers(&mut game, &mut dm, &mut trigger_queue)
-        .expect("Elsewhere Flask ability should resolve");
+        .expect("Elsewhere Flask ability should resolve").expect_complete();
 
     assert!(
         !game.battlefield.contains(&flask_id),
@@ -3027,7 +3027,7 @@ pub(super) fn test_cephalid_inkshrouder_grants_shroud_and_unblockable_after_disc
     );
 
     resolve_stack_entry_with_dm_and_triggers(&mut game, &mut dm, &mut trigger_queue)
-        .expect("Cephalid Inkshrouder ability should resolve");
+        .expect("Cephalid Inkshrouder ability should resolve").expect_complete();
 
     assert!(
         game.is_untargetable(inkshrouder_id),

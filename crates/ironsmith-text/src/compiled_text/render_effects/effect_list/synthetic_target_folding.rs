@@ -804,57 +804,16 @@ pub(in crate::compiled_text) fn describe_multi_consumer_synthetic_target_declara
         ));
     }
 
-    // A coordinated continuous-change clause often lowers one target
-    // declaration followed by two anaphoric consumers, for example
-    // `Target creature gains flying and gets +X/+X`.  The declaration is
-    // lowering bookkeeping, while the leading `It` already proves that the
-    // rendered consumer list has preserved one shared identity.  Reattach
-    // the complete typed target phrase to that subject instead of exposing
-    // the synthetic `Choose ..., then ...` surface.
-    if consumers.len() + 1 == effects.len()
-        && let Some(predicate) = rendered_consumers
-            .strip_prefix("It ")
-            .or_else(|| rendered_consumers.strip_prefix("it "))
-    {
-        return Some(format!(
-            "{} {}",
-            capitalize_first(&target_surface),
-            predicate.trim_end_matches('.')
-        ));
-    }
-
     // "Flip a coin. If you win the flip, target Orc creature gets +2/+0 ...
     // If you lose the flip, it gets -0/-2" (Orcish Captain): when the first
     // reference to the target is the subject anaphor of a leading
     // conditional, that anaphor is where the declaration is printed.
     if target_index == 0
         && let Some(first_reference) = rendered_consumers.find(", it ")
-        && !rendered_consumers[..first_reference].contains(" it")
-        && !rendered_consumers[..first_reference].contains(" its ")
     {
         let mut folded = rendered_consumers.clone();
         folded.replace_range(
             first_reference + 2..first_reference + 4,
-            &target_surface,
-        );
-        return Some(capitalize_first(folded.trim().trim_end_matches('.')));
-    }
-
-    // Player-filter consumers naturally render their correlated controller as
-    // "that player".  When every effect after the sole synthetic player
-    // target consumes that same identity, the anaphor is the authored target
-    // declaration rather than a reason to expose lowering bookkeeping as a
-    // separate "Choose target player" sentence.  Reattach the typed target
-    // phrase at the first correlated controller reference.  Keep this narrow
-    // to the exact player surface; object anaphors have additional ownership
-    // and attachment meanings handled by the branches above.
-    if consumers.len() + 1 == effects.len()
-        && target_surface.eq_ignore_ascii_case("target player")
-        && let Some(anaphor_start) = rendered_consumers.to_ascii_lowercase().find("that player")
-    {
-        let mut folded = rendered_consumers.clone();
-        folded.replace_range(
-            anaphor_start..anaphor_start + "that player".len(),
             &target_surface,
         );
         return Some(capitalize_first(folded.trim().trim_end_matches('.')));
@@ -1023,30 +982,6 @@ fn replace_tagged_source_subject(
         .then(|| rendered.replacen(reference, &target, 1))
 }
 
-fn describe_target_player_token_creation(
-    identity: &SyntheticTargetIdentity<'_>,
-    consumer: &Effect,
-) -> Option<String> {
-    let create = structural_unwrap_render_wrappers(consumer)
-        .downcast_ref::<crate::effects::CreateTokenEffect>()?;
-    let PlayerFilter::AliasedTarget(actor_filter) = &create.controller else {
-        return None;
-    };
-    let PlayerFilter::Target(target_filter) = choose_spec_player_filter(identity.target)? else {
-        return None;
-    };
-    if actor_filter != &target_filter {
-        return None;
-    }
-
-    let rendered = describe_effect(consumer);
-    let token_text = rendered.strip_prefix("That player creates ")?;
-    Some(format!(
-        "{} creates {token_text}",
-        capitalize_first(&describe_choose_spec(identity.target))
-    ))
-}
-
 /// Fold a lowering-only target declaration into its sole consumer.
 ///
 /// The runtime target producer remains untouched. Rendering elides it only
@@ -1092,34 +1027,12 @@ pub(super) fn describe_single_consumer_synthetic_target_fold(effects: &[Effect])
     }
 
     if effects.len() == 2
-        && let Some(rendered) = describe_target_player_token_creation(&identity, consumer)
-    {
-        return Some(rendered);
-    }
-
-    if effects.len() == 2
-        && let Some(tag) = identity.tag
-        && let Some(choice) = consumer.downcast_ref::<crate::effects::ChooseModeEffect>()
-        && choice.modes.iter().all(|mode| matches!(mode.effects.as_slice(), [effect]
-            if effect.downcast_ref::<crate::effects::ApplyContinuousEffect>()
-                .is_some_and(|apply| matches!(apply.target_spec.as_ref().map(ChooseSpec::unhinted),
-                    Some(ChooseSpec::Tagged(found)) if found == tag))))
-        && let Some(compact) = describe_compact_keyword_change_choice(consumer)
-        && let Some(predicate) = compact.strip_prefix("It ").or_else(|| compact.strip_prefix("it "))
-    {
-        return Some(format!("{} {predicate}", capitalize_first(&describe_choose_spec(identity.target))));
-    }
-
-    if effects.len() == 2
         && let Some(draw) = structural_unwrap_render_wrappers(consumer)
             .downcast_ref::<crate::effects::DrawCardsEffect>()
         && draw.player == PlayerFilter::You
     {
         if let Some(for_each) = describe_draw_for_each(draw) {
-            let imperative = for_each
-                .strip_prefix("you draw ")
-                .or_else(|| for_each.strip_prefix("draw "))
-                .unwrap_or(&for_each);
+            let imperative = for_each.strip_prefix("draw ").unwrap_or(&for_each);
             return Some(format!("Draw {imperative}"));
         }
         return Some(format!(
@@ -1138,7 +1051,6 @@ pub(super) fn describe_single_consumer_synthetic_target_fold(effects: &[Effect])
         && matches!(identity.target.base(), ChooseSpec::Player(_))
         && let Some(rest) = describe_effect(consumer).strip_prefix("their life total becomes ")
             .map(str::to_string)
-            .or_else(|| describe_effect(consumer).strip_prefix("Their life total becomes ").map(str::to_string))
     {
         return Some(format!(
             "{}'s life total becomes {rest}",
@@ -1233,7 +1145,6 @@ pub(super) fn describe_single_consumer_synthetic_target_fold(effects: &[Effect])
     // combat if able" (Nahiri, the Unforgiving): an optional single target
     // folds the same way.
     if (target_text.starts_with("target ") || target_text.starts_with("up to one target "))
-        && !target_text.eq_ignore_ascii_case("target permanent")
         && matches!(identity.target.base(), ChooseSpec::Object(_))
         && let Some(tag) = identity.tag
         && rendered_consumer
@@ -1399,7 +1310,7 @@ fn describe_target_and_attached_return_to_hand(
     attachment.zone = None;
     let described = attachment.description();
     let noun = strip_indefinite_article(&described).trim();
-    if noun.is_empty() || noun == "permanent" || noun.starts_with("all ") {
+    if noun.is_empty() || noun == "permanent" {
         return None;
     }
     Some(format!(

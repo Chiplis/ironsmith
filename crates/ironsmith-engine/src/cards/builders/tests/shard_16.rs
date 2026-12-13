@@ -671,7 +671,7 @@ pub(super) fn resolve_discover_the_impossible_with<D: crate::decision::DecisionM
     let source_id = game.create_object_from_definition(&discover, controller, Zone::Stack);
     game.push_to_stack(crate::game_state::StackEntry::new(source_id, controller));
     crate::game_loop::resolve_stack_entry_with(game, decision_maker)
-        .expect("Discover the Impossible should resolve");
+        .expect("Discover the Impossible should resolve").expect_complete();
 }
 
 pub(super) fn discover_test_zones_by_stable(

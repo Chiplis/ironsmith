@@ -110,6 +110,10 @@ impl TriggerMatcher for ControlChangedTrigger {
             })
             .count() as u32
     }
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::When)
+    }
+
     fn display(&self) -> String {
         let (player, gained, from) = match &self.change {
             ControlChangeDirection::Gained { player, from } => (player, true, from.as_ref()),

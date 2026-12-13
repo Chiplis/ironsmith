@@ -165,7 +165,7 @@ fn campsite_cuisine_applies_every_grant_to_each_selected_attacker_only() {
         "the successful sacrifice creates one reflexive ability"
     );
     crate::game_loop::resolve_stack_entry_with(&mut game, &mut decisions)
-        .expect("the reflexive group grant should resolve");
+        .expect("the reflexive group grant should resolve").expect_complete();
 
     for stable_id in food_stable_ids {
         let food = game

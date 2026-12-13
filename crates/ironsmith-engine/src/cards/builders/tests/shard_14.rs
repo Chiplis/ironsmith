@@ -1935,7 +1935,7 @@ pub(super) fn chandras_regulator_game_loop_copies_chandra_loyalty_after_paying_o
         .add(ManaSymbol::Red, 1);
     let mut trigger_dm = crate::decision::SelectFirstDecisionMaker;
     crate::game_loop::resolve_stack_entry_with(&mut game, &mut trigger_dm)
-        .expect("Regulator trigger should resolve, pay {1}, and copy the loyalty ability");
+        .expect("Regulator trigger should resolve, pay {1}, and copy the loyalty ability").expect_complete();
     assert_eq!(
         game.stack.iter().filter(|entry| entry.is_ability).count(),
         2,
@@ -1951,9 +1951,9 @@ pub(super) fn chandras_regulator_game_loop_copies_chandra_loyalty_after_paying_o
     );
 
     crate::game_loop::resolve_stack_entry_with(&mut game, &mut trigger_dm)
-        .expect("copied Chandra loyalty ability should resolve");
+        .expect("copied Chandra loyalty ability should resolve").expect_complete();
     crate::game_loop::resolve_stack_entry_with(&mut game, &mut trigger_dm)
-        .expect("original Chandra loyalty ability should resolve");
+        .expect("original Chandra loyalty ability should resolve").expect_complete();
     assert_eq!(
         game.player(alice).expect("Alice should exist").hand.len(),
         2,
@@ -2036,7 +2036,7 @@ pub(super) fn chandras_regulator_activate_draw_with_discard(
     );
 
     crate::game_loop::resolve_stack_entry_with(&mut game, &mut dm)
-        .expect("Regulator draw ability should resolve");
+        .expect("Regulator draw ability should resolve").expect_complete();
     assert_eq!(
         game.player(alice).expect("Alice should exist").hand.len(),
         1,

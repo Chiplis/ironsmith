@@ -198,6 +198,8 @@ pub struct BooleanContext {
     /// Whether accepting is legal in this engine's view. A concealed peer may
     /// allow an answer provisionally until its required public opening arrives.
     pub can_accept: bool,
+    /// The legality of accepting depends on cards private to the deciding player.
+    pub private_acceptance: bool,
     /// Name of the source card (for display).
     pub source_name: Option<String>,
     /// Optional richer UI hints for contextual rendering.
@@ -212,6 +214,7 @@ impl BooleanContext {
             source,
             description: description.into(),
             can_accept: true,
+            private_acceptance: false,
             source_name: None,
             ui_hints: DecisionUiHints::default(),
         }

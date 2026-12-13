@@ -28,6 +28,10 @@ fn subtype_options() -> [(Subtype, ManaSymbol, &'static str); 5] {
     ]
 }
 
+crate::effect_defaults!(BecomeBasicLandTypeChoiceEffect => BecomeBasicLandTypeChoiceEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for BecomeBasicLandTypeChoiceEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(

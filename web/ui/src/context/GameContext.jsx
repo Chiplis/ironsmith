@@ -12,6 +12,7 @@ import { useHandManaCosts } from "@/hooks/useHandManaCosts";
 import { usePaymentOptions } from "@/hooks/usePaymentOptions";
 import { ManaPaymentEditorProvider } from "@/context/ManaPaymentEditorContext";
 import { improvePayment } from "@/lib/payment-analysis.js";
+import { finishHandPayment, handActivation, previewHandPayment, rankHandPayment, reviewedPayment } from "@/lib/hand-activation-payment.js";
 import {
   beginActionTrace,
   completeActionTrace,
@@ -30,7 +31,7 @@ import { useGameSnapshot } from "@/hooks/useGameSnapshot";
 import { useWasmGame } from "@/hooks/useWasmGame";
 import "@/hooks/peer-lobby/browser-peers.js";
 import { usePeerLobby } from "@/hooks/usePeerLobby";
-import { normalizeAttackerDeclaration, normalizeAttackTargetInput, normalizeBlockerDeclaration, normalizeMultiplayerTarget, resolveSyncedCommand } from "@/lib/sync-command-resolve";
+import { normalizeAttackerDeclaration, normalizeBlockerDeclaration, normalizeMultiplayerTarget, resolveSyncedCommand } from "@/lib/sync-command-resolve";
 import { assertCurrentAuditReplayProtocol } from "@/lib/multiplayer-audit";
 import {
   applyAuditReplayActionWithGame,
@@ -51,7 +52,6 @@ import {
   serializePriorityCommand,
   isDecisionCommandCompatible,
   priorityCommandForAction,
-  normalizeSelectObjectHiddenRef,
   selectObjectSyncMetadataForCommand,
 } from "@/lib/sync-commands";
 import {
@@ -1266,6 +1266,11 @@ export function GameProvider({ children }) {
     [stateRef, finalizeState]
   );
 
+  // A private payment is only an editor overlay. Peers, clocks and signed
+  // commands still see the original priority decision.
+  const subscribeMatchState = useCallback(listener => subscribeState(
+    snapshot => listener(snapshot?.__handPayment?.base ?? snapshot)
+  ), [subscribeState]);
   const {
     matchClockStore,
     multiplayer,
@@ -1287,9 +1292,9 @@ export function GameProvider({ children }) {
     routePeerIdForPlayer,
   } = usePeerLobby({
     game,
-    state,
+    state: state?.__handPayment?.base ?? state,
     setState: setPeerState,
-    subscribeState,
+    subscribeState: subscribeMatchState,
     setStatus,
     applySyncedCommand,
   });
@@ -1584,7 +1589,38 @@ export function GameProvider({ children }) {
         // than a render. Exact confirmations validate their reviewed plan below.
         const exactPaymentConfirmation = command?.type === "mana_payment" && command.response?.action === "confirm";
         if (!isSnapshotRendered() && !exactPaymentConfirmation && paymentTransactionId == null) return;
-        if (exactPaymentConfirmation) {
+        const current = stateRef.current;
+        const proposal = current?.__handPayment;
+        const activation = waitForLoopReady ? null : handActivation(current, command);
+        let handConfirmation = null;
+        if (activation || (proposal && command.type === "mana_payment" && command.response.action === "replan")) {
+          try {
+            const preview = await previewHandPayment(game, proposal?.base ?? current,
+              activation ?? proposal.activation, proposal ? command : null);
+            if (!backgroundIsCurrent() || stateRef.current?.snapshot_id !== current.snapshot_id
+              || stateRef.current?.perspective !== current.perspective
+              || stateRef.current?.__priority_revision !== current.__priority_revision
+              || stateRef.current?.__handPayment !== proposal) return;
+            if (preview) {
+              setState(preview);
+              return;
+            }
+            // An activation with another first decision (e.g. targets)
+            // keeps its usual announcement and disclosure rules.
+            if (proposal) throw new Error("The payment is no longer available");
+          } catch (error) {
+            setStatus(`Payment preview failed: ${error}`, true);
+            return;
+          }
+        }
+        if (proposal) {
+          if (!exactPaymentConfirmation || !reviewedPayment(current, command)) {
+            setStatus("Review the payment plan before paying.");
+            return;
+          }
+          handConfirmation = command;
+          command = proposal.activation;
+        } else if (exactPaymentConfirmation) {
           const liveState = await game.uiState();
           if (String(liveState.mana_payment?.plan_id) !== String(command.response.plan_id)
             || String(liveState.mana_payment?.request_hash) !== String(command.response.request_hash)) {
@@ -1600,8 +1636,8 @@ export function GameProvider({ children }) {
           && isEffectOrderingDecision(currentDecision)
         );
         if (multiplayer.matchStarted) {
-          let currentState = stateRef.current;
-          if (multiplayer.role !== "client") {
+          let currentState = proposal?.base ?? stateRef.current;
+          if (!proposal && multiplayer.role !== "client") {
             try {
               const liveState = await game.uiState();
               if (!backgroundIsCurrent()) return;
@@ -1651,6 +1687,12 @@ export function GameProvider({ children }) {
             });
             try {
               await submitMultiplayerCommand(syncedCommand, successMessage);
+              if (proposal) {
+                await finishHandPayment(stateRef.current, proposal, handConfirmation, async (next, before) => {
+                  await submitMultiplayerCommand(serializeMultiplayerCommand(next, before), successMessage);
+                  return stateRef.current;
+                });
+              }
               markActionStage(multiplayerTraceId, "submit returned");
               completeActionTraceOnPaint(multiplayerTraceId);
               // Keep the explicit method choice within this interaction; a
@@ -1718,9 +1760,13 @@ export function GameProvider({ children }) {
             && command.action_ref?.kind === "pass_priority"
             && (stateRef.current?.pass_intents || []).length > 0;
           const isYield = command.type === "priority_yield" || continuingYield;
-          priorityCheckpoint = priorityStops.beforeCommand(command, stateRef.current);
-          priorityCheckpoint.policy = priorityPolicy.beforeCommand(command, stateRef.current, { maintain: maintainRequested });
+          const before = proposal?.base ?? stateRef.current;
+          priorityCheckpoint = priorityStops.beforeCommand(command, before);
+          priorityCheckpoint.policy = priorityPolicy.beforeCommand(command, before, { maintain: maintainRequested });
           let st = await dispatchForAutomation(game, command);
+          if (proposal) {
+            st = await finishHandPayment(st, proposal, handConfirmation, next => dispatchForAutomation(game, next));
+          }
           st = await finishExplicitCastingMethod(st, castingAction, (nextCommand) => dispatchForAutomation(game, nextCommand));
           const colorCommand = manaColor && samePlayerId(st?.decision?.player, stateRef.current?.perspective)
             ? manaColorChoiceCommand(st.decision, manaColor) : null;
@@ -1819,9 +1865,9 @@ export function GameProvider({ children }) {
           });
 
           try {
-            // Roll back to the replay checkpoint so the game returns to a
-            // consistent state (e.g. before a multi-step decision chain).
-            let st = await game.cancelDecision();
+            // A confirmed hand activation may already have made its source
+            // public. Keep that prompt and never undo an unrelated action.
+            let st = proposal ? await game.uiState() : await game.cancelDecision();
             await finalizeState(game, st, {
               allowOpponentAutomation: true,
               allowTrivialAutomation: true,
@@ -1974,7 +2020,10 @@ export function GameProvider({ children }) {
       && stateRef.current?.mana_payment?.request_hash === initial?.request_hash
       && stateRef.current?.mana_payment?.plan_id === initial?.plan_id;
     try {
-      const command = await improvePayment({ game, token: String(generation), isCurrent });
+      const proposal = stateRef.current?.__handPayment;
+      const command = proposal
+        ? await rankHandPayment(game, proposal, String(generation), isCurrent)
+        : await improvePayment({ game, token: String(generation), isCurrent });
       if (!isCurrent()) return;
       if (command) {
         await dispatch(command, undefined, { waitForPaymentReady: true, backgroundGeneration: generation });
@@ -2022,6 +2071,14 @@ export function GameProvider({ children }) {
         }
         : runWasmInteraction;
       return runCancel(async () => {
+        const proposal = stateRef.current?.__handPayment;
+        if (proposal) {
+          backgroundDispatchGenerationRef.current += 1;
+          setState(proposal.base);
+          setStatus("Decision cancelled");
+          return;
+        }
+        if (stateRef.current?.decision?.kind === "mana_payment" && stateRef.current.cancelable === false) return;
         priorityStops.cancelAction();
         if (multiplayer.matchStarted) {
           const currentState = stateRef.current;
@@ -2070,6 +2127,8 @@ export function GameProvider({ children }) {
     },
     [
       stateRef,
+      setState,
+      priorityStops,
       finalizeState,
       game,
       multiplayer.matchStarted,
@@ -2547,6 +2606,12 @@ export function GameProvider({ children }) {
   }, [
     canStartHostedMatch,
     cancelDecision,
+    createLobby,
+    exportAuditTranscript,
+    game,
+    joinLobby,
+    redeemTournamentInvite,
+    startHostedMatch,
     dispatch,
     loading,
     multiplayer,
@@ -2611,6 +2676,7 @@ export function GameProvider({ children }) {
       runWasmInteraction,
       // User-submitted commands; a loop being recorded keeps them as steps.
       dispatch: userDispatch,
+      isSnapshotRendered,
       dispatchInBackground,
       loopShortcut,
       cancelDecision,
@@ -2686,7 +2752,7 @@ export function GameProvider({ children }) {
       togglePhasePassing,
       startPhaseAdvance,
     }),
-    [priorityPolicy, startPriorityYield, clearPriorityYields, startResolveGroup, priorityStops, stateRef,
+    [priorityPolicy, startPriorityYield, clearPriorityYields, startResolveGroup, priorityStops, stateRef, isSnapshotRendered,
       setState,
       matchClockStore,
       game,

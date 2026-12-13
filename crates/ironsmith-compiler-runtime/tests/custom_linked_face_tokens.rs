@@ -141,7 +141,7 @@ fn actual_callaphe_damage_trigger_creates_complete_blessing_only_at_threshold() 
                 &mut game,
                 &mut SelectFirstDecisionMaker,
             )
-            .unwrap();
+            .unwrap().expect_complete();
             assert_eq!(game.player(A).unwrap().experience_counters, starting + 1);
             let copies = game
                 .battlefield

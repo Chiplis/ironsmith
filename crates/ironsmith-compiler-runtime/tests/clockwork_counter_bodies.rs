@@ -82,7 +82,7 @@ fn end_combat(g: &mut GameState) -> usize {
     generate_and_queue_step_triggers(g, &mut queue);
     let count = queue.entries.len();
     put_triggers_on_stack_with_dm(g, &mut queue, &mut SelectFirstDecisionMaker).unwrap();
-    while !g.stack_is_empty() { resolve_stack_entry_with(g, &mut SelectFirstDecisionMaker).unwrap(); }
+    while !g.stack_is_empty() { resolve_stack_entry_with(g, &mut SelectFirstDecisionMaker).unwrap().expect_complete(); }
     count
 }
 fn history(g: &GameState, source: ObjectId, controller: PlayerId) -> bool {
@@ -243,7 +243,7 @@ fn x_tap_activation_is_upkeep_only_and_resolution_respects_player_choice_and_new
             assert!(g.is_tapped(source));
             let native = g.clone();
             for mut branch in [g, native] {
-                resolve_stack_entry_with(&mut branch, &mut dm).unwrap();
+                resolve_stack_entry_with(&mut branch, &mut dm).unwrap().expect_complete();
                 assert_eq!(branch.counter_count(source, COUNTER), 2);
                 assert_eq!(dm.maximum, Some(3.min(maximum - 1)));
             }
@@ -370,7 +370,7 @@ fn optional_zero_and_resolution_time_headroom_are_preserved_across_native_stack_
                 g.object_mut(source).unwrap().counters.insert(COUNTER, counters_at_resolution);
                 let native = g.clone();
                 for mut branch in [g, native] {
-                    resolve_stack_entry_with(&mut branch, &mut dm).unwrap();
+                    resolve_stack_entry_with(&mut branch, &mut dm).unwrap().expect_complete();
                     assert_eq!(branch.counter_count(source, COUNTER), expected);
                 }
             }

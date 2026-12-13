@@ -83,10 +83,14 @@ impl TriggerMatcher for BeginningOfEndStepTrigger {
         let Some(player) = event.player() else {
             return false;
         };
-        if self.surface == EndStepSurface::Monarch && ctx.game.monarch != Some(player) {
+        if self.surface == EndStepSurface::Monarch && ctx.game.monarch() != Some(player) {
             return false;
         }
         player_filter_matches(&self.player, player, ctx)
+    }
+
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::At)
     }
 
     fn display(&self) -> String {
@@ -195,7 +199,7 @@ mod tests {
                 let restored = crate::triggers::Trigger::from_model(model).unwrap();
                 for monarch in [None, Some(alice), Some(bob)] {
                     let mut game = setup_game();
-                    game.monarch = monarch;
+                    game.set_monarch(monarch).unwrap();
                     let context = TriggerContext::for_source(ObjectId::from_raw(1), alice, &game);
                     for active in [alice, bob] {
                         let event = TriggerEvent::new_with_provenance(BeginningOfEndStepEvent::new(active),
@@ -297,7 +301,7 @@ mod tests {
         let mut game = setup_game();
         let alice = PlayerId::from_index(0);
         let bob = PlayerId::from_index(1);
-        game.monarch = Some(bob);
+        game.set_monarch(Some(bob)).unwrap();
         let trigger = BeginningOfEndStepTrigger::monarch_end_step();
         let source_id = ObjectId::from_raw(1);
 

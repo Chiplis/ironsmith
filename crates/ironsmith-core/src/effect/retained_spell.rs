@@ -12,7 +12,7 @@ use crate::tag::TagKeyWalk;
 use crate::target_model::ChooseSpec;
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct RetainSpellChoicesEffect {
     pub target: ChooseSpec,
     /// The spell's controller is tagged under this player tag ("that
@@ -30,7 +30,7 @@ impl RetainSpellChoicesEffect {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct PutRetainedSpellCopyOntoStackEffect {
     pub target: ChooseSpec,
 }

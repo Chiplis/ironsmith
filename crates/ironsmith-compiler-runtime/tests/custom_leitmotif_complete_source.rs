@@ -132,7 +132,7 @@ fn announce(game: &mut GameState, spell: ObjectId, dm: &mut Choices) {
     panic!("cast announcement stalled");
 }
 fn resolve(game: &mut GameState, dm: &mut Choices) {
-    ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(game, dm).unwrap().expect_complete();
     flush(game, dm);
 }
 fn prepare(game: &mut GameState, dm: &mut Choices) -> (StableId, StableId, StableId) {

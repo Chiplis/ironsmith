@@ -41,11 +41,11 @@ fn full_source_next_spell_entry_program_reads_only_its_own_actual_sacrifices() {
   let donor_stables=[donor1,donor2].map(|id|game.object(id).unwrap().stable_id);
   let spell=game.create_object_from_definition(&source,A,Zone::Hand);
   let mut dm=Choices{accept,selected:vec![donor1,donor2][..amount].to_vec(),object_prompts:0};
-  cast(&mut game,spell,&mut dm);resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+  cast(&mut game,spell,&mut dm);resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
   let squirrel_count=game.battlefield.len();assert_eq!(squirrel_count,3,"full original source creates its Squirrel before granting the next spell");
   let receiver=game.create_object_from_definition(&receivers[route],A,Zone::Hand);let stable=game.object(receiver).unwrap().stable_id;
   game.turn.active_player=B;game.turn.priority_player=Some(A);
-  cast(&mut game,receiver,&mut dm);resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+  cast(&mut game,receiver,&mut dm);resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
   let entered=game.find_object_by_stable_id(stable).unwrap();assert_eq!(game.object(entered).unwrap().zone,Zone::Battlefield);
   assert_eq!(game.counter_count(entered,ironsmith::CounterType::PlusOnePlusOne),amount as u32,"entry counters are actual local sacrifices, not the earlier Squirrel creation or spell result");
   for (index,stable) in donor_stables.into_iter().enumerate() {

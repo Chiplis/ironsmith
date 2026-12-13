@@ -265,7 +265,7 @@ fn catalog_graveyard_permissions_allow_only_the_named_alternative() {
             );
         }
         assert_eq!(game.stack.len(), 1);
-        engine::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        engine::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         let permanent = *game
             .battlefield
             .iter()
@@ -287,7 +287,7 @@ fn catalog_graveyard_permissions_allow_only_the_named_alternative() {
             }
             engine::game_loop::put_triggers_on_stack(&mut game, &mut triggers).unwrap();
             while !game.stack_is_empty() {
-                engine::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+                engine::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             }
             assert!(!game.battlefield.contains(&permanent));
             assert!(
@@ -343,7 +343,7 @@ fn catalog_enduring_cards_return_as_enchantments() {
                 .with_source_snapshot(snapshot)
                 .with_triggering_event(event),
         );
-        engine::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        engine::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         let returned = game.find_object_by_stable_id(stable).unwrap();
         assert_eq!(
             game.object(returned).unwrap().zone,
@@ -388,7 +388,7 @@ fn catalog_bankbuster_pilot_crews_for_three_but_does_not_saddle_for_three() {
         alice,
         ability.effects.clone(),
     ));
-    engine::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    engine::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     assert_eq!(
         game.battlefield
             .iter()
@@ -453,12 +453,12 @@ fn catalog_proft_counts_only_cards_drawn_beyond_the_first() {
             alice,
             vec![engine::effect::Effect::draw(draws)],
         ));
-        engine::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        engine::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         game.push_to_stack(
             engine::game_state::StackEntry::ability(source, alice, ability.effects.clone())
                 .with_targets(vec![engine::game_state::Target::Object(target)]),
         );
-        engine::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        engine::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(
             game.object(target)
                 .unwrap()
@@ -504,7 +504,7 @@ fn catalog_past_in_flames_grants_only_the_current_graveyard_cards() {
         alice,
         definition.spell_effect.clone().unwrap(),
     ));
-    engine::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    engine::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     let late = game.create_object_from_definition(&instant, alice, Zone::Graveyard);
     for id in eligible {
         let grants = game
@@ -563,7 +563,7 @@ fn catalog_inside_information_requires_life_for_spells_and_preserves_land_permis
         .with_x(2)
         .with_targets(vec![engine::game_state::Target::Player(bob)]),
     );
-    engine::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    engine::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     assert_eq!(game.exile.len(), 2);
     for &id in &game.exile {
         let land = game.object(id).unwrap().is_land();
@@ -671,7 +671,7 @@ fn catalog_deadly_cover_up_requires_optional_evidence_for_the_search() {
             entry.optional_costs_paid.mark_label_paid("Evidence");
         }
         game.push_to_stack(entry);
-        engine::game_loop::resolve_stack_entry_with(&mut game, &mut ChooseMaximum).unwrap();
+        engine::game_loop::resolve_stack_entry_with(&mut game, &mut ChooseMaximum).unwrap().expect_complete();
         assert!(game.battlefield.is_empty());
         assert_eq!(game.exile.len(), if paid { 3 } else { 0 }, "paid={paid}");
         assert_eq!(
@@ -721,7 +721,7 @@ fn catalog_thought_stalker_uses_the_target_players_life_history_and_correct_choo
                 engine::target::PlayerFilter::Specific(if lost_life { bob } else { alice }),
             )],
         ));
-        engine::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        engine::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         let snapshot =
             engine::snapshot::ObjectSnapshot::from_object(game.object(source).unwrap(), &game);
         let event = engine::triggers::TriggerEvent::new_with_provenance(
@@ -740,7 +740,7 @@ fn catalog_thought_stalker_uses_the_target_players_life_history_and_correct_choo
                 .with_targets(vec![engine::game_state::Target::Player(bob)])
                 .with_triggering_event(event),
         );
-        engine::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        engine::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.players[1].hand.len(), 2);
         assert_eq!(
             game.object(game.players[1].hand[0]).unwrap().name,
@@ -870,7 +870,7 @@ fn catalog_invoke_despair_repeats_each_sacrifice_with_independent_failure_result
             )
             .with_targets(vec![engine::game_state::Target::Player(bob)]),
         );
-        engine::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        engine::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         let failures = 3 - mask.count_ones();
         assert_eq!(
             game.players[1].life,
@@ -912,7 +912,7 @@ fn catalog_accumulate_wisdom_takes_all_three_only_with_three_lessons() {
             alice,
             definition.spell_effect.clone().unwrap(),
         ));
-        engine::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        engine::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         let drawn = if lessons >= 3 { 3 } else { 1 };
         assert_eq!(game.players[0].hand.len(), drawn, "{lessons} lessons");
         assert_eq!(game.players[0].library.len(), 5 - drawn);
@@ -1052,7 +1052,7 @@ fn catalog_urgent_necropsy_locks_evidence_to_announced_targets() {
             assert_eq!(dm.minimum, Some(5));
         }
         assert_eq!(game.exile.len(), usize::from(target_count > 0));
-        engine::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        engine::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.battlefield.len(), 2 - target_count);
     }
 }
@@ -1086,7 +1086,7 @@ fn catalog_braided_net_lock_ends_permanently_when_the_target_untaps() {
         &mut game,
         &mut engine::decision::AutoPassDecisionMaker,
     )
-    .unwrap();
+    .unwrap().expect_complete();
     assert!(game.is_tapped(target));
     assert!(
         !game
@@ -1235,7 +1235,7 @@ fn catalog_wish_allows_one_normal_play_and_independent_resolutions_stack() {
                 alice,
                 definition.spell_effect.clone().unwrap(),
             ));
-            engine::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            engine::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         }
         let identifies = |action: &LegalAction, id| match action {
             LegalAction::CastSpell { spell_id, .. } => *spell_id == id,
@@ -1272,7 +1272,7 @@ fn catalog_wish_allows_one_normal_play_and_independent_resolutions_stack() {
         )
         .unwrap();
         while !game.stack_is_empty() {
-            engine::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            engine::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         }
         assert_eq!(
             engine::decision::compute_legal_actions(&game, alice).expect("fixture has complete replacement state")
@@ -1373,7 +1373,7 @@ fn catalog_bookworm_discards_only_after_accepting_draw_without_either_exception(
                 ability.effects.clone(),
             ));
             engine::game_loop::resolve_stack_entry_with(&mut game, &mut DrawChoice(accept))
-                .unwrap();
+                .unwrap().expect_complete();
             let exception = matches!(history, "face-down entry" | "turned up");
             assert_eq!(
                 game.player(alice).unwrap().hand.len(),
@@ -1443,7 +1443,7 @@ fn catalog_infinity_abilities_exist_only_while_harnessed_and_reset_on_zone_chang
             harness.effects.clone(),
         ));
         let mut dm = engine::decision::AutoPassDecisionMaker;
-        engine::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        engine::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert!(game.is_harnessed(source));
         assert!(!game.is_harnessed(other));
         assert!(!game.harness(source));
@@ -1477,7 +1477,7 @@ fn catalog_infinity_abilities_exist_only_while_harnessed_and_reset_on_zone_chang
         );
         let exiled = game.move_object_by_effect(source, Zone::Exile).unwrap();
         assert!(!game.is_harnessed(source));
-        engine::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        engine::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         let returned = game.find_object_by_stable_id(target_stable).unwrap();
         assert_eq!(
             game.object(returned).unwrap().zone,
@@ -1551,7 +1551,7 @@ fn catalog_replacement_reflexive_trigger_waits_for_the_stack() {
         assert_eq!(game.stack.len(), usize::from(opponent));
         if opponent {
             game.move_object_by_effect(source, Zone::Graveyard);
-            engine::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            engine::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             assert_eq!(game.battlefield.len(), 1);
             let wolf = game.object(game.battlefield[0]).unwrap();
             assert!(matches!(wolf.kind, engine::object::ObjectKind::Token));
@@ -1636,7 +1636,7 @@ fn catalog_escape_counts_distinct_card_types_across_the_selected_set() {
             }
             assert_eq!(game.exile.len(), 3);
             assert_eq!(game.stack.len(), 1);
-            engine::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            engine::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
             assert!(
                 game.battlefield
                     .iter()
@@ -1672,7 +1672,7 @@ fn catalog_forage_permission_pays_its_cost_and_adds_finality_only_when_used() {
             activation.effects.clone(),
         ));
         let mut dm = ObjectChoices::default();
-        engine::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        engine::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         let creature = engine::cards::builders::CardDefinitionBuilder::new(
             engine::ids::CardId::new(),
             "Creature",
@@ -1754,7 +1754,7 @@ fn catalog_forage_permission_pays_its_cost_and_adds_finality_only_when_used() {
         assert_eq!(game.stack.len(), 1, "{progress:?}");
         assert_eq!(game.exile.len(), if food { 1 } else { 4 });
         assert_eq!(game.battlefield.len(), 0, "Food must have been sacrificed");
-        engine::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        engine::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         let returned = game.find_object_by_stable_id(stable).unwrap();
         assert_eq!(game.object(returned).unwrap().zone, Zone::Battlefield);
         assert_eq!(
@@ -1811,7 +1811,7 @@ fn catalog_coin_batch_skips_one_turn_per_head() {
                 .with_targets(vec![engine::game_state::Target::Player(bob)]),
         );
         let mut dm = engine::decision::AutoPassDecisionMaker;
-        engine::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        engine::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         let count = game.turn_store.skip_next_turn.pending(bob);
         assert_eq!(count, expected, "seed={seed}");
         assert_eq!(game.turn_store.skip_next_turn.pending(alice), 0);
@@ -1906,7 +1906,7 @@ fn catalog_paradigm_recurs_once_per_name_and_survives_the_card_leaving_exile() {
                 entry = entry.with_targets(vec![engine::game_state::Target::Player(bob)]);
             }
             game.push_to_stack(entry);
-            engine::game_loop::resolve_stack_entry_with(&mut game, &mut CopyChoice(false)).unwrap();
+            engine::game_loop::resolve_stack_entry_with(&mut game, &mut CopyChoice(false)).unwrap().expect_complete();
             let exiled = game.find_object_by_stable_id(stable).unwrap();
             assert_eq!(game.object(exiled).unwrap().zone, Zone::Exile, "{name}");
             assert_eq!(
@@ -1935,7 +1935,7 @@ fn catalog_paradigm_recurs_once_per_name_and_survives_the_card_leaving_exile() {
                 trigger.ability.effects.clone(),
             ));
             engine::game_loop::resolve_stack_entry_with(&mut game, &mut CopyChoice(accept))
-                .unwrap();
+                .unwrap().expect_complete();
             assert_eq!(
                 game.stack.len(),
                 usize::from(accept),
@@ -1945,7 +1945,7 @@ fn catalog_paradigm_recurs_once_per_name_and_survives_the_card_leaving_exile() {
                 let copy = &game.stack[0];
                 assert_eq!(game.object(copy.object_id).unwrap().name, name);
                 engine::game_loop::resolve_stack_entry_with(&mut game, &mut CopyChoice(false))
-                    .unwrap();
+                    .unwrap().expect_complete();
             }
             assert_eq!(game.effect_store.delayed_triggers.len(), 1);
             game.turn.turn_number += 2;
@@ -2055,7 +2055,7 @@ fn catalog_town_greeter_rewards_only_a_town_returned_from_its_milled_cards() {
             alice,
             trigger.effects.clone(),
         ));
-        engine::game_loop::resolve_stack_entry_with(&mut game, &mut AcceptChoices).unwrap();
+        engine::game_loop::resolve_stack_entry_with(&mut game, &mut AcceptChoices).unwrap().expect_complete();
         assert_eq!(game.player(alice).unwrap().hand.len(), 1);
         assert_eq!(game.player(alice).unwrap().graveyard.len(), 3);
         assert_eq!(game.player(alice).unwrap().life, if town { 22 } else { 20 });
@@ -2080,7 +2080,7 @@ fn catalog_teachings_uses_the_original_hand_size_for_both_thresholds() {
             game.create_object_from_definition(&definition, alice, Zone::Library);
         }
         game.push_to_stack(engine::game_state::StackEntry::new(spell, alice));
-        engine::game_loop::resolve_stack_entry_with(&mut game, &mut AcceptChoices).unwrap();
+        engine::game_loop::resolve_stack_entry_with(&mut game, &mut AcceptChoices).unwrap().expect_complete();
         assert_eq!(
             game.player(alice).unwrap().hand.len(),
             2 + drawn,
@@ -2132,7 +2132,7 @@ fn catalog_unravel_reads_the_countered_spells_mana_payment() {
             engine::game_state::StackEntry::new(spell, alice)
                 .with_targets(vec![engine::game_state::Target::Object(target)]),
         );
-        engine::game_loop::resolve_stack_entry_with(&mut game, &mut AcceptChoices).unwrap();
+        engine::game_loop::resolve_stack_entry_with(&mut game, &mut AcceptChoices).unwrap().expect_complete();
         assert_eq!(game.stack.len(), 0);
         assert_eq!(game.player(bob).unwrap().graveyard.len(), 1);
         assert_eq!(
@@ -2174,7 +2174,7 @@ fn catalog_redcap_melee_sacrifices_a_land_only_after_nonred_damage() {
             engine::game_state::StackEntry::new(spell, alice)
                 .with_targets(vec![engine::game_state::Target::Object(target)]),
         );
-        engine::game_loop::resolve_stack_entry_with(&mut game, &mut AcceptChoices).unwrap();
+        engine::game_loop::resolve_stack_entry_with(&mut game, &mut AcceptChoices).unwrap().expect_complete();
         assert_eq!(game.damage_on(target), 4);
         let land = game.find_object_by_stable_id(stable).unwrap();
         assert_eq!(
@@ -2219,7 +2219,7 @@ fn catalog_hoverships_exiled_owner_manifests_dread_after_the_vehicle_leaves() {
         engine::game_state::StackEntry::ability(source, alice, triggers[0].effects.clone())
             .with_targets(vec![engine::game_state::Target::Object(target)]),
     );
-    engine::game_loop::resolve_stack_entry_with(&mut game, &mut AcceptChoices).unwrap();
+    engine::game_loop::resolve_stack_entry_with(&mut game, &mut AcceptChoices).unwrap().expect_complete();
     assert_eq!(
         game.object(game.find_object_by_stable_id(target_stable).unwrap())
             .unwrap()
@@ -2246,7 +2246,7 @@ fn catalog_hoverships_exiled_owner_manifests_dread_after_the_vehicle_leaves() {
             .with_source_snapshot(snapshot)
             .with_triggering_event(event),
     );
-    engine::game_loop::resolve_stack_entry_with(&mut game, &mut AcceptChoices).unwrap();
+    engine::game_loop::resolve_stack_entry_with(&mut game, &mut AcceptChoices).unwrap().expect_complete();
     assert_eq!(game.player(alice).unwrap().library.len(), 3);
     assert_eq!(game.player(bob).unwrap().library.len(), 1);
     assert_eq!(game.player(bob).unwrap().graveyard.len(), 1);
@@ -2287,7 +2287,7 @@ fn catalog_case_solves_only_with_an_empty_hand_and_enables_the_upkeep_trigger() 
     }
     engine::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut AcceptChoices)
         .unwrap();
-    engine::game_loop::resolve_stack_entry_with(&mut game, &mut AcceptChoices).unwrap();
+    engine::game_loop::resolve_stack_entry_with(&mut game, &mut AcceptChoices).unwrap().expect_complete();
     assert!(game.is_case_solved(source));
     let upkeep = engine::triggers::check_triggers(&game, &upkeep);
     assert_eq!(upkeep.len(), 1);
@@ -2297,7 +2297,7 @@ fn catalog_case_solves_only_with_an_empty_hand_and_enables_the_upkeep_trigger() 
         alice,
         upkeep[0].ability.effects.clone(),
     ));
-    engine::game_loop::resolve_stack_entry_with(&mut game, &mut AcceptChoices).unwrap();
+    engine::game_loop::resolve_stack_entry_with(&mut game, &mut AcceptChoices).unwrap().expect_complete();
     assert_eq!(game.player(alice).unwrap().hand.len(), 2);
     assert_eq!(game.player(alice).unwrap().graveyard.len(), 2);
 }
@@ -2346,7 +2346,7 @@ fn catalog_malcolm_casts_the_discarded_card_only_after_the_fourth_counter() {
             engine::game_state::StackEntry::ability(source, alice, trigger.effects.clone())
                 .with_triggering_event(event),
         );
-        engine::game_loop::resolve_stack_entry_with(&mut game, &mut AcceptChoices).unwrap();
+        engine::game_loop::resolve_stack_entry_with(&mut game, &mut AcceptChoices).unwrap().expect_complete();
         assert_eq!(
             game.object(source)
                 .unwrap()
@@ -2360,7 +2360,7 @@ fn catalog_malcolm_casts_the_discarded_card_only_after_the_fourth_counter() {
                 game.object(game.stack[0].object_id).unwrap().name,
                 "Free spell"
             );
-            engine::game_loop::resolve_stack_entry_with(&mut game, &mut AcceptChoices).unwrap();
+            engine::game_loop::resolve_stack_entry_with(&mut game, &mut AcceptChoices).unwrap().expect_complete();
             assert_eq!(game.player(alice).unwrap().life, 25);
         }
     }
@@ -2387,7 +2387,7 @@ fn catalog_robbery_permission_tracks_only_that_exile_incarnation() {
         .with_targets(vec![engine::game_state::Target::Player(bob)]);
     entry.x_value = Some(1);
     game.push_to_stack(entry);
-    engine::game_loop::resolve_stack_entry_with(&mut game, &mut AcceptChoices).unwrap();
+    engine::game_loop::resolve_stack_entry_with(&mut game, &mut AcceptChoices).unwrap().expect_complete();
     let exiled = game.find_object_by_stable_id(stable).unwrap();
     assert!(game.is_face_down(exiled));
     assert!(game.can_player_look_at_face_down_exiled_card(exiled, alice));
@@ -2435,7 +2435,7 @@ fn catalog_quipu_draws_for_artifacts_then_returns_third_from_top() {
         alice,
         ability.effects.clone(),
     ));
-    engine::game_loop::resolve_stack_entry_with(&mut game, &mut AcceptChoices).unwrap();
+    engine::game_loop::resolve_stack_entry_with(&mut game, &mut AcceptChoices).unwrap().expect_complete();
     assert_eq!(game.player(alice).unwrap().hand.len(), 3);
     assert_eq!(game.battlefield.len(), 2);
     let library = &game.player(alice).unwrap().library;
@@ -2512,7 +2512,7 @@ fn catalog_oven_uses_the_sacrificed_creatures_last_known_toughness() {
             1,
             "{progress:?}"
         );
-        engine::game_loop::resolve_stack_entry_with(&mut game, &mut AcceptChoices).unwrap();
+        engine::game_loop::resolve_stack_entry_with(&mut game, &mut AcceptChoices).unwrap().expect_complete();
         assert_eq!(
             game.battlefield
                 .iter()
@@ -2564,11 +2564,11 @@ fn catalog_capstone_stops_at_total_value_and_offers_each_exiled_spell() {
     }
     let source = game.create_object_from_definition(&definition, alice, Zone::Stack);
     game.push_to_stack(engine::game_state::StackEntry::new(source, alice));
-    engine::game_loop::resolve_stack_entry_with(&mut game, &mut CastAll).unwrap();
+    engine::game_loop::resolve_stack_entry_with(&mut game, &mut CastAll).unwrap().expect_complete();
     assert_eq!(game.player(alice).unwrap().library.len(), 1);
     assert_eq!(game.stack.len(), 3);
     while !game.stack.is_empty() {
-        engine::game_loop::resolve_stack_entry_with(&mut game, &mut CastAll).unwrap();
+        engine::game_loop::resolve_stack_entry_with(&mut game, &mut CastAll).unwrap().expect_complete();
     }
     assert_eq!(game.player(alice).unwrap().life, 23);
 }

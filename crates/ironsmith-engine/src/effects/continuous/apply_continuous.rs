@@ -1,5 +1,6 @@
 //! Apply continuous effect implementation.
 
+use crate::effects::TargetingCapability as _;
 use crate::continuous::{ContinuousEffect, EffectSourceType, EffectTarget, Modification};
 use crate::decision::SelectFirstDecisionMaker;
 use crate::effect::{ChoiceCount, EffectOutcome, Until, Value};
@@ -692,10 +693,23 @@ fn resolve_runtime_modification(
                     // one source ability whose program carries this exact
                     // copy instruction.
                     let abilities = source_abilities.as_ref()?;
-                    let needle = format!("{modification:?}");
-                    let mut owners = abilities
-                        .iter()
-                        .filter(|ability| format!("{ability:?}").contains(&needle));
+                    fn owns(effect: &crate::Effect, modification: &RuntimeModification) -> bool {
+                        if effect.downcast_ref::<ApplyContinuousEffect>()
+                            .is_some_and(|apply| apply.runtime_modifications.contains(modification))
+                        {
+                            return true;
+                        }
+                        let mut found = false;
+                        effect.visit_child_effects(&mut |child| found = found || owns(child, modification));
+                        found
+                    }
+                    let mut owners = abilities.iter().filter(|ability| {
+                        let mut found = false;
+                        crate::ability::visit_owned_effects(ability, &mut |effect| {
+                            found = found || owns(effect, modification);
+                        });
+                        found
+                    });
                     let owner = owners.next()?;
                     owners.next().is_none().then_some(owner)
                 });
@@ -1231,14 +1245,10 @@ fn skip_objects_already_having_grants(
     // Runtime effect equality is executor identity; an equal ability granted
     // by an independently compiled source (another copy of the card, or a
     // restored checkpoint) is the same ability by its structure (CR 113.2).
-    let granted_surfaces = granted
-        .iter()
-        .map(|ability| format!("{ability:?}"))
-        .collect::<Vec<_>>();
     locked_targets.retain(|id| match game.current_abilities(*id) {
-        Some(current) => granted.iter().zip(&granted_surfaces).any(|(ability, surface)| {
+        Some(current) => granted.iter().any(|ability| {
             !current.iter().any(|existing| {
-                existing == ability || format!("{existing:?}") == *surface
+                crate::ability_program_identity::abilities_match(existing, ability)
             })
         }),
         None => true,
@@ -2130,15 +2140,11 @@ impl crate::effects::SimultaneousEffectProposal for ContinuousActionProposal {
     }
 }
 
-impl EffectExecutor for ApplyContinuousEffect {
-    fn forecast_children(&self) -> crate::effects::ForecastChildren {
-        crate::effects::ForecastChildren::Deferred
-    }
+crate::effect_defaults!(ApplyContinuousEffect => ApplyContinuousEffect;
+    ManaProductionCapability
+);
 
-    fn supports_additional_target_role(&self, spec: &ChooseSpec) -> bool {
-        self.target_spec.as_ref().is_some_and(|role| role == spec)
-    }
-
+impl crate::effects::EffectStructure for ApplyContinuousEffect {
     fn visit_resolution_child_effects(&self, _visitor: &mut dyn FnMut(&crate::effect::Effect)) {}
 
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&crate::effect::Effect)) {
@@ -2157,44 +2163,11 @@ impl EffectExecutor for ApplyContinuousEffect {
             }
         }
     }
+}
 
-    fn supports_simultaneous_player_action(&self) -> bool {
-        true
-    }
-
-    fn prepare_simultaneous_player_action(
-        &self,
-        _game: &GameState,
-        ctx: &mut ExecutionContext,
-    ) -> Result<Box<dyn crate::effects::SimultaneousEffectProposal>, ExecutionError> {
-        Ok(Box::new(ContinuousActionProposal {
-            definition: crate::effect::Effect::new(self.clone()),
-            player: ctx.iteration.iterated_player,
-            prepared: None,
-        }))
-    }
-
-    fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
-        (is_controller_change_cost(self) || is_static_characteristic_change_cost(self)).then_some(self)
-    }
-
-    fn result_action(&self) -> Option<crate::effect::PriorEffectAction> {
-        // "This spell costs {1} less for each land affected this way": a
-        // permanent characteristic conversion remembers the objects it changed.
-        is_static_characteristic_change_cost(self).then_some(crate::effect::PriorEffectAction::Affected)
-    }
-
-    fn cost_choice_bindings(&self) -> crate::effects::CostChoiceBindings {
-        // "Have two lands you control ... become ...": the characteristic
-        // payment consumes the objects its preceding chooser tagged.
-        if is_static_characteristic_change_cost(self)
-            && let Some(spec) = &self.target_spec
-        {
-            return crate::effects::CostChoiceBindings::from_spec(spec);
-        }
-        self.get_target_spec()
-            .map(crate::effects::CostChoiceBindings::from_spec)
-            .unwrap_or_default()
+impl crate::effects::TargetingCapability for ApplyContinuousEffect {
+    fn supports_additional_target_role(&self, spec: &ChooseSpec) -> bool {
+        self.target_spec.as_ref().is_some_and(|role| role == spec)
     }
 
     fn decision_related_object_specs(&self) -> Vec<ChooseSpec> {
@@ -2210,6 +2183,69 @@ impl EffectExecutor for ApplyContinuousEffect {
         }
     }
 
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        self.target_spec.as_ref().filter(|spec| spec.is_target())
+    }
+
+    fn get_target_count(&self) -> Option<ChoiceCount> {
+        self.get_target_spec().map(ChooseSpec::count)
+    }
+
+    fn target_description(&self) -> &'static str {
+        "target"
+    }
+}
+
+impl crate::effects::CostCapability for ApplyContinuousEffect {
+    fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
+        (is_controller_change_cost(self) || is_static_characteristic_change_cost(self)).then_some(self)
+    }
+
+    fn cost_choice_bindings(&self) -> crate::effects::CostChoiceBindings {
+        // "Have two lands you control ... become ...": the characteristic
+        // payment consumes the objects its preceding chooser tagged.
+        if is_static_characteristic_change_cost(self)
+            && let Some(spec) = &self.target_spec
+        {
+            return crate::effects::CostChoiceBindings::from_spec(spec);
+        }
+        self.get_target_spec()
+            .map(crate::effects::CostChoiceBindings::from_spec)
+            .unwrap_or_default()
+    }
+}
+
+impl crate::effects::PreparedActionCapability for ApplyContinuousEffect {
+    fn supports_simultaneous_player_action(&self) -> bool {
+        true
+    }
+
+    fn prepare_simultaneous_player_action(
+        &self,
+        _game: &GameState,
+        ctx: &mut ExecutionContext,
+    ) -> Result<Box<dyn crate::effects::SimultaneousEffectProposal>, ExecutionError> {
+        Ok(Box::new(ContinuousActionProposal {
+            definition: crate::effect::Effect::new(self.clone()),
+            player: ctx.iteration.iterated_player,
+            prepared: None,
+        }))
+    }
+}
+
+impl crate::effects::EffectForecast for ApplyContinuousEffect {
+    fn forecast_children(&self) -> crate::effects::ForecastChildren {
+        crate::effects::ForecastChildren::Deferred
+    }
+
+    fn result_action(&self) -> Option<crate::effect::PriorEffectAction> {
+        // "This spell costs {1} less for each land affected this way": a
+        // permanent characteristic conversion remembers the objects it changed.
+        is_static_characteristic_change_cost(self).then_some(crate::effect::PriorEffectAction::Affected)
+    }
+}
+
+impl EffectExecutor for ApplyContinuousEffect {
     fn execute(
         &self,
         game: &mut GameState,
@@ -2240,18 +2276,6 @@ impl EffectExecutor for ApplyContinuousEffect {
                 })
             }
         }
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        self.target_spec.as_ref().filter(|spec| spec.is_target())
-    }
-
-    fn get_target_count(&self) -> Option<ChoiceCount> {
-        self.get_target_spec().map(ChooseSpec::count)
-    }
-
-    fn target_description(&self) -> &'static str {
-        "target"
     }
 }
 

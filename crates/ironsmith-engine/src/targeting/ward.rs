@@ -264,6 +264,10 @@ impl WardCounterEffect {
     }
 }
 
+crate::effect_defaults!(WardCounterEffect => WardCounterEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl crate::effects::EffectExecutor for WardCounterEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(

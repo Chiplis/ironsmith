@@ -30,6 +30,10 @@ impl TriggerMatcher for SpellResolvesTrigger {
     fn subscribed_kinds(&self) -> Option<Vec<EventKind>> {
         Some(vec![EventKind::SpellResolved])
     }
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         let subject = match self.controller {
             PlayerFilter::You => "a spell you control".into(),

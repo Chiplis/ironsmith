@@ -107,10 +107,10 @@ fn full_source_unite_action_exports_completed_taps_to_its_own_independent_watche
    ironsmith::game_loop::apply_attacker_declarations(&mut game,&mut combat,&mut queue,&[AttackerDeclaration{creature:id,target:AttackTarget::Player(B)}]).unwrap();assert_eq!(queue.entries.len(),1);
    ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut dm).unwrap();
    if block_at_resolution{game.add_counters(id,CounterType::PlusOnePlusOne,1).unwrap();}
-   ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+   ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
    let paid=accept&&!block_at_resolution;assert_eq!(game.is_tapped(first),paid);assert_eq!(game.is_tapped(second),paid);assert!(!game.is_tapped(bystander));assert!(!game.is_tapped(enemy));
    ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game,&mut queue,&mut dm).unwrap();assert_eq!(queue.entries.len(),usize::from(paid));
-   if paid{let objects=&queue.entries[0].tagged_objects["__named_action_objects"];assert_eq!(objects.iter().map(|o|o.object_id).collect::<std::collections::HashSet<_>>(),[first,second].into_iter().collect());ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut dm).unwrap();ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();}
+   if paid{let objects=&queue.entries[0].tagged_objects["__named_action_objects"];assert_eq!(objects.iter().map(|o|o.object_id).collect::<std::collections::HashSet<_>>(),[first,second].into_iter().collect());ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut dm).unwrap();ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();}
    for object in [first,second]{assert_eq!(game.counter_count(object,CounterType::PlusOnePlusOne),u32::from(paid));}
    assert_eq!(game.counter_count(id,CounterType::PlusOnePlusOne),u32::from(paid||block_at_resolution));assert_eq!(game.counter_count(bystander,CounterType::PlusOnePlusOne),0);
   }}}

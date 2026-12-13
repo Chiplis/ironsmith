@@ -10,6 +10,10 @@ use crate::zone::Zone;
 pub type RevealSourceInHandUntilOwnersNextTurnEffect =
     ironsmith_core::RevealSourceInHandUntilOwnersNextTurnEffect;
 
+crate::effect_defaults!(RevealSourceInHandUntilOwnersNextTurnEffect => RevealSourceInHandUntilOwnersNextTurnEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for RevealSourceInHandUntilOwnersNextTurnEffect {
     fn execute(
         &self,

@@ -92,7 +92,7 @@ pub(crate) fn describe_choose_then_return_from_graveyard(
         let mut owned = choose.filter.clone();
         owned.owner = None;
         owned.zone = None;
-        let selection = with_indefinite_article(strip_leading_article(&owned.description()));
+        let selection = with_indefinite_article(owned.describe().without_article());
         return Some(format!(
             "{} {verb} {selection} from {possessive} graveyard to {possessive} hand",
             capitalize_first(&chooser)
@@ -128,7 +128,6 @@ pub(crate) fn describe_choose_then_return_from_graveyard(
         let ordinary_selection = describe_choose_selection(&ordinary_choice);
         let noun = ordinary_selection
             .strip_prefix("a ")
-            .or_else(|| ordinary_selection.strip_prefix("an "))
             .unwrap_or(ordinary_selection.as_str());
         format!("the top {noun}")
     } else {

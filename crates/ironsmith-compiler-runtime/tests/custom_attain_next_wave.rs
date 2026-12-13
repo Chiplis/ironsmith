@@ -94,7 +94,7 @@ fn attain_rejects_enough_mana_of_two_colors_and_pays_three_actual_colors_at_sorc
         }
         assert!(!state.has_pending_action());
         assert_eq!(game.player(A).unwrap().mana_pool.total(), 1);
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         assert_eq!(game.object(source).unwrap().name, back.card.name);
     }
 }
@@ -200,7 +200,7 @@ fn actual_attain_back_hooks_require_their_own_attain_activation_not_an_unrelated
                     progress=apply_decision_context_with_dm(&mut game,&mut q,&mut state,&ctx,&mut dm).unwrap();
                 }
                 assert!(!state.has_pending_action());
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
             } else {
                 let effect=ironsmith::Effect::transform(ironsmith::ChooseSpec::SpecificObject(source));
                 let output=ironsmith::effects::execute_effect(&mut game,&effect,&mut ironsmith::effects::EffectContext::new_default(source,A)).unwrap();
@@ -210,7 +210,7 @@ fn actual_attain_back_hooks_require_their_own_attain_activation_not_an_unrelated
                 ironsmith::game_loop::drain_pending_trigger_events_with_dm(&mut game,&mut q,&mut dm).unwrap();
                 ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut q,&mut dm).unwrap();
                 if game.stack.is_empty(){break;}
-                ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+                ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
             }
             assert_eq!(game.object(source).unwrap().name,back.card.name);
             if row=="msem-868" {assert_eq!(game.battlefield.len(),if own{3}else{1});}

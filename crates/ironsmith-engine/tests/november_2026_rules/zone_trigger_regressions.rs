@@ -167,7 +167,7 @@ fn resolve(g: &mut GameState, name: &str, x: u32, slots: &[&[ObjectId]]) {
             });
     }
     g.push_to_stack(entry);
-    ironsmith::game_loop::resolve_stack_entry_with(g, &mut SelectFirstDecisionMaker).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(g, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
 }
 
 #[test]
@@ -302,7 +302,7 @@ fn optional_exchanges_bind_two_legal_endpoints_and_recheck_the_pair() {
         if name == "Spawnbroker" {
             let spell = place(&mut g, name, Zone::Stack);
             g.push_to_stack(StackEntry::new(spell, A));
-            resolve_stack_entry_with(&mut g, &mut SelectFirstDecisionMaker).unwrap();
+            resolve_stack_entry_with(&mut g, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         } else {
             let source = place(&mut g, name, Zone::Battlefield);
             let event = match name {
@@ -352,7 +352,7 @@ fn optional_exchanges_bind_two_legal_endpoints_and_recheck_the_pair() {
         if pump {
             g.add_counters(theirs, CounterType::PlusOnePlusOne, 1);
         }
-        resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_complete();
         assert_eq!(
             g.controller_of_id(mine),
             Some(if pump { A } else { opponent }),
@@ -428,10 +428,10 @@ fn thorin_offers_one_optional_damage_target_only_after_equipment_attaches() {
         let mut queue = ironsmith::TriggerQueue::new();
         let thorin = place(&mut g, "Thorin, Mountain-king", Zone::Stack);
         g.push_to_stack(StackEntry::new(thorin, A));
-        resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_complete();
         put_triggers_on_stack_with_dm(&mut g, &mut queue, &mut dm).unwrap();
         assert_eq!(dm.prompts, 1);
-        resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_complete();
         assert_eq!(dm.prompts, 1, "damage targets wait until the next trigger");
         for (index, id) in equipment.into_iter().enumerate() {
             assert_eq!(
@@ -443,7 +443,7 @@ fn thorin_offers_one_optional_damage_target_only_after_equipment_attaches() {
         assert_eq!(dm.prompts, if count == 0 { 1 } else { 2 });
         if count > 0 {
             assert_eq!(g.damage_on(victim), 0);
-            resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+            resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_complete();
         }
         assert!(g.stack.is_empty());
         assert_eq!(g.damage_on(victim), expected_damage);

@@ -24,6 +24,10 @@ impl TriggerMatcher for PlayerRollsPlanarDieTrigger {
         })
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         let verb = if self.0 == PlayerFilter::You { "roll" } else { "rolls" };
         format!("Whenever {} {verb} the planar die", self.0.description())
@@ -93,6 +97,10 @@ impl TriggerMatcher for PlayerRollsDieTrigger {
         // Every die one instruction rolls is one "one or more dice" event.
         self.one_or_more.then(||event.downcast::<DieRolledEvent>()).flatten()
             .map(|roll|crate::triggers::matcher_trait::SimultaneousTriggerKey::PlayerDieRollBatch(roll.player))
+    }
+
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
     }
 
     fn display(&self) -> String {

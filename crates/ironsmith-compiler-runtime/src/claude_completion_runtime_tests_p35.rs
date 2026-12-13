@@ -74,7 +74,7 @@ fn jaws_of_defeat_life_loss_is_power_toughness_difference_of_entering_creature()
         ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
         if owner == alice {
             assert_eq!(game.stack.len(), 1);
-            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
         } else { assert!(game.stack.is_empty(), "opposing creature does not trigger"); }
         let difference = if owner == alice { (power - toughness).abs() } else { 0 };
         assert_eq!(game.player(bob).unwrap().life, 20 - difference);

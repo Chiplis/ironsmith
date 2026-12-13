@@ -92,7 +92,7 @@ fn aeon_engine_activation_reverses_a_four_player_game_after_paying_its_costs() {
     );
     assert_eq!(game.turn_store.turn_order, vec![alice, bob, cara, dan]);
     crate::game_loop::resolve_stack_entry_with(&mut game, &mut decisions)
-        .expect("Aeon Engine's ability should resolve");
+        .expect("Aeon Engine's ability should resolve").expect_complete();
     assert_eq!(game.turn.active_player, bob);
     assert_eq!(game.turn_store.turn_order, vec![dan, cara, bob, alice]);
     game.next_turn();

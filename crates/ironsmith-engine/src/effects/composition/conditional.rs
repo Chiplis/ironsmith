@@ -1,5 +1,6 @@
 //! Conditional effect implementation.
 
+use crate::effects::PreparedActionCapability as _;
 use crate::effect::{Condition, EffectOutcome};
 #[cfg(test)]
 use crate::effects::execute_effect;
@@ -576,18 +577,83 @@ impl crate::effects::SimultaneousEffectProposal for ConditionalProposal {
     }
 }
 
-impl EffectExecutor for ConditionalEffect {
-    fn supports_replacement_draw_continuation(&self) -> bool {
-        !self.capture_condition_result && self.if_true.iter().chain(&self.if_false).all(crate::effects::replacement::replacement_effect_supported)
+crate::effect_defaults!(ConditionalEffect => ConditionalEffect;
+    CostCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for ConditionalEffect {
+    fn visit_child_effects(&self, visitor: &mut dyn FnMut(&crate::effect::Effect)) {
+        for effect in &self.if_true {
+            visitor(effect);
+        }
+        for effect in &self.if_false {
+            visitor(effect);
+        }
     }
-    fn prepare_replacement_draw_continuation_with_outputs(
-        &self, game: &mut GameState, ctx: &mut ExecutionContext,
-    ) -> Result<crate::effects::SimultaneousEffectCommit<crate::effects::CompletedEffectOutputs>, ExecutionError> {
-        let parent = crate::effects::ExecutionContextCheckpoint::capture(ctx);
-        let cursor = self.select_prepared_action_program(game, ctx)?;
-        super::object_iteration::prepare_iteration_continuation(cursor, game, ctx, parent)
+}
+
+impl crate::effects::TargetingCapability for ConditionalEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        super::target_metadata::first_target_spec(&[&self.if_true, &self.if_false])
     }
 
+    fn decision_related_object_specs(&self) -> Vec<ChooseSpec> {
+        super::target_metadata::related_object_specs(&[&self.if_true, &self.if_false])
+    }
+
+    fn target_description(&self) -> &'static str {
+        super::target_metadata::first_target_description(&[&self.if_true, &self.if_false], "target")
+    }
+
+    fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
+        super::target_metadata::first_target_count(&[&self.if_true, &self.if_false])
+    }
+
+    fn get_modal_spec_with_context(
+        &self,
+        game: &GameState,
+        controller: PlayerId,
+        source: ObjectId,
+    ) -> Option<ModalSpec> {
+        // Mode discovery also visits nonmodal effects while announcing a
+        // spell or trigger. A resolution-only condition may need receipts
+        // that do not exist yet; inspecting a nonmodal branch must not read it.
+        fn contains_modal(effect: &crate::effect::Effect) -> bool {
+            if effect.0.get_modal_spec().is_some() {
+                return true;
+            }
+            let mut found = false;
+            effect.visit_child_effects(&mut |child| found |= contains_modal(child));
+            found
+        }
+        if !self.if_true.iter().chain(&self.if_false).any(contains_modal) {
+            return None;
+        }
+        // Evaluate the condition at cast time to determine which branch to use
+        let condition_result = evaluate_condition_simple(game, &self.condition, controller, source);
+
+        // Search the appropriate branch for modal specs
+        let effects_to_search = if condition_result {
+            &self.if_true
+        } else {
+            &self.if_false
+        };
+
+        // Recursively search through the effects in this branch
+        for effect in effects_to_search {
+            if let Some(spec) = effect
+                .0
+                .get_modal_spec_with_context(game, controller, source)
+            {
+                return Some(spec);
+            }
+        }
+
+        None
+    }
+}
+
+impl crate::effects::PreparedActionCapability for ConditionalEffect {
     fn supports_prepared_action_program(&self) -> bool {
         !self.capture_condition_result && self.if_true
             .iter()
@@ -678,14 +744,18 @@ impl EffectExecutor for ConditionalEffect {
             condition_result,
         }))
     }
+}
 
-    fn visit_child_effects(&self, visitor: &mut dyn FnMut(&crate::effect::Effect)) {
-        for effect in &self.if_true {
-            visitor(effect);
-        }
-        for effect in &self.if_false {
-            visitor(effect);
-        }
+impl EffectExecutor for ConditionalEffect {
+    fn supports_replacement_draw_continuation(&self) -> bool {
+        !self.capture_condition_result && self.if_true.iter().chain(&self.if_false).all(crate::effects::replacement::replacement_effect_supported)
+    }
+    fn prepare_replacement_draw_continuation_with_outputs(
+        &self, game: &mut GameState, ctx: &mut ExecutionContext,
+    ) -> Result<crate::effects::SimultaneousEffectCommit<crate::effects::CompletedEffectOutputs>, ExecutionError> {
+        let parent = crate::effects::ExecutionContextCheckpoint::capture(ctx);
+        let cursor = self.select_prepared_action_program(game, ctx)?;
+        super::object_iteration::prepare_iteration_continuation(cursor, game, ctx, parent)
     }
 
     #[crate::effects::project_effect_outcome]
@@ -710,65 +780,6 @@ impl EffectExecutor for ConditionalEffect {
             ));
         }
         Ok(outputs)
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        super::target_metadata::first_target_spec(&[&self.if_true, &self.if_false])
-    }
-
-    fn decision_related_object_specs(&self) -> Vec<ChooseSpec> {
-        super::target_metadata::related_object_specs(&[&self.if_true, &self.if_false])
-    }
-
-    fn target_description(&self) -> &'static str {
-        super::target_metadata::first_target_description(&[&self.if_true, &self.if_false], "target")
-    }
-
-    fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
-        super::target_metadata::first_target_count(&[&self.if_true, &self.if_false])
-    }
-
-    fn get_modal_spec_with_context(
-        &self,
-        game: &GameState,
-        controller: PlayerId,
-        source: ObjectId,
-    ) -> Option<ModalSpec> {
-        // Mode discovery also visits nonmodal effects while announcing a
-        // spell or trigger. A resolution-only condition may need receipts
-        // that do not exist yet; inspecting a nonmodal branch must not read it.
-        fn contains_modal(effect: &crate::effect::Effect) -> bool {
-            if effect.0.get_modal_spec().is_some() {
-                return true;
-            }
-            let mut found = false;
-            effect.visit_child_effects(&mut |child| found |= contains_modal(child));
-            found
-        }
-        if !self.if_true.iter().chain(&self.if_false).any(contains_modal) {
-            return None;
-        }
-        // Evaluate the condition at cast time to determine which branch to use
-        let condition_result = evaluate_condition_simple(game, &self.condition, controller, source);
-
-        // Search the appropriate branch for modal specs
-        let effects_to_search = if condition_result {
-            &self.if_true
-        } else {
-            &self.if_false
-        };
-
-        // Recursively search through the effects in this branch
-        for effect in effects_to_search {
-            if let Some(spec) = effect
-                .0
-                .get_modal_spec_with_context(game, controller, source)
-            {
-                return Some(spec);
-            }
-        }
-
-        None
     }
 }
 
@@ -814,6 +825,7 @@ mod hidden_tests;
 
 #[cfg(test)]
 mod tests {
+    use crate::effects::TargetingCapability as _;
     use super::*;
     use crate::card::{CardBuilder, PowerToughness};
     use crate::effect::{ChoiceCount, Condition};

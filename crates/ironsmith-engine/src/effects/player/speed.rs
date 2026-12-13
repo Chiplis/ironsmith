@@ -6,6 +6,10 @@ use crate::effects::{EffectExecutor, ExecutionContext, ExecutionError};
 use crate::game_state::GameState;
 pub use ironsmith_core::{IncreaseSpeedEffect, ReduceSpeedEffect};
 
+crate::effect_defaults!(IncreaseSpeedEffect => IncreaseSpeedEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for IncreaseSpeedEffect {
     fn execute(
         &self,
@@ -29,6 +33,10 @@ impl EffectExecutor for IncreaseSpeedEffect {
         })
     }
 }
+
+crate::effect_defaults!(ReduceSpeedEffect => ReduceSpeedEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
 
 impl EffectExecutor for ReduceSpeedEffect {
     fn execute(

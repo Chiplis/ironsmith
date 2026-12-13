@@ -96,7 +96,7 @@ fn settle(game: &mut GameState, mut queue: TriggerQueue) {
     for _ in 0..30 {
         put_triggers_on_stack_with_dm(game, &mut queue, &mut SelectFirstDecisionMaker).unwrap();
         if game.stack.is_empty() { return; }
-        resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
     }
     panic!("delayed attack stack did not settle");
 }

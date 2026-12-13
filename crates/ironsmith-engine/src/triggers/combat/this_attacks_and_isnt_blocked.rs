@@ -27,6 +27,10 @@ impl TriggerMatcher for ThisAttacksAndIsntBlockedTrigger {
         event_kind == EventKind::CreatureAttackedAndUnblocked
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         "Whenever this creature attacks and isn't blocked".to_string()
     }

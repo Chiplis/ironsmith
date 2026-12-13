@@ -27,6 +27,10 @@ impl ControlCombatChoicesThisTurnEffect {
     }
 }
 
+crate::effect_defaults!(ControlCombatChoicesThisTurnEffect => ControlCombatChoicesThisTurnEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for ControlCombatChoicesThisTurnEffect {
     fn execute(
         &self,

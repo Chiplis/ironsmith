@@ -3,8 +3,15 @@ use crate::effect::{Effect, EffectOutcome};
 use crate::effects::{CompletedEffectOutputs, EffectExecutor, ExecutionContext, ExecutionError, SequenceEffect};
 use crate::game_state::GameState;
 pub type FirstResolutionEachTurnEffect = ironsmith_core::FirstResolutionEachTurnEffect<Effect>;
-impl EffectExecutor for FirstResolutionEachTurnEffect {
+crate::effect_defaults!(FirstResolutionEachTurnEffect => FirstResolutionEachTurnEffect;
+    TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for FirstResolutionEachTurnEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) { for effect in &self.effects { visitor(effect); } }
+}
+
+impl EffectExecutor for FirstResolutionEachTurnEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(&self, game: &mut GameState, ctx: &mut ExecutionContext) -> Result<CompletedEffectOutputs, ExecutionError> {
         super::execute_transaction(game, ctx, || CompletedEffectOutputs::aggregate_only(EffectOutcome::count(0)), |game, ctx| {
@@ -28,6 +35,10 @@ mod tests {
     use crate::ids::PlayerId;
     #[derive(Debug,Clone,PartialEq)]
     struct PreventedChild;
+    crate::effect_defaults!(PreventedChild => Native;
+        EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+    );
+
     impl EffectExecutor for PreventedChild {
         fn execute(&self, game:&mut GameState, _: &mut ExecutionContext)->Result<EffectOutcome,ExecutionError>{
             game.increment_named_turn_counter("first-resolution-test-child");

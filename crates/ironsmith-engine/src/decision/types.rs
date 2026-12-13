@@ -48,6 +48,9 @@ pub enum LegalAction {
     /// Take a normal mulligan during pregame.
     TakeMulligan,
 
+    /// CR 805.3a–b: let another undecided teammate act first.
+    ChoosePregameTeammate { player: PlayerId },
+
     /// Finish the current player's pregame actions and move to the next player.
     ContinuePregame,
 
@@ -716,6 +719,8 @@ pub(crate) fn activated_ability_uses_simple_precheck(
 /// Result of advancing the game.
 #[derive(Debug, Clone)]
 pub enum GameProgress {
+    /// A nested operation needs replay. No step or priority window completed.
+    Suspended(crate::game_loop::PendingDecision),
     /// Game needs a player decision using the new context-based system.
     /// This variant uses typed contexts that go directly to decide_* methods.
     NeedsDecisionCtx(crate::decisions::context::DecisionContext),

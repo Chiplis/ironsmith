@@ -137,7 +137,7 @@ fn cast(x: u32, both: bool, first_share: u32) -> (u32, u32, Vec<(u32, usize)>) {
         0,
         "paid X + {{R}}{{R}}"
     );
-    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     (game.damage_on(a), game.damage_on(b), dm.prompts)
 }
 

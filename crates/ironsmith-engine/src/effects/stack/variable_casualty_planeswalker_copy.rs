@@ -1,5 +1,6 @@
 //! Variable casualty support for planeswalker spells such as "Casualty X".
 
+use crate::effects::EffectStructure as _;
 use crate::effect::EffectOutcome;
 use crate::effects::{EffectExecutor, ExecutionContext, ExecutionError};
 use crate::game_state::GameState;
@@ -12,7 +13,11 @@ use crate::types::CardType;
 pub type VariableCasualtyPlaneswalkerCopyEffect =
     ironsmith_core::VariableCasualtyPlaneswalkerCopyEffect;
 
-impl EffectExecutor for VariableCasualtyPlaneswalkerCopyEffect {
+crate::effect_defaults!(VariableCasualtyPlaneswalkerCopyEffect => VariableCasualtyPlaneswalkerCopyEffect;
+    TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for VariableCasualtyPlaneswalkerCopyEffect {
     fn canonical_program(&self) -> Option<crate::effect::Effect> {
         const POWER: crate::effect::EffectId = crate::effect::EffectId(0xFFFF_FD02);
         Some(crate::effect::Effect::new(
@@ -27,7 +32,9 @@ impl EffectExecutor for VariableCasualtyPlaneswalkerCopyEffect {
             },
         ))
     }
+}
 
+impl EffectExecutor for VariableCasualtyPlaneswalkerCopyEffect {
     fn execute(
         &self,
         game: &mut GameState,

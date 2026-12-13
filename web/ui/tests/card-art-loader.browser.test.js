@@ -9,12 +9,14 @@ test('hand, battlefield and token loaders follow image loads, source changes and
  try {
   const page=await browser.newPage({viewport:{width:900,height:500}});const errors=[];page.on('pageerror',e=>errors.push(e.message));
   let release;const gate=new Promise(resolve=>{release=resolve;});
+  // Exercise the hand's DOM art throughout, even on a warm renderer cache.
+  await page.route('**/card-glint/**/magic-presentation.js',route=>route.abort());
   await page.route('**/tests/art/first.svg',async route=>{await gate;await route.fulfill({contentType:'image/svg+xml',body:art});});
   await page.route('**/tests/art/second.svg',async route=>route.abort());
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/tests/card-art-loader.html`, {waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>document.querySelectorAll('[data-card-art-loader="loading"]').length===3);
   assert.equal(await page.locator('[data-probe="hand"] [data-variant="hand"]').count(),1);
-  assert.equal(await page.locator('[data-probe="mobile-token"] foreignObject [data-variant="battlefield"]').count(),1);
+  assert.equal(await page.locator('[data-probe="mobile-token"] .battlefield-token-card [data-variant="battlefield"]').count(),1);
   assert.equal(await page.locator('.card-art-loader').first().evaluate(e=>getComputedStyle(e).pointerEvents),'none');
   for (const [mode, colors] of [['hand',['W','U','B','R','G']],['battlefield',['W','U']],['mobile-token',['R']]]) {
     assert.deepEqual(await page.locator(`[data-probe="${mode}"] [data-mana-color]`).evaluateAll(nodes=>nodes.map(node=>node.dataset.manaColor)),colors);
@@ -35,8 +37,10 @@ test('hand, battlefield and token loaders follow image loads, source changes and
   await page.emulateMedia({reducedMotion:'no-preference'});
   release();
   await page.waitForFunction(()=>document.querySelectorAll('[data-card-art-loader]').length===0);
-  await page.waitForFunction(()=>document.querySelectorAll('[data-card-art-state="revealing"]').length===3);
-  assert.equal(await page.locator('.card-art-reveal-sheen').count(),3);
+  await page.waitForFunction(()=>document.querySelectorAll('[data-card-art-state="revealing"]').length===2);
+  assert.equal(await page.locator('[data-probe="hand"] [data-card-art-state="loaded"]').count(),1);
+  assert.equal(await page.locator('[data-probe="hand"] .card-art-reveal-sheen').count(),0);
+  assert.equal(await page.locator('.card-art-reveal-sheen').count(),2);
   await page.waitForFunction(()=>document.querySelectorAll('[data-card-art-state="loaded"]').length===3);
   assert.equal(await page.locator('.card-art-reveal-sheen').count(),0);
   await page.evaluate(()=>window.changeArt('/tests/art/second.svg'));
@@ -61,7 +65,7 @@ test('hand art survives a CDN response without CORS headers', async () => {
   await page.route('https://cards.scryfall.io/**', route => route.fulfill({contentType:'image/svg+xml',body:art}));
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/tests/card-art-loader.html`, {waitUntil:'domcontentloaded'});
   await page.waitForFunction(() => !document.querySelector('[data-probe="hand"] [data-card-art-loader]'));
-  assert.equal(await page.locator('[data-probe="hand"] img').evaluate(image => image.naturalWidth > 0), true);
+  assert.equal(await page.locator('[data-probe="hand"] img[data-card-art-state]').evaluate(image => image.naturalWidth > 0), true);
  } finally { await browser.close(); await server.close(); }
 });
 

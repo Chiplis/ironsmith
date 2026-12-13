@@ -135,7 +135,7 @@ fn tapped_barbflare_credits_the_land_as_the_damage_source() {
         .expect("Barbflare's triggered mana ability should resolve");
     if !game.stack.is_empty() {
         crate::game_loop::resolve_stack_entry_with(&mut game, &mut decisions)
-            .expect("a non-immediate Barbflare trigger should resolve from the stack");
+            .expect("a non-immediate Barbflare trigger should resolve from the stack").expect_complete();
     }
 
     assert_eq!(game.player(bob).expect("Bob should exist").life, 19);

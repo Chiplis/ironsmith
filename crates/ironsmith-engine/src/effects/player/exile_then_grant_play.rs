@@ -45,14 +45,32 @@ impl ExileThenGrantPlayEffect {
     }
 }
 
-impl EffectExecutor for ExileThenGrantPlayEffect {
+crate::effect_defaults!(ExileThenGrantPlayEffect => ExileThenGrantPlayEffect;
+    CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for ExileThenGrantPlayEffect {
     fn visit_child_effects(&self, visitor: &mut dyn FnMut(&crate::effect::Effect)) {
         visitor(&crate::effect::Effect::new(crate::effects::MoveToZoneEffect::new(self.target.clone(), Zone::Exile, false)));
         visitor(&crate::effect::Effect::new(crate::effects::GrantBySpecEffect::new(
             crate::grant::GrantSpec::new(Grantable::PlayFrom, crate::target::ObjectFilter::tagged("__exact_exile_arrivals"), Zone::Exile),
             self.player.clone(), self.duration)));
     }
+}
 
+impl crate::effects::TargetingCapability for ExileThenGrantPlayEffect {
+    fn supports_additional_target_role(&self, spec: &ChooseSpec) -> bool { self.target == *spec }
+
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        Some(&self.target)
+    }
+
+    fn target_description(&self) -> &'static str {
+        "object to exile and grant play permission to"
+    }
+}
+
+impl EffectExecutor for ExileThenGrantPlayEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -123,16 +141,6 @@ impl EffectExecutor for ExileThenGrantPlayEffect {
             },
         );
         result
-    }
-
-    fn supports_additional_target_role(&self, spec: &ChooseSpec) -> bool { self.target == *spec }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.target)
-    }
-
-    fn target_description(&self) -> &'static str {
-        "object to exile and grant play permission to"
     }
 }
 

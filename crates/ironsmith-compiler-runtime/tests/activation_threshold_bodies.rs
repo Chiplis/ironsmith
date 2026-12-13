@@ -87,7 +87,7 @@ fn activate(g: &mut GameState, source: ObjectId, ordinal: usize) {
     panic!("activation did not finish");
 }
 fn settle(g: &mut GameState) {
-    while !g.stack.is_empty() { resolve_stack_entry_with(g, &mut SelectFirstDecisionMaker).unwrap(); }
+    while !g.stack.is_empty() { resolve_stack_entry_with(g, &mut SelectFirstDecisionMaker).unwrap().expect_complete(); }
 }
 fn end_step(g: &mut GameState, p: PlayerId) {
     g.turn.active_player = p; g.turn.phase = Phase::Ending; g.turn.step = Some(Step::End);
@@ -146,7 +146,7 @@ fn countered_activations_count_and_copies_do_not() {
         let key = origin(&g, source, index(&g, source, 0)); add(&mut g, A, ManaSymbol::Red, 4);
         for _ in 0..3 { activate(&mut g, source, 0); }
         copy_top(&mut g, A); assert_eq!(count(&g, source, &key), 3);
-        resolve_stack_entry_with(&mut g, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(&mut g, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         assert!(g.effect_store.delayed_triggers.is_empty());
         let target = g.stack.last().unwrap().target_id();
         ironsmith::effects::CounterEffect::new(ChooseSpec::SpecificObject(target))

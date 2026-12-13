@@ -61,7 +61,7 @@ fn shared_type_copy_opponents_draw_independently_of_retarget_choice() {
             for trigger in triggers { queue.add(trigger); }
             crate::game_loop::put_triggers_on_stack_with_dm(&mut game,&mut queue,&mut dm).unwrap();
             assert_eq!(game.stack.len(),2,"the captured trigger resolves above the original spell");
-            crate::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+            crate::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
             assert_eq!(game.stack[0].object_id,spell,"copying preserves the original stack entry");
             assert_eq!(game.player(alice).unwrap().life,20,"copy and original have not resolved yet");
             assert_eq!(
@@ -86,7 +86,7 @@ fn shared_type_copy_opponents_draw_independently_of_retarget_choice() {
             }
             let expected_spell_resolutions=if matching_player.is_some(){2}else{1};
             while !game.stack.is_empty() {
-                crate::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap();
+                crate::game_loop::resolve_stack_entry_with(&mut game,&mut dm).unwrap().expect_complete();
             }
             assert_eq!(game.player(alice).unwrap().life,20+expected_spell_resolutions,"the actual copy retains the original spell's effects");
         }

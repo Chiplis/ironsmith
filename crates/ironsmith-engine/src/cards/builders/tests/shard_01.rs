@@ -3499,7 +3499,7 @@ pub(super) fn resolve_ordeal_attack_trigger(
         .expect("Ordeal of Erebos attack trigger should go on the stack");
     game.turn.priority_player = Some(game.turn.active_player);
     crate::game_loop::run_priority_loop_with(game, &mut trigger_queue, decision_maker)
-        .expect("Ordeal of Erebos attack trigger should resolve through priority");
+        .expect("Ordeal of Erebos attack trigger should resolve through priority").expect_complete();
 }
 
 #[test]

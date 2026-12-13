@@ -24,11 +24,13 @@ const TURN_STOPS = [
   ['Main2'], ['End'],
 ];
 
-// Only the two main phases stop by default. Other phases and combat steps
-// are off until explicitly enabled; "always" pauses unconditionally.
 export const CAN_ACT_STOP = 'can_act';
-const DEFAULT_STOP_MODES = Object.freeze({ 'phase:Main': 'always', 'phase:Main2': 'always' });
-const defaultStopMode = key => DEFAULT_STOP_MODES[key.replace(/^player:\d+:/, '')] ?? 'off';
+const OWN_TURN_STOPS = { 'phase:Main': 'always', 'phase:Main2': CAN_ACT_STOP };
+const OPPONENT_TURN_STOPS = { 'phase:Main': CAN_ACT_STOP, 'phase:End': CAN_ACT_STOP };
+function defaultStopMode(key, player, perspective = 0) {
+  const ownTurn = player == null || Number(player) === Number(perspective);
+  return (ownTurn ? OWN_TURN_STOPS : OPPONENT_TURN_STOPS)[key] ?? 'off';
+}
 export const PRIORITY_STOP_MODES = Object.freeze([CAN_ACT_STOP, 'always', 'off']);
 export const PRIORITY_STOP_KEYS = Object.freeze([
   ...PHASE_TRACK.filter(phase => !UNSTOPPABLE_PHASES.includes(phase)).map(phase => `phase:${phase}`),
@@ -38,13 +40,13 @@ export const CHECKING_PLAYABLE_ACTIONS = 'checking playable actions';
 
 // Unscoped preferences apply to every turn; a seat override can explicitly be off.
 export const playerPriorityStopKey = (key, player) => `player:${player}:${key}`;
-export function priorityStopMode(stops, key, player) {
-  const mode = stops[playerPriorityStopKey(key, player)] ?? stops[key] ?? defaultStopMode(key);
+export function priorityStopMode(stops, key, player, perspective) {
+  const mode = stops[playerPriorityStopKey(key, player)] ?? stops[key] ?? defaultStopMode(key, player, perspective);
   return mode === 'off' ? undefined : mode;
 }
-export function priorityStopsForPlayer(stops, player) {
+export function priorityStopsForPlayer(stops, player, perspective) {
   return Object.fromEntries(PRIORITY_STOP_KEYS.flatMap(key => {
-    const mode = priorityStopMode(stops, key, player);
+    const mode = priorityStopMode(stops, key, player, perspective);
     return mode ? [[key, mode]] : [];
   }));
 }
@@ -73,7 +75,7 @@ function remainingPriorityStops(state) {
 // Conditional stops can interrupt before this destination; the button must
 // account for those separately rather than promising to reach this stop.
 export function nextSelectedPriorityStop(state, stops = {}) {
-  stops = Object.fromEntries(Object.entries(priorityStopsForPlayer(stops, state?.active_player))
+  stops = Object.fromEntries(Object.entries(priorityStopsForPlayer(stops, state?.active_player, state?.perspective))
     .filter(([, mode]) => mode === 'always'));
   if (hasPotentialAttackers(state)) stops['step:DeclareAttackers'] = 'always';
   const phase = normalizePhaseStep(state?.phase, state?.step);
@@ -87,7 +89,7 @@ export function selectedPriorityAdvanceLabel(state, stops, passing, t) {
     phase: currentPriorityPhaseLabel(state?.phase, priorityStepKey(state), t),
   });
   const target = nextSelectedPriorityStop(state, stops || {});
-  stops = priorityStopsForPlayer(stops || {}, state?.active_player);
+  stops = priorityStopsForPlayer(stops || {}, state?.active_player, state?.perspective);
   const phase = normalizePhaseStep(state?.phase, state?.step);
   const remaining = remainingPriorityStops(state);
   const targetIndex = target ? remaining.indexOf(target) : remaining.length;
@@ -228,15 +230,16 @@ export function createPriorityStops({
   ];
   const stopKey = (key, state) => Object.hasOwn(stops, playerPriorityStopKey(key, state?.active_player))
     ? playerPriorityStopKey(key, state.active_player) : key;
-  const modeOf = key => (PRIORITY_STOP_KEYS.includes(key.replace(/^player:\d+:/, ''))
-    ? stops[key] ?? defaultStopMode(key) : 'off');
+  const modeOf = (base, state) => PRIORITY_STOP_KEYS.includes(base)
+    && priorityStopMode(stops, base, state?.active_player, state?.perspective);
   // canAct: true/false once known, null while the payment analysis is running.
   // An unknown answer holds rather than risk skipping a response window. Other
   // decisions (attackers, blockers) are required anyway, so only "always" holds them.
-  const selectedStop = (state, canAct) => candidates(state).map(([key, visit]) => [stopKey(key, state), visit, key])
-    .find(([key, visit, base]) => modeOf(key) !== 'off' && !consumed.has(`${key}|${visit}`)
+  const selectedStop = (state, canAct) => candidates(state)
+    .map(([base, visit]) => ({ base, visit, key: stopKey(base, state), mode: modeOf(base, state) }))
+    .find(({ key, visit, base, mode }) => mode && !consumed.has(`${key}|${visit}`)
       && !(base === 'step:DeclareAttackers' && attackersDeclaredIn === phaseSerial)
-      && (modeOf(key) === 'always' || (state?.decision?.kind === 'priority' && canAct !== false)));
+      && (mode === 'always' || (state?.decision?.kind === 'priority' && canAct !== false)));
   const stopReason = (state, canAct = state?.decision?.can_act ?? null) => {
     observe(state);
     if (!isLocalTurnDecision(state)) return null;
@@ -244,8 +247,8 @@ export function createPriorityStops({
     if (window?.kind === 'stack-resolve') return 'timed stack resolve';
     const stop = selectedStop(state, canAct);
     if (!stop) return null;
-    return modeOf(stop[0]) !== 'always' && state?.decision?.kind === 'priority' && canAct == null
-      ? CHECKING_PLAYABLE_ACTIONS : `stop at ${stop[0].split(':').at(-1)}`;
+    return stop.mode === CAN_ACT_STOP && canAct == null
+      ? CHECKING_PLAYABLE_ACTIONS : `stop at ${stop.base.split(':').at(-1)}`;
   };
   // Only an "I can act" stop needs the answer; "always" and no stop do not.
   const awaitsCanAct = (state, canAct = state?.decision?.can_act ?? null) =>
@@ -255,7 +258,7 @@ export function createPriorityStops({
     if (state?.decision?.kind === 'attackers') attackersDeclaredIn = phaseSerial;
     for (const [base, visit] of candidates(state)) {
       const key = stopKey(base, state);
-      if (modeOf(key) === 'off') continue;
+      if (!modeOf(base, state)) continue;
       consumed.add(`${key}|${visit}`);
       consumedBy = state?.decision?.player ?? state?.perspective;
     }
@@ -291,9 +294,10 @@ export function createPriorityStops({
     cycleStop(key, state, player) {
       observe(state);
       stops = { ...stops };
-      const mode = player == null ? modeOf(key) : (priorityStopMode(stops, key, player) ?? 'off');
+      const mode = priorityStopMode(stops, key, player, state?.perspective) ?? 'off';
       const next = { [CAN_ACT_STOP]: 'always', always: 'off', off: CAN_ACT_STOP }[mode] ?? CAN_ACT_STOP;
-      const inherited = player == null ? defaultStopMode(key) : modeOf(key);
+      const fallback = defaultStopMode(key, player, state?.perspective);
+      const inherited = player == null ? fallback : stops[key] ?? fallback;
       const base = key;
       if (player != null) key = playerPriorityStopKey(key, player);
       if (next === inherited) delete stops[key];

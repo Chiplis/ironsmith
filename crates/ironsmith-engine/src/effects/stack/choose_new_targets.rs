@@ -13,6 +13,10 @@ use crate::targeting::normalize_targets_for_requirements;
 use crate::zone::Zone;
 pub use ironsmith_core::ChooseNewTargetsEffect;
 
+crate::effect_defaults!(ChooseNewTargetsEffect => ChooseNewTargetsEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 /// Effect that lets a player choose new targets for stack object(s).
 ///
 /// The objects are read from a prior effect outcome, preferring explicit

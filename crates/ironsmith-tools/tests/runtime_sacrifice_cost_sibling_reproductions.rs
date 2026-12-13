@@ -340,7 +340,7 @@ fn summary(g: &GameState, name: &str) -> Value {
         .map(|o| o.name.to_string())
         .collect::<Vec<_>>();
     exile.sort();
-    json!({"source_battlefield":find(g,name,Zone::Battlefield).is_ok(),"source_graveyard":find(g,name,Zone::Graveyard).is_ok(),"permanents":permanents,"graveyard":graveyard,"exile":exile,"monarch":g.monarch.map(|p|p.index()),"library_bottom":g.player(PlayerId(0)).unwrap().library.first().and_then(|id|g.object(*id)).map(|o|o.name.to_string()),"stack_length":g.stack.len()})
+    json!({"source_battlefield":find(g,name,Zone::Battlefield).is_ok(),"source_graveyard":find(g,name,Zone::Graveyard).is_ok(),"permanents":permanents,"graveyard":graveyard,"exile":exile,"monarch":g.monarch().map(|p|p.index()),"library_bottom":g.player(PlayerId(0)).unwrap().library.first().and_then(|id|g.object(*id)).map(|o|o.name.to_string()),"stack_length":g.stack.len()})
 }
 fn creature(
     name: &str,

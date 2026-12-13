@@ -2540,13 +2540,13 @@ fn parse_complete_attached_restriction_quoted_activation(
                 restriction,
                 restriction_display.clone(),
             ))),
-            display: restriction_display,
+            display: restriction_display.into(),
             condition: None,
         },
         StaticAbilityAst::AttachedObjectAbilityGrant {
             ability: parsed,
-            display: format!(
-                "{subject_display} has {}",
+            display: crate::model::ast::AttachedGrantDisplay::has(
+                subject_display,
                 display_text_for_tokens(shape.ability_tokens, true)
             ),
             condition: None,
@@ -3116,7 +3116,7 @@ fn parse_bestow_lure_source_or_enchanted_line(
                 ),
                 enchanted_display.clone(),
             ))),
-            display: enchanted_display,
+            display: enchanted_display.into(),
             condition: None,
         },
     ])

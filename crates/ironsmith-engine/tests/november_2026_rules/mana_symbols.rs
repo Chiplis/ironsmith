@@ -377,7 +377,7 @@ fn a_room_token_can_switch_doors_and_still_donate_both_halves() {
                     ChooseSpec::SpecificObject(printed),
                 ))],
             ));
-            ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+            ironsmith::game_loop::resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_complete();
             let token = *g
                 .battlefield
                 .iter()

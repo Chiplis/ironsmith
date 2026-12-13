@@ -61,6 +61,8 @@ pub mod counters;
 pub mod damage;
 pub mod delayed;
 mod executor_trait;
+mod cost_description_parts;
+pub use cost_description_parts::{CostDescriptionParts, CostVerb};
 pub(crate) use executor_trait::CompletedActionPrefix;
 mod payment_resources;
 pub use payment_resources::PaymentResourceClaim;
@@ -103,7 +105,9 @@ pub use context::{
     TargetError, rebase_target_scope,
 };
 pub(crate) use executor_trait::canonical_cost_children;
+pub use ironsmith_core::effect_capabilities::EffectKind;
 pub use executor_trait::{
+    EffectRegistration, EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast,
     CompletedEffectOutputs, CostChoiceBindings, CostExecutableEffect, CostValidationError,
     DamageActionBinding, DeferredPlayerActionProposal, ChosenPermanents, EffectExecutionCategory, EffectExecutor, ForecastChildren,
     EffectOutcomeContribution, EffectOutcomeScope, ModalEffectSpec, ModalSpec,

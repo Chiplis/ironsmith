@@ -17,7 +17,7 @@ pub(in crate::compiled_text) fn read_library_hand_partition<'a>(
     let move_payload = |effect: &'a Effect| {
         let payload = match effect.downcast_ref::<crate::effects::TaggedEffect>() {
             Some(tagged) => {
-                let ordinal = tagged.tag.as_str().strip_prefix("moved_")?;
+                let ordinal = tagged.tag.kind().result_detail(crate::tag::TagRole::Moved)?;
                 ordinal.parse::<usize>().ok()?;
                 if tagged.action.is_some() || &tagged.tag == viewed
                     || tagged.tag == choose.tag || tagged.tag == capture.tag
@@ -1596,10 +1596,8 @@ pub(super) fn describe_revealed_two_stage_graveyard_partition(
         return None;
     }
 
-    let mut filter_text = strip_leading_article(&battlefield_filter.description()).to_string();
-    if !filter_text.contains("card") {
-        filter_text.push_str(" card");
-    }
+    let mut filter_text = battlefield_filter.describe().without_article().to_string();
+    filter_text.push_str(" card");
     let selection = with_indefinite_article(&filter_text);
     let counter_phrase =
         describe_put_counter_phrase(&entry_counter.amount, entry_counter.counter_type);
@@ -1694,7 +1692,7 @@ pub(super) fn describe_look_reveal_your_turn_battlefield_else_hand_rest_bottom(
         return None;
     }
 
-    let mut filter_text = strip_leading_article(&plain_filter.description()).to_string();
+    let mut filter_text = plain_filter.describe().without_article().to_string();
     if !filter_text.contains("card") {
         filter_text.push_str(" card");
     }
@@ -2206,7 +2204,7 @@ pub(super) fn describe_looked_battlefield_then_conditional_remainder(
         return None;
     }
 
-    let mut filter_text = strip_leading_article(&plain_filter.description())
+    let mut filter_text = plain_filter.describe().without_article()
         .trim()
         .to_string();
     if !filter_text.contains("card") {
@@ -2637,7 +2635,7 @@ pub(in crate::compiled_text) fn describe_looked_count_self_replacement(
         .and_then(PresentationLabel::display_prefix)
         .is_some_and(|label| {
             let label = label.trim();
-            !label.is_empty() && !label.starts_with("__ironsmith_")
+            !label.is_empty()
         });
 
     if replacement.leading_instead_surface
@@ -2652,7 +2650,7 @@ pub(in crate::compiled_text) fn describe_looked_count_self_replacement(
             .as_ref()
             .and_then(PresentationLabel::display_prefix)
             .map(|label| label.trim().to_string())
-            .filter(|label| !label.is_empty() && !label.starts_with("__ironsmith_"))
+            .filter(|label| !label.is_empty())
             .map_or_else(String::new, |label| format!("{label} — "));
         let default_selection = looked_count_replacement_hand_clause(&default)?;
         let alternate_selection = looked_count_replacement_hand_clause(&alternate)?;
@@ -2680,9 +2678,7 @@ pub(in crate::compiled_text) fn describe_looked_count_self_replacement(
         let default_count =
             small_number_word(default_max as u32).unwrap_or_else(|| default_max.to_string());
         let alternate_selection = looked_count_replacement_hand_clause(&alternate)?;
-        let alternate_selection = alternate_selection
-            .strip_prefix("You may ")
-            .unwrap_or(&alternate_selection);
+        let alternate_selection = &alternate_selection;
         return Some(format!(
             "{default_text}. If {condition}, {} instead of {default_count}",
             lowercase_first(alternate_selection)

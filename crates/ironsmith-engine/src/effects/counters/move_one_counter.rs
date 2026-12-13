@@ -7,6 +7,10 @@ use crate::effects::{ExecutionContext, ExecutionError};
 use crate::game_state::GameState;
 pub use ironsmith_core::MoveOneCounterEffect;
 
+crate::effect_defaults!(MoveOneCounterEffect => MoveOneCounterEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for MoveOneCounterEffect {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(

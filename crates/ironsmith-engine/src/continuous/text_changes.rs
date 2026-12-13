@@ -442,6 +442,10 @@ retain_original_types: false, retain_original_name: false,
         #[derive(Debug, Clone)]
         #[allow(dead_code)]
         struct UnmodeledWords(&'static str);
+        crate::effect_defaults!(UnmodeledWords => Native;
+            EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+        );
+
         impl crate::effects::EffectExecutor for UnmodeledWords {
             fn execute(&self, _: &mut GameState, _: &mut crate::effects::ExecutionContext)
                 -> Result<crate::effect::EffectOutcome, crate::effects::ExecutionError>

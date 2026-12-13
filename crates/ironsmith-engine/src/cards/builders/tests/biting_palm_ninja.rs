@@ -199,7 +199,7 @@ fn biting_palm_ninja_removes_its_counter_then_exiles_only_the_chosen_nonland() {
     );
 
     crate::game_loop::resolve_stack_entry_with(&mut game, &mut decisions)
-        .expect("Biting-Palm Ninja's reflexive ability should resolve");
+        .expect("Biting-Palm Ninja's reflexive ability should resolve").expect_complete();
 
     assert_eq!(
         decisions.legal_hand_choices,

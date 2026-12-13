@@ -61,7 +61,7 @@ fn blech_counters_every_listed_creature_type_you_control_only() {
             })
             .unwrap();
         game.push_to_stack(StackEntry::ability(blech, A, program));
-        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         let counters = |id| {
             game.object(id)
                 .unwrap()

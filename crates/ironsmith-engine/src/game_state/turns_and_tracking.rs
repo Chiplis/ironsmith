@@ -1,6 +1,16 @@
 use super::*;
 
 impl GameState {
+    pub(crate) fn enter_turn_timing(&mut self, phase: Phase, step: Option<Step>) {
+        let new_phase = self.turn.phase != phase
+            || self.turn_store.active_added_step.is_some_and(|added| added.isolated_phase);
+        if step != Some(Step::Upkeep) || new_phase {
+            self.clear_forecast_revealed_hand_cards();
+        }
+        self.turn.phase = phase;
+        self.turn.step = step;
+    }
+
     /// Record an actual upkeep boundary, including additional upkeeps.
     pub fn mark_upkeep_began(&mut self, player: PlayerId) {
         self.effect_store.continuous_effects.mark_upkeep_began(player, self.turn.turn_number);
@@ -123,11 +133,11 @@ impl GameState {
         let Some(spells) = self.turn_store.pending_day_night_check.take() else {
             return;
         };
-        if self.has_day_night && self.is_night {
+        if self.has_day_night() && self.is_night() {
             if spells >= 2 {
                 self.set_daytime(true);
             }
-        } else if self.has_day_night && spells == 0 {
+        } else if self.has_day_night() && spells == 0 {
             self.set_daytime(false);
         }
     }
@@ -316,10 +326,26 @@ impl GameState {
 
     /// Remove and return additions at one boundary, newest-created first.
     pub(crate) fn take_added_steps(&mut self, placement: AddedStepPlacement) -> Vec<ScheduledStep> {
+        let phase = match placement {
+            AddedStepPlacement::BeforeStep(anchor) | AddedStepPlacement::AfterStep(anchor) =>
+                self.turn_store.active_added_step.filter(|current| current.step == anchor)
+                    .map_or(anchor.containing_phase(), |current| current.phase),
+            AddedStepPlacement::AfterPhase(phase) => phase,
+        };
+        self.take_added_steps_in_phase(placement, phase)
+    }
+
+    pub(crate) fn take_added_steps_in_phase(
+        &mut self, placement: AddedStepPlacement, phase: Phase,
+    ) -> Vec<ScheduledStep> {
         self.take_added_step_records(placement)
             .into_iter()
             .map(|addition| ScheduledStep {
-                phase: addition.step.containing_phase(),
+                phase: if matches!(placement, AddedStepPlacement::AfterPhase(_)) {
+                    addition.step.containing_phase()
+                } else {
+                    phase
+                },
                 step: addition.step,
                 isolated_phase: matches!(placement, AddedStepPlacement::AfterPhase(_)),
             })
@@ -917,7 +943,7 @@ impl GameState {
                 std::mem::replace(&mut self.turn_store.leave_game_in_progress, true);
             self.refresh_continuous_state()
                 .map_err(crate::effects::ExecutionError::ContinuousDiscovery)?;
-            let previous_monarch = self.monarch;
+            let previous_monarch = self.monarch();
             // Departure can advance a lane or its active team representative.
             // CR 725.4 uses the original turn's anchor, not that later mutation.
             let active_player = self.turn.active_player;
@@ -1457,7 +1483,7 @@ impl GameState {
             .player(self.turn.active_player)
             .filter(|candidate| candidate.is_in_game())
             .map(|candidate| candidate.id);
-        if self.initiative == Some(player) {
+        if self.initiative() == Some(player) {
             // CR 726.4: the active player takes it; if the active player is
             // also leaving, the next player in turn order after the active
             // player does.
@@ -1943,7 +1969,7 @@ impl GameState {
                 .insert(player, completed_turn_number);
         }
         self.turn_store.previous_turn_history = completed_turn_history;
-        self.turn_store.turn_history.monarch_at_turn_start = self.monarch;
+        self.turn_store.turn_history.monarch_at_turn_start = self.monarch();
         // CR 502.2 / 731.2: the check itself happens in the untap step, which
         // may be skipped; record the previous turn's count for it.
         self.turn_store.pending_day_night_check = Some(max_spells_cast_by_completed_teammate);
@@ -2032,7 +2058,7 @@ impl GameState {
             return;
         }
         self.turn_store.continuous_control_turn_started = Some(self.turn.turn_number);
-        self.turn_store.turn_history.monarch_at_turn_start = self.monarch;
+        self.turn_store.turn_history.monarch_at_turn_start = self.monarch();
         let active = self.turn_players();
         let ids: Vec<_> = self
             .battlefield
@@ -2417,6 +2443,12 @@ impl GameState {
         self.auxiliary_tracking_mut()
             .scoped_player_control_effects
             .retain(|effect| effect.timestamp != token);
+    }
+
+    /// A player controlling someone else cannot have them access their
+    /// sideboard (CR 724.4, MTR 3.16).
+    pub(crate) fn can_access_own_sideboard(&self, player: PlayerId) -> bool {
+        self.controlling_player_for(player) == player
     }
 
     /// Return the controlling player for the given player, if any effect applies.
@@ -4157,9 +4189,11 @@ impl GameState {
     /// Commander; only other multiplayer games are exempt (CR 103.8c).
     pub fn should_skip_first_turn_draw(&self, player_id: PlayerId) -> bool {
         // CR 103.8a skips the draw step of the turn's own beginning phase.
-        // An additional beginning phase (CR 500.8, Sphinx of the Second Sun)
-        // comes after a main phase and has a draw step of its own.
-        if self.turn_store.main_phases_started_this_turn > 0 {
+        // Extra phases and individually added draw steps have their own occurrences.
+        if self.turn_store.main_phases_started_this_turn > 0
+            || self.turn_store.active_added_step.is_some()
+            || self.turn_store.phase_schedule_continuation.is_some()
+        {
             return false;
         }
         if self.turn.turn_number == 1
@@ -4168,7 +4202,6 @@ impl GameState {
             return profile.team_index(player_id) == Some(profile.starting_team());
         }
         self.turn.turn_number == 1
-            && !self.shared_team_turns_enabled()
             && self.turn.active_player == player_id
             && self.turn_store.turn_order.first().copied() == Some(player_id)
             && self.players.len() == 2
@@ -4286,7 +4319,7 @@ impl GameState {
 
         let mut tagged_objects = std::collections::HashMap::new();
         let mut tagged_players = std::collections::HashMap::new();
-        if let Some(initiative_holder) = self.initiative {
+        if let Some(initiative_holder) = self.initiative() {
             tagged_players.insert(
                 crate::tag::TagKey::from(crate::tag::INITIATIVE_HOLDER_TAG),
                 vec![initiative_holder],
@@ -4629,7 +4662,7 @@ impl GameState {
             .phase_out_holds_release_on_untap
             .contains(&id)
         {
-            // "When The Pandorica becomes untapped ..., that permanent phases in."
+            // A one-shot "phase out until" duration ending on this untap.
             self.release_phase_out_holds_for_source(id);
         }
         let removed_continuous = self

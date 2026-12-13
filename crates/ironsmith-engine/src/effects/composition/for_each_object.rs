@@ -1,5 +1,6 @@
 //! ForEach effect implementation.
 
+use crate::effects::PreparedActionCapability as _;
 use crate::filter::ObjectFilterExt as _;
 use std::collections::HashSet;
 
@@ -326,6 +327,9 @@ fn object_iteration_cursor(
         ));
     }
     let mut matching = matching_objects(effect, game, ctx);
+    if let Some(round) = super::object_coin_round::cursor(batched_effects, &matching, game)? {
+        return Ok(round);
+    }
     if let Some(search) = prepare_name_search_slots(
         &effect.effects, matching.iter().map(|(_, card)| card), game, ctx,
     )? {
@@ -348,7 +352,29 @@ fn object_iteration_cursor(
     ))
 }
 
-impl EffectExecutor for ForEachObject {
+crate::effect_defaults!(ForEachObject => ForEachObject;
+    CostCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::EffectStructure for ForEachObject {
+    fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
+        for effect in &self.effects {
+            visitor(effect);
+        }
+    }
+}
+
+impl crate::effects::TargetingCapability for ForEachObject {
+    fn own_preflight_object_specs(&self) -> Vec<ChooseSpec> {
+        vec![ChooseSpec::All(self.filter.clone())]
+    }
+
+    fn decision_related_object_specs(&self) -> Vec<ChooseSpec> {
+        vec![ChooseSpec::All(self.filter.clone())]
+    }
+}
+
+impl crate::effects::PreparedActionCapability for ForEachObject {
     fn supports_prepared_action_program(&self) -> bool {
         // A per-object token creation is one simultaneous instruction; the
         // per-iteration cursor would publish each token as its own event.
@@ -382,19 +408,6 @@ impl EffectExecutor for ForEachObject {
     fn supports_damage_action_cohort(&self) -> bool {
         matches!(self.effects.as_slice(), [child] if
             child.0.shares_iterated_damage_action() && child.0.supports_damage_action_cohort())
-    }
-    fn visit_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
-        for effect in &self.effects {
-            visitor(effect);
-        }
-    }
-
-    fn own_preflight_object_specs(&self) -> Vec<ChooseSpec> {
-        vec![ChooseSpec::All(self.filter.clone())]
-    }
-
-    fn decision_related_object_specs(&self) -> Vec<ChooseSpec> {
-        vec![ChooseSpec::All(self.filter.clone())]
     }
 
     fn supports_simultaneous_player_action(&self) -> bool {
@@ -442,7 +455,9 @@ impl EffectExecutor for ForEachObject {
             Ok(Box::new(proposal) as Box<dyn SimultaneousEffectProposal>)
         })
     }
+}
 
+impl EffectExecutor for ForEachObject {
     #[crate::effects::project_effect_outcome]
     fn execute_with_outputs(
         &self,
@@ -468,7 +483,6 @@ impl EffectExecutor for ForEachObject {
         let cursor = self.select_prepared_action_program(game, ctx)?;
         super::object_iteration::prepare_iteration_continuation(cursor, game, ctx, parent)
     }
-
 }
 
 pub(super) fn is_token_creation_instruction(effect: &Effect) -> bool {

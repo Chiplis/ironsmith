@@ -198,7 +198,7 @@ fn activate(game: &mut GameState, player: PlayerId, source: ObjectId, ability_in
 fn resolve(game: &mut GameState, choices: &mut Choices) {
     assert_eq!(game.stack.len(), 1);
     *game = game.clone();
-    resolve_stack_entry_with(game, choices).unwrap();
+    resolve_stack_entry_with(game, choices).unwrap().expect_complete();
     assert!(game.stack.is_empty());
 }
 fn unblocked(game: &mut GameState, attacker: ObjectId, defender: PlayerId) {

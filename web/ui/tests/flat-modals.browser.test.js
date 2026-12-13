@@ -102,3 +102,55 @@ test('every modal wears the flat dark chrome', async () => {
     await vite.close();
   }
 });
+
+test('shortcuts fit the viewport and launch the practice table with the current players', async () => {
+  const vite = await createServer({ server: { host: '127.0.0.1', port: 0, watch: null }, logLevel: 'silent' });
+  await vite.listen();
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/tests/flat-modals.html`);
+    await page.locator('[data-open="shortcuts"]').click();
+    const panel = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+    await panel.waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    const start = panel.getByRole('button', { name: 'Start tutorial' });
+    for (const [width, height] of [[1440, 900], [1280, 720], [1024, 600], [390, 844], [812, 375]]) {
+      await page.setViewportSize({ width, height });
+      assert.deepEqual(await panel.boundingBox(), { x: 0, y: 0, width, height });
+      const picker = panel.locator('.keyboard-shortcuts-picker button');
+      const compact = width < 960;
+      assert.equal(await picker.first().isVisible(), compact);
+      for (const name of ['Essentials', 'Hand and casting', 'Priority and yields']) {
+        if (compact) await panel.getByRole('button', { name }).click();
+        const group = panel.getByRole('region', { name });
+        assert.ok(await group.isVisible());
+        assert.ok(await group.locator('kbd').count() >= 7);
+        const fits = await panel.evaluate(element =>
+          [element, element.querySelector('.keyboard-shortcuts-content')].every(node =>
+            node.scrollHeight <= node.clientHeight && node.scrollWidth <= node.clientWidth));
+        assert.ok(fits, `${name} should fit at ${width}×${height}`);
+        await start.click({ trial: true });
+      }
+    }
+    await page.keyboard.press('Escape');
+    await panel.waitFor({ state: 'detached' });
+    await page.keyboard.press('?');
+    await panel.waitFor();
+    await page.evaluate(async () => {
+      const { setTutorialLoader } = await import('/src/lib/tutorial.js');
+      window.practiceGames = [];
+      setTutorialLoader(game => { window.practiceGames.push(game); return true; });
+    });
+    await start.click();
+    await panel.waitFor({ state: 'detached' });
+    await page.keyboard.press('?');
+    await panel.getByRole('button', { name: 'Resume tutorial' }).click();
+    await panel.waitFor({ state: 'detached' });
+    assert.deepEqual(await page.evaluate(() => window.practiceGames.map(game =>
+      game.players.map(player => player.name))), [['Alice', 'Bob']]);
+  } finally {
+    await browser.close();
+    await vite.close();
+  }
+});

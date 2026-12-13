@@ -75,7 +75,7 @@ fn charge(game: &mut GameState, amulet: ObjectId) {
         );
     }
     assert_eq!(game.stack.len(), 1, "{result:?}");
-    ironsmith::game_loop::resolve_stack_entry_with(game, &mut dm).unwrap();
+    ironsmith::game_loop::resolve_stack_entry_with(game, &mut dm).unwrap().expect_complete();
 }
 
 fn tap_for_mana(game: &mut GameState, amulet: ObjectId) {

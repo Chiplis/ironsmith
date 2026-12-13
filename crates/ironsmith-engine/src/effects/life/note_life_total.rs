@@ -3,6 +3,10 @@ use crate::effects::{EffectExecutor, ExecutionContext, ExecutionError};
 use crate::game_state::GameState;
 pub use ironsmith_core::NoteLifeTotalEffect;
 
+crate::effect_defaults!(NoteLifeTotalEffect => NoteLifeTotalEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for NoteLifeTotalEffect {
     fn execute(
         &self,

@@ -58,6 +58,10 @@ impl TriggerMatcher for ThisAndAnotherAttackDifferentPlayersTrigger {
         event_kind == EventKind::CreatureAttacked
     }
 
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String {
         "Whenever this creature and another creature attack different players".to_string()
     }
@@ -80,6 +84,10 @@ impl TriggerMatcher for ThisAttacksTrigger {
 
     fn source_must_match_event_object(&self, event_kind: EventKind) -> bool {
         event_kind == EventKind::CreatureAttacked
+    }
+
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
     }
 
     fn display(&self) -> String {
@@ -135,6 +143,10 @@ impl TriggerMatcher for ThisAttacksPlayerWhoControlsAtLeastTrigger {
 
     fn source_must_match_event_object(&self, event_kind: EventKind) -> bool {
         event_kind == EventKind::CreatureAttacked
+    }
+
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
     }
 
     fn display(&self) -> String {

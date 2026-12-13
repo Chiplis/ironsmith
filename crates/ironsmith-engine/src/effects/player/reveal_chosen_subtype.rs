@@ -31,10 +31,17 @@ fn choice(game: &GameState, source: ObjectId, chooser: PlayerId) -> Option<Subty
         .filter(|(player, _)| *player == chooser)
         .map(|(_, subtype)| subtype)
 }
-impl EffectExecutor for RevealChosenSubtypeEffect {
+crate::effect_defaults!(RevealChosenSubtypeEffect => RevealChosenSubtypeEffect;
+    EffectStructure, TargetingCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::CostCapability for RevealChosenSubtypeEffect {
     fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
         Some(self)
     }
+}
+
+impl EffectExecutor for RevealChosenSubtypeEffect {
     fn execute(
         &self,
         game: &mut GameState,

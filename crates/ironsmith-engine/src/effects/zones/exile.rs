@@ -129,19 +129,47 @@ fn matching_cost_candidates(
     candidates
 }
 
-impl EffectExecutor for ExileEffect {
+crate::effect_defaults!(ExileEffect => ExileEffect;
+    EffectStructure, ManaProductionCapability
+);
+
+impl crate::effects::TargetingCapability for ExileEffect {
     fn supports_additional_target_role(&self,spec:&ChooseSpec)->bool {self.spec==*spec}
 
     fn own_preflight_object_specs(&self) -> Vec<ChooseSpec> {
         vec![self.spec.clone()]
     }
 
-    fn cost_choice_bindings(&self) -> crate::effects::CostChoiceBindings {
-        crate::effects::CostChoiceBindings::from_spec(&self.spec)
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        if self.spec.is_target() {
+            Some(&self.spec)
+        } else {
+            None
+        }
     }
 
-    fn result_action(&self) -> Option<crate::effect::PriorEffectAction> {
-        Some(crate::effect::PriorEffectAction::Exiled)
+    fn decision_related_object_specs(&self) -> Vec<ChooseSpec> {
+        // Non-targeted selections still need pre-action snapshots for linked
+        // results, including their source zones and calculated characteristics.
+        vec![self.spec.clone()]
+    }
+
+    fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
+        if self.spec.is_target() {
+            Some(self.spec.count())
+        } else {
+            None
+        }
+    }
+
+    fn target_description(&self) -> &'static str {
+        "target to exile"
+    }
+}
+
+impl crate::effects::CostCapability for ExileEffect {
+    fn cost_choice_bindings(&self) -> crate::effects::CostChoiceBindings {
+        crate::effects::CostChoiceBindings::from_spec(&self.spec)
     }
 
     /// "Exile X cards from your graveyard" as a cost: X is announced with
@@ -160,9 +188,106 @@ impl EffectExecutor for ExileEffect {
         Some(matching_cost_candidates(game, filter, source, controller).len() as u32)
     }
 
-    fn result_action_object_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.spec)
+    fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
+        Some(self)
     }
+
+    fn exile_from_hand_cost_info(&self) -> Option<(u32, Option<ColorSet>)> {
+        let (filter, count) = exile_from_hand_cost_filter(self)?;
+        Some((count, filter.colors))
+    }
+
+    fn cost_description(&self) -> Option<String> {
+        self.cost_description_parts().map(|parts| parts.text())
+    }
+
+    fn cost_description_parts(&self) -> Option<crate::effects::CostDescriptionParts> {
+        use crate::effects::{CostDescriptionParts, CostVerb};
+        if let ChooseSpec::All(filter) = self.spec.base()
+            && filter.zone == Some(Zone::Graveyard)
+            && filter.owner == Some(crate::target::PlayerFilter::You)
+        {
+            // Every card in a graveyard is a nontoken object; "all cards
+            // from your graveyard" (Grip of Amnesia).
+            let mut rest = filter.clone();
+            rest.zone = None;
+            rest.owner = None;
+            rest.nontoken = false;
+            rest.union_surface = Default::default();
+            if rest == crate::target::ObjectFilter::default() {
+                return Some(CostDescriptionParts::new(
+                    CostVerb::Exile,
+                    format!(
+                        "all cards from {} graveyard",
+                        ironsmith_core::filter_model::payer_possessive()
+                    ),
+                ));
+            }
+            return Some(CostDescriptionParts::new(CostVerb::Exile, format!("all {}", filter.description())));
+        }
+        if matches!(self.spec.base(), ChooseSpec::Source) {
+            return Some(CostDescriptionParts::new(CostVerb::Exile, "this source"));
+        }
+        if matches!(self.spec.base(), ChooseSpec::Tagged(_)) {
+            return Some(CostDescriptionParts::new(CostVerb::Exile, "those cards"));
+        }
+
+        if let Some((filter, count)) = exile_from_hand_cost_filter(self) {
+            let color_prefix = filter
+                .colors
+                .map(|colors| {
+                    let mut pieces = Vec::new();
+                    if colors.contains(Color::White) {
+                        pieces.push("white");
+                    }
+                    if colors.contains(Color::Blue) {
+                        pieces.push("blue");
+                    }
+                    if colors.contains(Color::Black) {
+                        pieces.push("black");
+                    }
+                    if colors.contains(Color::Red) {
+                        pieces.push("red");
+                    }
+                    if colors.contains(Color::Green) {
+                        pieces.push("green");
+                    }
+                    if pieces.is_empty() {
+                        String::new()
+                    } else {
+                        format!("{} ", pieces.join(" and "))
+                    }
+                })
+                .unwrap_or_default();
+            let amount = if count == 1 {
+                "a".to_string()
+            } else {
+                count.to_string()
+            };
+            let noun = if count == 1 { "card" } else { "cards" };
+            return Some(CostDescriptionParts::new(
+                CostVerb::Exile,
+                format!("{amount} {color_prefix}{noun} from your hand"),
+            ));
+        }
+
+        if let Some((filter, count)) = exile_from_graveyard_cost_filter(self) {
+            let type_str = describe_card_type_cost_list(&filter.card_types);
+            return Some(CostDescriptionParts::new(
+                CostVerb::Exile,
+                if count == 1 {
+                    format!("a {type_str} from your graveyard")
+                } else {
+                    format!("{count} {type_str}s from your graveyard")
+                },
+            ));
+        }
+
+        None
+    }
+}
+
+impl crate::effects::PreparedActionCapability for ExileEffect {
     fn supports_simultaneous_player_action(&self) -> bool {
         true
     }
@@ -177,11 +302,19 @@ impl EffectExecutor for ExileEffect {
             ctx,
         ))
     }
+}
 
-    fn as_cost_executable(&self) -> Option<&dyn CostExecutableEffect> {
-        Some(self)
+impl crate::effects::EffectForecast for ExileEffect {
+    fn result_action(&self) -> Option<crate::effect::PriorEffectAction> {
+        Some(crate::effect::PriorEffectAction::Exiled)
     }
 
+    fn result_action_object_spec(&self) -> Option<&ChooseSpec> {
+        Some(&self.spec)
+    }
+}
+
+impl EffectExecutor for ExileEffect {
     fn supports_replacement_draw_continuation(&self) -> bool { true }
     fn prepare_replacement_draw_continuation(&self, game: &mut GameState, ctx: &mut ExecutionContext)
         -> Result<crate::effects::SimultaneousEffectCommit, ExecutionError> {
@@ -240,114 +373,6 @@ impl EffectExecutor for ExileEffect {
             }
         }
         super::movement_instruction::execute_movement_instruction(self.clone(), game, ctx)
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        if self.spec.is_target() {
-            Some(&self.spec)
-        } else {
-            None
-        }
-    }
-
-    fn decision_related_object_specs(&self) -> Vec<ChooseSpec> {
-        // Non-targeted selections still need pre-action snapshots for linked
-        // results, including their source zones and calculated characteristics.
-        vec![self.spec.clone()]
-    }
-
-    fn get_target_count(&self) -> Option<crate::effect::ChoiceCount> {
-        if self.spec.is_target() {
-            Some(self.spec.count())
-        } else {
-            None
-        }
-    }
-
-    fn target_description(&self) -> &'static str {
-        "target to exile"
-    }
-
-    fn exile_from_hand_cost_info(&self) -> Option<(u32, Option<ColorSet>)> {
-        let (filter, count) = exile_from_hand_cost_filter(self)?;
-        Some((count, filter.colors))
-    }
-
-    fn cost_description(&self) -> Option<String> {
-        if let ChooseSpec::All(filter) = self.spec.base()
-            && filter.zone == Some(Zone::Graveyard)
-            && filter.owner == Some(crate::target::PlayerFilter::You)
-        {
-            // Every card in a graveyard is a nontoken object; "all cards
-            // from your graveyard" (Grip of Amnesia).
-            let mut rest = filter.clone();
-            rest.zone = None;
-            rest.owner = None;
-            rest.nontoken = false;
-            rest.union_surface = Default::default();
-            if rest == crate::target::ObjectFilter::default() {
-                return Some(format!(
-                    "Exile all cards from {} graveyard",
-                    ironsmith_core::filter_model::payer_possessive()
-                ));
-            }
-            return Some(format!("Exile all {}", filter.description()));
-        }
-        if matches!(self.spec.base(), ChooseSpec::Source) {
-            return Some("Exile this source".to_string());
-        }
-        if matches!(self.spec.base(), ChooseSpec::Tagged(_)) {
-            return Some("Exile those cards".to_string());
-        }
-
-        if let Some((filter, count)) = exile_from_hand_cost_filter(self) {
-            let color_prefix = filter
-                .colors
-                .map(|colors| {
-                    let mut pieces = Vec::new();
-                    if colors.contains(Color::White) {
-                        pieces.push("white");
-                    }
-                    if colors.contains(Color::Blue) {
-                        pieces.push("blue");
-                    }
-                    if colors.contains(Color::Black) {
-                        pieces.push("black");
-                    }
-                    if colors.contains(Color::Red) {
-                        pieces.push("red");
-                    }
-                    if colors.contains(Color::Green) {
-                        pieces.push("green");
-                    }
-                    if pieces.is_empty() {
-                        String::new()
-                    } else {
-                        format!("{} ", pieces.join(" and "))
-                    }
-                })
-                .unwrap_or_default();
-            let amount = if count == 1 {
-                "a".to_string()
-            } else {
-                count.to_string()
-            };
-            let noun = if count == 1 { "card" } else { "cards" };
-            return Some(format!(
-                "Exile {amount} {color_prefix}{noun} from your hand"
-            ));
-        }
-
-        if let Some((filter, count)) = exile_from_graveyard_cost_filter(self) {
-            let type_str = describe_card_type_cost_list(&filter.card_types);
-            return Some(if count == 1 {
-                format!("Exile a {type_str} from your graveyard")
-            } else {
-                format!("Exile {count} {type_str}s from your graveyard")
-            });
-        }
-
-        None
     }
 }
 
@@ -451,6 +476,7 @@ impl ZoneMovementInstruction for ExileEffect {
                         ctx.exact_object_reference_tags.insert(last);
                     }
                 }
+                let mut pile = Vec::new();
                 let mut affected = Vec::new();
                 let mut memories = Vec::new();
                 let mut original_arrivals = Vec::new();
@@ -498,7 +524,9 @@ impl ZoneMovementInstruction for ExileEffect {
                     for &new_id in &change.new_object_ids {
                         if effect.face_down {
                             game.set_face_down(new_id);
-                            if !effect.exclude_prior_zone_viewers
+                            if effect.shuffle_face_down_pile {
+                                pile.push(new_id);
+                            } else if !effect.exclude_prior_zone_viewers
                                 && let Some(viewers) = ctx.face_down_exile_viewers_for(*id) {
                                 for &viewer in viewers {
                                     game.grant_face_down_exile_view(new_id, viewer);
@@ -536,6 +564,9 @@ impl ZoneMovementInstruction for ExileEffect {
                             ctx.tag_source_exiled_result(ObjectSnapshot::from_object(object, game));
                         }
                     }
+                }
+                if effect.shuffle_face_down_pile {
+                    game.shuffle_face_down_exile_pile(pile);
                 }
                 if let Some(before) = retained_self.as_ref() {
                     if ctx.cause.cause_type == crate::events::cause::CauseType::Cost {
@@ -687,6 +718,7 @@ impl CostExecutableEffect for ExileEffect {
 }
 #[cfg(test)]
 mod tests {
+    use crate::effects::CostCapability as _;
     use super::*;
     use crate::card::{Card, CardBuilder};
     use crate::decision::DecisionMaker;
@@ -828,7 +860,7 @@ mod tests {
         );
 
         assert!(
-            crate::effects::EffectExecutor::can_execute_as_cost(&effect, &game, source, alice)
+            crate::effects::CostCapability::can_execute_as_cost(&effect, &game, source, alice)
                 .is_ok()
         );
         assert_eq!(
@@ -1031,7 +1063,7 @@ mod tests {
         );
 
         assert!(
-            crate::effects::EffectExecutor::can_execute_as_cost(&effect, &game, source, alice)
+            crate::effects::CostCapability::can_execute_as_cost(&effect, &game, source, alice)
                 .is_ok()
         );
     }

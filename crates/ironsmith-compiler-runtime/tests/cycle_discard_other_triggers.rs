@@ -89,7 +89,7 @@ fn settle(game: &mut GameState, queue: &mut TriggerQueue) {
         if game.stack_is_empty() {
             return;
         }
-        resolve_stack_entry_with(game, &mut dm).unwrap();
+        resolve_stack_entry_with(game, &mut dm).unwrap().expect_complete();
     }
     panic!("cycling and its bounded trigger work did not settle");
 }

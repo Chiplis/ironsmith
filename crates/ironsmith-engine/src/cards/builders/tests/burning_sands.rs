@@ -84,7 +84,7 @@ fn burning_sands_makes_the_dead_creatures_controller_choose_and_sacrifice_a_land
         .expect("Burning Sands' trigger should go on the stack");
     let mut decisions = crate::decision::SelectFirstDecisionMaker;
     crate::game_loop::resolve_stack_entry_with(&mut game, &mut decisions)
-        .expect("Bob should be able to choose and sacrifice Bob's land");
+        .expect("Bob should be able to choose and sacrifice Bob's land").expect_complete();
 
     assert!(
         game.battlefield.contains(&alice_land),

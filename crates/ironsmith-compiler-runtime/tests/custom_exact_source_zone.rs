@@ -31,7 +31,7 @@ fn exact_zone_includes_phased_out_source_and_never_follows_a_new_incarnation() {
             let grave = game.find_object_by_stable_id(stable).unwrap();
             execute_effect(&mut game, &Effect::new(ironsmith::effects::MoveToZoneEffect::new(ironsmith::target::ChooseSpec::SpecificObject(grave), Zone::Battlefield, false)), &mut EffectContext::new_default(source, A)).unwrap();
         }
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut ironsmith::decision::SelectFirstDecisionMaker).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut ironsmith::decision::SelectFirstDecisionMaker).unwrap().expect_complete();
         assert_eq!(game.player(A).unwrap().life, match state { 0 => 25, 1 => 22, _ => 20 });
     } }
 }

@@ -79,7 +79,7 @@ fn cohort_delayed_death_return_chooses_only_from_the_watched_creatures_owners_gr
             returned,
             calls: 0,
         };
-        crate::game_loop::resolve_stack_entry_with(&mut game, &mut choices).unwrap();
+        crate::game_loop::resolve_stack_entry_with(&mut game, &mut choices).unwrap().expect_complete();
         assert_eq!(choices.calls, 1);
         let returned = game
             .battlefield

@@ -66,7 +66,7 @@ fn dies() -> (Vec<String>, usize, Zone) {
     ironsmith::game_loop::put_triggers_on_stack_with_dm(&mut game, &mut queue, &mut dm).unwrap();
     assert_eq!(game.stack.len(), 1, "the dies trigger");
     while !game.stack.is_empty() {
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut dm).unwrap().expect_complete();
     }
     let library = game
         .player(alice)

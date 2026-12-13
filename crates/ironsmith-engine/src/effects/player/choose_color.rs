@@ -54,6 +54,10 @@ impl ChooseColorEffect {
     }
 }
 
+crate::effect_defaults!(ChooseColorEffect => ChooseColorEffect;
+    EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
 impl EffectExecutor for ChooseColorEffect {
     fn execute(
         &self,

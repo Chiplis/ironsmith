@@ -105,7 +105,7 @@ fn action(g: &mut GameState, player: PlayerId, action: LegalAction, dm: &mut Cho
     put_triggers_on_stack_with_dm(g, &mut queue, dm).unwrap();
 }
 fn resolve(g: &mut GameState, dm: &mut Choices) {
-    resolve_stack_entry_with(g, dm).unwrap();
+    resolve_stack_entry_with(g, dm).unwrap().expect_complete();
     put_triggers_on_stack_with_dm(g, &mut TriggerQueue::new(), dm).unwrap();
 }
 fn cast(g: &mut GameState, player: PlayerId, spell: ObjectId, method: CastingMethod, dm: &mut Choices) {

@@ -311,6 +311,74 @@ pub struct RevealActionOffer {
     pub display: String,
 }
 
+/// A static ability read as a rule about the object that has it: the words
+/// after that object's name, in the object's number ("Enchanted creature
+/// attacks each combat if able", "Goblins you control attack each combat if
+/// able"). The ability's own display is the singular rule, capitalized.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RecipientRule {
+    singular: String,
+    plural: String,
+}
+
+impl RecipientRule {
+    /// A rule worded alike of one object and of several ("can't block").
+    pub fn uniform(words: impl Into<String>) -> Self {
+        let words = words.into();
+        Self { singular: words.clone(), plural: words }
+    }
+
+    /// A rule whose verb or pronoun agrees with its subject.
+    pub fn numbered(singular: impl Into<String>, plural: impl Into<String>) -> Self {
+        Self { singular: singular.into(), plural: plural.into() }
+    }
+
+    /// The rule after a subject of the given number.
+    pub fn words(&self, singular: bool) -> &str {
+        if singular { &self.singular } else { &self.plural }
+    }
+
+    /// The rule as the display of the ability itself: no subject, capitalized.
+    pub fn display(&self) -> String {
+        let mut chars = self.singular.chars();
+        chars
+            .next()
+            .map(|first| first.to_uppercase().chain(chars).collect())
+            .unwrap_or_default()
+    }
+}
+
+/// A static ability read as a sentence about the object that has it (see
+/// [`StaticAbilityKind::recipient_reading`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RecipientReading {
+    pub sentence: String,
+    /// The sentence opens with the recipient ("Enchanted creature can't
+    /// block"); a gate then trails it. Otherwise a gate leads ("As long as
+    /// ..., all creatures able to block enchanted creature do so").
+    pub subject_led: bool,
+}
+
+impl RecipientReading {
+    /// A recipient's name inside a sentence ("enchanted creature").
+    pub fn mid_sentence(name: &str) -> String {
+        let mut chars = name.chars();
+        chars
+            .next()
+            .map(|first| first.to_lowercase().chain(chars).collect())
+            .unwrap_or_default()
+    }
+
+    /// The sentence under `gate` ("as long as ..."), placed by its shape.
+    pub fn gated(&self, gate: Option<&str>) -> String {
+        match gate {
+            None => self.sentence.clone(),
+            Some(gate) if self.subject_led => format!("{} {gate}", self.sentence),
+            Some(gate) => format!("{gate}, {}", Self::mid_sentence(&self.sentence)),
+        }
+    }
+}
+
 /// Trait for static ability behavior.
 ///
 /// All static abilities implement this trait. Each ability is responsible for:
@@ -336,6 +404,31 @@ pub trait StaticAbilityKind: std::fmt::Debug + Send + Sync + StaticAbilityKindCl
     /// with a quoted rule needs no period of its own.
     fn display_with_ending(&self) -> (String, ironsmith_core::sentence_punctuation::SentenceEnding) {
         (self.display(), ironsmith_core::sentence_punctuation::SentenceEnding::Open)
+    }
+
+    /// [`Self::display`] as the typed parts of "<subject> <verb>
+    /// <predicate> [<condition>]", for the kinds that read as that sentence.
+    fn clause_reading(&self) -> Option<StaticClauseReading> {
+        None
+    }
+
+    /// The ability as a rule of whatever object has it ("can't block",
+    /// "attacks each combat if able"), for the kinds whose display is such a
+    /// rule with no subject of its own.
+    fn recipient_rule(&self) -> Option<RecipientRule> {
+        None
+    }
+
+    /// The ability as a sentence about the object that has it, named
+    /// `recipient` in the given number: its [`Self::recipient_rule`] after
+    /// that name, or a sentence of its own shape that names the recipient
+    /// elsewhere ("Prevent all damage that would be dealt to enchanted
+    /// creature").
+    fn recipient_reading(&self, recipient: &str, singular: bool) -> Option<RecipientReading> {
+        self.recipient_rule().map(|rule| RecipientReading {
+            sentence: format!("{recipient} {}", rule.words(singular)),
+            subject_led: true,
+        })
     }
 
     /// How this ability pairs commanders (CR 702.124), if it does.
@@ -1859,11 +1952,11 @@ impl PartialEq for StaticAbility {
             }
             StaticAbilityId::Ward => self.0.ward_cost() == other.0.ward_cost(),
             StaticAbilityId::Landwalk => self.0.landwalk_kind() == other.0.landwalk_kind(),
-            StaticAbilityId::PartnerWith | StaticAbilityId::Toxic => {
-                self.0.display() == other.0.display()
-            }
+            StaticAbilityId::PartnerWith => self.0.commander_pairing() == other.0.commander_pairing(),
+            StaticAbilityId::Toxic => self.0.toxic_amount() == other.0.toxic_amount(),
             _ if self.0.is_keyword() && other.0.is_keyword() => true,
-            _ => self.0.display() == other.0.display(),
+            _ => matches!((self.canonical_model(), other.canonical_model()),
+                (Some(left), Some(right)) if left == right),
         }
     }
 }
@@ -2131,6 +2224,25 @@ impl StaticAbility {
             return reading;
         }
         self.0.display()
+    }
+
+    /// The display sentence as typed parts (see
+    /// [`StaticAbilityKind::clause_reading`]). During a semantic audit the
+    /// parts are those of the audit display.
+    pub fn clause_reading(&self) -> Option<StaticClauseReading> {
+        self.0.clause_reading()
+    }
+
+    /// The ability as a rule of the object that has it (see
+    /// [`StaticAbilityKind::recipient_rule`]).
+    pub fn recipient_rule(&self) -> Option<RecipientRule> {
+        self.0.recipient_rule()
+    }
+
+    /// The ability as a sentence about the object that has it (see
+    /// [`StaticAbilityKind::recipient_reading`]).
+    pub fn recipient_reading(&self, recipient: &str, singular: bool) -> Option<RecipientReading> {
+        self.0.recipient_reading(recipient, singular)
     }
 
     /// [`Self::display`] and how it ends (see

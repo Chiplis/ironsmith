@@ -4,7 +4,7 @@ use crate::types::CardType;
 use crate::{ColorSet, CounterType, ManaCost, ObjectFilter, Value};
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, Eq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, Eq, TagKeyWalk, Hash)]
 pub enum DynamicManaDisplayHint {
     Default,
     ManaEqualTo,
@@ -22,7 +22,7 @@ impl Default for DynamicManaDisplayHint {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct DynamicManaCost {
     pub base: ManaCost,
     /// Resolve the base portion from the object whose spell or ability is
@@ -293,7 +293,7 @@ fn audit_for_each_text(value: &Value) -> String {
     clippy::large_enum_variant,
     reason = "costs retain typed object-filter and effect values inline across crate boundaries"
 )]
-#[derive(TagKeyWalk)]
+#[derive(TagKeyWalk, Hash)]
 pub enum Cost<E> {
     Mana(ManaCost),
     DynamicMana(DynamicManaCost),
@@ -712,14 +712,14 @@ pub trait CoreCostComponent: CostComponent {
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub enum TotalCostKind<C> {
     All(Vec<C>),
     OneOf(Vec<TotalCost<C>>),
 }
 
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[derive(Debug, Clone, PartialEq, TagKeyWalk)]
+#[derive(Debug, Clone, PartialEq, TagKeyWalk, Hash)]
 pub struct TotalCost<C> {
     kind: TotalCostKind<C>,
 }
@@ -1072,6 +1072,12 @@ impl AlternativeCostReference {
 
     pub fn method_name(&self) -> &str {
         &self.method_name
+    }
+
+    /// The composed keyword of the referenced casting method (see
+    /// [`crate::ComposedCostKeyword`]).
+    pub fn composed_keyword(&self) -> Option<crate::ComposedCostKeyword> {
+        crate::ComposedCostKeyword::from_method_name(&self.method_name)
     }
 
     pub fn mana_cost_text(&self) -> Option<&str> {

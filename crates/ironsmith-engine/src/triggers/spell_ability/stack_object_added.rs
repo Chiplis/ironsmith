@@ -8,5 +8,9 @@ impl TriggerMatcher for StackObjectAddedTrigger {
         event.downcast::<crate::events::spells::StackObjectAddedEvent>().is_some()
     }
     fn subscribed_kinds(&self) -> Option<Vec<EventKind>> { Some(vec![EventKind::StackObjectAdded]) }
+    fn display_lead(&self) -> Option<crate::triggers::TriggerLead> {
+        Some(crate::triggers::TriggerLead::Whenever)
+    }
+
     fn display(&self) -> String { "Whenever a spell or ability is put onto the stack".into() }
 }

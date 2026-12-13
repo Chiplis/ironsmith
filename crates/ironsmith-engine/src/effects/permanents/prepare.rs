@@ -9,6 +9,20 @@ use crate::zone::Zone;
 
 pub use ironsmith_core::PrepareEffect;
 
+crate::effect_defaults!(PrepareEffect => PrepareEffect;
+    EffectStructure, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+);
+
+impl crate::effects::TargetingCapability for PrepareEffect {
+    fn get_target_spec(&self) -> Option<&ChooseSpec> {
+        Some(&self.target)
+    }
+
+    fn target_description(&self) -> &'static str {
+        "permanent to prepare"
+    }
+}
+
 impl EffectExecutor for PrepareEffect {
     fn execute(
         &self,
@@ -54,14 +68,6 @@ impl EffectExecutor for PrepareEffect {
         }
 
         Ok(EffectOutcome::count(count))
-    }
-
-    fn get_target_spec(&self) -> Option<&ChooseSpec> {
-        Some(&self.target)
-    }
-
-    fn target_description(&self) -> &'static str {
-        "permanent to prepare"
     }
 }
 

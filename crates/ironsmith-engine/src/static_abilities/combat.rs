@@ -577,6 +577,9 @@ impl StaticAbilityKind for BlockCost {
 /// Macro to define simple combat abilities.
 macro_rules! define_combat_ability {
     ($name:ident, $id:ident, $display:expr) => {
+        define_combat_ability!($name, $id, $display, None);
+    };
+    ($name:ident, $id:ident, $display:expr, $rule:expr) => {
         #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
         pub struct $name;
 
@@ -599,6 +602,10 @@ macro_rules! define_combat_ability {
 
             fn display(&self) -> String {
                 $display.to_string()
+            }
+
+            fn recipient_rule(&self) -> Option<super::RecipientRule> {
+                $rule
             }
         }
     };
@@ -624,7 +631,11 @@ impl StaticAbilityKind for Unblockable {
     }
 
     fn display(&self) -> String {
-        "Can't be blocked".to_string()
+        self.recipient_rule().map(|rule| rule.display()).unwrap_or_default()
+    }
+
+    fn recipient_rule(&self) -> Option<super::RecipientRule> {
+        Some(super::RecipientRule::uniform("can't be blocked"))
     }
 
     fn is_unblockable(&self) -> bool {
@@ -654,7 +665,11 @@ impl StaticAbilityKind for FlyingRestriction {
     }
 
     fn display(&self) -> String {
-        "Can't be blocked except by creatures with flying or reach".to_string()
+        self.recipient_rule().map(|rule| rule.display()).unwrap_or_default()
+    }
+
+    fn recipient_rule(&self) -> Option<super::RecipientRule> {
+        Some(super::RecipientRule::uniform("can't be blocked except by creatures with flying or reach"))
     }
 
     fn grants_evasion(&self) -> bool {
@@ -672,7 +687,11 @@ impl StaticAbilityKind for FlyingOnlyRestriction {
     }
 
     fn display(&self) -> String {
-        "Can't be blocked except by creatures with flying".to_string()
+        self.recipient_rule().map(|rule| rule.display()).unwrap_or_default()
+    }
+
+    fn recipient_rule(&self) -> Option<super::RecipientRule> {
+        Some(super::RecipientRule::uniform("can't be blocked except by creatures with flying"))
     }
 
     fn grants_evasion(&self) -> bool {
@@ -690,7 +709,11 @@ impl StaticAbilityKind for CanBlockFlying {
     }
 
     fn display(&self) -> String {
-        "Can block creatures with flying".to_string()
+        self.recipient_rule().map(|rule| rule.display()).unwrap_or_default()
+    }
+
+    fn recipient_rule(&self) -> Option<super::RecipientRule> {
+        Some(super::RecipientRule::uniform("can block creatures with flying"))
     }
 }
 
@@ -704,7 +727,11 @@ impl StaticAbilityKind for CanBlockOnlyFlying {
     }
 
     fn display(&self) -> String {
-        "Can block only creatures with flying".to_string()
+        self.recipient_rule().map(|rule| rule.display()).unwrap_or_default()
+    }
+
+    fn recipient_rule(&self) -> Option<super::RecipientRule> {
+        Some(super::RecipientRule::uniform("can block only creatures with flying"))
     }
 }
 
@@ -722,6 +749,14 @@ impl StaticAbilityKind for CanBlockAsThoughNoLandwalk {
     fn display(&self) -> String {
         "This creature can block creatures with landwalk abilities as though they didn't have those abilities".to_string()
     }
+
+    /// The rule names whatever creature has it.
+    fn recipient_reading(&self, recipient: &str, _singular: bool) -> Option<super::RecipientReading> {
+        Some(super::RecipientReading {
+            sentence: format!("{recipient} {}", "can block creatures with landwalk abilities as though they didn't have those abilities"),
+            subject_led: true,
+        })
+    }
 }
 
 /// "This creature can block as though it were untapped" (Masako the
@@ -738,6 +773,14 @@ impl StaticAbilityKind for CanBlockAsThoughUntapped {
     fn display(&self) -> String {
         "This creature can block as though it were untapped".to_string()
     }
+
+    /// The rule names whatever creature has it.
+    fn recipient_reading(&self, recipient: &str, singular: bool) -> Option<super::RecipientReading> {
+        Some(super::RecipientReading {
+            sentence: format!("{recipient} {}", if singular { "can block as though it were untapped" } else { "can block as though they were untapped" }),
+            subject_led: true,
+        })
+    }
 }
 
 /// This creature can block an attacker with shadow by ignoring only the
@@ -753,6 +796,16 @@ impl StaticAbilityKind for CanBlockAsThoughNoShadow {
     fn display(&self) -> String {
         "This creature can block creatures with shadow as though they didn't have shadow"
             .to_string()
+    }
+
+    /// The rule names whatever creature has it.
+    fn recipient_reading(&self, recipient: &str, _singular: bool) -> Option<super::RecipientReading> {
+        Some(super::RecipientReading {
+            sentence: format!(
+                "{recipient} can block creatures with shadow as though they didn't have shadow"
+            ),
+            subject_led: true,
+        })
     }
 
     fn blocks_as_though_no_shadow(&self) -> bool {
@@ -1177,15 +1230,19 @@ impl StaticAbilityKind for CanBlockAdditionalForEach {
     }
 
     fn display(&self) -> String {
+        self.recipient_rule().map(|rule| rule.display()).unwrap_or_default()
+    }
+
+    fn recipient_rule(&self) -> Option<super::RecipientRule> {
         let count = if self.additional == 1 {
             "an additional creature".to_string()
         } else {
             format!("{} additional creatures", self.additional)
         };
-        format!(
-            "Can block {count} each combat for each {}",
+        Some(super::RecipientRule::uniform(format!(
+            "can block {count} each combat for each {}",
             self.filter.description()
-        )
+        )))
     }
 
     fn additional_blockable_attackers_for_source(
@@ -1225,16 +1282,20 @@ impl StaticAbilityKind for CanBlockAdditionalCreatureEachCombat {
     }
 
     fn display(&self) -> String {
-        if self.additional == 1 {
-            "Can block an additional creature each combat".to_string()
+        self.recipient_rule().map(|rule| rule.display()).unwrap_or_default()
+    }
+
+    fn recipient_rule(&self) -> Option<super::RecipientRule> {
+        Some(super::RecipientRule::uniform(if self.additional == 1 {
+            "can block an additional creature each combat".to_string()
         } else {
             // "Can block an additional seven creatures each combat".
             let count = u32::try_from(self.additional)
                 .ok()
                 .and_then(ironsmith_core::cardinal_word)
                 .unwrap_or_else(|| self.additional.to_string());
-            format!("Can block an additional {count} creatures each combat")
-        }
+            format!("can block an additional {count} creatures each combat")
+        }))
     }
 
     fn additional_blockable_attackers(&self) -> Option<usize> {
@@ -1514,13 +1575,19 @@ impl StaticAbilityKind for CantBeBlockedAsLongAsDefendingPlayerControlsCardType 
     }
 
     fn display(&self) -> String {
+        self.recipient_rule().map(|rule| rule.display()).unwrap_or_default()
+    }
+
+    fn recipient_rule(&self) -> Option<super::RecipientRule> {
         let type_word = unblockable_card_type_word(self.card_type);
         let article = if matches!(type_word.chars().next(), Some('a' | 'e' | 'i' | 'o' | 'u')) {
             "an"
         } else {
             "a"
         };
-        format!("Can't be blocked as long as defending player controls {article} {type_word}")
+        Some(super::RecipientRule::uniform(format!(
+            "can't be blocked as long as defending player controls {article} {type_word}"
+        )))
     }
 
     fn grants_evasion(&self) -> bool {
@@ -1556,6 +1623,10 @@ impl StaticAbilityKind for CantBeBlockedAsLongAsDefendingPlayerControlsCardTypes
     }
 
     fn display(&self) -> String {
+        self.recipient_rule().map(|rule| rule.display()).unwrap_or_default()
+    }
+
+    fn recipient_rule(&self) -> Option<super::RecipientRule> {
         let type_words = self
             .card_types
             .iter()
@@ -1567,7 +1638,9 @@ impl StaticAbilityKind for CantBeBlockedAsLongAsDefendingPlayerControlsCardTypes
         } else {
             "a"
         };
-        format!("Can't be blocked as long as defending player controls {article} {type_words}")
+        Some(super::RecipientRule::uniform(format!(
+            "can't be blocked as long as defending player controls {article} {type_words}"
+        )))
     }
 
     fn grants_evasion(&self) -> bool {
@@ -1592,8 +1665,13 @@ impl StaticAbilityKind for CantBeBlockedWhileDefendingPlayerControlsMostCreature
     }
 
     fn display(&self) -> String {
-        "Can't be blocked as long as defending player controls the most creatures or is tied for the most"
-            .to_string()
+        self.recipient_rule().map(|rule| rule.display()).unwrap_or_default()
+    }
+
+    fn recipient_rule(&self) -> Option<super::RecipientRule> {
+        Some(super::RecipientRule::uniform(
+            "can't be blocked as long as defending player controls the most creatures or is tied for the most",
+        ))
     }
 
     fn grants_evasion(&self) -> bool {
@@ -1612,8 +1690,14 @@ impl StaticAbilityKind for CantBeBlockedUnlessAttackingOwnerOrOwnersPermanent {
     }
 
     fn display(&self) -> String {
-        "Can't be blocked unless it's attacking its owner or a permanent its owner controls"
-            .to_string()
+        self.recipient_rule().map(|rule| rule.display()).unwrap_or_default()
+    }
+
+    fn recipient_rule(&self) -> Option<super::RecipientRule> {
+        Some(super::RecipientRule::numbered(
+            "can't be blocked unless it's attacking its owner or a permanent its owner controls",
+            "can't be blocked unless they're attacking their owner or a permanent their owner controls",
+        ))
     }
 
     fn grants_evasion(&self) -> bool {
@@ -1639,10 +1723,14 @@ impl StaticAbilityKind for CantBeBlockedByPowerOrLess {
     }
 
     fn display(&self) -> String {
-        format!(
-            "Can't be blocked by creatures with power {} or less",
+        self.recipient_rule().map(|rule| rule.display()).unwrap_or_default()
+    }
+
+    fn recipient_rule(&self) -> Option<super::RecipientRule> {
+        Some(super::RecipientRule::uniform(format!(
+            "can't be blocked by creatures with power {} or less",
             self.threshold
-        )
+        )))
     }
 
     fn grants_evasion(&self) -> bool {
@@ -1672,10 +1760,14 @@ impl StaticAbilityKind for CantBeBlockedByPowerOrGreater {
     }
 
     fn display(&self) -> String {
-        format!(
-            "Can't be blocked by creatures with power {} or greater",
+        self.recipient_rule().map(|rule| rule.display()).unwrap_or_default()
+    }
+
+    fn recipient_rule(&self) -> Option<super::RecipientRule> {
+        Some(super::RecipientRule::uniform(format!(
+            "can't be blocked by creatures with power {} or greater",
             self.threshold
-        )
+        )))
     }
 
     fn grants_evasion(&self) -> bool {
@@ -1723,6 +1815,10 @@ impl StaticAbilityKind for CantBeBlockedByMoreThan {
     }
 
     fn display(&self) -> String {
+        self.recipient_rule().map(|rule| rule.display()).unwrap_or_default()
+    }
+
+    fn recipient_rule(&self) -> Option<super::RecipientRule> {
         let noun = if self.max_blockers == 1 {
             "creature"
         } else {
@@ -1730,12 +1826,12 @@ impl StaticAbilityKind for CantBeBlockedByMoreThan {
         };
         // Oracle spells a single blocker as a word: "more than one creature".
         if self.max_blockers == 1 && ironsmith_core::semantic_audit::semantic_audit_active() {
-            return "Can't be blocked by more than one creature".to_string();
+            return Some(super::RecipientRule::uniform("can't be blocked by more than one creature"));
         }
-        format!(
-            "Can't be blocked by more than {} {}",
+        Some(super::RecipientRule::uniform(format!(
+            "can't be blocked by more than {} {}",
             self.max_blockers, noun
-        )
+        )))
     }
 
     fn grants_evasion(&self) -> bool {
@@ -1765,10 +1861,23 @@ impl StaticAbilityKind for CantBeBlockedExceptByNOrMore {
     }
 
     fn display(&self) -> String {
-        format!(
-            "Can't be blocked except by {} or more creatures",
+        self.recipient_rule().map(|rule| rule.display()).unwrap_or_default()
+    }
+
+    fn recipient_rule(&self) -> Option<super::RecipientRule> {
+        // The audit reading counts the blockers in words, as printed
+        // ("except by three or more creatures").
+        if ironsmith_core::semantic_audit::semantic_audit_active()
+            && let Some(word) = ironsmith_core::cardinal_word(self.min_blockers as u32)
+        {
+            return Some(super::RecipientRule::uniform(format!(
+                "can't be blocked except by {word} or more creatures"
+            )));
+        }
+        Some(super::RecipientRule::uniform(format!(
+            "can't be blocked except by {} or more creatures",
             self.min_blockers
-        )
+        )))
     }
 
     fn grants_evasion(&self) -> bool {
@@ -1784,14 +1893,19 @@ impl StaticAbilityKind for CantBeBlockedExceptByNOrMore {
 define_combat_ability!(
     CanBlockAnyNumber,
     CanBlockAnyNumber,
-    "Can block any number of creatures"
+    "Can block any number of creatures",
+    Some(super::RecipientRule::uniform("can block any number of creatures"))
 );
 
 // Can attack as though it didn't have defender.
 define_combat_ability!(
     CanAttackAsThoughNoDefender,
     CanAttackAsThoughNoDefender,
-    "Can attack as though it didn't have defender"
+    "Can attack as though it didn't have defender",
+    Some(super::RecipientRule::numbered(
+        "can attack as though it didn't have defender",
+        "can attack as though they didn't have defender",
+    ))
 );
 
 /// A defender exception scoped to defending players who attacked this
@@ -1839,7 +1953,11 @@ impl StaticAbilityKind for CanAttackPlayersWhoAttackedControllerLastTurnAsThough
 define_combat_ability!(
     CanAttackAsThoughHaste,
     CanAttackAsThoughHaste,
-    "Can attack as though it had haste"
+    "Can attack as though it had haste",
+    Some(super::RecipientRule::numbered(
+        "can attack as though it had haste",
+        "can attack as though they had haste",
+    ))
 );
 
 // "All creatures can attack your opponents and planeswalkers your opponents
@@ -1861,7 +1979,11 @@ impl StaticAbilityKind for MustAttack {
     }
 
     fn display(&self) -> String {
-        "Attacks each combat if able".to_string()
+        self.recipient_rule().map(|rule| rule.display()).unwrap_or_default()
+    }
+
+    fn recipient_rule(&self) -> Option<super::RecipientRule> {
+        Some(super::RecipientRule::numbered("attacks each combat if able", "attack each combat if able"))
     }
 
     // Note: Must attack checking is done in the combat rules engine
@@ -2468,7 +2590,7 @@ impl CantAttackUnlessCondition {
                     ))
                 }
                 DefendingPlayerAttackCondition::IsMonarch => {
-                    Some(game.monarch == Some(defending_player))
+                    Some(game.monarch() == Some(defending_player))
                 }
             },
             CantAttackUnlessConditionSpec::SourceCondition(_)
@@ -2981,7 +3103,11 @@ impl StaticAbilityKind for MustBlock {
     }
 
     fn display(&self) -> String {
-        "Blocks each combat if able".to_string()
+        self.recipient_rule().map(|rule| rule.display()).unwrap_or_default()
+    }
+
+    fn recipient_rule(&self) -> Option<super::RecipientRule> {
+        Some(super::RecipientRule::numbered("blocks each combat if able", "block each combat if able"))
     }
 
     // Note: Must block checking is done in the combat rules engine
@@ -3008,7 +3134,11 @@ impl StaticAbilityKind for CantAttack {
     }
 
     fn display(&self) -> String {
-        "Can't attack".to_string()
+        self.recipient_rule().map(|rule| rule.display()).unwrap_or_default()
+    }
+
+    fn recipient_rule(&self) -> Option<super::RecipientRule> {
+        Some(super::RecipientRule::uniform("can't attack"))
     }
 
     fn apply_restrictions(&self, game: &mut GameState, source: ObjectId, _controller: PlayerId) {
@@ -3146,7 +3276,11 @@ impl StaticAbilityKind for CantAttackUnlessControllerCastCreatureSpellThisTurn {
     }
 
     fn display(&self) -> String {
-        "Can't attack unless you've cast a creature spell this turn".to_string()
+        self.recipient_rule().map(|rule| rule.display()).unwrap_or_default()
+    }
+
+    fn recipient_rule(&self) -> Option<super::RecipientRule> {
+        Some(super::RecipientRule::uniform("can't attack unless you've cast a creature spell this turn"))
     }
 
     fn apply_restrictions(&self, game: &mut GameState, source: ObjectId, controller: PlayerId) {
@@ -3187,7 +3321,11 @@ impl StaticAbilityKind for CantAttackUnlessControllerCastNonCreatureSpellThisTur
     }
 
     fn display(&self) -> String {
-        "Can't attack unless you've cast a noncreature spell this turn".to_string()
+        self.recipient_rule().map(|rule| rule.display()).unwrap_or_default()
+    }
+
+    fn recipient_rule(&self) -> Option<super::RecipientRule> {
+        Some(super::RecipientRule::uniform("can't attack unless you've cast a noncreature spell this turn"))
     }
 
     fn apply_restrictions(&self, game: &mut GameState, source: ObjectId, controller: PlayerId) {
@@ -3238,7 +3376,11 @@ impl StaticAbilityKind for CantBlock {
     }
 
     fn display(&self) -> String {
-        "Can't block".to_string()
+        self.recipient_rule().map(|rule| rule.display()).unwrap_or_default()
+    }
+
+    fn recipient_rule(&self) -> Option<super::RecipientRule> {
+        Some(super::RecipientRule::uniform("can't block"))
     }
 
     fn apply_restrictions(&self, game: &mut GameState, source: ObjectId, _controller: PlayerId) {
@@ -3255,11 +3397,42 @@ impl StaticAbilityKind for CantBlock {
 }
 
 // May assign combat damage as though it weren't blocked (Thorn Elemental).
-define_combat_ability!(
-    MayAssignDamageAsUnblocked,
-    MayAssignDamageAsUnblocked,
-    "You may have this creature assign its combat damage as though it weren't blocked"
-);
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct MayAssignDamageAsUnblocked;
+
+impl StaticAbilityKind for MayAssignDamageAsUnblocked {
+    fn id(&self) -> StaticAbilityId {
+        StaticAbilityId::MayAssignDamageAsUnblocked
+    }
+
+    fn canonical_model(&self) -> Option<super::CompiledStaticAbility> {
+        Some(super::CompiledStaticAbility {
+            id: Some(StaticAbilityId::MayAssignDamageAsUnblocked),
+            label: self.display(),
+            payload: ironsmith_core::StaticAbilityPayload::None,
+        })
+    }
+
+    fn may_generate_continuous_effects(&self) -> bool {
+        false
+    }
+
+    fn display(&self) -> String {
+        "You may have this creature assign its combat damage as though it weren't blocked".to_string()
+    }
+
+    /// The ability's "you" is the controller of the creature that has it.
+    fn recipient_reading(&self, recipient: &str, singular: bool) -> Option<super::RecipientReading> {
+        // Several creatures each keep the ability as their own ("Creatures
+        // you control with trample have \"You may have this creature ...\"").
+        singular.then(|| super::RecipientReading {
+            sentence: format!(
+                "{recipient}'s controller may have it assign its combat damage as though it weren't blocked"
+            ),
+            subject_led: true,
+        })
+    }
+}
 
 // Assigns combat damage as though it weren't blocked (Outmaneuver).
 define_combat_ability!(

@@ -72,7 +72,17 @@ impl EmblemDescription {
     }
 }
 
-pub trait EffectPayload: Any + Debug + Send + Sync + erased_serde::Serialize + ironsmith_core::tag::TagKeyWalk {
+use ironsmith_core::effect_capabilities::{EffectKind, RegisteredEffect};
+
+impl RegisteredEffect for crate::effects::ScaleXValueEffect {
+    fn effect_kind(&self) -> EffectKind { EffectKind::ScaleXValueEffect }
+}
+
+impl RegisteredEffect for crate::effects::cards::ImprintFromHandEffect {
+    fn effect_kind(&self) -> EffectKind { EffectKind::ImprintFromHandEffect }
+}
+
+pub trait EffectPayload: RegisteredEffect + Any + Debug + Send + Sync + erased_serde::Serialize + ironsmith_core::tag::TagKeyWalk {
     fn clone_box(&self) -> Box<dyn EffectPayload>;
     fn as_any(&self) -> &dyn Any;
     fn type_name(&self) -> &'static str;
@@ -84,7 +94,7 @@ pub trait EffectPayload: Any + Debug + Send + Sync + erased_serde::Serialize + i
 
 impl<T> EffectPayload for T
 where
-    T: Any + Debug + Clone + Send + Sync + serde::Serialize + ironsmith_core::tag::TagKeyWalk,
+    T: RegisteredEffect + Any + Debug + Clone + Send + Sync + serde::Serialize + ironsmith_core::tag::TagKeyWalk,
 {
     fn clone_box(&self) -> Box<dyn EffectPayload> {
         Box::new(self.clone())
@@ -135,16 +145,6 @@ impl serde::Serialize for SerializablePayload<'_> {
     }
 }
 
-fn stable_payload_kind(type_name: &str) -> &str {
-    type_name
-        .split('<')
-        .next()
-        .unwrap_or(type_name)
-        .rsplit("::")
-        .next()
-        .unwrap_or(type_name)
-}
-
 impl serde::Serialize for Effect {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
@@ -153,7 +153,7 @@ impl serde::Serialize for Effect {
         use serde::ser::SerializeStruct as _;
 
         let mut state = serializer.serialize_struct("CompiledEffect", 2)?;
-        state.serialize_field("kind", stable_payload_kind(self.payload_type_name()))?;
+        state.serialize_field("kind", Self::unwrap_payload(&*self.0).effect_kind().wire_name())?;
         state.serialize_field("payload", &SerializablePayload(&*self.0))?;
         state.end()
     }
@@ -621,7 +621,7 @@ impl Effect {
     /// Inspect only programs executed now; owned ability templates remain
     /// available through the general visitor for codecs and text changes.
     pub fn visit_resolution_child_effects(&self, visitor: &mut dyn FnMut(&Effect)) {
-        if ironsmith_core::effect_capabilities::library_movement_policy(self.payload_type_name())
+        if Self::unwrap_payload(&*self.0).effect_kind().library_movement()
             != ironsmith_core::effect_capabilities::LibraryMovementPolicy::Deferred {
             self.visit_child_effects(visitor);
         }
@@ -3071,8 +3071,8 @@ impl ironsmith_core::library_movement::LibraryMovement for Effect {
         context: &mut ironsmith_core::library_movement::LibraryMovementContext,
     ) -> bool {
         use ironsmith_core::library_movement::payload_library_movement;
-        use ironsmith_core::effect_capabilities::{LibraryMovementPolicy, library_movement_policy};
-        match library_movement_policy(self.payload_type_name()) {
+        use ironsmith_core::effect_capabilities::LibraryMovementPolicy;
+        match Self::unwrap_payload(&*self.0).effect_kind().library_movement() {
             LibraryMovementPolicy::Leaf | LibraryMovementPolicy::Deferred => return false,
             LibraryMovementPolicy::Moves | LibraryMovementPolicy::Unknown => return true,
             LibraryMovementPolicy::Inspect => {}

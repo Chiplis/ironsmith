@@ -97,7 +97,7 @@ fn tc1_lifelink_uses_live_abilities_controller_and_departure_lki() {
         if depart {
             g.move_object_by_effect(id, Zone::Graveyard).unwrap();
         }
-        resolve_stack_entry_with(&mut g, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(&mut g, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         assert_eq!(
             (g.player(A).unwrap().life, g.player(BOB).unwrap().life),
             expected,
@@ -133,7 +133,7 @@ fn tc1_live_infect_and_wither_changes_control_counter_damage() {
                     Modification::RemoveAllAbilities
                 },
             );
-            resolve_stack_entry_with(&mut g, &mut SelectFirstDecisionMaker).unwrap();
+            resolve_stack_entry_with(&mut g, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
             assert_eq!(
                 g.counter_count(target, CounterType::MinusOneMinusOne),
                 u32::from(grant)
@@ -158,7 +158,7 @@ fn tc2_phased_countdowns_and_direct_counter_changes_do_nothing() {
         g.take_pending_trigger_events();
         upkeep(&mut g);
         g.phase_out(id);
-        resolve_stack_entry_with(&mut g, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(&mut g, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         assert_eq!(g.counter_count(id, counter), 2);
         assert!(
             g.add_counters_with_source(id, counter, 1, None, None)
@@ -187,7 +187,7 @@ fn tc3_cumulative_upkeep_intervening_if_stops_payment_after_departure_or_phasing
             accept: true,
             ..Default::default()
         };
-        resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_complete();
         assert_eq!(dm.prompts, 0);
         assert_eq!(g.player(A).unwrap().life, 20);
         if phase {
@@ -203,7 +203,7 @@ fn tc4_echo_tracks_extra_upkeeps_and_control_acquired_between_them() {
     let id = g.move_object_by_effect(hand, Zone::Battlefield).unwrap();
     upkeep(&mut g);
     assert_eq!(g.stack.len(), 1);
-    resolve_stack_entry_with(&mut g, &mut SelectFirstDecisionMaker).unwrap();
+    resolve_stack_entry_with(&mut g, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
     upkeep(&mut g);
     assert!(
         g.stack.is_empty(),
@@ -213,7 +213,7 @@ fn tc4_echo_tracks_extra_upkeeps_and_control_acquired_between_them() {
     g.set_current_controller(id, A).expect("finite controller fixture must refresh successfully");
     upkeep(&mut g);
     assert_eq!(g.stack.len(), 1, "reacquisition between upkeeps counts");
-    resolve_stack_entry_with(&mut g, &mut SelectFirstDecisionMaker).unwrap();
+    resolve_stack_entry_with(&mut g, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
     upkeep(&mut g);
     assert!(g.stack.is_empty());
 }
@@ -271,7 +271,7 @@ fn tc5_training_completion_requires_counters_and_tc6_accepts_team_attacker() {
             g.combat = Some(combat);
             assert_eq!(q.entries.len(), 1);
             put_triggers_on_stack_with_dm(&mut g, &mut q, &mut SelectFirstDecisionMaker).unwrap();
-            resolve_stack_entry_with(&mut g, &mut SelectFirstDecisionMaker).unwrap();
+            resolve_stack_entry_with(&mut g, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
             drain_pending_trigger_events(&mut g, &mut q);
             assert_eq!(
                 g.counter_count(id, CounterType::PlusOnePlusOne),
@@ -338,7 +338,7 @@ fn tc8_zero_cumulative_upkeep_still_offers_payment_or_sacrifice() {
             accept,
             ..Default::default()
         };
-        resolve_stack_entry_with(&mut g, &mut dm).unwrap();
+        resolve_stack_entry_with(&mut g, &mut dm).unwrap().expect_complete();
         assert_eq!(dm.prompts, 1);
         assert_eq!(g.object(id).is_some(), accept);
         assert_eq!(g.player(A).unwrap().life, 20);
@@ -391,7 +391,7 @@ fn xt3_exploit_looks_back_only_when_source_is_sacrificed_by_that_exploit() {
                 ..Default::default()
             },
         )
-        .unwrap();
+        .unwrap().expect_complete();
         drain_pending_trigger_events(&mut g, &mut q);
         assert_eq!(q.entries.len(), usize::from(!depart_before));
     }
@@ -412,7 +412,7 @@ fn resolve_keyword_creature(g: &mut GameState, blitz: bool) -> ObjectId {
         .mark_label_paid(if blitz { "Blitz" } else { "Dash" });
     g.object_mut(source).unwrap().optional_costs_paid = entry.optional_costs_paid.clone();
     g.push_to_stack(entry);
-    resolve_stack_entry_with(g, &mut SelectFirstDecisionMaker).unwrap();
+    resolve_stack_entry_with(g, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
     g.battlefield[0]
 }
 #[test]
@@ -464,7 +464,7 @@ fn a11_blitz_death_draw_belongs_to_current_controller_and_can_be_removed() {
         if !lose_abilities {
             assert_eq!(q.entries[0].controller, BOB);
             put_triggers_on_stack_with_dm(&mut g, &mut q, &mut SelectFirstDecisionMaker).unwrap();
-            resolve_stack_entry_with(&mut g, &mut SelectFirstDecisionMaker).unwrap();
+            resolve_stack_entry_with(&mut g, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         }
         assert_eq!(g.player(A).unwrap().hand.len(), 0);
         assert_eq!(
@@ -498,7 +498,7 @@ fn tc1_deathtouch_changes_before_damage_and_phased_source_uses_lki() {
                 Modification::RemoveAllAbilities
             },
         );
-        resolve_stack_entry_with(&mut g, &mut SelectFirstDecisionMaker).unwrap();
+        resolve_stack_entry_with(&mut g, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         assert_eq!(g.has_deathtouch_damage_since_sba(target), grant);
     }
     let mut g = game();
@@ -516,7 +516,7 @@ fn tc1_deathtouch_changes_before_damage_and_phased_source_uses_lki() {
         Modification::AddAbility(StaticAbility::lifelink()),
     );
     g.phase_out(source);
-    resolve_stack_entry_with(&mut g, &mut SelectFirstDecisionMaker).unwrap();
+    resolve_stack_entry_with(&mut g, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
     assert_eq!(g.player(A).unwrap().life, 21);
 }
 #[test]
@@ -537,7 +537,7 @@ fn granted_blitz_keeps_its_battlefield_abilities_and_clears_them_on_zone_change(
     entry.optional_costs_paid.mark_label_paid("Blitz");
     g.object_mut(source).unwrap().optional_costs_paid = entry.optional_costs_paid.clone();
     g.push_to_stack(entry);
-    resolve_stack_entry_with(&mut g, &mut SelectFirstDecisionMaker).unwrap();
+    resolve_stack_entry_with(&mut g, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
     let permanent = g.battlefield[0];
     assert!(g.current_has_static_ability_id(permanent, StaticAbilityId::Haste));
     modify(&mut g, permanent, Modification::ChangeController(BOB));

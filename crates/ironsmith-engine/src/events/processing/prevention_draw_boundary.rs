@@ -467,6 +467,10 @@ mod tests {
 
     #[derive(Debug, Clone)]
     struct TypedFailure;
+    crate::effect_defaults!(TypedFailure => Native;
+        EffectStructure, TargetingCapability, CostCapability, PreparedActionCapability, ManaProductionCapability, EffectForecast
+    );
+
     impl crate::effects::EffectExecutor for TypedFailure {
         fn execute(&self, _: &mut GameState, _: &mut ExecutionContext) -> Result<EffectOutcome, ExecutionError> {
             Err(ExecutionError::IncompleteEvidence("prevention suffix fixture".into()))

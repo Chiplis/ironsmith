@@ -79,7 +79,7 @@ fn echo_inspector_connives_only_itself_and_counts_nonland_discards() {
                 &mut queue,
                 &mut SelectFirstDecisionMaker,
             )
-            .unwrap();
+            .unwrap().expect_complete();
             assert!(game.player(alice).unwrap().library.is_empty());
             assert_eq!(game.player(alice).unwrap().hand.len(), 1);
             assert_eq!(game.player(bob).unwrap().library.len(), 1);
@@ -153,7 +153,7 @@ fn echo_inspector_connive_uses_current_or_last_controller() {
             &mut queue,
             &mut SelectFirstDecisionMaker,
         )
-        .unwrap();
+        .unwrap().expect_complete();
         assert_eq!(
             game.player(alice).unwrap().library.len(),
             1,
@@ -208,7 +208,7 @@ fn echo_inspector_original_entry_does_not_connive_a_later_incarnation() {
         &mut queue,
         &mut SelectFirstDecisionMaker,
     )
-    .unwrap();
+    .unwrap().expect_complete();
     assert!(game.player(alice).unwrap().library.is_empty());
     assert_eq!(game.player(alice).unwrap().hand.len(), 1);
     assert_eq!(

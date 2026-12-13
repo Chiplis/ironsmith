@@ -16,7 +16,7 @@ fn drain(game:&mut GameState,expected:usize){
  ironsmith::game_loop::drain_pending_trigger_events_with_dm(game,&mut queue,&mut dm).unwrap();
  assert_eq!(queue.entries.len(),expected);
  ironsmith::game_loop::put_triggers_on_stack(game,&mut queue).unwrap();
- while !game.stack.is_empty(){ironsmith::game_loop::resolve_stack_entry_with(game,&mut dm).unwrap();}
+ while !game.stack.is_empty(){ironsmith::game_loop::resolve_stack_entry_with(game,&mut dm).unwrap().expect_complete();}
 }
 const HOMESTEAD:&str="Mana cost: {3}\nType: Artifact — Vehicle\nPower/Toughness: 1/1\nWhenever Rolling Homestead becomes a creature, you may put a +1/+1 counter on this creature. If you don't, create a 1/1 white Citizen creature token.\nCrew 2";
 #[test]
@@ -35,7 +35,7 @@ fn rolling_homestead_fullsource_crew_observes_only_actual_noncreature_to_creatur
    }
    game.untap(crew);game.untap(vehicle);
    play::activate(&mut game,vehicle,index,&mut play::Script::default());
-   ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();
+   ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();
    assert!(game.current_is_creature(vehicle));
    let old=game.counter_count(vehicle,CounterType::PlusOnePlusOne);
    drain(&mut game,usize::from(old<expected_counter));
@@ -70,7 +70,7 @@ fn the_transition_reader_is_generic_over_card_types(){
   game.refresh_continuous_state().unwrap();drain(&mut game,0);
   let index=play::activated_at(&definition,0);
   play::activate(&mut game,source,index,&mut play::Script::default());
-  ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap();drain(&mut game,1);
+  ironsmith::game_loop::resolve_stack_entry_with(&mut game,&mut SelectFirstDecisionMaker).unwrap().expect_complete();drain(&mut game,1);
   assert_eq!(game.player(A).unwrap().life,21);
  }
 }

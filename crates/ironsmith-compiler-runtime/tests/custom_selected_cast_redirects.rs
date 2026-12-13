@@ -97,7 +97,7 @@ fn selected_price_allows_entry_and_replaces_only_its_spell_and_permanent_departu
         announce(&mut normal, action);
         let stack = normal.stack[0].object_id;
         let stable = normal.object(stack).unwrap().stable_id;
-        ironsmith::game_loop::resolve_stack_entry_with(&mut normal, &mut SelectFirstDecisionMaker).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut normal, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         let finished = normal.find_object_by_stable_id(stable).unwrap();
         assert_eq!(normal.object(finished).unwrap().zone, Zone::Graveyard);
         assert_eq!(normal.player(A).unwrap().life, 21);
@@ -122,7 +122,7 @@ fn selected_price_allows_entry_and_replaces_only_its_spell_and_permanent_departu
         execute_effect(&mut countered, &Effect::new(ironsmith::effects::CounterEffect::new(ChooseSpec::SpecificObject(stack))), &mut EffectContext::new_default(stack, A)).unwrap();
         let exiled = countered.find_object_by_stable_id(stable).unwrap();
         assert_eq!(countered.object(exiled).unwrap().zone, Zone::Exile, "counter replaces the stack departure");
-        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap();
+        ironsmith::game_loop::resolve_stack_entry_with(&mut game, &mut SelectFirstDecisionMaker).unwrap().expect_complete();
         let permanent = game.find_object_by_stable_id(stable).unwrap();
         assert_eq!(game.object(permanent).unwrap().zone, Zone::Battlefield, "successful resolution must not be exiled");
         assert!(game.object(permanent).unwrap().card_types.contains(&ironsmith::types::CardType::Artifact));
