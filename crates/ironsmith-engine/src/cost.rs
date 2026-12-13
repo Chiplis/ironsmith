@@ -294,16 +294,13 @@ pub fn can_pay_cost_with_reason(
     cost: &TotalCost,
     reason: crate::costs::PaymentReason,
 ) -> Result<(), CostPaymentError> {
-    let mut decision_maker = crate::decision::SelectFirstDecisionMaker;
-    let mut execution =
-        crate::effects::ExecutionContext::new(source_id, player, &mut decision_maker);
-    crate::special_actions::can_pay_total_cost_with_reason_in_context(
+    crate::special_actions::can_pay_cost_in_fresh_context(
         game,
         player,
         source_id,
         cost,
         reason,
-        &mut execution,
+        crate::special_actions::CostQueryFunding::Available,
     )
 }
 

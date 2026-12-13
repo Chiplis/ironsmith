@@ -523,15 +523,30 @@ pub fn analyze_priority_context(
     priority_player: PlayerId,
 ) -> Result<crate::decisions::context::PriorityContext, GameLoopError> {
     let priority_players = game.priority_team_players();
-    let mut actions = Vec::new();
-    for player in priority_players.iter().copied() {
+    // Reuse the first menu's allocation. Keep the earliest occurrence
+    // across payment routes and teammates, including nonadjacent duplicates.
+    let mut menus = priority_players.iter().copied();
+    let mut actions = match menus.next() {
+        Some(player) => priority_menu_actions(game, player)?,
+        None => Vec::new(),
+    };
+    let mut kept = 0;
+    for read in 0..actions.len() {
+        if !actions[..kept].contains(&actions[read]) {
+            if kept != read {
+                actions.swap(kept, read);
+            }
+            kept += 1;
+        }
+    }
+    actions.truncate(kept);
+    for player in menus {
         for action in priority_menu_actions(game, player)? {
             if !actions.contains(&action) {
                 actions.push(action);
             }
         }
     }
-    let mut commander_actions = Vec::new();
     for player in priority_players {
         let offered = if priority_analysis_bounded() {
             bounded_commander_actions(game, player, priority_analysis_bounded_proof_budget())?
@@ -539,12 +554,11 @@ pub fn analyze_priority_context(
             compute_commander_actions(game, player)?
         };
         for action in offered {
-            if !commander_actions.contains(&action) && !actions.contains(&action) {
-                commander_actions.push(action);
+            if !actions.contains(&action) {
+                actions.push(action);
             }
         }
     }
-    actions.extend(commander_actions);
     // CR 732.2: the loop this player just completed may be repeated.
     if game.loop_shortcut_offered_to(priority_player) {
         actions.push(LegalAction::ShortcutLoop);

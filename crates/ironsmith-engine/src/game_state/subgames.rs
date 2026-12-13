@@ -1042,9 +1042,9 @@ impl GameState {
     /// Host starting-procedure boundary. Repeated calls cannot overwrite facts.
     pub fn capture_game_start_object_states(&mut self) {
         if self.initial_object_states.is_some() { return; }
-        self.initial_object_states = Some(self.objects_in_deterministic_order().into_iter()
+        self.initial_object_states = Some(Arc::new(self.objects_in_deterministic_order().into_iter()
             .map(|object| (object.stable_id, (object.zone, self.is_face_down(object.id))))
-            .collect());
+            .collect()));
     }
     pub fn initial_object_state(&self, id: ObjectId) -> Result<Option<(Zone, bool)>, crate::effects::ExecutionError> {
         let states = self.initial_object_states.as_ref().ok_or_else(||

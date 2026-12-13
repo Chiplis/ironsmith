@@ -139,8 +139,7 @@ pub fn priority_analysis_inert_sources(
             | StaticAbilityId::AttachedControllerMayPayCostToIgnoreSourceEffectUntilEndOfTurn
             | StaticAbilityId::AnyPlayerMayPayManaToIgnoreSourceEffectUntilEndOfTurn
             | StaticAbilityId::PlayerMaySacrificePermanentToIgnoreSourceEffectUntilEndOfTurn)
-            || matches!(rule.compiled_model().map(|model| &model.payload),
-                Some(ironsmith_core::StaticAbilityPayload::IntrinsicImmediateAction { .. }))
+            || crate::special_actions::is_intrinsic_action(ability)
     };
     sources
         .iter()
@@ -1838,20 +1837,18 @@ fn special_action_is_legal(
     }
 }
 
-fn add_battlefield_actions(
+fn add_battlefield_special_actions(
     game: &GameState,
     actions: &mut Vec<LegalAction>,
     player: PlayerId,
     controlled_battlefield: &[ObjectId],
-    view: &DerivedGameView<'_>,
-    battlefield_ability_ctx: &BattlefieldAbilityContext,
 ) -> Result<(), crate::effects::ExecutionError> {
     use crate::special_actions::{SpecialAction, can_perform_check};
 
     // Ignore-effect permissions may be usable by a player who does not
     // control the source. Scan every battlefield source before the ordinary
     // controlled-permanent pass so those special actions remain visible.
-    for source_id in game.zone_ids(Zone::Battlefield) {
+    for &source_id in &game.battlefield {
         if !requested_action_source(source_id) {
             continue;
         }
@@ -1878,10 +1875,9 @@ fn add_battlefield_actions(
         }
         // CR 116.2d: an ignore-this-effect permission is a current static
         // ability, so granted copies count and removed ones don't.
-        let current = game
-            .current_abilities(source_id)
-            .unwrap_or_else(|| source.abilities_vec());
-        for (ability_index, ability) in current.iter().enumerate() {
+        let current = game.current_characteristics_shared(source_id);
+        let abilities = current.as_ref().map_or(&source.abilities[..], |chars| chars.abilities.as_slice());
+        for (ability_index, ability) in abilities.iter().enumerate() {
             let crate::ability::AbilityKind::Static(static_ability) = &ability.kind else {
                 continue;
             };
@@ -1932,13 +1928,22 @@ fn add_battlefield_actions(
         }
     }
 
+    Ok(())
+}
+
+fn add_battlefield_actions(
+    game: &GameState,
+    actions: &mut Vec<LegalAction>,
+    player: PlayerId,
+    view: &DerivedGameView<'_>,
+    battlefield_ability_ctx: &BattlefieldAbilityContext,
+) -> Result<(), crate::effects::ExecutionError> {
     let simple_mana_analysis = view.simple_battlefield_mana_analysis(player);
     for &perm_id in simple_mana_analysis.relevant_source_ids() {
         if !requested_action_source(perm_id) {
             continue;
         }
         if let Some(perm) = game.object(perm_id) {
-            let source_facts = ActivationSourceFacts::for_source(game, perm_id, view);
             let cached_abilities = view.abilities_rc(perm_id);
             let abilities = cached_abilities.as_deref().unwrap_or(&perm.abilities);
             let mana_ability_indices = simple_mana_analysis.mana_ability_indices_for(perm_id);
@@ -1978,7 +1983,8 @@ fn add_battlefield_actions(
                 }
             }
 
-            if game.can_activate_non_mana_abilities(player) {
+            if !activated_ability_indices.is_empty() && game.can_activate_non_mana_abilities(player) {
+                let source_facts = ActivationSourceFacts::for_source(game, perm_id, view);
                 for &ability_index in activated_ability_indices {
                     let Some(ability) = abilities.get(ability_index) else {
                         continue;
@@ -2197,23 +2203,17 @@ fn compute_legal_actions_checked(
         .map_or((empty_zone, empty_zone), |player_obj| {
             (player_obj.hand.as_slice(), player_obj.graveyard.as_slice())
         });
-    let filtered_hand: Vec<_> = hand
-        .iter()
-        .copied()
-        .filter(|id| requested_action_source(*id))
-        .collect();
-    let mut filtered_graveyard: Vec<_> = graveyard
-        .iter()
-        .copied()
-        .filter(|id| requested_action_source(*id))
-        .collect();
-    let hand = filtered_hand.as_slice();
-    let mut actions = Vec::with_capacity(
-        1 + hand.len() * 6
-            + filtered_graveyard.len() * 2
-            + game.exile.len() * 2
-            + game.battlefield.len() * 4,
-    );
+    let scoped = |ids: &[ObjectId]| {
+        (!REQUESTED_ACTION_SOURCE.with(|source| matches!(source.get(), ActionScope::All)))
+            .then(|| ids.iter().copied().filter(|id| requested_action_source(*id)).collect::<Vec<_>>())
+    };
+    let filtered_hand = scoped(hand);
+    let hand = filtered_hand.as_deref().unwrap_or(hand);
+    let mut filtered_graveyard = scoped(graveyard);
+    // Most cards offer at most one action. LegalAction also holds the
+    // largest alternative cost, so reserving many slots per object across
+    // all zones is expensive. More complex menus grow normally.
+    let mut actions = Vec::with_capacity(1 + hand.len() + game.battlefield.len());
     let view_started_at = PerfTimer::start();
     let view = DerivedGameView::new(game);
     perf.derived_view_ms = view_started_at.elapsed_ms();
@@ -2250,12 +2250,12 @@ fn compute_legal_actions_checked(
                         .is_empty()
                 };
                 if covered {
-                    filtered_graveyard.push(card_id);
+                    filtered_graveyard.get_or_insert_with(|| graveyard.to_vec()).push(card_id);
                 }
             }
         }
     }
-    let graveyard = filtered_graveyard.as_slice();
+    let graveyard = filtered_graveyard.as_deref().unwrap_or(graveyard);
 
     let prewarm_started_at = PerfTimer::start();
     view.prewarm_characteristics(&game.battlefield);
@@ -2282,29 +2282,35 @@ fn compute_legal_actions_checked(
     perf.hand_summary_ms = hand_summary_started_at.elapsed_ms();
 
     let controlled_battlefield_started_at = PerfTimer::start();
-    let controlled_battlefield: Vec<_> = collect_controlled_battlefield(game, player)
-        .into_iter()
-        .filter(|id| requested_action_source(*id))
-        .collect();
+    // With no text changes, the summary covers both printed and
+    // intrinsic abilities, including split cards. All copied Rooms,
+    // face-down cards and partial queries retain the full scan.
+    let summary = game.effect_free_gate_open()
+        .then(|| view.unmodified_ability_summary()).flatten();
+    let scan_specials = summary.is_none_or(|s| s.battlefield_special_action);
+    let controlled_battlefield = scan_specials.then(|| {
+        let mut ids = collect_controlled_battlefield(game, player);
+        ids.retain(|id| requested_action_source(*id));
+        ids
+    });
     perf.controlled_battlefield_ms = controlled_battlefield_started_at.elapsed_ms();
 
     // Intrinsic paid actions are static permissions. They are discovered from
     // current abilities, so losing the permission removes the action at once.
-    for object in game.objects_in_deterministic_order() {
-        if !requested_action_source(object.id) { continue; }
-        let is_intrinsic_action = |ability: &crate::ability::Ability| {
-            matches!(&ability.kind, crate::ability::AbilityKind::Static(rule)
-                if matches!(rule.compiled_model().map(|model| &model.payload), Some(ironsmith_core::StaticAbilityPayload::IntrinsicImmediateAction { .. })))
-        };
-        if view.hidden_card_printed_abilities_lack(object, is_intrinsic_action) { continue; }
-        let Some(characteristics) = game.current_characteristics(object.id) else { continue; };
-        for (index, ability) in characteristics.abilities.iter().enumerate() {
-            if !is_intrinsic_action(ability) { continue; }
-            let action = crate::special_actions::SpecialAction::PerformIntrinsicAction {
-                source_id: object.id, ability_index: index,
-            };
-            if crate::special_actions::can_perform_check(&action, game, player).is_ok() {
-                actions.push(LegalAction::SpecialAction(action));
+    if summary.is_none_or(|s| s.intrinsic_action) {
+        use crate::special_actions::is_intrinsic_action;
+        for object in game.objects_in_deterministic_order() {
+            if !requested_action_source(object.id) { continue; }
+            if view.hidden_card_printed_abilities_lack(object, is_intrinsic_action) { continue; }
+            let Some(characteristics) = game.current_characteristics_shared(object.id) else { continue; };
+            for (index, ability) in characteristics.abilities.iter().enumerate() {
+                if !is_intrinsic_action(ability) { continue; }
+                let action = crate::special_actions::SpecialAction::PerformIntrinsicAction {
+                    source_id: object.id, ability_index: index,
+                };
+                if crate::special_actions::can_perform_check(&action, game, player).is_ok() {
+                    actions.push(LegalAction::SpecialAction(action));
+                }
             }
         }
     }
@@ -2400,7 +2406,7 @@ fn compute_legal_actions_checked(
     // Lost on the Range): the plot special action for the library's top card.
     // A special action has no action source, so it belongs to the global
     // query; per-source queries would rescan every permanent to rediscover it.
-    if requested_global_actions()
+    if scan_specials && requested_global_actions()
         && game.player_may_plot_nonland_from_top_of_library(player)
         && let Some(&top) = game.player(player).and_then(|state| state.library.last())
     {
@@ -2541,11 +2547,21 @@ fn compute_legal_actions_checked(
     }
 
     let battlefield_abilities_started_at = PerfTimer::start();
+    if let Some(controlled) = controlled_battlefield {
+        add_battlefield_special_actions(game, &mut actions, player, &controlled)?;
+    }
+    #[cfg(feature = "paranoid-invariants")]
+    if !scan_specials {
+        let mut full = Vec::new();
+        let mut controlled = collect_controlled_battlefield(game, player);
+        controlled.retain(|id| requested_action_source(*id));
+        add_battlefield_special_actions(game, &mut full, player, &controlled)?;
+        assert!(full.is_empty() && !game.player_may_plot_nonland_from_top_of_library(player));
+    }
     add_battlefield_actions(
         game,
         &mut actions,
         player,
-        &controlled_battlefield,
         &view,
         &battlefield_ability_ctx,
     )?;
@@ -2558,12 +2574,16 @@ fn compute_legal_actions_checked(
     perf.battlefield_ability_affordability_ms = battlefield_breakdown.affordability_ms;
 
     let non_battlefield_abilities_started_at = PerfTimer::start();
-    let non_battlefield_ids: Vec<_> =
-        collect_non_battlefield_source_ids(game, player, hand, graveyard)
-            .into_iter()
-            .filter(|id| requested_action_source(*id))
-            .collect();
-    add_non_battlefield_ability_actions(game, &mut actions, player, &non_battlefield_ids, &view);
+    if view.may_activate_off_battlefield() || cfg!(feature = "paranoid-invariants") {
+        let mut ids = collect_non_battlefield_source_ids(game, player, hand, graveyard);
+        ids.retain(|id| requested_action_source(*id));
+        #[cfg(feature = "paranoid-invariants")]
+        if !view.may_activate_off_battlefield() {
+            assert!(ids.iter().all(|&id| view.ability_index_summary(id)
+                .is_none_or(|summary| !summary.has_any_relevant_abilities())));
+        }
+        add_non_battlefield_ability_actions(game, &mut actions, player, &ids, &view);
+    }
 
     perf.non_battlefield_abilities_ms = non_battlefield_abilities_started_at.elapsed_ms();
     let cast_breakdown = cast_ctx.snapshot_perf();
@@ -3066,7 +3086,7 @@ fn player_may_activate_loyalty_abilities_any_time(
             let permission_zone = object.zone;
             let abilities = view
                 .abilities_rc(permission_source)
-                .unwrap_or_else(|| std::sync::Arc::new(object.abilities_vec()));
+                .unwrap_or_else(|| object.abilities.clone());
             let ctx = game.filter_context_for(controller, Some(permission_source));
             abilities.iter().any(|ability| {
                 if !ability.functional_zones.contains(&permission_zone) {
@@ -3102,7 +3122,7 @@ fn player_may_activate_equip_abilities_any_time(
         }
         let abilities = view
             .abilities_rc(object_id)
-            .unwrap_or_else(|| std::sync::Arc::new(object.abilities_vec()));
+            .unwrap_or_else(|| object.abilities.clone());
         abilities.iter().any(|ability| {
             matches!(
                 &ability.kind,
@@ -3130,7 +3150,7 @@ fn players_cant_cycle(game: &GameState, view: &DerivedGameView<'_>) -> bool {
         };
         let abilities = view
             .abilities_rc(object_id)
-            .unwrap_or_else(|| std::sync::Arc::new(object.abilities_vec()));
+            .unwrap_or_else(|| object.abilities.clone());
         abilities.iter().any(|ability| {
             matches!(
                 &ability.kind,
@@ -3176,7 +3196,7 @@ fn player_may_activate_exhaust_abilities_as_unactivated_this_turn(
         }
         let abilities = view
             .abilities_rc(object_id)
-            .unwrap_or_else(|| std::sync::Arc::new(object.abilities_vec()));
+            .unwrap_or_else(|| object.abilities.clone());
         abilities.iter().any(|ability| {
             matches!(
                 &ability.kind,
@@ -3294,8 +3314,9 @@ fn activation_precheck_with_policy(
         }
         return None;
     }
-    let granted_alternative = crate::decision::ActivationCostAbility::at(game, controller, source, ability_index)
-        .is_some_and(|facts| crate::activation_cost_alternatives::has_available_alternative(game, source, &facts, &activated.mana_cost));
+    let granted_alternative = crate::activation_cost_alternatives::has_alternative_at(
+        game, controller, source, ability_index, &activated.mana_cost,
+    );
     let every_branch_taps =
         waived_actor.is_none() && !granted_alternative && activated.mana_cost.every_branch_requires(crate::costs::Cost::requires_tap);
     let every_branch_untaps =

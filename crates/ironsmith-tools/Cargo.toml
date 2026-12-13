@@ -11,6 +11,12 @@ name = "card_score_probe"
 path = "src/bin/card_score_probe.rs"
 test = false
 
+[features]
+native-mimalloc = ["dep:mimalloc"]
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+mimalloc = { version = "0.1.52", default-features = false, optional = true }
+
 [dependencies]
 ironsmith-card-source = { path = "../ironsmith-card-source" }
 ironsmith-core = { path = "../ironsmith-core", default-features = false }

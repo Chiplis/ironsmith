@@ -134,7 +134,7 @@ fn cr_613_1a_1b_1e_2_2c_copy_then_control_then_color_regardless_of_timestamp() {
         "CR 613.1b: control-changing effect applies after layer 1"
     );
     let values = ObjectSnapshot::from_object_with_calculated_characteristics(game.object(host).unwrap(), &game)
-        .copiable_values;
+        .into_fields().copiable_values;
     assert_eq!(values.colors, ColorSet::RED, "CR 613.2c: copiable values come only from layer 1");
     assert_eq!(values.name.as_ref() as &str, "Red Donor");
 }

@@ -5,8 +5,27 @@
 use std::sync::Arc;
 
 /// A position in one particular history branch.
-#[derive(Clone, Debug)]
-pub struct ChangeCursor(Arc<()>);
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct ChangeCursor(std::num::NonZeroU64);
+
+impl ChangeCursor {
+    /// A branch-independent identity, never a game revision. Relaxed ordering
+    /// is enough for uniqueness. Never reuse an identity after overflow.
+    fn fresh() -> Self {
+        use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
+        static NEXT: AtomicU64 = AtomicU64::new(1);
+        let id = NEXT.try_update(Relaxed, Relaxed, |value| value.checked_add(1))
+            .expect("change cursor identities exhausted");
+        Self(std::num::NonZeroU64::new(id).expect("change cursors start at one"))
+    }
+}
+
+impl std::fmt::Debug for ChangeCursor {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        // Keep debug representations stable across games and threads.
+        f.debug_tuple("ChangeCursor").field(&()).finish()
+    }
+}
 
 #[derive(Clone, Debug)]
 struct Entry<T> {
@@ -24,7 +43,7 @@ pub struct ChangeJournal<T: Clone, const LIMIT: usize = 4096> {
 impl<T: Clone, const LIMIT: usize> Default for ChangeJournal<T, LIMIT> {
     fn default() -> Self {
         Self {
-            current: ChangeCursor(Arc::new(())),
+            current: ChangeCursor::fresh(),
             entries: im::Vector::new(),
         }
     }
@@ -32,12 +51,12 @@ impl<T: Clone, const LIMIT: usize> Default for ChangeJournal<T, LIMIT> {
 
 impl<T: Clone, const LIMIT: usize> ChangeJournal<T, LIMIT> {
     pub fn cursor(&self) -> ChangeCursor {
-        self.current.clone()
+        self.current
     }
 
     pub fn record(&mut self, value: T) {
-        let before = self.current.clone();
-        self.current = ChangeCursor(Arc::new(()));
+        let before = self.current;
+        self.current = ChangeCursor::fresh();
         if LIMIT != 0 {
             self.entries.push_back(Entry { before, value });
             if self.entries.len() > LIMIT {
@@ -50,13 +69,13 @@ impl<T: Clone, const LIMIT: usize> ChangeJournal<T, LIMIT> {
     /// rebuild: the cursor expired, is from another game, or is on a sibling
     /// checkpoint branch. Equal numeric mutation counts cannot alias branches.
     pub fn since(&self, cursor: &ChangeCursor) -> Option<Vec<T>> {
-        if Arc::ptr_eq(&self.current.0, &cursor.0) {
+        if self.current == *cursor {
             return Some(Vec::new());
         }
         let mut changes = Vec::new();
         for entry in self.entries.iter().rev() {
             changes.push(entry.value.clone());
-            if Arc::ptr_eq(&entry.before.0, &cursor.0) {
+            if entry.before == *cursor {
                 changes.reverse();
                 return Some(changes);
             }
@@ -82,6 +101,23 @@ mod tests {
         assert_eq!(journal.since(&start), None);
         assert_eq!(journal.since(&one), Some(vec![2, 3]));
         assert_eq!(journal.entries.len(), 2);
+    }
+
+    #[test]
+    fn independent_threads_and_mutated_siblings_have_distinct_cursors() {
+        let mut original = TrackedValue::from(vec![0u32]);
+        let mut sibling = original.clone();
+        let ancestor = original.cursor();
+        let other = std::thread::spawn(move || {
+            sibling[0] += 1;
+            sibling.cursor()
+        });
+        original[0] += 1;
+        let fork = other.join().unwrap();
+        assert_ne!(fork, ancestor);
+        assert_ne!(original.cursor(), ancestor);
+        assert_ne!(original.cursor(), fork);
+        assert_eq!(format!("{fork:?}"), format!("{ancestor:?}"));
     }
 
     #[test]
@@ -171,13 +207,6 @@ impl IntoIterator for ObjectSet {
     }
 }
 
-impl PartialEq for ChangeCursor {
-    fn eq(&self, other: &Self) -> bool {
-        Arc::ptr_eq(&self.0, &other.0)
-    }
-}
-impl Eq for ChangeCursor {}
-
 /// An opaque identity for public mutable containers whose clients need a broad
 /// invalidation rather than individual deltas. Mutable access always advances
 /// identity, including direct slice/index mutation through `DerefMut`.
@@ -241,7 +270,7 @@ impl<T: Clone> Clone for TrackedValue<T> {
         }
         Self {
             value: Arc::clone(&self.value),
-            cursor: self.cursor.clone(),
+            cursor: self.cursor,
             derived_read: std::sync::atomic::AtomicBool::new(self.derived_read()),
         }
     }
@@ -255,7 +284,7 @@ impl<T: Clone> From<T> for TrackedValue<T> {
     fn from(value: T) -> Self {
         Self {
             value: Arc::new(value),
-            cursor: ChangeCursor(Arc::new(())),
+            cursor: ChangeCursor::fresh(),
             derived_read: std::sync::atomic::AtomicBool::new(false),
         }
     }
@@ -272,7 +301,13 @@ impl<T: Clone> TrackedValue<T> {
         self.derived_read.store(true, std::sync::atomic::Ordering::Relaxed);
     }
     pub fn cursor(&self) -> ChangeCursor {
-        self.cursor.clone()
+        self.cursor
+    }
+
+    /// Borrow the current identity for comparisons with an observed cursor.
+    #[inline]
+    pub(crate) fn cursor_ref(&self) -> &ChangeCursor {
+        &self.cursor
     }
     /// Derived player fields are refreshed under an existing invalidation.
     /// They must not invalidate that refresh merely by acquiring a mutable view.
@@ -294,7 +329,7 @@ impl<T: Clone> std::ops::DerefMut for TrackedValue<T> {
         if derived_read_in_progress() {
             self.derived_read.store(true, std::sync::atomic::Ordering::Relaxed);
         }
-        self.cursor = ChangeCursor(Arc::new(()));
+        self.cursor = ChangeCursor::fresh();
         Arc::make_mut(&mut self.value)
     }
 }

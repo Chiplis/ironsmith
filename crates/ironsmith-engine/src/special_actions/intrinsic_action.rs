@@ -4,6 +4,12 @@ use crate::effects::CompletedEffectOutputs;
 use ironsmith_core::StaticAbilityPayload;
 use ironsmith_core::static_ability_model::ImmediateActionTiming;
 
+pub(crate) fn is_intrinsic_action(ability: &crate::ability::Ability) -> bool {
+    matches!(&ability.kind, crate::ability::AbilityKind::Static(rule)
+        if matches!(rule.compiled_model().map(|model| &model.payload),
+            Some(StaticAbilityPayload::IntrinsicImmediateAction { .. })))
+}
+
 pub(super) struct IntrinsicActionSpec {
     pub cost: crate::cost::TotalCost,
     effects: Vec<crate::effect::Effect>,

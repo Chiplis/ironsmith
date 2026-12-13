@@ -1387,6 +1387,20 @@ pub struct ContinuousEffectManager {
     /// authoritative game's duration state.
     latched_duration_states: RefCell<FxMap<ContinuousEffectId, LatchedDurationState>>,
 
+    /// Checkpoints share the timestamp indexes and their journal as one
+    /// unit until entry, attachment or counter activity changes a timestamp.
+    timestamps: crate::cow::CowArc<EffectTimestamps>,
+
+    /// First entry timestamp of the open simultaneous action, when one is open.
+    open_entry_moment: Option<Option<u64>>,
+
+    /// Object-membership revision at which resolved effects were last checked
+    /// for locked sets whose objects have all ceased to exist.
+    retired_locked_scan_revision: u64,
+}
+
+#[derive(Debug, Clone, Default)]
+struct EffectTimestamps {
     // === Timestamp tracking per Rule 613.7 ===
     /// Timestamps for when objects entered their current zone.
     /// Per Rule 613.7d, objects get a timestamp when entering a zone.
@@ -1413,13 +1427,6 @@ pub struct ContinuousEffectManager {
     /// Objects whose entry, counter or attachment timestamp changed, for
     /// indexes that skip unchanged objects (never gameplay state).
     timestamp_changes: crate::incremental::ChangeJournal<ObjectId>,
-
-    /// First entry timestamp of the open simultaneous action, when one is open.
-    open_entry_moment: Option<Option<u64>>,
-
-    /// Object-membership revision at which resolved effects were last checked
-    /// for locked sets whose objects have all ceased to exist.
-    retired_locked_scan_revision: u64,
 }
 
 /// Entry-only projections are removed between preparation and commit while
@@ -2139,13 +2146,13 @@ impl ContinuousEffectManager {
     /// Per Rule 613.7d, the object gets a timestamp at this moment.
     pub fn record_entry(&mut self, object_id: ObjectId) {
         let ts = self.next_timestamp();
-        self.object_entry_timestamps.insert(object_id, ts);
-        self.timestamp_changes.record(object_id);
+        self.timestamps.object_entry_timestamps.insert(object_id, ts);
+        self.timestamps.timestamp_changes.record(object_id);
         if let Some(moment) = self.open_entry_moment.as_mut() {
             let moment = *moment.get_or_insert(ts);
-            self.object_entry_moments.insert(object_id, moment);
+            self.timestamps.object_entry_moments.insert(object_id, moment);
         } else {
-            self.object_entry_moments.remove(&object_id);
+            self.timestamps.object_entry_moments.remove(&object_id);
         }
     }
 
@@ -2162,7 +2169,7 @@ impl ContinuousEffectManager {
     /// The moment the object entered its current zone, shared by every object
     /// that entered in the same simultaneous action (CR 704.5k ties).
     pub fn get_entry_moment(&self, object_id: ObjectId) -> Option<u64> {
-        self.object_entry_moments
+        self.timestamps.object_entry_moments
             .get(&object_id)
             .copied()
             .or_else(|| self.get_entry_timestamp(object_id))
@@ -2172,27 +2179,27 @@ impl ContinuousEffectManager {
     /// Per Rule 613.7c, counters share a timestamp that's updated when new counters are added.
     pub fn record_counter_change(&mut self, object_id: ObjectId, counter_type: CounterType) {
         let ts = self.next_timestamp();
-        self.counter_timestamps
+        self.timestamps.counter_timestamps
             .insert((object_id, counter_type), ts);
-        self.timestamp_changes.record(object_id);
+        self.timestamps.timestamp_changes.record(object_id);
     }
 
     /// Record when an aura/equipment becomes attached.
     /// Per Rule 613.7e, attachments get a new timestamp when attached.
     pub fn record_attachment(&mut self, attachment_id: ObjectId) {
         let ts = self.next_timestamp();
-        self.attachment_timestamps.insert(attachment_id, ts);
+        self.timestamps.attachment_timestamps.insert(attachment_id, ts);
         if let Some(moment) = self.open_entry_moment.as_mut() {
-            self.attachment_moments.insert(attachment_id, *moment.get_or_insert(ts));
+            self.timestamps.attachment_moments.insert(attachment_id, *moment.get_or_insert(ts));
         } else {
-            self.attachment_moments.remove(&attachment_id);
+            self.timestamps.attachment_moments.remove(&attachment_id);
         }
-        self.timestamp_changes.record(attachment_id);
+        self.timestamps.timestamp_changes.record(attachment_id);
     }
 
     /// Get the timestamp for when an object entered its current zone.
     pub fn get_entry_timestamp(&self, object_id: ObjectId) -> Option<u64> {
-        self.object_entry_timestamps.get(&object_id).copied()
+        self.timestamps.object_entry_timestamps.get(&object_id).copied()
     }
 
     /// Timestamp of the object's current characteristics for static effects.
@@ -2207,9 +2214,9 @@ impl ContinuousEffectManager {
     /// Give an object a fresh timestamp after it turns face up or face down.
     pub fn record_face_change(&mut self, object_id: ObjectId) {
         let ts = self.next_timestamp();
-        self.object_entry_timestamps.insert(object_id, ts);
-        self.object_entry_moments.remove(&object_id);
-        self.timestamp_changes.record(object_id);
+        self.timestamps.object_entry_timestamps.insert(object_id, ts);
+        self.timestamps.object_entry_moments.remove(&object_id);
+        self.timestamps.timestamp_changes.record(object_id);
     }
 
     /// Get the timestamp for an object's counters.
@@ -2219,47 +2226,47 @@ impl ContinuousEffectManager {
         object_id: ObjectId,
         counter_type: CounterType,
     ) -> Option<u64> {
-        self.counter_timestamps
+        self.timestamps.counter_timestamps
             .get(&(object_id, counter_type))
             .copied()
-            .or_else(|| self.object_entry_timestamps.get(&object_id).copied())
+            .or_else(|| self.timestamps.object_entry_timestamps.get(&object_id).copied())
     }
 
     /// Latest timestamp among an object's counter types, for combined P/T
     /// counter application where the arithmetic is commutative.
     pub fn get_latest_counter_timestamp(&self, object_id: ObjectId) -> Option<u64> {
-        self.counter_timestamps
+        self.timestamps.counter_timestamps
             .iter()
             .filter_map(|((id, _), timestamp)| (*id == object_id).then_some(*timestamp))
             .max()
-            .or_else(|| self.object_entry_timestamps.get(&object_id).copied())
+            .or_else(|| self.timestamps.object_entry_timestamps.get(&object_id).copied())
     }
 
     pub(crate) fn attachment_moment(&self, attachment: ObjectId) -> Option<u64> {
-        self.attachment_moments.get(&attachment).copied()
+        self.timestamps.attachment_moments.get(&attachment).copied()
             .or_else(|| self.get_attachment_timestamp(attachment))
             .or_else(|| self.get_entry_moment(attachment))
     }
 
     /// Get the timestamp for when an attachment became attached.
     pub fn get_attachment_timestamp(&self, attachment_id: ObjectId) -> Option<u64> {
-        self.attachment_timestamps.get(&attachment_id).copied()
+        self.timestamps.attachment_timestamps.get(&attachment_id).copied()
     }
 
     /// Remove timestamp tracking for an object (when it leaves the zone).
     pub fn remove_timestamps(&mut self, object_id: ObjectId) {
-        self.object_entry_timestamps.remove(&object_id);
-        self.object_entry_moments.remove(&object_id);
-        self.counter_timestamps
+        self.timestamps.object_entry_timestamps.remove(&object_id);
+        self.timestamps.object_entry_moments.remove(&object_id);
+        self.timestamps.counter_timestamps
             .retain(|(id, _), _| *id != object_id);
-        self.attachment_timestamps.remove(&object_id);
-        self.attachment_moments.remove(&object_id);
-        self.timestamp_changes.record(object_id);
+        self.timestamps.attachment_timestamps.remove(&object_id);
+        self.timestamps.attachment_moments.remove(&object_id);
+        self.timestamps.timestamp_changes.record(object_id);
     }
 
     /// The position in the timestamp-change journal (see `timestamp_changes`).
     pub(crate) fn timestamp_cursor(&self) -> crate::incremental::ChangeCursor {
-        self.timestamp_changes.cursor()
+        self.timestamps.timestamp_changes.cursor()
     }
 
     /// Objects whose timestamps changed since `cursor`; `None` if unknown.
@@ -2267,7 +2274,7 @@ impl ContinuousEffectManager {
         &self,
         cursor: &crate::incremental::ChangeCursor,
     ) -> Option<Vec<ObjectId>> {
-        self.timestamp_changes.since(cursor)
+        self.timestamps.timestamp_changes.since(cursor)
     }
 }
 
@@ -2802,17 +2809,14 @@ impl<'game> CharacteristicCalculationGuard<'game> {
     ) -> Self {
         let key = CharacteristicCalculationKey::new(game, object_id);
         let stamp = bump_characteristic_context_revision();
-        IN_PROGRESS_CHARACTERISTIC_CALCULATIONS.with(|calculations| {
-            calculations
-                .borrow_mut()
-                .entry(key)
-                .or_default()
-                .push((stamp, chars.clone()));
+        let first_entry = IN_PROGRESS_CHARACTERISTIC_CALCULATIONS.with(|calculations| {
+            let mut calculations = calculations.borrow_mut();
+            let entries = calculations.entry(key).or_default();
+            entries.push((stamp, chars.clone()));
+            entries.len() == 1
         });
         // One count per distinct object of this game in the table.
         IN_PROGRESS_CHARACTERISTIC_GAMES.with(|games| {
-            let first_entry = IN_PROGRESS_CHARACTERISTIC_CALCULATIONS
-                .with(|calculations| calculations.borrow().get(&key).is_some_and(|entries| entries.len() == 1));
             if first_entry {
                 let mut games = games.borrow_mut();
                 match games.iter_mut().find(|(address, _)| *address == key.game) {
@@ -3071,6 +3075,18 @@ pub(crate) fn characteristics_calculation_in_progress(
             .borrow()
             .get(&key)
             .is_some_and(|entries| !entries.is_empty())
+    })
+}
+
+/// Read the controller of the innermost layer frame without copying
+/// the rest of the partial characteristics.
+pub(crate) fn in_progress_controller(
+    game: &crate::game_state::GameState,
+    object_id: ObjectId,
+) -> Option<PlayerId> {
+    let key = CharacteristicCalculationKey::new(game, object_id);
+    IN_PROGRESS_CHARACTERISTIC_CALCULATIONS.with(|calculations| {
+        calculations.borrow().get(&key)?.last().map(|(_, chars)| chars.controller)
     })
 }
 
@@ -3507,18 +3523,18 @@ pub(crate) fn active_static_abilities(
 /// For each ability, whether it is a static ability `active_static_abilities`
 /// keeps. This is the only part of an effect-free result that reads the game
 /// beyond the object itself, so a reused result must match it.
-pub(crate) fn static_activity_mask(
-    abilities: &[Ability],
-    game: &crate::game_state::GameState,
+pub(crate) fn static_activity_mask<'a>(
+    abilities: &'a [Ability],
+    game: &'a crate::game_state::GameState,
     source: ObjectId,
-) -> Vec<bool> {
+) -> impl Iterator<Item = bool> + 'a {
     let dormant_zone = game
         .object(source)
         .map(|object| object.zone)
         .filter(|zone| !matches!(zone, Zone::Battlefield));
     abilities
         .iter()
-        .map(|ability| match &ability.kind {
+        .map(move |ability| match &ability.kind {
             AbilityKind::Static(static_ability) => {
                 if let Some(zone) = dormant_zone
                     && !ability.functions_in(&zone)
@@ -3530,7 +3546,6 @@ pub(crate) fn static_activity_mask(
             }
             _ => false,
         })
-        .collect()
 }
 
 pub(crate) fn static_ability_has_condition(ability: &StaticAbility) -> bool {
@@ -3899,14 +3914,7 @@ fn add_intrinsic_basic_land_mana_abilities(chars: &mut CalculatedCharacteristics
         if !chars.subtypes.contains(&subtype) {
             continue;
         }
-        let ability =
-            Ability::basic_land_mana(subtype).expect("basic land type has intrinsic mana");
-        let origin = AbilityOrigin::IntrinsicBasicLandMana(subtype);
-        // Equal printed or granted mana is a separate occurrence. Only an
-        // already supplied instance of this rule may suppress another one.
-        if !(0..chars.abilities.len()).any(|index| chars.abilities.origin(index) == Some(&origin)) {
-            chars.abilities.push_with_origin(ability, origin);
-        }
+        chars.abilities.supply_basic_land_mana(subtype);
     }
 }
 
@@ -4360,7 +4368,7 @@ fn calculate_characteristics_layer_batch_internal(
         chars_by_id.insert(id, chars);
     }
 
-    let mut effects_by_layer: HashMap<Layer, Vec<&ContinuousEffect>> = HashMap::with_capacity(7);
+    let mut effects_by_layer: HashMap<Layer, Vec<&ContinuousEffect>> = HashMap::with_capacity(effects.len().min(7));
     for effect in effects {
         effects_by_layer
             .entry(effect.modification.layer())
@@ -4368,6 +4376,18 @@ fn calculate_characteristics_layer_batch_internal(
             .push(effect);
     }
 
+    // No instruction can observe the intervening frames when layers 1–6
+    // consist solely of intrinsic rules. All objects publish their completed
+    // frames below, before layer seven checks sources or sorts dependencies.
+    // A copy overlay may itself look up linked faces, so keep those frames.
+    let defer_publication = !copy_only
+        && effects.iter().all(|effect| effect.modification.layer() == Layer::PowerToughness)
+        && chars_by_id.values().all(|chars| !chars.has_copy_overlay);
+    let publish_early = |index: usize, chars: &CalculatedCharacteristics| {
+        if !defer_publication {
+            guards[index].update(chars);
+        }
+    };
     let mut abilities_removed = HashSet::new();
     let mut started_groups_by_object = HashSet::new();
     let mut started_groups_for_sort = HashSet::new();
@@ -4399,7 +4419,7 @@ fn calculate_characteristics_layer_batch_internal(
             for (idx,&id) in order.iter().enumerate() {
                 if let (Some(object),Some(chars))=(objects.get(&id),chars_by_id.get_mut(&id)) {
                     optional_text_fragments::apply_cast_choice(chars,object);
-                    guards[idx].update(chars);
+                    publish_early(idx, chars);
                 }
             }
         }
@@ -4411,7 +4431,7 @@ fn calculate_characteristics_layer_batch_internal(
                 };
                 add_intrinsic_abilities(chars);
                 game.apply_deploy_creatures_ability_layer(object, chars);
-                guards[idx].update(chars);
+                publish_early(idx, chars);
             }
         }
         let Some(layer_effects) = effects_by_layer.get(&layer) else {
@@ -4434,7 +4454,7 @@ fn calculate_characteristics_layer_batch_internal(
                             .get_entry_timestamp(object.id)
                             .unwrap_or(0),
                     );
-                    guards[idx].update(chars);
+                    publish_early(idx, chars);
                 }
             }
             if layer == Layer::Type {
@@ -4447,7 +4467,7 @@ fn calculate_characteristics_layer_batch_internal(
                     };
                     apply_reconfigure_attached_type_rule(object, chars);
                     apply_ring_bearer_legendary_rule(object, chars, game);
-                    guards[idx].update(chars);
+                    publish_early(idx, chars);
                 }
             }
             if layer == Layer::Ability {
@@ -4461,7 +4481,7 @@ fn calculate_characteristics_layer_batch_internal(
                     };
                     apply_ability_counters_through(object, chars, counters, next_counter, None);
                     prune_ability_gain_prohibitions(chars);
-                    guards[idx].update(chars);
+                    publish_early(idx, chars);
                 }
             }
             continue;
@@ -4816,6 +4836,12 @@ fn calculate_characteristics_layer_batch_internal(
         }
     }
 
+    // Once all ordered effects have run, the only remaining operations
+    // that can consult another frame are attachment counters and static
+    // activity checks. The other rules only edit this object's fields.
+    let final_frames_observable = chars_by_id.values().any(|chars| {
+        chars.abilities.iter().any(|ability| matches!(ability.kind, AbilityKind::Static(_)))
+    }) || order.iter().any(|id| objects.get(id).is_some_and(|object| !object.attachments.is_empty()));
     for (idx, &id) in order.iter().enumerate() {
         let Some(object) = objects.get(&id) else {
             continue;
@@ -4830,9 +4856,11 @@ fn calculate_characteristics_layer_batch_internal(
             chars.record_base_pt();
         }
         apply_reconfigure_attached_type_rule(object, chars);
-        guards[idx].update(chars);
-
         if !counters_applied_before_switch.contains(&id) {
+            // Only an attachment (hone) can query another frame here.
+            if !object.attachments.is_empty() {
+                guards[idx].update(chars);
+            }
             apply_counter_modifications(
                 object,
                 game,
@@ -4841,30 +4869,33 @@ fn calculate_characteristics_layer_batch_internal(
                 &mut chars.numeric_range_error,
             );
         }
-        guards[idx].update(chars);
-
         prune_ability_gain_prohibitions(chars);
-        guards[idx].update(chars);
-
+        // Publish the precondition frame only for an actual static.
+        if chars.abilities.iter().any(|ability| matches!(ability.kind, AbilityKind::Static(_))) {
+            guards[idx].update(chars);
+        }
         refresh_active_static_abilities(chars, game, id);
         clear_type_dependent_numbers(object, chars);
-        guards[idx].update(chars);
+        if final_frames_observable && idx + 1 < order.len() {
+            guards[idx].update(chars);
+        }
     }
 
+    // Return the frames themselves. A typical board pass already has
+    // exactly the requested keys, so it needs neither copies nor a new map.
+    if chars_by_id.keys().all(|id| requested.contains(id)) {
+        return chars_by_id;
+    }
     let mut calculated = HashMap::with_capacity(requested.len());
     for &id in &requested {
-        if let Some(chars) = chars_by_id.get(&id) {
-            calculated.insert(id, chars.clone());
+        if let Some(chars) = chars_by_id.remove(&id) {
+            calculated.insert(id, chars);
         }
     }
     if capture_extras {
         BOARD_PASS_EXTRAS.with(|slot| {
             if let Some(extras) = slot.borrow_mut().as_mut() {
-                extras.extend(
-                    chars_by_id
-                        .into_iter()
-                        .filter(|(id, _)| !requested.contains(id)),
-                );
+                extras.extend(chars_by_id);
             }
         });
     }
@@ -5092,7 +5123,6 @@ pub(crate) fn copiable_values_with_effects(
             copy_characteristics_from_copiable_values(values, &mut chars, false, &None, &None, &[], None);
         }
     }
-    let calc_guard = CharacteristicCalculationGuard::begin(game, object.id, &chars);
     // CR 612.6/707.2: "has the full text of that card" (Volrath's
     // Shapeshifter) is a text-changing effect, not a copy effect, so it
     // contributes nothing to the object's copiable values.
@@ -5106,9 +5136,16 @@ pub(crate) fn copiable_values_with_effects(
             })
         })
         .collect();
+    // Without a copy instruction there is no nested layer read. The
+    // face-down overlay reads only the object and the local frame.
+    if layer_effects.is_empty() {
+        apply_face_down_layer(object, &mut chars);
+        return Some(CopiableValues::from_calculated(&chars));
+    }
+    let calc_guard = CharacteristicCalculationGuard::begin(game, object.id, &chars);
     let mut started_groups = HashSet::new();
 
-    if !layer_effects.is_empty() {
+    {
         let needs_source_tracking =
             layer_needs_source_activity_tracking(&layer_effects, effects.iter(), Layer::Copy);
         let baseline = crate::dependency::needs_baseline_dependency_sort(&layer_effects, game)
@@ -5532,11 +5569,22 @@ fn calculate_with_layers_direct_internal(
             .get_entry_moment(object.id)
             .or(Some(0));
     }
-    let calc_guard = CharacteristicCalculationGuard::begin(game, object.id, &chars);
+    // With no instructions in any layer the intrinsic transformations read
+    // only this object and raw designations. Attachments are an exception:
+    // a hone counter can ask for the Equipment's derived subtypes. Keep a
+    // frame for that case, and for any layer that can recursively query us.
+    let calc_guard = (!effects.is_empty() || !object.attachments.is_empty()
+        || chars.has_copy_overlay || cfg!(feature = "shadow-continuous"))
+        .then(|| CharacteristicCalculationGuard::begin(game, object.id, &chars));
+    let publish = |chars: &CalculatedCharacteristics| {
+        if let Some(guard) = &calc_guard {
+            guard.update(chars);
+        }
+    };
     let mut started_groups = HashSet::new();
 
     // Group effects by layer for dependency-aware sorting within each layer
-    let mut effects_by_layer: HashMap<Layer, Vec<&ContinuousEffect>> = HashMap::with_capacity(7);
+    let mut effects_by_layer: HashMap<Layer, Vec<&ContinuousEffect>> = HashMap::with_capacity(effects.len().min(7));
     for effect in effects {
         effects_by_layer
             .entry(effect.modification.layer())
@@ -5566,12 +5614,12 @@ fn calculate_with_layers_direct_internal(
     for layer in layers_1_to_6 {
         if layer == Layer::Text {
             optional_text_fragments::apply_cast_choice(&mut chars,object);
-            calc_guard.update(&chars);
+            publish(&chars);
         }
         if layer == Layer::Ability {
             add_intrinsic_abilities(&mut chars);
             game.apply_deploy_creatures_ability_layer(object, &mut chars);
-            calc_guard.update(&chars);
+            publish(&chars);
         }
         let layer_effects = match effects_by_layer.get(&layer) {
             Some(effects) => effects,
@@ -5588,12 +5636,12 @@ fn calculate_with_layers_direct_internal(
                             .get_entry_timestamp(object.id)
                             .unwrap_or(0),
                     );
-                    calc_guard.update(&chars);
+                    publish(&chars);
                 }
                 if layer == Layer::Type {
                     apply_reconfigure_attached_type_rule(object, &mut chars);
                     apply_ring_bearer_legendary_rule(object, &mut chars, game);
-                    calc_guard.update(&chars);
+                    publish(&chars);
                 }
                 if layer == Layer::Ability {
                     apply_ability_counters_through(
@@ -5604,7 +5652,7 @@ fn calculate_with_layers_direct_internal(
                         None,
                     );
                     prune_ability_gain_prohibitions(&mut chars);
-                    calc_guard.update(&chars);
+                    publish(&chars);
                 }
                 continue;
             }
@@ -5679,7 +5727,7 @@ fn calculate_with_layers_direct_internal(
                     );
                 }
                 prune_ability_gain_prohibitions(&mut chars);
-                calc_guard.update(&chars);
+                publish(&chars);
             }
             let effect_active = if needs_source_tracking {
                 continuous_effect_group_started(effect, &started_groups)
@@ -5752,7 +5800,7 @@ fn calculate_with_layers_direct_internal(
                         .unwrap_or(0),
                 ),
             );
-            calc_guard.update(&chars);
+            publish(&chars);
         }
 
         if layer == Layer::Copy {
@@ -5767,11 +5815,11 @@ fn calculate_with_layers_direct_internal(
                     .get_entry_timestamp(object.id)
                     .unwrap_or(0),
             );
-            calc_guard.update(&chars);
+            publish(&chars);
         } else if layer == Layer::Type {
             apply_reconfigure_attached_type_rule(object, &mut chars);
             apply_ring_bearer_legendary_rule(object, &mut chars, game);
-            calc_guard.update(&chars);
+            publish(&chars);
         } else if layer == Layer::Ability {
             apply_ability_counters_through(
                 object,
@@ -5781,7 +5829,7 @@ fn calculate_with_layers_direct_internal(
                 None,
             );
             prune_ability_gain_prohibitions(&mut chars);
-            calc_guard.update(&chars);
+            publish(&chars);
         }
     }
 
@@ -5806,7 +5854,7 @@ fn calculate_with_layers_direct_internal(
     // A new description can survive a prior remove-all instruction.
     apply_level_granted_abilities(object, &mut chars);
     prune_ability_gain_prohibitions(&mut chars);
-    calc_guard.update(&chars);
+    publish(&chars);
 
     // Now process Layer 7 effects from continuous effects
     if let Some(pt_effects) = effects_by_layer.get(&Layer::PowerToughness) {
@@ -5949,7 +5997,7 @@ fn calculate_with_layers_direct_internal(
                 commanders,
                 game,
             );
-            calc_guard.update(&chars);
+            publish(&chars);
         }
     }
 
@@ -5959,7 +6007,7 @@ fn calculate_with_layers_direct_internal(
         chars.record_base_pt();
     }
     apply_reconfigure_attached_type_rule(object, &mut chars);
-    calc_guard.update(&chars);
+    publish(&chars);
 
     // Apply counter modifications for Layer 7c (after other 7c effects by
     // timestamp) unless a 7d switch already needed them.
@@ -5972,14 +6020,18 @@ fn calculate_with_layers_direct_internal(
             &mut chars.numeric_range_error,
         );
     }
-    calc_guard.update(&chars);
+    publish(&chars);
 
     prune_ability_gain_prohibitions(&mut chars);
-    calc_guard.update(&chars);
+    publish(&chars);
 
+    // A static condition can itself ask for the source's characteristics.
+    // Its input is the completed layer-seven frame.
+    let _static_guard = (calc_guard.is_none()
+        && chars.abilities.iter().any(|ability| matches!(ability.kind, crate::ability::AbilityKind::Static(_))))
+        .then(|| CharacteristicCalculationGuard::begin(game, object.id, &chars));
     refresh_active_static_abilities(&mut chars, game, object.id);
     clear_type_dependent_numbers(object, &mut chars);
-    calc_guard.update(&chars);
 
     chars
 }
@@ -6248,6 +6300,28 @@ impl Drop for ConditionPredicateEvaluationGuard {
         IN_PROGRESS_CONDITION_PREDICATES.with(|in_progress| {
             in_progress.borrow_mut().pop();
         });
+    }
+}
+
+/// Sufficient proof that an effect cannot change the membership test in
+/// is_inert_hidden_card. Mirror the exclusions below, including resolution
+/// locks and the fallback matcher for unrestricted card filters.
+pub(crate) fn excludes_inert_zones(effect: &ContinuousEffect, objects: &ObjectMap) -> bool {
+    let hidden = |zone: Zone| matches!(zone, Zone::Hand | Zone::Library | Zone::Graveyard);
+    let outside = |id: &ObjectId| objects.get(id).is_none_or(|object| !hidden(object.zone));
+    if let EffectSourceType::Resolution { locked_targets } = &effect.source_type {
+        return locked_targets.iter().all(outside);
+    }
+    match &effect.applies_to {
+        EffectTarget::Specific(id) => outside(id),
+        EffectTarget::Source => outside(&effect.source),
+        EffectTarget::AllPermanents | EffectTarget::AllCreatures | EffectTarget::AttachedTo(_) => true,
+        EffectTarget::Filter(filter) => {
+            filter.specific.as_ref().is_some_and(outside)
+                || (filter.source && outside(&effect.source))
+                || (filter.zone.is_some_and(|zone| !hidden(zone))
+                    && !filter_requires_layered_clone_fallback(filter))
+        }
     }
 }
 

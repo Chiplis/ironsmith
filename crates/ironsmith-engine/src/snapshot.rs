@@ -590,222 +590,274 @@ impl CopiableValues {
 /// that cannot (or must not) travel: compiled `abilities` and the secretly
 /// chosen subtype. It is lossless only for snapshots in public claim form
 /// ([`ObjectSnapshot::is_public_claim_form`]); encoders must check that.
+///
+/// A snapshot travels through event records, cost bindings and lookback data.
+/// Share the entire observation, detaching only when a caller edits its copy.
+#[derive(Clone, PartialEq)]
+pub struct ObjectSnapshot(Arc<ObjectSnapshotFields>);
 
-#[derive(Debug, Clone, PartialEq)]
-#[cfg_attr(feature = "serialization", derive(serde::Serialize, serde::Deserialize))]
-pub struct ObjectSnapshot {
-    /// Independent stack-object kind at capture time.
-    #[cfg_attr(feature = "serialization", serde(default))]
-    pub stack_kind: Option<crate::filter::StackObjectKind>,
-    /// Noncopiable choices needed by abilities after this exact object leaves.
-    pub chosen_subtype: Option<Subtype>,
-    #[cfg_attr(feature = "serialization", serde(default))]
-    pub chosen_card_type: Option<CardType>,
-    #[cfg_attr(feature = "serialization", serde(skip))]
-    pub numeric_choice_memory: Option<Arc<crate::source_numbers::NumberChoiceMemory>>,
-    pub chosen_object: Option<Box<ObjectSnapshot>>,
-    #[cfg_attr(feature = "serialization", serde(skip))]
-    pub(crate) secret_chosen_subtype: Option<(PlayerId, Subtype)>,
-    // === Identity ===
-    /// The object's ID at the time of snapshot.
-    pub object_id: ObjectId,
-    /// The stable instance ID (persists across zone changes).
-    pub stable_id: StableId,
-    /// The type of game object (card, token, etc.).
-    pub kind: ObjectKind,
-    /// Reference to the original card definition (None for pure tokens).
-    pub card: Option<CardId>,
+#[cfg(feature = "serialization")]
+impl serde::Serialize for ObjectSnapshot {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.0.as_ref().serialize(serializer)
+    }
+}
 
-    // === Ownership ===
-    /// The controller at the moment of snapshot.
-    pub controller: PlayerId,
-    /// The owner.
-    pub owner: PlayerId,
+#[cfg(feature = "serialization")]
+impl<'de> serde::Deserialize<'de> for ObjectSnapshot {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        ObjectSnapshotFields::deserialize(deserializer).map(Self::from)
+    }
+}
 
-    // === Copiable characteristics ===
-    /// The object's name.
-    pub name: String,
-    /// Earliest eligible paper set for the oracle identity represented by the
-    /// current name, when registry metadata is available.
-    pub first_printed_set_name: Option<String>,
-    /// The mana cost (if any).
-    pub mana_cost: Option<ManaCost>,
-    /// Colors of the object.
-    pub colors: ColorSet,
-    /// Supertypes (Legendary, Basic, etc.).
-    pub supertypes: Vec<Supertype>,
-    /// Card types (Creature, Artifact, etc.).
-    pub card_types: Vec<CardType>,
-    /// Subtypes (Human, Equipment, Forest, etc.).
-    pub subtypes: Vec<Subtype>,
-    /// Oracle text / rules text.
-    pub compiled_card_text: String,
-    /// The printed line each entry of `abilities` reads as (see `Object::ability_labels`).
-    pub ability_labels: Vec<String>,
-    /// Optional reference to another face for flip/DFC style cards.
-    pub other_face: Option<CardId>,
-    /// Linked face name for on-demand compilation without a global registry preload.
-    pub other_face_name: Option<String>,
-    /// Layout semantics for linked-face cards.
-    pub linked_face_layout: LinkedFaceLayout,
-    /// Mana value from the linked face when it differs from `mana_cost`'s
-    /// (split cards outside the stack, back-face-up transforming DFCs).
-    pub linked_face_mana_value: Option<u32>,
-    /// Base power (if creature).
-    pub power: Option<i32>,
-    /// Base toughness (if creature).
-    pub toughness: Option<i32>,
-    /// Base power value (for CDA evaluation).
-    pub base_power: Option<i32>,
-    /// Base toughness value (for CDA evaluation).
-    pub base_toughness: Option<i32>,
-    /// Loyalty (if planeswalker).
-    pub loyalty: Option<u32>,
-    /// Defense (if battle).
-    pub defense: Option<u32>,
-    #[cfg_attr(feature = "serialization", serde(default, skip_serializing_if = "std::ops::Not::not"))]
-    pub has_casting_ability: bool,
-    /// Abilities the object had. Not encoded (see the type docs).
-    #[cfg_attr(feature = "serialization", serde(skip))]
-    pub abilities: Arc<Vec<Ability>>,
-    /// Exact historical acquisitions paired with abilities. Public claims
-    /// intentionally omit this; a linked reader then requires native replay.
-    #[cfg_attr(feature = "serialization", serde(skip))]
-    pub ability_origins: Option<Arc<Vec<crate::continuous::AbilityOrigin>>>,
-    /// Slot of the originating ability when this snapshot accompanies a queued trigger.
-    #[cfg_attr(feature = "serialization", serde(skip))]
-    pub(crate) queued_ability_slot: Option<usize>,
-    /// Native source-owned vocabulary; excluded from public claims and copiable characteristics.
-    #[cfg_attr(feature = "serialization", serde(skip))]
-    pub(crate) source_definition_metadata: Option<Arc<crate::object::SourceDefinitionMetadata>>,
-    /// For Auras: what this object can enchant.
-    pub aura_attach_filter: Option<AuraAttachmentFilter>,
-    /// Frozen layer-1 copiable values at the instant this snapshot was made.
-    pub copiable_values: CopiableValues,
-    /// Complete native cast definition captured for a revealed-card copy.
-    /// Public claim snapshots are not executable recovery checkpoints.
-    #[cfg_attr(feature = "serialization", serde(skip))]
-    pub revealed_cast_definition: Option<Arc<crate::cards::CardDefinition>>,
-    /// For sagas: maximum chapter number.
-    /// X value chosen when this object was cast (if any).
-    pub x_value: Option<u32>,
-    /// Who cast this spell and from where, retained across control and zone changes.
-    #[cfg_attr(feature = "serialization", serde(default, skip_serializing_if = "Option::is_none"))]
-    pub stack_cast: Option<(PlayerId, Zone)>,
-    /// 1-based cast index for this spell cast during the current turn, if this snapshot
-    /// represents a spell that was cast this turn.
-    pub cast_order_this_turn: Option<u32>,
-    /// Mana spent to cast this object when it was a spell on the stack.
-    pub mana_spent_to_cast: ManaPool,
-    /// Actual mana spent by the caster, excluding Assist payments by others.
-    #[cfg_attr(feature = "serialization", serde(default))]
-    pub caster_mana_spent_to_cast: Option<u32>,
-    #[cfg_attr(feature = "serialization", serde(default, skip_serializing_if = "Option::is_none"))]
-    pub mana_spent_on_x: Option<crate::mana::XManaAllocation>,
-    /// Optional costs paid for this cast, retained for historical spell filters.
-    pub optional_costs_paid: crate::cost::OptionalCostsPaid,
-    #[cfg_attr(feature="serialization",serde(default))]
-    pub named_payment_outcomes:Vec<crate::object::NamedPaymentOutcomeReceipt>,
-    pub snow_mana_spent_to_cast: ManaPool,
-    /// Last-known snapshots of the sources that produced mana spent to cast
-    /// this object. This remains available after the spell leaves the stack
-    /// so first-matching-spell predicates can inspect earlier casts.
-    pub mana_sources_spent_to_cast: Vec<ObjectSnapshot>,
-    /// Noncopiable completed optional-payment objects, frozen with the source.
-    #[cfg_attr(feature="serialization",serde(default,skip_serializing_if="std::collections::HashMap::is_empty"))]
-    pub paid_optional_cost_objects: std::collections::HashMap<crate::tag::TagKey,Vec<ObjectSnapshot>>,
+impl From<ObjectSnapshotFields> for ObjectSnapshot {
+    fn from(fields: ObjectSnapshotFields) -> Self {
+        Self(Arc::new(fields))
+    }
+}
 
-    // === Non-copiable state ===
-    /// Counters on the object.
-    #[cfg_attr(feature = "serialization", serde(with = "counter_pairs"))]
-    pub counters: std::collections::BTreeMap<CounterType, u32>,
-    /// Whether this was a token.
-    pub is_token: bool,
-    /// Whether the object was tapped.
-    pub tapped: bool,
-    /// Whether the object was attacking.
-    pub attacking: bool,
-    /// Whether the object was blocking.
-    #[cfg_attr(feature = "serialization", serde(default))]
-    pub blocking: bool,
-    /// The attacker's blocked/unblocked status at capture (CR 509.1h).
-    #[cfg_attr(feature = "serialization", serde(default, skip_serializing_if = "Option::is_none"))]
-    pub blocked_status: Option<bool>,
-    /// Whether this was the only creature attacking in its combat (CR 506.5).
-    #[cfg_attr(feature = "serialization", serde(default))]
-    pub attacking_alone: bool,
-    /// Whether the object was blocking while no other creature was
-    /// ("blocking alone", CR 506.5).
-    #[cfg_attr(feature = "serialization", serde(default))]
-    pub blocking_alone: bool,
-    /// Last-known goad designation for a snapshot with calculated state.
-    /// Raw snapshots leave this unset rather than recursively calculating layers.
-    pub goaded: Option<bool>,
-    /// Historical designation, separate from which permanent is the bearer now.
-    /// Older/public snapshots may lack this evidence. Never assume false.
-    #[cfg_attr(feature = "serialization", serde(default))]
-    pub ring_bearer: Option<bool>,
-    /// Whether the object was flipped.
-    pub flipped: bool,
-    /// Whether the object was face-down.
-    pub face_down: bool,
-    /// How many times the permanent had transformed in its current battlefield life.
-    pub transform_count: u64,
-    /// What the object was attached to (for Auras/Equipment).
-    pub attached_to: Option<AttachmentTarget>,
-    /// What was attached to the object.
-    pub attachments: Vec<ObjectId>,
-    /// The names this object actually had at capture time (CR 608.2h, 612.7).
-    #[cfg_attr(feature = "serialization", serde(default))]
-    pub all_nonlegendary_creature_names: bool,
-    /// One level of attachment characteristics captured for last-known counts.
-    /// Nested snapshots do not recursively capture their own attachments.
-    pub attachment_snapshots: Vec<ObjectSnapshot>,
-    /// A host's actual related cards at capture. Exiled children cannot be
-    /// battlefield hosts, so this does not recursively traverse a relation graph.
-    #[cfg_attr(feature = "serialization", serde(default))]
-    pub related_exiled_cards: std::collections::BTreeMap<String, Vec<ObjectSnapshot>>,
-    /// Whether the object had any Auras attached.
-    pub was_enchanted: bool,
-    /// Whether the permanent was monstrous.
-    pub is_monstrous: bool,
-    /// Whether the permanent was a solved Case (CR 719.2).
-    #[cfg_attr(feature = "serialization", serde(default))]
-    pub case_solved: bool,
-    /// Whether the permanent was prepared.
-    pub is_prepared: bool,
-    /// Whether this object is a commander.
-    pub is_commander: bool,
-    /// The zone the object was in.
-    pub zone: Zone,
-    /// Last life total actually noted for this exact incarnation. This is
-    /// noncopiable information available to already-pending abilities.
-    #[cfg_attr(feature = "serialization", serde(default))]
-    pub noted_life_total: Option<i32>,
-    /// Suspected designation of this exact incarnation when captured.
-    /// Missing evidence in older/public snapshots is not an unsuspicious result.
-    #[cfg_attr(feature = "serialization", serde(default))]
-    pub suspected: Option<bool>,
-    #[cfg_attr(feature = "serialization", serde(default))]
-    pub custom_statuses: Vec<String>,
-    #[cfg_attr(feature="serialization",serde(default,skip_serializing_if="Option::is_none"))]
-    pub named_action_history: Option<std::collections::BTreeMap<String,(u32,u32,u32)>>,
-    #[cfg_attr(feature = "serialization", serde(default))]
-    pub text_addition_sources: Vec<StableId>,
-    /// Frozen original action recipients from this incarnation's entry program.
-    #[cfg_attr(feature="serialization",serde(default,skip_serializing_if="std::collections::HashMap::is_empty"))]
-    pub entry_action_objects: std::collections::HashMap<crate::tag::TagKey,Vec<ObjectSnapshot>>,
-    /// Native evidence of battlefield characteristics at the end of this
-    /// incarnation's cast, retained for pending abilities.
-    #[cfg_attr(feature = "serialization", serde(skip))]
-    pub cast_controlled_objects: Option<Arc<[ObjectSnapshot]>>,
-    /// Exact incarnation's saddle designation. Missing historical/public
-    /// evidence is unknown, never an unsaddled receipt.
-    #[cfg_attr(feature = "serialization", serde(default))]
-    pub saddled: Option<bool>,
-    /// CR 701.9c applies only to observations of this discard.
-    #[cfg_attr(feature = "serialization", serde(default, skip_serializing_if = "std::ops::Not::not"))]
-    pub discard_characteristics_undefined: bool,
+impl std::ops::Deref for ObjectSnapshot {
+    type Target = ObjectSnapshotFields;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl std::ops::DerefMut for ObjectSnapshot {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        Arc::make_mut(&mut self.0)
+    }
+}
+
+impl std::fmt::Debug for ObjectSnapshot {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0.fmt(f)
+    }
+}
+
+// Preserve the original Debug and serde struct name for traces and saved games.
+pub use fields::ObjectSnapshot as ObjectSnapshotFields;
+
+mod fields {
+    use super::*;
+
+    #[derive(Debug, Clone, PartialEq)]
+    #[cfg_attr(feature = "serialization", derive(serde::Serialize, serde::Deserialize))]
+    pub struct ObjectSnapshot {
+        /// Independent stack-object kind at capture time.
+        #[cfg_attr(feature = "serialization", serde(default))]
+        pub stack_kind: Option<crate::filter::StackObjectKind>,
+        /// Noncopiable choices needed by abilities after this exact object leaves.
+        pub chosen_subtype: Option<Subtype>,
+        #[cfg_attr(feature = "serialization", serde(default))]
+        pub chosen_card_type: Option<CardType>,
+        #[cfg_attr(feature = "serialization", serde(skip))]
+        pub numeric_choice_memory: Option<Arc<crate::source_numbers::NumberChoiceMemory>>,
+        pub chosen_object: Option<Box<super::ObjectSnapshot>>,
+        #[cfg_attr(feature = "serialization", serde(skip))]
+        pub(crate) secret_chosen_subtype: Option<(PlayerId, Subtype)>,
+        // === Identity ===
+        /// The object's ID at the time of snapshot.
+        pub object_id: ObjectId,
+        /// The stable instance ID (persists across zone changes).
+        pub stable_id: StableId,
+        /// The type of game object (card, token, etc.).
+        pub kind: ObjectKind,
+        /// Reference to the original card definition (None for pure tokens).
+        pub card: Option<CardId>,
+
+        // === Ownership ===
+        /// The controller at the moment of snapshot.
+        pub controller: PlayerId,
+        /// The owner.
+        pub owner: PlayerId,
+
+        // === Copiable characteristics ===
+        /// The object's name.
+        pub name: String,
+        /// Earliest eligible paper set for the oracle identity represented by the
+        /// current name, when registry metadata is available.
+        pub first_printed_set_name: Option<String>,
+        /// The mana cost (if any).
+        pub mana_cost: Option<ManaCost>,
+        /// Colors of the object.
+        pub colors: ColorSet,
+        /// Supertypes (Legendary, Basic, etc.).
+        pub supertypes: Vec<Supertype>,
+        /// Card types (Creature, Artifact, etc.).
+        pub card_types: Vec<CardType>,
+        /// Subtypes (Human, Equipment, Forest, etc.).
+        pub subtypes: Vec<Subtype>,
+        /// Oracle text / rules text.
+        pub compiled_card_text: String,
+        /// The printed line each entry of `abilities` reads as (see `Object::ability_labels`).
+        pub ability_labels: Vec<String>,
+        /// Optional reference to another face for flip/DFC style cards.
+        pub other_face: Option<CardId>,
+        /// Linked face name for on-demand compilation without a global registry preload.
+        pub other_face_name: Option<String>,
+        /// Layout semantics for linked-face cards.
+        pub linked_face_layout: LinkedFaceLayout,
+        /// Mana value from the linked face when it differs from `mana_cost`'s
+        /// (split cards outside the stack, back-face-up transforming DFCs).
+        pub linked_face_mana_value: Option<u32>,
+        /// Base power (if creature).
+        pub power: Option<i32>,
+        /// Base toughness (if creature).
+        pub toughness: Option<i32>,
+        /// Base power value (for CDA evaluation).
+        pub base_power: Option<i32>,
+        /// Base toughness value (for CDA evaluation).
+        pub base_toughness: Option<i32>,
+        /// Loyalty (if planeswalker).
+        pub loyalty: Option<u32>,
+        /// Defense (if battle).
+        pub defense: Option<u32>,
+        #[cfg_attr(feature = "serialization", serde(default, skip_serializing_if = "std::ops::Not::not"))]
+        pub has_casting_ability: bool,
+        /// Abilities the object had. Not encoded (see the type docs).
+        #[cfg_attr(feature = "serialization", serde(skip))]
+        pub abilities: Arc<Vec<Ability>>,
+        /// Exact historical acquisitions paired with abilities. Public claims
+        /// intentionally omit this; a linked reader then requires native replay.
+        #[cfg_attr(feature = "serialization", serde(skip))]
+        pub ability_origins: Option<Arc<Vec<crate::continuous::AbilityOrigin>>>,
+        /// Slot of the originating ability when this snapshot accompanies a queued trigger.
+        #[cfg_attr(feature = "serialization", serde(skip))]
+        pub(crate) queued_ability_slot: Option<usize>,
+        /// Native source-owned vocabulary; excluded from public claims and copiable characteristics.
+        #[cfg_attr(feature = "serialization", serde(skip))]
+        pub(crate) source_definition_metadata: Option<Arc<crate::object::SourceDefinitionMetadata>>,
+        /// For Auras: what this object can enchant.
+        pub aura_attach_filter: Option<AuraAttachmentFilter>,
+        /// Frozen layer-1 copiable values at the instant this snapshot was made.
+        pub copiable_values: CopiableValues,
+        /// Complete native cast definition captured for a revealed-card copy.
+        /// Public claim snapshots are not executable recovery checkpoints.
+        #[cfg_attr(feature = "serialization", serde(skip))]
+        pub revealed_cast_definition: Option<Arc<crate::cards::CardDefinition>>,
+        /// For sagas: maximum chapter number.
+        /// X value chosen when this object was cast (if any).
+        pub x_value: Option<u32>,
+        /// Who cast this spell and from where, retained across control and zone changes.
+        #[cfg_attr(feature = "serialization", serde(default, skip_serializing_if = "Option::is_none"))]
+        pub stack_cast: Option<(PlayerId, Zone)>,
+        /// 1-based cast index for this spell cast during the current turn, if this snapshot
+        /// represents a spell that was cast this turn.
+        pub cast_order_this_turn: Option<u32>,
+        /// Mana spent to cast this object when it was a spell on the stack.
+        pub mana_spent_to_cast: ManaPool,
+        /// Actual mana spent by the caster, excluding Assist payments by others.
+        #[cfg_attr(feature = "serialization", serde(default))]
+        pub caster_mana_spent_to_cast: Option<u32>,
+        #[cfg_attr(feature = "serialization", serde(default, skip_serializing_if = "Option::is_none"))]
+        pub mana_spent_on_x: Option<crate::mana::XManaAllocation>,
+        /// Optional costs paid for this cast, retained for historical spell filters.
+        pub optional_costs_paid: crate::cost::OptionalCostsPaid,
+        #[cfg_attr(feature="serialization",serde(default))]
+        pub named_payment_outcomes:Vec<crate::object::NamedPaymentOutcomeReceipt>,
+        pub snow_mana_spent_to_cast: ManaPool,
+        /// Last-known snapshots of the sources that produced mana spent to cast
+        /// this object. This remains available after the spell leaves the stack
+        /// so first-matching-spell predicates can inspect earlier casts.
+        pub mana_sources_spent_to_cast: Vec<super::ObjectSnapshot>,
+        /// Noncopiable completed optional-payment objects, frozen with the source.
+        #[cfg_attr(feature="serialization",serde(default,skip_serializing_if="std::collections::HashMap::is_empty"))]
+        pub paid_optional_cost_objects: std::collections::HashMap<crate::tag::TagKey,Vec<super::ObjectSnapshot>>,
+
+        // === Non-copiable state ===
+        /// Counters on the object.
+        #[cfg_attr(feature = "serialization", serde(with = "counter_pairs"))]
+        pub counters: std::collections::BTreeMap<CounterType, u32>,
+        /// Whether this was a token.
+        pub is_token: bool,
+        /// Whether the object was tapped.
+        pub tapped: bool,
+        /// Whether the object was attacking.
+        pub attacking: bool,
+        /// Whether the object was blocking.
+        #[cfg_attr(feature = "serialization", serde(default))]
+        pub blocking: bool,
+        /// The attacker's blocked/unblocked status at capture (CR 509.1h).
+        #[cfg_attr(feature = "serialization", serde(default, skip_serializing_if = "Option::is_none"))]
+        pub blocked_status: Option<bool>,
+        /// Whether this was the only creature attacking in its combat (CR 506.5).
+        #[cfg_attr(feature = "serialization", serde(default))]
+        pub attacking_alone: bool,
+        /// Whether the object was blocking while no other creature was
+        /// ("blocking alone", CR 506.5).
+        #[cfg_attr(feature = "serialization", serde(default))]
+        pub blocking_alone: bool,
+        /// Last-known goad designation for a snapshot with calculated state.
+        /// Raw snapshots leave this unset rather than recursively calculating layers.
+        pub goaded: Option<bool>,
+        /// Historical designation, separate from which permanent is the bearer now.
+        /// Older/public snapshots may lack this evidence. Never assume false.
+        #[cfg_attr(feature = "serialization", serde(default))]
+        pub ring_bearer: Option<bool>,
+        /// Whether the object was flipped.
+        pub flipped: bool,
+        /// Whether the object was face-down.
+        pub face_down: bool,
+        /// How many times the permanent had transformed in its current battlefield life.
+        pub transform_count: u64,
+        /// What the object was attached to (for Auras/Equipment).
+        pub attached_to: Option<AttachmentTarget>,
+        /// What was attached to the object.
+        pub attachments: Vec<ObjectId>,
+        /// The names this object actually had at capture time (CR 608.2h, 612.7).
+        #[cfg_attr(feature = "serialization", serde(default))]
+        pub all_nonlegendary_creature_names: bool,
+        /// One level of attachment characteristics captured for last-known counts.
+        /// Nested snapshots do not recursively capture their own attachments.
+        pub attachment_snapshots: Vec<super::ObjectSnapshot>,
+        /// A host's actual related cards at capture. Exiled children cannot be
+        /// battlefield hosts, so this does not recursively traverse a relation graph.
+        #[cfg_attr(feature = "serialization", serde(default))]
+        pub related_exiled_cards: std::collections::BTreeMap<String, Vec<super::ObjectSnapshot>>,
+        /// Whether the object had any Auras attached.
+        pub was_enchanted: bool,
+        /// Whether the permanent was monstrous.
+        pub is_monstrous: bool,
+        /// Whether the permanent was a solved Case (CR 719.2).
+        #[cfg_attr(feature = "serialization", serde(default))]
+        pub case_solved: bool,
+        /// Whether the permanent was prepared.
+        pub is_prepared: bool,
+        /// Whether this object is a commander.
+        pub is_commander: bool,
+        /// The zone the object was in.
+        pub zone: Zone,
+        /// Last life total actually noted for this exact incarnation. This is
+        /// noncopiable information available to already-pending abilities.
+        #[cfg_attr(feature = "serialization", serde(default))]
+        pub noted_life_total: Option<i32>,
+        /// Suspected designation of this exact incarnation when captured.
+        /// Missing evidence in older/public snapshots is not an unsuspicious result.
+        #[cfg_attr(feature = "serialization", serde(default))]
+        pub suspected: Option<bool>,
+        #[cfg_attr(feature = "serialization", serde(default))]
+        pub custom_statuses: Vec<String>,
+        #[cfg_attr(feature="serialization",serde(default,skip_serializing_if="Option::is_none"))]
+        pub named_action_history: Option<std::collections::BTreeMap<String,(u32,u32,u32)>>,
+        #[cfg_attr(feature = "serialization", serde(default))]
+        pub text_addition_sources: Vec<StableId>,
+        /// Frozen original action recipients from this incarnation's entry program.
+        #[cfg_attr(feature="serialization",serde(default,skip_serializing_if="std::collections::HashMap::is_empty"))]
+        pub entry_action_objects: std::collections::HashMap<crate::tag::TagKey,Vec<super::ObjectSnapshot>>,
+        /// Native evidence of battlefield characteristics at the end of this
+        /// incarnation's cast, retained for pending abilities.
+        #[cfg_attr(feature = "serialization", serde(skip))]
+        pub cast_controlled_objects: Option<Arc<[super::ObjectSnapshot]>>,
+        /// Exact incarnation's saddle designation. Missing historical/public
+        /// evidence is unknown, never an unsaddled receipt.
+        #[cfg_attr(feature = "serialization", serde(default))]
+        pub saddled: Option<bool>,
+        /// CR 701.9c applies only to observations of this discard.
+        #[cfg_attr(feature = "serialization", serde(default, skip_serializing_if = "std::ops::Not::not"))]
+        pub discard_characteristics_undefined: bool,
+    }
 }
 
 /// Counters encoded as `(kind, count)` pairs: a named counter kind is not a
@@ -890,6 +942,11 @@ pub fn distinct_characteristic_keys(
 }
 
 impl ObjectSnapshot {
+    /// Recover owned fields, copying them only if another handle still exists.
+    pub fn into_fields(self) -> ObjectSnapshotFields {
+        Arc::unwrap_or_clone(self.0)
+    }
+
     pub(crate) fn for_queued_ability(mut self, slot: usize) -> Self {
         self.queued_ability_slot = Some(slot);
         self
@@ -984,7 +1041,7 @@ impl ObjectSnapshot {
         controller: PlayerId,
         zone: Zone,
     ) -> Self {
-        Self {
+        Self::from(ObjectSnapshotFields {
             discard_characteristics_undefined: false,
             stack_kind: None,
             chosen_subtype: None,
@@ -1068,7 +1125,7 @@ impl ObjectSnapshot {
             zone,
             noted_life_total: None,
             saddled: None,
-        }
+        })
     }
 
     /// Whether this snapshot (and every nested snapshot) is in the public
@@ -1141,10 +1198,32 @@ impl ObjectSnapshot {
     /// Captures all relevant characteristics at the current moment.
     /// Game state is required to access battlefield state like tapped, flipped, etc.
     pub fn from_object(obj: &Object, game: &crate::game_state::GameState) -> Self {
+        Self::capture_fields(obj, game, None, None)
+    }
+
+    fn capture_fields(
+        obj: &Object,
+        game: &crate::game_state::GameState,
+        copiable_values: Option<CopiableValues>,
+        calculated: Option<&CalculatedCharacteristics>,
+    ) -> Self {
         crate::perf::work(crate::perf::Work::SnapshotBuild);
-        let mut abilities = crate::continuous::CalculatedAbilities::from(obj.abilities.clone());
-        abilities.expand_color_variants(obj.colors());
-        abilities.bind_host(obj.id);
+        // Freeze the final ability list directly. Expanding the printed
+        // list first would immediately discard it on a calculated capture.
+        let (abilities, ability_origins) = if let Some(chars) = calculated {
+            let origins = chars.abilities.shared_slot_origins().unwrap_or_else(|| {
+                Arc::new((0..chars.abilities.len())
+                    .map(|slot| chars.abilities.origin(slot).expect("calculated origin").clone())
+                    .collect())
+            });
+            (chars.abilities.shared(), Some(origins))
+        } else {
+            let mut list = crate::continuous::CalculatedAbilities::from(obj.abilities.clone());
+            list.expand_color_variants(obj.colors());
+            list.bind_host(obj.id);
+            (list.shared(), list.shared_slot_origins())
+        };
+        let controller = game.controller_of(obj);
         let was_enchanted = obj.attachments.iter().any(|&attachment_id| {
             !game.is_phased_out(attachment_id)
                 && game.object(attachment_id).is_some_and(|attachment| {
@@ -1153,7 +1232,7 @@ impl ObjectSnapshot {
                 })
         });
         let combat_role_lookback = game.simultaneous_combat_role_lookback(obj.id);
-        Self {
+        Self::from(ObjectSnapshotFields {
             discard_characteristics_undefined: false,
             stack_kind: if obj.zone == Zone::Stack {
                 Some(crate::filter::StackObjectKind::Spell)
@@ -1167,49 +1246,54 @@ impl ObjectSnapshot {
             card: obj.card,
 
             // Ownership
-            controller: game.controller_of(obj),
+            controller: calculated.map_or(controller, |chars| chars.controller),
             owner: obj.owner,
 
             // Copiable characteristics
-            name: obj.name.to_string(),
-            first_printed_set_name: obj
-                .first_printed_set_name
-                .as_ref()
+            name: calculated.map_or_else(|| obj.name.to_string(), |c| c.name.to_string()),
+            first_printed_set_name: obj.first_printed_set_name.as_ref()
+                .filter(|_| calculated.is_none_or(|c| c.name.as_str() == obj.name.as_ref()))
                 .map(|set_name| set_name.to_owned_string()),
-            mana_cost: obj.mana_cost_owned(),
-            colors: obj.colors(),
+            mana_cost: calculated.map_or_else(|| obj.mana_cost_owned(), |c| c.mana_cost.as_deref().cloned()),
+            colors: calculated.map_or_else(|| obj.colors(), |c| c.colors),
             // CR 709.4: a split card outside the stack/battlefield has both
             // halves' types.
-            supertypes: obj.zone_supertypes().to_vec(),
-            card_types: obj.zone_card_types().to_vec(),
-            subtypes: obj.zone_subtypes().to_vec(),
-            compiled_card_text: obj.compiled_card_text.to_string(),
-            ability_labels: obj.ability_labels.to_vec(),
+            supertypes: calculated.map_or_else(|| obj.zone_supertypes().to_vec(), |c| c.supertypes.to_vec()),
+            card_types: calculated.map_or_else(|| obj.zone_card_types().to_vec(), |c| c.card_types.to_vec()),
+            subtypes: calculated.map_or_else(|| obj.zone_subtypes().to_vec(), |c| c.subtypes.to_vec()),
+            compiled_card_text: calculated.map_or_else(
+                || obj.compiled_card_text.to_string(), |c| c.compiled_card_text.to_string()),
+            ability_labels: calculated.map_or_else(|| obj.ability_labels.to_vec(), |c| c.ability_labels.to_vec()),
             other_face: obj.other_face,
-            other_face_name: obj
-                .other_face_name
-                .as_ref()
-                .map(|name| name.to_owned_string()),
+            other_face_name: match calculated {
+                Some(c) if obj.linked_face_layout == LinkedFaceLayout::Split => c.alternate_name.clone(),
+                _ => obj.other_face_name.as_ref().map(|name| name.to_owned_string()),
+            },
             linked_face_layout: obj.linked_face_layout,
-            linked_face_mana_value: obj.linked_face_mana_value(),
-            power: obj.power(),
-            toughness: obj.toughness(),
-            base_power: obj.base_power.as_ref().map(|p| p.base_value()),
-            base_toughness: obj.base_toughness.as_ref().map(|t| t.base_value()),
-            loyalty: obj.loyalty(),
-            defense: obj.base_defense,
-            has_casting_ability: obj.has_intrinsic_casting_ability(),
-            abilities: abilities.shared(),
+            linked_face_mana_value: calculated.map_or_else(
+                || obj.linked_face_mana_value(), |c| c.linked_face_mana_value),
+            power: calculated.map_or_else(|| obj.power(), |c| c.power),
+            toughness: calculated.map_or_else(|| obj.toughness(), |c| c.toughness),
+            base_power: calculated.map_or_else(
+                || obj.base_power.as_ref().map(|p| p.base_value()), |c| c.base_power),
+            base_toughness: calculated.map_or_else(
+                || obj.base_toughness.as_ref().map(|t| t.base_value()), |c| c.base_toughness),
+            loyalty: calculated.map_or_else(|| obj.loyalty(), |c| c.loyalty),
+            defense: calculated.map_or(obj.base_defense, |c| c.defense),
+            has_casting_ability: calculated.map_or_else(
+                || obj.has_intrinsic_casting_ability(), |c| c.has_casting_ability(obj)),
+            abilities,
             queued_ability_slot: None,
-            ability_origins: abilities.shared_slot_origins(),
+            ability_origins,
             source_definition_metadata: Some(obj.source_definition_metadata.clone()),
-            aura_attach_filter: obj.aura_attach_filter_owned(),
+            aura_attach_filter: calculated.map_or_else(
+                || obj.aura_attach_filter_owned(), |c| c.aura_attach_filter.clone()),
             chosen_subtype: game.chosen_subtype(obj.id),
             chosen_card_type: game.chosen_card_type(obj.id),
-            numeric_choice_memory: Some(Arc::new(game.numeric_choice_memory(obj.id))),
+            numeric_choice_memory: Some(game.shared_numeric_choice_memory(obj.id)),
             chosen_object: game.chosen_object(obj.id).cloned().map(Box::new),
             secret_chosen_subtype: game.secret_subtype_snapshot(obj.id),
-            copiable_values: CopiableValues::from_object_with_linked_face(obj, game),
+            copiable_values: copiable_values.unwrap_or_else(|| CopiableValues::from_object_with_linked_face(obj, game)),
             revealed_cast_definition: None,
             x_value: obj.x_value,
             stack_cast: game.stack_cast(obj),
@@ -1269,13 +1353,15 @@ impl ObjectSnapshot {
             cast_controlled_objects: obj.cast_tagged_objects
                 .get(ironsmith_core::CAST_CONTROLLED_OBJECTS_TAG)
                 .map(|snapshots| Arc::from(snapshots.as_slice())),
-            ring_bearer: Some(obj.zone == Zone::Battlefield && game.player(game.controller_of(obj)).is_some_and(|player| player.ring_bearer == Some(obj.id))),
+            ring_bearer: Some(obj.zone == Zone::Battlefield && game.player(controller).is_some_and(|player| player.ring_bearer == Some(obj.id))),
             flipped: game.is_flipped(obj.id),
             face_down: game.is_face_down(obj.id),
             transform_count: game.transform_count(obj.id),
             attached_to: obj.attached_to,
             attachments: obj.attachments.clone(),
-            all_nonlegendary_creature_names: crate::filter::raw_grants_creature_names(obj.id, &obj.attachments, game),
+            all_nonlegendary_creature_names: calculated.map_or_else(
+                || crate::filter::raw_grants_creature_names(obj.id, &obj.attachments, game),
+                |c| crate::filter::grants_creature_names(&obj.attachments, c.name_set_timestamp, game)),
             attachment_snapshots: Vec::new(),
             related_exiled_cards: if obj.zone == Zone::Battlefield {
                 game.related_exile_relationship_names(obj.id).into_iter().map(|name| {
@@ -1292,7 +1378,7 @@ impl ObjectSnapshot {
             zone: obj.zone,
             noted_life_total: game.noted_life_total_for_source(obj.id),
             saddled: Some(game.is_saddled(obj.id)),
-        }
+        })
     }
 
     /// Create a snapshot from an object with enchantment check.
@@ -1380,9 +1466,9 @@ impl ObjectSnapshot {
         game: &crate::game_state::GameState,
         effects: &[ContinuousEffect],
     ) -> Result<Self, crate::effects::ExecutionError> {
-        let calculated = game.calculated_characteristics_for_capture(obj.id, effects);
+        let calculated = game.calculated_characteristics_arc_for_capture(obj.id, effects);
         Self::try_from_object_with_known_characteristics_and_effects(
-            obj, game, calculated.as_ref(), effects,
+            obj, game, calculated.as_deref(), effects,
         )
     }
 
@@ -1407,29 +1493,50 @@ impl ObjectSnapshot {
         Self::try_from_object_with_known_characteristics_and_effects(obj, game, calculated, &effects)
     }
 
+    fn check_capture(
+        object: ObjectId,
+        calculated: Option<&CalculatedCharacteristics>,
+    ) -> Result<(), crate::effects::ExecutionError> {
+        let calculated = calculated.ok_or(
+            crate::static_ability_processor::StaticEffectDiscoveryError::UnavailableCharacteristics { object },
+        ).map_err(crate::effects::ExecutionError::ContinuousDiscovery)?;
+        calculated.validate_numeric_range()
+            .map_err(crate::effects::ExecutionError::ContinuousDiscovery)
+    }
+
+    /// An unobserved member of a tap batch can still fail capture. For
+    /// plain objects the only fallible step is checking characteristics.
+    /// Preserve the full capture for linked cards and attachment frames.
+    pub(crate) fn check_unretained_capture(
+        obj: &Object,
+        game: &crate::game_state::GameState,
+        effects: &[ContinuousEffect],
+    ) -> Result<(), crate::effects::ExecutionError> {
+        let calculated = game.calculated_characteristics_arc_for_capture(obj.id, effects);
+        if !obj.attachments.is_empty()
+            || !game.related_exile_relationship_names(obj.id).is_empty()
+            || !effects.is_empty()
+        {
+            Self::try_from_object_with_known_characteristics_and_effects(
+                obj, game, calculated.as_deref(), effects,
+            )?;
+            return Ok(());
+        }
+        Self::check_capture(obj.id, calculated.as_deref())
+    }
+
     pub(crate) fn try_from_object_with_known_characteristics_and_effects(
         obj: &Object,
         game: &crate::game_state::GameState,
         calculated: Option<&CalculatedCharacteristics>,
         effects: &[ContinuousEffect],
     ) -> Result<Self, crate::effects::ExecutionError> {
-        let checked = |object: ObjectId, calculated: Option<&CalculatedCharacteristics>| {
-            let calculated = calculated.ok_or(
-                crate::static_ability_processor::StaticEffectDiscoveryError::UnavailableCharacteristics { object },
-            ).map_err(crate::effects::ExecutionError::ContinuousDiscovery)?;
-            calculated.validate_numeric_range()
-                .map_err(crate::effects::ExecutionError::ContinuousDiscovery)
-        };
-        checked(obj.id, calculated)?;
+        Self::check_capture(obj.id, calculated)?;
         let copiable_values = crate::continuous::copiable_values_with_effects(
             obj.id, game.objects_map(), effects, &game.battlefield, game.commander_objects(), game,
         );
-        let mut snapshot = Self::from_object(obj, game);
+        let mut snapshot = Self::capture_fields(obj, game, copiable_values, calculated);
         snapshot.goaded = Some(obj.zone == Zone::Battlefield && game.is_goaded(obj.id));
-        if let Some(copiable_values) = copiable_values {
-            snapshot.copiable_values = copiable_values;
-        }
-        snapshot.apply_calculated_characteristics(obj, calculated, game);
         if !obj.attachments.is_empty() {
             // Phased-out attachments are absent at capture (CR 702.26b).
             snapshot.attachments.retain(|id| !game.is_phased_out(*id));
@@ -1437,10 +1544,8 @@ impl ObjectSnapshot {
             for id in &snapshot.attachments {
                 let Some(attachment) = game.object(*id) else { continue; };
                 let calculated = game.calculated_characteristics_with_effects(attachment.id, effects);
-                checked(attachment.id, calculated.as_ref())?;
-                let mut child = Self::from_object(attachment, game);
-                child.apply_calculated_characteristics(attachment, calculated.as_ref(), game);
-                attachments.push(child);
+                Self::check_capture(attachment.id, calculated.as_ref())?;
+                attachments.push(Self::capture_fields(attachment, game, None, calculated.as_ref()));
             }
             snapshot.attachment_snapshots = attachments;
             snapshot.was_enchanted = snapshot.attachment_snapshots.iter().any(|attachment|
@@ -1451,55 +1556,12 @@ impl ObjectSnapshot {
             for card in cards {
                 if let Some(object)=game.object(card.object_id) {
                     let calculated=game.calculated_characteristics_with_effects(object.id,effects);
-                    checked(object.id,calculated.as_ref())?;
-                    card.apply_calculated_characteristics(object, calculated.as_ref(), game);
+                    Self::check_capture(object.id, calculated.as_ref())?;
+                    *card = Self::capture_fields(object, game, None, calculated.as_ref());
                 }
             }
         }
         Ok(snapshot)
-    }
-
-    fn apply_calculated_characteristics(
-        &mut self,
-        obj: &Object,
-        calculated: Option<&CalculatedCharacteristics>,
-        game: &crate::game_state::GameState,
-    ) {
-        let snapshot = self;
-        if let Some(calculated) = calculated {
-            snapshot.all_nonlegendary_creature_names = crate::filter::grants_creature_names(
-                &obj.attachments, calculated.name_set_timestamp, game,
-            );
-            if calculated.name.as_str() != obj.name.as_ref() {
-                snapshot.first_printed_set_name = None;
-            }
-            snapshot.name = calculated.name.to_string();
-            if snapshot.linked_face_layout == crate::card::LinkedFaceLayout::Split {
-                snapshot.other_face_name = calculated.alternate_name.clone();
-            }
-            snapshot.mana_cost = calculated.mana_cost.as_deref().cloned();
-            snapshot.linked_face_mana_value = calculated.linked_face_mana_value;
-            snapshot.compiled_card_text = calculated.compiled_card_text.to_string();
-            snapshot.ability_labels = calculated.ability_labels.to_vec();
-            snapshot.power = calculated.power;
-            snapshot.toughness = calculated.toughness;
-            snapshot.base_power = calculated.base_power;
-            snapshot.base_toughness = calculated.base_toughness;
-            snapshot.card_types = calculated.card_types.to_vec();
-            snapshot.subtypes = calculated.subtypes.to_vec();
-            snapshot.supertypes = calculated.supertypes.to_vec();
-            snapshot.colors = calculated.colors;
-            snapshot.controller = calculated.controller;
-            snapshot.loyalty = calculated.loyalty;
-            snapshot.defense = calculated.defense;
-            snapshot.aura_attach_filter = calculated.aura_attach_filter.clone();
-            snapshot.has_casting_ability = calculated.has_casting_ability(obj);
-            snapshot.abilities = calculated.abilities.shared();
-            snapshot.ability_origins = Some(calculated.abilities.shared_slot_origins().unwrap_or_else(|| {
-                Arc::new((0..calculated.abilities.len())
-                    .map(|slot| calculated.abilities.origin(slot).expect("calculated origin").clone()).collect())
-            }));
-        }
     }
 
     // === Type checks ===
@@ -1683,7 +1745,7 @@ impl ObjectSnapshot {
     /// via the builder pattern methods.
     #[cfg(test)]
     pub fn for_testing(object_id: ObjectId, controller: PlayerId, name: &str) -> Self {
-        Self {
+        Self::from(ObjectSnapshotFields {
             discard_characteristics_undefined: false,
             stack_kind: None,
             object_id,
@@ -1770,7 +1832,7 @@ impl ObjectSnapshot {
             zone: Zone::Battlefield,
             noted_life_total: None,
             saddled: None,
-        }
+        })
     }
 
     /// Set the card types for testing.
@@ -1846,6 +1908,31 @@ mod tests {
 
     fn test_game_state() -> GameState {
         GameState::new(vec!["Alice".to_string()], 20)
+    }
+
+    #[test]
+    fn snapshot_clones_detach_only_on_write() {
+        let original = ObjectSnapshot::from_object(&grizzly_bears_object(), &test_game_state());
+        let mut copy = original.clone();
+        assert!(Arc::ptr_eq(&original.0, &copy.0));
+        copy.name.clear();
+        copy.power = Some(5);
+        assert_eq!(original.name, "Grizzly Bears");
+        assert_eq!(original.power, Some(2));
+        assert_ne!(original, copy);
+    }
+
+    #[cfg(feature = "serialization")]
+    #[test]
+    fn shared_snapshot_keeps_public_wire_format() {
+        let public = ObjectSnapshot::public_placeholder(
+            ObjectId::from_raw(17), StableId::from(ObjectId::from_raw(17)),
+            PlayerId::from_index(0), PlayerId::from_index(0), Zone::Hand,
+        );
+        let value = serde_json::to_value(&public).unwrap();
+        assert_eq!(value, serde_json::to_value(&*public).unwrap());
+        assert!(value.get("object_id").is_some());
+        assert_eq!(serde_json::from_value::<ObjectSnapshot>(value).unwrap(), public);
     }
 
     #[test]

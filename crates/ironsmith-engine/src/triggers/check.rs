@@ -2638,7 +2638,7 @@ fn build_trigger_registry(
 
         let calculated_abilities = view
             .abilities_rc(obj_id)
-            .unwrap_or_else(|| std::sync::Arc::new(obj.abilities_vec()));
+            .unwrap_or_else(|| obj.abilities.clone());
 
         for (ability_index, ability) in calculated_abilities.iter().enumerate() {
             let AbilityKind::Triggered(trigger_ability) = &ability.kind else {
@@ -2719,7 +2719,7 @@ fn check_battlefield_trigger_subscriber(
 
     let calculated_abilities = view
         .abilities_rc(obj_id)
-        .unwrap_or_else(|| std::sync::Arc::new(obj.abilities_vec()));
+        .unwrap_or_else(|| obj.abilities.clone());
     let Some(ability) = calculated_abilities.get(subscriber.ability_index) else {
         return;
     };
@@ -2903,7 +2903,7 @@ fn battlefield_trigger_subscriber_matches_event(
         .unwrap_or_else(|| game.controller_of(obj));
     let calculated_abilities = view
         .abilities_rc(obj_id)
-        .unwrap_or_else(|| std::sync::Arc::new(obj.abilities_vec()));
+        .unwrap_or_else(|| obj.abilities.clone());
     let Some(ability) = calculated_abilities.get(subscriber.ability_index) else {
         return false;
     };
@@ -2912,7 +2912,7 @@ fn battlefield_trigger_subscriber_matches_event(
     };
     let trigger_identity = compute_trigger_identity(trigger_ability);
     let Some(chars) = view.calculated_characteristics_arc(obj_id) else {
-        return;
+        return false;
     };
     let ctx = TriggerContext::for_source(obj_id, controller, game)
         .with_trigger_identity(trigger_identity)
@@ -2959,7 +2959,7 @@ fn legacy_battlefield_matching_trigger_subscribers(
         };
         let calculated_abilities = view
             .abilities_rc(obj_id)
-            .unwrap_or_else(|| std::sync::Arc::new(obj.abilities_vec()));
+            .unwrap_or_else(|| obj.abilities.clone());
 
         for (ability_index, ability) in calculated_abilities.iter().enumerate() {
             let AbilityKind::Triggered(trigger_ability) = &ability.kind else {
@@ -3100,7 +3100,7 @@ fn suppress_lookback_triggers_of_batch_departures(
             }
             let abilities = view
                 .abilities_rc(entry.source)
-                .unwrap_or_else(|| std::sync::Arc::new(object.abilities_vec()));
+                .unwrap_or_else(|| object.abilities.clone());
             let index = (0..abilities.len())
                 .find(|&index| {
                     shared_trigger_identity(&abilities, index) == Some(entry.trigger_identity)
@@ -4047,18 +4047,12 @@ fn state_trigger_event(source: ObjectId) -> TriggerEvent {
 fn collect_state_triggers_for_object(
     game: &GameState,
     obj: &crate::object::Object,
-    controller: PlayerId,
+    view: &crate::derived_view::DerivedGameView<'_>,
     abilities: &[crate::ability::Ability],
     triggered: &mut Vec<TriggeredAbilityEntry>,
     active: &mut HashSet<ActiveStateTriggerKey>,
     pending: &[TriggeredAbilityEntry],
 ) {
-    if !game
-        .player(controller)
-        .is_some_and(|player| player.is_in_game())
-    {
-        return;
-    }
     for (ability_index, ability) in abilities.iter().enumerate() {
         let AbilityKind::Triggered(trigger_ability) = &ability.kind else {
             continue;
@@ -4069,6 +4063,18 @@ fn collect_state_triggers_for_object(
         let Some(state) = trigger_ability.trigger.downcast_ref::<crate::triggers::StateTrigger>() else {
             continue;
         };
+        // Only an active state trigger needs its controller. Ordinary
+        // spells, lands and unrelated triggers dominate the zone scans.
+        let controller = if obj.zone == crate::zone::Zone::Battlefield {
+            view.calculated_characteristics_arc(obj.id)
+                .map(|chars| chars.controller)
+                .unwrap_or_else(|| game.controller_of(obj))
+        } else {
+            game.controller_of(obj)
+        };
+        if !game.player(controller).is_some_and(|player| player.is_in_game()) {
+            return;
+        }
         let candidates: Vec<Option<ObjectId>> = if let Some(filter) = &state.objects {
             let filter_ctx = game.filter_context_for(controller, Some(obj.id));
             game.battlefield.iter().copied().filter(|id|
@@ -4200,6 +4206,11 @@ pub fn check_state_triggers(
         );
     }
     let view = crate::derived_view::DerivedGameView::new(game);
+    // Retire stale active keys even when the last trigger has gone away.
+    let no_state_triggers = view.unmodified_ability_summary().is_some_and(|summary| !summary.state_trigger);
+    if no_state_triggers && !cfg!(feature = "paranoid-invariants") {
+        return (Vec::new(), HashSet::new());
+    }
     let mut triggered = Vec::new();
     let mut active = HashSet::new();
 
@@ -4209,15 +4220,11 @@ pub fn check_state_triggers(
         };
         let calculated_abilities = view
             .abilities_rc(obj_id)
-            .unwrap_or_else(|| std::sync::Arc::new(obj.abilities_vec()));
-        let controller = view
-            .calculated_characteristics(obj_id)
-            .map(|chars| chars.controller)
-            .unwrap_or_else(|| game.controller_of(obj));
+            .unwrap_or_else(|| obj.abilities.clone());
         collect_state_triggers_for_object(
             game,
             obj,
-            controller,
+            &view,
             calculated_abilities.as_ref(),
             &mut triggered,
             &mut active,
@@ -4232,7 +4239,7 @@ pub fn check_state_triggers(
             collect_state_triggers_for_object(
                 game,
                 obj,
-                game.controller_of(obj),
+                &view,
                 &abilities,
                 &mut triggered,
                 &mut active,
@@ -4248,7 +4255,7 @@ pub fn check_state_triggers(
             collect_state_triggers_for_object(
                 game,
                 obj,
-                game.controller_of(obj),
+                &view,
                 &abilities,
                 &mut triggered,
                 &mut active,
@@ -4257,6 +4264,10 @@ pub fn check_state_triggers(
         }
     });
 
+    #[cfg(feature = "paranoid-invariants")]
+    if no_state_triggers {
+        assert!(triggered.is_empty() && active.is_empty(), "state trigger missing from object summary");
+    }
     (triggered, active)
 }
 
@@ -4851,7 +4862,7 @@ fn collect_object_trigger_occurrences(
     let Some(obj) = game.object(obj_id) else { return; };
     let calculated_abilities = view
         .abilities_rc(obj_id)
-        .unwrap_or_else(|| std::sync::Arc::new(obj.abilities_vec()));
+        .unwrap_or_else(|| obj.abilities.clone());
 
     for (ability_index, ability) in calculated_abilities.iter().enumerate() {
         let AbilityKind::Triggered(trigger_ability) = &ability.kind else {

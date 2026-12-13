@@ -256,12 +256,12 @@ impl GameState {
                     .collect()
             })
             .collect();
-        self.shared_team_turns = Some(SharedTeamTurnsState {
+        self.shared_team_turns = Some(Box::new(SharedTeamTurnsState {
             seats,
             team_order,
             primary_players,
             member_orders,
-        });
+        }));
         self.turn.active_player = active_primary;
         if self.turn.priority_player.is_some() {
             self.turn.priority_player = Some(active_primary);
@@ -281,7 +281,7 @@ impl GameState {
     }
 
     pub fn shared_team_turns(&self) -> Option<&SharedTeamTurnsState> {
-        self.shared_team_turns.as_ref()
+        self.shared_team_turns.as_deref()
     }
 
     pub fn shared_team_turns_enabled(&self) -> bool {

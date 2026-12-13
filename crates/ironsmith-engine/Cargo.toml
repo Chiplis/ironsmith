@@ -34,6 +34,10 @@ ironsmith-compiler-runtime = { path = "../ironsmith-compiler-runtime", default-f
 ironsmith-runtime-catalog = { path = "../ironsmith-runtime-catalog", default-features = false }
 
 [[bench]]
+name = "board_entry"
+harness = false
+
+[[bench]]
 name = "scale"
 harness = false
 required-features = ["bench-support"]
@@ -129,6 +133,8 @@ generated-registry = []
 engine-integration-tests = ["serialization"]
 handwritten-parse-support = []
 bench-support = []
+# Skip nested diagnostic clocks. Detailed timing fields report zero.
+omit-detail-timings = []
 shadow-continuous = ["serialization"]
 paranoid-invariants = []
 dhat-heap = []

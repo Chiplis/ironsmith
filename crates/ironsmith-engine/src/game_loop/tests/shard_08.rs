@@ -2336,7 +2336,7 @@ pub(super) fn test_priority_loop_empty_stack() {
     // With empty stack and all passing, phase should end
     let mut dm = crate::decision::AutoPassDecisionMaker;
     let result = run_priority_loop_with(&mut game, &mut trigger_queue, &mut dm).unwrap();
-    assert!(matches!(result, GameProgress::Continue));
+    assert!(matches!(result, crate::game_loop::ExecutionProgress::Complete(())));
 }
 
 pub(super) struct CorpseCobbleDecisionMaker;

@@ -821,7 +821,7 @@ mod tests {
                 Zone::Battlefield,
                 Zone::Graveyard,
                 crate::events::cause::EventCause::from_sba(),
-                Some(ObjectSnapshot {
+                Some(ObjectSnapshot::from(crate::snapshot::ObjectSnapshotFields {
                     discard_characteristics_undefined: false, custom_statuses: Vec::new(), named_action_history:None,
         text_addition_sources: Vec::new(),
         entry_action_objects: Default::default(),
@@ -903,7 +903,7 @@ mod tests {
                     is_prepared: false,
                     is_commander: false,
                     zone: Zone::Battlefield,
-                }),
+                })),
             ),
             crate::provenance::ProvNodeId::default(),
         );

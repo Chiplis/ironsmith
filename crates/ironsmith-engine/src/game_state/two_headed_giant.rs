@@ -150,14 +150,14 @@ impl GameState {
         self.turn.active_player = starting_player;
         self.turn.priority_player = Some(starting_player);
         self.enable_shared_team_turns()?;
-        self.two_headed_giant = Some(TwoHeadedGiantState {
+        self.two_headed_giant = Some(Box::new(TwoHeadedGiantState {
             teams,
             seats,
             starting_team,
             starting_player,
             starting_life,
             poison_threshold,
-        });
+        }));
         self.bump_mutation_revision();
         self.mark_continuous_state_dirty();
         Ok(())
@@ -193,7 +193,7 @@ impl GameState {
     }
 
     pub fn two_headed_giant(&self) -> Option<&TwoHeadedGiantState> {
-        self.two_headed_giant.as_ref()
+        self.two_headed_giant.as_deref()
     }
 
     pub(crate) fn two_headed_giant_team_members(&self, player: PlayerId) -> Option<Vec<PlayerId>> {

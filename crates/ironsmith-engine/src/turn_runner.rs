@@ -250,7 +250,7 @@ struct PendingDrawReplacementChoice {
 #[derive(Debug, Clone)]
 struct PendingSbaChoices {
     answers: Vec<AttackCostAnswer>,
-    prompt: DecisionContext,
+    prompt: Box<DecisionContext>,
     response: Option<AttackCostAnswer>,
 }
 
@@ -259,7 +259,7 @@ struct PendingSbaChoices {
 #[derive(Debug, Clone)]
 struct PendingTurnActionChoices {
     answers: Vec<AttackCostAnswer>,
-    prompt: DecisionContext,
+    prompt: Box<DecisionContext>,
     response: Option<AttackCostAnswer>,
 }
 
@@ -282,7 +282,7 @@ struct PendingDrawReplacementEffects {
     source: ObjectId,
     controller: PlayerId,
     answers: Vec<AttackCostAnswer>,
-    prompt: Option<DecisionContext>,
+    prompt: Option<Box<DecisionContext>>,
     response: Option<AttackCostAnswer>,
 }
 
@@ -337,7 +337,7 @@ struct PendingDrawRevealOffers {
     candidates: Vec<crate::effects::cards::RevealedCardActionOffer>,
     next: usize,
     answers: Vec<AttackCostAnswer>,
-    prompt: Option<DecisionContext>,
+    prompt: Option<Box<DecisionContext>>,
     response: Option<AttackCostAnswer>,
 }
 
@@ -361,7 +361,7 @@ struct PendingAttackerManaWindow {
 struct PendingAttackerPaymentChoices {
     transaction: AttackDeclarationTransaction,
     answers: Vec<AttackCostAnswer>,
-    prompt: DecisionContext,
+    prompt: Box<DecisionContext>,
     response: Option<AttackCostAnswer>,
 }
 
@@ -379,7 +379,7 @@ struct PendingCombatManaChoices {
     choice: usize,
     attack: bool,
     answers: Vec<AttackCostAnswer>,
-    prompt: DecisionContext,
+    prompt: Box<DecisionContext>,
     response: Option<AttackCostAnswer>,
 }
 
@@ -388,7 +388,7 @@ struct PendingBlockerPreparationChoices {
     declarations: Vec<BlockerDeclaration>,
     defending_player: PlayerId,
     answers: Vec<AttackCostAnswer>,
-    prompt: DecisionContext,
+    prompt: Box<DecisionContext>,
     response: Option<AttackCostAnswer>,
 }
 
@@ -396,7 +396,7 @@ struct PendingBlockerPreparationChoices {
 struct PendingBlockerPaymentChoices {
     transaction: BlockDeclarationTransaction,
     answers: Vec<AttackCostAnswer>,
-    prompt: DecisionContext,
+    prompt: Box<DecisionContext>,
     response: Option<AttackCostAnswer>,
 }
 
@@ -421,7 +421,7 @@ fn next_blocker_mana_window_context(
 #[derive(Debug, Clone, Default)]
 struct PendingUntapChoices {
     answers: Vec<AttackCostAnswer>,
-    prompt: Option<DecisionContext>,
+    prompt: Option<Box<DecisionContext>>,
     response: Option<AttackCostAnswer>,
 }
 
@@ -444,10 +444,12 @@ enum AttackCostAnswer {
     Proliferate(crate::decisions::specs::ProliferateResponse),
     Targets(Vec<crate::game_state::Target>),
     Distribute(Vec<(crate::game_state::Target, u32)>),
-    Priority(crate::decision::LegalAction),
+    // These two rare payloads otherwise determine the size of the
+    // response slot in every kind of paused turn action.
+    Priority(Box<crate::decision::LegalAction>),
     Attackers(Vec<crate::decisions::spec::AttackerDeclaration>),
     Blockers(Vec<crate::decisions::spec::BlockerDeclaration>),
-    ManaPayment(crate::mana_payment::ManaPaymentResponse),
+    ManaPayment(Box<crate::mana_payment::ManaPaymentResponse>),
 }
 
 #[derive(Debug, Clone)]
@@ -481,7 +483,7 @@ impl DecisionMaker for QueuedAttackCostDecisionMaker {
         ctx: &crate::decisions::context::PriorityContext,
     ) -> crate::decision::LegalAction {
         match self.next_answer() {
-            Some(AttackCostAnswer::Priority(answer)) => answer,
+            Some(AttackCostAnswer::Priority(answer)) => *answer,
             _ => {
                 self.pending_prompt
                     .get_or_insert_with(|| DecisionContext::Priority(ctx.clone()));
@@ -668,7 +670,7 @@ impl DecisionMaker for QueuedAttackCostDecisionMaker {
             };
         }
         match self.next_answer() {
-            Some(AttackCostAnswer::ManaPayment(response)) => response,
+            Some(AttackCostAnswer::ManaPayment(response)) => *response,
             _ => {
                 self.pending_prompt
                     .get_or_insert_with(|| DecisionContext::ManaPayment(ctx.clone()));
@@ -1124,7 +1126,7 @@ impl TurnRunner {
                         });
                 if let Some(answer) = pending.response.take() {
                     pending.answers.push(answer);
-                } else if let Some(prompt) = pending.prompt.clone() {
+                } else if let Some(prompt) = pending.prompt.as_deref().cloned() {
                     self.pending_untap_choices = Some(pending);
                     return Ok(TurnAction::Decision(prompt));
                 }
@@ -1463,7 +1465,7 @@ impl TurnRunner {
             TurnState::DeclareAttackersApply => {
                 if let Some(mut pending) = self.pending_attacker_payment_choices.take() {
                     let Some(answer) = pending.response.take() else {
-                        let prompt = pending.prompt.clone();
+                        let prompt = (*pending.prompt).clone();
                         self.pending_attacker_payment_choices = Some(pending);
                         return Ok(TurnAction::Decision(prompt));
                     };
@@ -1783,7 +1785,7 @@ impl TurnRunner {
                 let defending_player;
                 if let Some(mut pending) = self.pending_blocker_payment_choices.take() {
                     let Some(response) = pending.response.take() else {
-                        let prompt = pending.prompt.clone();
+                        let prompt = (*pending.prompt).clone();
                         self.pending_blocker_payment_choices = Some(pending);
                         return Ok(TurnAction::Decision(prompt));
                     };
@@ -1849,7 +1851,7 @@ impl TurnRunner {
                         self.pending_blocker_preparation_choices.take()
                     {
                         let Some(response) = pending.response.take() else {
-                            let prompt = pending.prompt.clone();
+                            let prompt = (*pending.prompt).clone();
                             self.pending_blocker_preparation_choices = Some(pending);
                             return Ok(TurnAction::Decision(prompt));
                         };
@@ -2399,7 +2401,7 @@ impl TurnRunner {
         let mut choices = self.pending_step_followup_choices.take().unwrap_or_default();
         if let Some(response) = choices.response.take() {
             choices.answers.push(response);
-        } else if let Some(prompt) = choices.prompt.clone() {
+        } else if let Some(prompt) = choices.prompt.as_deref().cloned() {
             self.pending_step_followup_choices = Some(choices);
             return Ok(Some(TurnAction::Decision(prompt)));
         }
@@ -2420,7 +2422,7 @@ impl TurnRunner {
             Ok(())
         })();
         if let Some(prompt) = dm.pending_prompt {
-            choices.prompt = Some(prompt.clone());
+            choices.prompt = Some(Box::new(prompt.clone()));
             self.pending_step_followup_choices = Some(choices);
             return Ok(Some(TurnAction::Decision(prompt)));
         }
@@ -2726,7 +2728,7 @@ impl TurnRunner {
 
     pub fn respond_priority(&mut self, answer: crate::decision::LegalAction) {
         if let Some(slot) = self.replay_response_slot() {
-            *slot = Some(AttackCostAnswer::Priority(answer));
+            *slot = Some(AttackCostAnswer::Priority(Box::new(answer)));
         }
     }
 
@@ -2781,7 +2783,7 @@ impl TurnRunner {
     fn take_face_up_answers(&mut self) -> Result<Vec<AttackCostAnswer>, DecisionContext> {
         let Some(mut pending) = self.pending_face_up_choices.take() else { return Ok(Vec::new()); };
         let Some(answer) = pending.response.take() else {
-            let prompt = pending.prompt.clone();
+            let prompt = (*pending.prompt).clone();
             self.pending_face_up_choices = Some(pending);
             return Err(prompt);
         };
@@ -2790,7 +2792,7 @@ impl TurnRunner {
     }
 
     fn retain_face_up_prompt(&mut self, answers: Vec<AttackCostAnswer>, prompt: DecisionContext) {
-        self.pending_face_up_choices = Some(PendingTurnActionChoices { answers, prompt, response: None });
+        self.pending_face_up_choices = Some(PendingTurnActionChoices { answers, prompt: Box::new(prompt), response: None });
     }
 
     /// Record a pending division (if any), then return the next division
@@ -2918,7 +2920,7 @@ impl TurnRunner {
                 ));
             }
             let Some(response) = pending.response.take() else {
-                let prompt = pending.prompt.clone();
+                let prompt = (*pending.prompt).clone();
                 self.pending_combat_mana_choices = Some(pending);
                 return Ok(RunnerProgress::NeedsDecision(prompt));
             };
@@ -2958,7 +2960,7 @@ impl TurnRunner {
                 choice,
                 attack,
                 answers,
-                prompt: prompt.clone(),
+                prompt: Box::new(prompt.clone()),
                 response: None,
             });
             return Ok(RunnerProgress::NeedsDecision(prompt));
@@ -2991,7 +2993,7 @@ impl TurnRunner {
                 declarations,
                 defending_player,
                 answers,
-                prompt: prompt.clone(),
+                prompt: Box::new(prompt.clone()),
                 response: None,
             });
             return Ok(RunnerProgress::NeedsDecision(prompt));
@@ -3030,7 +3032,7 @@ impl TurnRunner {
             self.pending_blocker_payment_choices = Some(PendingBlockerPaymentChoices {
                 transaction,
                 answers,
-                prompt: prompt.clone(),
+                prompt: Box::new(prompt.clone()),
                 response: None,
             });
             return Ok(Some(TurnAction::Decision(prompt)));
@@ -3072,7 +3074,7 @@ impl TurnRunner {
             self.pending_attacker_payment_choices = Some(PendingAttackerPaymentChoices {
                 transaction,
                 answers,
-                prompt: prompt.clone(),
+                prompt: Box::new(prompt.clone()),
                 response: None,
             });
             return Ok(Some(TurnAction::Decision(prompt)));
@@ -3099,17 +3101,21 @@ impl TurnRunner {
         let mut answers = Vec::new();
         if let Some(mut pending) = self.pending_mana_loss_choices.take() {
             let Some(answer) = pending.response.take() else {
-                let prompt = pending.prompt.clone();
+                let prompt = (*pending.prompt).clone();
                 self.pending_mana_loss_choices = Some(pending);
                 return Ok(Some(prompt));
             };
             answers = pending.answers;
             answers.push(answer);
         }
+        // CR 500.5: duration expiry precedes mana loss. Even with no
+        // mana, the end-of-combat boundary must still run its cleanup.
+        let end_combat = game.turn.phase == Phase::Combat && game.turn.step == Some(Step::EndCombat);
+        if !end_combat && game.mana_pools_and_provenance_empty() {
+            return Ok(None);
+        }
         let mut trial = game.clone();
-        // CR 500.5: duration expiry precedes mana loss. Keep both mutations
-        // private until every affected player has supplied an ordering choice.
-        if trial.turn.phase == Phase::Combat && trial.turn.step == Some(Step::EndCombat) {
+        if end_combat {
             trial.cleanup_effects_end_of_combat();
         }
         let mut dm = QueuedAttackCostDecisionMaker::new(answers.clone());
@@ -3117,7 +3123,7 @@ impl TurnRunner {
         if let Some(prompt) = dm.pending_prompt {
             self.pending_mana_loss_choices = Some(PendingTurnActionChoices {
                 answers,
-                prompt: prompt.clone(),
+                prompt: Box::new(prompt.clone()),
                 response: None,
             });
             return Ok(Some(prompt));
@@ -3138,7 +3144,7 @@ impl TurnRunner {
         let mut answers = Vec::new();
         if let Some(mut pending) = self.pending_combat_damage_choices.take() {
             let Some(answer) = pending.response.take() else {
-                let prompt = pending.prompt.clone();
+                let prompt = (*pending.prompt).clone();
                 self.pending_combat_damage_choices = Some(pending);
                 return Ok(Some(prompt));
             };
@@ -3158,7 +3164,7 @@ impl TurnRunner {
         if let Some(prompt) = dm.pending_prompt {
             self.pending_combat_damage_choices = Some(PendingTurnActionChoices {
                 answers,
-                prompt: prompt.clone(),
+                prompt: Box::new(prompt.clone()),
                 response: None,
             });
             return Ok(Some(prompt));
@@ -3179,7 +3185,7 @@ impl TurnRunner {
         let mut answers = Vec::new();
         if let Some(mut pending) = self.pending_saga_lore_choices.take() {
             let Some(answer) = pending.response.take() else {
-                let prompt = pending.prompt.clone();
+                let prompt = (*pending.prompt).clone();
                 self.pending_saga_lore_choices = Some(pending);
                 return Ok(TurnAction::Decision(prompt));
             };
@@ -3197,7 +3203,7 @@ impl TurnRunner {
         if let Some(prompt) = dm.pending_prompt {
             self.pending_saga_lore_choices = Some(PendingTurnActionChoices {
                 answers,
-                prompt: prompt.clone(),
+                prompt: Box::new(prompt.clone()),
                 response: None,
             });
             return Ok(TurnAction::Decision(prompt));
@@ -3232,7 +3238,7 @@ impl TurnRunner {
 
         let answers = if let Some(mut pending) = self.pending_cleanup_discard.take() {
             let Some(answer) = pending.response.take() else {
-                let prompt = pending.prompt.clone();
+                let prompt = (*pending.prompt).clone();
                 self.pending_cleanup_discard = Some(pending);
                 return Ok(TurnAction::Decision(prompt));
             };
@@ -3290,7 +3296,7 @@ impl TurnRunner {
         if let Some(prompt) = dm.pending_prompt {
             self.pending_cleanup_discard = Some(PendingTurnActionChoices {
                 answers,
-                prompt: prompt.clone(),
+                prompt: Box::new(prompt.clone()),
                 response: None,
             });
             return Ok(TurnAction::Decision(prompt));
@@ -3410,7 +3416,7 @@ impl TurnRunner {
     ) -> Result<RunnerProgress<Vec<crate::triggers::TriggerEvent>>, GameLoopError> {
         if let Some(answer) = pending.choices.response.take() {
             pending.choices.answers.push(answer);
-        } else if let Some(prompt) = pending.choices.prompt.clone() {
+        } else if let Some(prompt) = pending.choices.prompt.as_deref().cloned() {
             self.pending_turn_draw = Some(pending);
             return Ok(RunnerProgress::NeedsDecision(prompt));
         }
@@ -3435,7 +3441,7 @@ impl TurnRunner {
         }
         .map_err(GameLoopError::ExecutionFailed)?;
         if let Some(prompt) = dm.pending_prompt.take() {
-            pending.choices.prompt = Some(prompt.clone());
+            pending.choices.prompt = Some(Box::new(prompt.clone()));
             self.pending_turn_draw = Some(pending);
             return Ok(RunnerProgress::NeedsDecision(prompt));
         }
@@ -3500,7 +3506,7 @@ impl TurnRunner {
             });
         if let Some(answer) = pending.response.take() {
             pending.answers.push(answer);
-        } else if let Some(prompt) = pending.prompt.clone() {
+        } else if let Some(prompt) = pending.prompt.as_deref().cloned() {
             self.pending_restart_entry_choices = Some(pending);
             return Some(prompt);
         }
@@ -3508,7 +3514,7 @@ impl TurnRunner {
         let mut dm = QueuedAttackCostDecisionMaker::new(pending.answers.clone());
         hypothetical.apply_pending_restart_battlefield_entries_with(&mut dm);
         if let Some(prompt) = dm.pending_prompt.take() {
-            pending.prompt = Some(prompt.clone());
+            pending.prompt = Some(Box::new(prompt.clone()));
             self.pending_restart_entry_choices = Some(pending);
             return Some(prompt);
         }
@@ -3518,7 +3524,7 @@ impl TurnRunner {
 
     pub fn respond_mana_payment(&mut self, response: crate::mana_payment::ManaPaymentResponse) {
         if let Some(slot) = self.replay_response_slot() {
-            *slot = Some(AttackCostAnswer::ManaPayment(response));
+            *slot = Some(AttackCostAnswer::ManaPayment(Box::new(response)));
         }
     }
 
@@ -3537,7 +3543,7 @@ impl TurnRunner {
             });
         if let Some(answer) = pending.response.take() {
             pending.answers.push(answer);
-        } else if let Some(prompt) = pending.prompt.clone() {
+        } else if let Some(prompt) = pending.prompt.as_deref().cloned() {
             self.pending_attraction_choices = Some(pending);
             return Ok(TurnAction::Decision(prompt));
         }
@@ -3554,7 +3560,7 @@ impl TurnRunner {
             &mut dm,
         )?;
         if let Some(prompt) = dm.pending_prompt.take() {
-            pending.prompt = Some(prompt.clone());
+            pending.prompt = Some(Box::new(prompt.clone()));
             self.pending_attraction_choices = Some(pending);
             return Ok(TurnAction::Decision(prompt));
         }
@@ -3592,7 +3598,7 @@ impl TurnRunner {
         if let Some(prompt) = dm.pending_prompt.take() {
             self.pending_untap_choices = Some(PendingUntapChoices {
                 answers,
-                prompt: Some(prompt.clone()),
+                prompt: Some(Box::new(prompt.clone())),
                 response: None,
             });
             return Ok(Some(prompt));
@@ -3629,7 +3635,7 @@ impl TurnRunner {
         let outcome =
             outcome.map_err(|error| GameLoopError::ResolutionFailed(error.to_string()))?;
         if let Some(prompt) = dm.pending_prompt.take() {
-            pending.prompt = Some(prompt.clone());
+            pending.prompt = Some(Box::new(prompt.clone()));
             pending.response = None;
             self.pending_draw_replacement_effects = Some(pending);
             return Ok(RunnerProgress::NeedsDecision(prompt));
@@ -3743,7 +3749,7 @@ impl TurnRunner {
                 offers.next+=1;offers.answers.clear();offers.prompt=None;offers.response=None;continue;
             }
             if let Some(answer)=offers.response.take(){offers.answers.push(answer);}
-            else if let Some(prompt)=offers.prompt.clone(){return Ok(Some(prompt))}
+            else if let Some(prompt)=offers.prompt.as_deref().cloned(){return Ok(Some(prompt))}
             let mut hypothetical=game.clone();
             let mut dm=QueuedAttackCostDecisionMaker::new(offers.answers.clone());
             let prompt=crate::effects::cards::reveal_action_offer_boolean_context(&offer);
@@ -3752,7 +3758,7 @@ impl TurnRunner {
                 crate::effects::cards::complete_reveal_action_offer(&mut hypothetical,&offer,accepted,&mut dm)
                     .map_err(GameLoopError::ExecutionFailed)?;
             }
-            if let Some(prompt)=dm.pending_prompt.take(){offers.prompt=Some(prompt.clone());return Ok(Some(prompt))}
+            if let Some(prompt)=dm.pending_prompt.take(){offers.prompt=Some(Box::new(prompt.clone()));return Ok(Some(prompt))}
             *game=hypothetical;
             offers.next+=1;offers.answers.clear();offers.prompt=None;
         }
@@ -3969,7 +3975,7 @@ impl TurnRunner {
                     let answers = match self.pending_sba_choices.take() {
                         Some(mut pending) => {
                             let Some(answer) = pending.response.take() else {
-                                let prompt = pending.prompt.clone();
+                                let prompt = (*pending.prompt).clone();
                                 self.pending_sba_choices = Some(pending);
                                 self.resolved_legend_keeps = legend_keeps;
                                 return Ok(RunnerProgress::NeedsDecision(prompt));
@@ -3992,7 +3998,7 @@ impl TurnRunner {
                     if let Some(prompt) = dm.pending_prompt.take() {
                         self.pending_sba_choices = Some(PendingSbaChoices {
                             answers,
-                            prompt: prompt.clone(),
+                            prompt: Box::new(prompt.clone()),
                             response: None,
                         });
                         self.resolved_legend_keeps = legend_keeps;
@@ -4473,6 +4479,22 @@ mod tests {
     use crate::triggers::TriggerQueue;
     use crate::types::CardType;
     use crate::zone::Zone;
+
+    #[test]
+    fn empty_pool_boundary_still_expires_combat_requirements() {
+        let mut game = GameState::new(vec!["Alice".into(), "Bob".into()], 20);
+        let player = game.turn.active_player;
+        game.effect_store.next_combat_attack_requirements.push((ObjectId::from_raw(7), player));
+        let mut runner = TurnRunner::new();
+        assert!(game.mana_pools_and_provenance_empty());
+        game.turn.phase = Phase::Combat;
+        game.turn.step = Some(Step::DeclareBlockers);
+        assert!(runner.empty_mana_pools_with_choices(&mut game).unwrap().is_none());
+        assert_eq!(game.effect_store.next_combat_attack_requirements.len(), 1);
+        game.turn.step = Some(Step::EndCombat);
+        assert!(runner.empty_mana_pools_with_choices(&mut game).unwrap().is_none());
+        assert!(game.effect_store.next_combat_attack_requirements.is_empty());
+    }
 
     #[test]
     fn untap_runner_retains_pending_payload_and_propagates_errors_without_publication() {

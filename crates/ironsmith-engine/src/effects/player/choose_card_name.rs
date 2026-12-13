@@ -15,7 +15,7 @@ pub(crate) fn synthetic_chosen_name_snapshot(
     chooser: crate::ids::PlayerId,
     name: String,
 ) -> ObjectSnapshot {
-    ObjectSnapshot {
+    ObjectSnapshot::from(crate::snapshot::ObjectSnapshotFields {
         discard_characteristics_undefined: false,
         custom_statuses: Vec::new(), named_action_history:None,
         text_addition_sources: Vec::new(),
@@ -98,7 +98,7 @@ pub(crate) fn synthetic_chosen_name_snapshot(
         is_prepared: false,
         is_commander: false,
         zone: Zone::Command,
-    }
+    })
 }
 
 pub(crate) fn split_chosen_card_names(names: &str) -> Vec<String> {

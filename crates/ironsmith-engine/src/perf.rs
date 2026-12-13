@@ -1,29 +1,28 @@
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", feature = "omit-detail-timings")))]
 use std::time::Instant;
 
 pub(crate) struct PerfTimer {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", feature = "omit-detail-timings")))]
     started_at: Instant,
 }
 
 impl PerfTimer {
     pub(crate) fn start() -> Self {
         Self {
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(not(any(target_arch = "wasm32", feature = "omit-detail-timings")))]
             started_at: Instant::now(),
         }
     }
 
     pub(crate) fn elapsed_ms(&self) -> f64 {
-        #[cfg(target_arch = "wasm32")]
+        #[cfg(any(target_arch = "wasm32", feature = "omit-detail-timings"))]
         {
-            // Avoid thousands of JS host calls from nested runtime timers in
-            // legality/continuous-effect hot paths. The WASM wrapper still
-            // records coarse dispatch and snapshot timing around public calls.
+            // Skip per-operation clock reads for WASM and opt-in native
+            // playouts. Outer wall clocks and work counters are independent.
             0.0
         }
 
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(not(any(target_arch = "wasm32", feature = "omit-detail-timings")))]
         {
             self.started_at.elapsed().as_secs_f64() * 1000.0
         }

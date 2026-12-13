@@ -993,7 +993,7 @@ impl GameState {
         &self, source: ObjectId, controller: PlayerId,
     ) -> Result<CapturedTransformPrograms, crate::effects::ExecutionError> {
         let object = self.object(source).ok_or(crate::effects::ExecutionError::ObjectNotFound(source))?;
-        let programs = object.abilities_vec().iter().filter_map(as_transforms_effect_program_from_ability).collect();
+        let programs = object.abilities_slice().iter().filter_map(as_transforms_effect_program_from_ability).collect();
         let snapshot = crate::snapshot::ObjectSnapshot::from_object_with_calculated_characteristics(object, self);
         Ok(CapturedTransformPrograms { source, controller, programs, snapshot })
     }
@@ -1955,10 +1955,8 @@ impl GameState {
         // entering object before entry counters or any added programs run.
         // Redirected / independent replacement moves cannot lend this grant
         // to another permanent or a later incarnation.
-        if let Some(abilities) = self
-            .runtime_cache
-            .pending_land_permission_grants
-            .remove(&old_id)
+        if !self.runtime_cache.pending_entries.land_permission_grants.is_empty()
+            && let Some(abilities) = self.runtime_cache.pending_entries.land_permission_grants.remove(&old_id)
         {
             if new_zone == Zone::Battlefield
                 && cause.cause_type == crate::events::cause::CauseType::SpecialAction
@@ -5111,7 +5109,9 @@ retain_original_types: false, retain_original_name: false,
     /// Removes an object from the game completely (e.g., tokens ceasing to exist).
     /// This does NOT create a new object - the object is simply gone.
     pub fn remove_object(&mut self, id: ObjectId) {
-        self.runtime_cache.originless_card_entries.remove(&id);
+        if self.is_originless_card_entry_pending(id) {
+            self.runtime_cache.pending_entries.originless_card_entries.remove(&id);
+        }
         if !self.objects.contains_key(&id) {
             return;
         }
@@ -5538,9 +5538,7 @@ retain_original_types: false, retain_original_name: false,
         counter.set(counter.get().saturating_add(1));
         self.mark_continuous_state_dirty();
         let revision = self.bump_mutation_revision();
-        self.runtime_cache
-            .characteristics_cache
-            .bump_object_revision(id, revision);
+        self.runtime_cache.characteristics_cache.invalidate(id);
         let object = self.object_store.object_mut(id)?;
         object.last_modified = revision;
         Some(object)
@@ -5925,7 +5923,7 @@ retain_original_types: false, retain_original_name: false,
             return crate::static_ability_processor::try_get_all_continuous_effects(self, self.static_effect_discovery_limits())
                 .map(Arc::new);
         }
-        let key = self.dirty_state_key();
+        let key = self.observed_state_key();
         {
             let memo = self.runtime_cache.dirty_characteristics_memo.borrow();
             if memo.key == Some(key) && memo.effects_checked
@@ -5999,7 +5997,7 @@ retain_original_types: false, retain_original_name: false,
         if self.continuous_state_is_clean() {
             return self.cached_continuous_effects_snapshot_arc();
         }
-        let key = self.dirty_state_key();
+        let key = self.observed_state_key();
         // The list already regenerated for this exact state serves a read
         // nested inside a calculation too, as the settled snapshot does on a
         // clean state; regenerating per layer context ran a whole board pass
@@ -6030,11 +6028,21 @@ retain_original_types: false, retain_original_name: false,
     }
 
     fn dirty_state_key(&self) -> DirtyStateKey {
+        self.observe_rule_inputs();
+        self.observed_state_key()
+    }
+
+    /// Immediately after continuous_state_is_clean, the public inputs
+    /// (including combat) have already been observed. Recheck after any
+    /// intervening calculation or call into game logic.
+    fn observed_state_key(&self) -> DirtyStateKey {
+        let context_revision = self.runtime_cache.continuous_context_revision.get();
+        debug_assert_eq!(context_revision, self.continuous_context_revision());
         DirtyStateKey {
             mutation_revision: self.mutation_revision,
             zone_revision: self.zone_revisions.all,
             effect_revision: self.effect_store.continuous_effects.revision(),
-            context_revision: self.continuous_context_revision(),
+            context_revision,
             turn_number: self.turn.turn_number,
             active_player: self.turn.active_player,
             phase: self.turn.phase,
@@ -6055,7 +6063,9 @@ retain_original_types: false, retain_original_name: false,
         memo.effects = None;
         memo.effects_checked = false;
         memo.static_effects = None;
-        memo.characteristics = Arc::default();
+        if !memo.characteristics.is_empty() {
+            memo.characteristics = Arc::default();
+        }
         *self.runtime_cache.replacement_discovery_memo.borrow_mut() = None;
     }
 
@@ -6114,7 +6124,7 @@ retain_original_types: false, retain_original_name: false,
         {
             return None;
         }
-        let key = self.dirty_state_key();
+        let key = self.observed_state_key();
         let memo = self.runtime_cache.dirty_characteristics_memo.borrow();
         if memo.key != Some(key) || !memo.effects_checked {
             return None;
@@ -6215,9 +6225,9 @@ retain_original_types: false, retain_original_name: false,
         ids: &[ObjectId],
         effects: &Arc<Vec<ContinuousEffect>>,
     ) -> HashMap<ObjectId, crate::continuous::CalculatedCharacteristics> {
-        let key = self.dirty_state_key();
-        let usable = !self.continuous_state_is_clean()
-            && crate::continuous::nested_regeneration_context(self).is_none()
+        let clean = self.continuous_state_is_clean();
+        let key = self.observed_state_key();
+        let usable = !clean && crate::continuous::nested_regeneration_context(self).is_none()
             && self
                 .dirty_memo_effects(key)
                 .is_some_and(|memoized| Arc::ptr_eq(&memoized, effects));
@@ -6300,7 +6310,7 @@ retain_original_types: false, retain_original_name: false,
         if crate::continuous::nested_regeneration_context(self).is_some() {
             return None;
         }
-        let key = self.dirty_state_key();
+        let key = self.observed_state_key();
         let memo = self.runtime_cache.dirty_characteristics_memo.borrow();
         if memo.key != Some(key) {
             return None;
@@ -6311,8 +6321,9 @@ retain_original_types: false, retain_original_name: false,
     fn dirty_calculated_characteristics(
         &self,
         id: ObjectId,
+        key: DirtyStateKey,
     ) -> Option<Arc<crate::continuous::CalculatedCharacteristics>> {
-        let key = self.dirty_state_key();
+        debug_assert_eq!(key, self.dirty_state_key());
         {
             let memo = self.runtime_cache.dirty_characteristics_memo.borrow();
             if memo.key == Some(key)
@@ -6332,6 +6343,17 @@ retain_original_types: false, retain_original_name: false,
             .work_counters
             .add_effects_considered(all_effects.len() as u64);
         let marker = crate::continuous::provisional_condition_marker();
+        if all_effects.is_empty()
+            && let Some(chars) = self.single_effect_free_characteristics(id)
+        {
+            if !crate::continuous::computed_provisionally(marker) && key == self.dirty_state_key() {
+                let mut memo = self.runtime_cache.dirty_characteristics_memo.borrow_mut();
+                if memo.key == Some(key) {
+                    Arc::make_mut(&mut memo.characteristics).insert(id, Some(chars.clone()));
+                }
+            }
+            return Some(chars);
+        }
         let board: Vec<_> = if all_effects.is_empty() && self.effect_free_gate_open() {
             vec![id]
         } else if self
@@ -6501,7 +6523,9 @@ retain_original_types: false, retain_original_name: false,
         if let Some(chars) = self.characteristicless_face_down_characteristics(id) {
             return Some(chars);
         }
-        if let Some(chars) = crate::continuous::in_progress_characteristics(self, id) {
+        if crate::continuous::characteristic_memo_context(self).is_some()
+            && let Some(chars) = crate::continuous::in_progress_characteristics(self, id)
+        {
             return Some(chars);
         }
         crate::continuous::calculate_characteristics_with_effects(
@@ -6523,8 +6547,17 @@ retain_original_types: false, retain_original_name: false,
         id: ObjectId,
         effects: &[ContinuousEffect],
     ) -> Option<crate::continuous::CalculatedCharacteristics> {
+        self.calculated_characteristics_arc_for_capture(id, effects)
+            .map(|chars| chars.as_ref().clone())
+    }
+
+    pub(crate) fn calculated_characteristics_arc_for_capture(
+        &self,
+        id: ObjectId,
+        effects: &[ContinuousEffect],
+    ) -> Option<Arc<crate::continuous::CalculatedCharacteristics>> {
         if let Some(cached) = self.cached_characteristics_for_effects(id, effects) {
-            return Some(cached.as_ref().clone());
+            return Some(cached);
         }
         // The dirty counterpart: `effects` is this dirty state's own memoized
         // list, so the memoized board pass holds exactly this result. A
@@ -6545,12 +6578,10 @@ retain_original_types: false, retain_original_name: false,
                         .is_some_and(|memoized| std::ptr::eq(memoized.as_slice(), effects))
             };
             if shares_memo_effects {
-                return self
-                    .dirty_calculated_characteristics(id)
-                    .map(|chars| chars.as_ref().clone());
+                return self.dirty_calculated_characteristics(id, key);
             }
         }
-        self.calculated_characteristics_with_effects(id, effects)
+        self.calculated_characteristics_with_effects(id, effects).map(Arc::new)
     }
 
     /// The cached result of `calculated_characteristics_with_effects(id,
@@ -6561,8 +6592,8 @@ retain_original_types: false, retain_original_name: false,
         id: ObjectId,
         effects: &[ContinuousEffect],
     ) -> Option<Arc<crate::continuous::CalculatedCharacteristics>> {
-        let snapshot_is_current = self.continuous_state_is_clean()
-            && !self.is_phased_out(id)
+        let clean = self.continuous_state_is_clean();
+        let snapshot_is_current = clean && !self.is_phased_out(id)
             && self
                 .runtime_cache
                 .effects_snapshot
@@ -6577,11 +6608,11 @@ retain_original_types: false, retain_original_name: false,
         }
         // The dirty counterpart: a board pass already memoized for this exact
         // state and effect list holds the same final result.
-        if self.continuous_state_is_clean() || self.is_phased_out(id) {
+        if clean || self.is_phased_out(id) {
             return None;
         }
         let memo = self.runtime_cache.dirty_characteristics_memo.borrow();
-        if memo.key != Some(self.dirty_state_key())
+        if memo.key != Some(self.observed_state_key())
             || !memo
                 .effects
                 .as_ref()
@@ -6635,12 +6666,14 @@ retain_original_types: false, retain_original_name: false,
                         if crate::continuous::static_ability_has_condition(static_ability)))
                     || !object.temporary_static_ability_grants.is_empty()
                     || !object.level_granted_abilities().is_empty()
+                    // Hone counters live on the attachment, not this object.
+                    || !object.attachments.is_empty()
             })
             || self.drawn_card_waits_for_announcement(id)
             || self.battlefield_flags.rooms_with_no_unlocked_door.contains(&id)
     }
 
-    pub(crate) fn effect_free_fingerprint(&self) -> crate::game_state::EffectFreeFingerprint {
+    fn effect_free_fingerprint(&self) -> crate::game_state::EffectFreeFingerprint {
         crate::game_state::EffectFreeFingerprint {
             turn_number: self.turn.turn_number,
             active_player: self.turn.active_player,
@@ -6663,11 +6696,11 @@ retain_original_types: false, retain_original_name: false,
         // Borrows stay short: an activity condition read below can ask for
         // another object's characteristics and re-enter the baseline.
         let entry = self.runtime_cache.effect_free_baseline.borrow().entries.get(&id).cloned()?;
-        (entry.object.upgrade().is_some_and(|object| Arc::ptr_eq(&object, shared))
+        (std::ptr::eq(entry.object.as_ptr(), Arc::as_ptr(shared))
             && entry.timestamps == crate::continuous::effect_free_object_timestamps(shared, self)
             && crate::continuous::static_activity_mask(
                 entry.characteristics.abilities.as_slice(), self, id,
-            ) == entry.activity)
+            ).eq(entry.activity.iter().copied()))
             .then_some(entry)
     }
 
@@ -6681,7 +6714,7 @@ retain_original_types: false, retain_original_name: false,
         !self.commander_tracking.merged_permanents.is_empty()
     }
 
-    pub(crate) fn source_indexes(&self) -> &RefCell<crate::game_state::SourceIndexes> {
+    pub(crate) fn source_indexes(&self) -> &RefCell<crate::cow::CowArc<crate::game_state::SourceIndexes>> {
         &self.runtime_cache.source_indexes
     }
 
@@ -6692,29 +6725,60 @@ retain_original_types: false, retain_original_name: false,
         {
             return None;
         }
-        let fingerprint = self.effect_free_fingerprint();
-        (self.runtime_cache.effect_free_baseline.borrow().fingerprint.as_ref() == Some(&fingerprint))
-            .then_some(EffectFreeView { game: self })
+        self.effect_free_fingerprint_matches().then_some(EffectFreeView { game: self })
     }
 
-    pub(crate) fn effect_free_characteristics_batch(
+    fn effect_free_fingerprint_matches(&self) -> bool {
+        let baseline = self.runtime_cache.effect_free_baseline.borrow();
+        baseline.fingerprint.as_ref().is_some_and(|stored| {
+            stored.turn_number == self.turn.turn_number
+                && stored.active_player == self.turn.active_player
+                && stored.ring_bearers.iter().copied()
+                    .eq(self.players.iter().map(|player| (player.id, player.ring_bearer)))
+                && stored.commanders.len() == self.commander_objects().len()
+                && stored.commanders.iter().all(|id| self.commander_objects().contains(id))
+        })
+    }
+
+    fn prepare_effect_free_baseline(&self) {
+        if !self.effect_free_fingerprint_matches() {
+            let fingerprint = self.effect_free_fingerprint();
+            let mut baseline = self.runtime_cache.effect_free_baseline.borrow_mut();
+            baseline.entries = Default::default();
+            baseline.fingerprint = Some(Arc::new(fingerprint));
+        }
+    }
+
+    // Keep a single read in the same shared representation as the baseline
+    // and both revision caches. A miss uses exactly the batch calculation.
+    fn single_effect_free_characteristics(
         &self,
-        ids: &[ObjectId],
-        objects: &crate::game_state::ObjectMap,
-        battlefield: &[ObjectId],
-        commanders: &std::collections::HashSet<ObjectId>,
-    ) -> Option<HashMap<ObjectId, crate::continuous::CalculatedCharacteristics>> {
+        id: ObjectId,
+    ) -> Option<Arc<crate::continuous::CalculatedCharacteristics>> {
         if EFFECT_FREE_SHADOWING.with(std::cell::Cell::get)
-            || ids.is_empty()
-            || !std::ptr::eq(objects, self.objects_map())
-            || !std::ptr::eq(battlefield, self.battlefield.as_slice())
-            || !std::ptr::eq(commanders, self.commander_objects())
             || !self.effect_free_gate_open()
-            || ids.iter().any(|&id| self.effect_free_object_excluded(id))
+            || self.effect_free_object_excluded(id)
+            || self.characteristicless_face_down_characteristics(id).is_some()
         {
             return None;
         }
-        let fingerprint = self.effect_free_fingerprint();
+        #[cfg(debug_assertions)]
+        if std::env::var_os("IRONSMITH_EFFECT_FREE_SHADOW").is_some() {
+            return None;
+        }
+        self.prepare_effect_free_baseline();
+        self.effect_free_entry_or_calculate(id)
+    }
+
+    // Caller has checked the baseline gate, object exclusion and fingerprint.
+    fn effect_free_entry_or_calculate(
+        &self,
+        id: ObjectId,
+    ) -> Option<Arc<crate::continuous::CalculatedCharacteristics>> {
+        let shared = self.object_store.shared_object(id)?;
+        if let Some(entry) = self.current_effect_free_entry(id, shared) {
+            return Some(entry.characteristics.clone());
+        }
         // An object whose own statics have activity conditions reads the game
         // for its result; it is calculated every time and never stored.
         let reusable = |object: &crate::object::Object| {
@@ -6728,40 +6792,64 @@ retain_original_types: false, retain_original_name: false,
                     _ => true,
                 })
         };
-        {
-            let mut baseline = self.runtime_cache.effect_free_baseline.borrow_mut();
-            if baseline.fingerprint.as_ref() != Some(&fingerprint) {
-                baseline.entries = Default::default();
-                baseline.fingerprint = Some(fingerprint);
-            }
+        let timestamps = crate::continuous::effect_free_object_timestamps(shared, self);
+        let chars = Arc::new(crate::continuous::calculate_effect_free_direct(
+            shared, self.objects_map(), &self.battlefield, self.commander_objects(), self,
+        ));
+        if reusable(shared) {
+            let entry = Arc::new(crate::game_state::EffectFreeEntry {
+                object: Arc::downgrade(shared),
+                timestamps,
+                activity: crate::continuous::static_activity_mask(
+                    chars.abilities.as_slice(), self, id,
+                ).collect(),
+                characteristics: chars.clone(),
+            });
+            self.runtime_cache.effect_free_baseline.borrow_mut().entries.insert(id, entry);
+        } else {
+            self.runtime_cache.effect_free_baseline.borrow_mut().entries.remove(&id);
         }
+        Some(chars)
+    }
+
+    pub(crate) fn effect_free_characteristics_batch(
+        &self,
+        ids: &[ObjectId],
+        objects: &crate::game_state::ObjectMap,
+        battlefield: &[ObjectId],
+        commanders: &std::collections::HashSet<ObjectId>,
+    ) -> Option<HashMap<ObjectId, crate::continuous::CalculatedCharacteristics>> {
+        self.map_effect_free_batch(ids, objects, battlefield, commanders, |chars| {
+            chars.as_ref().clone()
+        })
+    }
+
+    // A caller that publishes to the revision cache already wants shared
+    // characteristics. Keep the baseline allocation on that path.
+    fn map_effect_free_batch<T: std::fmt::Debug>(
+        &self,
+        ids: &[ObjectId],
+        objects: &crate::game_state::ObjectMap,
+        battlefield: &[ObjectId],
+        commanders: &std::collections::HashSet<ObjectId>,
+        map: impl Fn(Arc<CalculatedCharacteristics>) -> T,
+    ) -> Option<HashMap<ObjectId, T>> {
+        if EFFECT_FREE_SHADOWING.with(std::cell::Cell::get)
+            || ids.is_empty()
+            || !std::ptr::eq(objects, self.objects_map())
+            || !std::ptr::eq(battlefield, self.battlefield.as_slice())
+            || !std::ptr::eq(commanders, self.commander_objects())
+            || !self.effect_free_gate_open()
+            || ids.iter().any(|&id| self.effect_free_object_excluded(id))
+        {
+            return None;
+        }
+        self.prepare_effect_free_baseline();
         let mut calculated = HashMap::with_capacity(ids.len());
         for &id in ids {
-            let Some(shared) = self.object_store.shared_object(id) else {
-                continue;
-            };
-            if let Some(entry) = self.current_effect_free_entry(id, shared) {
-                calculated.insert(id, entry.characteristics.as_ref().clone());
-                continue;
+            if let Some(chars) = self.effect_free_entry_or_calculate(id) {
+                calculated.insert(id, map(chars));
             }
-            let timestamps = crate::continuous::effect_free_object_timestamps(shared, self);
-            let chars = crate::continuous::calculate_effect_free_direct(
-                shared, objects, battlefield, commanders, self,
-            );
-            if reusable(shared) {
-                let entry = Arc::new(crate::game_state::EffectFreeEntry {
-                    object: Arc::downgrade(shared),
-                    timestamps,
-                    activity: crate::continuous::static_activity_mask(
-                        chars.abilities.as_slice(), self, id,
-                    ),
-                    characteristics: Arc::new(chars.clone()),
-                });
-                self.runtime_cache.effect_free_baseline.borrow_mut().entries.insert(id, entry);
-            } else {
-                self.runtime_cache.effect_free_baseline.borrow_mut().entries.remove(&id);
-            }
-            calculated.insert(id, chars);
         }
         #[cfg(debug_assertions)]
         if std::env::var_os("IRONSMITH_EFFECT_FREE_SHADOW").is_some() {
@@ -6860,17 +6948,40 @@ retain_original_types: false, retain_original_name: false,
         } else {
             missing
         };
+        self.prewarm_missing(&missing, &effects, effects_revision);
+    }
+
+    fn prewarm_missing(&self, ids: &[ObjectId], effects: &[ContinuousEffect], revision: u64) {
         let marker = crate::continuous::provisional_condition_marker();
-        let calculated = self.calculated_characteristics_batch_with_effects(&missing, &effects);
-        if crate::continuous::computed_provisionally(marker) {
+        let cache = &self.runtime_cache.characteristics_cache;
+        if effects.is_empty()
+            && let Some(mut shared) = self.map_effect_free_batch(
+                ids, &self.objects, &self.battlefield, self.commander_objects(), std::convert::identity,
+            )
+        {
+            if crate::continuous::computed_provisionally(marker) || !self.continuous_state_is_clean() {
+                return;
+            }
+            for &id in ids {
+                let chars = self.characteristicless_face_down_characteristics(id)
+                    .map(Arc::new)
+                    .or_else(|| shared.remove(&id));
+                // A repeated id was already consumed on its first appearance.
+                if chars.is_some() || !cache.contains_valid_entry(id, revision) {
+                    cache.insert_arc(id, revision, chars);
+                }
+            }
             return;
         }
-        for id in missing {
-            self.runtime_cache.characteristics_cache.insert(
-                id,
-                effects_revision,
-                calculated.get(&id).cloned(),
-            );
+        let mut calculated = self.calculated_characteristics_batch_with_effects(ids, effects);
+        if crate::continuous::computed_provisionally(marker) || !self.continuous_state_is_clean() {
+            return;
+        }
+        for &id in ids {
+            let chars = calculated.remove(&id);
+            if chars.is_some() || !cache.contains_valid_entry(id, revision) {
+                cache.insert(id, revision, chars);
+            }
         }
     }
 
@@ -6911,18 +7022,19 @@ retain_original_types: false, retain_original_name: false,
         if needing.len() < 2 {
             return;
         }
-        let marker = crate::continuous::provisional_condition_marker();
-        let calculated = self.calculated_characteristics_batch_with_effects(&needing, &effects);
-        if crate::continuous::computed_provisionally(marker) || !self.continuous_state_is_clean() {
-            return;
-        }
-        for id in needing {
-            self.runtime_cache.characteristics_cache.insert(
-                id,
-                effects_revision,
-                calculated.get(&id).cloned(),
-            );
-        }
+        self.prewarm_missing(&needing, &effects, effects_revision);
+    }
+
+    /// After checking the published revision once for an immutable batch.
+    /// A cache miss still follows the usual layered read.
+    pub(crate) fn clean_characteristics_hit(
+        &self, id: ObjectId, revision: u64,
+    ) -> Option<Option<Arc<CalculatedCharacteristics>>> {
+        let cached = self.runtime_cache.characteristics_cache.get(id, revision)?;
+        self.runtime_cache.work_counters.bump_characteristics_cache_hits();
+        #[cfg(feature = "paranoid-invariants")]
+        self.assert_cached_characteristics_fresh(id, cached.as_deref());
+        Some(cached)
     }
 
     pub fn calculated_characteristics_arc(
@@ -6930,31 +7042,23 @@ retain_original_types: false, retain_original_name: false,
         id: ObjectId,
     ) -> Option<Arc<crate::continuous::CalculatedCharacteristics>> {
         let _tap_reads = self.derived_tap_read_scope();
-        if self
-            .object(id)
-            .is_some_and(|object| object.zone == Zone::Battlefield && self.is_phased_out(id))
+        if self.is_phased_out(id)
+            && self.object(id).is_some_and(|object| object.zone == Zone::Battlefield)
         {
             return None;
         }
-        if let Some(chars) = crate::continuous::in_progress_characteristics(self, id) {
+        if crate::continuous::characteristic_memo_context(self).is_some()
+            && let Some(chars) = crate::continuous::in_progress_characteristics(self, id)
+        {
             return Some(Arc::new(chars));
         }
         let effects_revision = self.effect_store.continuous_effects.revision();
-        if self.continuous_state_is_clean()
-            && let Some(cached) = self
-                .runtime_cache
-                .characteristics_cache
-                .get(id, effects_revision)
-        {
-            self.runtime_cache
-                .work_counters
-                .bump_characteristics_cache_hits();
-            #[cfg(feature = "paranoid-invariants")]
-            self.assert_cached_characteristics_fresh(id, cached.as_deref());
+        let clean = self.continuous_state_is_clean();
+        if clean && let Some(cached) = self.clean_characteristics_hit(id, effects_revision) {
             return cached;
         }
 
-        if !self.continuous_state_is_clean()
+        if !clean
             && let Some(context) = crate::continuous::nested_regeneration_context(self)
         {
             // A dirty read inside another calculation (a delirium count reading
@@ -6996,8 +7100,8 @@ retain_original_types: false, retain_original_name: false,
                 self.calculated_characteristics_with_effects(id, &all_effects)
             });
         }
-        if !self.continuous_state_is_clean() {
-            return self.dirty_calculated_characteristics(id);
+        if !clean {
+            return self.dirty_calculated_characteristics(id, self.observed_state_key());
         }
         let all_effects = self.all_continuous_effects_arc();
         self.runtime_cache
@@ -7007,6 +7111,17 @@ retain_original_types: false, retain_original_name: false,
             .work_counters
             .add_effects_considered(all_effects.len() as u64);
         if self.continuous_state_is_clean() {
+            let marker = crate::continuous::provisional_condition_marker();
+            if all_effects.is_empty()
+                && let Some(chars) = self.single_effect_free_characteristics(id)
+            {
+                if crate::continuous::computed_provisionally(marker) {
+                    return Some(chars);
+                }
+                return self.runtime_cache.characteristics_cache.insert_arc(
+                    id, effects_revision, Some(chars),
+                );
+            }
             let mut scope: Vec<ObjectId> =
                 if all_effects.is_empty() && self.effect_free_gate_open() {
                     Vec::new()
@@ -7222,7 +7337,9 @@ retain_original_types: false, retain_original_name: false,
         if object.zone == Zone::Battlefield && self.is_phased_out(id) {
             return Ok(None);
         }
-        if let Some(chars) = crate::continuous::in_progress_characteristics(self, id) {
+        if crate::continuous::characteristic_memo_context(self).is_some()
+            && let Some(chars) = crate::continuous::in_progress_characteristics(self, id)
+        {
             chars.validate_numeric_range()?;
             return Ok(Some(chars));
         }
@@ -7251,15 +7368,65 @@ retain_original_types: false, retain_original_name: false,
         // whole-board pass per candidate.
         if !self.continuous_state_is_clean()
             && crate::continuous::nested_regeneration_context(self).is_none()
-            && self.dirty_memo_effects(self.dirty_state_key()).is_some_and(|memoized| Arc::ptr_eq(&memoized, &effects))
+            && let key = self.observed_state_key()
+            && self.dirty_memo_effects(key).is_some_and(|memoized| Arc::ptr_eq(&memoized, &effects))
         {
-            let chars = self.dirty_calculated_characteristics(id)
+            let chars = self.dirty_calculated_characteristics(id, key)
                 .ok_or(crate::static_ability_processor::StaticEffectDiscoveryError::UnavailableCharacteristics { object: id })?
                 .as_ref().clone();
             chars.validate_numeric_range()?;
             return Ok(Some(chars));
         }
         self.try_current_characteristics_with_effects(id, &effects)
+    }
+
+    /// Replacement discovery has just checked the complete effect list. On
+    /// the clean snapshot, borrow its per-object results after one prewarm.
+    /// Preserve the ordinary grouped calculation for a partial layer frame
+    /// or a dirty game, and validate every requested object before publication.
+    /// Keep the results aligned with the input, including absent and
+    /// phased-out objects. The consumer visits sources in this same order.
+    pub(crate) fn checked_replacement_characteristics(
+        &self,
+        ids: &[ObjectId],
+    ) -> Result<
+        Vec<Option<Arc<CalculatedCharacteristics>>>,
+        crate::static_ability_processor::StaticEffectDiscoveryError,
+    > {
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let revision = self.effect_store.continuous_effects.revision();
+        if !self.continuous_state_is_clean()
+            || !self.runtime_cache.static_effects_cache.borrow().has_checked_snapshot(revision)
+            || crate::continuous::characteristic_memo_context(self).is_some()
+        {
+            let values: HashMap<_, _> = self.try_current_characteristics_batch(ids)?
+                .into_iter().map(|(id, chars)| (id, Arc::new(chars))).collect();
+            return Ok(ids.iter().map(|id| values.get(id).cloned()).collect());
+        }
+        self.prewarm_calculated_characteristics(ids);
+        let mut out = Vec::with_capacity(ids.len());
+        for &id in ids {
+            let Some(object) = self.object(id) else {
+                out.push(None);
+                continue;
+            };
+            if let Some(chars) = self.characteristicless_face_down_characteristics(id) {
+                out.push(Some(Arc::new(chars)));
+                continue;
+            }
+            if object.zone == Zone::Battlefield && self.is_phased_out(id) {
+                out.push(None);
+                continue;
+            }
+            let chars = self.clean_characteristics_hit(id, revision)
+                .unwrap_or_else(|| self.calculated_characteristics_arc(id))
+                .ok_or(crate::static_ability_processor::StaticEffectDiscoveryError::UnavailableCharacteristics { object: id })?;
+            chars.validate_numeric_range()?;
+            out.push(Some(chars));
+        }
+        Ok(out)
     }
 
     /// Resolve an immutable group using one complete checked effects snapshot.
@@ -7386,12 +7553,20 @@ retain_original_types: false, retain_original_name: false,
         // A nested layer query must use its enclosing view without publishing
         // that partial controller into the game-level resolved cache.
         if skipped_effect.is_none()
-            && let Some(chars) = crate::continuous::in_progress_characteristics(self, id)
+            && let Some(controller) = crate::continuous::in_progress_controller(self, id)
         {
-            return Some(chars.controller);
+            return Some(controller);
         }
+        // Both the clean and dirty paths use the initial controller in
+        // the absence of layer-two effects. An empty registered and static
+        // set proves this without a cache probe or a combat comparison.
+        let registered = &self.effect_store.continuous_effects;
+        if registered.effects().is_empty() && registered.static_ability_effects().is_empty() {
+            return Some(object.initial_controller);
+        }
+        let clean = self.continuous_state_is_clean();
         if skipped_effect.is_none()
-            && self.continuous_state_is_clean()
+            && clean
             && let Some(controller) = self.cached_current_controller(id, object)
         {
             return Some(controller);
@@ -7399,7 +7574,7 @@ retain_original_types: false, retain_original_name: false,
 
         // Most dirty queries have no control-changing effects. Inspect borrowed
         // effects before allocating and cloning the complete registered set.
-        if !self.continuous_state_is_clean()
+        if !clean
             && !self.effect_store.continuous_effects.effects().iter().any(|effect|
                 skipped_effect.is_none_or(|skipped| effect.registration_id != Some(skipped))
                     && matches!(effect.modification,
@@ -7420,7 +7595,7 @@ retain_original_types: false, retain_original_name: false,
                 .as_ref()
                 .is_none_or(|cache| !cache.matches_state(self));
             if needs_rebuild {
-                let change_effects = Arc::new(self.cached_effects_for_controller_query());
+                let change_effects = self.cached_continuous_effects_snapshot_arc();
                 *self.runtime_cache.controller_cache.borrow_mut() = Some(ControllerCache {
                     context_revision: self.continuous_context_revision(),
                     revision: self.effect_store.continuous_effects.revision(),
@@ -7653,6 +7828,12 @@ retain_original_types: false, retain_original_name: false,
         Some(self.current_characteristics_shared(id)?.abilities.to_vec())
     }
 
+    /// Read the same list as `current_abilities` without copying the
+    /// definitions for callers that only inspect the available abilities.
+    pub(crate) fn current_abilities_shared(&self, id: ObjectId) -> Option<Arc<Vec<Ability>>> {
+        Some(self.current_characteristics_shared(id)?.abilities.shared())
+    }
+
     /// Return a specific current ability by index.
     pub fn current_ability(&self, id: ObjectId, ability_index: usize) -> Option<Ability> {
         // `current_characteristics` answers from the calculated value when
@@ -7665,7 +7846,7 @@ retain_original_types: false, retain_original_name: false,
             return None;
         }
         let Some(chars) = self.calculated_characteristics_arc(id) else {
-            return self.current_abilities(id)?.get(ability_index).cloned();
+            return self.current_abilities_shared(id)?.get(ability_index).cloned();
         };
         if chars.validate_numeric_range().is_err() {
             return None;
@@ -7733,18 +7914,18 @@ retain_original_types: false, retain_original_name: false,
 
     /// Get the calculated power of a creature (with continuous effects applied).
     pub fn calculated_power(&self, id: ObjectId) -> Option<i32> {
-        self.calculated_characteristics(id).and_then(|c| c.power)
+        self.calculated_characteristics_arc(id).and_then(|c| c.power)
     }
 
     /// Get the calculated toughness of a creature (with continuous effects applied).
     pub fn calculated_toughness(&self, id: ObjectId) -> Option<i32> {
-        self.calculated_characteristics(id)
+        self.calculated_characteristics_arc(id)
             .and_then(|c| c.toughness)
     }
 
     /// Check if an object has a specific static ability (with continuous effects applied).
     pub fn object_has_ability(&self, id: ObjectId, ability: &StaticAbility) -> bool {
-        self.calculated_characteristics(id)
+        self.calculated_characteristics_arc(id)
             .map(|c| c.static_abilities.contains(ability))
             .unwrap_or(false)
     }
@@ -7841,7 +8022,7 @@ retain_original_types: false, retain_original_name: false,
             return false;
         }
 
-        if let Some(chars) = self.calculated_characteristics(id) {
+        if let Some(chars) = self.calculated_characteristics_arc(id) {
             return chars
                 .static_abilities
                 .iter()
@@ -7879,8 +8060,8 @@ retain_original_types: false, retain_original_name: false,
 
     /// Check if an object has a specific card type (with continuous effects applied).
     pub fn object_has_card_type(&self, id: ObjectId, card_type: crate::types::CardType) -> bool {
-        self.current_card_types(id)
-            .is_some_and(|card_types| card_types.contains(&card_type))
+        self.current_characteristics_shared(id)
+            .is_some_and(|chars| chars.card_types.contains(&card_type))
     }
 
     /// Check if an object currently has a specific card type.
@@ -7890,14 +8071,14 @@ retain_original_types: false, retain_original_name: false,
 
     /// Check if an object currently has a specific subtype.
     pub fn current_has_subtype(&self, id: ObjectId, subtype: crate::types::Subtype) -> bool {
-        self.current_subtypes(id)
-            .is_some_and(|subtypes| subtypes.contains(&subtype))
+        self.current_characteristics_shared(id)
+            .is_some_and(|chars| chars.subtypes.contains(&subtype))
     }
 
     /// Check if an object currently has a specific supertype.
     pub fn current_has_supertype(&self, id: ObjectId, supertype: crate::types::Supertype) -> bool {
-        self.current_supertypes(id)
-            .is_some_and(|supertypes| supertypes.contains(&supertype))
+        self.current_characteristics_shared(id)
+            .is_some_and(|chars| chars.supertypes.contains(&supertype))
     }
 
     /// Check if an object is currently a creature.
@@ -7924,11 +8105,22 @@ retain_original_types: false, retain_original_name: false,
         // Restriction sources' conditions can read tapped state.
         self.enter_derived_tap_reads();
         let prior_prohibitions = self.effect_store.cant_effects.cant_gain_control.clone();
-        let prior_scan = self.effect_store.cant_effects.control_prohibitions_during_scan.replace(prior_prohibitions.clone());
-        self.update_cant_effects_inner();
+        // Until the first write the live and retained prohibition maps
+        // are both empty. Defer installing the retained map until a scan
+        // actually needs to populate the tracker.
+        let pristine = self.effect_store.cant_effects.is_pristine();
+        let prior_scan = if pristine {
+            None
+        } else {
+            self.effect_store.cant_effects.control_prohibitions_during_scan
+                .replace(prior_prohibitions.clone())
+        };
+        self.update_cant_effects_inner(pristine);
         // A nested derived query must restore its caller's retained map,
         // rather than expose a partially rebuilt tracker to the outer scan.
-        self.effect_store.cant_effects.control_prohibitions_during_scan = prior_scan;
+        if !self.effect_store.cant_effects.is_pristine() {
+            self.effect_store.cant_effects.control_prohibitions_during_scan = prior_scan;
+        }
         // The control layer reads these prohibitions. Characteristics memoized
         // for this dirty state were derived under the old set (the scan itself
         // reads that same set), so they stay valid unless the set changed.
@@ -7938,7 +8130,7 @@ retain_original_types: false, retain_original_name: false,
         self.exit_derived_tap_reads();
     }
 
-    fn update_cant_effects_inner(&mut self) {
+    fn update_cant_effects_inner(&mut self, pristine: bool) {
         use crate::ability::AbilityKind;
         use crate::static_abilities::StaticAbility;
 
@@ -7975,34 +8167,38 @@ retain_original_types: false, retain_original_name: false,
                 _ => None,
             })
             .collect();
-        let mut index = 0;
-        self.effect_store.restriction_effects.retain(|_| {
-            let retain = !expired.contains(&index);
-            index += 1;
-            retain
-        });
+        if !expired.is_empty() {
+            let mut index = 0;
+            self.effect_store.restriction_effects.retain(|_| {
+                let retain = !expired.contains(&index);
+                index += 1;
+                retain
+            });
+        }
 
-        // Clear existing tracker
-        self.effect_store.cant_effects.clear();
+        if !pristine {
+            self.effect_store.cant_effects.clear();
+        }
         self.effect_store
             .mana_spend_effects
             .retain_effect_permissions(self.turn.turn_number);
         if !self.battlefield_flags.damage_persists.is_empty() {
             self.battlefield_flags_mut().damage_persists.clear();
         }
-        let vanguard_hand_modifiers = self
-            .vanguard
-            .as_ref()
-            .map(|state| state.hand_modifiers.clone())
-            .unwrap_or_default();
-        for player in self.players.get_mut_for_derived_update().iter_mut() {
-            player.max_hand_size = 7_i32.saturating_add(
-                vanguard_hand_modifiers
-                    .get(&player.id)
-                    .copied()
-                    .unwrap_or(0),
-            );
-            player.land_plays_per_turn = 1;
+        let vanguard = self.vanguard.as_ref();
+        let hand_size = |id| {
+            let modifier = vanguard.and_then(|state| state.hand_modifiers.get(&id)).copied();
+            7_i32.saturating_add(modifier.unwrap_or(0))
+        };
+        // A mutable borrow here would copy all players out of the
+        // refresh checkpoint, including their hands and libraries.
+        if self.players.iter().any(|p| {
+            p.land_plays_per_turn != 1 || p.max_hand_size != hand_size(p.id)
+        }) {
+            for player in self.players.get_mut_for_derived_update().iter_mut() {
+                player.max_hand_size = hand_size(player.id);
+                player.land_plays_per_turn = 1;
+            }
         }
 
         let all_effects = if self.continuous_state_is_clean() {
@@ -8015,6 +8211,10 @@ retain_original_types: false, retain_original_name: false,
         };
         if self.cant_effects_static_scan_can_stay_empty(all_effects.as_slice()) {
             return;
+        }
+
+        if pristine {
+            self.effect_store.cant_effects.control_prohibitions_during_scan = Some(HashMap::new());
         }
 
         // If no continuous effect can add or remove a restriction-producing
@@ -8258,7 +8458,9 @@ retain_original_types: false, retain_original_name: false,
                 retained_restrictions.push(effect.clone());
             }
         }
-        self.effect_store.restriction_effects = retained_restrictions;
+        if !self.effect_store.restriction_effects.is_empty() {
+            self.effect_store.restriction_effects = retained_restrictions;
+        }
 
         let mut active_goad = Vec::new();
         for effect in &self.effect_store.goad_effects {
@@ -8266,7 +8468,9 @@ retain_original_types: false, retain_original_name: false,
                 active_goad.push(effect.clone());
             }
         }
-        self.effect_store.goad_effects = active_goad;
+        if !self.effect_store.goad_effects.is_empty() {
+            self.effect_store.goad_effects = active_goad;
+        }
         if !self.effect_store.trigger_multiplier_effects.is_empty() {
             let active_multipliers = self
                 .effect_store
@@ -8387,11 +8591,25 @@ retain_original_types: false, retain_original_name: false,
         let unmodified = crate::continuous::unmodified_ability_occurrences(object, self.turn.turn_number);
         // `may_have_triggered_abilities_for_event_kind`'s per-object reading.
         let (mut triggers_on_any_kind, mut trigger_kinds) = (false, 0u128);
+        // Text from a second half or a grant need not be present in the
+        // printed list. Retain the derived scan in those cases.
+        let uncertain = object.linked_face_layout == crate::card::LinkedFaceLayout::Split
+            || object.face_down_cast_state.is_some()
+            || object.subtypes.contains(&Subtype::Room)
+            || unmodified.iter().any(|ability| matches!(&ability.kind,
+                AbilityKind::Static(ability) if ability.compiled_model().is_some_and(|model|
+                    matches!(model.payload, ironsmith_core::StaticAbilityPayload::OptionalTextFragments(_)))))
+            || !object.temporary_static_ability_grants.is_empty()
+            || !object.level_granted_abilities().is_empty();
+        let (mut mana_trigger, mut state_trigger) = (uncertain, uncertain);
         let mut subscribe = |ability: &crate::ability::Ability| {
             if !ability.functions_in(&object.zone) {
                 return;
             }
             let AbilityKind::Triggered(triggered) = &ability.kind else { return };
+            mana_trigger |= triggered.effects.all_effects().into_iter()
+                .any(|effect| effect.contains_mana_production());
+            state_trigger |= triggered.trigger.downcast_ref::<crate::triggers::StateTrigger>().is_some();
             match triggered.trigger.subscribed_kinds() {
                 None => triggers_on_any_kind = true,
                 Some(kinds) => {
@@ -8436,7 +8654,45 @@ retain_original_types: false, retain_original_name: false,
                     .any(crate::triggers::class_event_choice::static_is_class_event_choice)
                 || live_grants.iter().any(crate::triggers::class_event_choice::static_is_class_event_choice),
             triggers_on_any_kind,
-            permission_grantor: object.linked_face_layout == crate::card::LinkedFaceLayout::Split
+            mana_trigger,
+            state_trigger,
+            off_board_activation: uncertain || unmodified.iter()
+                .chain(object.counters.occurrence_abilities()).any(|ability| match &ability.kind {
+                    AbilityKind::Activated(_) => object.zone != Zone::Battlefield
+                        && ability.functions_in(&object.zone),
+                    AbilityKind::Static(ability) => object.zone == Zone::Battlefield
+                        && crate::activation_zone_permissions::grants_zone_activation(ability),
+                    _ => false,
+                }),
+            day_night: uncertain || object.other_face.is_some() || object.other_face_name.is_some()
+                || unmodified.iter().chain(object.counters.occurrence_abilities())
+                    .any(|ability| matches!(&ability.kind,
+                        AbilityKind::Static(ability) if Self::static_is_day_night(ability))),
+            optional_cost_provider: uncertain || unmodified.iter()
+                .chain(object.counters.occurrence_abilities()).any(|ability| matches!(&ability.kind,
+                    AbilityKind::Static(rule) if crate::granted_optional_spell_costs::is_provider(rule))),
+            filtered_ability_grant: uncertain || unmodified.iter()
+                .chain(object.counters.occurrence_abilities()).any(|ability| matches!(&ability.kind,
+                    AbilityKind::Static(rule) if matches!(rule.compiled_model().map(|model| &model.payload),
+                        Some(ironsmith_core::StaticAbilityPayload::GrantObjectAbilityForFilter(_))))),
+            battlefield_special_action: object.zone == Zone::Battlefield && (uncertain
+                || object.abilities.iter().chain(unmodified.iter())
+                    .chain(object.counters.occurrence_abilities()).any(|ability| {
+                        use crate::static_abilities::StaticAbilityId as Id;
+                        matches!(&ability.kind, AbilityKind::Static(rule) if matches!(rule.id(),
+                            Id::AttachedControllerMaySacrificePermanentToIgnoreSourceEffectUntilEndOfTurn
+                            | Id::AttachedControllerMayPayCostToIgnoreSourceEffectUntilEndOfTurn
+                            | Id::AnyPlayerMayPayManaToIgnoreSourceEffectUntilEndOfTurn
+                            | Id::PlayerMaySacrificePermanentToIgnoreSourceEffectUntilEndOfTurn
+                            | Id::MayPlotNonlandCardsFromTopOfLibrary))
+                    })),
+            intrinsic_action: uncertain || unmodified.iter()
+                .chain(object.counters.occurrence_abilities())
+                .any(crate::special_actions::is_intrinsic_action),
+            count_designation: uncertain || unmodified.iter()
+                .chain(object.counters.occurrence_abilities()).any(|ability| matches!(&ability.kind,
+                    AbilityKind::Static(ability) if Self::static_grants_count_designation(ability))),
+            permission_grantor: uncertain
                 || self.merged_permanent(object.stable_id).is_some()
                 || unmodified.iter().chain(object.counters.occurrence_abilities()).any(|ability| matches!(&ability.kind,
                     AbilityKind::Static(static_ability) if Self::static_grants_permission(static_ability))),
@@ -8499,14 +8755,25 @@ retain_original_types: false, retain_original_name: false,
     pub(crate) fn board_static_summary(&self) -> crate::game_state::ObjectStaticSummary {
         let cursor = self.object_store.changes.cursor();
         let turn = self.turn.turn_number;
-        let previous = self.runtime_cache.source_indexes.borrow().board_summary.clone();
+        // Checkpoints and unchanged summaries share the counts. Fork the
+        // 128 event counters only when a contribution actually changes.
+        let previous = {
+            let indexes = self.runtime_cache.source_indexes.borrow();
+            if let Some((at, at_turn, _, combined)) = &indexes.board_summary
+                && *at == cursor && *at_turn == turn
+            {
+                return *combined;
+            }
+            indexes.board_summary.clone()
+        };
         let counts = match previous {
-            Some((at, at_turn, _, combined)) if at == cursor && at_turn == turn => return combined,
             Some((at, at_turn, mut counts, _)) if at_turn == turn => match self.object_store.changes.since(&at) {
                 Some(changed) => {
-                    let mut seen = std::collections::HashSet::new();
+                    let mut changed = changed;
+                    changed.sort_unstable();
+                    changed.dedup();
                     let mut indexes = self.runtime_cache.source_indexes.borrow_mut();
-                    for id in changed.into_iter().filter(|id| seen.insert(*id)) {
+                    for id in changed {
                         let held = indexes.summaries.get(&id).cloned();
                         let current = self.objects.get(&id);
                         if let (Some((weak, _)), Some(object)) = (&held, current)
@@ -8514,21 +8781,29 @@ retain_original_types: false, retain_original_name: false,
                         {
                             continue;
                         }
-                        if let Some((_, summary)) = held {
-                            counts.remove(summary);
-                            indexes.summaries.remove(&id);
+                        let before = held.map(|(_, summary)| summary);
+                        let after = current.map(|object| self.object_static_summary(object));
+                        if before != after {
+                            let counts = Arc::make_mut(&mut counts);
+                            if let Some(summary) = before {
+                                counts.remove(summary);
+                            }
+                            if let Some(summary) = after {
+                                counts.add(summary);
+                            }
                         }
-                        if let Some(object) = current {
-                            let summary = self.object_static_summary(object);
-                            counts.add(summary);
+                        // Even equal flags must follow a new allocation.
+                        if let Some((object, summary)) = current.zip(after) {
                             indexes.summaries.insert(id, (Arc::downgrade(object), summary));
+                        } else {
+                            indexes.summaries.remove(&id);
                         }
                     }
                     counts
                 }
-                None => self.recount_board_static_summary(),
+                None => Arc::new(self.recount_board_static_summary()),
             },
-            _ => self.recount_board_static_summary(),
+            _ => Arc::new(self.recount_board_static_summary()),
         };
         #[cfg(feature = "paranoid-invariants")]
         {
@@ -8536,7 +8811,7 @@ retain_original_types: false, retain_original_name: false,
             for object in self.objects.values() {
                 fresh.add(self.object_static_summary(object));
             }
-            assert_eq!(counts, fresh, "board static summary diverged from a fresh count");
+            assert_eq!(*counts, fresh, "board static summary diverged from a fresh count");
         }
         let combined = counts.combined();
         self.runtime_cache.source_indexes.borrow_mut().board_summary = Some((cursor, turn, counts, combined));
@@ -9309,6 +9584,13 @@ pub(crate) struct EffectFreeView<'a> {
 }
 
 impl EffectFreeView<'_> {
+    /// The view has already compared the stored fingerprint with this
+    /// immutable game. Reuse the same inputs for the replacement index.
+    pub(crate) fn fingerprint(&self) -> Arc<crate::game_state::EffectFreeFingerprint> {
+        self.game.runtime_cache.effect_free_baseline.borrow().fingerprint
+            .as_ref().expect("an effect-free view has a matching baseline").clone()
+    }
+
     /// `id`'s current characteristics as the baseline's shared `Arc`, when
     /// the baseline holds a current entry for it. `None` means "calculate".
     pub(crate) fn characteristics(&self, id: ObjectId) -> Option<Arc<crate::continuous::CalculatedCharacteristics>> {

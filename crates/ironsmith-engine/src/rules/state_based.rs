@@ -321,7 +321,7 @@ impl SbaCandidates {
         view: &crate::derived_view::DerivedGameView<'_>,
         context: &StateBasedActionContext,
     ) -> Self {
-        let mut cache = game.sba_candidate_cache().borrow_mut();
+        let mut cache = game.sba_candidate_cache();
         let membership = cache.order.synchronize(&game.battlefield);
         let changes = cache
             .cursor
@@ -356,13 +356,19 @@ impl SbaCandidates {
         view.prewarm_characteristics(&dirty);
         let any_object_change = !dirty.is_empty();
         let mut changed_flags = if rebuild { u16::MAX } else { 0 };
-        let mut permanent_dirty = dirty.clone();
-        for id in dirty {
+        let mut permanent_dirty = dirty;
+        for &id in &permanent_dirty {
             if let Some((label, flags)) = cache.entries.remove(&id) {
                 changed_flags |= flags;
-                cache.permanent_actions.remove(&label);
+                // Even a failed OrdMap::remove detaches the shared tree
+                // root. Most boards have no pending actions at all.
+                if !cache.permanent_actions.is_empty() {
+                    cache.permanent_actions.remove(&label);
+                }
                 for actions in &mut cache.counter_actions {
-                    actions.remove(&label);
+                    if !actions.is_empty() {
+                        actions.remove(&label);
+                    }
                 }
                 for (i, category) in cache.categories.iter_mut().enumerate() {
                     if flags & (1 << i) != 0 {
@@ -507,23 +513,37 @@ impl SbaCandidates {
                 &mut actions,
             );
             if actions.is_empty() {
-                cache.permanent_actions.remove(&label);
+                if !cache.permanent_actions.is_empty() {
+                    cache.permanent_actions.remove(&label);
+                }
             } else {
                 cache.permanent_actions.insert(label, actions);
             }
             let mut annihilation = Vec::new();
-            check_counter_annihilation(game, &[id], &mut annihilation);
             let mut limits = Vec::new();
-            check_counter_limits_with_view(game, view, &[id], &mut limits);
+            // Zero counters cannot annihilate or exceed a limit. Still
+            // clear both cached actions when the last counter disappears.
+            if game.object(id).is_some_and(|obj| !obj.counters.is_empty()) {
+                check_counter_annihilation(game, &[id], &mut annihilation);
+                check_counter_limits_with_view(game, view, &[id], &mut limits);
+            }
             for (index, actions) in [annihilation, limits].into_iter().enumerate() {
                 if actions.is_empty() {
-                    cache.counter_actions[index].remove(&label);
+                    if !cache.counter_actions[index].is_empty() {
+                        cache.counter_actions[index].remove(&label);
+                    }
                 } else {
                     cache.counter_actions[index].insert(label, actions);
                 }
             }
         }
-        let apnap = players_in_apnap_order(game);
+        // Only legend choices and sector assignment depend on this
+        // ordering. Creating either group also dirties its candidates.
+        let apnap = if cache.categories[2].len() >= 2 || !cache.categories[6].is_empty() {
+            players_in_apnap_order(game)
+        } else {
+            Vec::new()
+        };
         let order_changed = cache.groups.apnap != apnap;
         if changed_flags & (1 << 1) != 0 {
             let candidates: Vec<_> = cache.categories[1].values().copied().collect();
@@ -550,11 +570,11 @@ impl SbaCandidates {
             cache.groups.worlds.clear();
             check_world_rule_with_view(game, view, &candidates, &mut cache.groups.worlds);
         }
-        let engine_players: Vec<_> = game
-            .players
-            .iter()
-            .map(|p| (p.id, p.is_in_game(), p.speed))
-            .collect();
+        let engine_players: Vec<_> = if cache.categories[5].is_empty() {
+            Vec::new()
+        } else {
+            game.players.iter().map(|p| (p.id, p.is_in_game(), p.speed)).collect()
+        };
         if changed_flags & (1 << 5) != 0
             || cache.groups.engine_players != engine_players
             || (any_object_change && !cache.categories[5].is_empty())
@@ -901,7 +921,7 @@ fn check_space_sculptor_sbas_with_view(
         .copied()
         .filter(|&object| !game.is_phased_out(object))
         .filter(|&object| view.object_has_static_ability_id(object, StaticAbilityId::SpaceSculptor)
-            || view.calculated_characteristics(object).is_some_and(|chars| chars.static_abilities.iter().any(|ability|
+            || view.calculated_characteristics_arc(object).is_some_and(|chars| chars.static_abilities.iter().any(|ability|
                 ability.is_active(game, object) && ability.keyword_marker_mechanic() == Some(ironsmith_core::KeywordMarkerMechanic::AssignCreatureSectors))))
         .collect::<Vec<_>>();
     sculptors.sort_by_key(|object| object.0);
@@ -995,7 +1015,7 @@ fn check_soulbond_incremental(
     view: &crate::derived_view::DerivedGameView<'_>,
     actions: &mut Vec<StateBasedAction>,
 ) {
-    let mut cache = game.sba_candidate_cache().borrow_mut();
+    let mut cache = game.sba_candidate_cache();
     let cache = &mut cache.pairs;
     let pairs_cursor = game.soulbond_identity();
     let effects = view.effects_arc();
@@ -1107,7 +1127,11 @@ fn check_counter_limits_with_view(
         let Some(object) = game.object(permanent) else {
             continue;
         };
-        let Some(chars) = view.calculated_characteristics(permanent) else {
+        // Exceeding a nonnegative counter limit requires at least one counter.
+        if object.counters.is_empty() {
+            continue;
+        }
+        let Some(chars) = view.calculated_characteristics_arc(permanent) else {
             continue;
         };
 
@@ -1242,7 +1266,7 @@ fn check_start_engines_sbas_with_view(
             !game.is_phased_out(obj_id)
                 && game.current_controller(obj_id) == Some(player.id)
                 && (view.object_has_static_ability_id(obj_id, StaticAbilityId::StartYourEngines)
-                    || view.calculated_characteristics(obj_id).is_some_and(|chars| chars.static_abilities.iter().any(|ability|
+                    || view.calculated_characteristics_arc(obj_id).is_some_and(|chars| chars.static_abilities.iter().any(|ability|
                         ability.is_active(game, obj_id) && ability.keyword_marker_mechanic() == Some(ironsmith_core::KeywordMarkerMechanic::InitializeControllerSpeed))))
         });
 
@@ -1293,29 +1317,37 @@ fn check_permanent_sbas_for_ids(
         let Some(obj) = game.object(obj_id) else {
             continue;
         };
-        let calculated_subtypes = view.calculated_subtypes(obj_id);
+        // This pass already needs the layered subtypes. Borrow them and
+        // resolve card types once, with the same printed-type fallback
+        // as DerivedGameView::object_has_card_type.
+        let characteristics = view.calculated_characteristics_arc(obj_id);
+        let calculated_subtypes = characteristics.as_ref()
+            .map_or(&[][..], |chars| chars.subtypes.as_slice());
+        let types = if view.requires_battlefield_characteristic_calculation(obj_id) {
+            characteristics.as_ref().map_or(&[][..], |chars| chars.card_types.as_slice())
+        } else {
+            obj.card_types.as_slice()
+        };
 
         // Creature with 0 or less toughness dies. This is not destruction,
         // so indestructible and regeneration do not stop it.
         // IMPORTANT: Use calculated_toughness to account for counters and effects!
-        if view.object_has_card_type(obj_id, CardType::Creature) {
-            let is_indestructible = !game.can_be_destroyed(obj_id)
-                || view.object_resists_destruction(obj.id);
-
+        if types.contains(&CardType::Creature) {
             // Use calculated toughness to include -1/-1 counters, pump effects, etc.
             // CR 208.3/704.5f: a creature with no toughness has toughness 0.
-            if view
-                .calculated_toughness(obj_id)
-                .or_else(|| obj.toughness())
-                .unwrap_or(0)
-                <= 0
-            {
+            let toughness = characteristics.as_ref()
+                .and_then(|chars| chars.toughness)
+                .or_else(|| obj.toughness());
+            if toughness.unwrap_or(0) <= 0 {
                 actions.push(StateBasedAction::ObjectDies(obj_id));
                 continue;
             }
 
             // Creature with lethal damage dies (unless indestructible)
             let damage_marked = game.damage_on(obj_id);
+            let deathtouch = game.has_deathtouch_damage_since_sba(obj_id);
+            let is_indestructible = (damage_marked > 0 || deathtouch)
+                && (!game.can_be_destroyed(obj_id) || view.object_resists_destruction(obj.id));
             if damage_marked > 0 {
                 let lethal_damage_threshold = lethal_damage_threshold_for_creature_with_rule(
                     game,
@@ -1343,19 +1375,15 @@ fn check_permanent_sbas_for_ids(
                 }
             }
 
-            if game.has_deathtouch_damage_since_sba(obj_id) && !is_indestructible {
-                let toughness_for_deathtouch = view
-                    .calculated_toughness(obj_id)
-                    .or_else(|| obj.toughness());
-                if toughness_for_deathtouch.is_some_and(|toughness| toughness > 0) {
-                    actions.push(StateBasedAction::ObjectDies(obj_id));
-                    continue;
-                }
+            // Zero and absent toughness have already been handled above.
+            if deathtouch && !is_indestructible {
+                actions.push(StateBasedAction::ObjectDies(obj_id));
+                continue;
             }
         }
 
         // Planeswalker with 0 or less loyalty
-        if view.object_has_card_type(obj_id, CardType::Planeswalker) {
+        if types.contains(&CardType::Planeswalker) {
             let loyalty_counters = obj
                 .counters
                 .get(&CounterType::Loyalty)
@@ -1369,7 +1397,7 @@ fn check_permanent_sbas_for_ids(
             }
         }
 
-        if view.object_has_card_type(obj_id, CardType::Battle) {
+        if types.contains(&CardType::Battle) {
             let defense_counters = obj
                 .counters
                 .get(&CounterType::Defense)
@@ -1378,9 +1406,7 @@ fn check_permanent_sbas_for_ids(
             // CR 704.5v / 310.7 / 310.8: only a Siege is exempt, and only while
             // it is the source of a triggered ability that has triggered but
             // not yet left the stack (any of its triggered abilities, CR 122.1g).
-            let is_siege = view
-                .calculated_characteristics(obj_id)
-                .is_some_and(|chars| chars.subtypes.contains(&crate::types::Subtype::Siege));
+            let is_siege = calculated_subtypes.contains(&Subtype::Siege);
             let defeat_ability_pending_or_stacked = is_siege
                 && (context.has_pending_battle_defeat_from(obj_id)
                     || context.has_pending_ability_from(obj_id)
@@ -1421,7 +1447,7 @@ fn check_permanent_sbas_for_ids(
         }
 
         // Aura not attached to anything or attached to an illegal object or player
-        if view.object_has_card_type(obj_id, CardType::Enchantment)
+        if types.contains(&CardType::Enchantment)
             && calculated_subtypes.contains(&Subtype::Aura)
             && obj.attached_to.is_none()
         {
@@ -1433,10 +1459,10 @@ fn check_permanent_sbas_for_ids(
         }
 
         if let Some(attached_target) = obj.attached_to {
-            let is_aura = view.object_has_card_type(obj_id, CardType::Enchantment)
+            let is_aura = types.contains(&CardType::Enchantment)
                 && calculated_subtypes.contains(&Subtype::Aura);
-            if view.object_has_card_type(obj_id, CardType::Battle)
-                || view.object_has_card_type(obj_id, CardType::Creature)
+            if types.contains(&CardType::Battle)
+                || types.contains(&CardType::Creature)
             {
                 actions.push(StateBasedAction::AttachmentBecomesUnattached(obj_id));
             } else if is_aura {
@@ -1540,7 +1566,7 @@ fn lethal_damage_threshold_for_creature_with_rule(
     });
 
     if uses_power {
-        view.calculated_characteristics(creature_id)
+        view.calculated_characteristics_arc(creature_id)
             .and_then(|chars| chars.power)
             .or_else(|| creature.power())
             .map(|power| power.max(1))
@@ -1715,7 +1741,7 @@ fn copy_ceases_outside_stack(game: &GameState, object: &crate::object::Object) -
 }
 
 fn check_token_cleanup_incremental(game: &GameState, actions: &mut Vec<StateBasedAction>) {
-    let mut cache = game.sba_candidate_cache().borrow_mut();
+    let mut cache = game.sba_candidate_cache();
     let cache = &mut cache.cleanup;
     let changed = cache
         .cursor
@@ -1939,7 +1965,7 @@ fn check_legend_rule_with_view(
         if game.is_phased_out(obj_id) {
             continue;
         }
-        let Some(chars) = view.calculated_characteristics(obj_id) else {
+        let Some(chars) = view.calculated_characteristics_arc(obj_id) else {
             continue;
         };
         // A resolved rule modification ("The \"legend rule\" doesn't apply
@@ -2017,7 +2043,7 @@ fn check_world_rule_with_view(
         .copied()
         .filter(|&id| !game.is_phased_out(id))
         .filter_map(|id| {
-            let chars = view.calculated_characteristics(id)?;
+            let chars = view.calculated_characteristics_arc(id)?;
             chars.supertypes.contains(&Supertype::World).then_some((
                 id,
                 chars.world_supertype_since.unwrap_or(0),

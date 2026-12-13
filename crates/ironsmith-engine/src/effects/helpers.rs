@@ -943,7 +943,7 @@ fn resolve_effect_metric(
         EffectMetric::CardTypesAmong => {
             let mut card_types = std::collections::HashSet::new();
             for memory in object_memory() {
-                card_types.extend(memory.card_types);
+                card_types.extend(memory.card_types.iter().copied());
             }
             card_types.len() as i64
         }

@@ -68,9 +68,9 @@ fn ensure_granted_spell_keyword_optional_costs(
 /// label the granted copy trigger checks.
 fn ensure_granted_casualty_optional_costs(game: &mut GameState, pending: &mut PendingCast) -> bool {
     use crate::ability::{AbilityKind, PresentationKeyword, PresentationLabel};
-    let abilities = game.current_abilities(pending.spell_id).unwrap_or_else(|| {
+    let abilities = game.current_abilities_shared(pending.spell_id).unwrap_or_else(|| {
         game.object(pending.spell_id)
-            .map(|spell| spell.abilities.to_vec())
+            .map(|spell| spell.abilities.clone())
             .unwrap_or_default()
     });
     let on_spell_powers: Vec<u32> = abilities
@@ -1400,9 +1400,9 @@ fn applicable_splice_spec(
     card_id: ObjectId,
     spell_id: ObjectId,
 ) -> Option<crate::static_abilities::SpliceSpec<crate::costs::Cost>> {
-    game.current_abilities(card_id)?
-        .into_iter()
-        .filter_map(|ability| match ability.kind {
+    game.current_abilities_shared(card_id)?
+        .iter()
+        .filter_map(|ability| match &ability.kind {
             crate::ability::AbilityKind::Static(static_ability) => {
                 static_ability.splice_spec().cloned()
             }
@@ -9439,8 +9439,8 @@ fn complete_cast_announcement_programs_inner(
     // "As you cast this spell, ..." functions while the spell is being cast
     // (CR 601.2, 113.6b), whether printed or granted ("Spells you cast have
     // ..."), so a granted rule's default battlefield zone does not exclude it.
-    let programs=game.current_abilities(pending.spell_id).unwrap_or_default().into_iter().filter_map(|ability| {
-        let crate::ability::AbilityKind::Static(rule)=ability.kind else{return None};
+    let programs=game.current_abilities_shared(pending.spell_id).unwrap_or_default().iter().filter_map(|ability| {
+        let crate::ability::AbilityKind::Static(rule)=&ability.kind else{return None};
         let ironsmith_core::StaticAbilityPayload::CastAnnouncementProgram {program}=&rule.compiled_model()?.payload else{return None};
         Some(program.clone())
     }).collect::<Vec<_>>();
@@ -9448,9 +9448,10 @@ fn complete_cast_announcement_programs_inner(
     // grant reaches the spell being cast (CR 601.2a); the spell is evaluated
     // as that prospective cast.
     let mut programs=programs;
-    if let Some(spell)=game.object(pending.spell_id).cloned() {
+    if let Some(spell)=game.object(pending.spell_id) {
         for &permanent in &game.battlefield {
-            for ability in game.current_abilities(permanent).unwrap_or_default() {
+            let Some(abilities) = game.current_abilities_shared(permanent) else { continue };
+            for ability in abilities.iter() {
                 let crate::ability::AbilityKind::Static(rule)=&ability.kind else{continue};
                 let Some(spec)=rule.grant_spec() else{continue};
                 let crate::grant::Grantable::Ability(granted)=&spec.grantable else{continue};
@@ -9460,9 +9461,13 @@ fn complete_cast_announcement_programs_inner(
                 let filter_ctx=game.filter_context_for(game.controller_of(permanent_object),Some(permanent))
                     .with_caster(Some(pending.caster)).with_prospective_cast(pending.spell_id);
                 let mut filter=spec.filter.clone();filter.zone=None;
-                if filter.matches_non_recursive(&spell,&filter_ctx,game) {programs.push(program.clone());}
+                if filter.matches_non_recursive(spell,&filter_ctx,game) {programs.push(program.clone());}
             }
         }
+    }
+    if programs.is_empty() {
+        pending.announcement_programs_completed = true;
+        return Ok(());
     }
     let mut ctx=crate::effects::ExecutionContext::new(pending.spell_id,pending.caster,decision_maker)
         .with_provenance(pending.provenance)
@@ -9497,12 +9502,16 @@ fn additional_spell_target_budget(game:&GameState, chooser:PlayerId, spell:Objec
         // Target announcement precedes StackEntry publication. Establish
         // this exact provisional spell and its ACTUAL caster, independently
         // of which player the instruction designates to choose targets.
-        let context=game.filter_context_for(chooser,Some(*host))
-            .with_caster(Some(caster)).with_prospective_cast(spell);
-        Some(game.current_abilities(*host).unwrap_or_default().iter().filter_map(|ability| {
+        let mut context = None;
+        let abilities = game.current_abilities_shared(*host)?;
+        Some(abilities.iter().filter_map(|ability| {
             let crate::ability::AbilityKind::Static(ability)=&ability.kind else {return None};
             let (filter,amount)=ability.additional_spell_targets_spec()?;
-            filter.matches(spell_object,&context,game).then_some(amount as usize)
+            let context = context.get_or_insert_with(|| {
+                game.filter_context_for(chooser, Some(*host))
+                    .with_caster(Some(caster)).with_prospective_cast(spell)
+            });
+            filter.matches(spell_object,context,game).then_some(amount as usize)
         }).fold(0usize,usize::saturating_add))
     }).fold(0usize,usize::saturating_add)
 }

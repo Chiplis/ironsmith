@@ -60,11 +60,8 @@ pub(crate) fn generate_replacement_effect_groups(
     crate::perf::work(crate::perf::Work::ReplacementRegeneration);
     // Validate discovery before allowing the shared layer cache to serve any
     // object. Every zone remains in scope, including hidden-zone replacements.
-    let object_ids = game.object_ids_in_deterministic_order();
-    // An inert hidden card is the source of no replacement effect and its
-    // characteristics carry no error (see `is_inert_hidden_card`), so they
-    // are not asked for; the loop below skips an object without them.
     let continuous = game.try_all_continuous_effects_arc()?;
+    let object_ids = game.non_inert_object_ids(&continuous);
     // A source whose characteristics the effect-free baseline still serves
     // unchanged generates what it generated last time (see
     // `GameState::effect_free_view`); only the others are calculated.
@@ -81,67 +78,66 @@ pub(crate) fn generate_replacement_effect_groups(
     // self-contained entry of any other object still describes it: its
     // allocation, timestamps and the fingerprint are those it was indexed
     // under, and none of its statics' activity can have changed.
-    let fingerprint = view.as_ref().map(|_| game.effect_free_fingerprint());
-    let changed: Option<std::collections::HashSet<crate::ids::ObjectId>> = fingerprint.as_ref().and_then(|fingerprint| {
+    let fingerprint = view.as_ref().map(|view| view.fingerprint());
+    let changed = fingerprint.as_ref().and_then(|fingerprint| {
         let indexes = game.source_indexes().borrow();
         let memo = indexes.replacement_delta.as_ref()?;
         if memo.fingerprint != *fingerprint {
             return None;
         }
-        let mut changed: std::collections::HashSet<_> = game.changes.since(&memo.objects)?.into_iter().collect();
+        let mut changed = game.changes.since(&memo.objects)?;
         changed.extend(game.effect_store.continuous_effects.timestamp_changes_since(&memo.timestamps)?);
+        changed.sort_unstable();
         Some(changed)
     });
-    let mut reused = std::collections::HashMap::new();
-    let asked: Vec<_> = object_ids
-        .iter()
-        .copied()
-        .filter(|id| {
-            game.object(*id).is_none_or(|object| {
-                !crate::continuous::is_inert_hidden_card(game, object, &continuous)
-            })
-        })
-        .filter(|id| {
-            let Some(view) = &view else { return true };
-            let Some(object) = game.object(*id) else { return true };
-            if !source_output_is_indexable(object) || game.is_phased_out(*id) {
-                return true;
+    // Keep candidate sources in publication order. Inert hidden cards
+    // need no second lookup, and a hit carries its output to publication
+    // without a second hash table indexed by object id.
+    let mut sources = Vec::new();
+    let mut asked = Vec::new();
+    for &id in object_ids.iter() {
+        let Some(object) = game.object(id) else { continue };
+        let reused = view.as_ref().and_then(|view| {
+            if !source_output_is_indexable(object) || game.is_phased_out(id) {
+                return None;
             }
-            let entry = game.source_indexes().borrow().replacements.get(id).cloned();
-            if let (Some(changed), Some(entry)) = (&changed, &entry)
-                && entry.output.self_contained
-                && !changed.contains(id)
-            {
-                reused.insert(*id, entry.clone());
-                return false;
-            }
-            let Some(chars) = view.characteristics(*id) else { return true };
-            match entry {
-                Some(entry) if entry.is_for(&chars) => {
-                    reused.insert(*id, entry);
-                    false
+            let entry = {
+                let indexes = game.source_indexes().borrow();
+                let entry = indexes.replacements.get(&id)?;
+                if entry.output.self_contained
+                    && changed.as_ref().is_some_and(|ids| ids.binary_search(&id).is_err())
+                {
+                    return Some(entry.output.effects.clone());
                 }
-                _ => true,
-            }
-        })
-        .collect();
-    let mut characteristics = game.try_current_characteristics_batch(&asked)?;
+                entry.clone()
+            };
+            let chars = view.characteristics(id)?;
+            entry.is_for(&chars).then(|| entry.output.effects.clone())
+        });
+        // As on a fresh calculation, empty outputs register no effects
+        // and take no positions in the published tail.
+        match &reused {
+            Some(effects) if effects.is_empty() => continue,
+            None => asked.push(id),
+            _ => {}
+        }
+        sources.push((id, reused));
+    }
+    let mut characteristics = game.checked_replacement_characteristics(&asked)?.into_iter();
 
     let mut groups = Vec::new();
-    for object_id in object_ids {
-        if let Some(entry) = reused.remove(&object_id) {
-            groups.push((object_id, SourceReplacements::Reused(entry.output.effects.clone())));
+    for (object_id, reused) in sources {
+        if let Some(effects) = reused {
+            groups.push((object_id, SourceReplacements::Reused(effects)));
             continue;
         }
-        let Some(object) = game.object(object_id) else {
+        let Some(chars) = characteristics.next().expect("one result per requested source") else {
             continue;
         };
+        let Some(object) = game.object(object_id) else { continue };
         if object.zone == crate::zone::Zone::Battlefield && game.is_phased_out(object_id) {
             continue;
         }
-        let Some(chars) = characteristics.remove(&object_id) else {
-            continue;
-        };
         let mut effects = Vec::new();
         push_source_replacement_effects(game, object_id, object, &chars, &mut effects);
         if let Some(view) = &view
@@ -420,6 +416,35 @@ mod tests {
     }
 
     #[test]
+    fn empty_replacement_publication_preserves_other_effects_and_retires_stale_statics() {
+        let alice = PlayerId::from_index(0);
+        let mut game = GameState::new(vec!["Alice".into(), "Bob".into()], 20);
+        let land = CardDefinitionBuilder::new(CardId::new(), "Plain land")
+            .card_types(vec![CardType::Land])
+            .build();
+        let source = game.create_object_from_definition(&land, alice, Zone::Battlefield);
+        game.refresh_continuous_state().unwrap();
+        let effect = StaticAbility::enters_tapped_ability()
+            .generate_replacement_effect(source, alice)
+            .unwrap();
+        let keep = game.effect_store.replacement_effects.add_effect(effect.clone());
+        let checkpoint = game.clone();
+        game.update_replacement_effects().unwrap();
+        assert!(std::ptr::eq(
+            &*checkpoint.effect_store.replacement_effects,
+            &*game.effect_store.replacement_effects,
+        ));
+
+        game.effect_store.replacement_effects.add_static_ability_effect(effect);
+        assert_eq!(game.effect_store.replacement_effects.effects().len(), 2);
+        game.update_replacement_effects().unwrap();
+        let remaining = game.effect_store.replacement_effects.effects();
+        assert_eq!(remaining.len(), 1);
+        assert_eq!(remaining[0].id, keep);
+        assert_eq!(checkpoint.effect_store.replacement_effects.effects().len(), 1);
+    }
+
+    #[test]
     fn dirty_replacement_batch_matches_individual_queries_and_refresh() {
         let alice = PlayerId::from_index(0);
         let mut game = GameState::new(vec!["Alice".into(), "Bob".into()], 20);
@@ -450,6 +475,12 @@ mod tests {
             let mut ids = game.object_ids_in_deterministic_order();
             ids.push(ObjectId::from_raw(999999));
             let batch = game.try_current_characteristics_batch(&ids).unwrap();
+            ids.push(source);
+            let shared = game.checked_replacement_characteristics(&ids).unwrap();
+            assert_eq!(ids.len(), shared.len());
+            for (&id, result) in ids.iter().zip(&shared) {
+                assert_eq!(format!("{:?}", batch.get(&id)), format!("{result:?}"));
+            }
             for id in ids {
                 let individual = game.try_current_characteristics(id).unwrap();
                 assert_eq!(

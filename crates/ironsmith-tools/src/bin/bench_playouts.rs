@@ -41,6 +41,10 @@ use std::hash::{Hash, Hasher};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
+#[cfg(all(feature = "native-mimalloc", not(target_family = "wasm")))]
+#[global_allocator]
+static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 const PROBE_EVERY: u64 = 4;
 /// Non-pass actions one player may take in one turn before the agent only passes.
 /// Keeps a random agent from looping on repeatable activations forever.

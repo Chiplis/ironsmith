@@ -98,11 +98,11 @@ impl GameState {
         } else {
             self.range_of_influence = None;
         }
-        self.free_for_all = Some(FreeForAllState {
+        self.free_for_all = Some(Box::new(FreeForAllState {
             seats: seats.clone(),
             attack_option,
             range_of_influence,
-        });
+        }));
 
         // The first randomized seat is also a random starting player; turns
         // then proceed clockwise through the recorded seating order.
@@ -115,7 +115,7 @@ impl GameState {
     }
 
     pub fn free_for_all(&self) -> Option<&FreeForAllState> {
-        self.free_for_all.as_ref()
+        self.free_for_all.as_deref()
     }
 
     /// Stable physical seating for multiplayer options. This remains distinct

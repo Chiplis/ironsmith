@@ -409,6 +409,36 @@ impl CalculatedAbilities {
         };
         self.push_with_origin(ability, origin);
     }
+    /// A basic land's intrinsic tap ability has no host-dependent trigger
+    /// or printed origin. Share just the two lists in that common case.
+    /// The host, layer cursor and casting ability loss belong to this land.
+    pub(super) fn supply_basic_land_mana(&mut self, subtype: crate::types::Subtype) {
+        use crate::types::Subtype;
+        use std::sync::OnceLock;
+
+        type Lists = (SharedVec<Ability>, Arc<Vec<AbilityOrigin>>);
+        static BASIC: [OnceLock<Lists>; 5] = [const { OnceLock::new() }; 5];
+        let index = match subtype {
+            Subtype::Plains => 0,
+            Subtype::Island => 1,
+            Subtype::Swamp => 2,
+            Subtype::Mountain => 3,
+            Subtype::Forest => 4,
+            _ => return,
+        };
+        let origin = AbilityOrigin::IntrinsicBasicLandMana(subtype);
+        let ability = || Ability::basic_land_mana(subtype).expect("basic land type has mana");
+        if self.definitions.is_empty() && self.origins.is_empty() {
+            let (definitions, origins) = BASIC[index]
+                .get_or_init(|| (vec![ability()].into(), Arc::new(vec![origin])));
+            self.definitions = definitions.clone();
+            self.origins = origins.clone();
+        } else if !(0..self.definitions.len()).any(|slot| self.origin(slot) == Some(&origin)) {
+            // Equal printed or granted mana remains a separate occurrence.
+            self.push_with_origin(ability(), origin);
+        }
+    }
+
     pub fn push_with_origin(&mut self, mut ability: Ability, origin: AbilityOrigin) {
         crate::triggers::acquisition::bind_ability(&mut ability, self.host, &origin);
         self.definitions.push(ability);
@@ -513,7 +543,15 @@ impl std::ops::Deref for CalculatedAbilities {
 }
 impl From<SharedVec<Ability>> for CalculatedAbilities {
     fn from(definitions: SharedVec<Ability>) -> Self {
-        let origins = (0..definitions.len()).map(AbilityOrigin::Printed).collect::<Vec<_>>().into();
+        // Printed origins carry only a slot index. The first grant or
+        // text edit detaches this vector before writing host-specific data.
+        fn printed(len: usize) -> Arc<Vec<AbilityOrigin>> {
+            Arc::new((0..len).map(AbilityOrigin::Printed).collect())
+        }
+        static PRINTED: std::sync::LazyLock<[Arc<Vec<AbilityOrigin>>; 9]> =
+            std::sync::LazyLock::new(|| std::array::from_fn(printed));
+        let origins = PRINTED.get(definitions.len()).cloned()
+            .unwrap_or_else(|| printed(definitions.len()));
         let mut abilities = Self {
             casting_ability_loss: None,
             definitions,
@@ -585,6 +623,19 @@ impl<const N: usize> PartialEq<[Ability; N]> for CalculatedAbilities {
 #[cfg(test)]
 mod registered_origin_tests {
     use super::*;
+    #[test]
+    fn printed_slot_origins_are_shared_until_a_grant() {
+        let flying = Ability::static_ability(crate::static_abilities::StaticAbility::flying());
+        let a = CalculatedAbilities::from(vec![flying.clone()]);
+        let mut b = CalculatedAbilities::from(vec![flying.clone()]);
+        assert!(Arc::ptr_eq(&a.origins, &b.origins));
+        b.push_with_origin(flying.clone(), AbilityOrigin::Printed(7));
+        assert_eq!(a.origins.as_slice(), &[AbilityOrigin::Printed(0)]);
+        assert_eq!(b.origin(1), Some(&AbilityOrigin::Printed(7)));
+        let large = CalculatedAbilities::from(vec![flying; 12]);
+        assert_eq!(large.origin(11), Some(&AbilityOrigin::Printed(11)));
+    }
+
     #[test]
     fn registered_origin_survives_retarget_and_mutable_metadata() {
         let mut manager = crate::continuous::ContinuousEffectManager::new();

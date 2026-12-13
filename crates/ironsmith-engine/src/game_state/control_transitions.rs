@@ -56,41 +56,49 @@ impl GameState {
 
     /// Exact-incarnation facts the publication compares, per unphased
     /// battlefield permanent: what its snapshot's controller and types are.
-    fn current_control_facts(&self) -> HashMap<ObjectId, ControlFacts> {
+    fn current_control_facts(&self) -> Vec<(ObjectId, Arc<crate::continuous::CalculatedCharacteristics>)> {
         let effects = self
             .try_all_continuous_effects_arc()
             .expect("legacy snapshot cache caller requires complete evidence");
-        self.battlefield
-            .iter()
-            .copied()
-            .filter(|id| !self.is_phased_out(*id))
-            .filter_map(|id| {
-                self.object(id)?;
-                let calculated = self
-                    .calculated_characteristics_for_capture(id, &effects)
-                    .expect("legacy snapshot cache caller requires complete evidence");
-                Some((
-                    id,
-                    ControlFacts {
-                        controller: calculated.controller,
-                        card_types: calculated.card_types.to_vec(),
-                        subtypes: calculated.subtypes.to_vec(),
-                        supertypes: calculated.supertypes.to_vec(),
-                    },
-                ))
-            })
-            .collect()
+        // The borrow holds the same published board for the whole loop.
+        // Dirty states and nested layer frames still use the capture path.
+        let revision = self.effect_store.continuous_effects.revision();
+        let published = self.continuous_state_is_clean()
+            && crate::continuous::characteristic_memo_context(self).is_none()
+            && self.runtime_cache.effects_snapshot.borrow().as_ref()
+                .is_some_and(|(held, snapshot)| *held == revision && Arc::ptr_eq(snapshot, &effects));
+        let mut facts = Vec::with_capacity(self.battlefield.len());
+        for &id in &self.battlefield {
+            if self.is_phased_out(id) || self.object(id).is_none() {
+                continue;
+            }
+            let calculated = if published {
+                self.clean_characteristics_hit(id, revision)
+                    .unwrap_or_else(|| self.calculated_characteristics_arc(id))
+            } else {
+                self.calculated_characteristics_arc_for_capture(id, &effects)
+            }.expect("legacy snapshot cache caller requires complete evidence");
+            facts.push((id, calculated));
+        }
+        facts.sort_unstable_by_key(|(id, _)| *id);
+        facts.dedup_by_key(|(id, _)| *id);
+        facts
     }
 
     /// The world as it is now, for later lookback. Its own baseline is
-    /// dropped so worlds never chain.
+    /// dropped so worlds never chain. Without any unphased battlefield
+    /// objects no incarnation can continue across the next boundary.
     fn capture_control_baseline(&self) -> Arc<ControlBaseline> {
         debug_assert!(self.control_baseline.is_none());
-        Arc::new(ControlBaseline {
-            facts: self.current_control_facts(),
-            stamp: self.control_baseline_stamp(),
-            world: std::sync::Mutex::new(self.clone()),
-        })
+        let facts = self.current_control_facts();
+        let stamp = self.control_baseline_stamp();
+        let world = (!facts.is_empty()).then(|| std::sync::Mutex::new(self.clone()));
+        Arc::new(ControlBaseline { facts, stamp, world })
+    }
+
+    pub(super) fn control_baseline_is_current(&self) -> bool {
+        self.control_baseline.as_ref()
+            .is_some_and(|baseline| baseline.stamp == self.control_baseline_stamp())
     }
 
     fn control_baseline_stamp(&self) -> (u64, u64, u64) {
@@ -144,11 +152,7 @@ impl GameState {
         // Nothing changed since the last publication: every snapshot it would
         // take equals the baseline's, so there is nothing to publish and the
         // baseline stays as it is.
-        if self
-            .control_baseline
-            .as_ref()
-            .is_some_and(|baseline| baseline.stamp == self.control_baseline_stamp())
-        {
+        if self.control_baseline_is_current() {
             return;
         }
         let previous_baseline = self.control_baseline.take();
@@ -157,18 +161,17 @@ impl GameState {
         let mut characteristic_gains = Vec::new();
         if let Some(previous) = previous_baseline.as_ref() {
             let departed = &self.battlefield_flags.control_baseline_departed;
-            let mut continuing = previous
-                .facts
-                .keys()
-                .copied()
-                .filter(|id| current.facts.contains_key(id) && !departed.contains(id))
-                .collect::<Vec<_>>();
-            continuing.sort();
-            // Compare only continuing, unphased battlefield incarnations. Entry,
-            // phase-in, and unchanged characteristics are not type-gain events.
-            // All differences are computed from the same completed-state pair.
-            for id in continuing {
-                let (before, after) = (&previous.facts[&id], &current.facts[&id]);
+            // Merge sorted incarnations in publication order. A shared
+            // calculated value proves both the controller and types unchanged.
+            let mut old = previous.facts.iter().peekable();
+            for &(id, ref after) in &current.facts {
+                while old.peek().is_some_and(|(prior, _)| *prior < id) {
+                    old.next();
+                }
+                let Some((prior, before)) = old.peek().copied() else { break };
+                if *prior != id || Arc::ptr_eq(before, after) || departed.contains(&id) {
+                    continue;
+                }
                 if before.controller != after.controller {
                     transitions.push(id);
                 }
@@ -207,7 +210,7 @@ impl GameState {
         let lookback = if transitions.is_empty() {
             Vec::new()
         } else {
-            let world = previous.world.lock().expect("control baseline world");
+            let world = previous.lookback_world();
             world
                 .shared_current_trigger_source_snapshots()
                 .into_iter()
@@ -218,8 +221,8 @@ impl GameState {
                 .collect::<Vec<_>>()
         };
         let pair = |id: ObjectId| -> Option<(ObjectSnapshot, ObjectSnapshot)> {
-            let before = previous.world.lock().expect("control baseline world").snapshot_in_world(id)?;
-            let after = current.world.lock().expect("control baseline world").snapshot_in_world(id)?;
+            let before = previous.lookback_world().snapshot_in_world(id)?;
+            let after = current.lookback_world().snapshot_in_world(id)?;
             Some((before, after))
         };
         let gains = characteristic_gains
@@ -292,15 +295,6 @@ impl GameState {
     }
 }
 
-/// Snapshot-relevant facts of one permanent at a publication.
-#[derive(Clone, PartialEq)]
-pub(crate) struct ControlFacts {
-    controller: PlayerId,
-    card_types: Vec<crate::types::CardType>,
-    subtypes: Vec<crate::types::Subtype>,
-    supertypes: Vec<crate::types::Supertype>,
-}
-
 /// The completed world of the previous authoritative instruction or
 /// continuous-state boundary, for CR 603.10d lookback. Holding the world
 /// (a persistent clone) lets the publication compare compact facts and take
@@ -308,9 +302,17 @@ pub(crate) struct ControlFacts {
 pub(crate) struct ControlBaseline {
     // Locked only to take lookback snapshots, when something changed. The
     // lock keeps `GameState: Send` (its caches are not `Sync`).
-    world: std::sync::Mutex<GameState>,
-    facts: HashMap<ObjectId, ControlFacts>,
+    world: Option<std::sync::Mutex<GameState>>,
+    facts: Vec<(ObjectId, Arc<crate::continuous::CalculatedCharacteristics>)>,
     stamp: (u64, u64, u64),
+}
+
+impl ControlBaseline {
+    /// Called only for a permanent present on both sides of the boundary.
+    fn lookback_world(&self) -> std::sync::MutexGuard<'_, GameState> {
+        self.world.as_ref().expect("continuing permanent")
+            .lock().expect("control baseline world")
+    }
 }
 
 impl std::fmt::Debug for ControlBaseline {
@@ -341,6 +343,21 @@ mod characteristic_gain_transition_tests {
             .power_toughness(crate::card::PowerToughness::fixed(2, 2)).build();
         game.create_object_from_definition(&definition, A, Zone::Battlefield)
     }
+    #[test]
+    fn control_lookback_retains_only_worlds_with_a_possible_continuation() {
+        let mut game = GameState::new(vec!["Alice".into(), "Bob".into()], 20);
+        game.initialize_control_transition_baseline();
+        assert!(game.control_baseline.as_ref().unwrap().world.is_none());
+        let id = creature(&mut game, "First");
+        game.refresh_continuous_state().unwrap();
+        let previous = Arc::clone(game.control_baseline.as_ref().unwrap());
+        assert_eq!(previous.facts[0].0, id);
+        game.remove_object(id);
+        game.refresh_continuous_state().unwrap();
+        assert!(game.control_baseline.as_ref().unwrap().world.is_none());
+        assert!(previous.lookback_world().object(id).is_some());
+    }
+
     fn observe(game: &mut GameState, characteristic: C, filter: ObjectFilter) -> ObjectId {
         let definition = CardDefinitionBuilder::new(CardId::new(), "Independent transition observer")
             .card_types(vec![CardType::Enchantment])

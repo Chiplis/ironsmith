@@ -4,6 +4,36 @@ use crate::ids::CardId;
 use crate::types::CardType;
 
 #[test]
+fn replay_inputs_and_designations_are_independent_across_checkpoints() {
+    let mut game = GameState::new(vec!["Alice".into(), "Bob".into()], 20);
+    let alice = PlayerId::from_index(0);
+    assert_eq!(game.take_forced_die_roll(), None);
+    assert_eq!(game.take_forced_coin_flip(), None);
+    assert_eq!(game.verified_hidden_library_epoch_error(), None);
+    game.next_random_u64();
+    assert!(game.runtime_cache.replay.get().is_none());
+
+    game.force_next_die_roll(4);
+    game.force_next_coin_flip(ironsmith_core::CoinFace::Tails);
+    game.queue_transcript_random_seeds([11, 22]);
+    let mut branch = game.clone();
+    assert_eq!(branch.take_forced_die_roll(), Some(4));
+    assert_eq!(branch.take_forced_coin_flip(), Some(ironsmith_core::CoinFace::Tails));
+    assert_eq!(branch.next_random_u64(), 11);
+    branch.force_next_die_roll(6);
+    assert!(branch.grant_citys_blessing(alice));
+
+    assert!(!game.has_citys_blessing(alice));
+    assert_eq!(game.take_forced_die_roll(), Some(4));
+    assert_eq!(game.take_forced_die_roll(), None);
+    assert_eq!(game.take_forced_coin_flip(), Some(ironsmith_core::CoinFace::Tails));
+    assert_eq!(game.next_random_u64(), 11);
+    assert_eq!(game.next_random_u64(), 22);
+    assert_eq!(branch.next_random_u64(), 22);
+    assert_eq!(branch.take_forced_die_roll(), Some(6));
+}
+
+#[test]
 fn shuffled_exile_piles_keep_separate_tops_and_end_previous_look_permissions() {
     let mut game = GameState::new(vec!["Alice".into(), "Bob".into()], 20);
     let alice = PlayerId::from_index(0);
@@ -3142,4 +3172,320 @@ fn lasting_designation_without_generated_effects_survives_mana_cache_optimizatio
     game.untap(source);
     game.refresh_continuous_state().unwrap();
     assert!(game.has_player_designation(alice, "threshold"));
+}
+
+#[test]
+fn battlefield_special_action_summary_tracks_ignore_permissions_and_rooms() {
+    let mut game = GameState::new(vec!["Alice".into(), "Bob".into()], 20);
+    let alice = PlayerId::from_index(0);
+    let card = crate::card::CardBuilder::new(CardId::new(), "Permission source")
+        .card_types(vec![CardType::Enchantment]).build();
+    let id = game.create_object_from_card(&card, alice, Zone::Battlefield);
+    assert!(!game.board_static_summary().battlefield_special_action);
+    let mut fork = game.clone();
+    let rule = ironsmith_core::StaticAbility::attached_controller_may_sacrifice_permanent_to_ignore_source_effect_until_end_of_turn(
+        "Sacrifice a permanent to ignore this effect until end of turn",
+    );
+    fork.object_mut(id).unwrap().abilities_mut().push(crate::ability::Ability::static_ability(
+        crate::static_abilities::StaticAbility::from_model(rule),
+    ));
+    assert!(fork.board_static_summary().battlefield_special_action);
+    assert!(!game.board_static_summary().battlefield_special_action);
+    game.object_mut(id).unwrap().linked_face_layout = crate::card::LinkedFaceLayout::Split;
+    assert!(game.board_static_summary().battlefield_special_action);
+}
+
+#[test]
+fn prewarming_duplicate_and_absent_ids_retains_the_valid_result() {
+    use crate::continuous::{ContinuousEffect, EffectTarget, Modification};
+    let mut game = GameState::new(vec!["Alice".into()], 20);
+    let player = PlayerId::from_index(0);
+    let bear = CardDefinitionBuilder::new(CardId::new(), "Prewarm Bear")
+        .card_types(vec![CardType::Creature])
+        .power_toughness(crate::card::PowerToughness::fixed(2, 2))
+        .build();
+    let id = game.create_object_from_definition(&bear, player, Zone::Battlefield);
+    let absent = ObjectId::from_raw(999999);
+    let check = |game: &GameState, expected| {
+        game.runtime_cache.characteristics_cache.clear();
+        game.prewarm_calculated_characteristics(&[id, absent, id]);
+        let held = game.calculated_characteristics_if_held(id).unwrap().unwrap();
+        assert_eq!(held.power, Some(expected));
+        assert!(game.calculated_characteristics_arc(absent).is_none());
+    };
+    game.refresh_continuous_state().unwrap();
+    check(&game, 2);
+    game.effect_store.continuous_effects.add_effect(ContinuousEffect::new(
+        id, player, EffectTarget::AllCreatures,
+        Modification::ModifyPowerToughness { power: 1, toughness: 1 },
+    ));
+    game.refresh_continuous_state().unwrap();
+    check(&game, 3);
+}
+
+#[test]
+fn effect_free_reads_share_unchanged_objects_but_respect_new_layers() {
+    use crate::continuous::{ContinuousEffect, EffectTarget, Modification};
+
+    let mut game = GameState::new(vec!["Alice".into()], 20);
+    let player = PlayerId::from_index(0);
+    let bear = CardDefinitionBuilder::new(CardId::new(), "Cache Bear")
+        .card_types(vec![CardType::Creature])
+        .power_toughness(crate::card::PowerToughness::fixed(2, 2))
+        .build();
+    let first = game.create_object_from_definition(&bear, player, Zone::Battlefield);
+    let before = game.calculated_characteristics_arc(first).unwrap();
+    let mut fork = game.clone();
+    let second = fork.create_object_from_definition(&bear, player, Zone::Battlefield);
+    let after = fork.calculated_characteristics_arc(first).unwrap();
+    assert_eq!(after.power, Some(2));
+    if std::env::var_os("IRONSMITH_EFFECT_FREE_SHADOW").is_none() {
+        assert!(Arc::ptr_eq(&before, &after));
+    }
+    fork.effect_store.continuous_effects.add_effect(ContinuousEffect::new(
+        second, player, EffectTarget::AllCreatures,
+        Modification::ModifyPowerToughness { power: 1, toughness: 1 },
+    ));
+    assert_eq!(fork.calculated_characteristics_arc(first).unwrap().power, Some(3));
+    assert_eq!(game.calculated_characteristics_arc(first).unwrap().power, Some(2));
+}
+
+#[test]
+fn trigger_summary_tracks_ability_mutations_on_a_fork() {
+    use crate::ability::Ability;
+    use crate::effect::Effect;
+    use crate::triggers::Trigger;
+
+    let mut game = GameState::new(vec!["Alice".into()], 20);
+    let card = crate::card::CardBuilder::new(CardId::new(), "Source").build();
+    let id = game.create_object_from_card(&card, PlayerId::from_index(0), Zone::Battlefield);
+    let initial = game.board_static_summary();
+    assert!(!initial.mana_trigger && !initial.state_trigger);
+    let mut fork = game.clone();
+    fork.object_mut(id).unwrap().abilities_mut().push(Ability::triggered(
+        Trigger::state_based("When this is tapped"),
+        vec![Effect::add_mana(vec![crate::mana::ManaSymbol::Green])],
+    ));
+    let added = fork.board_static_summary();
+    assert!(added.mana_trigger && added.state_trigger);
+    assert_eq!(game.board_static_summary(), initial);
+    fork.object_mut(id).unwrap().abilities_mut().clear();
+    assert_eq!(fork.board_static_summary(), initial);
+}
+
+#[test]
+fn activation_summary_respects_as_though_zone_grants() {
+    use crate::ability::Ability;
+    use crate::derived_view::DerivedGameView;
+    use crate::static_abilities::StaticAbility;
+
+    let mut game = GameState::new(vec!["Alice".into()], 20);
+    let alice = PlayerId::from_index(0);
+    let card = crate::card::CardBuilder::new(CardId::new(), "Grant source")
+        .card_types(vec![CardType::Enchantment]).build();
+    let id = game.create_object_from_card(&card, alice, Zone::Battlefield);
+    assert!(!DerivedGameView::new(&game).may_activate_off_battlefield());
+    let model: crate::static_abilities::CompiledStaticAbility = ironsmith_core::StaticAbility {
+        id: None,
+        label: "Cycling from the graveyard".into(),
+        payload: ironsmith_core::StaticAbilityPayload::ActivateAbilitiesAsThoughZone {
+            filter: Default::default(),
+            designation: "cycling".into(),
+            from: Zone::Graveyard,
+            as_though: Zone::Hand,
+            display: "Cycling from the graveyard".into(),
+        },
+    };
+    game.object_mut(id).unwrap().abilities_mut().push(
+        Ability::static_ability(StaticAbility::from_model(model)),
+    );
+    assert!(game.board_static_summary().off_board_activation);
+    assert!(DerivedGameView::new(&game).may_activate_off_battlefield());
+}
+
+#[test]
+fn effect_free_reads_track_counters_on_attached_equipment() {
+    let mut game = GameState::new(vec!["Alice".into()], 20);
+    let player = PlayerId::from_index(0);
+    let bear = CardDefinitionBuilder::new(CardId::new(), "Bear")
+        .card_types(vec![CardType::Creature])
+        .power_toughness(crate::card::PowerToughness::fixed(2, 2))
+        .build();
+    let gear = CardDefinitionBuilder::new(CardId::new(), "Gear")
+        .card_types(vec![CardType::Artifact])
+        .subtypes(vec![crate::types::Subtype::Equipment])
+        .build();
+    let id = game.create_object_from_definition(&bear, player, Zone::Battlefield);
+    let equipment = game.create_object_from_definition(&gear, player, Zone::Battlefield);
+    assert!(game.attach_object_to_target(equipment, crate::object::AttachmentTarget::Object(id)));
+    assert_eq!(game.current_power(id), Some(2));
+    game.add_counters(equipment, crate::object::CounterType::Named("hone".into()), 2);
+    assert_eq!(game.current_power(id), Some(4));
+}
+
+#[test]
+fn simple_source_tap_respects_tap_state_and_summoning_sickness() {
+    let mut game = GameState::new(vec!["Alice".into()], 20);
+    let player = PlayerId::from_index(0);
+    let forest = CardDefinitionBuilder::new(CardId::new(), "Forest")
+        .card_types(vec![CardType::Land, CardType::Creature])
+        .subtypes(vec![crate::types::Subtype::Forest])
+        .power_toughness(crate::card::PowerToughness::fixed(1, 1))
+        .build();
+    let id = game.create_object_from_definition(&forest, player, Zone::Battlefield);
+    let output = |game: &GameState| {
+        let ability = game.current_ability(id, 0).unwrap();
+        crate::decision::simple_battlefield_mana_ability_output(
+            game, player, id, 0, &ability, &crate::derived_view::DerivedGameView::new(game),
+        )
+    };
+    game.set_summoning_sick(id);
+    assert_eq!(output(&game), None);
+    game.remove_summoning_sickness(id);
+    assert_eq!(output(&game), Some(vec![crate::mana::ManaSymbol::Green]));
+    game.tap(id);
+    assert_eq!(output(&game), None);
+}
+
+#[test]
+fn day_night_summary_preserves_granted_and_printed_keywords_on_forks() {
+    use crate::ability::Ability;
+    use crate::continuous::{ContinuousEffect, EffectTarget, Modification};
+    use crate::static_abilities::StaticAbility;
+
+    let mut game = GameState::new(vec!["Alice".into()], 20);
+    let alice = PlayerId::from_index(0);
+    let source = CardDefinitionBuilder::new(CardId::new(), "Source")
+        .card_types(vec![CardType::Enchantment]).build();
+    let id = game.create_object_from_definition(&source, alice, Zone::Battlefield);
+    game.refresh_continuous_state().unwrap();
+    assert!(!game.board_static_summary().day_night);
+    let mut printed = game.clone();
+    printed.object_mut(id).unwrap().abilities_mut()
+        .push(Ability::static_ability(StaticAbility::daybound()));
+    assert!(printed.board_static_summary().day_night);
+    printed.refresh_continuous_state().unwrap();
+    assert!(printed.is_daytime());
+
+    let mut granted = game.clone();
+    granted.effect_store.continuous_effects.add_effect(ContinuousEffect::new(
+        id, alice, EffectTarget::Specific(id), Modification::AddAbility(StaticAbility::nightbound()),
+    ));
+    granted.refresh_continuous_state().unwrap();
+    assert!(granted.is_night());
+    assert!(!game.board_static_summary().day_night);
+    assert!(!game.has_day_night());
+}
+
+#[test]
+fn non_inert_sources_follow_forks_hidden_cards_and_effect_targets() {
+    use crate::continuous::{ContinuousEffect, EffectTarget, Modification};
+
+    let mut game = GameState::new(vec!["Alice".into()], 20);
+    let player = PlayerId::from_index(0);
+    let card = crate::card::CardBuilder::new(CardId::new(), "Member").build();
+    let hidden = game.create_object_from_card(&card, player, Zone::Hand);
+    let visible = game.create_object_from_card(&card, player, Zone::Battlefield);
+    let last = game.create_object_from_card(&card, player, Zone::Graveyard);
+    assert_eq!(game.non_inert_object_ids(&[]).as_slice(), &[visible]);
+
+    let mut fork = game.clone();
+    fork.object_mut(last).unwrap().counters.insert(crate::CounterType::PlusOnePlusOne, 1);
+    fork.object_mut(hidden).unwrap().counters.insert(crate::CounterType::PlusOnePlusOne, 1);
+    assert_eq!(fork.non_inert_object_ids(&[]).as_slice(), &[hidden, visible, last]);
+    fork.remove_object(visible);
+    assert_eq!(fork.non_inert_object_ids(&[]).as_slice(), &[hidden, last]);
+
+    let anthem = ContinuousEffect::new(
+        visible, player, EffectTarget::AllCreatures,
+        Modification::ModifyPowerToughness { power: 1, toughness: 1 },
+    );
+    let ids = game.non_inert_object_ids(&[]);
+    assert!(std::sync::Arc::ptr_eq(&ids, &game.non_inert_object_ids(&[anthem.clone()])));
+    let mut locked = ContinuousEffect::from_resolution(
+        visible, player, vec![last], Modification::ModifyPowerToughness { power: 1, toughness: 1 },
+    );
+    locked.applies_to = EffectTarget::Specific(last);
+    assert_eq!(game.non_inert_object_ids(&[anthem, locked]).as_slice(), &[visible, last]);
+    assert_eq!(game.non_inert_object_ids(&[]).as_slice(), &[visible]);
+    let effect = ContinuousEffect::new(
+        visible, player, EffectTarget::Specific(hidden),
+        Modification::ModifyPowerToughness { power: 1, toughness: 1 },
+    );
+    assert_eq!(game.non_inert_object_ids(&[effect]).as_slice(), &[hidden, visible]);
+    assert_eq!(game.non_inert_object_ids(&[]).as_slice(), &[visible]);
+}
+
+#[test]
+fn empty_trigger_pass_requires_a_settled_control_baseline() {
+    let mut game = GameState::new(vec!["Alice".into(), "Bob".into()], 20);
+    game.refresh_continuous_state().unwrap();
+    assert!(game.trigger_stack_pass_is_empty());
+    let mut fork = game.clone();
+    let card = crate::card::CardBuilder::new(CardId::new(), "Member").build();
+    fork.create_object_from_card(&card, PlayerId::from_index(0), Zone::Battlefield);
+    assert!(!fork.trigger_stack_pass_is_empty());
+    assert!(game.trigger_stack_pass_is_empty());
+    fork.refresh_continuous_state().unwrap();
+    fork.effect_store.trigger_matching_holds += 1;
+    assert!(!fork.trigger_stack_pass_is_empty());
+}
+
+#[test]
+fn effect_registry_writes_stay_in_their_own_game() {
+    let mut game = GameState::new(vec!["Alice".into()], 20);
+    let player = PlayerId::from_index(0);
+    game.effect_store.library_top_revisions.insert(player, 2);
+    let mut fork = game.clone();
+    assert!(std::ptr::eq(&*game.effect_store, &*fork.effect_store));
+
+    fork.effect_store.library_top_revisions.insert(player, 3);
+    game.effect_store.attack_player_requirements.push((ObjectId::from_raw(1), player, 2));
+    assert_eq!(game.effect_store.library_top_revisions[&player], 2);
+    assert_eq!(fork.effect_store.library_top_revisions[&player], 3);
+    assert!(fork.effect_store.attack_player_requirements.is_empty());
+}
+
+#[test]
+fn publishing_history_shares_schedule_and_isolates_counters() {
+    use crate::events::EventKind;
+    let game = GameState::new(vec!["Alice".into(), "Bob".into()], 20);
+    let mut fork = game.clone();
+    let key = TurnCounterKey::EventKind(EventKind::SpellCast);
+    let counts = &mut fork.turn_store.turn_history.turn_counters;
+    counts.increment_event_kind(EventKind::SpellCast);
+    counts.increment(key.clone());
+    counts.increment_event_kind(EventKind::Damage);
+    counts.increment_named("test");
+    assert_eq!(counts.get(&key), 2);
+    assert_eq!(counts.snapshot().len(), 3);
+    assert!(std::ptr::eq(&*game.turn_store.state, &*fork.turn_store.state));
+    assert_eq!(game.turn_store.turn_history.turn_counters.get(&key), 0);
+    let mut later = fork.clone();
+    later.turn_store.turn_history.turn_counters.clear();
+    later.turn_store.turn_order.reverse();
+    assert!(later.turn_store.turn_history.turn_counters.snapshot().is_empty());
+    assert_ne!(later.turn_store.turn_order, fork.turn_store.turn_order);
+    assert_eq!(fork.turn_store.turn_history.turn_counters.get(&key), 2);
+    assert_eq!(game.turn_store.turn_order, fork.turn_store.turn_order);
+}
+
+#[test]
+fn empty_restriction_refresh_shares_only_untouched_state() {
+    let game = GameState::new(vec!["Alice".into(), "Bob".into()], 20);
+    let mut fork = game.clone();
+    fork.update_cant_effects();
+    assert!(fork.effect_store.cant_effects.is_pristine());
+    assert!(std::ptr::eq(&*game.effect_store, &*fork.effect_store));
+    assert!(std::ptr::eq(&game.players[0], &fork.players[0]));
+
+    let player = PlayerId::from_index(0);
+    fork.players[0].max_hand_size = 10;
+    fork.players[0].land_plays_per_turn = 3;
+    fork.effect_store.cant_effects.cant_gain_life.insert(player);
+    assert!(game.effect_store.cant_effects.cant_gain_life.is_empty());
+    fork.update_cant_effects();
+    assert!(fork.effect_store.cant_effects.cant_gain_life.is_empty());
+    assert_eq!(fork.players[0].max_hand_size, 7);
+    assert_eq!(fork.players[0].land_plays_per_turn, 1);
 }

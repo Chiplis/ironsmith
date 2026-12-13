@@ -881,6 +881,14 @@ pub(crate) struct CombatRoleLookback {
 
 #[derive(Debug, Clone, Default)]
 struct AuxiliaryTrackingState {
+    /// Players who have earned the city's blessing designation this game.
+    citys_blessing: HashSet<PlayerId>,
+    named_player_designations: HashMap<PlayerId, HashSet<String>>,
+    /// Players who have an enduring story (Storied) this game.
+    enduring_story: HashSet<PlayerId>,
+    /// CR 801.7a: last protector of each battle that left the battlefield,
+    /// keyed by its former object ID, for range checks on its departure LKI.
+    departed_battle_protectors: HashMap<ObjectId, PlayerId>,
     active_mana_abilities: HashMap<crate::provenance::ProvNodeId, (ObjectId, crate::continuous::AbilityOrigin)>,
     /// A shared rules procedure proved a CR 104.4b mandatory-action loop.
     mandatory_loop_draw_pending: bool,
@@ -1247,6 +1255,33 @@ pub struct DepartedPlayerHistory {
 /// Turn-order, skip/extra-turn, and per-turn history state.
 #[derive(Debug, Clone, Default)]
 pub struct TurnStore {
+    /// Unified owner for per-turn event and action history.
+    pub turn_history: TurnHistory,
+    /// One chronological full-game log, including observations without player
+    /// attribution. Player queries derive membership from its frozen receipts.
+    /// Persistent sequences share immutable history across simulation branches.
+    action_history: TurnEventRecords,
+    state: crate::cow::CowArc<TurnStateRecords>,
+}
+
+impl std::ops::Deref for TurnStore {
+    type Target = TurnStateRecords;
+
+    fn deref(&self) -> &Self::Target {
+        &self.state
+    }
+}
+
+impl std::ops::DerefMut for TurnStore {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.state
+    }
+}
+
+/// A history append forks only the event logs. Keep scheduling, prior
+/// turns and per-object bookkeeping shared until they actually change.
+#[derive(Debug, Clone, Default)]
+pub struct TurnStateRecords {
     /// Names of spells each player has resolved during this game, including
     /// spells without paradigm. Not cleared between turns.
     pub resolved_spell_names: im::HashSet<(PlayerId, String)>,
@@ -1362,8 +1397,6 @@ pub struct TurnStore {
     /// Players who will skip each remaining main phase this turn.
     /// Cleared when the turn advances.
     pub skip_current_turn_main_phases: im::HashSet<PlayerId>,
-    /// Unified owner for per-turn event and action history.
-    pub turn_history: TurnHistory,
     /// Immutable event and action history for the immediately previous turn.
     /// Intervening-if predicates such as "lost life last turn" must inspect
     /// the completed turn rather than the freshly reset current-turn store.
@@ -1371,10 +1404,6 @@ pub struct TurnStore {
     /// Most recently completed turn for each player rather than merely the
     /// immediately previous table turn.
     last_turn_history_by_player: im::HashMap<PlayerId, TurnHistory>,
-    /// One chronological full-game log, including observations without player
-    /// attribution. Player queries derive membership from its frozen receipts.
-    /// Persistent sequences share immutable history across simulation branches.
-    action_history: TurnEventRecords,
     /// Persistent combat-history timestamps used by "since your last upkeep"
     /// predicates. Stable identity survives ordinary zone/object-id churn.
     creature_last_attacked_turn: im::HashMap<StableId, u32>,
@@ -1485,6 +1514,7 @@ pub struct SourceObjectCollection {
 /// Runtime effect managers, queued trigger state, and temporary effect registries.
 #[derive(Debug, Clone)]
 pub struct EffectStore {
+    registries: crate::cow::CowArc<EffectRegistries>,
     pub continuous_effects: ContinuousEffectManager,
     pub replacement_effects: crate::cow::CowArc<ReplacementEffectManager>,
     pub prevention_effects: PreventionEffectManager,
@@ -1493,10 +1523,6 @@ pub struct EffectStore {
     pub cant_effects: crate::cow::CowArc<CantEffectTracker>,
     /// Tracker for "spend mana as though it were mana of any color" effects.
     pub mana_spend_effects: ManaSpendEffectTracker,
-    pub activation_cost_alternatives: Vec<crate::activation_cost_alternatives::ActivationCostAlternative>,
-    pub named_action_uses: HashMap<crate::action_use_receipts::ActionUseKey, (u32, u32)>,
-    pub source_object_collections: Vec<SourceObjectCollection>,
-    pub delayed_triggers: Vec<crate::triggers::DelayedTrigger>,
     /// Persistent: a resolving instruction queues one event per object it
     /// affects while the game is copied many times per object.
     pub pending_trigger_events: im::Vector<crate::triggers::TriggerEvent>,
@@ -1543,14 +1569,25 @@ pub struct EffectStore {
     /// enclosing instructions' results, and are skipped when those finish.
     /// Holding the events keeps each occurrence's key unique until the
     /// outermost resolution ends.
-    pub(crate) matched_outcome_events: HashMap<usize, crate::triggers::TriggerEvent>,
+    pub(crate) matched_outcome_events: crate::cow::CowArc<HashMap<usize, crate::triggers::TriggerEvent>>,
     pub active_state_trigger_conditions: HashSet<crate::triggers::ActiveStateTriggerKey>,
+    /// Registry for tracking granted alternative casts and abilities.
+    pub grant_registry: crate::grant_registry::GrantRegistry,
+}
+
+/// Checkpoints usually leave these registries untouched. Keep the
+/// frequently written queues, tracked grants and continuous effects
+/// (which can latch a duration during a read) local to each game.
+#[derive(Debug, Clone, Default)]
+pub struct EffectRegistries {
+    pub activation_cost_alternatives: Vec<crate::activation_cost_alternatives::ActivationCostAlternative>,
+    pub named_action_uses: HashMap<crate::action_use_receipts::ActionUseKey, (u32, u32)>,
+    pub source_object_collections: Vec<SourceObjectCollection>,
+    pub delayed_triggers: Vec<crate::triggers::DelayedTrigger>,
     /// Pending replacement effect choice when multiple effects could apply.
     /// When set, advance_priority returns a ChooseReplacementEffect decision
     /// before continuing with normal game flow.
     pub pending_replacement_choice: Option<PendingReplacementChoice>,
-    /// Registry for tracking granted alternative casts and abilities.
-    pub grant_registry: crate::grant_registry::GrantRegistry,
     /// Monotonic per-library revision for one-shot "while this remains on top" effects.
     pub library_top_revisions: HashMap<PlayerId, u64>,
     /// Temporary mana abilities granted to players (e.g., Channel), expiring at end of turn.
@@ -1594,6 +1631,20 @@ pub struct EffectStore {
     pub entry_spent_objects: Option<HashSet<ObjectId>>,
 }
 
+impl Deref for EffectStore {
+    type Target = EffectRegistries;
+
+    fn deref(&self) -> &Self::Target {
+        &self.registries
+    }
+}
+
+impl std::ops::DerefMut for EffectStore {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.registries
+    }
+}
+
 impl EffectStore {
     /// Deferred events, matched abilities and reflexive programs all carry
     /// future trigger work that an empty wire queue cannot replace.
@@ -1612,12 +1663,9 @@ impl Default for EffectStore {
             continuous_effects: ContinuousEffectManager::new(),
             replacement_effects: crate::cow::CowArc::new(ReplacementEffectManager::new()),
             prevention_effects: PreventionEffectManager::new(),
-            cant_effects: crate::cow::CowArc::new(CantEffectTracker::new()),
+            cant_effects: CantEffectTracker::pristine().clone(),
             mana_spend_effects: ManaSpendEffectTracker::new(),
-            activation_cost_alternatives: Vec::new(),
-            named_action_uses: HashMap::new(),
-            source_object_collections: Vec::new(),
-            delayed_triggers: Vec::new(),
+            registries: Default::default(),
             pending_trigger_events: im::Vector::new(),
             pending_hand_reveal_windows: Vec::new(),
             departure_hand_reveal_frames: std::collections::HashMap::new(),
@@ -1633,24 +1681,9 @@ impl Default for EffectStore {
             per_event_trigger_matching: false,
             trigger_matching_holds: 0,
             action_observations_suppressed: false,
-            matched_outcome_events: HashMap::new(),
+            matched_outcome_events: Default::default(),
             active_state_trigger_conditions: HashSet::new(),
-            pending_replacement_choice: None,
             grant_registry: crate::grant_registry::GrantRegistry::new(),
-            library_top_revisions: HashMap::new(),
-            granted_mana_abilities: Vec::new(),
-            temporary_spell_cost_reductions: Vec::new(),
-            temporary_spell_ability_grants: Vec::new(),
-            repeatable_mana_payment_actions: Vec::new(),
-            intrinsic_immediate_actions_used: HashSet::new(),
-            restriction_effects: Vec::new(),
-            goad_effects: Vec::new(),
-            trigger_multiplier_effects: Vec::new(),
-            pending_entering_attackers: Vec::new(),
-            attack_player_requirements: Vec::new(),
-            next_combat_attack_requirements: Vec::new(),
-            goad_cleared_at: HashMap::new(),
-            entry_spent_objects: None,
         }
     }
 }
@@ -1758,26 +1791,11 @@ struct EnterAsCopySourceCache {
         Option<Arc<Vec<(ObjectId, crate::continuous::AbilityOrigin, StaticAbility)>>>,
 }
 
-#[derive(Debug)]
-struct RuntimeCacheState {
-    library_top_announcements: HashMap<LibraryTopAnnouncement, LibraryTopVisibilityBoundary>,
-    library_top_identity: announcement_visibility::LibraryTopIdentityState,
-    pending_grant_use_completions:
-        HashMap<ObjectId, Vec<crate::grant_registry::GrantUseCompletion>>,
-    pending_land_permission_grants: HashMap<ObjectId, Vec<StaticAbility>>,
-    token_creation_limits: crate::effects::tokens::TokenCreationLimits,
-    static_effect_discovery_limits: crate::static_ability_processor::StaticEffectDiscoveryLimits,
-    token_creation_meter: Option<crate::effects::tokens::resources::SharedTokenCreationMeter>,
-    /// Private unindexed real cards, with no historical source zone.
-    originless_card_entries: HashMap<ObjectId, crate::events::CreateCardsEvent>,
-    observed_players: RefCell<Option<crate::incremental::ChangeCursor>>,
-    observed_turn_store: RefCell<Option<crate::incremental::ChangeCursor>>,
-    observed_stack: RefCell<Option<crate::incremental::ChangeCursor>>,
-    /// `GameState::combat` as last observed. The field is public and written
-    /// directly, so a change is detected by value (`observe_combat_mutations`).
-    observed_combat: RefCell<Option<Arc<Option<crate::combat_state::CombatState>>>>,
-    random_state: Cell<u64>,
-    irreversible_random_count: Cell<u64>,
+/// Inputs supplied by a replay or by callers overriding random outcomes.
+/// A checkpoint with queued inputs must have its own consumption cursors.
+/// Ordinary games leave the entire group unallocated.
+#[derive(Clone, Debug, Default)]
+struct ReplayInputs {
     forced_die_rolls: RefCell<VecDeque<u32>>,
     forced_coin_flips: RefCell<VecDeque<ironsmith_core::CoinFace>>,
     transcript_random_seeds: RefCell<VecDeque<u64>>,
@@ -1787,6 +1805,35 @@ struct RuntimeCacheState {
     verified_hidden_library_epoch_error: RefCell<Option<String>>,
     verified_hidden_replay_openings:
         RefCell<BTreeMap<(PlayerId, String), opaque_library_epochs::VerifiedHiddenReplayOpening>>,
+}
+
+#[derive(Clone, Debug, Default)]
+struct PendingEntries {
+    grant_use_completions:
+        HashMap<ObjectId, Vec<crate::grant_registry::GrantUseCompletion>>,
+    land_permission_grants: HashMap<ObjectId, Vec<StaticAbility>>,
+    /// Private unindexed real cards, with no historical source zone.
+    originless_card_entries: HashMap<ObjectId, crate::events::CreateCardsEvent>,
+}
+
+#[derive(Debug)]
+struct RuntimeCacheState {
+    // Most checkpoints only inspect the open visibility boundaries.
+    library_top_announcements: crate::cow::CowArc<HashMap<LibraryTopAnnouncement, LibraryTopVisibilityBoundary>>,
+    library_top_identity: announcement_visibility::LibraryTopIdentityState,
+    pending_entries: crate::cow::CowArc<PendingEntries>,
+    token_creation_limits: crate::effects::tokens::TokenCreationLimits,
+    static_effect_discovery_limits: crate::static_ability_processor::StaticEffectDiscoveryLimits,
+    token_creation_meter: Option<crate::effects::tokens::resources::SharedTokenCreationMeter>,
+    observed_players: RefCell<Option<crate::incremental::ChangeCursor>>,
+    observed_turn_store: RefCell<Option<crate::incremental::ChangeCursor>>,
+    observed_stack: RefCell<Option<crate::incremental::ChangeCursor>>,
+    /// `GameState::combat` as last observed. The field is public and written
+    /// directly, so a change is detected by value (`observe_combat_mutations`).
+    observed_combat: RefCell<Option<Arc<Option<crate::combat_state::CombatState>>>>,
+    random_state: Cell<u64>,
+    irreversible_random_count: Cell<u64>,
+    replay: std::cell::OnceCell<Box<ReplayInputs>>,
     hidden_info_audit_log: RefCell<im::Vector<HiddenInfoOperation>>,
     continuous_state_dirty: Cell<bool>,
     continuous_state_revision: Cell<u64>,
@@ -1873,14 +1920,22 @@ struct RuntimeCacheState {
     /// Per-source results of the three board scans that run on every refresh,
     /// keyed by the effect-free baseline's characteristics `Arc` (see
     /// `GameState::effect_free_view`).
-    pub(crate) source_indexes: RefCell<SourceIndexes>,
+    pub(crate) source_indexes: RefCell<crate::cow::CowArc<SourceIndexes>>,
     /// Replacement effects discovered from abilities for one exact state
     /// (`memoized_replacement_effects_from_abilities`).
     replacement_discovery_memo:
         RefCell<Option<(DirtyStateKey, Arc<Vec<crate::replacement::ReplacementEffect>>)>>,
-    sba_candidates: RefCell<Box<crate::rules::state_based::SbaCandidateCache>>,
+    // Most speculative copies never run an SBA pass. Share the ordered
+    // candidate sets until a pass actually updates them.
+    sba_candidates: RefCell<Arc<crate::rules::state_based::SbaCandidateCache>>,
     characteristics_cache: CharacteristicsCache,
     work_counters: WorkCounters,
+}
+
+impl RuntimeCacheState {
+    fn replay_inputs(&self) -> &ReplayInputs {
+        self.replay.get_or_init(Box::default)
+    }
 }
 
 impl Clone for RuntimeCacheState {
@@ -1888,34 +1943,18 @@ impl Clone for RuntimeCacheState {
         Self {
             library_top_announcements: self.library_top_announcements.clone(),
             library_top_identity: self.library_top_identity.clone(),
-            pending_grant_use_completions: self.pending_grant_use_completions.clone(),
-            pending_land_permission_grants: self.pending_land_permission_grants.clone(),
+            pending_entries: self.pending_entries.clone(),
             token_creation_limits: self.token_creation_limits,
             static_effect_discovery_limits: self.static_effect_discovery_limits,
             // All speculative/nested work belongs to one host computation.
             token_creation_meter: self.token_creation_meter.clone(),
-            originless_card_entries: self.originless_card_entries.clone(),
-            observed_players: RefCell::new(self.observed_players.borrow().clone()),
-            observed_turn_store: RefCell::new(self.observed_turn_store.borrow().clone()),
-            observed_stack: RefCell::new(self.observed_stack.borrow().clone()),
+            observed_players: RefCell::new(*self.observed_players.borrow()),
+            observed_turn_store: RefCell::new(*self.observed_turn_store.borrow()),
+            observed_stack: RefCell::new(*self.observed_stack.borrow()),
             observed_combat: RefCell::new(self.observed_combat.borrow().clone()),
             random_state: Cell::new(self.random_state.get()),
             irreversible_random_count: Cell::new(self.irreversible_random_count.get()),
-            forced_die_rolls: RefCell::new(self.forced_die_rolls.borrow().clone()),
-            forced_coin_flips: RefCell::new(self.forced_coin_flips.borrow().clone()),
-            transcript_random_seeds: RefCell::new(self.transcript_random_seeds.borrow().clone()),
-            transcript_library_shuffle_orders: RefCell::new(
-                self.transcript_library_shuffle_orders.borrow().clone(),
-            ),
-            verified_hidden_library_epochs: RefCell::new(
-                self.verified_hidden_library_epochs.borrow().clone(),
-            ),
-            verified_hidden_library_epoch_error: RefCell::new(
-                self.verified_hidden_library_epoch_error.borrow().clone(),
-            ),
-            verified_hidden_replay_openings: RefCell::new(
-                self.verified_hidden_replay_openings.borrow().clone(),
-            ),
+            replay: self.replay.clone(),
             hidden_info_audit_log: RefCell::new(self.hidden_info_audit_log.borrow().clone()),
             continuous_state_dirty: Cell::new(self.continuous_state_dirty.get()),
             continuous_state_revision: Cell::new(self.continuous_state_revision.get()),
@@ -1972,27 +2011,19 @@ impl Clone for RuntimeCacheState {
 impl RuntimeCacheState {
     fn new(active_player: PlayerId) -> Self {
         Self {
-            library_top_announcements: HashMap::new(),
+            library_top_announcements: Default::default(),
             library_top_identity: Default::default(),
-            pending_grant_use_completions: HashMap::new(),
-            pending_land_permission_grants: HashMap::new(),
+            pending_entries: Default::default(),
             token_creation_limits: Default::default(),
             static_effect_discovery_limits: Default::default(),
             token_creation_meter: None,
-            originless_card_entries: HashMap::new(),
             observed_players: RefCell::new(None),
             observed_turn_store: RefCell::new(None),
             observed_stack: RefCell::new(None),
             observed_combat: RefCell::new(None),
             random_state: Cell::new(GameState::normalize_random_seed(0)),
             irreversible_random_count: Cell::new(0),
-            forced_die_rolls: RefCell::new(VecDeque::new()),
-            forced_coin_flips: RefCell::new(VecDeque::new()),
-            transcript_random_seeds: RefCell::new(VecDeque::new()),
-            transcript_library_shuffle_orders: RefCell::new(VecDeque::new()),
-            verified_hidden_library_epochs: RefCell::new(BTreeMap::new()),
-            verified_hidden_library_epoch_error: RefCell::new(None),
-            verified_hidden_replay_openings: RefCell::new(BTreeMap::new()),
+            replay: Default::default(),
             hidden_info_audit_log: RefCell::new(im::Vector::new()),
             continuous_state_dirty: Cell::new(true),
             continuous_state_revision: Cell::new(0),
@@ -2029,7 +2060,7 @@ impl RuntimeCacheState {
             object_snapshot_cache: RefCell::new(ObjectSnapshotCache::default()),
             dirty_characteristics_memo: RefCell::new(DirtyCharacteristicsMemo::default()),
             effect_free_baseline: RefCell::new(EffectFreeBaseline::default()),
-            source_indexes: RefCell::new(SourceIndexes::default()),
+            source_indexes: Default::default(),
             replacement_discovery_memo: RefCell::new(None),
             sba_candidates: RefCell::new(Default::default()),
             characteristics_cache: CharacteristicsCache::default(),
@@ -2081,7 +2112,7 @@ struct DirtyCharacteristicsMemo {
 /// entry is current only while its `Weak` still upgrades to the same one.
 #[derive(Debug, Default, Clone)]
 pub(crate) struct EffectFreeBaseline {
-    pub(crate) fingerprint: Option<EffectFreeFingerprint>,
+    pub(crate) fingerprint: Option<Arc<EffectFreeFingerprint>>,
     pub(crate) entries: PersistentMap<ObjectId, Arc<EffectFreeEntry>>,
 }
 
@@ -2151,17 +2182,37 @@ pub(crate) struct ObjectStaticSummary {
     /// A static (printed or counter-borne) granting an alternative cast with
     /// a hand-reveal event (`GameState::static_grants_hand_reveal_cast`).
     pub(crate) hand_reveal_cast_grantor: bool,
+    /// Trigger scans must also consider abilities outside the printed list
+    /// (split cards, grants and merged components).
+    pub(crate) mana_trigger: bool,
+    pub(crate) state_trigger: bool,
+    /// An activation outside the battlefield or a static permission
+    /// that can make another zone legal.
+    pub(crate) off_board_activation: bool,
+    /// A permanent count rule can award a designation such as the city's blessing.
+    pub(crate) count_designation: bool,
+    pub(crate) day_night: bool,
+    pub(crate) intrinsic_action: bool,
+    /// Ignore-effect payments, library plot grants and Room doors. Face
+    /// down cards and layered grants force the full scan separately.
+    pub(crate) battlefield_special_action: bool,
+    /// Printed or otherwise intrinsic grants of an ability to filtered objects.
+    pub(crate) filtered_ability_grant: bool,
+    /// Optional casting costs can come from a static in any zone.
+    pub(crate) optional_cost_provider: bool,
     /// Bit `kind as u8` for each event kind a functioning triggered ability
     /// subscribes to (`may_have_triggered_abilities_for_event_kind`).
     pub(crate) trigger_kinds: u128,
 }
 
 impl ObjectStaticSummary {
-    fn flags(self) -> [bool; 12] {
+    fn flags(self) -> [bool; 21] {
         [self.may_emit, self.level_grants_emitter, self.pt_counters, self.requires_cant_update,
             self.history_designation, self.enter_as_copy, self.goad, self.grant_holder,
             self.class_event_choice, self.triggers_on_any_kind, self.permission_grantor,
-            self.hand_reveal_cast_grantor]
+            self.hand_reveal_cast_grantor, self.mana_trigger, self.state_trigger, self.off_board_activation,
+            self.count_designation, self.day_night, self.intrinsic_action, self.filtered_ability_grant,
+            self.optional_cost_provider, self.battlefield_special_action]
     }
 
     pub(crate) fn or(self, other: Self) -> Self {
@@ -2178,6 +2229,15 @@ impl ObjectStaticSummary {
             triggers_on_any_kind: self.triggers_on_any_kind || other.triggers_on_any_kind,
             permission_grantor: self.permission_grantor || other.permission_grantor,
             hand_reveal_cast_grantor: self.hand_reveal_cast_grantor || other.hand_reveal_cast_grantor,
+            mana_trigger: self.mana_trigger || other.mana_trigger,
+            state_trigger: self.state_trigger || other.state_trigger,
+            off_board_activation: self.off_board_activation || other.off_board_activation,
+            count_designation: self.count_designation || other.count_designation,
+            day_night: self.day_night || other.day_night,
+            intrinsic_action: self.intrinsic_action || other.intrinsic_action,
+            battlefield_special_action: self.battlefield_special_action || other.battlefield_special_action,
+            filtered_ability_grant: self.filtered_ability_grant || other.filtered_ability_grant,
+            optional_cost_provider: self.optional_cost_provider || other.optional_cost_provider,
             trigger_kinds: self.trigger_kinds | other.trigger_kinds,
         }
     }
@@ -2187,13 +2247,13 @@ impl ObjectStaticSummary {
 /// combined summary follows object changes without re-inspecting the rest.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct SummaryCounts {
-    flags: [u32; 12],
+    flags: [u32; 21],
     kinds: [u32; 128],
 }
 
 impl Default for SummaryCounts {
     fn default() -> Self {
-        Self { flags: [0; 12], kinds: [0; 128] }
+        Self { flags: [0; 21], kinds: [0; 128] }
     }
 }
 
@@ -2223,20 +2283,27 @@ impl SummaryCounts {
     pub(crate) fn combined(&self) -> ObjectStaticSummary {
         let [may_emit, level_grants_emitter, pt_counters, requires_cant_update, history_designation,
             enter_as_copy, goad, grant_holder, class_event_choice, triggers_on_any_kind,
-            permission_grantor, hand_reveal_cast_grantor] = self.flags.map(|count| count != 0);
+            permission_grantor, hand_reveal_cast_grantor, mana_trigger, state_trigger,
+            off_board_activation, count_designation, day_night, intrinsic_action, filtered_ability_grant,
+            optional_cost_provider, battlefield_special_action] = self.flags.map(|count| count != 0);
         let trigger_kinds = self.kinds.iter().enumerate()
             .filter(|(_, count)| **count != 0)
             .fold(0u128, |mask, (bit, _)| mask | (1 << bit));
         ObjectStaticSummary {
             may_emit, level_grants_emitter, pt_counters, requires_cant_update,
             history_designation, enter_as_copy, goad, grant_holder, class_event_choice,
-            triggers_on_any_kind, permission_grantor, hand_reveal_cast_grantor, trigger_kinds,
+            triggers_on_any_kind, permission_grantor, hand_reveal_cast_grantor,
+            mana_trigger, state_trigger, off_board_activation, count_designation, day_night, intrinsic_action,
+            filtered_ability_grant, optional_cost_provider, battlefield_special_action, trigger_kinds,
         }
     }
 }
 
 #[derive(Debug, Default, Clone)]
 pub(crate) struct SourceIndexes {
+    /// Deterministically ordered objects that may require a layer check in
+    /// the absence of continuous effects and concealed characteristics.
+    layer_sources: Option<(crate::incremental::ChangeCursor, Arc<Vec<ObjectId>>)>,
     /// Each object's `ObjectStaticSummary`, for the object allocation it was
     /// computed from (`Arc::make_mut` gives a changed object a new one).
     /// While `board_summary` is set, holds exactly the objects it counts,
@@ -2245,7 +2312,7 @@ pub(crate) struct SourceIndexes {
     /// The per-flag counts over every object, as of one object-store state
     /// (its change cursor is replaced by every object insertion, removal and
     /// mutation) on one turn (temporary grants expire by turn).
-    pub(crate) board_summary: Option<(crate::incremental::ChangeCursor, u32, SummaryCounts, ObjectStaticSummary)>,
+    pub(crate) board_summary: Option<(crate::incremental::ChangeCursor, u32, Arc<SummaryCounts>, ObjectStaticSummary)>,
     /// Replacement effects a source generates from its abilities.
     pub(crate) replacements: PersistentMap<ObjectId, Arc<SourceIndexEntry<ReplacementIndexOutput>>>,
     /// Where the last effect-free replacement generation left the object and
@@ -2302,7 +2369,7 @@ pub(crate) type GroupedEntryTemplate =
 pub(crate) struct ReplacementDeltaMemo {
     pub(crate) objects: crate::incremental::ChangeCursor,
     pub(crate) timestamps: crate::incremental::ChangeCursor,
-    pub(crate) fingerprint: EffectFreeFingerprint,
+    pub(crate) fingerprint: Arc<EffectFreeFingerprint>,
 }
 
 /// Debug text with per-calculation allocation numbers erased, for the
@@ -2347,61 +2414,36 @@ struct ObjectSnapshotCache {
 
 #[derive(Debug, Default)]
 struct CharacteristicsCache {
-    epoch: Cell<u64>,
     effect_revision: Cell<u64>,
-    object_revisions: RefCell<PersistentMap<ObjectId, u64>>,
-    entries: RefCell<PersistentMap<ObjectId, CharacteristicsCacheEntry>>,
-}
-
-#[derive(Debug, Clone)]
-struct CharacteristicsCacheEntry {
-    epoch: u64,
-    effect_revision: u64,
-    self_rev: u64,
-    chars: Option<Arc<CalculatedCharacteristics>>,
+    entries: RefCell<PersistentMap<ObjectId, Option<Arc<CalculatedCharacteristics>>>>,
 }
 
 impl CharacteristicsCache {
-    /// Full preserving clone: entries are revision/epoch-keyed pure memos and
-    /// the keys are cloned alongside, so a cloned state's cache stays valid.
-    /// Entry payloads are `Arc`s, so this is a map-spine copy.
     fn cloned_from(other: &Self) -> Self {
         Self {
-            epoch: Cell::new(other.epoch.get()),
             effect_revision: Cell::new(other.effect_revision.get()),
-            object_revisions: RefCell::new(other.object_revisions.borrow().clone()),
             entries: RefCell::new(other.entries.borrow().clone()),
         }
     }
 
-    fn bump_epoch(&self) {
-        self.epoch.set(self.epoch.get().saturating_add(1));
+    // Entries never survive a global invalidation or a revision change.
+    // Remove a locally invalidated entry directly instead of storing and
+    // looking up a second map of object revisions on every read.
+    fn clear(&self) {
         self.entries.borrow_mut().clear();
-        // Entries are cleared, so per-object revisions restart consistently;
-        // this prunes ids of objects that no longer exist (zone changes mint
-        // new ids), keeping the map bounded by live objects.
-        self.object_revisions.borrow_mut().clear();
     }
 
-    fn bump_object_revision(&self, id: ObjectId, revision: u64) {
-        self.object_revisions.borrow_mut().insert(id, revision);
+    fn invalidate(&self, id: ObjectId) {
+        if !self.entries.borrow().is_empty() {
+            self.entries.borrow_mut().remove(&id);
+        }
     }
 
     fn prepare_for_effect_revision(&self, effect_revision: u64) {
-        if self.effect_revision.get() == effect_revision {
-            return;
+        if self.effect_revision.get() != effect_revision {
+            self.clear();
+            self.effect_revision.set(effect_revision);
         }
-        self.entries.borrow_mut().clear();
-        self.effect_revision.set(effect_revision);
-        self.epoch.set(self.epoch.get().saturating_add(1));
-    }
-
-    fn object_revision(&self, id: ObjectId) -> u64 {
-        self.object_revisions
-            .borrow()
-            .get(&id)
-            .copied()
-            .unwrap_or(0)
     }
 
     fn get(
@@ -2410,19 +2452,12 @@ impl CharacteristicsCache {
         effect_revision: u64,
     ) -> Option<Option<Arc<CalculatedCharacteristics>>> {
         self.prepare_for_effect_revision(effect_revision);
-        let entry = self.entries.borrow().get(&id).cloned()?;
-        if entry.epoch == self.epoch.get()
-            && entry.effect_revision == effect_revision
-            && entry.self_rev == self.object_revision(id)
-        {
-            Some(entry.chars)
-        } else {
-            None
-        }
+        self.entries.borrow().get(&id).cloned()
     }
 
     fn contains_valid_entry(&self, id: ObjectId, effect_revision: u64) -> bool {
-        self.get(id, effect_revision).is_some()
+        self.prepare_for_effect_revision(effect_revision);
+        self.entries.borrow().contains_key(&id)
     }
 
     fn insert(
@@ -2431,8 +2466,7 @@ impl CharacteristicsCache {
         effect_revision: u64,
         chars: Option<CalculatedCharacteristics>,
     ) -> Option<Arc<CalculatedCharacteristics>> {
-        let chars = chars.map(Arc::new);
-        self.insert_arc(id, effect_revision, chars)
+        self.insert_arc(id, effect_revision, chars.map(Arc::new))
     }
 
     fn insert_arc(
@@ -2442,19 +2476,8 @@ impl CharacteristicsCache {
         chars: Option<Arc<CalculatedCharacteristics>>,
     ) -> Option<Arc<CalculatedCharacteristics>> {
         self.prepare_for_effect_revision(effect_revision);
-        self.entries.borrow_mut().insert(
-            id,
-            CharacteristicsCacheEntry {
-                epoch: self.epoch.get(),
-                effect_revision,
-                self_rev: self.object_revision(id),
-                chars,
-            },
-        );
-        self.entries
-            .borrow()
-            .get(&id)
-            .and_then(|entry| entry.chars.clone())
+        self.entries.borrow_mut().insert(id, chars.clone());
+        chars
     }
 }
 
@@ -2635,6 +2658,10 @@ pub enum TurnCounterKey {
 /// Generic per-turn counter tracker.
 #[derive(Debug, Clone, Default)]
 pub struct TurnCounterTracker {
+    // Every event advances a counter. Most turns have only a handful
+    // of distinct kinds. Keep those separate from the named keys so a
+    // checkpointed increment copies just the compact event counts.
+    events: Option<Arc<Vec<(EventKind, u32)>>>,
     counters: im::HashMap<TurnCounterKey, u32>,
 }
 
@@ -2662,12 +2689,20 @@ fn triggered_ability_resolution_turn_counter_name(
 
 impl TurnCounterTracker {
     pub fn increment(&mut self, key: TurnCounterKey) {
+        if let TurnCounterKey::EventKind(kind) = key {
+            self.increment_event_kind(kind);
+            return;
+        }
         let count = self.counters.entry(key).or_insert(0);
         *count = count.saturating_add(1);
     }
 
     pub fn increment_event_kind(&mut self, event_kind: EventKind) {
-        self.increment(TurnCounterKey::EventKind(event_kind));
+        let events = Arc::make_mut(self.events.get_or_insert_with(Default::default));
+        match events.binary_search_by_key(&(event_kind as usize), |(kind, _)| *kind as usize) {
+            Ok(index) => events[index].1 = events[index].1.saturating_add(1),
+            Err(index) => events.insert(index, (event_kind, 1)),
+        }
     }
 
     pub fn increment_trigger_identity(&mut self, trigger_id: TriggerIdentity) {
@@ -2679,10 +2714,17 @@ impl TurnCounterTracker {
     }
 
     pub fn get(&self, key: &TurnCounterKey) -> u32 {
+        if let TurnCounterKey::EventKind(kind) = key {
+            return self.events.as_ref().and_then(|events|
+                events.binary_search_by_key(&(*kind as usize), |(event, _)| *event as usize)
+                    .ok().map(|index| events[index].1)
+            ).unwrap_or(0);
+        }
         self.counters.get(key).copied().unwrap_or(0)
     }
 
     pub fn clear(&mut self) {
+        self.events = None;
         self.counters.clear();
     }
 
@@ -2690,6 +2732,8 @@ impl TurnCounterTracker {
         self.counters
             .iter()
             .map(|(key, count)| (key.clone(), *count))
+            .chain(self.events.iter().flat_map(|events| events.iter())
+                .map(|&(kind, count)| (TurnCounterKey::EventKind(kind), count)))
             .collect()
     }
 }
@@ -3688,6 +3732,19 @@ impl TemporarySpellAbilityGrantEffectInstance {
 }
 
 impl CantEffectTracker {
+    /// An untouched tracker needs neither clearing nor detaching when
+    /// discovery proves there are no restrictions. Any mutable access
+    /// forks this value, including a direct write by a caller.
+    fn pristine() -> &'static crate::cow::CowArc<Self> {
+        static EMPTY: std::sync::OnceLock<crate::cow::CowArc<CantEffectTracker>> =
+            std::sync::OnceLock::new();
+        EMPTY.get_or_init(|| crate::cow::CowArc::new(Self::new()))
+    }
+
+    fn is_pristine(&self) -> bool {
+        std::ptr::eq(self, &**Self::pristine())
+    }
+
     /// Create a new empty tracker.
     pub fn new() -> Self {
         Self::default()
@@ -5831,7 +5888,9 @@ pub struct GameState {
     pub players: crate::incremental::TrackedValue<Vec<Player>>,
 
     // Objects and denormalized zone indexes
-    object_store: ObjectStore,
+    // Read-only checkpoints share zone order, journals and indexes together.
+    // The first write forks the persistent containers, not their contents.
+    object_store: crate::cow::CowArc<ObjectStore>,
 
     // The stack
     pub stack: crate::incremental::TrackedValue<Vec<StackEntry>>,
@@ -5850,20 +5909,22 @@ pub struct GameState {
     pub attractions: Option<AttractionState>,
     /// Present only when a Conspiracy Draft game is active.
     pub conspiracy: Option<ConspiracyState>,
+    // Most games have none of the optional multiplayer profiles. Keep
+    // their data outside the hot path for game and rollback snapshots.
     /// Present only when the CR 806 Free-for-All profile is active.
-    free_for_all: Option<FreeForAllState>,
+    free_for_all: Option<Box<FreeForAllState>>,
     /// Present only when the CR 807 Grand Melee profile is active.
-    grand_melee: Option<GrandMeleeState>,
+    grand_melee: Option<Box<GrandMeleeState>>,
     /// Present only when the CR 809 Emperor profile is active.
-    emperor: Option<EmperorState>,
+    emperor: Option<Box<EmperorState>>,
     /// Present only when the CR 808 Team vs. Team profile is active.
-    team_vs_team: Option<TeamVsTeamState>,
+    team_vs_team: Option<Box<TeamVsTeamState>>,
     /// Present only when the CR 810 Two-Headed Giant profile is active.
-    two_headed_giant: Option<TwoHeadedGiantState>,
+    two_headed_giant: Option<Box<TwoHeadedGiantState>>,
     /// Present only when the CR 811 Alternating Teams profile is active.
-    alternating_teams: Option<AlternatingTeamsState>,
+    alternating_teams: Option<Box<AlternatingTeamsState>>,
     /// Present only when the CR 801 limited-range option is active.
-    range_of_influence: Option<LimitedRangeOfInfluenceState>,
+    range_of_influence: Option<Box<LimitedRangeOfInfluenceState>>,
     /// Present only when a CR 803 attack-left or attack-right option is active.
     attack_direction: Option<AttackDirection>,
     /// Whether the CR 802 attack multiple players option is active. On by
@@ -5873,12 +5934,9 @@ pub struct GameState {
     /// CR 506.2a / 507.1 defending player chosen at the beginning of combat,
     /// keyed by (turn number, combat phase ordinal) so it lapses on its own.
     chosen_defending_player: Option<(u32, u32, PlayerId)>,
-    /// CR 801.7a: last protector of each battle that left the battlefield,
-    /// keyed by its former object ID, for range checks on its departure LKI.
-    departed_battle_protectors: HashMap<ObjectId, PlayerId>,
     /// CR 732.3: (turn, game-state fingerprint, activating player, source,
     /// ability index) for each non-mana activation this turn.
-    fragmented_loop_history: Vec<(u32, (u64, u64), PlayerId, StableId, usize)>,
+    fragmented_loop_history: crate::cow::CowArc<Vec<(u32, (u64, u64), PlayerId, StableId, usize)>>,
     /// CR 732.2: recorded player actions and the loop shortcut on offer.
     pub(crate) loop_shortcut: crate::game_loop::LoopShortcutTracker,
     /// Explicit multiplayer team identity shared by team-format options.
@@ -5886,7 +5944,7 @@ pub struct GameState {
     /// Whether CR 804 deploy creatures is active.
     deploy_creatures: bool,
     /// Derived seating, primary-player, and team-order state for CR 805.
-    shared_team_turns: Option<SharedTeamTurnsState>,
+    shared_team_turns: Option<Box<SharedTeamTurnsState>>,
     /// Suspended parent-game frame when this state is an active subgame.
     subgame_parent: Option<Box<SubgameFrame>>,
     /// The active child has drawn its initial hands but has not yet completed
@@ -5897,7 +5955,7 @@ pub struct GameState {
     /// owed by the host loop before turn 1 begins.
     restart_starting_procedure_pending: bool,
     /// Frozen once after setup/opening procedures, before the first turn.
-    initial_object_states: Option<HashMap<StableId, (Zone, bool)>>,
+    initial_object_states: Option<Arc<HashMap<StableId, (Zone, bool)>>>,
     /// CR 726.4: battlefield entries a restarting effect's later instructions
     /// ("then put those cards onto the battlefield") owe the new game. They
     /// run once the new game's rule 103 procedure is done, just before turn
@@ -5907,7 +5965,7 @@ pub struct GameState {
     /// turn-runner context after `finish_subgame_with` resumes a parent.
     subgame_just_resumed: bool,
     choice_store: Arc<ChoiceStore>,
-    metadata: MetadataStateStore,
+    metadata: crate::cow::CowArc<MetadataStateStore>,
     mutation_revision: u64,
     next_object_id: u64,
     zone_view_changes: crate::incremental::ChangeJournal<()>,
@@ -5917,11 +5975,6 @@ pub struct GameState {
     /// Effects can directly add creatures to combat when this is set.
     pub combat: Option<crate::combat_state::CombatState>,
     designations: Designations,
-    /// Players who have earned the city's blessing designation this game.
-    citys_blessing: HashSet<PlayerId>,
-    named_player_designations: HashMap<PlayerId, HashSet<String>>,
-    /// Players who have an enduring story (Storied) this game.
-    enduring_story: HashSet<PlayerId>,
     battlefield_flags: Arc<BattlefieldFlags>,
     /// The world at the last control-transition publication, with compact
     /// per-permanent facts (see `control_transitions.rs`).
@@ -6612,19 +6665,22 @@ impl GameState {
             named_ability_counter_programs: std::collections::BTreeMap::new(),
             object_groups: crate::object_groups::ObjectGroupStore::default(),
             players: players.into(),
-            object_store: ObjectStore::default(),
+            object_store: Default::default(),
             stack: Vec::new().into(),
             turn: TurnState::new(active_player),
             turn_store: crate::incremental::TrackedValue::from(TurnStore {
-                initial_seats: turn_order.clone(),
-                turn_order,
+                state: crate::cow::CowArc::new(TurnStateRecords {
+                    initial_seats: turn_order.clone(),
+                    turn_order,
+                    ..Default::default()
+                }),
                 turn_history: {
                     let mut history = TurnHistory::default();
                     history.ability_activation_counts = Some(Default::default());
                     history.draw_occurrences = Some(Default::default());
                     history
                 },
-                ..TurnStore::default()
+                action_history: Default::default(),
             }),
             effect_store: EffectStore::default(),
             planechase: None,
@@ -6642,8 +6698,7 @@ impl GameState {
             attack_direction: None,
             attack_multiple_players: true,
             chosen_defending_player: None,
-            departed_battle_protectors: HashMap::new(),
-            fragmented_loop_history: Vec::new(),
+            fragmented_loop_history: Default::default(),
             loop_shortcut: Default::default(),
             teams: None,
             deploy_creatures: false,
@@ -6655,7 +6710,7 @@ impl GameState {
             pending_restart_battlefield_entries: Vec::new(),
             subgame_just_resumed: false,
             choice_store: Arc::new(ChoiceStore::default()),
-            metadata: MetadataStateStore {
+            metadata: crate::cow::CowArc::new(MetadataStateStore {
                 library_knowledge: Default::default(),
                 ui_battlefield_transitions: im::Vector::new(),
                 ui_zone_transitions: im::Vector::new(),
@@ -6665,16 +6720,13 @@ impl GameState {
                 public_card_reveals: im::Vector::new(),
                 end_reveals_published: None,
                 provenance_graph: ProvenanceGraph::new(),
-            },
+            }),
             mutation_revision: 0,
             next_object_id: 1,
             zone_view_changes: crate::incremental::ChangeJournal::default(),
             zone_revisions: ZoneRevisionSnapshot::default(),
             combat: None,
             designations: Designations::default(),
-            citys_blessing: HashSet::new(),
-            named_player_designations: HashMap::new(),
-            enduring_story: HashSet::new(),
             battlefield_flags: Arc::new(BattlefieldFlags::default()),
             control_baseline: None,
             clone_counter: Default::default(),
@@ -8107,7 +8159,7 @@ impl GameState {
         }
         // A characteristic query can populate the cache while another refresh
         // is pending. Every later context mutation must invalidate that view.
-        self.runtime_cache.characteristics_cache.bump_epoch();
+        self.runtime_cache.characteristics_cache.clear();
     }
 
     pub(crate) fn mutation_revision_for_fingerprint(&self) -> u64 {
@@ -8128,18 +8180,18 @@ impl GameState {
         self.observe_player_mutations();
         self.observe_stack_mutations();
         self.observe_combat_mutations();
-        let cursor = self.turn_store.cursor();
-        if self.runtime_cache.observed_turn_store.borrow().as_ref() != Some(&cursor) {
-            *self.runtime_cache.observed_turn_store.borrow_mut() = Some(cursor);
+        let cursor = self.turn_store.cursor_ref();
+        if self.runtime_cache.observed_turn_store.borrow().as_ref() != Some(cursor) {
+            *self.runtime_cache.observed_turn_store.borrow_mut() = Some(*cursor);
             self.mark_continuous_state_dirty();
         }
     }
 
     fn observe_stack_mutations(&self) {
-        let cursor = self.stack.cursor();
-        let changed = self.runtime_cache.observed_stack.borrow().as_ref() != Some(&cursor);
+        let cursor = self.stack.cursor_ref();
+        let changed = self.runtime_cache.observed_stack.borrow().as_ref() != Some(cursor);
         if changed {
-            *self.runtime_cache.observed_stack.borrow_mut() = Some(cursor);
+            *self.runtime_cache.observed_stack.borrow_mut() = Some(*cursor);
             if self.runtime_cache.continuous_state_dirty.get() || self.derived_state_read_stack() {
                 self.mark_continuous_state_dirty();
             } else {
@@ -8182,10 +8234,10 @@ impl GameState {
     }
 
     fn observe_player_mutations(&self) {
-        let cursor = self.players.cursor();
-        let changed = self.runtime_cache.observed_players.borrow().as_ref() != Some(&cursor);
+        let cursor = self.players.cursor_ref();
+        let changed = self.runtime_cache.observed_players.borrow().as_ref() != Some(cursor);
         if changed {
-            *self.runtime_cache.observed_players.borrow_mut() = Some(cursor);
+            *self.runtime_cache.observed_players.borrow_mut() = Some(*cursor);
             self.mark_continuous_state_dirty();
         }
     }
@@ -8215,11 +8267,10 @@ impl GameState {
     fn mark_object_changed_and_continuous_state_dirty(&mut self, id: ObjectId) {
         self.object_store.changes.record(id);
         self.object_store.render_changes.record(id);
-        let revision = self.bump_mutation_revision();
-        self.runtime_cache
-            .characteristics_cache
-            .bump_object_revision(id, revision);
+        self.bump_mutation_revision();
         self.mark_continuous_state_dirty();
+        // A mana hold can suppress global invalidation.
+        self.runtime_cache.characteristics_cache.invalidate(id);
     }
 
     pub(crate) fn bump_mutation_revision(&mut self) -> u64 {
@@ -8232,9 +8283,7 @@ impl GameState {
         if let Some(object) = self.object_store.object_mut(id) {
             object.last_modified = revision;
         }
-        self.runtime_cache
-            .characteristics_cache
-            .bump_object_revision(id, revision);
+        self.runtime_cache.characteristics_cache.invalidate(id);
     }
 
     fn bump_zone_revision(&mut self, zone: Zone) {
@@ -8373,8 +8422,8 @@ impl GameState {
 
     pub(crate) fn sba_candidate_cache(
         &self,
-    ) -> &RefCell<Box<crate::rules::state_based::SbaCandidateCache>> {
-        &self.runtime_cache.sba_candidates
+    ) -> std::cell::RefMut<'_, crate::rules::state_based::SbaCandidateCache> {
+        std::cell::RefMut::map(self.runtime_cache.sba_candidates.borrow_mut(), Arc::make_mut)
     }
 
     pub(crate) fn count_sba_scan_objects(&self, count: usize) {
@@ -8406,7 +8455,7 @@ impl GameState {
 
     fn mark_continuous_state_clean(&self) {
         if !self.cached_continuous_turn_state_matches_current() {
-            self.runtime_cache.characteristics_cache.bump_epoch();
+            self.runtime_cache.characteristics_cache.clear();
         }
         self.runtime_cache.continuous_state_dirty.set(false);
         // Static effects were just regenerated and the characteristics cache
@@ -9520,14 +9569,14 @@ impl GameState {
 
     /// Queue a physical coin face; the flip still consumes its normal randomness.
     pub fn force_next_coin_flip(&mut self, face: ironsmith_core::CoinFace) {
-        self.runtime_cache
+        self.runtime_cache.replay_inputs()
             .forced_coin_flips
             .borrow_mut()
             .push_back(face);
     }
 
     pub(crate) fn take_forced_coin_flip(&self) -> Option<ironsmith_core::CoinFace> {
-        self.runtime_cache
+        self.runtime_cache.replay.get()?
             .forced_coin_flips
             .borrow_mut()
             .pop_front()
@@ -9535,7 +9584,7 @@ impl GameState {
 
     /// Queue a deterministic die result for test harnesses that mirror external fixtures.
     pub fn force_next_die_roll(&mut self, result: u32) {
-        self.runtime_cache
+        self.runtime_cache.replay_inputs()
             .forced_die_rolls
             .borrow_mut()
             .push_back(result);
@@ -9543,7 +9592,7 @@ impl GameState {
 
     /// Consume a queued die result, if one was supplied by a test harness.
     pub fn take_forced_die_roll(&self) -> Option<u32> {
-        self.runtime_cache.forced_die_rolls.borrow_mut().pop_front()
+        self.runtime_cache.replay.get()?.forced_die_rolls.borrow_mut().pop_front()
     }
 
     /// Queue transcript-derived random seeds supplied by the multiplayer audit
@@ -9552,7 +9601,7 @@ impl GameState {
     where
         I: IntoIterator<Item = u64>,
     {
-        self.runtime_cache
+        self.runtime_cache.replay_inputs()
             .transcript_random_seeds
             .borrow_mut()
             .extend(seeds.into_iter().map(Self::normalize_random_seed));
@@ -9571,7 +9620,7 @@ impl GameState {
         if before_order.is_empty() || before_order.len() != after_order.len() {
             return;
         }
-        self.runtime_cache
+        self.runtime_cache.replay_inputs()
             .transcript_library_shuffle_orders
             .borrow_mut()
             .push_back(TranscriptLibraryShuffleOrder {
@@ -9586,7 +9635,7 @@ impl GameState {
         player: PlayerId,
     ) -> Option<TranscriptLibraryShuffleOrder> {
         let mut orders = self
-            .runtime_cache
+            .runtime_cache.replay.get()?
             .transcript_library_shuffle_orders
             .borrow_mut();
         let index = orders.iter().position(|order| order.player == player)?;
@@ -9602,11 +9651,8 @@ impl GameState {
 
     /// Advance the deterministic RNG and return the next 64 random bits.
     pub fn next_random_u64(&self) -> u64 {
-        if let Some(seed) = self
-            .runtime_cache
-            .transcript_random_seeds
-            .borrow_mut()
-            .pop_front()
+        if let Some(seed) = self.runtime_cache.replay.get()
+            .and_then(|inputs| inputs.transcript_random_seeds.borrow_mut().pop_front())
         {
             self.runtime_cache.random_state.set(seed);
             return seed;
@@ -10630,6 +10676,9 @@ impl GameState {
         spell_id: ObjectId,
         player: PlayerId,
     ) -> Vec<crate::ability::Ability> {
+        if self.effect_store.temporary_spell_ability_grants.is_empty() {
+            return Vec::new();
+        }
         let Some(spell_obj) = self.object(spell_id).cloned() else {
             return Vec::new();
         };
@@ -10643,6 +10692,9 @@ impl GameState {
         spell_id: ObjectId,
         player: PlayerId,
     ) -> Vec<crate::ability::Ability> {
+        if self.effect_store.temporary_spell_ability_grants.is_empty() {
+            return Vec::new();
+        }
         let Some(mut spell_obj) = self.object(spell_id).cloned() else {
             return Vec::new();
         };
@@ -10833,6 +10885,9 @@ impl GameState {
         object: &crate::object::Object,
         land_play: bool,
     ) -> bool {
+        if self.effect_store.temporary_spell_ability_grants.is_empty() {
+            return false;
+        }
         let ctx = self
             .filter_context_for(player, Some(object.id))
             .with_caster(Some(player));
@@ -10860,6 +10915,9 @@ impl GameState {
     /// Every completed matching cast consumes its timing budget, regardless
     /// of whether another origin, price, or timing permission was selected.
     pub(crate) fn consume_next_cast_timing(&mut self, player: PlayerId, id: ObjectId) {
+        if self.effect_store.temporary_spell_ability_grants.is_empty() {
+            return;
+        }
         let Some(object) = self.object(id) else {
             return;
         };
@@ -10892,6 +10950,9 @@ impl GameState {
     /// expose nested choices. The land owners' checkpoint restores pending,
     /// cancelled, and failed instructions, including these reservations.
     pub(crate) fn reserve_next_land_play_timing(&mut self, player: PlayerId, id: ObjectId) {
+        if self.effect_store.temporary_spell_ability_grants.is_empty() {
+            return;
+        }
         let Some(object) = self.object(id) else {
             return;
         };
@@ -12711,22 +12772,25 @@ impl GameState {
         let object = self.instantiate_card_definition(&definition, creation.player, Zone::Battlefield);
         let id = object.id;
         creation.amount = 1; creation.selection_finalized = true;
-        self.runtime_cache.originless_card_entries.insert(id, creation);
+        self.runtime_cache.pending_entries.originless_card_entries.insert(id, creation);
         self.record_new_object(object);
         id
     }
 
     pub(crate) fn is_originless_card_entry_pending(&self, id: ObjectId) -> bool {
-        self.runtime_cache.originless_card_entries.contains_key(&id)
+        self.runtime_cache.pending_entries.originless_card_entries.contains_key(&id)
     }
 
     /// Used only by the isolated native prospective-entry query world.
     pub(crate) fn activate_originless_entry_projection(&mut self, id: ObjectId) {
-        self.runtime_cache.originless_card_entries.remove(&id);
+        self.runtime_cache.pending_entries.originless_card_entries.remove(&id);
     }
 
     fn materialize_originless_card_entry(&mut self, id: ObjectId, zone: Zone) -> Option<ObjectId> {
-        self.runtime_cache.originless_card_entries.remove(&id)?;
+        if !self.is_originless_card_entry_pending(id) {
+            return None;
+        }
+        self.runtime_cache.pending_entries.originless_card_entries.remove(&id)?;
         let owner = self.object(id)?.owner;
         self.object_mut(id)?.zone = zone;
         self.index_new_object_zone(zone, id, owner);

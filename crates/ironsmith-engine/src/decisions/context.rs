@@ -1581,7 +1581,7 @@ pub struct PreparedPriorityActions {
 impl PreparedPriorityActions {
     pub fn new(game: &crate::game_state::GameState, actions: Vec<crate::decision::LegalAction>)
         -> Result<Self, crate::static_ability_processor::StaticEffectDiscoveryError> {
-        let checked = game.continuous_query_snapshot()?;
+        let checked = game.continuous_query_view()?;
         let game = &checked;
         let face_up_costs = actions.iter().map(|action| match action {
             crate::decision::LegalAction::TurnFaceUp { creature_id, method } =>

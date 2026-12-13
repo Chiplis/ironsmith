@@ -664,7 +664,7 @@ fn wymi_face_down_overlay_applies_after_copy_effect() {
         assert_pt(&g, id, 2, 2);
         let values =
             ObjectSnapshot::from_object_with_calculated_characteristics(g.object(id).unwrap(), &g)
-                .copiable_values;
+                .into_fields().copiable_values;
         assert!(values.abilities.is_empty());
         assert_nameless(&values.name);
         assert!(values.mana_cost.is_none());

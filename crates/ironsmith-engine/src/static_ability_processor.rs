@@ -1039,9 +1039,9 @@ fn validate_final_pt_characteristics(game: &GameState, effects: &[ContinuousEffe
 {
     // An inert hidden card cannot fail this check (see `is_inert_hidden_card`),
     // and most of a game's objects are such cards.
-    let ids: Vec<_> = game.object_ids_in_deterministic_order().into_iter().filter(|id|
-        game.object(*id).is_some_and(|object| (object.zone != Zone::Battlefield || !game.is_phased_out(*id))
-            && !crate::continuous::is_inert_hidden_card(game, object, effects))).collect();
+    let ids: Vec<_> = game.non_inert_object_ids(effects).iter().copied().filter(|id|
+        game.object(*id).is_some_and(|object| object.zone != Zone::Battlefield || !game.is_phased_out(*id))
+    ).collect();
     let chars = crate::continuous::calculate_characteristics_batch_with_effects(&ids,
         game.objects_map(), effects, &game.battlefield, game.commander_objects(), game);
     for value in chars.values() { value.validate_numeric_range()?; }
@@ -1079,6 +1079,23 @@ pub(crate) fn try_generate_continuous_effects_and_final_characteristics(
     let registered = game.effect_store.continuous_effects.effects().to_vec();
     validate_static_controller_sources(game, &registered)?;
     let scope = text_box_query_scope(&registered);
+    // Counters and registered effects can require a checked final layer
+    // pass even when no static source can emit an effect. Keep the full
+    // discovery for text-box changes, granting effects and level tiers.
+    // A zero round budget must still report exhaustion on this path.
+    if limits.max_rounds > 0
+        && matches!(scope, TextBoxQueryScope::None)
+        && !registered.iter().any(registered_grant_may_emit_late_effects)
+    {
+        let summary = game.board_static_summary();
+        if !summary.may_emit && !summary.level_grants_emitter {
+            let validate = summary.pt_counters
+                || registered.iter().any(|effect| effect.modification.layer() == Layer::PowerToughness
+                    || matches!(effect.modification, Modification::RewriteText(_)));
+            let chars = validate.then(|| validate_final_pt_characteristics(game, &registered)).transpose()?;
+            return Ok((Vec::new(), chars));
+        }
+    }
     let mut text_cache = FxMap::default();
     let mut sources = Vec::new();
     for object_id in game.object_ids_in_deterministic_order() {
@@ -1634,6 +1651,28 @@ mod checked_discovery_tests {
             max_rounds: 16, ..Default::default()
         });
         game
+    }
+
+    #[test]
+    fn counters_without_emitters_still_validate_final_characteristics_and_limits() {
+        let mut game = discovery_test_game(vec!["Alice".into(), "Bob".into()], 20);
+        let player = game.players[0].id;
+        let card = CardBuilder::new(CardId::new(), "Plain creature")
+            .card_types(vec![CardType::Creature])
+            .power_toughness(crate::card::PowerToughness::fixed(2, 2))
+            .build();
+        let id = game.create_object_from_card(&card, player, Zone::Battlefield);
+        game.object_mut(id).unwrap().counters.insert(crate::CounterType::PlusOnePlusOne, 1);
+        let (effects, chars) = try_generate_continuous_effects_and_final_characteristics(
+            &game, Default::default(),
+        ).unwrap();
+        assert!(effects.is_empty());
+        assert_eq!(chars.unwrap()[&id].power, Some(3));
+        let limits = StaticEffectDiscoveryLimits { max_rounds: 0, ..Default::default() };
+        assert!(matches!(
+            try_generate_continuous_effects_and_final_characteristics(&game, limits),
+            Err(StaticEffectDiscoveryError::RoundLimit { maximum: 0, .. })
+        ));
     }
 
     #[test]

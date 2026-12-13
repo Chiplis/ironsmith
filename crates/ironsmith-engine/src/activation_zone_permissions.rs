@@ -7,24 +7,28 @@ use crate::effects::RevealSourceFromHandEffect;
 use crate::effect::Condition;
 use crate::filter::ObjectFilterExt as _;
 
-/// Find a current permission for this exact authored ability occurrence.
-/// A keyword identity on the card alone never qualifies another ability.
-/// Whether any battlefield static could make `permission` answer `Some`.
-/// False proves every `permission` query on this game is `None`.
-pub(crate) fn any_permission_source(view:&crate::derived_view::DerivedGameView<'_>,game:&GameState)->bool {
-    game.battlefield.iter().copied().filter(|id|!game.is_phased_out(*id)).any(|grant_source| {
-        view.static_abilities_rc(grant_source).is_some_and(|statics| statics.iter().any(|ability| {
-            ability.compiled_model().is_some_and(|model| {
-                let payload=match &model.payload {
-                    ironsmith_core::StaticAbilityPayload::Conditional{ability,..}=>&ability.payload,
-                    payload=>payload,
-                };
-                matches!(payload, ironsmith_core::StaticAbilityPayload::ActivateAbilitiesAsThoughZone{..})
-            })
-        }))
+pub(crate) fn grants_zone_activation(ability: &crate::static_abilities::StaticAbility) -> bool {
+    use ironsmith_core::StaticAbilityPayload;
+    ability.compiled_model().is_some_and(|model| {
+        let payload = match &model.payload {
+            StaticAbilityPayload::Conditional { ability, .. } => &ability.payload,
+            payload => payload,
+        };
+        matches!(payload, StaticAbilityPayload::ActivateAbilitiesAsThoughZone { .. })
     })
 }
 
+/// Whether any battlefield static could make `permission` answer `Some`.
+/// False proves every `permission` query on this game is `None`.
+pub(crate) fn any_permission_source(view:&crate::derived_view::DerivedGameView<'_>,game:&GameState)->bool {
+    view.may_activate_off_battlefield() && game.battlefield.iter().copied().filter(|id|!game.is_phased_out(*id)).any(|grant_source| {
+        view.static_abilities_rc(grant_source)
+            .is_some_and(|statics| statics.iter().any(|ability| grants_zone_activation(ability)))
+    })
+}
+
+/// Find a current permission for this exact authored ability occurrence.
+/// A keyword identity on the card alone never qualifies another ability.
 pub fn permission(game:&GameState,source:ObjectId,index:usize)->Option<(Zone,Zone)> {
     let object=game.object(source)?;
     let actor=game.turn.priority_player.unwrap_or_else(||game.controller_of(object));
@@ -33,6 +37,7 @@ pub fn permission(game:&GameState,source:ObjectId,index:usize)->Option<(Zone,Zon
     // either way when the occurrence is missing or is not activated.
     let mut occurrence=None;
     let view=crate::derived_view::DerivedGameView::new(game);
+    if !view.may_activate_off_battlefield() { return None; }
     for grant_source in game.battlefield.iter().copied().filter(|id|!game.is_phased_out(*id)) {
         let Some(granter)=game.object(grant_source) else{continue};
         let controller=game.controller_of(granter);

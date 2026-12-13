@@ -11,6 +11,22 @@ use ironsmith_core::static_ability_model::{GrantedOptionalCostPrice, GrantedOpti
 #[path = "granted_optional_spell_costs/recipe_references.rs"]
 mod recipe_references;
 
+pub(crate) fn is_provider(ability: &crate::static_abilities::StaticAbility) -> bool {
+    let Some(model) = ability.compiled_model() else { return false };
+    let payload = match &model.payload {
+        StaticAbilityPayload::Conditional { ability, .. } => &ability.payload,
+        payload => payload,
+    };
+    matches!(payload, StaticAbilityPayload::GrantOptionalSpellCost { .. })
+}
+
+// The summary includes command-zone emblems, counters and the spell itself.
+// Layered and temporary grants must still go through the derived lists.
+fn can_exclude_providers(game: &GameState, view: &crate::derived_view::DerivedGameView<'_>) -> bool {
+    game.effect_free_gate_open()
+        && view.unmodified_ability_summary().is_some_and(|s| !s.optional_cost_provider)
+}
+
 pub(crate) fn acquire_for_cast(game: &mut GameState, spell: ObjectId, caster: PlayerId) {
     let Some(mut candidate) = game.object(spell).cloned() else {
         return;
@@ -28,6 +44,9 @@ pub(crate) fn acquire_for_cast(game: &mut GameState, spell: ObjectId, caster: Pl
     let mut grants = Vec::new();
     let mut used_ids = None;
     let view = crate::derived_view::DerivedGameView::new(game);
+    if can_exclude_providers(game, &view) {
+        return;
+    }
     // Derived static lists enforce each source's functional zones, including
     // command-zone emblems and recipient-local stack policies.
     for source in game
@@ -303,26 +322,13 @@ fn preview_for_cast(
         crate::decision::RootFlag::OptionalSpellCostProvider,
         || {
             let view = crate::derived_view::DerivedGameView::new(game);
-            game.objects_in_deterministic_order()
-                .into_iter()
-                .map(|object| object.id)
-                .filter(|source| !game.is_phased_out(*source))
-                .any(|source| {
-                    view.static_abilities_rc(source).is_some_and(|abilities| {
-                        abilities.iter().any(|ability| {
-                            let Some(model) = ability.compiled_model() else {
-                                return false;
-                            };
-                            let payload = match &model.payload {
-                                StaticAbilityPayload::Conditional { ability, .. } => {
-                                    &ability.payload
-                                }
-                                payload => payload,
-                            };
-                            matches!(payload, StaticAbilityPayload::GrantOptionalSpellCost { .. })
-                        })
-                    })
-                })
+            !can_exclude_providers(game, &view)
+                && game.objects_in_deterministic_order()
+                    .into_iter()
+                    .map(|object| object.id)
+                    .filter(|source| !game.is_phased_out(*source))
+                    .any(|source| view.static_abilities_rc(source)
+                        .is_some_and(|abilities| abilities.iter().any(is_provider)))
         },
     );
     if !has_provider {

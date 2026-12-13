@@ -226,7 +226,7 @@ pub(crate) fn execute_land_play_program_with_outputs<'a>(
                 }
                 LandPlayAuthorization::ResolvingInstruction { back_face: false, .. } => None,
             };
-            let checked = crate::special_actions::land_play_query_snapshot(game, player, card)
+            let checked = crate::special_actions::land_play_query_view(game, player, card)
                 .map_err(ExecutionError::ContinuousDiscovery)?;
             let legal = checked.is_active_player(player)
                 && checked

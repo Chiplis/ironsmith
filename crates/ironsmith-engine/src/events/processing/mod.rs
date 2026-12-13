@@ -2848,12 +2848,12 @@ fn find_applicable_trait_replacements(
         }
     }
     let query = game
-        .continuous_query_snapshot()
+        .continuous_query_view()
         .map_err(crate::effects::ExecutionError::ContinuousDiscovery)?;
-    let game = &query;
+    let game: &GameState = &query;
 
     // A matcher's kind declaration proves it cannot observe other events.
-    // Matching itself first builds a complete query view (a game copy), so
+    // Matching first requires a complete query view, so
     // skipping those effects here keeps an entry from costing one copy per
     // unrelated replacement. Entries and discards are also re-asked as zone
     // changes below, so a zone-change matcher stays a candidate for them.
@@ -4963,7 +4963,10 @@ pub(crate) fn commit_prepared_zone_change_with_outputs(
             }))
         }
     })();
-    game.effect_store.departure_hand_reveal_frames.remove(&object);
+    let frames = &mut game.effect_store.departure_hand_reveal_frames;
+    if frames.remove(&object).is_some() && frames.is_empty() {
+        *frames = Default::default();
+    }
     if result.is_err() || dm.awaiting_choice() {
         game.restore_execution_checkpoint(checkpoint, result.is_ok() && dm.awaiting_choice());
     }
@@ -10181,7 +10184,7 @@ pub fn process_put_counters_with_event_with_dm(
     dm: &mut (impl DecisionMaker + ?Sized),
 ) -> Result<u32, crate::effects::ExecutionError> {
     let query = game
-        .continuous_query_snapshot()
+        .continuous_query_view()
         .map_err(crate::effects::ExecutionError::ContinuousDiscovery)?;
     if !query.can_have_counter_type_placed(target, counter_type) {
         return Ok(0);

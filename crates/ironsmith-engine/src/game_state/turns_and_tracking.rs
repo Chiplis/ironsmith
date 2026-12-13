@@ -411,7 +411,7 @@ impl GameState {
                 .push(Some(addition.step));
         }
 
-        let store = &mut *self.turn_store;
+        let store: &mut TurnStateRecords = &mut self.turn_store;
         let mut entries = store
             .additional_phases
             .drain(..)
@@ -519,7 +519,7 @@ impl GameState {
             if self.is_face_down(id) {
                 continue;
             }
-            let has_power_play = object.abilities_vec().iter().any(|ability| {
+            let has_power_play = object.abilities_slice().iter().any(|ability| {
                 matches!(&ability.kind, crate::ability::AbilityKind::Static(static_ability)
                     if matches!(static_ability.id(),
                         crate::static_abilities::StaticAbilityId::YouAreTheStartingPlayer
@@ -2745,10 +2745,10 @@ impl GameState {
         source: ObjectId,
         ability: &crate::ability::ActivatedAbility,
     ) -> bool {
-        self.controller_of_id(source).is_some_and(|controller| controller != player)
+        self.has_uncontrolled_land_mana_permission(player)
             && ability.has_tap_cost()
+            && self.controller_of_id(source).is_some_and(|controller| controller != player)
             && self.object_has_card_type(source, crate::types::CardType::Land)
-            && self.has_uncontrolled_land_mana_permission(player)
     }
 
     /// The spending restrictions on mana `player` produces by tapping a land
@@ -2817,16 +2817,20 @@ impl GameState {
         crate::turn_runner::empty_mana_pools_without_choices(self)
     }
 
-    pub fn empty_mana_pools_with_dm(
-        &mut self,
-        dm: &mut dyn crate::decision::DecisionMaker,
-    ) -> Result<(), crate::effects::ExecutionError> {
-        if self.players.iter().all(|player| {
+    pub(crate) fn mana_pools_and_provenance_empty(&self) -> bool {
+        self.players.iter().all(|player| {
             !player.has_runtime_mana_provenance()
                 && crate::events::mana::POOL_SYMBOLS
                     .iter()
                     .all(|symbol| player.mana_pool.amount(*symbol) == 0)
-        }) {
+        })
+    }
+
+    pub fn empty_mana_pools_with_dm(
+        &mut self,
+        dm: &mut dyn crate::decision::DecisionMaker,
+    ) -> Result<(), crate::effects::ExecutionError> {
+        if self.mana_pools_and_provenance_empty() {
             return Ok(());
         }
         let checkpoint = self.clone();
@@ -3373,19 +3377,30 @@ impl GameState {
             .get(&TurnCounterKey::Named(name.to_string()))
     }
 
+    // A grouped ability whose origin is missing must be refused. Keep
+    // that case distinct from abilities without a group in a single read.
+    fn checked_activation_group(
+        &self, source: ObjectId, ability_index: usize,
+    ) -> Result<Option<ActivationGroupReceipt>, ()> {
+        let Some(chars) = self.current_characteristics_shared(source) else { return Ok(None) };
+        let Some(ability) = chars.abilities.get(ability_index) else { return Ok(None) };
+        let crate::ability::AbilityKind::Activated(activated) = &ability.kind else { return Ok(None) };
+        let Some(ironsmith_core::ActivatedAbilityKeyword::Grouped { family, group, step, rule }) = activated.keyword else {
+            return Ok(None);
+        };
+        let acquisition = chars.abilities.origin(ability_index).ok_or(())?.acquisition_origin();
+        Ok(Some(ActivationGroupReceipt { family, source, acquisition, group, step, rule }))
+    }
+
     pub(crate) fn activation_group_receipt(&self, source: ObjectId, ability_index: usize) -> Option<ActivationGroupReceipt> {
-        let ability = self.current_ability(source, ability_index)?;
-        let crate::ability::AbilityKind::Activated(activated) = &ability.kind else { return None; };
-        let Some(ironsmith_core::ActivatedAbilityKeyword::Grouped { family, group, step, rule }) = activated.keyword else { return None; };
-        let acquisition = self.current_characteristics(source)?.abilities.origin(ability_index)?.acquisition_origin();
-        Some(ActivationGroupReceipt { family, source, acquisition, group, step, rule })
+        self.checked_activation_group(source, ability_index).ok().flatten()
     }
 
     pub(crate) fn activation_group_allows(&self, source: ObjectId, ability_index: usize) -> bool {
-        let Some(receipt) = self.activation_group_receipt(source, ability_index) else {
-            return !self.current_ability(source, ability_index).is_some_and(|ability| matches!(&ability.kind,
-                crate::ability::AbilityKind::Activated(activated) if matches!(activated.keyword,
-                    Some(ironsmith_core::ActivatedAbilityKeyword::Grouped { .. }))));
+        let receipt = match self.checked_activation_group(source, ability_index) {
+            Ok(Some(receipt)) => receipt,
+            Ok(None) => return true,
+            Err(()) => return false,
         };
         let history = &self.turn_store.activation_group_receipts;
         if history.contains(&receipt) { return false; }
@@ -3409,16 +3424,15 @@ impl GameState {
         source: ObjectId,
         ability_index: usize,
     ) -> Option<ExhaustActivationAnnouncement> {
-        if !self.current_ability(source, ability_index).is_some_and(|ability|
-            matches!(&ability.kind, crate::ability::AbilityKind::Activated(activated) if activated.is_exhaust_ability() || matches!(activated.keyword, Some(ironsmith_core::ActivatedAbilityKeyword::Grouped { .. }))))
-        { return None; }
-        let origin = self
-            .current_characteristics(source)
-            .and_then(|chars| chars.abilities.origin(ability_index).cloned());
-        let definition = self.current_ability(source, ability_index).and_then(|ability| match &ability.kind {
-            crate::ability::AbilityKind::Activated(ability) => ability.effects.activation_definition,
-            _ => None,
-        });
+        let chars = self.current_characteristics_shared(source)?;
+        let crate::ability::AbilityKind::Activated(activated) = &chars.abilities.get(ability_index)?.kind else { return None };
+        if !activated.is_exhaust_ability()
+            && !matches!(activated.keyword, Some(ironsmith_core::ActivatedAbilityKeyword::Grouped { .. }))
+        {
+            return None;
+        }
+        let origin = chars.abilities.origin(ability_index).cloned();
+        let definition = activated.effects.activation_definition;
         let origin_before = origin.as_ref().and_then(|origin| {
             self.turn_store
                 .ability_activations_per_object
@@ -3577,7 +3591,8 @@ impl GameState {
     /// paying for it. Action checkpoints roll this fact back on cancellation.
     pub(crate) fn begin_exhaust_activation(&mut self, source: ObjectId, ability_index: usize) {
         if self
-            .current_ability(source, ability_index)
+            .current_characteristics_shared(source)
+            .as_ref().and_then(|chars| chars.abilities.get(ability_index))
             .is_some_and(|ability| {
                 matches!(&ability.kind, crate::ability::AbilityKind::Activated(activated)
                 if activated.is_exhaust_ability() || matches!(activated.keyword, Some(ironsmith_core::ActivatedAbilityKeyword::Grouped { .. })))
@@ -3597,13 +3612,13 @@ impl GameState {
     }
 
     fn record_ability_activation_legacy(&mut self, source: ObjectId, ability_index: usize, committed_without_evidence: bool) {
-        let origin = self
-            .current_characteristics(source)
-            .and_then(|chars| chars.abilities.origin(ability_index).cloned());
-        let definition = self.current_ability(source, ability_index).and_then(|ability| match &ability.kind {
-            crate::ability::AbilityKind::Activated(ability) => ability.effects.activation_definition,
-            _ => None,
-        });
+        let chars = self.current_characteristics_shared(source);
+        let origin = chars.as_ref().and_then(|v| v.abilities.origin(ability_index).cloned());
+        let definition = chars.as_ref().and_then(|v| v.abilities.get(ability_index))
+            .and_then(|ability| match &ability.kind {
+                crate::ability::AbilityKind::Activated(ability) => ability.effects.activation_definition,
+                _ => None,
+            });
         if committed_without_evidence && let Some(origin) = &origin {
             self.turn_store.activation_mana_colors.insert((source, origin.clone(), definition), None);
         }
@@ -3688,7 +3703,8 @@ impl GameState {
             self.turn_store.turn_history.ability_activation_counts = None;
         }
         let exhaust_controller = self
-            .current_ability(source, ability_index)
+            .current_characteristics_shared(source)
+            .as_ref().and_then(|chars| chars.abilities.get(ability_index))
             .filter(|ability| {
                 matches!(&ability.kind,
                 crate::ability::AbilityKind::Activated(activated) if activated.is_exhaust_ability())

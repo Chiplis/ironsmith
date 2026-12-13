@@ -104,10 +104,10 @@ impl<'a> EventContext<'a> {
         event: &crate::events::EnterBattlefieldEvent,
         evaluate: impl FnOnce(&EventContext<'_>) -> T,
     ) -> Result<T, crate::static_ability_processor::StaticEffectDiscoveryError> {
-        let original = self.game.continuous_query_snapshot()?;
+        let original = self.game.continuous_query_view()?;
         let prospective = match self.prospective_etb_game {
-            Some(world) => Some(world.continuous_query_snapshot()?),
-            None => event.try_prospective_game_state(&original)?,
+            Some(world) => Some(world.continuous_query_view()?),
+            None => event.try_prospective_game_state(&original)?.map(std::borrow::Cow::Owned),
         };
         let context = EventContext {
             ability_origin: self.ability_origin.clone(),
@@ -115,7 +115,7 @@ impl<'a> EventContext<'a> {
             source: self.source,
             filter_ctx: self.filter_ctx.clone(),
             game: &original,
-            prospective_etb_game: prospective.as_ref(),
+            prospective_etb_game: prospective.as_deref(),
             event_source_snapshot: self.event_source_snapshot,
         };
         Ok(evaluate(&context))
@@ -133,7 +133,7 @@ impl<'a> EventContext<'a> {
         let original = self.game.continuous_query_view()?;
         let original: &GameState = &original;
         let supplied = self.prospective_etb_game
-            .map(GameState::continuous_query_snapshot).transpose()?;
+            .map(GameState::continuous_query_view).transpose()?;
         let mut worlds = std::collections::HashMap::new();
         let entry = crate::events::downcast_event::<crate::events::EnterBattlefieldEvent>(event);
         if supplied.is_none() {
@@ -159,7 +159,7 @@ impl<'a> EventContext<'a> {
             source: self.source,
             filter_ctx: self.filter_ctx.clone(),
             game: &original,
-            prospective_etb_game: supplied.as_ref().or_else(|| entry.and_then(|entry| worlds.get(&entry.object))),
+            prospective_etb_game: supplied.as_deref().or_else(|| entry.and_then(|entry| worlds.get(&entry.object))),
             event_source_snapshot: self.event_source_snapshot,
         };
         let prepared = PreparedEventContext { context, entry_worlds: &worlds, failure: Default::default() };

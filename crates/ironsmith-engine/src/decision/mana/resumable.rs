@@ -203,8 +203,10 @@ pub(super) struct ProposalKey {
     caster: PlayerId,
     spell: ObjectId,
     method: crate::alternative_cast::CastingMethod,
-    /// The complete proposed face, compared in full.
-    face: String,
+    /// The session already identifies its immutable root. A face
+    /// derived from that root by the keyed method needs no extra key.
+    /// An independently supplied face must still compare in full.
+    face: Option<String>,
 }
 
 /// A proposed-spell game built from the session's immutable root. A menu is
@@ -240,7 +242,7 @@ impl Drop for RetainedProposal {
 /// installed session is bound to. Any other game has no retained proposals.
 pub(super) fn proposal_key(
     game: &GameState, caster: PlayerId, spell: ObjectId,
-    method: &crate::alternative_cast::CastingMethod, face: &crate::object::Object,
+    method: &crate::alternative_cast::CastingMethod, supplied_face: Option<&crate::object::Object>,
 ) -> Option<ProposalKey> {
     let context = SESSION.with(|slot| {
         let slot = slot.borrow();
@@ -250,7 +252,7 @@ pub(super) fn proposal_key(
             && matches!(session.active_context, PaymentQueryContext::Root | PaymentQueryContext::ContinuousCheckedRoot))
         .then(|| session.active_context.clone())
     })?;
-    Some(ProposalKey { context, caster, spell, method: method.clone(), face: format!("{face:?}") })
+    Some(ProposalKey { context, caster, spell, method: method.clone(), face: supplied_face.map(|face| format!("{face:?}")) })
 }
 
 /// Remove the retained proposal for `key`; the caller hands it back with
@@ -563,6 +565,8 @@ pub(crate) fn analysis_failure() -> Option<crate::effects::ExecutionError> {
 #[derive(Debug, Default)]
 struct RootFacts {
     mana_trigger_objects: Option<bool>,
+    restricted_mana_sources: Option<bool>,
+    stateful_mana_sources: Vec<(PlayerId, bool)>,
     optional_spell_cost_provider: Option<bool>,
     simple_mana_analysis:
         Vec<(PlayerId, std::sync::Arc<crate::derived_view::SimpleBattlefieldManaAnalysis>)>,
@@ -575,6 +579,10 @@ struct RootFacts {
 pub(crate) enum RootFlag {
     /// Some object has a functioning triggered ability that makes mana.
     ManaTriggerObjects,
+    /// At least one battlefield ability can produce restricted mana.
+    RestrictedManaSources,
+    /// This payer's sources cannot be represented by the color-only solver.
+    StatefulManaSources(PlayerId),
     /// Some phased-in object grants an optional spell cost.
     OptionalSpellCostProvider,
 }
@@ -657,11 +665,16 @@ pub(crate) fn root_flag(game: &GameState, flag: RootFlag, compute: impl FnOnce()
         game,
         |facts| match flag {
             RootFlag::ManaTriggerObjects => facts.mana_trigger_objects,
+            RootFlag::RestrictedManaSources => facts.restricted_mana_sources,
+            RootFlag::StatefulManaSources(player) => facts.stateful_mana_sources.iter()
+                .find_map(|&(payer, value)| (payer == player).then_some(value)),
             RootFlag::OptionalSpellCostProvider => facts.optional_spell_cost_provider,
         },
         compute,
         |facts, value| match flag {
             RootFlag::ManaTriggerObjects => facts.mana_trigger_objects = Some(value),
+            RootFlag::RestrictedManaSources => facts.restricted_mana_sources = Some(value),
+            RootFlag::StatefulManaSources(player) => facts.stateful_mana_sources.push((player, value)),
             RootFlag::OptionalSpellCostProvider => {
                 facts.optional_spell_cost_provider = Some(value)
             }

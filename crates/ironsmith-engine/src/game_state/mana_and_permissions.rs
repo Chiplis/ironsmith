@@ -121,6 +121,19 @@ impl GameState {
         use crate::replacement_ability_processor::{SourceReplacements, generate_replacement_effect_groups};
         // Establish completeness before clearing the previously published set.
         let groups = generate_replacement_effect_groups(self)?;
+        // No static effects to retire or register. Keep the existing
+        // manager, including any nonstatic effects and their event index.
+        // Without a new publication, do not claim a matching lineage.
+        if groups.is_empty()
+            && self.effect_store.replacement_effects.static_ability_effects().next().is_none()
+        {
+            self.source_indexes().borrow_mut().replacement_publication = None;
+            #[cfg(debug_assertions)]
+            if std::env::var_os("IRONSMITH_EFFECT_FREE_SHADOW").is_some() {
+                self.assert_static_replacements_match_full_publication();
+            }
+            return Ok(());
+        }
 
         // A source whose output is reused unchanged republishes the very
         // effects it registered last time (not regenerated or cloned), in
@@ -655,6 +668,21 @@ impl GameState {
                 .has_refreshed_snapshot(revision)
     }
 
+    /// Even a fixed-point refresh can synchronize a spell, expire a grant,
+    /// or publish a control change. Only skip the trigger checkpoint when
+    /// none of those can happen and no draw or duration choice is pending.
+    pub(crate) fn trigger_stack_pass_is_empty(&self) -> bool {
+        !self.effect_store.has_pending_trigger_work()
+            && self.auxiliary_tracking.pending_hidden_draw_reveals.is_empty()
+            && self.auxiliary_tracking.pending_hidden_automatic_draw_reveals.is_empty()
+            && !self.has_pending_duration_end_returns()
+            && self.continuous_state_is_refreshed_fixed_point()
+            && !self.control_transition_boundary_is_held()
+            && self.control_baseline_is_current()
+            && self.effect_store.grant_registry.grants.is_empty()
+            && self.stack_entries_across_lanes().all(|entry| entry.is_ability)
+    }
+
     /// Prepare a complete read-only query view without performing game rules
     /// procedures such as day/night transformations, ascend or zone changes.
     /// `continuous_query_snapshot` without the copy when there is nothing to
@@ -808,9 +836,10 @@ impl GameState {
             // happens only after continuous effects have been reapplied. Earning
             // the blessing can itself turn on conditional continuous abilities,
             // so refresh those effects once more when a designation is granted.
-            if self.grant_citys_blessings_from_permanent_ascend()
-                | self.grant_enduring_stories_from_permanent_storied()
-                | self.grant_count_named_designations()
+            if self.may_grant_count_designations()
+                && (self.grant_citys_blessings_from_permanent_ascend()
+                    | self.grant_enduring_stories_from_permanent_storied()
+                    | self.grant_count_named_designations())
             {
                 self.update_static_ability_effects()?;
                 self.update_cant_effects();
@@ -909,25 +938,26 @@ impl GameState {
         if self.battlefield_flags.control_transition_pending {
             self.battlefield_flags_mut().control_transition_pending = false;
         }
-        let controllers = self
-            .battlefield
-            .iter()
-            .copied()
-            .filter_map(|id| {
-                self.current_controller(id)
-                    .map(|controller| (id, controller))
-            })
-            .collect::<HashMap<_, _>>();
-        let previous_controllers = controllers
-            .iter()
-            .filter_map(|(&id, &controller)| {
-                self.battlefield_flags
-                    .controller_at_last_refresh
-                    .get(&id)
-                    .filter(|previous| **previous != controller)
-                    .map(|previous| (id, *previous))
-            })
-            .collect::<HashMap<_, _>>();
+        // Most refreshes leave every controller unchanged. In that case
+        // keep the published map and still reconcile combat and designations.
+        let previous = &self.battlefield_flags.controller_at_last_refresh;
+        let unchanged = previous.len() == self.battlefield.len()
+            && self.battlefield.iter().all(|id| {
+                previous.get(id).is_some_and(|old| self.current_controller(*id) == Some(*old))
+            });
+        let mut previous_controllers = HashMap::new();
+        let updated = (!unchanged).then(|| {
+            self.battlefield.iter().copied().filter_map(|id| {
+                let controller = self.current_controller(id)?;
+                if let Some(&old) = previous.get(&id)
+                    && old != controller
+                {
+                    previous_controllers.insert(id, old);
+                }
+                Some((id, controller))
+            }).collect::<HashMap<_, _>>()
+        });
+        let controllers = updated.as_ref().unwrap_or(previous);
         let changed = previous_controllers.keys().copied().collect::<Vec<_>>();
 
         // CR 701.54a: a creature stops being a player's Ring-bearer when
@@ -950,8 +980,8 @@ impl GameState {
         }
 
         // The flags are copied on write: assign only what changed.
-        if self.battlefield_flags.controller_at_last_refresh != controllers {
-            self.battlefield_flags_mut().controller_at_last_refresh = controllers;
+        if let Some(updated) = updated {
+            self.battlefield_flags_mut().controller_at_last_refresh = updated;
         }
         self.remember_face_down_exile_source_controllers();
         self.remember_linked_exile_inspection_entitlements();
@@ -1143,6 +1173,31 @@ impl GameState {
             ))
     }
 
+    pub(super) fn static_grants_count_designation(
+        ability: &crate::static_abilities::StaticAbility,
+    ) -> bool {
+        use crate::static_abilities::StaticAbilityId;
+        matches!(ability.id(), StaticAbilityId::Ascend | StaticAbilityId::Storied)
+            || matches!(ability.keyword_marker_mechanic(),
+                Some(ironsmith_core::KeywordMarkerMechanic::PermanentCountGrantsDesignation { .. }))
+    }
+
+    fn may_grant_count_designations(&self) -> bool {
+        let possible = self.has_merged_permanents()
+            || crate::continuous::characteristic_memo_context(self).is_some()
+            || self.board_static_summary().count_designation
+            || self.static_ability_may_be_granted(&Self::static_grants_count_designation);
+        #[cfg(feature = "paranoid-invariants")]
+        if !possible {
+            for &id in &self.battlefield {
+                assert!(self.current_characteristics_shared(id).is_none_or(|chars|
+                    !chars.static_abilities.iter().any(Self::static_grants_count_designation)),
+                    "count designation absent from object summary for {id:?}");
+            }
+        }
+        possible
+    }
+
     /// Continuous designation grants share the count operation, while their
     /// source ability identity remains independent from the designation.
     fn grant_count_designations(&mut self, enduring_story: bool) -> bool {
@@ -1150,7 +1205,7 @@ impl GameState {
             .filter(|id| !self.is_phased_out(*id))
             .flat_map(|id| {
                 let Some(controller) = self.controller_of_id(id) else { return Vec::new(); };
-                let Some(characteristics) = self.current_characteristics(id) else { return Vec::new(); };
+                let Some(characteristics) = self.current_characteristics_shared(id) else { return Vec::new(); };
                 characteristics.static_abilities.iter().filter_map(|ability| {
                     if !ability.is_active(self, id) { return None; }
                     let (minimum, historic_only, story) = match ability.keyword_marker_mechanic() {
@@ -1192,7 +1247,7 @@ impl GameState {
     fn grant_count_named_designations_inner(&mut self) -> bool {
         let grants = self.battlefield.iter().copied().filter(|id| !self.is_phased_out(*id)).flat_map(|id| {
             let Some(controller) = self.controller_of_id(id) else { return Vec::new(); };
-            let Some(characteristics) = self.current_characteristics(id) else { return Vec::new(); };
+            let Some(characteristics) = self.current_characteristics_shared(id) else { return Vec::new(); };
             characteristics.static_abilities.iter().filter_map(|ability| {
                 if !ability.is_active(self, id) { return None; }
                 match ability.keyword_marker_mechanic()? {
@@ -1230,11 +1285,11 @@ impl GameState {
     }
 
     pub fn has_player_designation(&self, player: PlayerId, name: &str) -> bool {
-        self.named_player_designations.get(&player).is_some_and(|names| names.contains(name))
+        self.auxiliary_tracking.named_player_designations.get(&player).is_some_and(|names| names.contains(name))
     }
 
     pub fn grant_player_designation(&mut self, player: PlayerId, name: &str) -> bool {
-        let granted = self.named_player_designations.entry(player).or_default().insert(name.to_string());
+        let granted = self.auxiliary_tracking_mut().named_player_designations.entry(player).or_default().insert(name.to_string());
         if granted { self.mark_continuous_state_dirty(); }
         granted
     }
@@ -3920,10 +3975,9 @@ impl GameState {
         x_value: u32,
         reason: crate::costs::PaymentReason,
     ) -> Result<bool, crate::effects::ExecutionError> {
-        let checked = self
-            .continuous_query_snapshot()
-            .map_err(crate::effects::ExecutionError::ContinuousDiscovery)?;
-        let policy = checked.try_mana_spend_policy_for_reason(payer, source, reason)?;
+        let policy = self.continuous_query_view()
+            .map_err(crate::effects::ExecutionError::ContinuousDiscovery)?
+            .try_mana_spend_policy_for_reason(payer, source, reason)?;
         self.try_pay_mana_cost_with_policy(payer, source, cost, x_value, reason, &policy)
     }
 
@@ -3980,10 +4034,9 @@ impl GameState {
         payment_owner: Option<crate::provenance::ProvNodeId>,
     ) -> Result<Option<Vec<crate::effects::CompletedEffectOutputs>>, crate::effects::ExecutionError>
     {
-        let checked = self
-            .continuous_query_snapshot()
-            .map_err(crate::effects::ExecutionError::ContinuousDiscovery)?;
-        let policy = checked.try_mana_spend_policy_for_reason(payer, source, reason)?;
+        let policy = self.continuous_query_view()
+            .map_err(crate::effects::ExecutionError::ContinuousDiscovery)?
+            .try_mana_spend_policy_for_reason(payer, source, reason)?;
         self.try_pay_mana_cost_with_payment_options_and_owned_outputs(
             payer,
             source,
@@ -4698,7 +4751,13 @@ impl GameState {
         {
             spell.snow_mana_spent_to_cast.add(symbol, 1);
         }
+        // Only a delayed on-spend payload uses the paid object's LKI.
+        // Capture before publication and bonuses, as for the full event.
         let payment_snapshot = payment_source
+            .filter(|_| restriction.as_ref().is_some_and(|unit|
+                unit.restrictions.iter().any(|rule| matches!(rule,
+                    crate::ability::ManaUsageRestriction::PaymentTransaction { on_spend, .. }
+                        if !on_spend.is_empty()))))
             .and_then(|source| self.object(source))
             .map(|object| crate::snapshot::ObjectSnapshot::from_object(object, self));
         let event_provenance = self
@@ -5494,12 +5553,12 @@ impl GameState {
 
     /// Returns true if the given player has the city's blessing designation.
     pub fn has_citys_blessing(&self, player: PlayerId) -> bool {
-        self.citys_blessing.contains(&player)
+        self.auxiliary_tracking.citys_blessing.contains(&player)
     }
 
     /// Permanently grant a player the city's blessing designation.
     pub fn grant_citys_blessing(&mut self, player: PlayerId) -> bool {
-        let granted = self.citys_blessing.insert(player);
+        let granted = self.auxiliary_tracking_mut().citys_blessing.insert(player);
         if granted {
             self.mark_continuous_state_dirty();
         }
@@ -5508,12 +5567,12 @@ impl GameState {
 
     /// Returns true if the given player has an enduring story (Storied).
     pub fn has_enduring_story(&self, player: PlayerId) -> bool {
-        self.enduring_story.contains(&player)
+        self.auxiliary_tracking.enduring_story.contains(&player)
     }
 
     /// Permanently grant a player an enduring story.
     pub fn grant_enduring_story(&mut self, player: PlayerId) -> bool {
-        let granted = self.enduring_story.insert(player);
+        let granted = self.auxiliary_tracking_mut().enduring_story.insert(player);
         if granted {
             self.mark_continuous_state_dirty();
         }
@@ -5570,6 +5629,60 @@ impl GameState {
         if !merged {
             *self.runtime_cache.deterministic_object_ids.borrow_mut() =
                 Some((self.object_membership_revision, Arc::new(ids.clone())));
+        }
+        ids
+    }
+
+    /// Shared by numeric validation and replacement discovery. Without
+    /// effects, merged objects, or face-down / pending-draw information,
+    /// inertness depends only on the object. Recheck just the journal delta.
+    pub(crate) fn non_inert_object_ids(&self, effects: &[ContinuousEffect]) -> Arc<Vec<ObjectId>> {
+        let relevant = |id| self.object(id).is_some_and(|object|
+            !crate::continuous::is_inert_hidden_card(self, object, effects));
+        let full = || self.object_ids_in_deterministic_order().into_iter()
+            .filter(|&id| relevant(id)).collect::<Vec<_>>();
+        // Reuse the effect-free membership index for effects that
+        // provably miss every potentially inert card. A new target or
+        // zone change is checked against this exact object map each time.
+        if !effects.is_empty() {
+            if effects.iter().all(|effect| crate::continuous::excludes_inert_zones(effect, &self.objects)) {
+                let ids = self.non_inert_object_ids(&[]);
+                #[cfg(feature = "paranoid-invariants")]
+                assert_eq!(ids.as_slice(), full(), "effects reached an omitted layer source");
+                return ids;
+            }
+            return Arc::new(full());
+        }
+        if !self.effect_free_gate_open()
+            || self.conspiracy.is_some() || !self.runtime_cache.library_top_announcements.is_empty()
+        {
+            return Arc::new(full());
+        }
+
+        let cursor = self.changes.cursor();
+        let previous = self.source_indexes().borrow().layer_sources.clone();
+        let ids = if let Some((before, mut ids)) = previous
+            && let Some(mut changed) = self.changes.since(&before)
+        {
+            changed.sort_unstable();
+            changed.dedup();
+            for id in changed {
+                match (ids.binary_search(&id), relevant(id)) {
+                    (Ok(index), false) => { Arc::make_mut(&mut ids).remove(index); }
+                    (Err(index), true) => Arc::make_mut(&mut ids).insert(index, id),
+                    _ => {}
+                }
+            }
+            ids
+        } else {
+            Arc::new(full())
+        };
+        #[cfg(feature = "paranoid-invariants")]
+        assert_eq!(ids.as_slice(), full(), "stale layer source membership");
+        if self.source_indexes().borrow().layer_sources.as_ref()
+            .is_none_or(|(at, _)| *at != cursor)
+        {
+            self.source_indexes().borrow_mut().layer_sources = Some((cursor, ids.clone()));
         }
         ids
     }

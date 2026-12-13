@@ -69,7 +69,7 @@ impl GameState {
             public_openings: BTreeMap::new(),
         };
         let mut schedule = self
-            .runtime_cache
+            .runtime_cache.replay_inputs()
             .verified_hidden_library_epochs
             .borrow_mut();
         if let Some(existing) = schedule.get(&random_count_before) {
@@ -96,7 +96,7 @@ impl GameState {
         player: PlayerId,
         commitment: &str,
     ) -> Option<(String, u16)> {
-        self.runtime_cache
+        self.runtime_cache.replay.get()?
             .verified_hidden_library_epochs
             .borrow()
             .iter()
@@ -129,7 +129,7 @@ impl GameState {
             );
         }
         let mut schedule = self
-            .runtime_cache
+            .runtime_cache.replay_inputs()
             .verified_hidden_library_epochs
             .borrow_mut();
         let epoch = schedule
@@ -188,7 +188,7 @@ impl GameState {
         }
         let key = (info.owner, commitment.to_string());
         let mut openings = self
-            .runtime_cache
+            .runtime_cache.replay_inputs()
             .verified_hidden_replay_openings
             .borrow_mut();
         if let Some(existing) = openings.get(&key) {
@@ -243,7 +243,7 @@ impl GameState {
             .public_commitment
             .as_deref()
             .unwrap_or(&info.commitment);
-        self.runtime_cache
+        self.runtime_cache.replay.get()?
             .verified_hidden_replay_openings
             .borrow()
             .get(&(info.owner, commitment.to_string()))
@@ -267,7 +267,7 @@ impl GameState {
             self.set_hidden_card_info(id, info);
         } else {
             *self
-                .runtime_cache
+                .runtime_cache.replay_inputs()
                 .verified_hidden_library_epoch_error
                 .borrow_mut() =
                 Some("verified replay opening conflicts with the current card identity".into());
@@ -277,7 +277,7 @@ impl GameState {
     /// Protocol adapters must reject the action if a verified shuffle could
     /// not be applied. An invalid epoch never falls back to a local shuffle.
     pub fn verified_hidden_library_epoch_error(&self) -> Option<String> {
-        self.runtime_cache
+        self.runtime_cache.replay.get()?
             .verified_hidden_library_epoch_error
             .borrow()
             .clone()
@@ -290,8 +290,10 @@ impl GameState {
         player: PlayerId,
         random_count_before: u64,
     ) -> bool {
-        let epoch = self
-            .runtime_cache
+        let Some(inputs) = self.runtime_cache.replay.get() else {
+            return false;
+        };
+        let epoch = inputs
             .verified_hidden_library_epochs
             .borrow()
             .get(&random_count_before)
@@ -302,7 +304,7 @@ impl GameState {
         let result = self.install_verified_hidden_library_epoch(player, &epoch);
         if let Err(error) = result {
             *self
-                .runtime_cache
+                .runtime_cache.replay_inputs()
                 .verified_hidden_library_epoch_error
                 .borrow_mut() = Some(error);
         }

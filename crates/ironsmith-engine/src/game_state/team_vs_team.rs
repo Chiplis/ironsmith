@@ -82,12 +82,12 @@ impl GameState {
         self.teams = Some(TeamState {
             teams: teams.clone(),
         });
-        self.team_vs_team = Some(TeamVsTeamState {
+        self.team_vs_team = Some(Box::new(TeamVsTeamState {
             teams,
             seats,
             starting_team,
             starting_player,
-        });
+        }));
         self.turn_store.turn_order = turn_order;
         self.turn.active_player = starting_player;
         self.turn.priority_player = Some(starting_player);
@@ -116,7 +116,7 @@ impl GameState {
     }
 
     pub fn team_vs_team(&self) -> Option<&TeamVsTeamState> {
-        self.team_vs_team.as_ref()
+        self.team_vs_team.as_deref()
     }
 
     /// CR 104.2c winners when exactly one configured team still has a player

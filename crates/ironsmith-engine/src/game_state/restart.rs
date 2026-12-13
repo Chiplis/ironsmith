@@ -223,26 +223,7 @@ impl GameState {
             .runtime_cache
             .irreversible_random_count
             .set(self.runtime_cache.irreversible_random_count.get());
-        *restarted.runtime_cache.forced_coin_flips.borrow_mut() =
-            self.runtime_cache.forced_coin_flips.borrow().clone();
-        *restarted.runtime_cache.forced_die_rolls.borrow_mut() =
-            self.runtime_cache.forced_die_rolls.borrow().clone();
-        *restarted.runtime_cache.transcript_random_seeds.borrow_mut() =
-            self.runtime_cache.transcript_random_seeds.borrow().clone();
-        *restarted
-            .runtime_cache
-            .transcript_library_shuffle_orders
-            .borrow_mut() = self
-            .runtime_cache
-            .transcript_library_shuffle_orders
-            .borrow()
-            .clone();
-        *restarted.runtime_cache.verified_hidden_library_epochs.borrow_mut() =
-            self.runtime_cache.verified_hidden_library_epochs.borrow().clone();
-        *restarted.runtime_cache.verified_hidden_library_epoch_error.borrow_mut() =
-            self.runtime_cache.verified_hidden_library_epoch_error.borrow().clone();
-        *restarted.runtime_cache.verified_hidden_replay_openings.borrow_mut() =
-            self.runtime_cache.verified_hidden_replay_openings.borrow().clone();
+        restarted.runtime_cache.replay = self.runtime_cache.replay.clone();
         *restarted.runtime_cache.hidden_info_audit_log.borrow_mut() =
             self.runtime_cache.hidden_info_audit_log.borrow().clone();
 

@@ -118,11 +118,11 @@ impl GameState {
             }
         }
         let free_for_all_range = ranges.first().copied();
-        self.range_of_influence = Some(LimitedRangeOfInfluenceState {
+        self.range_of_influence = Some(Box::new(LimitedRangeOfInfluenceState {
             ranges: seats.iter().copied().zip(ranges.iter().copied()).collect(),
             seats: seats.clone(),
             turn_snapshot: HashMap::new(),
-        });
+        }));
         self.refresh_range_of_influence_snapshot();
         if let Some(state) = self.free_for_all.as_mut() {
             state.seats = seats;
@@ -212,7 +212,7 @@ impl GameState {
     }
 
     pub fn limited_range_of_influence(&self) -> Option<&LimitedRangeOfInfluenceState> {
-        self.range_of_influence.as_ref()
+        self.range_of_influence.as_deref()
     }
 
     /// Freeze the live circular adjacency graph for the turn that is beginning.
@@ -446,7 +446,7 @@ impl GameState {
             || (snapshot.card_types.contains(&crate::types::CardType::Battle)
                 && self
                     .battle_protector(snapshot.object_id)
-                    .or_else(|| self.departed_battle_protectors.get(&snapshot.object_id).copied())
+                    .or_else(|| self.auxiliary_tracking.departed_battle_protectors.get(&snapshot.object_id).copied())
                     .is_some_and(|protector| self.player_is_within_range(observer, protector)))
     }
 

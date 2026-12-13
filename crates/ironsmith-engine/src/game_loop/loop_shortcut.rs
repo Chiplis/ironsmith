@@ -971,13 +971,15 @@ pub(crate) struct LoopShortcutTracker {
     /// Bumped on every committed step; detects a restore during a call.
     serial: u64,
     epoch: Option<(u32, (crate::game_state::Phase, Option<crate::game_state::Step>), PlayerId)>,
-    steps: Vec<Step>,
+    // Checkpoints read the lap but only committed calls extend it.
+    // Keep recorded answers shared until an actual branch appends.
+    steps: crate::cow::CowArc<Vec<Step>>,
     offer: Option<LoopShortcutOffer>,
     /// The serial at which detection last ran, so a driver that advances
     /// repeatedly at one prompt does not repeat a failed proof.
     checked_serial: Option<u64>,
     /// Why the last detection attempt made no offer.
-    note: Option<String>,
+    note: Option<Arc<str>>,
     report: Option<LoopShortcutReport>,
     /// Set once a library is hidden from the engine itself (a Verified
     /// match). A draw loop is proved by drawing on a copy of the game, which
@@ -992,7 +994,7 @@ impl Default for LoopShortcutTracker {
             as_action: false,
             serial: 0,
             epoch: None,
-            steps: Vec::new(),
+            steps: Default::default(),
             offer: None,
             checked_serial: None,
             note: None,
@@ -1009,7 +1011,9 @@ impl LoopShortcutTracker {
     }
 
     fn forget(&mut self) {
-        self.steps.clear();
+        if !self.steps.is_empty() {
+            self.steps = Default::default();
+        }
         self.offer = None;
     }
 }
@@ -2000,7 +2004,7 @@ fn detect(
             game.loop_shortcut.note = None;
             game.loop_shortcut.offer = Some(offer);
         }
-        Err(reason) => game.loop_shortcut.note = Some(reason),
+        Err(reason) => game.loop_shortcut.note = Some(reason.into()),
     }
 }
 
@@ -2333,7 +2337,7 @@ pub(super) fn execute(
     }
     drop(_nested);
 
-    game.loop_shortcut.steps.clear();
+    game.loop_shortcut.steps = Default::default();
     game.loop_shortcut.serial += 1;
     game.loop_shortcut.epoch = Some(epoch_of(game));
     game.loop_shortcut.report = Some(LoopShortcutReport {

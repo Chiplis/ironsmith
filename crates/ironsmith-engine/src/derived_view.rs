@@ -98,14 +98,64 @@ struct SpellTargetLegalityKey {
     as_spell_cast: bool,
 }
 
+/// Most sources have zero or one ability of each kind. Keep the
+/// single index inline, preserving slot order for multi-ability cards.
+#[derive(Debug, Clone, Default, PartialEq)]
+enum AbilityIndices {
+    #[default]
+    Empty,
+    One(usize),
+    Many(Vec<usize>),
+}
+
+impl AbilityIndices {
+    fn push(&mut self, index: usize) {
+        match self {
+            Self::Empty => *self = Self::One(index),
+            Self::One(first) => *self = Self::Many(vec![*first, index]),
+            Self::Many(indices) => indices.push(index),
+        }
+    }
+
+    fn as_slice(&self) -> &[usize] {
+        match self {
+            Self::Empty => &[],
+            Self::One(index) => std::slice::from_ref(index),
+            Self::Many(indices) => indices,
+        }
+    }
+
+    fn is_empty(&self) -> bool {
+        matches!(self, Self::Empty)
+    }
+}
+
+impl FromIterator<usize> for AbilityIndices {
+    fn from_iter<I: IntoIterator<Item = usize>>(iter: I) -> Self {
+        let mut indices = Self::Empty;
+        for index in iter {
+            indices.push(index);
+        }
+        indices
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq)]
 pub(crate) struct SimpleBattlefieldManaAnalysis {
     relevant_source_ids: Vec<ObjectId>,
     mana_source_ids: Vec<ObjectId>,
-    activatable_indices: FxMap<ObjectId, Vec<usize>>,
-    mana_ability_indices: FxMap<ObjectId, Vec<usize>>,
-    activated_ability_indices: FxMap<ObjectId, Vec<usize>>,
-    first_output_by_permanent: FxMap<ObjectId, Vec<ManaSymbol>>,
+    by_source: FxMap<ObjectId, SourceAbilities>,
+}
+
+// An ability can be legal for a player, yet require a full payment check.
+// Keep those indices separate from the projected activations. The ordered
+// source lists above still determine which actions are offered first.
+#[derive(Debug, Clone, Default, PartialEq)]
+struct SourceAbilities {
+    activatable: AbilityIndices,
+    mana: AbilityIndices,
+    activated: AbilityIndices,
+    first_output: Option<Vec<ManaSymbol>>,
 }
 
 impl SimpleBattlefieldManaAnalysis {
@@ -118,46 +168,44 @@ impl SimpleBattlefieldManaAnalysis {
     }
 
     pub(crate) fn activatable_indices_for(&self, object_id: ObjectId) -> &[usize] {
-        self.activatable_indices
+        self.by_source
             .get(&object_id)
-            .map(Vec::as_slice)
+            .map(|source| source.activatable.as_slice())
             .unwrap_or(&[])
     }
 
     pub(crate) fn mana_ability_indices_for(&self, object_id: ObjectId) -> &[usize] {
-        self.mana_ability_indices
+        self.by_source
             .get(&object_id)
-            .map(Vec::as_slice)
+            .map(|source| source.mana.as_slice())
             .unwrap_or(&[])
     }
 
     pub(crate) fn activated_ability_indices_for(&self, object_id: ObjectId) -> &[usize] {
-        self.activated_ability_indices
+        self.by_source
             .get(&object_id)
-            .map(Vec::as_slice)
+            .map(|source| source.activated.as_slice())
             .unwrap_or(&[])
     }
 
     pub(crate) fn first_output_for(&self, object_id: ObjectId) -> Option<&[ManaSymbol]> {
-        self.first_output_by_permanent
-            .get(&object_id)
-            .map(Vec::as_slice)
+        self.by_source.get(&object_id)?.first_output.as_deref()
     }
 }
 
 #[derive(Debug, Clone, Default)]
 pub(crate) struct AbilityIndexSummary {
-    mana_ability_indices: Vec<usize>,
-    activated_ability_indices: Vec<usize>,
+    mana_ability_indices: AbilityIndices,
+    activated_ability_indices: AbilityIndices,
 }
 
 impl AbilityIndexSummary {
     pub(crate) fn mana_ability_indices(&self) -> &[usize] {
-        &self.mana_ability_indices
+        self.mana_ability_indices.as_slice()
     }
 
     pub(crate) fn activated_ability_indices(&self) -> &[usize] {
-        &self.activated_ability_indices
+        self.activated_ability_indices.as_slice()
     }
 
     pub(crate) fn has_any_relevant_abilities(&self) -> bool {
@@ -721,12 +769,14 @@ impl<'a> DerivedGameView<'a> {
 
     pub(crate) fn prewarm_characteristics(&self, ids: &[ObjectId]) {
         self.ensure_memo_context();
-        let required: Vec<_> = ids
-            .iter()
-            .copied()
-            .filter(|id| self.requires_battlefield_characteristic_calculation(*id))
-            .collect();
-        self.prewarm_characteristics_forced(&required);
+        let missing: Vec<_> = {
+            let cache = self.characteristics.borrow();
+            ids.iter().copied()
+                .filter(|id| !cache.contains_key(id)
+                    && self.requires_battlefield_characteristic_calculation(*id))
+                .collect()
+        };
+        self.prewarm_missing(missing);
     }
 
     /// Batch explicitly requested objects even when their printed
@@ -743,6 +793,10 @@ impl<'a> DerivedGameView<'a> {
                 .filter(|id| !cache.contains_key(id))
                 .collect()
         };
+        self.prewarm_missing(missing);
+    }
+
+    fn prewarm_missing(&self, missing: Vec<ObjectId>) {
         if missing.is_empty() {
             return;
         }
@@ -750,8 +804,21 @@ impl<'a> DerivedGameView<'a> {
         if self.use_game_characteristics_cache {
             self.game.prewarm_calculated_characteristics(&missing);
             let mut cache = self.characteristics.borrow_mut();
+            cache.reserve(missing.len());
+            // The prewarmed values share a single observed state until a
+            // fallback calculation. A nested view must see in-progress layers.
+            let revision = self.game.effect_store.continuous_effects.revision();
+            let mut direct = crate::continuous::characteristic_memo_context(self.game).is_none()
+                && self.game.continuous_state_is_clean();
             for id in missing {
-                cache.insert(id, self.game.calculated_characteristics_arc(id));
+                if direct && !self.game.is_phased_out(id)
+                    && let Some(value) = self.game.clean_characteristics_hit(id, revision)
+                {
+                    cache.insert(id, value);
+                } else {
+                    direct = false;
+                    cache.insert(id, self.game.calculated_characteristics_arc(id));
+                }
             }
             return;
         }
@@ -776,23 +843,23 @@ impl<'a> DerivedGameView<'a> {
             if elsewhere.is_empty() {
                 return;
             }
-            let calculated = self.game.calculated_characteristics_batch_with_effects(
+            let mut calculated = self.game.calculated_characteristics_batch_with_effects(
                 &elsewhere,
                 self.all_effects.as_slice(),
             );
             let mut cache = self.characteristics.borrow_mut();
             for id in elsewhere {
-                cache.insert(id, calculated.get(&id).cloned().map(Arc::new));
+                cache.entry(id).or_insert_with(|| calculated.remove(&id).map(Arc::new));
             }
             return;
         }
 
-        let calculated = self
+        let mut calculated = self
             .game
             .calculated_characteristics_batch_with_effects(&missing, self.all_effects.as_slice());
         let mut cache = self.characteristics.borrow_mut();
         for id in missing {
-            cache.insert(id, calculated.get(&id).cloned().map(Arc::new));
+            cache.entry(id).or_insert_with(|| calculated.remove(&id).map(Arc::new));
         }
     }
 
@@ -912,21 +979,20 @@ impl<'a> DerivedGameView<'a> {
         let cached_abilities = self.abilities_rc(object_id);
         let abilities = cached_abilities.as_deref().unwrap_or(&object.abilities);
         let mut summary = AbilityIndexSummary::default();
-        let controller = self
-            .current_controller(object_id)
-            .unwrap_or_else(|| self.game.controller_of(object));
+        let controller = std::cell::OnceCell::new();
         for (ability_index, ability) in abilities.iter().enumerate() {
+            let AbilityKind::Activated(activated) = &ability.kind else { continue };
             if !ability.functions_in(&object.zone)
                 && (!self.may_have_zone_activation_permissions()
                     || crate::activation_zone_permissions::permission(self.game, object_id, ability_index).is_none()) {
                 continue;
             }
-            if let AbilityKind::Activated(activated) = &ability.kind {
-                if activated.is_runtime_mana_ability(self.game, object_id, controller) {
-                    summary.mana_ability_indices.push(ability_index);
-                } else {
-                    summary.activated_ability_indices.push(ability_index);
-                }
+            let controller = *controller.get_or_init(|| self.current_controller(object_id)
+                .unwrap_or_else(|| self.game.controller_of(object)));
+            if activated.is_runtime_mana_ability(self.game, object_id, controller) {
+                summary.mana_ability_indices.push(ability_index);
+            } else {
+                summary.activated_ability_indices.push(ability_index);
             }
         }
 
@@ -1271,6 +1337,21 @@ impl<'a> DerivedGameView<'a> {
                     && crate::continuous::characteristic_memo_context(self.game).is_none()))
     }
 
+    /// Without a layer, a merge or a nested calculation that can supply
+    /// other text, the object summary can prove an ability scan empty.
+    pub(crate) fn unmodified_ability_summary(&self) -> Option<crate::game_state::ObjectStaticSummary> {
+        (self.effects().is_empty()
+            && !self.game.has_merged_permanents()
+            && self.answers_as_the_game_alone()
+            && crate::continuous::characteristic_memo_context(self.game).is_none())
+            .then(|| self.game.board_static_summary())
+    }
+
+    pub(crate) fn may_activate_off_battlefield(&self) -> bool {
+        !self.game.effect_free_gate_open()
+            || self.unmodified_ability_summary().is_none_or(|s| s.off_board_activation)
+    }
+
     fn build_simple_battlefield_mana_analysis(
         &self,
         player: PlayerId,
@@ -1283,6 +1364,7 @@ impl<'a> DerivedGameView<'a> {
         // `abilities_rc` lookups would each run the full layer system.  Batch the
         // shared battlefield calculation once before classifying mana sources.
         self.prewarm_characteristics(&self.game.battlefield);
+        let can_use_other_lands = self.game.has_uncontrolled_land_mana_permission(player);
 
         for &perm_id in &self.game.battlefield {
             let Some(perm) = self.game.object(perm_id) else {
@@ -1294,7 +1376,16 @@ impl<'a> DerivedGameView<'a> {
 
             let abilities = self
                 .abilities_rc(perm_id)
-                .unwrap_or_else(|| std::sync::Arc::new(perm.abilities_vec()));
+                .unwrap_or_else(|| perm.abilities.clone());
+            // Classification cannot yield an allowed index for another
+            // player's permanent without an exception to control.
+            let player_controls_source = self.current_controller(perm_id) == Some(player);
+            if !player_controls_source && !can_use_other_lands
+                && !abilities.iter().any(|ability| matches!(&ability.kind,
+                    AbilityKind::Activated(active) if active.allows_any_player_to_activate()))
+            {
+                continue;
+            }
             let Some(ability_summary) = self.ability_index_summary(perm_id) else {
                 continue;
             };
@@ -1302,7 +1393,6 @@ impl<'a> DerivedGameView<'a> {
                 continue;
             }
 
-            let player_controls_source = self.current_controller(perm_id) == Some(player);
             let player_may_activate = |ability_index: &usize| {
                 player_controls_source
                     || abilities.get(*ability_index).is_some_and(|ability| {
@@ -1329,34 +1419,27 @@ impl<'a> DerivedGameView<'a> {
                 .iter()
                 .copied()
                 .filter(|index| player_may_activate(index) || via_uncontrolled_land_permission(index))
-                .collect::<Vec<_>>();
+                .collect::<AbilityIndices>();
             let activated_ability_indices = ability_summary
                 .activated_ability_indices()
                 .iter()
                 .copied()
                 .filter(player_may_activate)
-                .collect::<Vec<_>>();
+                .collect::<AbilityIndices>();
             if mana_ability_indices.is_empty() && activated_ability_indices.is_empty() {
                 continue;
             }
 
             analysis.relevant_source_ids.push(perm_id);
-            if !mana_ability_indices.is_empty() {
-                analysis.mana_source_ids.push(perm_id);
-                analysis
-                    .mana_ability_indices
-                    .insert(perm_id, mana_ability_indices.clone());
-            }
+            let source = analysis.by_source.entry(perm_id).or_default();
             if !activated_ability_indices.is_empty() {
-                analysis
-                    .activated_ability_indices
-                    .insert(perm_id, activated_ability_indices);
+                source.activated = activated_ability_indices;
             }
 
-            let mut activatable_indices = Vec::new();
+            let mut activatable_indices = AbilityIndices::default();
             let mut first_output = None;
 
-            for &ability_index in &mana_ability_indices {
+            for &ability_index in mana_ability_indices.as_slice() {
                 let Some(ability) = abilities.get(ability_index) else {
                     continue;
                 };
@@ -1381,20 +1464,24 @@ impl<'a> DerivedGameView<'a> {
                 }
             }
 
+            if !mana_ability_indices.is_empty() {
+                analysis.mana_source_ids.push(perm_id);
+                source.mana = mana_ability_indices;
+            }
             if !activatable_indices.is_empty() {
-                analysis
-                    .activatable_indices
-                    .insert(perm_id, activatable_indices);
+                source.activatable = activatable_indices;
             }
             if let Some(output) = first_output {
-                analysis.first_output_by_permanent.insert(perm_id, output);
+                source.first_output = Some(output);
             }
         }
 
         // CR 605.3a includes mana abilities that function in other zones.
         // Use the same source list, ownership and functional-zone checks as
         // priority activation. The planner still pays each activation cost.
-        if let Some(payer) = self.game.player(player) {
+        if self.may_activate_off_battlefield()
+            && let Some(payer) = self.game.player(player)
+        {
             for id in crate::decision::collect_non_battlefield_source_ids(
                 self.game, player, &payer.hand, &payer.graveyard,
             ) {
@@ -1410,10 +1497,10 @@ impl<'a> DerivedGameView<'a> {
                     controlled || self.abilities_rc(id).and_then(|abilities| abilities.get(*index).cloned())
                         .is_some_and(|ability| matches!(ability.kind, AbilityKind::Activated(activated)
                             if activated.allows_any_player_to_activate()))
-                }).collect::<Vec<_>>();
+                }).collect::<AbilityIndices>();
                 if !indices.is_empty() {
                     analysis.mana_source_ids.push(id);
-                    analysis.mana_ability_indices.insert(id, indices);
+                    analysis.by_source.entry(id).or_default().mana = indices;
                 }
             }
         }
@@ -2512,6 +2599,20 @@ mod tests {
     use crate::zone::Zone;
 
     #[test]
+    fn mana_indices_keep_slot_order_when_another_ability_is_added() {
+        let mut slots = AbilityIndices::default();
+        assert!(slots.as_slice().is_empty());
+        slots.push(2);
+        let first = slots.clone();
+        slots.push(4);
+        slots.push(7);
+        assert_eq!(first.as_slice(), &[2]);
+        assert_eq!(slots.as_slice(), &[2, 4, 7]);
+        let filtered: AbilityIndices = slots.as_slice().iter().copied().filter(|&i| i != 4).collect();
+        assert_eq!(filtered.as_slice(), &[2, 7]);
+    }
+
+    #[test]
     fn inactive_static_rules_preserve_action_ability_indexes() {
         let mut game = crate::tests::test_helpers::setup_two_player_game();
         let player = PlayerId::from_index(0);
@@ -3002,6 +3103,30 @@ mod tests {
             potential.red, 1,
             "stolen untapped Mountains should contribute to potential mana"
         );
+    }
+
+    #[test]
+    fn mana_source_filter_preserves_permission_to_tap_opposing_lands() {
+        let mut game = crate::tests::test_helpers::setup_two_player_game();
+        let alice = PlayerId::from_index(0);
+        let bob = PlayerId::from_index(1);
+        let land = CardBuilder::new(CardId::new(), "Their Mountain")
+            .card_types(vec![CardType::Land])
+            .subtypes(vec![Subtype::Mountain])
+            .build();
+        let id = game.create_object_from_card(&land, bob, Zone::Battlefield);
+        game.refresh_continuous_state().unwrap();
+        let offered = |game: &GameState| {
+            DerivedGameView::new(game).simple_battlefield_mana_analysis(alice)
+                .mana_ability_indices_for(id).to_vec()
+        };
+        assert!(offered(&game).is_empty());
+        let mut fork = game.clone();
+        fork.grant_tap_uncontrolled_lands_for_mana_this_turn(alice, Vec::new());
+        assert_eq!(offered(&fork), vec![0]);
+        assert!(offered(&game).is_empty());
+        fork.turn.turn_number += 1;
+        assert!(offered(&fork).is_empty());
     }
 
     #[test]

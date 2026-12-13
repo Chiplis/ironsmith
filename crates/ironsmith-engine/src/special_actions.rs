@@ -6,6 +6,7 @@
 mod payment;
 pub mod private_cost_admission;
 mod intrinsic_action;
+pub(crate) use intrinsic_action::is_intrinsic_action;
 pub use intrinsic_action::{intrinsic_action_cost_display, intrinsic_action_label};
 mod face_down_cast;
 pub(crate) use face_down_cast::register_face_down_exile_cast_action;
@@ -169,8 +170,8 @@ pub fn turn_face_up_cost_display(
     permanent_id: ObjectId,
     method: TurnFaceUpMethod,
 ) -> Result<Option<String>, crate::static_ability_processor::StaticEffectDiscoveryError> {
-    let checked = game.continuous_query_snapshot()?;
-    let game = &checked;
+    let checked = game.continuous_query_view()?;
+    let game: &GameState = &checked;
     let Some(object) = game.object(permanent_id) else {
         return Ok(None);
     };
@@ -595,7 +596,7 @@ fn plot_special_action_cost(
         return Ok(cost);
     }
     let checked =
-        game.continuous_query_snapshot()
+        game.continuous_query_view()
             .map_err(|error| ActionError::ExecutionFailure {
                 source: card_id,
                 error: crate::effects::ExecutionError::ContinuousDiscovery(error),
@@ -1428,8 +1429,8 @@ fn ignore_source_effect_mana_cost(
     }
     // CR 116.2d: read the source's current abilities (grants and losses).
     let abilities = game
-        .current_abilities(source_id)
-        .unwrap_or_else(|| source.abilities_vec());
+        .current_abilities_shared(source_id)
+        .unwrap_or_else(|| source.abilities.clone());
     let ability = abilities
         .get(ability_index)
         .ok_or(ActionError::NoSuchAbility)?;
@@ -1475,8 +1476,8 @@ fn sacrifice_to_ignore_source_effect_player(
     }
     // CR 116.2d: read the source's current abilities (grants and losses).
     let abilities = game
-        .current_abilities(source_id)
-        .unwrap_or_else(|| source.abilities_vec());
+        .current_abilities_shared(source_id)
+        .unwrap_or_else(|| source.abilities.clone());
     let ability = abilities
         .get(ability_index)
         .ok_or(ActionError::NoSuchAbility)?;
@@ -1682,7 +1683,7 @@ fn perform_ignore_attached_restriction(
 /// Whether this card's own text lets its owner discard it as a special action.
 pub(crate) fn has_discard_from_hand_special_action(game: &GameState, card_id: ObjectId) -> bool {
     game.object(card_id).is_some_and(|object| {
-        object.abilities_vec().iter().any(|ability| {
+        object.abilities_slice().iter().any(|ability| {
             matches!(
                 &ability.kind,
                 crate::ability::AbilityKind::Static(static_ability)
@@ -1875,19 +1876,19 @@ fn perform_roll_planar_die(game: &mut GameState, player: PlayerId, decision_make
 /// Land permission filters inspect the face being played. A card the player
 /// may inspect in exile is still physically face down until the actual play;
 /// expose its characteristics only in this isolated legality query.
-pub(crate) fn land_play_query_snapshot(
+pub(crate) fn land_play_query_view(
     game: &GameState,
     player: PlayerId,
     card: ObjectId,
-) -> Result<GameState, crate::static_ability_processor::StaticEffectDiscoveryError> {
+) -> Result<std::borrow::Cow<'_, GameState>, crate::static_ability_processor::StaticEffectDiscoveryError> {
     if game.object(card).is_some_and(|object| object.zone == Zone::Exile)
         && game.is_face_down(card)
         && game.can_player_look_at_face_down_exiled_card(card, player)
         && let Some(query) = game.hypothetical_face_up(card)?
     {
-        return Ok(query);
+        return Ok(std::borrow::Cow::Owned(query));
     }
-    game.continuous_query_snapshot()
+    game.continuous_query_view()
 }
 
 fn can_play_land(
@@ -1899,12 +1900,12 @@ fn can_play_land(
     // Direct special-action validation must preserve failed discovery, just as
     // the checked legal-action enumerator does; unknown is not "prohibited".
     let checked =
-        land_play_query_snapshot(game, player, card_id)
+        land_play_query_view(game, player, card_id)
             .map_err(|error| ActionError::ExecutionFailure {
                 source: card_id,
                 error: crate::effects::ExecutionError::ContinuousDiscovery(error),
             })?;
-    let game = &checked;
+    let game: &GameState = &checked;
     if crate::alternative_cast::blind_play::requires_opening(game, card_id, player) {
         return Err(ActionError::ExecutionFailure {
             source: card_id,
@@ -2087,7 +2088,7 @@ pub(crate) fn choose_land_play_permission(
     card: ObjectId,
     decision_maker: &mut impl DecisionMaker,
 ) -> Result<LandPlayPermissionReceipt, crate::effects::ExecutionError> {
-    let checked = land_play_query_snapshot(game, player, card)
+    let checked = land_play_query_view(game, player, card)
         .map_err(crate::effects::ExecutionError::ContinuousDiscovery)?;
     let object = checked
         .object(card)
@@ -2357,12 +2358,12 @@ fn validate_turn_face_up_with_method(
     method: TurnFaceUpMethod,
 ) -> Result<(), ActionError> {
     let checked =
-        game.continuous_query_snapshot()
+        game.continuous_query_view()
             .map_err(|error| ActionError::ExecutionFailure {
                 source: permanent_id,
                 error: crate::effects::ExecutionError::ContinuousDiscovery(error),
             })?;
-    let game = &checked;
+    let game: &GameState = &checked;
     let object = validate_turn_face_up_common(game, player, permanent_id)?;
     if !game.can_turn_face_up_permanent(permanent_id) {
         return Err(ActionError::NoSuchAbility);
@@ -2939,7 +2940,7 @@ fn foretell_special_action_quote(
     card_id: ObjectId,
 ) -> Result<(crate::mana::ManaCost, bool), ActionError> {
     let checked =
-        game.continuous_query_snapshot()
+        game.continuous_query_view()
             .map_err(|error| ActionError::ExecutionFailure {
                 source: card_id,
                 error: crate::effects::ExecutionError::ContinuousDiscovery(error),
@@ -3284,8 +3285,9 @@ fn can_activate_mana_ability_with_cost_checks(
         return Err(ActionError::CantPayCost);
     }
     if mana_ability.has_tap_cost() && !game.can_activate_tap_abilities_of(permanent_id)
-        && !crate::decision::ActivationCostAbility::at(game, player, permanent_id, ability_index)
-            .is_some_and(|facts| crate::activation_cost_alternatives::has_available_alternative(game, permanent_id, &facts, &mana_ability.mana_cost)) {
+        && !crate::activation_cost_alternatives::has_alternative_at(
+            game, player, permanent_id, ability_index, &mana_ability.mana_cost,
+        ) {
         return Err(ActionError::CantPayCost);
     }
     check_costs(mana_ability)?;
@@ -3500,8 +3502,9 @@ pub(crate) fn can_activate_mana_ability_check_for_payment_with_view(
     }
 
     if mana_ability.has_tap_cost() && !game.can_activate_tap_abilities_of(permanent_id)
-        && !crate::decision::ActivationCostAbility::at(game, player, permanent_id, ability_index)
-            .is_some_and(|facts| crate::activation_cost_alternatives::has_available_alternative(game, permanent_id, &facts, &mana_ability.mana_cost)) {
+        && !crate::activation_cost_alternatives::has_alternative_at(
+            game, player, permanent_id, ability_index, &mana_ability.mana_cost,
+        ) {
         if let Some(perf_ctx) = perf_ctx {
             perf_ctx.add_precheck_ms(precheck_started_at.elapsed_ms());
         }
@@ -3539,15 +3542,12 @@ pub(crate) fn can_activate_mana_ability_check_for_payment_with_view(
         perf_ctx.add_cost_build_ms(cost_started_at.elapsed_ms());
     }
     let affordability_started_at = crate::perf::PerfTimer::start();
-    let mut decision_maker = crate::decision::SelectFirstDecisionMaker;
-    let mut execution = ExecutionContext::new(permanent_id, player, &mut decision_maker);
-    can_pay_total_cost_in_context_with_funding(
+    can_pay_cost_in_fresh_context(
         game,
         player,
         permanent_id,
         &total_cost,
         mana_ability.payment_reason(game, permanent_id, player),
-        &mut execution,
         CostQueryFunding::PotentialMana(view, payment),
     )
     .map_err(|error| cost_error_to_action_error(error, permanent_id))?;
@@ -3889,9 +3889,11 @@ fn perform_mana_ability_with_cost_policy(
                     object, game,
                 )
             };
-            let ability = game
-                .current_ability(permanent_id, ability_index)
+            // Hold the exact pre-payment definitions across cost execution.
+            // The completed event is the only owner needing an ability copy.
+            let abilities = game.current_abilities_shared(permanent_id)
                 .ok_or(ActionError::NoSuchAbility)?;
+            let ability = abilities.get(ability_index).ok_or(ActionError::NoSuchAbility)?;
 
             if let crate::ability::AbilityKind::Activated(mana_ability) = &ability.kind
                 && mana_ability.is_runtime_mana_ability(game, permanent_id, player)
@@ -3918,7 +3920,7 @@ fn perform_mana_ability_with_cost_policy(
                 };
                 let mana_production_provenance =
                     mana_production_provenance_for_activation_cost(&total_cost);
-                let effects = mana_ability.effects.clone();
+                let effects = &mana_ability.effects;
                 let linked_exile_owner = crate::linked_exile::LinkedExileOwner::capture(
                     permanent_id,
                     effects.linked_exile_pair,
@@ -3990,8 +3992,8 @@ fn perform_mana_ability_with_cost_policy(
                     pay_total_cost_without_preflight_with_outputs(game, &total_cost, &mut cost_ctx)
                         .map_err(|error| cost_error_to_action_error(error, permanent_id))?;
                 let x_value_from_costs = paid_cost.summary.x_value;
-                let cost_effect_outcomes = cost_ctx.effect_outcomes.clone();
-                let cost_tags = cost_ctx.tagged_objects.clone();
+                let cost_effect_outcomes = std::mem::take(&mut cost_ctx.effect_outcomes);
+                let cost_tags = std::mem::take(&mut cost_ctx.tagged_objects);
                 drop(cost_ctx);
                 if decision_maker.awaiting_choice() {
                     return Ok(CompletedManaActivation::default());
@@ -4074,18 +4076,18 @@ fn perform_mana_ability_with_cost_policy(
                 if !effects.is_empty() {
                     let mut effect_ctx =
                         ExecutionContext::new(permanent_id, player, decision_maker)
-                            .with_activation_origin(activation_origin.clone())
+                            .with_activation_origin(activation_origin)
                             .with_activation_definition(effects.activation_definition)
                             .with_ability_index(ability_index)
-                            .with_linked_exile_owner(linked_exile_owner.clone())
-                            .with_source_number_owner(source_number_owner.clone())
-                            .with_mana_color_restriction(mana_color_restriction.clone())
+                            .with_linked_exile_owner(linked_exile_owner)
+                            .with_source_number_owner(source_number_owner)
+                            .with_mana_color_restriction(mana_color_restriction)
                             .with_mana_usage_restrictions(mana_usage_restrictions)
                             .with_mana_source_chosen_creature_type(source_chosen_creature_type)
                             .with_mana_production_provenance(mana_production_provenance)
                             .with_source_snapshot(source_snapshot.clone())
-                            .with_tagged_objects(cost_tags.clone())
-                            .with_effect_outcomes(cost_effect_outcomes.clone());
+                            .with_tagged_objects(cost_tags)
+                            .with_effect_outcomes(cost_effect_outcomes);
                     effect_ctx = effect_ctx.with_x(x_value_from_costs.unwrap_or(0));
                     let program_outputs =
                         crate::game_loop::execute_resolution_program_with_outputs_typed(
@@ -4093,7 +4095,7 @@ fn perform_mana_ability_with_cost_policy(
                             &mut effect_ctx,
                             player,
                             permanent_id,
-                            &effects,
+                            effects,
                             None,
                             &[],
                         )
@@ -4389,7 +4391,7 @@ pub(crate) fn can_pay_cost_before_mana_funding_in_context(
 /// Potential mana still validates every non-mana component and retains the
 /// same speculative choices, ordering and alternative branch isolation.
 #[derive(Clone, Copy)]
-enum CostQueryFunding<'view, 'game> {
+pub(crate) enum CostQueryFunding<'view, 'game> {
     Available,
     NonManaOnly,
     DeferredMana,
@@ -4397,6 +4399,21 @@ enum CostQueryFunding<'view, 'game> {
         &'view crate::derived_view::DerivedGameView<'game>,
         Option<&'view crate::mana_payment::ManaPaymentRequest>,
     ),
+}
+
+/// A fresh context has no caller state to restore. Alternative branches
+/// still checkpoint their common parent via the scoped query below.
+pub(crate) fn can_pay_cost_in_fresh_context(
+    game: &GameState,
+    payer: PlayerId,
+    source: ObjectId,
+    cost: &crate::cost::TotalCost,
+    reason: crate::costs::PaymentReason,
+    funding: CostQueryFunding<'_, '_>,
+) -> Result<(), CostPaymentError> {
+    let mut dm = crate::decision::SelectFirstDecisionMaker;
+    let mut execution = ExecutionContext::new(source, payer, &mut dm);
+    check_total_cost_in_query_scope(game, payer, source, cost, reason, &mut execution, funding)
 }
 
 fn can_pay_total_cost_in_context_with_funding(
@@ -4408,16 +4425,28 @@ fn can_pay_total_cost_in_context_with_funding(
     execution_ctx: &mut ExecutionContext<'_>,
     funding: CostQueryFunding<'_, '_>,
 ) -> Result<(), CostPaymentError> {
-    let result = execution_ctx.with_query_scope(|execution_ctx| {
+    execution_ctx.with_query_scope(|execution_ctx| {
         check_total_cost_in_query_scope(game, payer, source, cost, reason, execution_ctx, funding)
-    });
+    })
+}
+
+fn check_total_cost_in_query_scope(
+    game: &GameState,
+    payer: PlayerId,
+    source: ObjectId,
+    cost: &crate::cost::TotalCost,
+    reason: crate::costs::PaymentReason,
+    execution_ctx: &mut ExecutionContext<'_>,
+    funding: CostQueryFunding<'_, '_>,
+) -> Result<(), CostPaymentError> {
+    let result = check_total_cost_components(game, payer, source, cost, reason, execution_ctx, funding);
     if let Err(CostPaymentError::ExecutionFailed(error)) = &result {
         game.record_token_resource_failure(error);
     }
     result
 }
 
-fn check_total_cost_in_query_scope(
+fn check_total_cost_components(
     game: &GameState,
     payer: PlayerId,
     source: ObjectId,

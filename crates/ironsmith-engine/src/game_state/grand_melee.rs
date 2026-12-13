@@ -279,7 +279,7 @@ impl GameState {
             turn_store: (*self.turn_store).clone(),
             stack: self.stack.to_vec(),
             combat: self.combat.clone(),
-            range_of_influence: self.range_of_influence.clone(),
+            range_of_influence: self.range_of_influence.as_deref().cloned(),
         }
     }
 
@@ -288,7 +288,7 @@ impl GameState {
         self.turn_store = lane.turn_store.clone().into();
         self.stack = lane.stack.clone().into();
         self.combat = lane.combat.clone();
-        self.range_of_influence = lane.range_of_influence.clone();
+        self.range_of_influence = lane.range_of_influence.clone().map(Box::new);
     }
 
     fn save_focused_grand_melee_lane(&mut self) {
@@ -409,7 +409,7 @@ impl GameState {
             })
             .collect::<Vec<_>>();
         let first_lane = markers[0].lane.clone();
-        self.grand_melee = Some(GrandMeleeState {
+        self.grand_melee = Some(Box::new(GrandMeleeState {
             seats,
             starting_player_count,
             focused_marker: 1,
@@ -418,7 +418,7 @@ impl GameState {
             marker_reducing_departures: std::collections::BTreeSet::new(),
             prepared_simultaneous_departures: std::collections::BTreeSet::new(),
             stack_provenance_markers: HashMap::new(),
-        });
+        }));
         self.load_grand_melee_lane(&first_lane);
         self.bump_mutation_revision();
         self.mark_continuous_state_dirty();
@@ -426,7 +426,7 @@ impl GameState {
     }
 
     pub fn grand_melee(&self) -> Option<&GrandMeleeState> {
-        self.grand_melee.as_ref()
+        self.grand_melee.as_deref()
     }
 
     pub fn grand_melee_marker_views(&self) -> Vec<GrandMeleeMarkerView> {
@@ -492,7 +492,7 @@ impl GameState {
                         marker.lane.combat.clone()
                     },
                     range_of_influence: if marker.number == state.focused_marker {
-                        self.range_of_influence.clone()
+                        self.range_of_influence.as_deref().cloned()
                     } else {
                         marker.lane.range_of_influence.clone()
                     },
@@ -585,7 +585,7 @@ impl GameState {
             &marker.lane.stack
         };
         let range = if state.focused_marker == marker_number {
-            self.range_of_influence.as_ref()
+            self.range_of_influence.as_deref()
         } else {
             marker.lane.range_of_influence.as_ref()
         };

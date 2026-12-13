@@ -2830,8 +2830,9 @@ pub(crate) fn format_action_short(game: &GameState, action: &LegalAction, face_u
             let name = game.object(*source).map(|o| o.name.as_str()).unwrap_or("?");
 
             // Check if this ability requires tapping
+            let chars = game.current_characteristics_shared(*source);
             if let (Some(ability), Some(object)) = (
-                game.current_ability(*source, *ability_index),
+                chars.as_ref().and_then(|v| v.abilities.get(*ability_index)),
                 game.object(*source),
             ) {
                 let controller = game.controller_of(object);

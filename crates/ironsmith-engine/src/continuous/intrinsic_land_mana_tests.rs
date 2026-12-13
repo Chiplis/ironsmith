@@ -10,6 +10,21 @@ fn game() -> GameState {
 }
 
 #[test]
+fn intrinsic_mana_lists_detach_on_a_layer_edit() {
+    let mut first = CalculatedAbilities::default();
+    let mut second = CalculatedAbilities::default();
+    first.supply_basic_land_mana(Subtype::Forest);
+    second.supply_basic_land_mana(Subtype::Forest);
+    assert!(std::sync::Arc::ptr_eq(&first.shared(), &second.shared()));
+    first.supply_basic_land_mana(Subtype::Island);
+    assert_eq!(first.len(), 2);
+    assert_eq!(second.len(), 1);
+    assert_eq!(second.origin(0), Some(&AbilityOrigin::IntrinsicBasicLandMana(Subtype::Forest)));
+    first.clear();
+    assert_eq!(second.as_slice(), &[Ability::basic_land_mana(Subtype::Forest).unwrap()]);
+}
+
+#[test]
 fn native_basics_have_no_copiable_mana_text_and_one_current_rule_occurrence() {
     for (definition, subtype) in [
         (basic_plains(), Subtype::Plains), (basic_island(), Subtype::Island),

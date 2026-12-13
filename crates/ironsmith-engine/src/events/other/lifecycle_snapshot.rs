@@ -16,7 +16,7 @@ pub(crate) fn freeze_completed_lifecycle_events(
         return Ok(());
     }
     let observed = game
-        .continuous_query_snapshot()
+        .continuous_query_view()
         .map_err(ExecutionError::ContinuousDiscovery)?;
     let effects = observed
         .try_all_continuous_effects_arc()

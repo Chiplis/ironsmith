@@ -105,7 +105,8 @@ pub(crate) fn alternative_branches(
     original: &TotalCost,
     view: &crate::derived_view::DerivedGameView<'_>,
 ) -> Vec<(TotalCost, Cost)> {
-    if contains_receipt(original)
+    if game.effect_store.activation_cost_alternatives.is_empty()
+        || contains_receipt(original)
         || !game
             .object(source)
             .is_some_and(|object| object.zone == Zone::Battlefield)
@@ -116,11 +117,11 @@ pub(crate) fn alternative_branches(
     let Some(index) = facts.ability_index else {
         return Vec::new();
     };
-    let origin = view
-        .calculated_characteristics(source)
+    let current = view.calculated_characteristics_arc(source);
+    let origin = current.as_ref()
         .and_then(|chars| chars.abilities.origin(index).cloned())
         .unwrap_or(AbilityOrigin::Printed(index));
-    let definition = view.calculated_characteristics(source).and_then(|chars| {
+    let definition = current.as_ref().and_then(|chars| {
         chars
             .abilities
             .get(index)
@@ -200,6 +201,20 @@ pub(crate) fn available_uses(
         .sum()
 }
 
+/// An alternative can only come from a grant on this source. Check that
+/// before deriving an ability and constructing a view for every mana source.
+pub(crate) fn has_alternative_at(
+    game: &GameState,
+    player: crate::PlayerId,
+    source: ObjectId,
+    index: usize,
+    original: &TotalCost,
+) -> bool {
+    game.effect_store.activation_cost_alternatives.iter().any(|grant| grant.source == source)
+        && crate::decision::ActivationCostAbility::at(game, player, source, index)
+            .is_some_and(|facts| has_available_alternative(game, source, &facts, original))
+}
+
 /// Used only for early cost-resource gates. Timing, zone, targeting and explicit
 /// activation prohibitions remain with the ordinary legality owner.
 pub(crate) fn has_available_alternative(
@@ -208,6 +223,11 @@ pub(crate) fn has_available_alternative(
     facts: &crate::decision::ActivationCostAbility,
     original: &TotalCost,
 ) -> bool {
+    // Avoid constructing a full view for the overwhelmingly common
+    // case where this operation has no alternative price to inspect.
+    if game.effect_store.activation_cost_alternatives.is_empty() {
+        return false;
+    }
     !alternative_branches(
         game,
         source,

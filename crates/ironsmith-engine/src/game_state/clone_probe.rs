@@ -38,7 +38,7 @@ impl GameState {
         time!("range_of_influence", self.range_of_influence);
         time!("attack_direction", self.attack_direction);
         time!("chosen_defending_player", self.chosen_defending_player);
-        time!("departed_battle_protectors", self.departed_battle_protectors);
+        time!("departed_battle_protectors", self.auxiliary_tracking.departed_battle_protectors);
         time!("fragmented_loop_history", self.fragmented_loop_history);
         time!("teams", self.teams);
         time!("shared_team_turns", self.shared_team_turns);
@@ -50,9 +50,9 @@ impl GameState {
         time!("zone_view_changes", self.zone_view_changes);
         time!("zone_revisions", self.zone_revisions);
         time!("combat", self.combat);
-        time!("citys_blessing", self.citys_blessing);
-        time!("named_player_designations", self.named_player_designations);
-        time!("enduring_story", self.enduring_story);
+        time!("citys_blessing", self.auxiliary_tracking.citys_blessing);
+        time!("named_player_designations", self.auxiliary_tracking.named_player_designations);
+        time!("enduring_story", self.auxiliary_tracking.enduring_story);
         time!("battlefield_flags", self.battlefield_flags);
         time!("control_baseline", self.control_baseline);
         time!("combat_transients", self.combat_transients);

@@ -338,8 +338,10 @@ pub(crate) fn with_per_event_trigger_matching<R>(
     game.effect_store.per_event_trigger_matching = enabled;
     let result = run(game);
     game.effect_store.per_event_trigger_matching = previous;
-    if !previous {
-        game.effect_store.matched_outcome_events.clear();
+    if !previous && !game.effect_store.matched_outcome_events.is_empty() {
+        // A checkpoint may still own the receipts. End the scope without
+        // copying all of them merely to clear this branch.
+        game.effect_store.matched_outcome_events = Default::default();
     }
     result
 }

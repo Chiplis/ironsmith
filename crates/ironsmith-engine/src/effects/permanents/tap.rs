@@ -27,14 +27,30 @@ pub(crate) struct TapAction {
 }
 
 impl TapAction {
-    pub(crate) fn new(
+    /// Attack declarations and payment allocations fix the set of possible
+    /// tap recipients up front. Check the whole battlefield in order, but
+    /// retain only those recipients' pre-instruction frames.
+    pub(crate) fn for_batch(
         game: &GameState,
         actor: crate::ids::PlayerId,
         provenance: crate::provenance::ProvNodeId,
+        recipients: impl IntoIterator<Item = crate::ids::ObjectId>,
     ) -> Result<Self, ExecutionError> {
+        let recipients: std::collections::HashSet<_> = recipients.into_iter().collect();
+        let mut before = std::collections::HashMap::with_capacity(recipients.len());
+        for &id in &game.battlefield {
+            let Some(object) = game.object(id) else { continue };
+            if recipients.contains(&id) {
+                before.insert(id, ObjectSnapshot::try_from_object_with_calculated_characteristics(object, game)?);
+            } else {
+                let effects = game.try_all_continuous_effects_arc()
+                    .map_err(ExecutionError::ContinuousDiscovery)?;
+                ObjectSnapshot::check_unretained_capture(object, game, &effects)?;
+            }
+        }
         Ok(Self {
             cost_kind: None,
-            before: crate::events::other::before_tap_state_snapshots(game)?,
+            before,
             events: Vec::new(),
             objects: Vec::new(),
             memory: Vec::new(),
@@ -46,8 +62,7 @@ impl TapAction {
     }
 
     /// A batch that taps only permanents among `objects` needs the before
-    /// state of those alone: capture them at batch start, as `new` does for
-    /// the whole battlefield.
+    /// state of those alone. These instructions check only those recipients.
     pub(crate) fn new_for(
         game: &GameState,
         actor: crate::ids::PlayerId,
@@ -150,9 +165,13 @@ impl TapAction {
         // control-transition publication that follows reads the same frames.
         let effects = game.try_all_continuous_effects_arc()
             .map_err(ExecutionError::ContinuousDiscovery)?;
-        for id in game.battlefield.iter().copied().collect::<Vec<_>>() {
+        for &id in &game.battlefield {
             if seen.contains(&id) { continue; }
             let Some(object) = game.object(id) else { continue; };
+            if self.events.is_empty() {
+                ObjectSnapshot::check_unretained_capture(object, game, &effects)?;
+                continue;
+            }
             let snapshot = game.try_shared_object_snapshot_with_calculated_characteristics_and_effects(object, &effects)?;
             seen.insert(id);
             sources.push(snapshot.as_ref().clone());
@@ -1014,6 +1033,28 @@ mod checked_snapshot_transaction_tests {
     use super::*;
 
     #[test]
+    fn tap_batch_checks_unselected_permanents_even_without_events() {
+        let mut game = GameState::new(vec!["A".into(), "B".into()], 20);
+        let actor = crate::ids::PlayerId::from_index(0);
+        let card = crate::card::CardBuilder::new(crate::ids::CardId::new(), "Tap batch")
+            .card_types(vec![crate::types::CardType::Artifact]).build();
+        let a = game.create_object_from_card(&card, actor, crate::zone::Zone::Battlefield);
+        let b = game.create_object_from_card(&card, actor, crate::zone::Zone::Battlefield);
+        let batch = TapAction::for_batch(&game, actor, Default::default(), [a, a]).unwrap();
+        assert_eq!(batch.before.len(), 1);
+        assert!(batch.before.contains_key(&a));
+        let value = crate::effect::Value::SourceChosenNumber { if_unset: Some(0), pair: None };
+        game.object_mut(b).unwrap().abilities_mut().push(
+            crate::ability::Ability::static_ability(
+                crate::static_abilities::StaticAbility::characteristic_defining_pt(value.clone(), value)));
+        game.mark_continuous_state_dirty();
+        let error = |e| matches!(e, ExecutionError::ContinuousDiscovery(
+            crate::static_ability_processor::StaticEffectDiscoveryError::NumericChoiceEvidence { .. }));
+        assert!(batch.finish(&mut game).is_err_and(error));
+        assert!(TapAction::for_batch(&game, actor, Default::default(), [a]).is_err_and(error));
+    }
+
+    #[test]
     fn final_tap_snapshot_failure_restores_native_instruction_without_publishing_events() {
         let mut game = GameState::new(vec!["A".into(), "B".into()], 20);
         let actor = crate::ids::PlayerId::from_index(0);
@@ -1025,7 +1066,7 @@ mod checked_snapshot_transaction_tests {
         let mut ctx = ExecutionContext::new_default(permanent, actor);
         let result = crate::effects::composition::execute_transaction(
             &mut game, &mut ctx, || EffectOutcome::count(0), |game, ctx| {
-                let mut action = TapAction::new(game, actor, ctx.provenance)?;
+                let mut action = TapAction::for_batch(game, actor, ctx.provenance, [permanent])?;
                 assert!(action.tap(game, permanent)?);
                 // The before-state was complete; a later invalid world must
                 // fail final observation capture without escaping the owner.

@@ -96,14 +96,14 @@ impl GameState {
         });
         self.enable_limited_range_of_influence(seats.clone(), ranges.clone())?;
         self.deploy_creatures = true;
-        self.emperor = Some(EmperorState {
+        self.emperor = Some(Box::new(EmperorState {
             teams,
             seats: seats.clone(),
             emperors,
             ranges,
             starting_team,
             starting_emperor,
-        });
+        }));
 
         let mut turn_order = seats;
         let start = turn_order
@@ -196,7 +196,7 @@ impl GameState {
     }
 
     pub fn emperor(&self) -> Option<&EmperorState> {
-        self.emperor.as_ref()
+        self.emperor.as_deref()
     }
 
     pub fn is_emperor(&self, player: PlayerId) -> bool {

@@ -339,6 +339,18 @@ pub fn put_triggers_on_stack_with_dm(
     trigger_queue: &mut TriggerQueue,
     decision_maker: &mut dyn DecisionMaker,
 ) -> Result<(), GameLoopError> {
+    if trigger_queue.is_fully_empty()
+        && !decision_maker.awaiting_choice()
+        && game.token_resource_failure().is_none()
+        && game.trigger_stack_pass_is_empty()
+    {
+        // Keep scalar-domain validation and the CR 603.7b cleanup even
+        // when there is nothing to stack. No fallible work follows cleanup.
+        game.refresh_continuous_state()
+            .map_err(crate::effects::ExecutionError::ContinuousDiscovery)?;
+        game.clear_delayed_trigger_alternatives(None);
+        return Ok(());
+    }
     let (root, meter) = game.begin_token_resource_scope();
     let checkpoint = game.clone();
     let queue_checkpoint = trigger_queue.clone();

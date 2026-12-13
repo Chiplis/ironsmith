@@ -1017,10 +1017,11 @@ fn execute_mana_payment_plan_inner_with_outputs(
             request.reason,
             &mut allocation_execution,
         );
-        let mut taps = crate::effects::permanents::TapAction::new(
+        let mut taps = crate::effects::permanents::TapAction::for_batch(
             game,
             request.payer,
             cost_context.provenance,
+            current.allocations.iter().filter_map(|allocation| allocation.tap_recipient()),
         ).map_err(|error| {
             *game = checkpoint.clone();
             ManaPaymentFailure::EffectExecutionFailed(error)
@@ -1227,7 +1228,7 @@ fn every_mana_ability_is_single_use(
         };
         let abilities = view
             .abilities_rc(source)
-            .unwrap_or_else(|| std::sync::Arc::new(object.abilities_vec()));
+            .unwrap_or_else(|| object.abilities.clone());
         for &ability_index in analysis.mana_ability_indices_for(source) {
             let Some(ability) = abilities.get(ability_index) else {
                 continue;
@@ -1277,7 +1278,7 @@ fn every_mana_ability_is_used_at_most_once(
         };
         let abilities = view
             .abilities_rc(source)
-            .unwrap_or_else(|| std::sync::Arc::new(object.abilities_vec()));
+            .unwrap_or_else(|| object.abilities.clone());
         for &ability_index in analysis.mana_ability_indices_for(source) {
             let Some(ability) = abilities.get(ability_index) else {
                 continue;
@@ -1365,17 +1366,8 @@ fn remaining_mana_is_unpayable(game: &GameState, request: &ManaPaymentRequest) -
         crate::perf::tier("neg", "decline:restricted-or-stateful");
         return false;
     }
-    // A tap cost alone does not prove independence: the activation may also
-    // untap another source, change an ability, or expose a new resource. Only
-    // veto costs when every currently legal activation has an exact projection.
-    let analysis = super::sources::ManaSourceAnalysis::new(game);
-    if collect_activation_choices_with_view(game, request, false, &analysis.view)
-        .iter()
-        .any(|choice| analysis.project(choice).is_none())
-    {
-        crate::perf::tier("neg", "decline:unprojected");
-        return false;
-    }
+    // A positive estimate always falls through to full planning. Only a
+    // negative estimate needs an independent projection of every source.
     // A permanent this same cost taps cannot also be tapped for mana: the
     // search never offers its tap abilities, so the solver must not count
     // them. Counting them sent every unaffordable "{N}, {T}: ..." ability
@@ -1393,8 +1385,23 @@ fn remaining_mana_is_unpayable(game: &GameState, request: &ManaPaymentRequest) -
         &view,
         &reserved,
     );
-    crate::perf::tier("neg", if payable { "solver:maybe" } else { "veto:solver" });
-    !payable
+    if payable {
+        crate::perf::tier("neg", "solver:maybe");
+        return false;
+    }
+    // A tap cost alone does not prove independence: the activation may also
+    // untap another source, change an ability, or expose a new resource. Only
+    // veto costs when every currently legal activation has an exact projection.
+    let analysis = super::sources::ManaSourceAnalysis::new(game);
+    if collect_activation_choices_with_view(game, request, false, &analysis.view)
+        .iter()
+        .any(|choice| analysis.project(choice).is_none())
+    {
+        crate::perf::tier("neg", "decline:unprojected");
+        return false;
+    }
+    crate::perf::tier("neg", "veto:solver");
+    true
 }
 
 /// `IRONSMITH_TALLY_CHECK=1`: every tally veto is checked against the
@@ -1450,7 +1457,7 @@ fn tap_only_reserved_sources(
         .filter(|&source| {
             let Some(abilities) = view
                 .abilities_rc(source)
-                .or_else(|| game.object(source).map(|object| std::sync::Arc::new(object.abilities_vec())))
+                .or_else(|| game.object(source).map(|object| object.abilities.clone()))
             else {
                 return false;
             };
@@ -1708,7 +1715,9 @@ struct PlanningCursor {
     search_limited: bool,
     pool_before: ManaPool,
     plans: Vec<ManaPaymentPlan>,
-    active: Option<SelectionWork>,
+    // The fallback search can hold several full games. Keep it out of
+    // the cursor moved for each analytic selection and resumed slice.
+    active: Option<Box<SelectionWork>>,
 }
 #[derive(Debug)]
 struct SelectionWork {
@@ -2123,11 +2132,11 @@ impl ManaPaymentPlanner {
                     search.preview_root = Some(game.clone());
                 }
                 search.prune_with_bounds = !self.skip_affordability_gate;
-                cursor.active = Some(SelectionWork {
+                cursor.active = Some(Box::new(SelectionWork {
                     selection,
                     request: payment_request,
                     search,
-                });
+                }));
             }
             let mut active = cursor.active.take().expect("prepared selection");
             let mut unbounded = usize::MAX;
@@ -4046,7 +4055,7 @@ fn collapse_interchangeable_choices(
         };
         let abilities = view
             .abilities_rc(choice.source)
-            .unwrap_or_else(|| std::sync::Arc::new(object.abilities_vec()));
+            .unwrap_or_else(|| object.abilities.clone());
         let Some(ability) = abilities.get(choice.ability_index) else {
             keep[index] = true;
             continue;
@@ -4389,7 +4398,7 @@ fn collect_raw_activation_choices_with_view(
         };
         let abilities = view
             .abilities_rc(source)
-            .unwrap_or_else(|| std::sync::Arc::new(object.abilities_vec()));
+            .unwrap_or_else(|| object.abilities.clone());
         for &ability_index in analysis.mana_ability_indices_for(source) {
             let Some(ability) = abilities.get(ability_index) else {
                 continue;

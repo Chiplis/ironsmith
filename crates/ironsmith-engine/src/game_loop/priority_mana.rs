@@ -327,7 +327,10 @@ pub fn mana_ability_is_undo_safe(game: &GameState, source: ObjectId, ability_ind
     let Some(object) = game.object(source) else {
         return false;
     };
-    let Some(ability) = game.current_ability(source, ability_index) else {
+    let Some(abilities) = game.current_abilities_shared(source) else {
+        return false;
+    };
+    let Some(ability) = abilities.get(ability_index) else {
         return false;
     };
     let AbilityKind::Activated(mana_ability) = &ability.kind else {
@@ -540,8 +543,10 @@ fn execute_planned_waterbend_taps(
             "planned Waterbend resources are no longer eligible".into(),
         ));
     }
-    let mut taps =
-        crate::effects::permanents::TapAction::new(game, payment.request.payer, Default::default())?;
+    let mut taps = crate::effects::permanents::TapAction::for_batch(
+        game, payment.request.payer, Default::default(),
+        payment.plan.allocations.iter().filter_map(|allocation| allocation.tap_recipient()),
+    )?;
     for allocation in &payment.plan.allocations {
         if let crate::mana_payment::PlannedPipPayment::Waterbend(id) = allocation.payment {
             if !taps.tap(game, id)? {
@@ -602,8 +607,10 @@ fn execute_planned_keyword_payments(
     });
     let native_convoke = native_payment_identity(crate::static_abilities::StaticAbilityId::Convoke);
     let native_improvise = native_payment_identity(crate::static_abilities::StaticAbilityId::Improvise);
-    let mut taps =
-        crate::effects::permanents::TapAction::new(game, pending.caster, pending.provenance)?;
+    let mut taps = crate::effects::permanents::TapAction::for_batch(
+        game, pending.caster, pending.provenance,
+        payment.plan.allocations.iter().filter_map(|allocation| allocation.tap_recipient()),
+    )?;
     let opened_batch = game.open_simultaneous_action();
     let result = (|| -> Result<(), GameLoopError> {
         for allocation in &payment.plan.allocations {
@@ -4424,7 +4431,7 @@ fn propose_spell_cast_with_origin_and_dm(
     let replacement_source = if copies_source || existing_copy {
         let source = game.object(spell_id).cloned().ok_or_else(||
             GameLoopError::InvalidState("Copy casting donor disappeared before proposal".into()))?;
-        if game.current_abilities(spell_id).unwrap_or_else(|| source.abilities_vec()).iter().any(|ability|
+        if game.current_abilities_shared(spell_id).unwrap_or_else(|| source.abilities.clone()).iter().any(|ability|
             matches!(&ability.kind, crate::ability::AbilityKind::Static(rule)
                 if rule.id() == crate::static_abilities::StaticAbilityId::CantBeCopied)) {
             game.finish_library_top_announcement(provisional_owner);

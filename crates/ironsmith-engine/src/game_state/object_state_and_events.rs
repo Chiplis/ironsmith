@@ -1774,28 +1774,27 @@ impl GameState {
     /// such ability on either face or component, and no live continuous
     /// effect could grant one.
     fn object_may_have_day_night_behavior(&self, object: &crate::object::Object) -> bool {
-        use crate::static_abilities::StaticAbilityId::{Daybound, Nightbound};
-        let day_night = |ability: &crate::static_abilities::StaticAbility| {
-            matches!(ability.id(), Daybound | Nightbound)
-                || matches!(
-                    ability.keyword_marker_mechanic(),
-                    Some(ironsmith_core::KeywordMarkerMechanic::DayNightTransformDefinition { .. })
-                )
-        };
         object.other_face.is_some()
             || object.other_face_name.is_some()
             || self.commander_tracking.merged_permanents.contains_key(&object.stable_id)
             || object.abilities.iter().any(|ability| {
                 matches!(&ability.kind, crate::ability::AbilityKind::Static(static_ability)
-                    if day_night(static_ability))
+                    if Self::static_is_day_night(static_ability))
             })
-            || self.static_ability_may_be_granted(&day_night)
+            || self.static_ability_may_be_granted(&Self::static_is_day_night)
+    }
+
+    pub(super) fn static_is_day_night(ability: &crate::static_abilities::StaticAbility) -> bool {
+        use crate::static_abilities::StaticAbilityId::{Daybound, Nightbound};
+        matches!(ability.id(), Daybound | Nightbound)
+            || matches!(ability.keyword_marker_mechanic(),
+                Some(ironsmith_core::KeywordMarkerMechanic::DayNightTransformDefinition { .. }))
     }
 
     pub(crate) fn has_day_night_transform_behavior(&self, id: ObjectId, ability_id: crate::static_abilities::StaticAbilityId) -> bool {
         if self.current_has_static_ability_id(id, ability_id) { return true; }
         let day_face = ability_id == crate::static_abilities::StaticAbilityId::Daybound;
-        self.current_characteristics(id).is_some_and(|current| current.static_abilities.iter().any(|ability|
+        self.current_characteristics_shared(id).is_some_and(|current| current.static_abilities.iter().any(|ability|
             ability.is_active(self, id) && ability.keyword_marker_mechanic() == Some(ironsmith_core::KeywordMarkerMechanic::DayNightTransformDefinition { day_face })
         ))
     }
@@ -1875,6 +1874,20 @@ impl GameState {
         &mut self,
     ) -> bool {
         use crate::static_abilities::StaticAbilityId::{Daybound, Nightbound};
+        // No designation or transformation is possible without either
+        // keyword. Keep the layered scan for grants and unusual faces.
+        if self.effect_free_gate_open()
+            && crate::continuous::characteristic_memo_context(self).is_none()
+            && !self.board_static_summary().day_night
+            && !self.static_ability_may_be_granted(&Self::static_is_day_night)
+        {
+            #[cfg(feature = "paranoid-invariants")]
+            for &id in &self.battlefield {
+                assert!(!self.has_day_night_transform_behavior(id, Daybound)
+                    && !self.has_day_night_transform_behavior(id, Nightbound));
+            }
+            return false;
+        }
         let ids = self.battlefield.clone();
         let mut designation_changed = false;
         if !self.has_day_night() {
@@ -2961,7 +2974,7 @@ impl GameState {
                 .retain(|_, phased| !phased.is_empty());
         }
         if let Some(protector) = departed_protector {
-            self.departed_battle_protectors.insert(id, protector);
+            self.auxiliary_tracking_mut().departed_battle_protectors.insert(id, protector);
         }
         self.exile_tracking_mut().imprinted_cards.remove(&id);
         self.object_annotations_mut().noted_life_totals.remove(&id);
@@ -3905,6 +3918,20 @@ impl GameState {
             .map(|(owner, number)| (owner.clone(), *number))
             .collect()
     }
+    /// A captured empty choice set is different from an uncaptured set.
+    pub(crate) fn shared_numeric_choice_memory(
+        &self,
+        source: ObjectId,
+    ) -> Arc<crate::source_numbers::NumberChoiceMemory> {
+        static EMPTY: std::sync::LazyLock<Arc<crate::source_numbers::NumberChoiceMemory>> =
+            std::sync::LazyLock::new(Default::default);
+        if self.choice_store.numeric_acquisitions.is_empty() {
+            Arc::clone(&EMPTY)
+        } else {
+            Arc::new(self.numeric_choice_memory(source))
+        }
+    }
+
     pub fn number_for_acquisition(
         &self,
         owner: &crate::source_numbers::NumberChoiceOwner,
@@ -5246,6 +5273,14 @@ impl GameState {
         Option<crate::snapshot::ObjectSnapshot>,
         Option<crate::snapshot::ObjectSnapshot>,
     ) {
+        // Object and source can refer to the same raw object. Reuse only
+        // a fresh raw capture, never an event's historical or layered frame.
+        let mut raw_id = None;
+        let mut raw_object = |id| {
+            let obj = self.object(id)?;
+            raw_id = Some(id);
+            Some(crate::snapshot::ObjectSnapshot::from_object(obj, self))
+        };
         let object_snapshot = event
             .downcast::<crate::events::zones::ZoneChangeEvent>()
             .filter(|zone_change| zone_change.to == Zone::Battlefield)
@@ -5255,10 +5290,7 @@ impl GameState {
                     .first()
                     .cloned()
                     .or_else(|| {
-                        zone_change.objects.first().copied().and_then(|id| {
-                            self.object(id)
-                                .map(|obj| crate::snapshot::ObjectSnapshot::from_object(obj, self))
-                        })
+                        zone_change.objects.first().copied().and_then(&mut raw_object)
                     })
             })
             .or_else(|| event.snapshot().cloned())
@@ -5274,15 +5306,16 @@ impl GameState {
                     })
             })
             .or_else(|| {
-                event.object_id().and_then(|id| {
-                    self.object(id)
-                        .map(|obj| crate::snapshot::ObjectSnapshot::from_object(obj, self))
-                })
+                event.object_id().and_then(&mut raw_object)
             });
         let source_snapshot = event.source_snapshot().cloned().or_else(|| {
             event.inner().source_object().and_then(|id| {
-                self.object(id)
-                    .map(|obj| crate::snapshot::ObjectSnapshot::from_object(obj, self))
+                if raw_id == Some(id) {
+                    object_snapshot.clone()
+                } else {
+                    self.object(id)
+                        .map(|obj| crate::snapshot::ObjectSnapshot::from_object(obj, self))
+                }
             })
         });
         (object_snapshot, source_snapshot)
@@ -5366,11 +5399,8 @@ impl GameState {
         let event = self
             .turn_store
             .action_history
-            .iter()
-            .find(|record| {
-                record.event.ptr_eq(incoming)
-                    && record.event.completed_action_provenance().is_some()
-            })
+            .occurrence_records(incoming.occurrence_key())
+            .find(|record| record.event.completed_action_provenance().is_some())
             .map(|record| incoming.with_completed_action_receipt(&record.event))
             .unwrap_or_else(|| incoming.clone());
         self.retain_action_observation(&event);
@@ -5408,8 +5438,7 @@ impl GameState {
             || self
                 .turn_store
                 .action_history
-                .iter()
-                .any(|record| record.event.ptr_eq(&event))
+                .contains_occurrence(event.occurrence_key())
         {
             return;
         }
@@ -5430,13 +5459,11 @@ impl GameState {
                 .turn_store
                 .turn_history
                 .event_records
-                .iter()
-                .any(|record| record.event.ptr_eq(event))
+                .contains_occurrence(event.occurrence_key())
             || self
                 .turn_store
                 .action_history
-                .iter()
-                .any(|record| record.event.ptr_eq(event))
+                .contains_occurrence(event.occurrence_key())
         {
             return;
         }

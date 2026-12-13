@@ -436,6 +436,11 @@ pub(crate) fn has_potential_mana_triggers(game: &GameState, view: &DerivedGameVi
             }))
         })
     };
+    if view.unmodified_ability_summary().is_some_and(|summary| !summary.mana_trigger) {
+        #[cfg(feature = "paranoid-invariants")]
+        assert!(!scan(), "mana trigger missing from object summary");
+        return false;
+    }
     // The scan reads only objects and their abilities: the same answer for
     // every candidate a menu asks about on one session root.
     if view.answers_as_the_game_alone() {

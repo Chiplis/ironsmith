@@ -320,6 +320,19 @@ pub struct PlannedPipAllocation {
     pub payment: PlannedPipPayment,
 }
 
+impl PlannedPipAllocation {
+    pub(crate) fn tap_recipient(&self) -> Option<ObjectId> {
+        match self.payment {
+            PlannedPipPayment::Convoke(id)
+            | PlannedPipPayment::Improvise(id)
+            | PlannedPipPayment::Waterbend(id) => Some(id),
+            PlannedPipPayment::Mana(_) | PlannedPipPayment::Life(_)
+            | PlannedPipPayment::Delve(_) | PlannedPipPayment::PutMinusOneCounter(_)
+            | PlannedPipPayment::Assist { .. } => None,
+        }
+    }
+}
+
 /// Reasons that confirmation deserves an explicit warning.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ManaPaymentWarning {
@@ -424,8 +437,40 @@ pub enum ManaPaymentResponse {
 }
 
 /// Resumable engine-side state for one proposed payment.
+#[derive(Clone, PartialEq, Eq)]
+pub struct PendingManaPayment(std::sync::Arc<PendingManaPaymentFields>);
+
+impl std::fmt::Debug for PendingManaPayment {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PendingManaPayment")
+            .field("request", &self.request)
+            .field("plan", &self.plan)
+            .field("next_activation", &self.next_activation)
+            .field("completed_outputs", &self.completed_outputs)
+            .field("activation_declaration", &self.activation_declaration)
+            .field("planning_complete", &self.planning_complete)
+            .finish()
+    }
+}
+
+impl std::ops::Deref for PendingManaPayment {
+    type Target = PendingManaPaymentFields;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl std::ops::DerefMut for PendingManaPayment {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        std::sync::Arc::make_mut(&mut self.0)
+    }
+}
+
+/// All three pending action types reserve a payment slot. A priority
+/// checkpoint shares the proposal until one branch makes progress.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PendingManaPayment {
+pub struct PendingManaPaymentFields {
     pub request: ManaPaymentRequest,
     pub plan: ManaPaymentPlan,
     pub next_activation: usize,
@@ -440,6 +485,11 @@ pub struct PendingManaPayment {
 }
 
 impl PendingManaPayment {
+    /// Return the owned proposal when a consumer needs to move individual fields.
+    pub fn into_fields(self) -> PendingManaPaymentFields {
+        std::sync::Arc::unwrap_or_clone(self.0)
+    }
+
     /// Refine a native proposal without losing actions already completed while
     /// funding its predecessor. Only producer handles transfer; the newly
     /// constructed request, plan, cursor and planning policy remain authoritative.
@@ -452,27 +502,55 @@ impl PendingManaPayment {
     }
 
     pub fn new(request: ManaPaymentRequest, plan: ManaPaymentPlan) -> Self {
-        Self {
+        Self(std::sync::Arc::new(PendingManaPaymentFields {
             request,
             plan,
             next_activation: 0,
             completed_outputs: Default::default(),
             activation_declaration: None,
             planning_complete: true,
-        }
+        }))
     }
 
     pub fn provisional(request: ManaPaymentRequest, plan: ManaPaymentPlan) -> Self {
         // A funded first plan at the ranking floor is already the best answer.
         let planning_complete = plan.payable && plan.score.reaches_search_floor();
-        Self {
+        Self(std::sync::Arc::new(PendingManaPaymentFields {
             request,
             plan,
             next_activation: 0,
             completed_outputs: Default::default(),
             activation_declaration: None,
             planning_complete,
-        }
+        }))
+    }
+}
+
+#[cfg(test)]
+mod payment_checkpoint_tests {
+    use super::*;
+
+    #[test]
+    fn advancing_a_payment_does_not_change_its_checkpoint() {
+        let game = crate::game_state::GameState::new(vec!["Alice".into(), "Bob".into()], 20);
+        let request = ManaPaymentRequest::new(
+            PlayerId::from_index(0),
+            ObjectId::from_raw(19),
+            PaymentReason::CastSpell,
+            ManaCost::new(),
+        );
+        let plan = crate::mana_payment::plan_mana_payment(&game, &request)
+            .unwrap().into_iter().next().unwrap();
+        let mut payment = PendingManaPayment::new(request, plan);
+        let checkpoint = payment.clone();
+        assert!(std::sync::Arc::ptr_eq(&payment.0, &checkpoint.0));
+        payment.request.x_value = 3;
+        payment.plan.life_to_pay = 2;
+        payment.next_activation = 1;
+        assert_eq!(checkpoint.request.x_value, 0);
+        assert_eq!(checkpoint.plan.life_to_pay, 0);
+        assert_eq!(checkpoint.next_activation, 0);
+        assert_eq!(payment.into_fields().request.x_value, 3);
     }
 }
 

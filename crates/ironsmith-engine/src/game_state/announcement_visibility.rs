@@ -145,7 +145,11 @@ impl GameState {
         if boundary.is_some_and(|boundary| !boundary.drawn_cards.is_empty()) {
             self.mark_continuous_state_dirty();
         }
-        if let LibraryTopAnnouncement::Land(card) = owner { self.runtime_cache.pending_land_permission_grants.remove(&card); }
+        if let LibraryTopAnnouncement::Land(card) = owner
+            && !self.runtime_cache.pending_entries.land_permission_grants.is_empty()
+        {
+            self.runtime_cache.pending_entries.land_permission_grants.remove(&card);
+        }
         self.reconcile_library_top_identity();
     }
     /// CR 121.8 tracks the exact drawn incarnation under every enclosing
@@ -153,7 +157,10 @@ impl GameState {
     /// a card while their parent announcement still owns it.
     pub(crate) fn retain_announcement_draw(&mut self, card: ObjectId) {
         let mut retained = false;
-        for (owner, boundary) in &mut self.runtime_cache.library_top_announcements {
+        if self.runtime_cache.library_top_announcements.is_empty() {
+            return;
+        }
+        for (owner, boundary) in self.runtime_cache.library_top_announcements.iter_mut() {
             if matches!(owner, LibraryTopAnnouncement::Cast(_) | LibraryTopAnnouncement::Activation(_)) {
                 retained |= boundary.drawn_cards.insert(card);
             }
@@ -179,18 +186,21 @@ impl GameState {
     }
 
     pub(crate) fn stage_land_permission_grants(&mut self, card: ObjectId, abilities: Vec<StaticAbility>) {
-        if !abilities.is_empty() { self.runtime_cache.pending_land_permission_grants.insert(card, abilities); }
+        if !abilities.is_empty() { self.runtime_cache.pending_entries.land_permission_grants.insert(card, abilities); }
     }
     pub(crate) fn capture_cast_grant_completion(&mut self, spell: ObjectId, completion: crate::grant_registry::GrantUseCompletion) {
-        self.runtime_cache.pending_grant_use_completions.entry(spell).or_default().push(completion);
+        self.runtime_cache.pending_entries.grant_use_completions.entry(spell).or_default().push(completion);
     }
     pub(crate) fn complete_cast_grant(&mut self, spell: ObjectId) {
-        if let Some(completions) = self.runtime_cache.pending_grant_use_completions.remove(&spell) {
+        if self.runtime_cache.pending_entries.grant_use_completions.is_empty() {
+            return;
+        }
+        if let Some(completions) = self.runtime_cache.pending_entries.grant_use_completions.remove(&spell) {
             for completion in completions { completion.complete(self); }
         }
     }
     pub fn has_library_top_announcement(&self) -> bool {
-        !self.runtime_cache.library_top_announcements.is_empty() || !self.runtime_cache.pending_grant_use_completions.is_empty() || !self.runtime_cache.pending_land_permission_grants.is_empty()
+        !self.runtime_cache.library_top_announcements.is_empty() || !self.runtime_cache.pending_entries.grant_use_completions.is_empty() || !self.runtime_cache.pending_entries.land_permission_grants.is_empty()
     }
     pub fn static_library_top_visible_during_announcements(&self, player: PlayerId) -> bool {
         let current = self.player(player).and_then(|player| player.library.last().copied());

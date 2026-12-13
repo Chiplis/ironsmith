@@ -2429,6 +2429,16 @@ impl GrantRegistry {
         &self,
         game: &crate::GameState,
     ) -> Vec<(ObjectId, PlayerId)> {
+        // Apply the same absence proof as collect_static_grants before
+        // fetching characteristics for every permanent. During discovery
+        // retain the original per-source check.
+        if game.continuous_state_is_clean()
+            && crate::continuous::characteristic_memo_context(game).is_none()
+            && !game.has_merged_permanents()
+            && !game.board_may_hold_static_grants(&game.cached_continuous_effects_snapshot_arc())
+        {
+            return Vec::new();
+        }
         // Only a battlefield source's static inspection pair entitles anyone
         // (see `collect_static_grants`); most boards have none, and then the
         // whole static-grant collection would be discarded.

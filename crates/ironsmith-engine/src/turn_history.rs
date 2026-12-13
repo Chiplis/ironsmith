@@ -89,23 +89,145 @@ pub struct TurnEventRecords {
     provenances: ProvenanceIndex,
 }
 
-type ProvenanceIndex = im::HashMap<ProvNodeId, Arc<Vec<usize>>>;
-
-fn index_slot<K: std::hash::Hash + Eq + Clone>(index: &mut im::HashMap<K, Arc<Vec<usize>>>, key: K, slot: usize) {
-    let mut slots = index.get(&key).map(|p| p.as_ref().clone()).unwrap_or_default();
-    let at = slots.partition_point(|&p| p < slot);
-    slots.insert(at, slot);
-    index.insert(key, Arc::new(slots));
+type ProvenanceIndex = SlotIndex<ProvNodeId>;
+/// Staging one event and immediately publishing it should not allocate
+/// two persistent hash tables. Short histories use a compact list of keys
+/// before switching to the persistent map for long-lived journals.
+#[derive(Clone, Default)]
+enum SlotIndex<K: Clone + Eq + std::hash::Hash> {
+    #[default]
+    Empty,
+    Single(K, RecordSlots),
+    Short(Arc<Vec<(K, RecordSlots)>>),
+    Table(crate::game_state::PersistentMap<K, RecordSlots>),
 }
 
-fn unindex_slot<K: std::hash::Hash + Eq + Clone>(index: &mut im::HashMap<K, Arc<Vec<usize>>>, key: K, slot: usize) {
+impl<K: Clone + Eq + std::hash::Hash> SlotIndex<K> {
+    #[cfg(test)]
+    fn is_empty(&self) -> bool {
+        match self {
+            Self::Empty => true,
+            Self::Single(..) => false,
+            Self::Short(entries) => entries.is_empty(),
+            Self::Table(index) => index.is_empty(),
+        }
+    }
+
+    fn get(&self, key: &K) -> Option<&RecordSlots> {
+        match self {
+            Self::Empty => None,
+            Self::Single(held, slots) => (held == key).then_some(slots),
+            Self::Short(entries) => entries.iter()
+                .find_map(|(held, slots)| (held == key).then_some(slots)),
+            Self::Table(index) => index.get(key),
+        }
+    }
+
+    fn insert(&mut self, key: K, slots: RecordSlots) {
+        match self {
+            Self::Empty => *self = Self::Single(key, slots),
+            Self::Single(held, existing) if *held == key => *existing = slots,
+            Self::Single(held, existing) => {
+                *self = Self::Short(Arc::new(vec![(held.clone(), existing.clone()), (key, slots)]));
+            }
+            Self::Short(entries) => {
+                if let Some(at) = entries.iter().position(|(held, _)| held == &key) {
+                    Arc::make_mut(entries)[at].1 = slots;
+                } else if entries.len() < 12 {
+                    if let Some(unique) = Arc::get_mut(entries) {
+                        unique.push((key, slots));
+                    } else {
+                        // Reserve the incoming slot before copying a checkpoint.
+                        let mut next = Vec::with_capacity(entries.len() + 1);
+                        next.extend_from_slice(entries);
+                        next.push((key, slots));
+                        *entries = Arc::new(next);
+                    }
+                } else {
+                    let mut index = crate::game_state::PersistentMap::default();
+                    index.extend(entries.iter().cloned());
+                    index.insert(key, slots);
+                    *self = Self::Table(index);
+                }
+            }
+            Self::Table(index) => { index.insert(key, slots); }
+        }
+    }
+
+    fn remove(&mut self, key: &K) {
+        match self {
+            Self::Single(held, _) if held == key => *self = Self::Empty,
+            Self::Short(entries) => {
+                if let Some(at) = entries.iter().position(|(held, _)| held == key) {
+                    // Key order is private. Each key's slots stay sorted.
+                    Arc::make_mut(entries).swap_remove(at);
+                }
+            }
+            Self::Table(index) => { index.remove(key); }
+            _ => {}
+        }
+    }
+}
+
+impl<K: Clone + Eq + std::hash::Hash> FromIterator<(K, RecordSlots)> for SlotIndex<K> {
+    fn from_iter<I: IntoIterator<Item = (K, RecordSlots)>>(iter: I) -> Self {
+        let mut index = Self::Empty;
+        for (key, slots) in iter {
+            index.insert(key, slots);
+        }
+        index
+    }
+}
+
+/// An event usually has one record. Keep that slot inline, retaining
+/// sorted occurrences for aliases and shared event provenance.
+#[derive(Clone)]
+enum RecordSlots {
+    One(usize),
+    Many(Arc<[usize]>),
+}
+
+impl RecordSlots {
+    fn from_vec(slots: Vec<usize>) -> Self {
+        match slots.as_slice() {
+            [only] => Self::One(*only),
+            _ => Self::Many(slots.into()),
+        }
+    }
+
+    fn as_slice(&self) -> &[usize] {
+        match self {
+            Self::One(slot) => std::slice::from_ref(slot),
+            Self::Many(slots) => slots,
+        }
+    }
+}
+
+fn index_slot<K: std::hash::Hash + Eq + Clone>(index: &mut SlotIndex<K>, key: K, slot: usize) {
+    let Some(existing) = index.get(&key) else {
+        index.insert(key, RecordSlots::One(slot));
+        return;
+    };
+    let mut slots = existing.as_slice().to_vec();
+    let at = slots.partition_point(|&p| p < slot);
+    slots.insert(at, slot);
+    index.insert(key, RecordSlots::Many(slots.into()));
+}
+
+fn unindex_slot<K: std::hash::Hash + Eq + Clone>(index: &mut SlotIndex<K>, key: K, slot: usize) {
     let Some(existing) = index.get(&key) else { return };
-    let mut slots = existing.as_ref().clone();
+    if let RecordSlots::One(held) = existing {
+        if *held == slot {
+            index.remove(&key);
+        }
+        return;
+    }
+    let mut slots = existing.as_slice().to_vec();
     slots.retain(|&p| p != slot);
     if slots.is_empty() {
         index.remove(&key);
     } else {
-        index.insert(key, Arc::new(slots));
+        index.insert(key, RecordSlots::from_vec(slots));
     }
 }
 
@@ -119,7 +241,7 @@ fn record_provenance(record: &TurnEventRecord) -> Option<ProvNodeId> {
 /// it). Identity lookups used to scan the whole turn's records once per
 /// event, making every event linear in the turn's length. Each mutator below
 /// keeps this equal to a fresh scan.
-type OccurrenceIndex = im::HashMap<usize, Arc<Vec<usize>>>;
+type OccurrenceIndex = SlotIndex<usize>;
 
 /// The spells of this collection's `SpellCastEvent` records, in record order.
 /// Every object snapshot asks for a spell's cast order, and scanning the
@@ -212,7 +334,7 @@ impl TurnEventRecords {
             }
         }
         self.occurrences =
-            index.into_iter().map(|(key, slots)| (key, Arc::new(slots))).collect();
+            index.into_iter().map(|(key, slots)| (key, RecordSlots::from_vec(slots))).collect();
         let mut index: std::collections::HashMap<ProvNodeId, Vec<usize>> = Default::default();
         for (slot, record) in self.slots.iter().enumerate() {
             if let Some(provenance) = record.as_deref().and_then(record_provenance) {
@@ -220,7 +342,7 @@ impl TurnEventRecords {
             }
         }
         self.provenances =
-            index.into_iter().map(|(key, slots)| (key, Arc::new(slots))).collect();
+            index.into_iter().map(|(key, slots)| (key, RecordSlots::from_vec(slots))).collect();
     }
     /// Drop empty slots once they outnumber records (amortized constant per
     /// removal); every slot index changes, so the occurrence index is rebuilt.
@@ -392,8 +514,8 @@ impl TurnEventRecords {
         self.slots.clear();
         self.live = 0;
         self.spells.clear();
-        self.occurrences.clear();
-        self.provenances.clear();
+        self.occurrences = SlotIndex::Empty;
+        self.provenances = SlotIndex::Empty;
     }
     /// Keep the first `len` records.
     pub fn truncate(&mut self, len: usize) {
@@ -451,14 +573,22 @@ impl TurnEventRecords {
     /// `retain(|record| record.event.occurrence_key() != key)`, visiting only
     /// that occurrence's slots through the index.
     pub(crate) fn remove_occurrence(&mut self, key: usize) {
-        let removed = self.occurrence_slots(key).to_vec();
-        self.remove_slots(removed);
+        let slots = self.occurrence_slots(key);
+        if !slots.is_empty() && slots.len() == self.live {
+            self.clear();
+        } else if !slots.is_empty() {
+            self.remove_slots(slots.to_vec());
+        }
     }
     /// `retain(|record| record.event.provenance() != provenance)` for a
     /// non-default provenance, visiting only its slots through the index.
     pub(crate) fn remove_provenance(&mut self, provenance: ProvNodeId) {
-        let removed = self.provenance_slots(provenance).to_vec();
-        self.remove_slots(removed);
+        let slots = self.provenance_slots(provenance);
+        if !slots.is_empty() && slots.len() == self.live {
+            self.clear();
+        } else if !slots.is_empty() {
+            self.remove_slots(slots.to_vec());
+        }
     }
     fn remove_slots(&mut self, removed: Vec<usize>) {
         if removed.is_empty() {
@@ -500,6 +630,42 @@ pub type PileOrGuessInstructionKey =
 /// Unified owner for turn-scoped bookkeeping and history.
 #[derive(Debug, Clone, Default)]
 pub struct TurnHistory {
+    pub event_records: TurnEventRecords,
+    pub staged_event_records: TurnEventRecords,
+    /// Native first-observation order for physical draws. Publication can
+    /// promote a later staged receipt before an earlier one, so concatenating
+    /// the two journals cannot establish draw ordinals. None is unknown history;
+    /// only a fresh game or a new turn establishes a complete empty ledger.
+    /// This is retained runtime evidence, never a serialized/public carrier.
+    pub(crate) draw_occurrences: Option<TurnEventRecords>,
+    /// Index into `event_records` where the simultaneous action whose events
+    /// are being matched began (CR 603.2c: e.g. all combat damage of one
+    /// step, CR 510.2). Records from that index on are the same event, not
+    /// earlier ones, for "for the first time each turn". Transient: set and
+    /// restored around one batch's trigger matching.
+    pub simultaneous_batch_start: Option<usize>,
+    pub turn_counters: TurnCounterTracker,
+    actions: crate::cow::CowArc<TurnActions>,
+}
+
+impl std::ops::Deref for TurnHistory {
+    type Target = TurnActions;
+
+    fn deref(&self) -> &Self::Target {
+        &self.actions
+    }
+}
+
+impl std::ops::DerefMut for TurnHistory {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.actions
+    }
+}
+
+/// Event publication updates the logs and event counts independently
+/// of ability uses, combat totals and turn-start snapshots.
+#[derive(Debug, Clone, Default)]
+pub struct TurnActions {
     /// Completed operations by player; copied with the ordinary last-own-turn ledger.
     pub player_named_actions: im::HashMap<(PlayerId, String), u32>,
     pub player_named_actions_by_combat: im::HashMap<(u32, PlayerId, String), u32>,
@@ -530,7 +696,6 @@ pub struct TurnHistory {
     /// Times each triggered ability's "Do this only once each turn" optional
     /// instruction was actually performed this turn.
     pub do_this_actions_this_turn: im::HashMap<(ObjectId, TriggerIdentity), u32>,
-    pub turn_counters: TurnCounterTracker,
     pub foretell_actions_this_turn: im::HashSet<PlayerId>,
     pub mana_spent_to_cast_spells_this_turn: im::HashMap<PlayerId, u32>,
     pub players_attacked_this_turn: im::HashSet<PlayerId>,
@@ -589,20 +754,6 @@ pub struct TurnHistory {
     /// Completed unqualified target history restored without fabricating old
     /// event records. Exact incarnations remain distinct after a zone change.
     checkpoint_targeted_objects: im::HashSet<ObjectId>,
-    pub event_records: TurnEventRecords,
-    pub staged_event_records: TurnEventRecords,
-    /// Native first-observation order for physical draws. Publication can
-    /// promote a later staged receipt before an earlier one, so concatenating
-    /// the two journals cannot establish draw ordinals. None is unknown history;
-    /// only a fresh game or a new turn establishes a complete empty ledger.
-    /// This is retained runtime evidence, never a serialized/public carrier.
-    pub(crate) draw_occurrences: Option<TurnEventRecords>,
-    /// Index into `event_records` where the simultaneous action whose events
-    /// are being matched began (CR 603.2c: e.g. all combat damage of one
-    /// step, CR 510.2). Records from that index on are the same event, not
-    /// earlier ones, for "for the first time each turn". Transient: set and
-    /// restored around one batch's trigger matching.
-    pub simultaneous_batch_start: Option<usize>,
 }
 
 impl TurnHistory {
@@ -873,7 +1024,7 @@ impl TurnHistory {
         self.staged_event_records.remove_occurrence(event.occurrence_key());
         self.remove_staged_event(event.provenance());
         let record = Arc::new(TurnEventRecord {
-            event: event.clone(),
+            event,
             object_snapshot,
             source_snapshot,
         });
@@ -902,10 +1053,7 @@ impl TurnHistory {
             ),
             None => (event.clone(), object_snapshot, source_snapshot),
         };
-        if self.staged_event_records.contains_occurrence(event.occurrence_key()) {
-            self.staged_event_records
-                .retain(|record| record.event.occurrence_key() != event.occurrence_key());
-        }
+        self.staged_event_records.remove_occurrence(event.occurrence_key());
         self.remove_staged_event(event.provenance());
         if self.event_records.contains_occurrence(event.occurrence_key()) {
             return;
@@ -916,7 +1064,7 @@ impl TurnHistory {
             *cast_count = cast_count.saturating_add(1);
         }
         let record = Arc::new(TurnEventRecord {
-            event: event.clone(),
+            event,
             object_snapshot,
             source_snapshot,
         });
@@ -2419,6 +2567,9 @@ impl TurnHistory {
     }
 
     pub(crate) fn spell_cast_event_this_turn(&self, spell: ObjectId) -> Option<&SpellCastEvent> {
+        // Most queries concern a proposed spell, a permanent, or a copy.
+        // The cast-order index includes staged as well as published events.
+        self.spell_cast_order(spell)?;
         self.projected_records().find_map(|record| {
             record.event.downcast::<SpellCastEvent>().filter(|event| event.spell == spell)
         })
@@ -3445,6 +3596,80 @@ mod tests {
             SpellCastEvent::new_with_snapshot(spell, caster, Zone::Hand, snapshot),
             ProvNodeId::default(),
         )
+    }
+
+    #[test]
+    fn inline_occurrence_promotes_without_affecting_an_earlier_branch() {
+        let mut index = SlotIndex::default();
+        index_slot(&mut index, 1, 2);
+        let mut fork = index.clone();
+        index_slot(&mut fork, 1, 0);
+        index_slot(&mut fork, 3, 1);
+        assert_eq!(fork.get(&1).unwrap().as_slice(), &[0, 2]);
+        assert_eq!(fork.get(&3).unwrap().as_slice(), &[1]);
+        unindex_slot(&mut fork, 1, 0);
+        assert_eq!(fork.get(&1).unwrap().as_slice(), &[2]);
+        assert!(index.get(&3).is_none());
+        unindex_slot(&mut index, 1, 2);
+        assert!(index.get(&1).is_none());
+    }
+
+    #[test]
+    fn short_history_promotes_with_all_aliases_and_keeps_its_checkpoint() {
+        let mut index = OccurrenceIndex::default();
+        for slot in 0..6 {
+            index_slot(&mut index, slot, slot);
+        }
+        index_slot(&mut index, 2, 7);
+        let checkpoint = index.clone();
+        unindex_slot(&mut index, 4, 4);
+        for slot in 8..40 {
+            index_slot(&mut index, slot, slot);
+        }
+        assert!(index.get(&4).is_none());
+        assert_eq!(index.get(&2).unwrap().as_slice(), &[2, 7]);
+        unindex_slot(&mut index, 2, 2);
+        assert_eq!(index.get(&2).unwrap().as_slice(), &[7]);
+        assert_eq!(checkpoint.get(&4).unwrap().as_slice(), &[4]);
+        assert_eq!(checkpoint.get(&2).unwrap().as_slice(), &[2, 7]);
+        assert!(checkpoint.get(&8).is_none());
+    }
+
+    #[test]
+    fn record_index_keeps_aliases_sorted_when_a_branch_removes_slots() {
+        let mut index = OccurrenceIndex::default();
+        for slot in [7, 1, 4] {
+            index_slot(&mut index, 23, slot);
+        }
+        let original = index.clone();
+        unindex_slot(&mut index, 23, 1);
+        unindex_slot(&mut index, 23, 7);
+        assert_eq!(index.get(&23).unwrap().as_slice(), &[4]);
+        unindex_slot(&mut index, 23, 7);
+        assert_eq!(index.get(&23).unwrap().as_slice(), &[4]);
+        unindex_slot(&mut index, 23, 4);
+        assert!(index.is_empty());
+        assert_eq!(original.get(&23).unwrap().as_slice(), &[1, 4, 7]);
+    }
+
+    #[test]
+    fn cast_event_lookup_follows_staging_and_forked_publication() {
+        let mut game = GameState::new(vec!["Alice".into()], 20);
+        let alice = PlayerId::from_index(0);
+        let card = CardDefinitionBuilder::new(CardId::new(), "Spell")
+            .card_types(vec![CardType::Sorcery]).build();
+        let spell = game.create_object_from_definition(&card, alice, Zone::Stack);
+        let event = cast_event(&game, spell, alice);
+        let mut history = TurnHistory::default();
+        assert!(history.spell_cast_event_this_turn(spell).is_none());
+        history.stage_event(&event, None, None);
+        let mut fork = history.clone();
+        assert_eq!(history.spell_caster_this_turn(spell), Some(alice));
+        fork.record_event(&event, None, None);
+        assert_eq!(fork.spell_caster_this_turn(spell), Some(alice));
+        history.staged_event_records.clear();
+        assert!(history.spell_cast_event_this_turn(spell).is_none());
+        assert_eq!(fork.spell_cast_order(spell), Some(1));
     }
 
     #[test]

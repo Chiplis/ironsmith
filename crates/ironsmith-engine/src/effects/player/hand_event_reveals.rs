@@ -108,7 +108,7 @@ fn freeze_hand_reveal_frame_uncached(game:&GameState,_event:&TriggerEvent,hand_i
     let identity_world=if !opportunities.is_empty() || has_answerable_private_card(game,&hands) {
         let mut world=game.clone();
         world.effect_store.pending_hand_reveal_windows.clear();
-        world.effect_store.departure_hand_reveal_frames.clear();
+        world.effect_store.departure_hand_reveal_frames = Default::default();
         world.effect_store.hand_reveal_events_captured.clear();
         Some(Box::new(world))
     } else {None};
@@ -138,7 +138,16 @@ pub(crate) fn capture_hand_reveal_window(game:&mut GameState,event:&TriggerEvent
     let frame=if let Some(change)=event.downcast::<crate::events::ZoneChangeEvent>() {
         let retained=change.objects.iter().filter_map(|object|game.effect_store.departure_hand_reveal_frames.get(object))
             .min_by_key(|frame|frame.frozen_revision).cloned();
-        for object in &change.objects {game.effect_store.departure_hand_reveal_frames.remove(object);}
+        if !game.effect_store.departure_hand_reveal_frames.is_empty() {
+            let frames = &mut game.effect_store.departure_hand_reveal_frames;
+            for object in &change.objects {
+                frames.remove(object);
+            }
+            // Otherwise every subsequent checkpoint copies the empty buckets.
+            if frames.is_empty() {
+                *frames = Default::default();
+            }
+        }
         match retained {Some(frame)=>frame,None=>freeze_hand_reveal_frame(game,event)?}
     } else {freeze_hand_reveal_frame(game,event)?};
     if !frame.opportunities.is_empty() || has_answerable_private_card(game,&frame.hands) {

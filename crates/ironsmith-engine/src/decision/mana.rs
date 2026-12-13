@@ -1661,13 +1661,13 @@ pub(crate) fn optional_life_cost_reduction_label(
     format!("{} [source:{}]", optional.label, source.0)
 }
 
-fn spell_with_optional_life_cost_reduction_costs(
+fn spell_with_optional_life_cost_reduction_costs<'a>(
     game: &GameState,
     player: PlayerId,
-    spell: &crate::object::Object,
+    spell: &'a crate::object::Object,
     casting_method: &CastingMethod,
-) -> crate::object::Object {
-    let mut spell_with_optional_costs = spell.clone();
+) -> std::borrow::Cow<'a, crate::object::Object> {
+    let mut spell_with_optional_costs = std::borrow::Cow::Borrowed(spell);
     for (source, optional) in
         optional_life_cost_reduction_costs_for_cast(game, player, spell.id, casting_method, None)
     {
@@ -1680,6 +1680,7 @@ fn spell_with_optional_life_cost_reduction_costs(
             continue;
         }
         spell_with_optional_costs
+            .to_mut()
             .optional_costs
             .push(crate::cost::OptionalCost::custom(
                 label,
@@ -1912,9 +1913,16 @@ where
     ) -> bool,
 {
     crate::granted_optional_spell_costs::with_cast_preview(game, spell, player, |game, spell| {
-    let mut priced_spell=spell.clone();
-    if let Some(prices)=crate::granted_spell_keywords::optional_cost_payment_alternatives(game,spell.id,player){priced_spell.optional_costs=prices.into();}
-    let spell=&priced_spell;
+    // Only an actual change to a slot needs a separate spell. The
+    // stack proposal below still receives its own payment record.
+    let priced_spell = crate::granted_spell_keywords::optional_cost_payment_alternatives(
+        game, spell.id, player,
+    ).map(|prices| {
+        let mut priced = spell.clone();
+        priced.optional_costs = prices.into();
+        priced
+    });
+    let spell = priced_spell.as_ref().unwrap_or(spell);
     for (selected,fragment_choice) in optional_cost_and_fragment_proposals(spell) {
         let mut selections=vec![Vec::new()];
         for index in &selected {
@@ -3919,23 +3927,46 @@ pub(crate) fn payment_requires_stateful_sources(game: &GameState, player: Player
     if game.has_uncontrolled_land_mana_permission(player) {
         return true;
     }
-    let analysis = view.simple_battlefield_mana_analysis(player);
-    analysis.mana_source_ids().iter().any(|source| {
-        view.abilities_rc(*source).is_some_and(|abilities| {
-            analysis.mana_ability_indices_for(*source).iter().any(|index| {
-                let Some(crate::ability::AbilityKind::Activated(ability))=abilities.get(*index).map(|ability|&ability.kind) else{return false};
-                let mut facts=ActivationCostAbility::of(game,player,*source,ability);
-                facts.ability_index=Some(*index);
-                !ability.mana_usage_restrictions.is_empty()
-                    || !ability.has_tap_cost()
-                    || ability.mana_cost.as_all().is_none_or(|costs|costs.iter().any(|cost|!cost.requires_tap()))
-                    // The legacy source inventory spends each permanent once.
-                    // Distinct alternative payments require the full planner's
-                    // exact cost/quota state even when the printed cost taps.
-                    || crate::activation_cost_alternatives::has_available_alternative(game,*source,&facts,&ability.mana_cost)
+    // The remaining question is about the payer's sources, independent
+    // of the spell and pips. Only share the result for the same checked
+    // root and payment context. A hypothetical view keeps its own answer.
+    let scan = || {
+        let analysis = view.simple_battlefield_mana_analysis(player);
+        analysis.mana_source_ids().iter().any(|&source| {
+            view.abilities_rc(source).is_some_and(|abilities| {
+                analysis.mana_ability_indices_for(source).iter().any(|&index| {
+                    let Some(crate::ability::AbilityKind::Activated(ability)) =
+                        abilities.get(index).map(|ability| &ability.kind)
+                    else {
+                        return false;
+                    };
+                    if !ability.mana_usage_restrictions.is_empty()
+                        || !ability.has_tap_cost()
+                        || ability.mana_cost.as_all().is_none_or(|costs| {
+                            costs.iter().any(|cost| !cost.requires_tap())
+                        })
+                    {
+                        return true;
+                    }
+                    // Distinct payment branches require exact quota tracking,
+                    // even if the printed cost just taps the permanent.
+                    if game.effect_store.activation_cost_alternatives.is_empty() {
+                        return false;
+                    }
+                    let mut facts = ActivationCostAbility::of(game, player, source, ability);
+                    facts.ability_index = Some(index);
+                    crate::activation_cost_alternatives::has_available_alternative(
+                        game, source, &facts, &ability.mana_cost,
+                    )
+                })
             })
         })
-    })
+    };
+    if view.answers_as_the_game_alone() && game.effect_store.activation_cost_alternatives.is_empty() {
+        resumable::root_flag(game, resumable::RootFlag::StatefulManaSources(player), scan)
+    } else {
+        scan()
+    }
 }
 
 fn mana_cost_can_be_paid_with_view_at_x(
@@ -3952,7 +3983,7 @@ fn mana_cost_can_be_paid_with_view_at_x(
     let pool_restricted_mana = game
         .player(player)
         .is_some_and(|player| !player.restricted_mana.is_empty());
-    let restricted_mana_sources = game.battlefield.iter().any(|source| {
+    let scan = || game.battlefield.iter().any(|source| {
         view.abilities_rc(*source).is_some_and(|abilities| {
             abilities.iter().any(|ability| {
                 ability.functions_in(&Zone::Battlefield)
@@ -3961,6 +3992,11 @@ fn mana_cost_can_be_paid_with_view_at_x(
             })
         })
     });
+    let restricted_mana_sources = if view.answers_as_the_game_alone() {
+        resumable::root_flag(game, resumable::RootFlag::RestrictedManaSources, scan)
+    } else {
+        scan()
+    };
     let has_restricted_mana = pool_restricted_mana || restricted_mana_sources;
     let source_filtered_spending = game.has_source_filtered_mana_spend_permission(player, Some(spell_id));
     if !cost.spending_restrictions().is_empty() || cost.has_waterbend_obligation()
@@ -4171,7 +4207,9 @@ fn with_cast_payment_proposal(
     // Everything below is a function of this game, the caster, the spell, the
     // method and the face. While this game is an analysis session's immutable
     // root, the session keeps the result.
-    let key = resumable::proposal_key(game, caster, spell_id, method, &face);
+    let key = resumable::proposal_key(
+        game, caster, spell_id, method, (!supplied_is_root_object).then_some(&face),
+    );
     let retained = key.as_ref().and_then(resumable::take_proposal);
     let retained = match retained {
         Some(retained) => Some(retained),
@@ -6619,7 +6657,7 @@ fn with_source_generic_tap_payment(
         }
     }
     let mut methods=Vec::new();
-    for ability in game.current_abilities(source.id).unwrap_or_else(||source.abilities_vec()) {
+    for ability in game.current_abilities_shared(source.id).unwrap_or_else(|| source.abilities.clone()).iter() {
         if let crate::ability::AbilityKind::Static(rule)=&ability.kind
             && let Some(model)=rule.compiled_model()
             && let Some(method)=policy(game,payer,source.id,model,activation)
@@ -6668,7 +6706,7 @@ pub(crate) fn with_spell_mana_spending_rules(
         if ability.compiled_model().is_some_and(|model| matches!(&model.payload,
             ironsmith_core::StaticAbilityPayload::SpellManaSpendingRestriction(_) | ironsmith_core::StaticAbilityPayload::Conditional { .. })))) {
         let proposed = game_for_spell_characteristics(game, spell, player);
-        for ability in proposed.current_abilities(spell.id).unwrap_or_else(|| spell.abilities_vec()) {
+        for ability in proposed.current_abilities_shared(spell.id).unwrap_or_else(|| spell.abilities.clone()).iter() {
             if let AbilityKind::Static(ability) = &ability.kind
                 && let Some(model) = ability.compiled_model()
                 && let Some(rule) = active_spending_rule(&proposed, player, spell.id, model)
@@ -7591,10 +7629,10 @@ pub(crate) fn battlefield_sacrifice_surcharges_for_mana_cost(
         if game.is_phased_out(permanent) {
             continue;
         }
-        let Some(abilities) = game.current_abilities(permanent) else {
+        let Some(abilities) = game.current_abilities_shared(permanent) else {
             continue;
         };
-        for ability in &abilities {
+        for ability in abilities.iter() {
             let AbilityKind::Static(static_ability) = &ability.kind else {
                 continue;
             };
@@ -8564,24 +8602,36 @@ pub(crate) fn spell_granted_cost_static_abilities(
     spell: &crate::object::Object,
 ) -> Vec<crate::static_abilities::StaticAbility> {
     let view = DerivedGameView::new(game);
-    let caster = game.controller_of(spell);
     let mut granted = spell.temporary_static_ability_grants.iter()
         .filter(|grant|grant.expires_end_of_turn.is_none())
         .filter_map(|grant|grant.ability_payload.as_ref())
         .filter(|ability|ability.this_spell_cost_reduction().is_some())
         .cloned().collect::<Vec<_>>();
+    // Cost checks for convoke, delve and improvise share this scan. A
+    // settled view with no ability-changing effects can rule it out from
+    // the object summary, even before the prospective spell is on stack.
+    let scan_permanents = !game.effect_free_gate_open()
+        || view.unmodified_ability_summary().is_none_or(|s| s.filtered_ability_grant);
+    let has_pending_grants = !game.effect_store.temporary_spell_ability_grants.is_empty();
+    if !scan_permanents && !has_pending_grants {
+        return granted;
+    }
+    let caster = game.controller_of(spell);
     // A pending "the next <spell> you cast gains <ability>" grant attaches as
     // the card is put on the stack (CR 601.2a), before its total cost is
     // determined; a card not yet cast is evaluated as that prospective cast.
     let actually_cast = game.stack.iter().any(|entry| entry.object_id == spell.id)
         || (spell.zone == crate::zone::Zone::Stack && game.cast_origin_snapshot(spell.id).is_some());
-    if !actually_cast {
+    if has_pending_grants && !actually_cast {
         granted.extend(game.prospective_cast_granted_spell_abilities(spell.id, caster).into_iter()
             .filter_map(|ability| match ability.kind {
                 crate::ability::AbilityKind::Static(static_ability)
                     if static_ability.this_spell_cost_reduction().is_some() => Some(static_ability),
                 _ => None,
             }));
+    }
+    if !scan_permanents {
+        return granted;
     }
     for &permanent in &game.battlefield {
         let Some(static_abilities) = view.static_abilities_rc(permanent) else {
@@ -8933,7 +8983,7 @@ fn available_mana_sources_for_payment(
         };
         let abilities = view
             .abilities_rc(perm_id)
-            .unwrap_or_else(|| std::sync::Arc::new(object.abilities_vec()));
+            .unwrap_or_else(|| object.abilities.clone());
         let mut outputs_for_permanent = Vec::new();
         for &ability_index in analysis.mana_ability_indices_for(perm_id) {
             let Some(ability) = abilities.get(ability_index) else {
@@ -9614,30 +9664,35 @@ pub(crate) fn compute_potential_mana_with_view(
             if !mana_ability.is_runtime_mana_ability(game, perm_id, game.controller_of(perm)) {
                 continue;
             }
-            let mut facts = ActivationCostAbility::of(game, player, perm_id, mana_ability);
-            facts.ability_index = Some(ability_idx);
-            let free_uses = crate::activation_cost_alternatives::available_uses(game, perm_id, &facts, &mana_ability.mana_cost, view);
+            let grants = game.effect_store.activation_cost_alternatives.iter()
+                .any(|grant| grant.source == perm_id);
+            let facts = grants.then(|| {
+                let mut facts = ActivationCostAbility::of(game, player, perm_id, mana_ability);
+                facts.ability_index = Some(ability_idx);
+                facts
+            });
+            let free_uses = facts.as_ref().map_or(0, |facts| {
+                crate::activation_cost_alternatives::available_uses(
+                    game, perm_id, facts, &mana_ability.mana_cost, view,
+                )
+            });
             if mana_ability.has_tap_cost() && !game.can_activate_tap_abilities_of(perm_id) && free_uses == 0 {
                 continue;
             }
-            // Source discovery assumes mana funding to avoid recursing into
-            // itself; all non-mana dependencies still use the shared owner.
-            let mut decision_maker = crate::decision::SelectFirstDecisionMaker;
-            let mut execution =
-                crate::effects::ExecutionContext::new(perm_id, player, &mut decision_maker);
-            let normal_payable = crate::special_actions::can_pay_non_mana_parts_of_cost_in_context(
-                game, player, perm_id, &mana_ability.mana_cost, mana_ability.payment_reason(game, perm_id, player), &mut execution,
-            ).is_ok();
-            let effective_cost = crate::activation_cost_alternatives::unpriced_cost(game, perm_id, &facts, &mana_ability.mana_cost, view);
-            let can_activate = crate::special_actions::can_pay_non_mana_parts_of_cost_in_context(
-                game,
-                player,
-                perm_id,
-                &effective_cost,
-                mana_ability.payment_reason(game, perm_id, player),
-                &mut execution,
-            )
-            .is_ok();
+            // Without a grant the effective cost is the original. Ask once,
+            // still checking all non-mana dependencies in authored order.
+            let payable = |cost: &crate::cost::TotalCost| {
+                crate::special_actions::can_pay_cost_in_fresh_context(
+                    game, player, perm_id, cost, mana_ability.payment_reason(game, perm_id, player),
+                    crate::special_actions::CostQueryFunding::NonManaOnly,
+                ).is_ok()
+            };
+            let normal_payable = payable(&mana_ability.mana_cost);
+            let can_activate = facts.as_ref().map_or(normal_payable, |facts| {
+                payable(&crate::activation_cost_alternatives::unpriced_cost(
+                    game, perm_id, facts, &mana_ability.mana_cost, view,
+                ))
+            });
 
             // Also check activation condition if present
             let condition_met = mana_ability
@@ -9698,8 +9753,11 @@ pub(crate) fn simple_battlefield_mana_ability_output(
     if mana_ability.has_tap_cost() && !game.can_activate_tap_abilities_of(permanent_id) {
         return None;
     }
-    if ActivationCostAbility::at(game, player, permanent_id, ability_index).is_some_and(|facts|
-        crate::activation_cost_alternatives::has_available_alternative(game, permanent_id, &facts, &mana_ability.mana_cost)) { return None; }
+    if crate::activation_cost_alternatives::has_alternative_at(
+        game, player, permanent_id, ability_index, &mana_ability.mana_cost,
+    ) {
+        return None;
+    }
     // Alternative prices need the full planner to choose and price a branch.
     let costs = mana_ability.mana_cost.as_all()?;
     if !costs
@@ -9709,18 +9767,44 @@ pub(crate) fn simple_battlefield_mana_ability_output(
         return None;
     }
 
-    let mut decision_maker = crate::decision::SelectFirstDecisionMaker;
-    let mut execution =
-        crate::effects::ExecutionContext::new(permanent_id, player, &mut decision_maker);
-    crate::special_actions::can_pay_non_mana_parts_of_cost_in_context(
-        game,
-        player,
-        permanent_id,
-        &mana_ability.mana_cost,
-        crate::costs::PaymentReason::ActivateManaAbility,
-        &mut execution,
-    )
-    .ok()?;
+    // A single source tap has no bindings, funding or choices. Use the
+    // same validator as the payment pipeline without constructing a query
+    // checkpoint and two execution contexts for every land.
+    if let [cost] = costs
+        && let Some(tap) = cost.effect_ref().and_then(|e| e.downcast_ref::<crate::effects::TapEffect>())
+        && matches!(tap.target, crate::target::ChooseSpec::Source)
+    {
+        if !game.player(player).is_some_and(|p| p.is_in_game()) {
+            return None;
+        }
+        let validation = crate::effects::CostExecutableEffect::can_execute_as_cost(
+            tap, game, permanent_id, player,
+        );
+        #[cfg(feature = "paranoid-invariants")]
+        {
+            let mut dm = crate::decision::SelectFirstDecisionMaker;
+            let mut execution = crate::effects::ExecutionContext::new(permanent_id, player, &mut dm);
+            let full = crate::special_actions::can_pay_non_mana_parts_of_cost_in_context(
+                game, player, permanent_id, &mana_ability.mana_cost,
+                crate::costs::PaymentReason::ActivateManaAbility, &mut execution,
+            );
+            assert_eq!(validation.is_ok(), full.is_ok(), "source tap validation diverged");
+        }
+        validation.ok()?;
+    } else {
+        let mut decision_maker = crate::decision::SelectFirstDecisionMaker;
+        let mut execution =
+            crate::effects::ExecutionContext::new(permanent_id, player, &mut decision_maker);
+        crate::special_actions::can_pay_non_mana_parts_of_cost_in_context(
+            game,
+            player,
+            permanent_id,
+            &mana_ability.mana_cost,
+            crate::costs::PaymentReason::ActivateManaAbility,
+            &mut execution,
+        )
+        .ok()?;
+    }
 
     if let Some(condition) = &mana_ability.activation_condition
         && !check_mana_ability_condition_for_potential(

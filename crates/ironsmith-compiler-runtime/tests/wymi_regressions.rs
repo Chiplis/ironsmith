@@ -61,7 +61,7 @@ fn primal_clay_choice_types_are_copiable_and_survive_artifact_roundtrip_inner() 
             assert!(object.card_types.contains(&CardType::Creature));
             assert_eq!(object.subtypes.contains(&Subtype::Wall), index == 2);
             let copied =
-                ironsmith::snapshot::ObjectSnapshot::from_object(object, &game).copiable_values;
+                ironsmith::snapshot::ObjectSnapshot::from_object(object, &game).into_fields().copiable_values;
             assert_eq!(copied.subtypes.contains(&Subtype::Wall), index == 2);
             assert_eq!(
                 game.object_has_ability(

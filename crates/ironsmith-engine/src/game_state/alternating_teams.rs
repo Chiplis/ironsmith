@@ -117,14 +117,14 @@ impl GameState {
         } else {
             self.range_of_influence = None;
         }
-        self.alternating_teams = Some(AlternatingTeamsState {
+        self.alternating_teams = Some(Box::new(AlternatingTeamsState {
             teams,
             seats,
             starting_player,
             attack_option,
             range_of_influence,
             deploy_creatures,
-        });
+        }));
         self.turn_store.turn_order = turn_order;
         self.turn.active_player = starting_player;
         self.turn.priority_player = Some(starting_player);
@@ -163,7 +163,7 @@ impl GameState {
     }
 
     pub fn alternating_teams(&self) -> Option<&AlternatingTeamsState> {
-        self.alternating_teams.as_ref()
+        self.alternating_teams.as_deref()
     }
 
     pub(crate) fn alternating_teams_attack_allows_defender(

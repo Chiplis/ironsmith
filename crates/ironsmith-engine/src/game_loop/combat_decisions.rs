@@ -889,10 +889,12 @@ fn tap_prepared_attackers(
         // CR 508.1f taps every chosen attacker before attack costs are paid. Use
         // the pre-cost vigilance result prepared from the same derived state as
         // attack legality; paying a cost can remove the source of that ability.
-        let mut taps = crate::effects::permanents::TapAction::new(
+        let mut taps = crate::effects::permanents::TapAction::for_batch(
             game,
             game.turn.active_player,
             Default::default(),
+            prepared.declarations.iter().filter(|decl| !decl.has_vigilance)
+                .map(|decl| decl.declaration.creature),
         )?
         .as_attack_declaration();
         for prepared_decl in &prepared.declarations {
@@ -2117,7 +2119,7 @@ fn settle_combat_declaration<T>(
 
 #[derive(Debug, Clone)]
 pub struct BlockDeclarationTransaction {
-    game_checkpoint: GameState,
+    game_checkpoint: Box<GameState>,
     combat_checkpoint: CombatState,
     trigger_queue_checkpoint: TriggerQueue,
     prepared: PreparedBlockerDeclarations,
@@ -2189,7 +2191,7 @@ pub fn begin_blocker_declaration_transaction(
         decision_maker,
     )?;
     Ok(BlockDeclarationTransaction {
-        game_checkpoint: game.clone(),
+        game_checkpoint: Box::new(game.clone()),
         combat_checkpoint: combat.clone(),
         trigger_queue_checkpoint: trigger_queue.clone(),
         prepared,
@@ -2205,7 +2207,7 @@ pub fn begin_multiplayer_blocker_declaration_transaction(
 ) -> Result<BlockDeclarationTransaction, GameLoopError> {
     let prepared = prepare_blocker_declarations(game, combat, declarations, None, decision_maker)?;
     Ok(BlockDeclarationTransaction {
-        game_checkpoint: game.clone(),
+        game_checkpoint: Box::new(game.clone()),
         combat_checkpoint: combat.clone(),
         trigger_queue_checkpoint: trigger_queue.clone(),
         prepared,
@@ -2231,7 +2233,7 @@ pub fn finish_blocker_declaration_transaction(
         game,
         combat,
         trigger_queue,
-        (game_checkpoint, combat_checkpoint, trigger_queue_checkpoint),
+        (*game_checkpoint, combat_checkpoint, trigger_queue_checkpoint),
         decision_maker.awaiting_choice(),
         result,
         || (),
@@ -2265,7 +2267,7 @@ pub fn finish_blocker_declaration_transaction_deferring_triggers(
         game,
         combat,
         trigger_queue,
-        (game_checkpoint, combat_checkpoint, trigger_queue_checkpoint),
+        (*game_checkpoint, combat_checkpoint, trigger_queue_checkpoint),
         decision_maker.awaiting_choice(),
         result.map(|()| pairs),
         Vec::new,
@@ -4430,7 +4432,7 @@ mod continuous_failure_rollback_tests {
         let combat = CombatState::default();
         let queue = TriggerQueue::new();
         let transaction = BlockDeclarationTransaction {
-            game_checkpoint: game.clone(), combat_checkpoint: combat.clone(), trigger_queue_checkpoint: queue,
+            game_checkpoint: Box::new(game.clone()), combat_checkpoint: combat.clone(), trigger_queue_checkpoint: queue,
             prepared: PreparedBlockerDeclarations {
                 pairs: Vec::new(), next_combat: combat, locked_costs: Vec::new(), defending_player: None,
             },

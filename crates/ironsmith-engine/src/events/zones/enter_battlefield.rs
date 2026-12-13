@@ -671,7 +671,7 @@ retain_original_types: false, retain_original_name: false,
         }
         // Copy values must be read from a complete original world, before the
         // entrant's own changes are applied in the separate prospective world.
-        let original = game.continuous_query_snapshot()?;
+        let original = game.continuous_query_view()?;
         // Assemble every entry field, including the initial controller, before
         // evaluating the complete world. Initial control is below layer two.
         let Some(mut prospective) = self.prospective_game_state(&original) else {
